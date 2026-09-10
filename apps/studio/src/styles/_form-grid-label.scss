@@ -1,0 +1,271 @@
+.form-grid label,
+.control-grid label,
+.range-field,
+.toggle-line {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.range-field,
+.toggle-line {
+  text-transform: none;
+}
+
+.toggle-line {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 12px;
+  background: rgba(3, 10, 25, 0.52);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.list-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 10px;
+}
+
+.list-row small {
+  max-width: 190px;
+  overflow: hidden;
+  color: #7fa1c9;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-like {
+  display: grid;
+  gap: 8px;
+}
+
+.table-like > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.workspace-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.72fr) minmax(0, 1.28fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.workspace-create {
+  margin-top: 0;
+}
+
+.workspace-create input {
+  flex: 1 1 180px;
+}
+
+.workspace-list {
+  margin-top: 14px;
+}
+
+.workspace-active .list-row {
+  border-color: rgba(56, 189, 248, 0.64);
+  background: rgba(8, 145, 178, 0.12);
+}
+
+.panel-count {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.member-invite-form {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 150px auto;
+  gap: 10px;
+  align-items: end;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.member-invite-form label {
+  display: grid;
+  gap: 7px;
+}
+
+.member-invite-form label > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.member-list,
+.invitation-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.member-row {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) auto auto minmax(140px, auto);
+  gap: 10px;
+  align-items: center;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.16);
+}
+
+.member-identity {
+  min-width: 0;
+}
+
+.member-identity strong,
+.member-identity span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.member-identity span {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.member-state {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.member-state.active {
+  color: #86efac;
+}
+
+.member-state.inactive {
+  color: #fca5a5;
+}
+
+.member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.member-actions select {
+  width: 132px;
+  min-height: 34px;
+}
+
+.permission-notice {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+
+.pending-invitations {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.pending-invitations > header,
+.pending-invitations > header > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pending-invitations > header > div {
+  justify-content: flex-start;
+}
+
+.pending-invitations > header > span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.invitation-row {
+  display: grid;
+  grid-template-columns: minmax(170px, 1fr) auto auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 58px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.14);
+}
+
+.invitation-row strong,
+.invitation-row span {
+  display: block;
+}
+
+.invitation-row span {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 1080px) {
+  .workspace-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .member-row {
+    grid-template-columns: minmax(180px, 1fr) auto auto;
+  }
+
+  .member-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 700px) {
+  .member-invite-form,
+  .member-row,
+  .invitation-row {
+    grid-template-columns: 1fr;
+  }
+
+  .member-actions {
+    grid-column: auto;
+    justify-content: flex-start;
+  }
+
+  .member-actions select,
+  .member-actions .action-button,
+  .member-invite-form .action-button,
+  .invitation-row .action-button {
+    width: 100%;
+  }
+}
+
+.host-profile {
+  display: grid;
+  grid-template-columns: 156px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}

@@ -1,0 +1,96 @@
+@media (max-width: 860px) {
+  .shell-container,
+  .next-project-launcher,
+  .launcher-topbar {
+    width: min(100% - 32px, 720px);
+  }
+
+  .hero-section {
+    padding-top: 58px;
+  }
+
+  .hero-grid,
+  .platform-layout,
+  .launcher-intro {
+    grid-template-columns: 1fr;
+  }
+
+  .launcher-preview {
+    min-height: 320px;
+  }
+
+  .hero-grid {
+    gap: 52px;
+  }
+
+  .hero-copy h1 {
+    max-width: 680px;
+  }
+
+  .broadcast-frame {
+    width: min(100%, 520px);
+    justify-self: center;
+  }
+
+  .broadcast-visual {
+    max-height: 560px;
+  }
+
+  .proof-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .proof-grid > span,
+  .proof-grid > span:first-child {
+    min-height: 104px;
+    border: 0;
+    border-bottom: 1px solid var(--livento-color-line);
+  }
+
+  .platform-layout {
+    gap: 38px;
+  }
+
+  .pricing-preview-inner {
+    grid-template-columns: 1fr;
+    padding: 38px;
+  }
+
+  .pricing-preview-inner .button {
+    grid-column: auto;
+  }
+
+  .final-cta-inner {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .footer-grid {
+    grid-template-columns: 1.5fr 1fr 1fr;
+  }
+
+  .footer-intro {
+    grid-column: 1 / -1;
+  }
+
+  .auth-root {
+    grid-template-columns: 1fr;
+  }
+
+  .auth-visual {
+    position: relative;
+    min-height: 420px;
+  }
+
+  .auth-visual-copy h2 {
+    font-size: clamp(2rem, 7vw, 3.4rem);
+  }
+
+  .auth-panel {
+    min-height: auto;
+  }
+
+  .launcher-action-grid {
+    grid-template-columns: 1fr;
+  }
+}

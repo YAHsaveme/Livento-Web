@@ -1,0 +1,739 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { readStudioEntryIntent } from "@livento/web-contract";
+import { FolderOpen, Plus, RefreshCw, ShieldAlert } from "lucide-react";
+import { streamStatusLabel } from "../../labels";
+import type { StreamSession } from "../../types";
+import { StatusPill } from "../common";
+import type { StudioExperienceProps, StudioStepIndex } from "./StudioExperienceTypes";
+import { StudioJourneyRail } from "./StudioJourneyRail";
+import { StudioKolStep } from "./StudioKolStep";
+import { StudioOnAirRoom } from "./StudioOnAirRoom";
+import { StudioChannelStep, StudioLaunchStep } from "./StudioPreparationSteps";
+import { StudioProjectEditor } from "./StudioProjectEditor";
+import { StudioProjectLauncher } from "./StudioProjectLauncher";
+import { StudioReviewStep } from "./StudioReviewStep";
+import { StudioVoiceCommand } from "./StudioVoiceCommand";
+import type { StudioVoiceAction } from "./studioVoiceCommands";
+
+const terminalProjectStatuses = new Set(["ended", "canceled", "failed"]);
+const completedEgressStatuses = new Set(["EGRESS_COMPLETE", "EGRESS_FAILED", "EGRESS_ABORTED"]);
+
+export function GuidedLiveStudio(props: StudioExperienceProps) {
+  const {
+    streams,
+    selectedStream,
+    activeHost,
+    runtimeHealth,
+    runtimeSession,
+    runtimeCatalog,
+    liveAvatarSession,
+    mediaSources,
+    liveAvatarMediaToken,
+    integrations,
+    destinations,
+    egress,
+    canOperate,
+    busyAction,
+  } = props;
+  const snapshotReady = props.snapshotSessionID === selectedStream.id;
+  const runtimeBelongsToStream = runtimeSession?.stream_session_id === selectedStream.id;
+  const runtimeActive =
+    snapshotReady && runtimeBelongsToStream && runtimeSession?.status === "active";
+  const catalogReady = Boolean(
+    snapshotReady &&
+    runtimeBelongsToStream &&
+    runtimeCatalog &&
+    runtimeCatalog.product_count > 0 &&
+    (runtimeCatalog.plan?.phases || []).length > 0,
+  );
+  const liveAvatarActive =
+    snapshotReady &&
+    liveAvatarSession?.stream_session_id === selectedStream.id &&
+    liveAvatarSession.status === "active" &&
+    liveAvatarSession.connection_state === "connected";
+  const activeMedia = mediaSources.length > 0 ? mediaSources : liveAvatarMediaToken;
+  const [creatingNew, setCreatingNew] = useState(false);
+  const [entryMode, setEntryMode] = useState<"launcher" | "studio">("launcher");
+  const [openedProjectID, setOpenedProjectID] = useState("");
+  const [createdSessionID, setCreatedSessionID] = useState("");
+  const [selectedDestinationIDs, setSelectedDestinationIDs] = useState<string[]>(() =>
+    destinationIDsFromStream(selectedStream, destinations),
+  );
+  const channelReady = selectedDestinationIDs.length > 0;
+  const [step, setStep] = useState<StudioStepIndex>(() =>
+    initialStep(selectedStream, runtimeActive, catalogReady, selectedDestinationIDs.length > 0),
+  );
+  const [selectedHostIDs, setSelectedHostIDs] = useState<string[]>(() =>
+    castFromStream(selectedStream, activeHost.id),
+  );
+  const [voiceFeedback, setVoiceFeedback] = useState("");
+  const castDisplayName =
+    selectedHostIDs.length > 1
+      ? `${activeHost.name} · đội hình ${selectedHostIDs.length}`
+      : activeHost.name;
+  const isOnAir = !creatingNew && ["live", "paused", "ending"].includes(selectedStream.status);
+  const recordingEgress = egress.find(
+    (item) => Boolean(item.recording_artifact_id) && !completedEgressStatuses.has(item.status),
+  );
+  const observedStreamID = useRef(selectedStream.id);
+  const destinationHydratedStreamID = useRef("");
+  const shadowBridgeHandled = useRef(false);
+
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }, [creatingNew, isOnAir, selectedStream.id, step]);
+
+  useEffect(() => {
+    if (observedStreamID.current === selectedStream.id) return;
+    observedStreamID.current = selectedStream.id;
+    const continuesCreatedJourney = createdSessionID === selectedStream.id;
+    destinationHydratedStreamID.current = "";
+    setCreatingNew(false);
+    setCreatedSessionID("");
+    const savedDestinationIDs = destinationIDsFromStream(selectedStream, destinations);
+    setSelectedHostIDs(castFromStream(selectedStream, activeHost.id));
+    setSelectedDestinationIDs(savedDestinationIDs);
+    setStep(
+      continuesCreatedJourney || openedProjectID === selectedStream.id
+        ? 1
+        : initialStep(selectedStream, runtimeActive, catalogReady, savedDestinationIDs.length > 0),
+    );
+  }, [
+    activeHost.id,
+    catalogReady,
+    createdSessionID,
+    destinations,
+    openedProjectID,
+    runtimeActive,
+    selectedStream,
+  ]);
+
+  useEffect(() => {
+    if (!snapshotReady || destinationHydratedStreamID.current === selectedStream.id) return;
+    destinationHydratedStreamID.current = selectedStream.id;
+    const savedDestinationIDs = destinationIDsFromStream(selectedStream, destinations);
+    setSelectedDestinationIDs(savedDestinationIDs);
+    if (!creatingNew && openedProjectID !== selectedStream.id) {
+      setStep(
+        initialStep(selectedStream, runtimeActive, catalogReady, savedDestinationIDs.length > 0),
+      );
+    }
+  }, [
+    catalogReady,
+    creatingNew,
+    destinations,
+    openedProjectID,
+    runtimeActive,
+    selectedStream,
+    snapshotReady,
+  ]);
+
+  useEffect(() => {
+    const activeIDs = new Set(
+      destinations.filter((item) => item.status === "active").map((item) => item.id),
+    );
+    setSelectedDestinationIDs((current) => current.filter((id) => activeIDs.has(id)));
+  }, [destinations]);
+
+  useEffect(() => {
+    if (shadowBridgeHandled.current) return;
+    shadowBridgeHandled.current = true;
+    const url = new URL(window.location.href);
+    const { intent, projectID } = readStudioEntryIntent(url.searchParams);
+    let handled = false;
+
+    if (intent === "new") {
+      setEntryMode("studio");
+      setCreatingNew(true);
+      setCreatedSessionID("");
+      setSelectedHostIDs([activeHost.id]);
+      setSelectedDestinationIDs([]);
+      setStep(0);
+      handled = true;
+    } else if (projectID) {
+      const project = streams.find((item) => item.id === projectID);
+      if (project && intent === "duplicate") {
+        if (!canOperate) {
+          setVoiceFeedback(
+            "Bạn đang ở chế độ quan sát nên không thể tạo bản chỉnh sửa từ dự án này.",
+          );
+        } else {
+          setVoiceFeedback(`Đang tạo bản chỉnh sửa từ ${project.title}.`);
+          void duplicateAndOpen(project.id).then((duplicatedID) => {
+            if (!duplicatedID)
+              setVoiceFeedback("Chưa thể tạo bản chỉnh sửa. Hãy thử lại từ thư viện dự án.");
+          });
+        }
+      } else if (project && !terminalProjectStatuses.has(project.status)) {
+        setOpenedProjectID(project.id);
+        props.onSelectStream(project.id);
+        setEntryMode("studio");
+        setStep(1);
+      } else if (project) {
+        setVoiceFeedback("Dự án đã kết thúc cần được xác nhận tạo bản chỉnh sửa trong thư viện.");
+      }
+      handled = Boolean(project);
+    }
+
+    if (handled) {
+      url.searchParams.delete("intent");
+      url.searchParams.delete("project");
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${url.pathname}${url.search}${url.hash}`,
+      );
+    }
+  }, [activeHost.id, canOperate, props, streams]);
+
+  function startNewJourney() {
+    setEntryMode("studio");
+    setCreatingNew(true);
+    setCreatedSessionID("");
+    setSelectedHostIDs([activeHost.id]);
+    setSelectedDestinationIDs([]);
+    setStep(0);
+  }
+
+  async function continueFromKolStep() {
+    if (creatingNew) {
+      const sessionID = await props.onCreateGuidedSession(selectedHostIDs);
+      if (!sessionID) return;
+      setCreatedSessionID(sessionID);
+      setEntryMode("studio");
+      setStep(1);
+      return;
+    }
+    if (await props.onSaveCast(selectedHostIDs)) setStep(1);
+  }
+
+  const connectedChannelCount = selectedDestinationIDs.length;
+
+  async function duplicateAndOpen(sourceID: string) {
+    const duplicatedID = await props.onDuplicateProject(sourceID);
+    if (duplicatedID) {
+      setOpenedProjectID(duplicatedID);
+      setStep(1);
+      setEntryMode("studio");
+    }
+    return duplicatedID;
+  }
+
+  async function handleVoiceCommand(action: StudioVoiceAction) {
+    const mutationUnavailable = !canOperate || Boolean(busyAction);
+    const explainMutationUnavailable = () =>
+      setVoiceFeedback(
+        !canOperate
+          ? "Bạn đang ở chế độ quan sát nên lệnh thay đổi phiên không được thực hiện."
+          : "Studio đang xử lý một thao tác khác. Hãy thử lại khi thao tác hoàn tất.",
+      );
+    const navigateToStep = (nextStep: StudioStepIndex, label: string) => {
+      if (entryMode !== "studio" || isOnAir) {
+        setVoiceFeedback("Lệnh chuyển bước chỉ dùng khi đang chuẩn bị phiên.");
+        return;
+      }
+      setStep(nextStep);
+      setVoiceFeedback(`Đã mở bước ${label}.`);
+    };
+
+    switch (action) {
+      case "new_project":
+        if (mutationUnavailable) return explainMutationUnavailable();
+        startNewJourney();
+        setVoiceFeedback("Đã mở quy trình tạo dự án mới tại bước chọn KOL AI.");
+        return;
+      case "open_latest_project": {
+        const project = mostRecentProject(streams);
+        if (!project) {
+          setVoiceFeedback("Bạn chưa có dự án đã lưu. Hãy nói “Dự án mới”.");
+          return;
+        }
+        if (terminalProjectStatuses.has(project.status)) {
+          if (mutationUnavailable) return explainMutationUnavailable();
+          setVoiceFeedback("Đang tạo bản chỉnh sửa từ dự án gần nhất.");
+          if (!(await duplicateAndOpen(project.id)))
+            setVoiceFeedback("Chưa thể tạo bản chỉnh sửa từ dự án gần nhất.");
+          return;
+        }
+        setOpenedProjectID(project.id);
+        setStep(1);
+        props.onSelectStream(project.id);
+        setEntryMode("studio");
+        setVoiceFeedback(`Đã mở dự án ${project.title}.`);
+        return;
+      }
+      case "open_projects":
+        setEntryMode("launcher");
+        setVoiceFeedback("Đã mở thư viện dự án.");
+        return;
+      case "refresh":
+        if (busyAction) return explainMutationUnavailable();
+        props.onRefresh();
+        setVoiceFeedback("Đang đồng bộ dữ liệu Studio.");
+        return;
+      case "go_to_kol":
+        navigateToStep(0, "KOL AI");
+        return;
+      case "go_to_content":
+        navigateToStep(1, "Nội dung");
+        return;
+      case "go_to_channels":
+        navigateToStep(2, "Kênh phát");
+        return;
+      case "go_to_review":
+        navigateToStep(3, "Kiểm tra");
+        return;
+      case "go_to_launch":
+        navigateToStep(4, "Sẵn sàng");
+        return;
+      case "open_preview":
+        props.onOpenPreview();
+        setVoiceFeedback("Đã mở tín hiệu xem trước.");
+        return;
+      case "open_platforms":
+        props.onOpenPlatforms();
+        setVoiceFeedback("Đã mở quản lý kênh phát.");
+        return;
+      case "open_moderation":
+        props.onOpenModeration();
+        setVoiceFeedback("Đã mở khu vực kiểm duyệt bình luận.");
+        return;
+      case "interrupt_kol":
+        if (!isOnAir) {
+          setVoiceFeedback("Lệnh ngắt lời KOL chỉ dùng khi phiên đang phát.");
+          return;
+        }
+        if (mutationUnavailable) return explainMutationUnavailable();
+        props.onInterruptRuntime();
+        setVoiceFeedback("Đã gửi lệnh ngắt lời KOL AI.");
+        return;
+      case "pause_stream":
+        if (selectedStream.status !== "live") {
+          setVoiceFeedback(
+            selectedStream.status === "paused"
+              ? "Phiên đã ở trạng thái tạm dừng."
+              : "Chỉ có thể tạm dừng khi phiên đang phát.",
+          );
+          return;
+        }
+        if (mutationUnavailable) return explainMutationUnavailable();
+        props.onTransition("pause", "Tạm dừng phiên live bằng lệnh giọng nói một lần");
+        setVoiceFeedback("Đã gửi lệnh tạm dừng phiên.");
+        return;
+      case "resume_stream":
+        if (selectedStream.status !== "paused") {
+          setVoiceFeedback(
+            selectedStream.status === "live"
+              ? "Phiên đang phát bình thường."
+              : "Chỉ có thể tiếp tục một phiên đang tạm dừng.",
+          );
+          return;
+        }
+        if (mutationUnavailable) return explainMutationUnavailable();
+        props.onTransition("resume", "Tiếp tục phiên live bằng lệnh giọng nói một lần");
+        setVoiceFeedback("Đã gửi lệnh tiếp tục phiên.");
+        return;
+      case "start_recording":
+        if (selectedStream.status !== "live") {
+          setVoiceFeedback("Chỉ có thể ghi hình khi phiên đang phát.");
+          return;
+        }
+        if (mutationUnavailable) return explainMutationUnavailable();
+        if (recordingEgress) {
+          setVoiceFeedback("Phiên này đang được ghi hình.");
+          return;
+        }
+        props.onStartRecording();
+        setVoiceFeedback("Đã gửi lệnh bắt đầu ghi hình.");
+        return;
+      case "stop_recording":
+        if (!recordingEgress) {
+          setVoiceFeedback("Phiên này chưa ghi hình nên không có bản ghi đang chạy để dừng.");
+          return;
+        }
+        if (mutationUnavailable) return explainMutationUnavailable();
+        props.onStopEgress(recordingEgress.egress_id);
+        setVoiceFeedback("Đã gửi lệnh dừng ghi hình.");
+        return;
+      case "guarded_launch":
+        setVoiceFeedback(
+          "Vì an toàn, lệnh giọng nói không thể phát trực tiếp. Hãy kiểm tra bước Sẵn sàng rồi nhấn nút Phát trực tiếp.",
+        );
+        return;
+      case "guarded_end":
+        setVoiceFeedback(
+          "Vì an toàn, lệnh giọng nói không thể kết thúc phiên. Hãy nhấn Kết thúc và xác nhận lần hai trên màn hình.",
+        );
+        return;
+      case "help":
+        setVoiceFeedback(
+          "Bạn có thể chuyển bước, mở dự án, đồng bộ, xem trước, quản lý kênh, tạm dừng, tiếp tục hoặc ghi hình bằng giọng nói.",
+        );
+        return;
+      default:
+        setVoiceFeedback(
+          "Tôi chưa nhận ra lệnh đó. Hãy dùng một câu ngắn giống các gợi ý bên dưới.",
+        );
+    }
+  }
+
+  const voiceControl = (
+    <StudioVoiceCommand
+      feedback={voiceFeedback}
+      suggestions={voiceSuggestions(entryMode, isOnAir, selectedStream.status, step)}
+      onCommand={(action) => void handleVoiceCommand(action)}
+    />
+  );
+
+  if (entryMode === "launcher") {
+    return (
+      <div className="guided-studio is-project-launcher">
+        {!canOperate && <PermissionBanner />}
+        <StudioProjectLauncher
+          streams={streams}
+          hosts={props.hosts}
+          busyAction={busyAction}
+          canOperate={canOperate}
+          voiceControl={voiceControl}
+          onCreate={startNewJourney}
+          onOpen={(id) => {
+            setOpenedProjectID(id);
+            setStep(1);
+            props.onSelectStream(id);
+            setEntryMode("studio");
+          }}
+          onDuplicate={duplicateAndOpen}
+        />
+      </div>
+    );
+  }
+
+  if (isOnAir) {
+    return (
+      <div className="guided-studio">
+        <StudioToolbar
+          {...props}
+          onNewJourney={startNewJourney}
+          onProjects={() => setEntryMode("launcher")}
+          voiceControl={voiceControl}
+        />
+        {!canOperate && <PermissionBanner />}
+        <StudioOnAirRoom
+          stream={selectedStream}
+          hostName={castDisplayName}
+          media={activeMedia}
+          sessionAssets={props.sessionAssets}
+          isLiveAvatarActive={liveAvatarActive}
+          canOperate={canOperate}
+          busyAction={busyAction}
+          events={props.realtimeEvents}
+          realtimeState={props.realtimeState}
+          realtimeDetail={props.realtimeDetail}
+          viewerCount={props.viewers.summary?.latest_viewers || 0}
+          peakViewerCount={props.viewers.summary?.peak_viewers || 0}
+          moderationItems={props.moderationItems}
+          integrations={integrations}
+          egress={egress}
+          commentRelayGrants={props.commentRelayGrants}
+          commentReadiness={snapshotReady ? props.commentReadiness : null}
+          commentRelayIngestURL={props.commentRelayIngestURL}
+          runtimeActive={runtimeActive}
+          onNarrate={props.onLiveAvatarSpeak}
+          onSay={props.onSay}
+          onInterrupt={props.onInterruptRuntime}
+          onTransition={props.onTransition}
+          onOpenModeration={props.onOpenModeration}
+          onOpenPlatforms={props.onOpenPlatforms}
+          onOpenPreview={props.onOpenPreview}
+          onStopRuntime={props.onStopRuntime}
+          onStopEgress={props.onStopEgress}
+          onStartRecording={props.onStartRecording}
+          onCopyOBSBrowserSource={props.onCopyOBSBrowserSource}
+          onCreateCommentRelay={props.onCreateCommentRelay}
+          onRevokeCommentRelay={props.onRevokeCommentRelay}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="guided-studio">
+      <StudioToolbar
+        {...props}
+        onNewJourney={startNewJourney}
+        onProjects={() => setEntryMode("launcher")}
+        creatingNew={creatingNew}
+        voiceControl={voiceControl}
+      />
+      {!canOperate && <PermissionBanner />}
+      <StudioJourneyRail current={step} onNavigate={setStep} />
+
+      <div
+        className="studio-current-step"
+        key={`${selectedStream.id}-${step}-${creatingNew ? "new" : "existing"}`}
+      >
+        {step === 0 && (
+          <StudioKolStep
+            hosts={props.hosts}
+            configs={props.configs}
+            selectedIDs={selectedHostIDs}
+            canOperate={canOperate}
+            busy={busyAction === "studio-cast-save" || busyAction === "studio-session-create"}
+            creatingNew={creatingNew}
+            onChange={setSelectedHostIDs}
+            onContinue={() => void continueFromKolStep()}
+            onManageHosts={props.onOpenHosts}
+          />
+        )}
+
+        {step === 1 && (
+          <StudioProjectEditor
+            stream={selectedStream}
+            hosts={props.hosts}
+            hostID={activeHost.id}
+            hostName={castDisplayName}
+            mediaLibrary={props.mediaLibrary}
+            sessionAssets={props.sessionAssets}
+            runtimeHealth={runtimeHealth}
+            runtimeActive={runtimeActive}
+            catalog={runtimeCatalog}
+            voiceProfiles={props.voiceProfiles}
+            voiceProfilesState={props.voiceProfilesState}
+            selectedVoiceProfileID={props.selectedVoiceProfileID}
+            canOperate={canOperate}
+            busyAction={busyAction}
+            onSave={props.onSaveProject}
+            onUpload={props.onUploadMedia}
+            onAttach={props.onAttachMedia}
+            onUpdate={props.onUpdateMedia}
+            onDetach={props.onDetachMedia}
+            onStartRuntime={props.onStartRuntime}
+            onPrepareCatalog={props.onPrepareCatalog}
+            onSelectVoiceProfile={props.onSelectVoiceProfile}
+            onRefreshVoiceProfiles={props.onRefreshVoiceProfiles}
+            onCreateVoiceProfile={props.onCreateVoiceProfile}
+            onDeleteVoiceProfile={props.onDeleteVoiceProfile}
+            onContinue={() => {
+              setOpenedProjectID("");
+              setStep(2);
+            }}
+          />
+        )}
+
+        {step === 2 && (
+          <StudioChannelStep
+            integrations={integrations}
+            commentReadiness={snapshotReady ? props.commentReadiness : null}
+            runtimeActive={runtimeActive}
+            realtimeState={props.realtimeState}
+            destinations={destinations}
+            selectedDestinationIDs={selectedDestinationIDs}
+            canOperate={canOperate}
+            busyAction={busyAction}
+            onSelectedDestinationIDs={setSelectedDestinationIDs}
+            onConnectPlatform={props.onConnectPlatform}
+            onCreateDestination={props.onCreateDestination}
+            onDeleteDestination={props.onDeleteDestination}
+            onContinue={() => setStep(3)}
+          />
+        )}
+
+        {step === 3 && (
+          <StudioReviewStep
+            stream={selectedStream}
+            hostName={castDisplayName}
+            media={activeMedia}
+            sessionAssets={props.sessionAssets}
+            isRuntimeActive={runtimeActive}
+            isCatalogReady={catalogReady}
+            isChannelReady={channelReady}
+            voiceProfileName={
+              props.voiceProfiles.find((profile) => profile.id === props.selectedVoiceProfileID)
+                ?.display_name
+            }
+            liveAvatarActive={liveAvatarActive}
+            canOperate={canOperate}
+            busyAction={busyAction}
+            onOpenPreview={props.onOpenPreview}
+            onNarrate={props.onLiveAvatarSpeak}
+            onInterrupt={props.onInterruptRuntime}
+            onContinue={() => setStep(4)}
+          />
+        )}
+
+        {step === 4 && (
+          <StudioLaunchStep
+            stream={selectedStream}
+            hostCount={selectedHostIDs.length}
+            channelCount={connectedChannelCount}
+            canOperate={canOperate}
+            runtimeActive={runtimeActive}
+            catalogReady={catalogReady}
+            busyAction={busyAction}
+            onLaunch={() => props.onLaunchGuided(selectedDestinationIDs)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StudioToolbar({
+  streams,
+  selectedStream,
+  busyAction,
+  onSelectStream,
+  onRefresh,
+  onNewJourney,
+  onProjects,
+  creatingNew = false,
+  voiceControl,
+}: StudioExperienceProps & {
+  onNewJourney: () => void;
+  onProjects: () => void;
+  creatingNew?: boolean;
+  voiceControl?: ReactNode;
+}) {
+  return (
+    <header className="studio-toolbar">
+      <label>
+        <span>Phiên làm việc</span>
+        <select
+          value={selectedStream.id}
+          onChange={(event) => onSelectStream(event.target.value)}
+          disabled={creatingNew}
+        >
+          {streams.map((stream) => (
+            <option key={stream.id} value={stream.id}>
+              {stream.title}
+            </option>
+          ))}
+        </select>
+      </label>
+      <StatusPill
+        label={creatingNew ? "Phiên mới" : streamStatusLabel(selectedStream.status)}
+        tone={selectedStream.status === "live" ? "good" : "info"}
+      />
+      <div className="studio-toolbar-actions">
+        {voiceControl}
+        <button
+          type="button"
+          className="studio-secondary-button"
+          onClick={onProjects}
+          disabled={Boolean(busyAction)}
+        >
+          <FolderOpen size={16} /> Dự án
+        </button>
+        <button
+          type="button"
+          className="studio-secondary-button"
+          onClick={onNewJourney}
+          disabled={Boolean(busyAction)}
+        >
+          <Plus size={16} /> Phiên mới
+        </button>
+        <button
+          type="button"
+          className="studio-icon-button"
+          onClick={onRefresh}
+          disabled={Boolean(busyAction)}
+          aria-label="Đồng bộ dữ liệu Studio"
+          title="Đồng bộ dữ liệu Studio"
+        >
+          <RefreshCw size={17} />
+        </button>
+      </div>
+    </header>
+  );
+}
+
+function PermissionBanner() {
+  return (
+    <div className="studio-permission-banner" role="status">
+      <ShieldAlert size={18} />
+      <span>
+        Bạn đang ở chế độ quan sát. Chỉ chủ sở hữu hoặc quản trị viên mới có thể thay đổi phiên.
+      </span>
+    </div>
+  );
+}
+
+function initialStep(
+  stream: StreamSession,
+  runtimeActive: boolean,
+  catalogReady: boolean,
+  channelReady: boolean,
+): StudioStepIndex {
+  if (stream.status === "live" || stream.status === "paused" || stream.status === "ending")
+    return 4;
+  if (castFromStream(stream, "").length === 0) return 0;
+  if (!runtimeActive || !catalogReady) return 1;
+  if (!channelReady) return 2;
+  if (stream.status === "ready") return 4;
+  return 3;
+}
+
+function castFromStream(stream: StreamSession, fallbackHostID: string) {
+  if (Array.isArray(stream.cast) && stream.cast.length > 0) {
+    const ids = [...stream.cast]
+      .sort((left, right) => left.position - right.position)
+      .map((member) => member.ai_host_id)
+      .filter((id) => id.trim().length > 0);
+    if (ids.length > 0) return [...new Set(ids)];
+  }
+  const value = stream.metadata?.ai_host_ids;
+  if (Array.isArray(value)) {
+    const ids = value.filter(
+      (item): item is string => typeof item === "string" && item.trim().length > 0,
+    );
+    if (ids.length > 0) return [...new Set(ids)];
+  }
+  return fallbackHostID ? [fallbackHostID] : [];
+}
+
+function destinationIDsFromStream(
+  stream: StreamSession,
+  destinations: StudioExperienceProps["destinations"],
+) {
+  const value = stream.metadata?.broadcast_destination_ids;
+  if (!Array.isArray(value)) return [];
+  const activeIDs = new Set(
+    destinations.filter((item) => item.status === "active").map((item) => item.id),
+  );
+  return value.filter((item): item is string => typeof item === "string" && activeIDs.has(item));
+}
+
+function mostRecentProject(streams: StreamSession[]) {
+  return [...streams].sort((left, right) => {
+    const liveDelta =
+      Number(["live", "paused"].includes(right.status)) -
+      Number(["live", "paused"].includes(left.status));
+    if (liveDelta) return liveDelta;
+    return (
+      Date.parse(right.updated_at || right.created_at || right.scheduled_start_at) -
+      Date.parse(left.updated_at || left.created_at || left.scheduled_start_at)
+    );
+  })[0];
+}
+
+function voiceSuggestions(
+  entryMode: "launcher" | "studio",
+  isOnAir: boolean,
+  status: StreamSession["status"],
+  step: StudioStepIndex,
+) {
+  if (entryMode === "launcher") return ["Dự án mới", "Mở dự án gần nhất", "Trợ giúp"];
+  if (isOnAir) {
+    return status === "paused"
+      ? ["Tiếp tục livestream", "Mở bình luận", "Ghi hình"]
+      : ["Tạm dừng livestream", "Mở bình luận", "Ghi hình"];
+  }
+  const nextStep = [
+    "Bước nội dung",
+    "Bước kênh phát",
+    "Bước kiểm tra",
+    "Bước sẵn sàng",
+    "Mở xem trước",
+  ][step];
+  return [nextStep, "Mở dự án", "Đồng bộ"];
+}

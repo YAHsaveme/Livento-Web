@@ -1,0 +1,23 @@
+{
+  "name": "livento-web",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Independent Livento frontend applications and shared contracts",
+  "scripts": {
+    "setup": "npm ci && npm ci --prefix apps/studio && npm ci --prefix apps/site",
+    "dev": "npm run dev --prefix apps/studio",
+    "dev:site": "npm run dev --prefix apps/site",
+    "build": "npm run build --prefix apps/studio && npm run build --prefix apps/site",
+    "test": "npm run test:unit --prefix apps/studio && npm test --prefix apps/site",
+    "lint": "npm run lint --prefix apps/site",
+    "test:pwa": "npm run test:pwa --prefix apps/studio",
+    "audit": "npm audit --prefix apps/studio --audit-level=high && npm audit --prefix apps/site --audit-level=high",
+    "check:structure": "node tools/verify-repository-structure.mjs",
+    "typecheck": "npm run typecheck --prefix apps/studio && npm run typecheck --prefix apps/site",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "3.9.6"
+  }
+}

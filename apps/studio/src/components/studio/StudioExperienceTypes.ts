@@ -1,0 +1,125 @@
+import type {
+  AIHost,
+  AIHostConfig,
+  AIRuntimeAvatar,
+  AIRuntimeCatalogPreparation,
+  AIRuntimeHealth,
+  AIRuntimeMediaSource,
+  AIRuntimeSession,
+  AnalyticsViewerReport,
+  BroadcastDestination,
+  CommentRelayGrant,
+  CreateBroadcastDestinationInput,
+  CreatedCommentRelayGrant,
+  LiveKitEgress,
+  LiveAvatarHealth,
+  LiveAvatarMediaToken,
+  LiveAvatarSession,
+  ModerationQueueItem,
+  Platform,
+  PlatformIntegrationStatus,
+  Artifact,
+  PlaybackConfig,
+  SessionAssetAttachment,
+  SessionAssetRole,
+  SessionCommentReadiness,
+  RealtimeConnectionState,
+  RealtimeEvent,
+  StreamSession,
+  TTSVoiceProfile,
+} from "../../types";
+import type { StudioCanvasFormat } from "../../studio/studioComposition";
+
+export type StudioExperienceProps = {
+  streams: StreamSession[];
+  selectedStream: StreamSession;
+  hosts: AIHost[];
+  configs: AIHostConfig[];
+  activeHost: AIHost;
+  runtimeHealth: AIRuntimeHealth | null;
+  runtimeSession: AIRuntimeSession | null;
+  avatars: AIRuntimeAvatar[];
+  runtimeCatalog: AIRuntimeCatalogPreparation | null;
+  selectedAvatarID: string;
+  mediaSources: AIRuntimeMediaSource[];
+  liveAvatarHealth: LiveAvatarHealth | null;
+  liveAvatarSession: LiveAvatarSession | null;
+  liveAvatarMediaToken: LiveAvatarMediaToken | null;
+  voiceProfiles: TTSVoiceProfile[];
+  voiceProfilesState: "idle" | "loading" | "ready" | "error";
+  selectedVoiceProfileID: string;
+  realtimeEvents: RealtimeEvent[];
+  realtimeState: RealtimeConnectionState;
+  realtimeDetail: string;
+  viewers: AnalyticsViewerReport;
+  moderationItems: ModerationQueueItem[];
+  integrations: PlatformIntegrationStatus[];
+  egress: LiveKitEgress[];
+  destinations: BroadcastDestination[];
+  commentRelayGrants: CommentRelayGrant[];
+  commentReadiness: SessionCommentReadiness | null;
+  commentRelayIngestURL: string;
+  mediaLibrary: Artifact[];
+  sessionAssets: SessionAssetAttachment[];
+  snapshotSessionID: string;
+  canOperate: boolean;
+  busyAction: string | null;
+  onSelectStream: (id: string) => void;
+  onSelectAvatar: (id: string) => void;
+  onRefresh: () => void;
+  onCreateGuidedSession: (hostIDs: string[]) => Promise<string | null>;
+  onDuplicateProject: (sourceID: string) => Promise<string | null>;
+  onSaveProject: (input: {
+    title?: string;
+    script?: string;
+    canvasFormat?: StudioCanvasFormat;
+  }) => Promise<boolean>;
+  onUploadMedia: (file: File) => Promise<Artifact | null>;
+  onAttachMedia: (artifact: Artifact, role: SessionAssetRole) => Promise<boolean>;
+  onUpdateMedia: (
+    attachment: SessionAssetAttachment,
+    playbackConfig: PlaybackConfig,
+  ) => Promise<boolean>;
+  onDetachMedia: (attachmentID: string) => Promise<boolean>;
+  onSaveCast: (hostIDs: string[]) => Promise<boolean>;
+  onLaunchGuided: (destinationIDs: string[]) => Promise<boolean>;
+  onStartRuntime: () => Promise<void>;
+  onStopRuntime: () => void;
+  onInterruptRuntime: () => void;
+  onSay: (text: string) => void;
+  onPrepareCatalog: () => Promise<void>;
+  onOpenPreview: () => void;
+  onStartLiveAvatar: () => void;
+  onStopLiveAvatar: () => void;
+  onOpenLiveAvatarPreview: () => void;
+  onSelectVoiceProfile: (id: string) => void;
+  onRefreshVoiceProfiles: () => void;
+  onCreateVoiceProfile: (input: {
+    displayName: string;
+    style: string;
+    preset: boolean;
+    referenceWAV?: Blob;
+    idempotencyKey: string;
+  }) => Promise<boolean>;
+  onDeleteVoiceProfile: (id: string) => Promise<boolean>;
+  onLiveAvatarSpeak: (text: string) => void;
+  onLiveAvatarChat: (message: string) => void;
+  onLiveAvatarCommand: (command: "interrupt" | "listening/start" | "listening/stop") => void;
+  onTransition: (action: string, reason: string) => void;
+  onOpenModeration: () => void;
+  onOpenPlatforms: () => void;
+  onOpenHosts: () => void;
+  onConnectPlatform: (platform: Platform) => void;
+  onCreateDestination: (input: CreateBroadcastDestinationInput) => void;
+  onDeleteDestination: (id: string) => void;
+  onStopEgress: (id: string) => void;
+  onStartRecording: () => void;
+  onCopyOBSBrowserSource: () => void;
+  onCreateCommentRelay: (
+    label: string,
+    expiresInMinutes: number,
+  ) => Promise<CreatedCommentRelayGrant | null>;
+  onRevokeCommentRelay: (grantID: string) => Promise<boolean>;
+};
+
+export type StudioStepIndex = 0 | 1 | 2 | 3 | 4;

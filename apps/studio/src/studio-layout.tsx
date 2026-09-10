@@ -1,0 +1,425 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Room,
+  RoomEvent,
+  Track,
+  type RemoteParticipant,
+  type RemoteTrack,
+  type RemoteTrackPublication,
+} from "livekit-client";
+import {
+  studioCanvasClass,
+  studioCastClass,
+  type StudioCanvasFormat,
+} from "./studio/studioComposition";
+import "./studio-layout.scss";
+
+type LayoutAsset = {
+  attachment_id: string;
+  role:
+    | "background"
+    | "primary_video"
+    | "intro"
+    | "outro"
+    | "overlay"
+    | "product_showcase"
+    | "audio_track";
+  sort_order: number;
+  type: "image" | "video" | "audio" | "frame";
+  url: string;
+  display_name?: string;
+  playback: {
+    loop?: boolean;
+    autoplay?: boolean;
+    volume?: number;
+    start_offset_ms?: number;
+    ducking_enabled?: boolean;
+    ducking_level?: number;
+    fade_ms?: number;
+  };
+};
+
+type LayoutManifest = {
+  stream_session_id: string;
+  title: string;
+  canvas_format?: StudioCanvasFormat;
+  cast?: Array<{ ai_host_id: string; role: "primary" | "cohost"; position: number }>;
+  assets?: LayoutAsset[];
+  media_sources?: Array<{
+    ai_host_id: string;
+    role: "primary" | "cohost";
+    position: number;
+    primary: boolean;
+    livekit_url: string;
+    token: string;
+  }>;
+};
+
+type RendererConfig = { livekitURL: string; token: string; manifestURL: string };
+
+function StudioOutput() {
+  const config = useMemo(readRendererConfig, []);
+  const videoMountRef = useRef<HTMLDivElement>(null);
+  const audioMountRef = useRef<HTMLDivElement>(null);
+  const [manifest, setManifest] = useState<LayoutManifest | null>(null);
+  const [status, setStatus] = useState("Đang chuẩn bị khung phát…");
+  const [kolSpeaking, setKolSpeaking] = useState(false);
+  const [participantVideoCount, setParticipantVideoCount] = useState(0);
+
+  useEffect(() => {
+    if (!config) {
+      setStatus("Thiếu thông tin khung phát.");
+      return;
+    }
+    let disposed = false;
+    const rooms: Room[] = [];
+    const speakingRooms = new Set<number>();
+    const updateVideoTrackCount = () => {
+      if (!disposed) {
+        setParticipantVideoCount(
+          videoMountRef.current?.querySelectorAll(".livento-output-participant-video").length ?? 0,
+        );
+      }
+    };
+
+    const detachTrack = (track: RemoteTrack) => {
+      track.detach().forEach((element) => element.remove());
+      updateVideoTrackCount();
+    };
+
+    const connectSource = async (livekitURL: string, token: string, sourceIndex: number) => {
+      const room = new Room({
+        adaptiveStream: false,
+        dynacast: false,
+        disconnectOnPageLeave: true,
+      });
+      rooms.push(room);
+      room.on(
+        RoomEvent.TrackSubscribed,
+        (
+          track: RemoteTrack,
+          _publication: RemoteTrackPublication,
+          participant: RemoteParticipant,
+        ) => {
+          if (track.kind === Track.Kind.Video && videoMountRef.current) {
+            const element = track.attach() as HTMLVideoElement;
+            element.autoplay = true;
+            element.playsInline = true;
+            element.dataset.participantIdentity = participant.identity;
+            element.dataset.sourceIndex = String(sourceIndex);
+            element.className = "livento-output-participant-video";
+            videoMountRef.current.appendChild(element);
+            updateVideoTrackCount();
+          }
+          if (track.kind === Track.Kind.Audio && audioMountRef.current) {
+            const element = track.attach();
+            element.autoplay = true;
+            element.dataset.participantIdentity = participant.identity;
+            element.dataset.sourceIndex = String(sourceIndex);
+            audioMountRef.current.appendChild(element);
+          }
+        },
+      );
+      room.on(RoomEvent.TrackUnsubscribed, detachTrack);
+      room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
+        if (speakers.length > 0) speakingRooms.add(sourceIndex);
+        else speakingRooms.delete(sourceIndex);
+        setKolSpeaking(speakingRooms.size > 0);
+      });
+      await room.connect(normalizeLiveKitURL(livekitURL), token, { autoSubscribe: true });
+    };
+
+    const boot = async () => {
+      try {
+        const response = await fetch(config.manifestURL, {
+          credentials: "omit",
+          cache: "no-store",
+        });
+        if (!response.ok) throw new Error(`manifest ${response.status}`);
+        const nextManifest = (await response.json()) as LayoutManifest;
+        if (disposed) return;
+        setManifest(nextManifest);
+        const sources = [
+          { livekitURL: config.livekitURL, token: config.token },
+          ...(nextManifest.media_sources ?? []).map((source) => ({
+            livekitURL: source.livekit_url,
+            token: source.token,
+          })),
+        ];
+        const connections = await Promise.allSettled(
+          sources.map((source, index) => connectSource(source.livekitURL, source.token, index)),
+        );
+        if (disposed) return;
+        if (connections.some((connection) => connection.status === "rejected")) {
+          throw new Error("incomplete cast connection");
+        }
+        setStatus("");
+        const expectedVideos = Math.max(1, nextManifest.cast?.length ?? 1);
+        const ready = await waitForParticipantVideos(expectedVideos, 8_000);
+        if (!ready) throw new Error("incomplete cast media");
+        await waitForFirstPaint();
+        console.log("START_RECORDING");
+      } catch {
+        if (!disposed) setStatus("Không thể mở khung phát Livento.");
+      }
+    };
+    void boot();
+
+    return () => {
+      disposed = true;
+      rooms.forEach((room) => {
+        room.removeAllListeners();
+        void room.disconnect();
+      });
+      videoMountRef.current?.replaceChildren();
+      audioMountRef.current?.replaceChildren();
+      console.log("END_RECORDING");
+    };
+  }, [config]);
+
+  const assets = manifest?.assets ?? [];
+  const background = findLastAsset(assets, "background");
+  const projectVideo = findLastAssetForRoles(assets, ["primary_video", "product_showcase"]);
+  const overlays = assets.filter((asset) => asset.role === "overlay");
+  const audioTrack = findLastAsset(assets, "audio_track");
+  const effectiveCastCount = Math.max(1, participantVideoCount);
+  const canvasFormat = manifest?.canvas_format ?? "portrait";
+  const compositionClass = studioCastClass(effectiveCastCount, Boolean(projectVideo));
+
+  return (
+    <main className={`livento-output-stage ${studioCanvasClass(canvasFormat)} ${compositionClass}`}>
+      {background ? (
+        <AssetMedia asset={background} className="livento-output-background" muted />
+      ) : (
+        <div className="livento-output-background livento-output-brand-background" />
+      )}
+      <div className="livento-output-light" />
+      {projectVideo && <AssetMedia asset={projectVideo} className="livento-output-project-video" />}
+      <div
+        ref={videoMountRef}
+        className={`livento-output-cast livento-output-cast-${Math.min(effectiveCastCount, 4)}`}
+      />
+      {overlays.map((asset) => (
+        <AssetMedia
+          key={asset.attachment_id}
+          asset={asset}
+          className="livento-output-overlay"
+          muted
+        />
+      ))}
+      {manifest && (
+        <div className="livento-output-title">
+          <span>LIVENTO · KOL AI</span>
+          <strong>{manifest.title || "AI Livestream"}</strong>
+        </div>
+      )}
+      <div className="livento-output-live">
+        <i /> LIVE
+      </div>
+      {status && (
+        <div className="livento-output-status">
+          <b>LIVENTO</b>
+          <span>{status}</span>
+        </div>
+      )}
+      <div ref={audioMountRef} className="livento-output-audio" aria-hidden="true" />
+      {audioTrack && (
+        <AssetMedia
+          key={audioTrack.attachment_id}
+          asset={audioTrack}
+          className="livento-output-audio"
+          ducked={kolSpeaking}
+        />
+      )}
+    </main>
+  );
+}
+
+function AssetMedia({
+  asset,
+  className,
+  ducked = false,
+  muted = false,
+}: {
+  asset: LayoutAsset;
+  className: string;
+  ducked?: boolean;
+  muted?: boolean;
+}) {
+  const ref = useRef<HTMLMediaElement>(null);
+  const setMediaRef = (element: HTMLMediaElement | null) => {
+    ref.current = element;
+  };
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    element.volume = clampVolume(asset.playback.volume);
+    element.muted = muted;
+    if (asset.playback.autoplay !== false) void element.play().catch(() => undefined);
+    else element.pause();
+  }, [asset, muted]);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const setStartOffset = () => {
+      const offset = Number(asset.playback.start_offset_ms ?? 0);
+      if (Number.isFinite(offset) && offset > 0) element.currentTime = Math.max(0, offset / 1_000);
+    };
+    if (element.readyState >= 1) setStartOffset();
+    else element.addEventListener("loadedmetadata", setStartOffset, { once: true });
+    return () => element.removeEventListener("loadedmetadata", setStartOffset);
+  }, [asset.attachment_id, asset.playback.start_offset_ms]);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || asset.type !== "audio") return;
+    return rampMediaVolume(element, playbackVolume(asset, ducked), asset.playback.fade_ms ?? 320);
+  }, [asset, ducked]);
+  if (asset.type === "image" || asset.type === "frame") {
+    return <img className={className} src={asset.url} alt="" />;
+  }
+  if (asset.type === "audio") {
+    return (
+      <audio
+        ref={setMediaRef}
+        className={className}
+        src={asset.url}
+        autoPlay={asset.playback.autoplay !== false}
+        loop={asset.playback.loop ?? true}
+        muted={muted}
+      />
+    );
+  }
+  return (
+    <video
+      ref={setMediaRef}
+      className={className}
+      src={asset.url}
+      autoPlay={asset.playback.autoplay !== false}
+      playsInline
+      loop={asset.playback.loop ?? true}
+      muted={muted}
+    />
+  );
+}
+
+function readRendererConfig(): RendererConfig | null {
+  // OBS launch capabilities live in the URL fragment so the browser does not
+  // send them to CDN/reverse-proxy access logs. LiveKit Egress keeps its legacy
+  // query-string injection path for compatibility.
+  const fragment = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const query = new URLSearchParams(window.location.search);
+  const value = (key: string) => fragment.get(key)?.trim() || query.get(key)?.trim() || "";
+  const livekitURL = value("url");
+  const token = value("token");
+  const manifestURL = value("manifest");
+  if (!livekitURL || !token || !manifestURL || !manifestURL.startsWith("/api/v1/studio-layout/"))
+    return null;
+  return { livekitURL, token, manifestURL };
+}
+
+function findLastAsset(assets: LayoutAsset[], role: LayoutAsset["role"]) {
+  return [...assets].reverse().find((asset) => asset.role === role);
+}
+
+function findLastAssetForRoles(assets: LayoutAsset[], roles: LayoutAsset["role"][]) {
+  return [...assets].reverse().find((asset) => roles.includes(asset.role));
+}
+
+function clampVolume(value?: number) {
+  if (!Number.isFinite(value)) return 1;
+  return Math.max(0, Math.min(1, value as number));
+}
+
+function playbackVolume(asset: LayoutAsset, ducked: boolean) {
+  const base = clampVolume(asset.playback.volume);
+  if (!ducked || asset.playback.ducking_enabled === false) return base;
+  return base * clampVolume(asset.playback.ducking_level ?? 0.28);
+}
+
+function rampMediaVolume(element: HTMLMediaElement, target: number, durationMS: number) {
+  const start = element.volume;
+  const duration = Math.max(80, Math.min(5_000, Number.isFinite(durationMS) ? durationMS : 320));
+  const startedAt = performance.now();
+  let frame = 0;
+  let cancelled = false;
+  const tick = (now: number) => {
+    if (cancelled) return;
+    const progress = Math.min(1, (now - startedAt) / duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    element.volume = clampVolume(start + (target - start) * eased);
+    if (progress < 1) frame = window.requestAnimationFrame(tick);
+  };
+  frame = window.requestAnimationFrame(tick);
+  return () => {
+    cancelled = true;
+    window.cancelAnimationFrame(frame);
+  };
+}
+
+function normalizeLiveKitURL(value: string) {
+  if (value.startsWith("http://")) return `ws://${value.slice(7)}`;
+  if (value.startsWith("https://")) return `wss://${value.slice(8)}`;
+  return value;
+}
+
+async function waitForFirstPaint() {
+  if (document.fonts?.ready) await document.fonts.ready;
+  await new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
+  const media = [
+    ...document.querySelectorAll<HTMLImageElement | HTMLVideoElement>(
+      ".livento-output-stage img, .livento-output-stage video",
+    ),
+  ];
+  await Promise.race([
+    Promise.all(
+      media.map(
+        (element) =>
+          new Promise<void>((resolve) => {
+            if (
+              (element instanceof HTMLImageElement && element.complete) ||
+              (element instanceof HTMLVideoElement && element.readyState >= 2)
+            ) {
+              resolve();
+              return;
+            }
+            const done = () => resolve();
+            element.addEventListener("load", done, { once: true });
+            element.addEventListener("loadeddata", done, { once: true });
+            element.addEventListener("error", done, { once: true });
+          }),
+      ),
+    ),
+    new Promise<void>((resolve) => window.setTimeout(resolve, 5_000)),
+  ]);
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+function waitForParticipantVideos(expectedCount: number, timeoutMS: number) {
+  const count = () => document.querySelectorAll(".livento-output-participant-video").length;
+  if (count() >= expectedCount) return Promise.resolve(true);
+  return new Promise<boolean>((resolve) => {
+    const mount = document.querySelector(".livento-output-cast");
+    if (!mount) {
+      resolve(false);
+      return;
+    }
+    let timer = 0;
+    const finish = () => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+      resolve(count() >= expectedCount);
+    };
+    const observer = new MutationObserver(() => {
+      if (count() >= expectedCount) finish();
+    });
+    observer.observe(mount, { childList: true });
+    timer = window.setTimeout(finish, timeoutMS);
+  });
+}
+
+const root = document.getElementById("studio-layout-root");
+if (!root) throw new Error("Missing studio layout root");
+createRoot(root).render(<StudioOutput />);

@@ -1,0 +1,1057 @@
+export type ConnectionMode = "checking" | "connected" | "mock" | "error";
+
+export type BackendModuleKey =
+  | "command"
+  | "live-studio"
+  | "workspace"
+  | "ai-host"
+  | "stream"
+  | "platform"
+  | "moderation"
+  | "assets"
+  | "realtime"
+  | "usage"
+  | "analytics"
+  | "audit";
+
+export type StreamStatus =
+  | "draft"
+  | "scheduled"
+  | "preparing"
+  | "ready"
+  | "live"
+  | "paused"
+  | "ending"
+  | "ended"
+  | "canceled"
+  | "failed";
+
+export type Platform =
+  | "tiktok"
+  | "tiktok_shop"
+  | "facebook"
+  | "youtube"
+  | "instagram"
+  | "twitch"
+  | "shopee"
+  | "lazada"
+  | "zalo"
+  | "x"
+  | "linkedin"
+  | "kick"
+  | "api"
+  | "simulator"
+  | "custom";
+export type ModerationSeverity = "low" | "medium" | "high" | "critical";
+export type ModerationStatus =
+  | "pending"
+  | "in_review"
+  | "approved"
+  | "rejected"
+  | "blocked"
+  | "escalated"
+  | "resolved"
+  | "cancelled";
+
+export interface ApiEnvelope<T> {
+  success: boolean;
+  data?: T;
+  error?: {
+    code: string;
+    message: string;
+    retryable?: boolean;
+  };
+  request_id?: string;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  full_name?: string;
+  is_active: boolean;
+}
+
+export interface TokenResponse {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+}
+
+export interface Workspace {
+  id: string;
+  name: string;
+  slug: string;
+  created_by?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type WorkspaceRole =
+  "owner" | "admin" | "content" | "operator" | "moderator" | "viewer" | "member";
+export type AssignableWorkspaceRole = Exclude<WorkspaceRole, "owner">;
+
+export interface WorkspaceMember {
+  id: string;
+  tenant_id: string;
+  user_id: string;
+  role: WorkspaceRole;
+  email: string;
+  full_name?: string;
+  is_active: boolean;
+  joined_at?: string;
+}
+
+export interface WorkspaceInvitation {
+  id: string;
+  tenant_id: string;
+  email: string;
+  role: AssignableWorkspaceRole;
+  status: "pending" | "accepted" | "revoked" | "expired";
+  invited_by: string;
+  expires_at: string;
+  accepted_at?: string;
+  created_at: string;
+}
+
+export interface AIHost {
+  id: string;
+  tenant_id: string;
+  name: string;
+  description?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface AIHostConfig {
+  id: string;
+  ai_host_id: string;
+  tenant_id: string;
+  version: number;
+  status: "draft" | "approved" | "active" | "archived";
+  media_profile: {
+    style_preset: string;
+    resolution: "720p" | "1080p" | "4k";
+    frame_count: number;
+    voice_provider: string;
+    voice_id: string;
+    audio_settings: {
+      background_music: boolean;
+      volume_level: number;
+    };
+  };
+  prompt_config: {
+    system_prompt: string;
+    max_duration_sec: number;
+    banned_keywords?: string[];
+  };
+  created_by?: string;
+  created_at?: string;
+}
+
+export type StreamCastRole = "primary" | "cohost";
+
+export interface StreamCastMember {
+  id?: string;
+  tenant_id?: string;
+  stream_session_id?: string;
+  ai_host_id: string;
+  ai_host_config_id: string;
+  role: StreamCastRole;
+  position: number;
+  created_by?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface StreamSession {
+  id: string;
+  tenant_id: string;
+  ai_host_id: string;
+  ai_host_config_id: string;
+  title: string;
+  description?: string;
+  platform: Platform | "tiktok";
+  platform_account_id: string;
+  external_session_id?: string;
+  status: StreamStatus;
+  auto_start: boolean;
+  priority: number;
+  scheduled_start_at: string;
+  scheduled_end_at?: string;
+  actual_start_at?: string;
+  actual_end_at?: string;
+  metadata?: Record<string, unknown>;
+  cast?: StreamCastMember[];
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type AIRuntimeSessionStatus = "starting" | "active" | "stopping" | "stopped" | "failed";
+
+export interface AIRuntimeSession {
+  id: string;
+  tenant_id: string;
+  stream_session_id: string;
+  ai_host_id: string;
+  ai_host_config_id: string;
+  avatar_id?: string;
+  ai_session_id?: string;
+  status: AIRuntimeSessionStatus;
+  mode?: string;
+  livekit_url?: string;
+  last_error?: string;
+  metadata?: Record<string, unknown>;
+  started_at?: string;
+  stopped_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AIRuntimeSessionStart {
+  session: AIRuntimeSession;
+  livekit_client_token?: string;
+  media_sources?: AIRuntimeMediaSource[];
+  replayed: boolean;
+}
+
+export interface AIRuntimeHealth {
+  ok: boolean;
+  status?: string;
+  render_backend?: string;
+  store_backend?: string;
+  director_enabled?: boolean;
+  llm_engine?: string;
+  tts_engine?: string;
+  llm_load_error?: string;
+  tts_load_error?: string;
+}
+
+export interface AIRuntimeAvatar {
+  id: string;
+  tenant_id: string;
+  ai_host_id: string;
+  ai_host_config_id?: string;
+  scope: "half" | "full";
+  ref_photo_url?: string;
+  voice?: string;
+  status: "creating" | "ready" | "updating" | "deleting" | "deleted" | "failed";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AIRuntimeProduct {
+  id: string;
+  name: string;
+  description?: string;
+  price?: number;
+  original_price?: number;
+  promotion?: string;
+  colors?: string[];
+  sizes?: string[];
+  material?: string;
+  shipping?: string;
+  warranty?: string;
+  in_stock: boolean;
+  stock_total?: number;
+  ref_image?: string;
+  features?: string[];
+}
+
+export interface AIRuntimeMediaToken {
+  livekit_url: string;
+  token: string;
+  room: string;
+}
+
+export interface AIRuntimeMediaSource {
+  livekit_url: string;
+  token: string;
+  ai_host_id: string;
+  role: "primary" | "cohost";
+  position: number;
+  primary: boolean;
+}
+
+export interface AIRuntimeMediaSourcesResponse {
+  sources: AIRuntimeMediaSource[];
+}
+
+export type StudioLiveKitMedia =
+  AIRuntimeMediaSource[] | AIRuntimeMediaToken | LiveAvatarMediaToken | null;
+
+export interface AIRuntimeChatResult {
+  accepted: boolean;
+  comment_id?: string;
+  queue_stats?: Record<string, unknown>;
+}
+
+export type LiveAvatarSessionStatus = "starting" | "active" | "stopping" | "stopped" | "failed";
+export type LiveAvatarConnectionState =
+  "connecting" | "connected" | "closing" | "closed" | "failed";
+
+export interface LiveAvatarSession {
+  id: string;
+  tenant_id: string;
+  stream_session_id: string;
+  ai_host_id: string;
+  ai_host_config_id: string;
+  provider_session_id?: string;
+  avatar_id: string;
+  mode: "LITE";
+  transport: "managed_livekit" | "livento_livekit";
+  is_sandbox: boolean;
+  status: LiveAvatarSessionStatus;
+  connection_state: LiveAvatarConnectionState;
+  last_event_type?: string;
+  last_event_at?: string;
+  last_error?: string;
+  metadata?: Record<string, unknown>;
+  started_at?: string;
+  stopped_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LiveAvatarMediaToken {
+  livekit_url: string;
+  token: string;
+  room?: string;
+  expires_in_seconds?: number;
+}
+
+export interface LiveAvatarSessionStart {
+  session: LiveAvatarSession;
+  media?: LiveAvatarMediaToken;
+  replayed: boolean;
+}
+
+export interface LiveAvatarHealth {
+  ok: boolean;
+  enabled: boolean;
+  configured: boolean;
+  mode: "LITE";
+  sandbox_default: boolean;
+  production_avatar_configured: boolean;
+  llm_configured: boolean;
+  tts_configured: boolean;
+}
+
+export interface LiveAvatarSpeechResult {
+  accepted: boolean;
+  event_id: string;
+  reply?: string;
+}
+
+export type TTSVoiceProfileKind = "preset" | "cloned";
+export type TTSVoiceProfileStatus =
+  "provisioning" | "active" | "operator_review" | "failed" | "deleted";
+
+export interface TTSVoiceProfile {
+  id: string;
+  profile_kind: TTSVoiceProfileKind;
+  display_name: string;
+  style: string;
+  status: TTSVoiceProfileStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TTSVoiceProfileResult {
+  profile: TTSVoiceProfile;
+  replayed: boolean;
+}
+
+export interface AIRuntimeComment {
+  text: string;
+  t?: number;
+}
+
+export interface AIRuntimeIngestInput {
+  comments: AIRuntimeComment[];
+  viewer_count?: number;
+  msg_rate?: number;
+}
+
+export interface AIRuntimeRunPlan {
+  phases: Array<"opening" | "selling" | "closing">;
+  opening: Record<string, unknown>;
+  selling: Array<Record<string, unknown>>;
+  closing: Record<string, unknown>;
+  persona?: string;
+}
+
+export interface AIRuntimeCatalogPreparation {
+  product_count: number;
+  plan?: AIRuntimeRunPlan;
+}
+
+export type RealtimeConnectionState =
+  "idle" | "connecting" | "connected" | "reconnecting" | "closed" | "error";
+
+export interface RealtimeEvent {
+  event_id: string;
+  event_type: string;
+  event_version?: string;
+  tenant_id: string;
+  session_id?: string;
+  correlation_id?: string;
+  occurred_at: string;
+  source_topic?: string;
+  sequence?: number;
+  payload?: Record<string, unknown>;
+}
+
+export interface LiveChatEntry {
+  id: string;
+  kind: "viewer" | "ai" | "system" | "moderation";
+  platform?: Platform;
+  author: string;
+  text: string;
+  occurred_at: string;
+  priority?: number;
+  sentiment?: string;
+  amount?: string;
+}
+
+export interface LiveKitEgressStream {
+  url?: string;
+  started_at?: string;
+  ended_at?: string;
+  status?: string;
+  error?: string;
+}
+
+export interface LiveKitEgress {
+  egress_id: string;
+  room_id?: string;
+  room_name?: string;
+  status: string;
+  started_at?: string;
+  ended_at?: string;
+  updated_at?: string;
+  stream_results?: LiveKitEgressStream[];
+  file_results?: Array<{ filename?: string; location?: string; size?: number }>;
+  recording_artifact_id?: string;
+  error?: string;
+  error_code?: number;
+  details?: string;
+}
+
+export interface BroadcastDestination {
+  id: string;
+  tenant_id: string;
+  platform: Platform;
+  name: string;
+  status: "active" | "disabled";
+  redacted_url: string;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateBroadcastDestinationInput {
+  platform: Platform;
+  name: string;
+  rtmp_url?: string;
+  stream_url?: string;
+  stream_key?: string;
+}
+
+export interface StatusEvent {
+  id: string;
+  session_id: string;
+  tenant_id: string;
+  from_status?: StreamStatus;
+  to_status: StreamStatus;
+  reason?: string;
+  actor_id?: string;
+  occurred_at: string;
+}
+
+export interface ModerationQueueItem {
+  id: string;
+  tenant_id: string;
+  session_id?: string;
+  platform: Platform | "tiktok";
+  source_type:
+    "chat_message" | "ai_output" | "platform_webhook" | "operator_report" | "system_policy";
+  subject_type: "comment" | "reply" | "script" | "product_claim" | "user" | "stream" | "other";
+  author_username?: string;
+  content_text: string;
+  content_language?: string;
+  categories?: string[];
+  severity: ModerationSeverity;
+  priority: number;
+  status: ModerationStatus;
+  risk_score?: number;
+  policy_reason?: string;
+  reviewer_id?: string;
+  due_at?: string;
+  created_at?: string;
+}
+
+export interface RuleEvaluationResult {
+  version: string;
+  action: "allow" | "review" | "block" | "escalate";
+  status?: ModerationStatus;
+  severity: ModerationSeverity;
+  priority: number;
+  risk_score: number;
+  categories?: string[];
+  policy_reason?: string;
+  passed: boolean;
+}
+
+export interface PlatformRouteRequest {
+  tenant_id: string;
+  session_id: string;
+  stream_id?: string;
+  platform: Platform;
+  event_id?: string;
+  request_id?: string;
+  correlation_id?: string;
+  idempotency_key?: string;
+  received_at?: string;
+  payload: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+}
+
+export interface PlatformRouteResponse {
+  status: "accepted" | "duplicate" | "skipped";
+  platform: Platform;
+  count: number;
+  routed: number;
+  duplicates: number;
+  skipped?: Array<{ event_id?: string; reason: string }>;
+  events?: Array<Record<string, unknown>>;
+  results?: Array<Record<string, unknown>>;
+}
+
+export type PlatformAccessLevel =
+  | "public_api"
+  | "public_api_limited"
+  | "app_review"
+  | "partner_approval"
+  | "manual_rtmp"
+  | "custom";
+
+export type PlatformIntegrationState =
+  | "connected"
+  | "ready_to_connect"
+  | "missing_credentials"
+  | "requires_partner_approval"
+  | "manual_setup"
+  | "implementation_pending";
+
+export interface PlatformCapabilities {
+  oauth: boolean;
+  create_live: boolean;
+  rtmp_publish: boolean;
+  live_chat_read: boolean;
+  live_chat_write: boolean;
+  webhooks: boolean;
+  viewer_metrics: boolean;
+  commerce: boolean;
+  content_publishing: boolean;
+}
+
+export interface PlatformDefinition {
+  id: Platform;
+  name: string;
+  category: string;
+  access_level: PlatformAccessLevel;
+  connection_modes: string[];
+  capabilities: PlatformCapabilities;
+  documentation_url?: string;
+  notes?: string[];
+}
+
+export interface PlatformIntegrationStatus {
+  platform: PlatformDefinition;
+  state: PlatformIntegrationState;
+  configured: boolean;
+  partner_approved: boolean;
+  rtmp_enabled: boolean;
+  webhook_configured: boolean;
+  connection_count: number;
+  active_connection_count: number;
+  missing_configuration?: string[];
+  required_actions?: string[];
+  oauth_adapter_available?: boolean;
+  live_control_available?: boolean;
+}
+
+export interface PlatformIntegrationCatalog {
+  tenant_id: string;
+  generated_at: string;
+  items: PlatformIntegrationStatus[];
+}
+
+export type CommentReadinessState =
+  "ready" | "provisioning" | "degraded" | "action_required" | "unavailable";
+export type CommentSourceMode = "provider_api" | "companion" | "unavailable";
+
+export interface SessionCommentReadiness {
+  tenant_id: string;
+  session_id: string;
+  platform: Platform;
+  account_connected: boolean;
+  session_linked: boolean;
+  source_mode: CommentSourceMode;
+  state: CommentReadinessState;
+  provider_binding_state?: string;
+  realtime_comments_entitled: boolean;
+  active_companion_count: number;
+  pending_delivery_count: number;
+  last_source_success_at?: string;
+  last_comment_at?: string;
+  updated_at: string;
+}
+
+export interface TikTokAuthorizationURL {
+  authorization_url: string;
+  state: string;
+  redirect_uri: string;
+  scopes: string[];
+  expires_at: string;
+}
+
+export interface PlatformAuthorizationURL extends TikTokAuthorizationURL {
+  platform: Platform;
+}
+
+export interface PlatformOAuthConnection {
+  id: string;
+  tenant_id: string;
+  platform: Platform;
+  external_account_id: string;
+  account_name: string;
+  status: string;
+  token_expires_at?: string;
+  refresh_expires_at?: string;
+  metadata?: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlatformOAuthExchangeResponse {
+  platform: Platform;
+  connections: PlatformOAuthConnection[];
+}
+
+export interface TikTokConnection {
+  id: string;
+  tenant_id: string;
+  platform: "tiktok";
+  external_account_id: string;
+  account_name: string;
+  status: string;
+  token_expires_at?: string;
+  refresh_expires_at?: string;
+  metadata?: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TikTokConnectionProfile {
+  connection_id: string;
+  open_id: string;
+  union_id?: string;
+  display_name: string;
+  avatar_url?: string;
+}
+
+export interface TikTokExchangeCodeResponse {
+  connection: TikTokConnection;
+  profile: TikTokConnectionProfile;
+}
+
+export interface MediaJobRequest {
+  tenant_id: string;
+  user_id: string;
+  session_id: string;
+  stream_id?: string;
+  script_id?: string;
+  script: string;
+  language?: string;
+  style?: string;
+  duration_ms?: number;
+  output_types?: string[];
+  metadata?: Record<string, unknown>;
+}
+
+export interface Artifact {
+  id: string;
+  tenant_id: string;
+  job_id?: string;
+  type: "text" | "audio" | "frame" | "image" | "video" | "thumbnail";
+  url: string;
+  storage_key?: string;
+  status: "pending" | "ready" | "failed" | "archived";
+  format?: string;
+  duration_ms?: number;
+  checksum_sha256?: string;
+  metadata?: Record<string, unknown>;
+  created_at?: string;
+}
+
+export interface OBSBrowserSource {
+  url: string;
+  expires_at: string;
+  width: number;
+  height: number;
+  fps: number;
+  refresh_after_seconds: number;
+}
+
+export interface CommentRelayGrant {
+  id: string;
+  tenant_id: string;
+  session_id: string;
+  label: string;
+  created_by: string;
+  expires_at: string;
+  last_seen_at?: string;
+  last_message_at?: string;
+  message_count: number;
+  revoked_at?: string;
+  revoked_by?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreatedCommentRelayGrant {
+  grant: CommentRelayGrant;
+  token: string;
+  ingest_path: string;
+}
+
+export type AIRuntimeEventType = "viewer.comment" | "viewer.join" | "viewer.follow" | "viewer.like";
+
+export interface AIRuntimePlatformEvent {
+  event_id: string;
+  platform: string;
+  source_stream_id: string;
+  occurred_at: number;
+  type: AIRuntimeEventType;
+  viewer?: { viewer_id: string; display_name?: string; avatar_url?: string };
+  payload: { text?: string; count?: number };
+}
+
+export interface AIRuntimeEventsResponse {
+  events: Array<{ event_id: string; status: string; comment_id?: string; reason?: string }>;
+  accepted: number;
+  duplicate: number;
+  rejected: number;
+}
+
+export interface AIRuntimeRuntimeConfig {
+  comment_rate?: number;
+  max_qa_clusters_per_window?: number;
+  qa_window_hard_timeout_sec?: number;
+  qa_topic_cooldown_sec?: number;
+  answer_cache_variants?: number;
+  prepared_turn_depth?: number;
+  transient_retry_count?: number;
+  demand_pivot_enter_share?: number;
+  demand_pivot_exit_share?: number;
+  demand_pivot_min_comments?: number;
+  demand_pivot_score_margin?: number;
+}
+
+export type SessionAssetRole =
+  | "primary_video"
+  | "intro"
+  | "outro"
+  | "background"
+  | "overlay"
+  | "product_showcase"
+  | "audio_track"
+  | "thumbnail";
+
+export interface PlaybackConfig {
+  loop?: boolean;
+  autoplay?: boolean;
+  volume?: number;
+  start_offset_ms?: number;
+  ducking_enabled?: boolean;
+  ducking_level?: number;
+  fade_ms?: number;
+}
+
+export interface SessionAssetAttachment {
+  id: string;
+  tenant_id: string;
+  session_id: string;
+  artifact_id: string;
+  role: SessionAssetRole;
+  sort_order: number;
+  playback_config: PlaybackConfig;
+  attached_by?: string;
+  attached_at: string;
+  artifact?: Artifact;
+}
+
+export interface StudioMediaUploadTicket {
+  artifact_id: string;
+  upload_url: string;
+  headers: Record<string, string>;
+  expires_at: string;
+}
+
+export interface LiveMetric {
+  label: string;
+  value: string;
+  change: string;
+  tone: "good" | "warn" | "danger" | "info";
+}
+
+export type BudgetAction = "allow" | "downgrade" | "lock";
+
+export interface BudgetDowngradeProfile {
+  disable_video: boolean;
+  disable_images: boolean;
+  disable_frames: boolean;
+  max_resolution?: string;
+  max_frame_rate?: number;
+  preserve_text: boolean;
+  preserve_audio: boolean;
+}
+
+export interface BudgetPolicy {
+  tenant_id: string;
+  enabled: boolean;
+  currency: "USD";
+  monthly_limit_usd: string;
+  downgrade_threshold_bps: number;
+  lock_threshold_bps: number;
+  reservation_ttl_seconds: number;
+  downgrade_profile: BudgetDowngradeProfile;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BudgetSnapshot {
+  period_start: string;
+  period_end: string;
+  actual_cost_usd: string;
+  reserved_cost_usd: string;
+  evaluated_at: string;
+}
+
+export interface BudgetSummary {
+  policy: BudgetPolicy;
+  snapshot: BudgetSnapshot;
+  current_action: BudgetAction;
+  current_reason: string;
+  used_cost_usd: string;
+  remaining_cost_usd: string;
+  utilization_bps: number;
+}
+
+export interface BudgetPolicyUpdate {
+  enabled: boolean;
+  monthly_limit_usd: string;
+  downgrade_threshold_bps: number;
+  lock_threshold_bps: number;
+  reservation_ttl_seconds: number;
+  downgrade_profile: BudgetDowngradeProfile;
+  expected_version: number;
+}
+
+export interface AnalyticsOverview {
+  from: string;
+  to: string;
+  streams_started: number;
+  streams_completed: number;
+  streams_failed: number;
+  engagements: number;
+  unique_viewers: number;
+  ai_requests: number;
+  ai_failures: number;
+  input_tokens: number;
+  output_tokens: number;
+  gpu_seconds: number;
+  moderation_flags: number;
+}
+
+export type AnalyticsMetric =
+  | "streams_started"
+  | "engagements"
+  | "ai_requests"
+  | "ai_failures"
+  | "gpu_seconds"
+  | "tokens"
+  | "moderation_flags"
+  | "usage";
+
+export interface AnalyticsTimeSeriesPoint {
+  timestamp: string;
+  value: number;
+}
+
+export interface AnalyticsTimeSeries {
+  metric: AnalyticsMetric;
+  interval: "hour" | "day" | "week";
+  points: AnalyticsTimeSeriesPoint[];
+}
+
+export interface AnalyticsBreakdownItem {
+  key: string;
+  quantity: number;
+  events: number;
+}
+
+export type AnalyticsInterval = "minute" | "5m" | "15m" | "hour" | "day" | "week";
+
+export interface AnalyticsViewerSummary {
+  latest_viewers: number;
+  peak_viewers: number;
+  average_viewers: number;
+  sample_count: number;
+  latest_at?: string;
+}
+
+export interface AnalyticsViewerPoint extends AnalyticsViewerSummary {
+  timestamp: string;
+}
+
+export interface AnalyticsViewerReport {
+  from: string;
+  to: string;
+  interval: AnalyticsInterval;
+  session_id?: string;
+  platform?: string;
+  source: "platform_snapshot";
+  summary: AnalyticsViewerSummary;
+  points: AnalyticsViewerPoint[];
+}
+
+export interface AnalyticsLatencySummary {
+  sample_count: number;
+  average_ms: number;
+  p50_ms: number;
+  p90_ms: number;
+  p95_ms: number;
+  p99_ms: number;
+  max_ms: number;
+}
+
+export interface AnalyticsLatencyPoint {
+  timestamp: string;
+  sample_count: number;
+  average_ms: number;
+  p50_ms: number;
+  p95_ms: number;
+  p99_ms: number;
+}
+
+export interface AnalyticsLatencyReport {
+  from: string;
+  to: string;
+  interval: AnalyticsInterval;
+  session_id?: string;
+  model_id?: string;
+  scope: "ai";
+  unit: "milliseconds";
+  summary: AnalyticsLatencySummary;
+  points: AnalyticsLatencyPoint[];
+}
+
+export interface AnalyticsCostSummary {
+  total_cost_usd: string;
+  average_cost_per_event_usd: string;
+  event_count: number;
+  currency: "USD";
+  pricing_basis: "provider_reported";
+}
+
+export interface AnalyticsCostPoint {
+  timestamp: string;
+  cost_usd: string;
+  cumulative_cost_usd: string;
+  event_count: number;
+}
+
+export interface AnalyticsCostBreakdownItem {
+  key: string;
+  cost_usd: string;
+  event_count: number;
+  percentage: number;
+}
+
+export interface AnalyticsCostReport {
+  from: string;
+  to: string;
+  interval: AnalyticsInterval;
+  session_id?: string;
+  group_by: "provider" | "model";
+  summary: AnalyticsCostSummary;
+  points: AnalyticsCostPoint[];
+  breakdown: AnalyticsCostBreakdownItem[];
+}
+
+export interface WebTrafficSummary {
+  page_views: number;
+  sessions: number;
+  unique_visitors: number;
+  clicks: number;
+  engaged_sessions: number;
+  returning_visitors: number;
+  average_views_per_session: number;
+  average_clicks_per_session: number;
+  average_sessions_per_visitor: number;
+  engagement_rate: number;
+}
+
+export interface WebTrafficPoint {
+  timestamp: string;
+  page_views: number;
+  sessions: number;
+  unique_visitors: number;
+  clicks: number;
+}
+
+export interface WebTrafficBreakdownItem {
+  key: string;
+  page_views: number;
+  clicks: number;
+  sessions: number;
+  unique_visitors: number;
+}
+
+export interface WebTrafficFrequencyBucket {
+  bucket: "1 phiên" | "2-3 phiên" | "4+ phiên";
+  visitors: number;
+}
+
+export interface WebTrafficReport {
+  from: string;
+  to: string;
+  site_id: string;
+  source: "first_party_consent";
+  summary: WebTrafficSummary;
+  points: WebTrafficPoint[];
+  top_pages: WebTrafficBreakdownItem[];
+  top_targets: WebTrafficBreakdownItem[];
+  frequency: WebTrafficFrequencyBucket[];
+}
+
+export interface ActivityEvent {
+  id: string;
+  at: string;
+  title: string;
+  detail: string;
+  source: string;
+  tone: "good" | "warn" | "danger" | "info";
+}
+
+export interface BackendModule {
+  key: BackendModuleKey;
+  label: string;
+  description: string;
+  endpoints: string[];
+  readiness: number;
+  risk: "low" | "medium" | "high";
+}

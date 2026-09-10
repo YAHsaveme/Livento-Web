@@ -1,0 +1,21 @@
+{
+  "name": "@livento/web-contract",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./auth": "./src/auth.ts",
+    "./brand": "./src/brand.ts",
+    "./navigation": "./src/navigation.ts",
+    "./platforms": "./src/platforms.ts",
+    "./routes": "./src/routes.ts",
+    "./studio": "./src/studio.ts",
+    "./analytics": "./src/analytics.ts",
+    "./tokens.scss": "./styles/tokens.scss"
+  },
+  "files": [
+    "src",
+    "styles"
+  ]
+}

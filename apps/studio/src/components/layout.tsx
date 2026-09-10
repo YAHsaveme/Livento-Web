@@ -1,0 +1,157 @@
+import { Bell, ChevronDown, Cloud, MoreHorizontal, RefreshCcw, Wifi } from "lucide-react";
+import liventoLogo from "../../assets/livento-logo.png";
+import { moduleIcons } from "../icons";
+import { connectionLabel } from "../labels";
+import { modules } from "../mockData";
+import type { BackendModule, BackendModuleKey, ConnectionMode } from "../types";
+import { StatusPill } from "./common";
+
+const primaryNavigation: Array<{ key: BackendModuleKey; label: string }> = [
+  { key: "live-studio", label: "Studio" },
+  { key: "ai-host", label: "KOL AI" },
+  { key: "analytics", label: "Kết quả" },
+  { key: "workspace", label: "Cài đặt" },
+];
+
+const primaryKeys = new Set(primaryNavigation.map((item) => item.key));
+const advancedModules = modules.filter((item) => !primaryKeys.has(item.key));
+
+export function Sidebar({
+  activeModule,
+  onSelect,
+  connection,
+}: {
+  activeModule: BackendModuleKey;
+  onSelect: (key: BackendModuleKey) => void;
+  connection: ConnectionMode;
+}) {
+  return (
+    <aside className="sidebar">
+      <a className="brand-lockup" href="/" aria-label="Trang chủ LIVENTO">
+        <span className="brand-mark" aria-hidden="true">
+          <img src={liventoLogo} alt="" />
+        </span>
+        <span>
+          LIVENTO<small>AI Livestream Studio</small>
+        </span>
+      </a>
+
+      <nav className="module-nav" aria-label="Điều hướng Studio LIVENTO">
+        {primaryNavigation.map((navigationItem) => {
+          const item = modules.find((module) => module.key === navigationItem.key);
+          if (!item) return null;
+          const Icon = moduleIcons[navigationItem.key];
+          return (
+            <button
+              type="button"
+              key={navigationItem.key}
+              className={navigationItem.key === activeModule ? "nav-item active" : "nav-item"}
+              aria-label={navigationItem.label}
+              title={item.description}
+              onClick={() => onSelect(navigationItem.key)}
+            >
+              <Icon size={18} />
+              <span>{navigationItem.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <details
+        className="advanced-nav"
+        open={advancedModules.some((item) => item.key === activeModule)}
+      >
+        <summary>
+          <MoreHorizontal size={18} />
+          <span>Quản lý nâng cao</span>
+          <ChevronDown size={15} />
+        </summary>
+        <div>
+          {advancedModules.map((item) => {
+            const Icon = moduleIcons[item.key];
+            return (
+              <button
+                type="button"
+                key={item.key}
+                className={item.key === activeModule ? "nav-item active" : "nav-item"}
+                onClick={() => onSelect(item.key)}
+                title={item.description}
+              >
+                <Icon size={17} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+          <a className="nav-item" href="/van-hanh-ai">
+            Vận hành AI
+          </a>
+        </div>
+      </details>
+
+      <div className={`connection-tile ${connection}`}>
+        <Wifi size={18} />
+        <span>
+          {connection === "connected"
+            ? "LIVENTO đang hoạt động"
+            : connection === "checking"
+              ? "Đang kiểm tra kết nối"
+              : connection === "mock"
+                ? "Chế độ xem thử"
+                : "Chưa thể kết nối"}
+        </span>
+      </div>
+    </aside>
+  );
+}
+
+export function TopBar({
+  connection,
+  toast,
+  onRefresh,
+}: {
+  connection: ConnectionMode;
+  toast: string;
+  onRefresh: () => void;
+}) {
+  return (
+    <header className="topbar">
+      <div className="search-shell">
+        <Cloud size={17} />
+        <span>{toast}</span>
+      </div>
+      <div className="top-actions">
+        <button
+          className="icon-action"
+          type="button"
+          aria-label="Làm mới trạng thái hệ thống"
+          onClick={onRefresh}
+          title="Làm mới trạng thái hệ thống"
+        >
+          <RefreshCcw size={18} />
+        </button>
+        <button className="icon-action" type="button" aria-label="Thông báo" title="Thông báo">
+          <Bell size={18} />
+        </button>
+        <StatusPill
+          label={connectionLabel(connection)}
+          tone={connection === "connected" ? "good" : "warn"}
+        />
+      </div>
+    </header>
+  );
+}
+
+export function ModuleHeader({ module }: { module: BackendModule }) {
+  const Icon = moduleIcons[module.key];
+  return (
+    <div className="module-header">
+      <div>
+        <div className="eyebrow">
+          <Icon size={15} /> Khu vực làm việc
+        </div>
+        <h1>{module.label}</h1>
+        <p>{module.description}</p>
+      </div>
+    </div>
+  );
+}

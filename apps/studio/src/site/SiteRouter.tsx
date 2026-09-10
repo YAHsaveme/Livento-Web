@@ -1,0 +1,136 @@
+import { normalizeRoutePath, routePaths } from "@livento/web-contract";
+import { lazy, Suspense } from "react";
+import { HomePage } from "./home/HomePage";
+import { NotFoundPage } from "./pages/NotFoundPage";
+import { LiventoLoader } from "./components/LiventoLoader";
+import { SupportDock } from "./support/SupportDock";
+import { PWAStatusNotice } from "./pwa/PWAStatusNotice";
+import { WebAnalyticsConsent } from "./privacy/WebAnalyticsConsent";
+
+const DashboardApp = lazy(() => import("../App"));
+const RuntimeOperations = lazy(() =>
+  import("../features/runtime-operations/RuntimeOperations").then((module) => ({
+    default: module.RuntimeOperations,
+  })),
+);
+const ForgotPasswordPage = lazy(() =>
+  import("./auth/ForgotPasswordPage").then((module) => ({ default: module.ForgotPasswordPage })),
+);
+const InvitationPage = lazy(() =>
+  import("./auth/InvitationPage").then((module) => ({ default: module.InvitationPage })),
+);
+const LoginPage = lazy(() =>
+  import("./auth/LoginPage").then((module) => ({ default: module.LoginPage })),
+);
+const RegisterPage = lazy(() =>
+  import("./auth/RegisterPage").then((module) => ({ default: module.RegisterPage })),
+);
+const CheckoutPage = lazy(() =>
+  import("./billing/CheckoutPage").then((module) => ({ default: module.CheckoutPage })),
+);
+const PaymentResultPage = lazy(() =>
+  import("./billing/PaymentResultPage").then((module) => ({ default: module.PaymentResultPage })),
+);
+const PlatformOAuthCallbackPage = lazy(() =>
+  import("./platform/PlatformOAuthCallbackPage").then((module) => ({
+    default: module.PlatformOAuthCallbackPage,
+  })),
+);
+const TikTokOAuthCallbackPage = lazy(() =>
+  import("./tiktok/TikTokOAuthCallbackPage").then((module) => ({
+    default: module.TikTokOAuthCallbackPage,
+  })),
+);
+const AboutPage = lazy(() =>
+  import("./pages/AboutPage").then((module) => ({ default: module.AboutPage })),
+);
+const ContactPage = lazy(() =>
+  import("./pages/ContactPage").then((module) => ({ default: module.ContactPage })),
+);
+const DownloadPage = lazy(() =>
+  import("./pages/DownloadPage").then((module) => ({ default: module.DownloadPage })),
+);
+const LegalPage = lazy(() =>
+  import("./pages/LegalPage").then((module) => ({ default: module.LegalPage })),
+);
+const MarketplacePage = lazy(() =>
+  import("./pages/MarketplacePage").then((module) => ({ default: module.MarketplacePage })),
+);
+const ProductPage = lazy(() =>
+  import("./pages/ProductPage").then((module) => ({ default: module.ProductPage })),
+);
+
+function currentPath() {
+  return normalizeRoutePath(window.location.pathname);
+}
+
+export function SiteRouter() {
+  let page;
+  switch (currentPath()) {
+    case routePaths.home:
+      page = <HomePage />;
+      break;
+    case routePaths.product:
+      page = <ProductPage />;
+      break;
+    case routePaths.kolMarketplace:
+      page = <MarketplacePage />;
+      break;
+    case routePaths.about:
+      page = <AboutPage />;
+      break;
+    case routePaths.privacy:
+      page = <LegalPage type="privacy" />;
+      break;
+    case routePaths.terms:
+      page = <LegalPage type="terms" />;
+      break;
+    case routePaths.login:
+      page = <LoginPage />;
+      break;
+    case routePaths.register:
+      page = <RegisterPage />;
+      break;
+    case routePaths.invitation:
+      page = <InvitationPage />;
+      break;
+    case routePaths.forgotPassword:
+      page = <ForgotPasswordPage />;
+      break;
+    case routePaths.contact:
+      page = <ContactPage />;
+      break;
+    case routePaths.download:
+      page = <DownloadPage />;
+      break;
+    case routePaths.checkout:
+      page = <CheckoutPage />;
+      break;
+    case routePaths.paymentResult:
+      page = <PaymentResultPage />;
+      break;
+    case routePaths.tikTokOAuthCallback:
+      page = <TikTokOAuthCallbackPage />;
+      break;
+    case routePaths.platformOAuthCallback:
+      page = <PlatformOAuthCallbackPage />;
+      break;
+    case routePaths.studio:
+      page = <DashboardApp />;
+      break;
+    case routePaths.runtimeOperations:
+      page = <RuntimeOperations />;
+      break;
+    default:
+      page = <NotFoundPage />;
+  }
+
+  return (
+    <>
+      <Suspense fallback={<LiventoLoader />}>{page}</Suspense>
+      <PWAStatusNotice />
+      {currentPath() !== routePaths.runtimeOperations && <SupportDock />}
+      <WebAnalyticsConsent path={currentPath()} />
+    </>
+  );
+}

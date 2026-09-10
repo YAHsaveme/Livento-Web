@@ -1,0 +1,111 @@
+import type React from "react";
+import { api } from "../../api";
+import type {
+  AnalyticsBreakdownItem,
+  AnalyticsCostReport,
+  AnalyticsLatencyReport,
+  AnalyticsMetric,
+  AnalyticsOverview,
+  AnalyticsTimeSeries,
+  AnalyticsViewerReport,
+  BudgetPolicyUpdate,
+  BudgetSummary,
+  WebTrafficReport,
+} from "../../types";
+
+interface AnalyticsContext {
+  runAction: <T>(
+    key: string,
+    label: string,
+    action: () => Promise<T>,
+    onSuccess?: (result: T) => void,
+  ) => Promise<T | undefined>;
+  activeTenantID: string;
+  setBudgetSummary: React.Dispatch<React.SetStateAction<BudgetSummary>>;
+  analyticsMetric: AnalyticsMetric;
+  selectedStreamID: string;
+  setAnalyticsOverview: React.Dispatch<React.SetStateAction<AnalyticsOverview>>;
+  setAnalyticsSeries: React.Dispatch<React.SetStateAction<AnalyticsTimeSeries>>;
+  setAnalyticsUsage: React.Dispatch<React.SetStateAction<AnalyticsBreakdownItem[]>>;
+  setAnalyticsPlatforms: React.Dispatch<React.SetStateAction<AnalyticsBreakdownItem[]>>;
+  setAnalyticsViewers: React.Dispatch<React.SetStateAction<AnalyticsViewerReport>>;
+  setAnalyticsLatency: React.Dispatch<React.SetStateAction<AnalyticsLatencyReport>>;
+  setAnalyticsCost: React.Dispatch<React.SetStateAction<AnalyticsCostReport>>;
+  setAnalyticsWebTraffic: React.Dispatch<React.SetStateAction<WebTrafficReport | null>>;
+  setAnalyticsMetric: React.Dispatch<React.SetStateAction<AnalyticsMetric>>;
+}
+
+export function createAnalyticsActions(context: AnalyticsContext) {
+  const {
+    runAction,
+    activeTenantID,
+    setBudgetSummary,
+    analyticsMetric,
+    selectedStreamID,
+    setAnalyticsOverview,
+    setAnalyticsSeries,
+    setAnalyticsUsage,
+    setAnalyticsPlatforms,
+    setAnalyticsViewers,
+    setAnalyticsLatency,
+    setAnalyticsCost,
+    setAnalyticsWebTraffic,
+    setAnalyticsMetric,
+  } = context;
+  async function reloadBudget() {
+    await runAction(
+      "budget-reload",
+      "Làm mới ngân sách",
+      () => api.getBudgetSummary(activeTenantID),
+      setBudgetSummary,
+    );
+  }
+
+  async function saveBudgetPolicy(update: BudgetPolicyUpdate) {
+    await runAction(
+      "budget-save",
+      "Lưu chính sách ngân sách",
+      () => api.updateBudgetPolicy(activeTenantID, update),
+      (policy) => {
+        setBudgetSummary((current) => ({ ...current, policy }));
+      },
+    );
+  }
+
+  async function reloadAnalytics(metric = analyticsMetric) {
+    await runAction(
+      "analytics-reload",
+      "Làm mới dữ liệu phân tích",
+      async () => {
+        const [overview, series, usage, platforms, viewers, latency, cost, webTraffic] =
+          await Promise.all([
+            api.getAnalyticsOverview(activeTenantID),
+            api.getAnalyticsTimeSeries(activeTenantID, metric),
+            api.getAnalyticsUsage(activeTenantID),
+            api.getAnalyticsPlatforms(activeTenantID),
+            api.getAnalyticsViewers(activeTenantID, selectedStreamID),
+            api.getAnalyticsLatency(activeTenantID, selectedStreamID),
+            api.getAnalyticsCost(activeTenantID, selectedStreamID),
+            api.getAnalyticsWebTraffic(activeTenantID).catch(() => null),
+          ]);
+        return { overview, series, usage, platforms, viewers, latency, cost, webTraffic };
+      },
+      (result) => {
+        setAnalyticsOverview(result.overview);
+        setAnalyticsSeries(result.series);
+        setAnalyticsUsage(result.usage);
+        setAnalyticsPlatforms(result.platforms);
+        setAnalyticsViewers(result.viewers);
+        setAnalyticsLatency(result.latency);
+        setAnalyticsCost(result.cost);
+        setAnalyticsWebTraffic(result.webTraffic);
+      },
+    );
+  }
+
+  function changeAnalyticsMetric(metric: AnalyticsMetric) {
+    setAnalyticsMetric(metric);
+    void reloadAnalytics(metric);
+  }
+  return { reloadBudget, saveBudgetPolicy, reloadAnalytics, changeAnalyticsMetric };
+}

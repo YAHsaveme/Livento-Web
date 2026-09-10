@@ -1,0 +1,231 @@
+import { ArrowRight, Building2, Check, LoaderCircle, ShieldCheck } from "lucide-react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { api } from "../../api";
+import { customerApi, isTrustedMoMoCheckout } from "../../customer/api";
+import { formatVND, workspaceSlug } from "../../customer/format";
+import type { ServicePlan } from "../../customer/types";
+import type { Workspace } from "../../types";
+import { SiteFrame } from "../components/SiteFrame";
+import { useDocumentTitle } from "../useDocumentTitle";
+import { paymentOrderKey, paymentTenantKey } from "./storage";
+
+function periodLabel(plan: ServicePlan) {
+  if (plan.billing_period_unit === "day") return "Hiệu lực trọn 24 giờ";
+  if (plan.billing_period_count === 1) return "Chu kỳ 01 tháng";
+  if (plan.billing_period_count === 3) return "Chu kỳ 03 tháng";
+  if (plan.billing_period_count === 12) return "Chu kỳ 12 tháng";
+  return `Chu kỳ ${plan.billing_period_count} tháng`;
+}
+
+export function CheckoutPage() {
+  useDocumentTitle("Thanh toán gói LIVENTO");
+  const planCode = new URLSearchParams(window.location.search).get("plan") || "";
+  const [plan, setPlan] = useState<ServicePlan | null>(null);
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [tenantID, setTenantID] = useState("");
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [authenticated, setAuthenticated] = useState<boolean | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const loginURL = useMemo(
+    () =>
+      `/dang-nhap?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`,
+    [],
+  );
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const plans = await customerApi.listPlans();
+        if (!active) return;
+        setPlan(plans.find((item) => item.code === planCode && item.checkout_enabled) || null);
+        const hasSession = Boolean(api.token) || (await api.refreshSession());
+        if (!active) return;
+        setAuthenticated(hasSession);
+        if (!hasSession) return;
+        const items = await api.listWorkspaces();
+        if (!active) return;
+        setWorkspaces(items);
+        setTenantID(items[0]?.id || "");
+      } catch (loadError) {
+        if (active) {
+          setError(
+            loadError instanceof Error ? loadError.message : "Chưa thể tải thông tin thanh toán.",
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [planCode]);
+
+  async function createWorkspace(event: FormEvent) {
+    event.preventDefault();
+    if (workspaceName.trim().length < 2) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      const workspace = await api.createWorkspace(
+        workspaceName.trim(),
+        workspaceSlug(workspaceName),
+      );
+      setWorkspaces([workspace]);
+      setTenantID(workspace.id);
+    } catch (createError) {
+      setError(createError instanceof Error ? createError.message : "Chưa thể tạo nhóm làm việc.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function checkout() {
+    if (!plan || !tenantID) return;
+    setSubmitting(true);
+    setError("");
+    try {
+      const session = await customerApi.createCheckout(tenantID, plan.code);
+      if (!isTrustedMoMoCheckout(session.checkout_url)) {
+        throw new Error("Địa chỉ thanh toán không thuộc hệ thống MoMo được tin cậy.");
+      }
+      window.sessionStorage.setItem(paymentOrderKey, session.order_id);
+      window.sessionStorage.setItem(paymentTenantKey, tenantID);
+      window.location.assign(session.checkout_url);
+    } catch (checkoutError) {
+      setError(
+        checkoutError instanceof Error ? checkoutError.message : "Chưa thể khởi tạo thanh toán.",
+      );
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <SiteFrame>
+      <section className="billing-page">
+        <div className="site-container billing-shell">
+          <header>
+            <span className="site-eyebrow">Thanh toán bảo mật</span>
+            <h1>Xác nhận gói LIVENTO</h1>
+            <p>
+              Gói dịch vụ chỉ được kích hoạt sau khi thanh toán được xác nhận. Quyền lợi đã mua được
+              giữ nguyên trong suốt chu kỳ.
+            </p>
+          </header>
+          {loading && (
+            <div className="billing-state">
+              <LoaderCircle className="spin" size={24} /> Đang tải dữ liệu từ hệ thống
+            </div>
+          )}
+          {!loading && !plan && (
+            <div className="billing-state">
+              <strong>Gói dịch vụ chưa sẵn sàng để thanh toán.</strong>
+              <p>Vui lòng quay lại bảng giá hoặc liên hệ đội ngũ LIVENTO.</p>
+              <a className="site-button site-button-outline" href="/lien-he">
+                Liên hệ tư vấn
+              </a>
+            </div>
+          )}
+          {!loading && plan && authenticated === false && (
+            <div className="billing-state">
+              <strong>Đăng nhập để tiếp tục</strong>
+              <p>Vui lòng đăng nhập để thanh toán cho doanh nghiệp của bạn.</p>
+              <a className="site-button site-button-primary" href={loginURL}>
+                Đăng nhập <ArrowRight size={17} />
+              </a>
+            </div>
+          )}
+          {!loading && plan && authenticated && (
+            <div className="billing-grid">
+              <article className="billing-plan">
+                <span>Gói đã chọn</span>
+                <h2>{plan.name}</h2>
+                {plan.original_amount_vnd > plan.amount_vnd && (
+                  <del>{formatVND(plan.original_amount_vnd)}</del>
+                )}
+                <strong>{formatVND(plan.amount_vnd)}</strong>
+                <p>{plan.description}</p>
+                <small>{periodLabel(plan)}</small>
+                <em>{plan.value_note}</em>
+                <ul>
+                  {plan.features.slice(0, 6).map((feature) => (
+                    <li key={feature}>
+                      <Check size={15} aria-hidden="true" />
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+              </article>
+              <section className="billing-action">
+                <div>
+                  <ShieldCheck size={22} />
+                  <span>
+                    <strong>Thanh toán được bảo vệ</strong>
+                    <small>LIVENTO không lưu thông tin ví hoặc thẻ của bạn.</small>
+                  </span>
+                </div>
+                {workspaces.length > 0 ? (
+                  <label>
+                    <span>Doanh nghiệp thanh toán</span>
+                    <select value={tenantID} onChange={(event) => setTenantID(event.target.value)}>
+                      {workspaces.map((workspace) => (
+                        <option key={workspace.id} value={workspace.id}>
+                          {workspace.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <form onSubmit={createWorkspace}>
+                    <label>
+                      <span>Tên doanh nghiệp hoặc nhóm</span>
+                      <input
+                        value={workspaceName}
+                        onChange={(event) => setWorkspaceName(event.target.value)}
+                        maxLength={120}
+                        placeholder="Tên doanh nghiệp hoặc đội bán hàng"
+                      />
+                    </label>
+                    <button
+                      className="site-button site-button-outline"
+                      type="submit"
+                      disabled={submitting}
+                    >
+                      <Building2 size={17} /> Tạo nhóm
+                    </button>
+                  </form>
+                )}
+                {error && (
+                  <div className="billing-error" role="alert">
+                    {error}
+                  </div>
+                )}
+                <button
+                  className="site-button site-button-primary site-button-large"
+                  type="button"
+                  onClick={checkout}
+                  disabled={submitting || !tenantID}
+                >
+                  {submitting ? (
+                    <>
+                      <LoaderCircle className="spin" size={18} /> Đang xử lý
+                    </>
+                  ) : (
+                    <>
+                      Thanh toán {formatVND(plan.amount_vnd)} qua MoMo <ArrowRight size={18} />
+                    </>
+                  )}
+                </button>
+              </section>
+            </div>
+          )}
+        </div>
+      </section>
+    </SiteFrame>
+  );
+}

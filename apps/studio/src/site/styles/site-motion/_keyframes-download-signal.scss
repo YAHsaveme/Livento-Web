@@ -1,0 +1,213 @@
+@keyframes download-signal {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  28% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+}
+
+.download-web-card > div:last-child {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(28px, 4vw, 48px);
+}
+
+.download-web-card h3 {
+  margin-top: 13px;
+  font-size: clamp(27px, 3vw, 38px);
+}
+
+.download-web-card p {
+  margin-top: 14px;
+  font-size: 14px;
+}
+
+.download-web-card .site-button {
+  margin-top: 26px;
+}
+
+.download-web-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.download-web-actions .site-button {
+  margin-top: 0;
+}
+
+.download-installed-state {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 18px;
+  color: #9cf6dc;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.download-install-guide {
+  display: grid;
+  gap: 9px;
+  width: 100%;
+  margin-top: 18px;
+  padding: 14px 16px;
+  color: #cbd9ea;
+  background: rgba(4, 15, 30, 0.54);
+  border: 1px solid rgba(92, 225, 230, 0.2);
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+.download-install-guide strong {
+  color: #f5f9ff;
+  font-size: 13px;
+}
+.download-install-guide span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.download-install-guide svg {
+  flex: 0 0 auto;
+  color: var(--site-cyan);
+}
+
+.download-install-help {
+  max-width: 52ch;
+  margin-top: 16px !important;
+  color: #9fb0c5 !important;
+  font-size: 12px !important;
+}
+
+.download-device-list {
+  display: grid;
+  gap: 1px;
+  overflow: hidden;
+  background: var(--site-line);
+  border: 1px solid var(--site-line);
+  border-radius: 16px;
+}
+
+.download-device-list article {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 15px;
+  min-height: 128px;
+  padding: 20px;
+  background: #091a32;
+}
+
+.download-device-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  color: var(--site-cyan);
+  background: rgba(92, 225, 230, 0.08);
+  border-radius: 12px;
+}
+
+.download-device-list h3 {
+  font-size: 17px;
+}
+.download-device-list p {
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.download-device-list a,
+.download-device-list button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 12px;
+  color: #061326;
+  background: var(--site-cyan);
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 850;
+}
+
+.download-device-list button:disabled {
+  color: #90a4bd;
+  background: rgba(255, 255, 255, 0.06);
+  cursor: not-allowed;
+}
+
+@media (max-width: 980px) {
+  .download-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .site-ambient-beam {
+    display: none;
+  }
+  .site-ambient-signal {
+    opacity: 0.06;
+    animation: none;
+  }
+  .download-section-page {
+    padding-top: 88px;
+  }
+  .download-web-card {
+    grid-template-columns: 1fr;
+  }
+  .download-web-visual {
+    min-height: 210px;
+  }
+  .download-device-list article {
+    grid-template-columns: 46px minmax(0, 1fr);
+  }
+  .download-device-list article > a,
+  .download-device-list article > button {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+  .download-web-actions,
+  .download-web-actions .site-button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-ambient-beam,
+  .site-ambient-signal,
+  .marketing-hero::after,
+  .livento-loader-ring,
+  .download-pulse-line {
+    animation: none;
+  }
+
+  .hero-demo-signal > span {
+    animation: none;
+  }
+
+  .hero-demo-card,
+  .hero-demo-viewport video {
+    transition: none;
+  }
+
+  .site-reveal-ready [data-scroll-reveal] {
+    opacity: 1;
+    filter: none;
+    clip-path: none;
+    transform: none;
+    transition: none;
+  }
+}

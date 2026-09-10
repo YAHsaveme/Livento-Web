@@ -1,0 +1,218 @@
+.runtime-operations {
+  max-width: 1200px;
+  margin-inline: auto;
+  padding: 24px 16px 80px;
+  color: var(--paper);
+
+  &__header {
+    max-width: 70ch;
+    margin-block-end: 32px;
+
+    a {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      min-height: 44px;
+      color: var(--cyan);
+    }
+    h1 {
+      margin-block: 20px 12px;
+      font-size: clamp(1.8rem, 5vw, 2.8rem);
+    }
+    p {
+      color: var(--soft);
+      line-height: 1.65;
+    }
+  }
+
+  &__workspace {
+    display: grid;
+    gap: 24px;
+    min-width: 0;
+  }
+  &__groups {
+    min-width: 0;
+  }
+  &__scroll-hint {
+    margin-block: 0 12px;
+    color: var(--soft);
+    font-size: 13px;
+  }
+  &__status {
+    line-height: 1.6;
+    &:empty {
+      display: none;
+    }
+  }
+  &__navigation {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-block-end: 8px;
+
+    button {
+      flex: 0 0 auto;
+      min-height: 44px;
+      padding: 10px 16px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: transparent;
+      color: var(--soft);
+
+      &[aria-current="page"] {
+        border-color: var(--cyan);
+        color: var(--cyan);
+        background: var(--ink-900);
+      }
+    }
+  }
+
+  &__editor {
+    min-width: 0;
+    h2 {
+      margin-block: 0 24px;
+    }
+    fieldset {
+      margin: 24px 0;
+      padding: 0;
+      border: 0;
+      min-width: 0;
+    }
+    legend {
+      margin-block-end: 20px;
+      font-weight: 650;
+    }
+    audio {
+      width: 100%;
+      margin-block-start: 24px;
+    }
+  }
+
+  &__fields {
+    display: grid;
+    gap: 20px;
+  }
+  &__input-mode {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    input {
+      width: 20px;
+      height: 20px;
+    }
+  }
+  &__schema {
+    min-width: 0;
+    summary {
+      padding-block: 12px;
+      cursor: pointer;
+      color: var(--cyan);
+    }
+    pre {
+      max-height: 320px;
+      overflow: auto;
+      font-size: 13px;
+    }
+  }
+  &__field {
+    display: grid;
+    min-width: 0;
+    gap: 8px;
+    span {
+      color: var(--soft);
+      font-weight: 550;
+    }
+    small {
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    input,
+    select,
+    textarea {
+      width: 100%;
+      min-width: 0;
+      min-height: 44px;
+      padding: 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      background: var(--ink-950);
+      color: var(--paper);
+      font: inherit;
+      resize: vertical;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    button {
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      min-height: 44px;
+      padding: 12px 20px;
+      background: var(--cyan);
+      color: var(--ink-950);
+      border-radius: 8px;
+      font-weight: 650;
+    }
+    button.runtime-operations__delete {
+      background: #b42335;
+      color: #ffffff;
+    }
+  }
+
+  &__notice {
+    padding: 20px;
+    margin-block-end: 24px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    line-height: 1.65;
+    a {
+      color: var(--cyan);
+    }
+  }
+  &__result {
+    margin-block-start: 32px;
+    pre {
+      max-height: 480px;
+      padding: 20px;
+      overflow: auto;
+      background: var(--ink-950);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
+  button:disabled {
+    cursor: wait;
+    opacity: 0.6;
+  }
+  :focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 3px;
+  }
+
+  @media (min-width: 800px) {
+    padding: 40px 32px 100px;
+    &__workspace {
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 40px;
+    }
+    &__scroll-hint {
+      display: none;
+    }
+    &__navigation {
+      flex-direction: column;
+      align-self: start;
+      button {
+        text-align: left;
+      }
+    }
+  }
+}

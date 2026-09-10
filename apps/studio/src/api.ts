@@ -1,0 +1,52 @@
+import { ApiTransport } from "./api/transport";
+import { createWorkspacesApi } from "./api/workspaces";
+import { createHostsApi } from "./api/hosts";
+import { createStreamsApi } from "./api/streams";
+import { createMediaApi } from "./api/media";
+import { createBroadcastApi } from "./api/broadcast";
+import { createRuntimeApi } from "./api/runtime";
+import { createVoicesApi } from "./api/voices";
+import { createAvatarsApi } from "./api/avatars";
+import { createPlatformsApi } from "./api/platforms";
+import { createModerationApi } from "./api/moderation";
+import { createBudgetApi } from "./api/budget";
+import { createAnalyticsApi } from "./api/analytics";
+export { ApiError } from "./api/errors";
+export type { AIRuntimeScriptSetBindingResponse } from "./api/transport";
+
+export interface LiventoApi
+  extends
+    ReturnType<typeof createWorkspacesApi>,
+    ReturnType<typeof createHostsApi>,
+    ReturnType<typeof createStreamsApi>,
+    ReturnType<typeof createMediaApi>,
+    ReturnType<typeof createBroadcastApi>,
+    ReturnType<typeof createRuntimeApi>,
+    ReturnType<typeof createVoicesApi>,
+    ReturnType<typeof createAvatarsApi>,
+    ReturnType<typeof createPlatformsApi>,
+    ReturnType<typeof createModerationApi>,
+    ReturnType<typeof createBudgetApi>,
+    ReturnType<typeof createAnalyticsApi> {}
+export class LiventoApi extends ApiTransport {
+  constructor(baseURL?: string) {
+    super(baseURL);
+    Object.assign(
+      this,
+      createWorkspacesApi(this),
+      createHostsApi(this),
+      createStreamsApi(this),
+      createMediaApi(this),
+      createBroadcastApi(this),
+      createRuntimeApi(this),
+      createVoicesApi(this),
+      createAvatarsApi(this),
+      createPlatformsApi(this),
+      createModerationApi(this),
+      createBudgetApi(this),
+      createAnalyticsApi(this),
+    );
+  }
+}
+
+export const api = new LiventoApi();

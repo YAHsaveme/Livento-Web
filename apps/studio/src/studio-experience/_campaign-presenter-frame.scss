@@ -1,0 +1,297 @@
+.campaign-presenter-frame {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  user-select: none;
+  left: 50%;
+  bottom: 3%;
+  width: min(88%, 980px);
+  aspect-ratio: 16 / 9;
+  max-height: 88%;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: translateX(-50%);
+  transform-origin: left bottom;
+  transition: transform 760ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.campaign-presenter-frame > img,
+.campaign-presenter-frame > svg,
+.campaign-presenter-frame > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  transform-origin: 50% 72%;
+}
+
+.campaign-presenter-poster,
+.campaign-presenter-recorded,
+.campaign-presenter-live {
+  position: absolute;
+  inset: 0;
+  transition: opacity 320ms ease;
+}
+
+.campaign-presenter-secondary-mount {
+  position: absolute;
+  right: 72%;
+  bottom: 6%;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(120px, 1fr);
+  gap: 8px;
+  width: min(64vw, 560px);
+  height: 46%;
+}
+
+.campaign-presenter-secondary-mount:empty {
+  display: none;
+}
+
+.campaign-presenter-secondary-mount .livekit-stage-secondary-video {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  object-position: 50% 18%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  background: #020617;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.36);
+}
+
+.campaign-presenter-poster.is-hidden,
+.campaign-presenter-recorded,
+.campaign-presenter-live {
+  opacity: 0;
+}
+.campaign-presenter-recorded.is-visible,
+.campaign-presenter-live.is-visible {
+  opacity: 1;
+}
+
+.campaign-presenter-recorded {
+  object-fit: cover;
+  object-position: center;
+  filter: drop-shadow(0 22px 30px rgba(0, 5, 18, 0.34));
+}
+
+.campaign-presenter-puppet {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 22px 30px rgba(0, 5, 18, 0.34));
+  transform-origin: 50% 100%;
+}
+
+.campaign-puppet-layer {
+  transform-box: fill-box;
+  will-change: transform;
+}
+
+.campaign-puppet-body {
+  transform-origin: 50% 92%;
+}
+.campaign-puppet-mouth {
+  transform-origin: 50% 50%;
+}
+
+.campaign-broadcast-stage.is-speaking .campaign-presenter-puppet {
+  animation: campaign-puppet-breathe 4.8s ease-in-out infinite;
+}
+
+.campaign-broadcast-stage.is-speaking .campaign-puppet-mouth {
+  animation: campaign-puppet-mouth 360ms ease-in-out infinite alternate;
+}
+
+.campaign-broadcast-stage.is-showcase .campaign-presenter-frame {
+  right: 10%;
+  bottom: 22%;
+  left: auto;
+  width: min(50%, 600px);
+  max-height: 52%;
+  transform: none;
+}
+
+.campaign-broadcast-stage:fullscreen.is-showcase .campaign-showcase-video {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 1;
+  transform: none;
+  clip-path: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.campaign-broadcast-stage:fullscreen.is-showcase .campaign-presenter-frame {
+  right: -11vw;
+  bottom: 0;
+  left: auto;
+  width: min(46vw, 820px);
+  max-height: 80vh;
+  transform: none;
+}
+
+.campaign-stage-header {
+  position: absolute;
+  z-index: 5;
+  top: 14px;
+  right: 14px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.campaign-stage-header > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 9px;
+  background: rgba(2, 10, 25, 0.72);
+  backdrop-filter: blur(14px);
+}
+
+.campaign-stage-header > div:first-child > span:last-child {
+  overflow: hidden;
+  color: #edf7ff;
+  font-size: 12px;
+  font-weight: 850;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.campaign-stage-footer {
+  position: absolute;
+  z-index: 6;
+  right: 18px;
+  bottom: 14px;
+  left: 18px;
+  display: grid;
+  gap: 8px;
+}
+
+.campaign-stage-footer > div:last-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: #c8d7e9;
+  font-size: 11px;
+}
+
+.campaign-stage-footer strong {
+  color: #f8fbff;
+}
+
+.campaign-stage-progress {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.campaign-stage-progress span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--cyan);
+  transform-origin: left center;
+  transition: transform 250ms linear;
+}
+
+.campaign-run-sheet {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(5, 17, 39, 0.9);
+}
+
+.campaign-run-sheet > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.campaign-run-sheet > header > div:first-child {
+  display: grid;
+  gap: 5px;
+}
+.campaign-run-sheet > header span {
+  color: var(--cyan);
+  font-size: 10px;
+  font-weight: 900;
+}
+.campaign-run-sheet h3 {
+  margin: 0;
+  color: var(--soft);
+  font-size: 16px;
+}
+.campaign-run-sheet header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.campaign-run-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.campaign-run-actions .action-button:not(.secondary):not(.danger) {
+  color: #061326;
+  background: var(--cyan);
+  border-color: transparent;
+}
+
+.campaign-recorder-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(92, 225, 230, 0.045);
+}
+
+.campaign-recorder-copy {
+  display: grid;
+  min-width: 220px;
+  gap: 3px;
+}
+
+.campaign-recorder-copy span {
+  color: var(--cyan);
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.campaign-recorder-copy strong {
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.campaign-recorder-copy small {
+  color: #ffb8b8;
+  font-size: 11px;
+}

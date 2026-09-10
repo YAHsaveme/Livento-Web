@@ -1,0 +1,98 @@
+import { ArrowRight, Bot, ChartNoAxesCombined, Radio, ShieldCheck } from "lucide-react";
+import { SectionHeading } from "../components/SectionHeading";
+
+const capabilities = [
+  {
+    icon: Bot,
+    title: "Xây KOL AI theo thương hiệu",
+    text: "Chọn giọng nói, phong cách và cách tư vấn phù hợp với thương hiệu của bạn.",
+  },
+  {
+    icon: Radio,
+    title: "Điều khiển phiên live tập trung",
+    text: "Theo dõi nội dung, bình luận và trạng thái phát ngay trên một màn hình.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "An toàn trước khi lên sóng",
+    text: "Giảm nội dung sai, bình luận rác và câu trả lời không phù hợp trước khi phát.",
+  },
+  {
+    icon: ChartNoAxesCombined,
+    title: "Hiểu hiệu quả từng phút",
+    text: "Theo dõi người xem, tương tác, chi phí và ngân sách của từng doanh nghiệp.",
+  },
+];
+
+export function ProductOverview() {
+  return (
+    <section className="site-section product-overview" id="san-pham">
+      <div className="site-container">
+        <SectionHeading
+          eyebrow="Nền tảng vận hành"
+          title="Một nơi quản lý toàn bộ livestream AI"
+          description="LIVENTO kết nối sản phẩm, KOL AI, kênh bán và đội ngũ của bạn trong một quy trình rõ ràng."
+          action={
+            <a className="site-text-link" href="/san-pham">
+              Khám phá sản phẩm <ArrowRight size={16} />
+            </a>
+          }
+        />
+        <div className="product-layout">
+          <div className="capability-list">
+            {capabilities.map((item) => {
+              const Icon = item.icon;
+              return (
+                <article className="capability-item" key={item.title}>
+                  <span>
+                    <Icon size={21} />
+                  </span>
+                  <div>
+                    <h3>{item.title}</h3>
+                    <p>{item.text}</p>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+          <div className="product-console" aria-label="Bản xem trước trung tâm điều hành LIVENTO">
+            <div className="console-topline">
+              <span>TRUNG TÂM ĐIỀU HÀNH</span>
+              <strong>Chưa chọn phiên</strong>
+            </div>
+            <div className="console-preview">
+              <div className="console-host">
+                <span>DỮ LIỆU BÁN HÀNG</span>
+                <strong>KOL AI của doanh nghiệp</strong>
+                <small>Nội dung hiển thị khi phiên được kết nối</small>
+              </div>
+              <div className="console-audience">
+                <strong>--</strong>
+                <span>người xem</span>
+              </div>
+            </div>
+            <div className="console-metrics">
+              <div>
+                <span>Tốc độ phản hồi</span>
+                <strong>--</strong>
+              </div>
+              <div>
+                <span>Kiểm duyệt</span>
+                <strong>Chờ dữ liệu</strong>
+              </div>
+              <div>
+                <span>Chi phí</span>
+                <strong>Đang chờ số liệu</strong>
+              </div>
+            </div>
+            <div className="console-message">
+              <span>Bình luận khách hàng</span>
+              <p>Chưa có bình luận trong phiên được chọn.</p>
+              <small>AI chỉ dùng thông tin sản phẩm đã được doanh nghiệp xác nhận.</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,286 @@
+:root {
+  color: #f6fbff;
+  background: #02060d;
+  font-family:
+    "Aptos Display", "Segoe UI Variable Display", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#studio-layout-root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+.livento-output-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  isolation: isolate;
+  overflow: hidden;
+  background: #071327;
+}
+
+.livento-output-background,
+.livento-output-light {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.livento-output-brand-background {
+  background:
+    radial-gradient(circle at 78% 22%, rgba(48, 217, 204, 0.3), transparent 25%),
+    radial-gradient(circle at 16% 82%, rgba(32, 126, 255, 0.28), transparent 32%),
+    linear-gradient(135deg, #061021 0%, #0b2340 55%, #061526 100%);
+}
+
+.livento-output-light {
+  z-index: 1;
+  background: linear-gradient(90deg, rgba(1, 7, 15, 0.1), transparent 46%, rgba(1, 7, 15, 0.3));
+  pointer-events: none;
+}
+
+.livento-output-project-video {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #02060d;
+}
+
+.livento-output-cast {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1.5%;
+  pointer-events: none;
+}
+
+.livento-output-participant-video {
+  min-width: 0;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  filter: drop-shadow(0 2vw 2vw rgba(0, 0, 0, 0.34));
+}
+
+.livento-output-stage.is-host-focus .livento-output-cast {
+  inset: 2% 2% -2%;
+}
+.livento-output-stage.is-host-focus.studio-cast-count-1 .livento-output-participant-video {
+  width: 76%;
+  height: 100%;
+}
+.livento-output-stage.is-host-focus.studio-cast-count-2 .livento-output-participant-video {
+  width: 50%;
+  height: 94%;
+}
+.livento-output-stage.is-host-focus.studio-cast-count-3 .livento-output-participant-video {
+  width: 34%;
+  height: 82%;
+}
+.livento-output-stage.is-host-focus.studio-cast-count-4 .livento-output-participant-video {
+  width: 26%;
+  height: 76%;
+}
+
+.livento-output-stage.has-project-video .livento-output-cast {
+  inset: auto 2% 1%;
+  height: 38%;
+}
+.livento-output-stage.has-project-video.studio-cast-count-1 .livento-output-cast {
+  left: auto;
+  right: 2%;
+  width: 34%;
+  height: 56%;
+}
+.livento-output-stage.has-project-video.studio-cast-count-1 .livento-output-participant-video {
+  width: 100%;
+  height: 100%;
+}
+.livento-output-stage.has-project-video.studio-cast-count-2 .livento-output-cast {
+  width: 96%;
+  height: 50%;
+  justify-content: space-between;
+}
+.livento-output-stage.has-project-video.studio-cast-count-2 .livento-output-participant-video {
+  width: 29%;
+  height: 100%;
+}
+.livento-output-stage.has-project-video.studio-cast-count-3 .livento-output-participant-video {
+  width: 32%;
+  height: 100%;
+}
+.livento-output-stage.has-project-video.studio-cast-count-4 .livento-output-participant-video {
+  width: 24%;
+  height: 100%;
+}
+
+.livento-output-stage.studio-canvas-portrait.has-project-video .livento-output-cast {
+  height: 29%;
+}
+.livento-output-stage.studio-canvas-portrait.has-project-video.studio-cast-count-1
+  .livento-output-cast {
+  width: 46%;
+  height: 46%;
+}
+.livento-output-stage.studio-canvas-portrait.has-project-video.studio-cast-count-2
+  .livento-output-cast {
+  height: 41%;
+}
+.livento-output-stage.studio-canvas-portrait.has-project-video.studio-cast-count-2
+  .livento-output-participant-video {
+  width: 41%;
+}
+.livento-output-stage.studio-canvas-portrait.is-host-focus.studio-cast-count-1
+  .livento-output-participant-video {
+  width: 100%;
+  height: 94%;
+}
+.livento-output-stage.studio-canvas-portrait.is-host-focus.studio-cast-count-2
+  .livento-output-participant-video {
+  width: 58%;
+  height: 82%;
+}
+.livento-output-stage.studio-canvas-portrait.is-host-focus.studio-cast-count-3
+  .livento-output-participant-video,
+.livento-output-stage.studio-canvas-portrait.is-host-focus.studio-cast-count-4
+  .livento-output-participant-video {
+  height: 58%;
+}
+
+.livento-output-overlay {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.livento-output-title {
+  position: absolute;
+  z-index: 5;
+  left: 4.5%;
+  bottom: 7%;
+  display: grid;
+  min-width: 24%;
+  padding: 1.1% 1.7%;
+  color: #031421;
+  border-left: 0.45vw solid #fff;
+  background: linear-gradient(90deg, #4de2d8, rgba(112, 235, 226, 0.83));
+  box-shadow: 0 1.5vw 3vw rgba(0, 0, 0, 0.28);
+}
+
+.livento-output-stage.has-project-video .livento-output-title {
+  top: 3.5%;
+  bottom: auto;
+  min-width: 0;
+  max-width: 62%;
+  padding: 0.75% 1.1%;
+  border-left-width: 0.3vw;
+  background: rgba(10, 28, 45, 0.78);
+  color: #f4fbff;
+  backdrop-filter: blur(14px);
+}
+
+.livento-output-stage.has-project-video .livento-output-title span {
+  color: #78eee7;
+  font-size: 0.8vw;
+}
+.livento-output-stage.has-project-video .livento-output-title strong {
+  font-size: 1.25vw;
+}
+
+.livento-output-title span {
+  font-size: 1vw;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+}
+.livento-output-title strong {
+  max-width: 34vw;
+  overflow: hidden;
+  font-size: 2vw;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.livento-output-live {
+  position: absolute;
+  z-index: 6;
+  top: 3.5%;
+  right: 3%;
+  display: flex;
+  align-items: center;
+  gap: 0.55vw;
+  padding: 0.55% 0.9%;
+  font-size: 1.1vw;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  border-radius: 0.5vw;
+  background: rgba(6, 14, 26, 0.78);
+  backdrop-filter: blur(12px);
+}
+
+.livento-output-live i {
+  width: 0.7vw;
+  height: 0.7vw;
+  border-radius: 50%;
+  background: #ff4058;
+  box-shadow: 0 0 0 0.28vw rgba(255, 64, 88, 0.2);
+  animation: livento-live-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes livento-live-pulse {
+  50% {
+    box-shadow: 0 0 0 0.55vw rgba(255, 64, 88, 0);
+  }
+}
+
+.livento-output-status {
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 1vw;
+  text-align: center;
+  background: #061226;
+}
+
+.livento-output-status b {
+  font-size: 4vw;
+  letter-spacing: 0.08em;
+}
+.livento-output-status span {
+  color: #98b4ca;
+  font-size: 1.4vw;
+}
+.livento-output-audio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .livento-output-live i {
+    animation: none;
+  }
+}

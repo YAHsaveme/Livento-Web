@@ -1,0 +1,305 @@
+.campaign-recorder-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.campaign-recorder-actions .action-button:not(.secondary):not(.danger) {
+  color: #061326;
+  background: var(--cyan);
+  border-color: transparent;
+}
+
+.campaign-loop-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  gap: 7px;
+  padding: 0 11px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.campaign-loop-toggle:hover,
+.campaign-loop-toggle:focus-visible,
+.campaign-loop-toggle.is-active {
+  color: var(--cyan);
+  border-color: rgba(92, 225, 230, 0.48);
+  background: rgba(92, 225, 230, 0.08);
+}
+
+.campaign-on-air-warning {
+  margin: 0;
+  padding: 11px 18px;
+  color: #ffe1a6;
+  border-bottom: 1px solid rgba(245, 189, 89, 0.24);
+  background: rgba(245, 189, 89, 0.09);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.campaign-cue-list {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.campaign-cue-list li {
+  min-width: 0;
+  border-right: 1px solid var(--line);
+}
+.campaign-cue-list li:last-child {
+  border-right: 0;
+}
+
+.campaign-cue-list button {
+  display: grid;
+  width: 100%;
+  min-height: 104px;
+  gap: 5px;
+  padding: 13px;
+  color: var(--soft);
+  text-align: left;
+  background: rgba(2, 10, 25, 0.34);
+  transition:
+    background 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.campaign-cue-list button:hover:not(:disabled),
+.campaign-cue-list button:focus-visible {
+  background: rgba(92, 225, 230, 0.07);
+}
+.campaign-cue-list li.is-current button {
+  background: rgba(92, 225, 230, 0.1);
+  box-shadow: inset 0 3px 0 var(--cyan);
+}
+.campaign-cue-list li.is-complete button {
+  background: rgba(66, 217, 155, 0.055);
+}
+.campaign-cue-list button > span {
+  color: var(--cyan);
+  font-size: 10px;
+}
+.campaign-cue-list button strong {
+  font-size: 12px;
+  line-height: 1.35;
+}
+.campaign-cue-list button small {
+  align-self: end;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.campaign-preview-note {
+  margin: 0;
+  padding: 12px 18px;
+  color: #b6c7dc;
+  border-top: 1px solid var(--line);
+  background: rgba(245, 189, 89, 0.045);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+@keyframes campaign-puppet-breathe {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1.002) rotate(-0.12deg);
+  }
+  28% {
+    transform: translate3d(-0.35%, -0.3%, 0) scale(1.007) rotate(0.22deg);
+  }
+  58% {
+    transform: translate3d(0.45%, -0.7%, 0) scale(1.01, 1.014) rotate(-0.18deg);
+  }
+  82% {
+    transform: translate3d(-0.18%, -0.32%, 0) scale(1.006) rotate(0.1deg);
+  }
+}
+
+@keyframes campaign-puppet-mouth {
+  from {
+    transform: scaleY(0.985) translateY(0);
+  }
+  to {
+    transform: scaleY(1.065) translateY(0.75px);
+  }
+}
+
+.professional-studio .livekit-stage,
+.professional-studio .livekit-stage-source-grid {
+  min-height: clamp(650px, 72vh, 860px);
+}
+
+@media (max-width: 1240px) {
+  .studio-guide-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studio-guide-steps li:nth-child(2) {
+    border-right: 0;
+  }
+  .studio-guide-steps li:nth-child(-n + 2) {
+    border-bottom: 1px solid var(--line);
+  }
+  .studio-broadcast-bar {
+    position: static;
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .studio-broadcast-actions {
+    justify-content: flex-start;
+  }
+  .professional-studio .studio-main-grid {
+    grid-template-columns: 1fr;
+  }
+  .campaign-broadcast-stage {
+    min-height: 0;
+  }
+  .campaign-cue-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .campaign-cue-list li:nth-child(3n) {
+    border-right: 0;
+  }
+  .campaign-cue-list li:nth-child(-n + 6) {
+    border-bottom: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 640px) {
+  .studio-guide-header {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .studio-guide-toggle {
+    width: 100%;
+  }
+  .studio-guide-steps {
+    grid-template-columns: 1fr;
+  }
+  .studio-guide-steps li {
+    min-height: 180px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .studio-guide-steps li:last-child {
+    border-bottom: 0;
+  }
+  .studio-broadcast-actions > * {
+    flex: 1 1 calc(50% - 8px);
+  }
+  .studio-advanced-toggle {
+    width: 100%;
+  }
+  .professional-studio .livekit-stage,
+  .professional-studio .livekit-stage-source-grid {
+    min-height: min(72svh, 620px);
+  }
+  .campaign-broadcast-stage {
+    min-height: 0;
+  }
+  .campaign-stage-header {
+    top: 70px;
+  }
+  .campaign-stage-background {
+    object-position: 48% center;
+  }
+  .campaign-presenter-frame {
+    left: 50%;
+    bottom: 18%;
+    width: 94%;
+    height: auto;
+    max-height: none;
+  }
+  .campaign-broadcast-stage.is-showcase .campaign-showcase-video {
+    top: 8%;
+    left: 3%;
+    width: 94%;
+    height: 43%;
+  }
+  .campaign-broadcast-stage.is-showcase .campaign-presenter-frame {
+    right: -30%;
+    bottom: 49%;
+    left: auto;
+    width: 120%;
+    max-height: 60%;
+    transform: none;
+  }
+  .campaign-broadcast-stage:fullscreen.is-showcase .campaign-presenter-frame {
+    right: -28vw;
+    bottom: 0;
+    width: 92vw;
+    max-height: 72vh;
+  }
+  .campaign-stage-footer {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+  }
+  .campaign-stage-footer > div:last-child {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .campaign-run-sheet > header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .campaign-run-actions {
+    justify-content: flex-start;
+  }
+  .campaign-run-actions > * {
+    flex: 1 1 calc(50% - 7px);
+  }
+  .campaign-recorder-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .campaign-recorder-actions {
+    justify-content: flex-start;
+  }
+  .campaign-recorder-actions > * {
+    flex: 1 1 calc(50% - 7px);
+  }
+  .campaign-cue-list {
+    grid-template-columns: 1fr;
+  }
+  .campaign-cue-list li,
+  .campaign-cue-list li:nth-child(3) {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .campaign-cue-list li:last-child {
+    border-bottom: 0;
+  }
+  .campaign-cue-list button {
+    min-height: 78px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-guide,
+  .studio-broadcast-bar {
+    scroll-behavior: auto;
+  }
+  .campaign-showcase-video,
+  .campaign-presenter-frame,
+  .campaign-stage-progress span {
+    transition: none;
+  }
+  .campaign-broadcast-stage.is-speaking .campaign-presenter-puppet,
+  .campaign-broadcast-stage.is-speaking .campaign-puppet-mouth {
+    animation: none;
+  }
+}

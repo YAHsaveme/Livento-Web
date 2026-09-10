@@ -1,0 +1,824 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Check,
+  FileAudio,
+  Image,
+  Layers3,
+  LoaderCircle,
+  Monitor,
+  Music2,
+  Pause,
+  Play,
+  Save,
+  Smartphone,
+  Sparkles,
+  Square,
+  Trash2,
+  Upload,
+  Video,
+  Volume2,
+} from "lucide-react";
+import grahamPortrait from "../../../assets/liveavatar-graham-black-suit.webp";
+import {
+  readStudioCanvasFormat,
+  studioCanvasClass,
+  studioCanvasFormats,
+  studioCastClass,
+  type StudioCanvasFormat,
+} from "../../studio/studioComposition";
+import type {
+  AIHost,
+  AIRuntimeCatalogPreparation,
+  AIRuntimeHealth,
+  Artifact,
+  PlaybackConfig,
+  SessionAssetAttachment,
+  SessionAssetRole,
+  StreamSession,
+  TTSVoiceProfile,
+} from "../../types";
+import { StudioVoicePanel } from "./StudioVoicePanel";
+
+type LibraryFilter = "all" | "image" | "video" | "audio";
+type PreviewHost = { id: string; name: string; portrait?: string };
+
+export function StudioProjectEditor({
+  stream,
+  hosts,
+  hostID,
+  hostName,
+  mediaLibrary,
+  sessionAssets,
+  runtimeHealth,
+  runtimeActive,
+  catalog,
+  voiceProfiles,
+  voiceProfilesState,
+  selectedVoiceProfileID,
+  canOperate,
+  busyAction,
+  onSave,
+  onUpload,
+  onAttach,
+  onUpdate,
+  onDetach,
+  onStartRuntime,
+  onPrepareCatalog,
+  onSelectVoiceProfile,
+  onRefreshVoiceProfiles,
+  onCreateVoiceProfile,
+  onDeleteVoiceProfile,
+  onContinue,
+}: {
+  stream: StreamSession;
+  hosts: AIHost[];
+  hostID: string;
+  hostName: string;
+  mediaLibrary: Artifact[];
+  sessionAssets: SessionAssetAttachment[];
+  runtimeHealth: AIRuntimeHealth | null;
+  runtimeActive: boolean;
+  catalog: AIRuntimeCatalogPreparation | null;
+  voiceProfiles: TTSVoiceProfile[];
+  voiceProfilesState: "idle" | "loading" | "ready" | "error";
+  selectedVoiceProfileID: string;
+  canOperate: boolean;
+  busyAction: string | null;
+  onSave: (input: {
+    title?: string;
+    script?: string;
+    canvasFormat?: StudioCanvasFormat;
+  }) => Promise<boolean>;
+  onUpload: (file: File) => Promise<Artifact | null>;
+  onAttach: (artifact: Artifact, role: SessionAssetRole) => Promise<boolean>;
+  onUpdate: (attachment: SessionAssetAttachment, playback: PlaybackConfig) => Promise<boolean>;
+  onDetach: (attachmentID: string) => Promise<boolean>;
+  onStartRuntime: () => Promise<void>;
+  onPrepareCatalog: () => Promise<void>;
+  onSelectVoiceProfile: (id: string) => void;
+  onRefreshVoiceProfiles: () => void;
+  onCreateVoiceProfile: (input: {
+    displayName: string;
+    style: string;
+    preset: boolean;
+    referenceWAV?: Blob;
+    idempotencyKey: string;
+  }) => Promise<boolean>;
+  onDeleteVoiceProfile: (id: string) => Promise<boolean>;
+  onContinue: () => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const attachmentCountRef = useRef(sessionAssets.length);
+  const [filter, setFilter] = useState<LibraryFilter>("all");
+  const [title, setTitle] = useState(stream.title);
+  const [script, setScript] = useState(
+    typeof stream.metadata?.studio_script === "string" ? stream.metadata.studio_script : "",
+  );
+  const [canvasFormat, setCanvasFormat] = useState<StudioCanvasFormat>(
+    readStudioCanvasFormat(stream.metadata),
+  );
+  const [selectedAttachmentID, setSelectedAttachmentID] = useState(sessionAssets.at(-1)?.id || "");
+  const [playbackDraft, setPlaybackDraft] = useState<PlaybackConfig>({});
+  const selectedAttachment = sessionAssets.find((item) => item.id === selectedAttachmentID) || null;
+  const phases = catalog?.plan?.phases || [];
+  const catalogReady = Boolean(catalog && catalog.product_count > 0 && phases.length > 0);
+  const ready = runtimeActive && catalogReady;
+  const busy = Boolean(busyAction);
+
+  useEffect(() => {
+    setTitle(stream.title);
+    setScript(
+      typeof stream.metadata?.studio_script === "string" ? stream.metadata.studio_script : "",
+    );
+    setCanvasFormat(readStudioCanvasFormat(stream.metadata));
+  }, [stream.id, stream.metadata, stream.title]);
+
+  useEffect(() => {
+    setPlaybackDraft(selectedAttachment?.playback_config || {});
+  }, [selectedAttachment]);
+
+  useEffect(() => {
+    if (sessionAssets.length > attachmentCountRef.current) {
+      setSelectedAttachmentID(sessionAssets.at(-1)?.id || "");
+    }
+    attachmentCountRef.current = sessionAssets.length;
+    if (selectedAttachmentID && sessionAssets.some((item) => item.id === selectedAttachmentID))
+      return;
+    setSelectedAttachmentID(sessionAssets.at(-1)?.id || "");
+  }, [selectedAttachmentID, sessionAssets]);
+
+  const background = findLastAttachment(sessionAssets, ["background"]);
+  const primaryVideo = findLastAttachment(sessionAssets, ["primary_video", "product_showcase"]);
+  const audioTrack = findLastAttachment(sessionAssets, ["audio_track"]);
+  const filteredMedia = useMemo(
+    () => mediaLibrary.filter((item) => filter === "all" || item.type === filter),
+    [filter, mediaLibrary],
+  );
+  const previewHosts = useMemo<PreviewHost[]>(() => {
+    const memberIDs = [...(stream.cast || [])]
+      .sort((left, right) => left.position - right.position)
+      .map((member) => member.ai_host_id);
+    const ids = (memberIDs.length ? memberIDs : [hostID]).slice(0, 4);
+    return ids.map((id, index) => {
+      const host = hosts.find((candidate) => candidate.id === id);
+      return {
+        id,
+        name: host?.name || (index === 0 ? hostName : `KOL AI ${index + 1}`),
+        portrait: id === "host-mai-001" ? grahamPortrait : undefined,
+      };
+    });
+  }, [hostID, hostName, hosts, stream.cast]);
+
+  async function importFile(file?: File) {
+    if (!file) return;
+    const artifact = await onUpload(file);
+    if (!artifact) return;
+    const role: SessionAssetRole =
+      artifact.type === "image"
+        ? "background"
+        : artifact.type === "audio"
+          ? "audio_track"
+          : "primary_video";
+    await onAttach(artifact, role);
+  }
+
+  function saveProject() {
+    return onSave({ title: title.trim(), script, canvasFormat });
+  }
+
+  async function saveAndContinue() {
+    if (!(await saveProject())) return;
+    if (!ready) {
+      if (!runtimeActive) await onStartRuntime();
+      else await onPrepareCatalog();
+      return;
+    }
+    onContinue();
+  }
+
+  return (
+    <section className="studio-editor" aria-labelledby="studio-editor-title">
+      <header className="studio-editor-header">
+        <div>
+          <span>
+            <Layers3 size={16} /> Nội dung và hình ảnh
+          </span>
+          <h1 id="studio-editor-title">Dựng khung phát</h1>
+        </div>
+        <label className="studio-project-title">
+          <span>Tên dự án</span>
+          <input
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+            disabled={!canOperate || busy}
+            maxLength={180}
+          />
+        </label>
+        <button
+          type="button"
+          className="studio-secondary-button"
+          onClick={() => void saveProject()}
+          disabled={!canOperate || busy || !title.trim()}
+        >
+          <Save size={16} /> Lưu
+        </button>
+      </header>
+
+      <div className="studio-editor-workspace">
+        <aside className="studio-media-browser" aria-label="Thư viện media">
+          <div className="studio-editor-panel-heading">
+            <div>
+              <strong>Thư viện</strong>
+              <small>Ảnh, video và âm thanh có thể tái sử dụng</small>
+            </div>
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              disabled={!canOperate || busy}
+            >
+              <Upload size={16} /> Nhập
+            </button>
+          </div>
+          <input
+            ref={inputRef}
+            className="studio-file-input"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm"
+            onChange={(event) => {
+              void importFile(event.target.files?.[0]);
+              event.currentTarget.value = "";
+            }}
+          />
+          <div className="studio-media-filters" role="group" aria-label="Lọc thư viện">
+            {(["all", "image", "video", "audio"] as const).map((item) => (
+              <button
+                type="button"
+                aria-pressed={filter === item}
+                className={filter === item ? "is-active" : ""}
+                onClick={() => setFilter(item)}
+                key={item}
+              >
+                {mediaFilterLabel(item)}
+              </button>
+            ))}
+          </div>
+          <div className="studio-media-grid">
+            {filteredMedia.map((artifact) => (
+              <MediaLibraryCard
+                key={artifact.id}
+                artifact={artifact}
+                disabled={!canOperate || busy}
+                onAttach={onAttach}
+              />
+            ))}
+            {filteredMedia.length === 0 && (
+              <button
+                type="button"
+                className="studio-media-empty"
+                onClick={() => inputRef.current?.click()}
+              >
+                <Upload size={20} />
+                <strong>Nhập media đầu tiên</strong>
+                <small>LIVENTO lưu một lần để bạn dùng lại trong nhiều dự án.</small>
+              </button>
+            )}
+          </div>
+        </aside>
+
+        <main className="studio-editor-preview-column">
+          <div className="studio-canvas-toolbar" aria-label="Chọn tỷ lệ khung phát">
+            <div>
+              <strong>Khung phát</strong>
+              <small>LIVENTO tự sắp KOL theo video và tỷ lệ này</small>
+            </div>
+            <div role="radiogroup" aria-label="Tỷ lệ màn hình">
+              {studioCanvasFormats.map((format) => {
+                const Icon =
+                  format.id === "portrait"
+                    ? Smartphone
+                    : format.id === "landscape"
+                      ? Monitor
+                      : Square;
+                return (
+                  <button
+                    key={format.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={canvasFormat === format.id}
+                    className={canvasFormat === format.id ? "is-active" : ""}
+                    onClick={() => setCanvasFormat(format.id)}
+                    disabled={!canOperate || busy}
+                    title={format.detail}
+                  >
+                    <Icon size={15} />
+                    <span>{format.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <StudioPreview
+            canvasFormat={canvasFormat}
+            background={background}
+            projectVideo={primaryVideo}
+            audioTrack={audioTrack}
+            hosts={previewHosts}
+            title={title}
+          />
+          <div className="studio-simple-timeline" aria-label="Timeline dự án">
+            <div className="studio-timeline-ruler">
+              <span>00:00</span>
+              <span>TỰ ĐỘNG LẶP</span>
+            </div>
+            <TimelineLane
+              icon={Image}
+              label="Nền"
+              assets={sessionAssets.filter((item) => item.role === "background")}
+              selectedID={selectedAttachmentID}
+              onSelect={setSelectedAttachmentID}
+            />
+            <TimelineLane
+              icon={Video}
+              label="Video"
+              assets={sessionAssets.filter((item) =>
+                ["primary_video", "intro", "outro", "product_showcase"].includes(item.role),
+              )}
+              selectedID={selectedAttachmentID}
+              onSelect={setSelectedAttachmentID}
+            />
+            <TimelineLane
+              icon={Sparkles}
+              label="KOL AI"
+              fixedLabel={previewHosts.map((host) => host.name).join(" · ")}
+            />
+            <TimelineLane
+              icon={FileAudio}
+              label="Âm thanh"
+              assets={sessionAssets.filter((item) => item.role === "audio_track")}
+              selectedID={selectedAttachmentID}
+              onSelect={setSelectedAttachmentID}
+            />
+          </div>
+        </main>
+
+        <aside className="studio-editor-inspector">
+          <div className="studio-editor-panel-heading">
+            <div>
+              <strong>Điều chỉnh</strong>
+              <small>Chỉ hiện công cụ phù hợp với phần đang chọn</small>
+            </div>
+          </div>
+          {selectedAttachment ? (
+            <div className="studio-inspector-controls">
+              <span className="studio-inspector-kind">
+                {assetRoleLabel(selectedAttachment.role)}
+              </span>
+              <strong>{artifactName(selectedAttachment.artifact)}</strong>
+              {selectedAttachment.artifact?.type !== "image" && (
+                <label className="studio-toggle-row">
+                  <span>
+                    <strong>Lặp trong phiên</strong>
+                    <small>Tự phát lại khi media kết thúc</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(playbackDraft.loop)}
+                    onChange={(event) =>
+                      setPlaybackDraft((current) => ({ ...current, loop: event.target.checked }))
+                    }
+                    disabled={!canOperate || busy}
+                  />
+                </label>
+              )}
+              {selectedAttachment.artifact?.type !== "image" && (
+                <label>
+                  <span>
+                    {selectedAttachment.role === "audio_track" ? "Âm lượng nhạc nền" : "Âm lượng"}{" "}
+                    <strong>{Math.round((playbackDraft.volume ?? 1) * 100)}%</strong>
+                  </span>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.05"
+                    value={playbackDraft.volume ?? 1}
+                    onChange={(event) =>
+                      setPlaybackDraft((current) => ({
+                        ...current,
+                        volume: Number(event.target.value),
+                      }))
+                    }
+                    disabled={!canOperate || busy}
+                  />
+                </label>
+              )}
+              {selectedAttachment.role === "audio_track" && (
+                <>
+                  <label className="studio-toggle-row">
+                    <span>
+                      <strong>Tự hạ nhạc khi KOL nói</strong>
+                      <small>Giữ lời nói rõ mà nhạc vẫn liền mạch</small>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={playbackDraft.ducking_enabled ?? true}
+                      onChange={(event) =>
+                        setPlaybackDraft((current) => ({
+                          ...current,
+                          ducking_enabled: event.target.checked,
+                          fade_ms: current.fade_ms ?? 320,
+                        }))
+                      }
+                      disabled={!canOperate || busy}
+                    />
+                  </label>
+                  {(playbackDraft.ducking_enabled ?? true) && (
+                    <label>
+                      <span>
+                        Nhạc khi KOL đang nói{" "}
+                        <strong>{Math.round((playbackDraft.ducking_level ?? 0.28) * 100)}%</strong>
+                      </span>
+                      <input
+                        type="range"
+                        min="0.08"
+                        max="0.6"
+                        step="0.02"
+                        value={playbackDraft.ducking_level ?? 0.28}
+                        onChange={(event) =>
+                          setPlaybackDraft((current) => ({
+                            ...current,
+                            ducking_level: Number(event.target.value),
+                            fade_ms: current.fade_ms ?? 320,
+                          }))
+                        }
+                        disabled={!canOperate || busy}
+                      />
+                    </label>
+                  )}
+                  <div className="studio-audio-automation-note">
+                    <Volume2 size={16} />
+                    <span>
+                      <strong>Âm thanh thông minh</strong>
+                      <small>Nhạc tự giảm và trở lại êm khi KOL ngừng nói.</small>
+                    </span>
+                  </div>
+                </>
+              )}
+              <button
+                type="button"
+                className="studio-primary-button"
+                onClick={() => void onUpdate(selectedAttachment, playbackDraft)}
+                disabled={!canOperate || busy}
+              >
+                <Check size={16} /> Áp dụng
+              </button>
+              <button
+                type="button"
+                className="studio-danger-text"
+                onClick={() => void onDetach(selectedAttachment.id)}
+                disabled={!canOperate || busy}
+              >
+                <Trash2 size={15} /> Gỡ khỏi dự án
+              </button>
+            </div>
+          ) : (
+            <div className="studio-inspector-empty">
+              <Layers3 size={22} />
+              <strong>Chọn một đoạn trên timeline</strong>
+              <small>Bạn sẽ thấy đúng các điều chỉnh dành cho đoạn đó.</small>
+            </div>
+          )}
+          <StudioVoicePanel
+            profiles={voiceProfiles}
+            state={voiceProfilesState}
+            selectedID={selectedVoiceProfileID}
+            canOperate={canOperate}
+            busyAction={busyAction}
+            onSelect={onSelectVoiceProfile}
+            onRefresh={onRefreshVoiceProfiles}
+            onCreate={onCreateVoiceProfile}
+            onDelete={onDeleteVoiceProfile}
+          />
+          <label className="studio-script-field">
+            <span>
+              <strong>Kịch bản gợi ý</strong>
+              <small>AI tuân theo nội dung đã duyệt trong suốt phiên phát.</small>
+            </span>
+            <textarea
+              value={script}
+              onChange={(event) => setScript(event.target.value)}
+              placeholder="Ví dụ: Chào khách, giới thiệu ưu đãi, trả lời câu hỏi..."
+              rows={6}
+              disabled={!canOperate || busy}
+            />
+          </label>
+        </aside>
+      </div>
+
+      <footer className="studio-editor-footer">
+        <div className="studio-editor-readiness">
+          <Readiness
+            label="Hình ảnh KOL"
+            ready={Boolean(runtimeHealth?.render_backend || runtimeActive)}
+          />
+          <Readiness label="KOL AI" ready={runtimeActive} />
+          <Readiness label="Nội dung tự động" ready={catalogReady} />
+        </div>
+        <button
+          type="button"
+          className="studio-primary-button"
+          onClick={() => void saveAndContinue()}
+          disabled={!canOperate || busy || !runtimeHealth?.ok || !title.trim()}
+        >
+          {busy ? <LoaderCircle className="studio-spin" size={17} /> : <Sparkles size={17} />}
+          {ready
+            ? "Tiếp tục chọn kênh"
+            : !runtimeActive
+              ? "Chuẩn bị KOL AI"
+              : "Tạo nội dung tự động"}
+        </button>
+      </footer>
+    </section>
+  );
+}
+
+function StudioPreview({
+  canvasFormat,
+  background,
+  projectVideo,
+  audioTrack,
+  hosts,
+  title,
+}: {
+  canvasFormat: StudioCanvasFormat;
+  background?: SessionAssetAttachment;
+  projectVideo?: SessionAssetAttachment;
+  audioTrack?: SessionAssetAttachment;
+  hosts: PreviewHost[];
+  title: string;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+
+  useEffect(() => {
+    setPlaying(false);
+    videoRef.current?.pause();
+    audioRef.current?.pause();
+  }, [audioTrack?.id, projectVideo?.id]);
+
+  async function togglePlayback() {
+    const media = [videoRef.current, audioRef.current].filter(
+      (element): element is HTMLMediaElement => Boolean(element),
+    );
+    if (playing) {
+      media.forEach((element) => element.pause());
+      setPlaying(false);
+      return;
+    }
+    media.forEach((element) => {
+      const attachment = element === videoRef.current ? projectVideo : audioTrack;
+      element.volume = clampVolume(attachment?.playback_config.volume);
+    });
+    await Promise.all(media.map((element) => element.play().catch(() => undefined)));
+    setPlaying(true);
+  }
+
+  const hasProjectVideo = Boolean(projectVideo?.artifact?.url);
+  const castClass = studioCastClass(hosts.length, hasProjectVideo);
+
+  return (
+    <div
+      className={`studio-editor-preview ${studioCanvasClass(canvasFormat)} ${castClass}`}
+      aria-label="Bản xem trước khung livestream"
+    >
+      <PreviewBackground attachment={background} />
+      {!background && <div className="studio-preview-background studio-preview-brand-background" />}
+      {hasProjectVideo && (
+        <video
+          ref={videoRef}
+          className="studio-preview-project-video"
+          src={projectVideo?.artifact?.url}
+          loop={projectVideo?.playback_config.loop ?? true}
+          playsInline
+        />
+      )}
+      <div className="studio-preview-vignette" />
+      <div className="studio-preview-cast">
+        {hosts.map((host) =>
+          host.portrait ? (
+            <img
+              key={host.id}
+              className="studio-preview-host"
+              src={host.portrait}
+              alt={`KOL AI ${host.name}`}
+            />
+          ) : (
+            <div
+              key={host.id}
+              className="studio-preview-host studio-preview-host-placeholder"
+              aria-label={`Vị trí KOL AI ${host.name}`}
+            >
+              <span>{initials(host.name)}</span>
+            </div>
+          ),
+        )}
+      </div>
+      <div className="studio-preview-live-chip">
+        <span /> Xem trước
+      </div>
+      {audioTrack && (
+        <div className="studio-preview-audio-chip">
+          <Music2 size={13} />
+          <span>Nhạc nền</span>
+          <small>
+            {(audioTrack.playback_config.ducking_enabled ?? true)
+              ? "Tự hạ khi KOL nói"
+              : `${Math.round((audioTrack.playback_config.volume ?? 1) * 100)}%`}
+          </small>
+        </div>
+      )}
+      <div className="studio-preview-lower-third">
+        <small>KOL AI LIVENTO</small>
+        <strong>{title || hosts[0]?.name || "AI Livestream"}</strong>
+      </div>
+      <button
+        type="button"
+        className="studio-preview-play"
+        aria-label={playing ? "Tạm dừng bản xem trước" : "Phát bản xem trước"}
+        onClick={() => void togglePlayback()}
+      >
+        {playing ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
+      </button>
+      {audioTrack?.artifact?.url && (
+        <audio
+          ref={audioRef}
+          src={audioTrack.artifact.url}
+          loop={audioTrack.playback_config.loop ?? true}
+        />
+      )}
+    </div>
+  );
+}
+
+function PreviewBackground({ attachment }: { attachment?: SessionAssetAttachment }) {
+  const artifact = attachment?.artifact;
+  if (!artifact?.url) return null;
+  if (artifact.type === "video")
+    return (
+      <video
+        className="studio-preview-background"
+        src={artifact.url}
+        muted
+        autoPlay
+        loop
+        playsInline
+      />
+    );
+  return <img className="studio-preview-background" src={artifact.url} alt="" />;
+}
+
+function MediaLibraryCard({
+  artifact,
+  disabled,
+  onAttach,
+}: {
+  artifact: Artifact;
+  disabled: boolean;
+  onAttach: (artifact: Artifact, role: SessionAssetRole) => Promise<boolean>;
+}) {
+  const role: SessionAssetRole =
+    artifact.type === "image"
+      ? "background"
+      : artifact.type === "audio"
+        ? "audio_track"
+        : "primary_video";
+  return (
+    <button
+      type="button"
+      className="studio-media-card"
+      onClick={() => void onAttach(artifact, role)}
+      disabled={disabled}
+      title={artifact.type === "image" ? "Dùng làm background" : "Thêm vào timeline"}
+    >
+      <span>
+        {artifact.type === "image" ? (
+          <img src={artifact.url} alt="" loading="lazy" />
+        ) : artifact.type === "video" ? (
+          <video src={artifact.url} muted preload="metadata" />
+        ) : (
+          <FileAudio size={26} />
+        )}
+      </span>
+      <small>{artifactName(artifact)}</small>
+      <strong>
+        {artifact.type === "image"
+          ? "Dùng làm nền"
+          : artifact.type === "video"
+            ? "Thêm video"
+            : "Thêm âm thanh"}
+      </strong>
+    </button>
+  );
+}
+
+function TimelineLane({
+  icon: Icon,
+  label,
+  assets = [],
+  fixedLabel,
+  selectedID,
+  onSelect,
+}: {
+  icon: typeof Image;
+  label: string;
+  assets?: SessionAssetAttachment[];
+  fixedLabel?: string;
+  selectedID?: string;
+  onSelect?: (id: string) => void;
+}) {
+  return (
+    <div className="studio-timeline-lane">
+      <span>
+        <Icon size={15} />
+        {label}
+      </span>
+      <div>
+        {fixedLabel ? (
+          <span className="studio-timeline-clip is-kol">{fixedLabel}</span>
+        ) : assets.length ? (
+          assets.map((asset) => (
+            <button
+              type="button"
+              key={asset.id}
+              className={`studio-timeline-clip${selectedID === asset.id ? " is-selected" : ""}`}
+              onClick={() => onSelect?.(asset.id)}
+            >
+              {artifactName(asset.artifact)}
+            </button>
+          ))
+        ) : (
+          <span className="studio-timeline-placeholder">Thêm {label.toLowerCase()}</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Readiness({ label, ready }: { label: string; ready: boolean }) {
+  return (
+    <span className={ready ? "is-ready" : ""}>
+      {ready ? <Check size={14} /> : <span />}
+      {label}
+    </span>
+  );
+}
+
+function findLastAttachment(assets: SessionAssetAttachment[], roles: SessionAssetRole[]) {
+  return [...assets].reverse().find((item) => roles.includes(item.role));
+}
+
+function artifactName(artifact?: Artifact) {
+  const name = artifact?.metadata?.file_name;
+  return typeof name === "string" && name.trim()
+    ? name
+    : artifact?.type === "image"
+      ? "Hình ảnh"
+      : artifact?.type === "audio"
+        ? "Âm thanh"
+        : "Video dự án";
+}
+
+function mediaFilterLabel(filter: LibraryFilter) {
+  return filter === "all"
+    ? "Tất cả"
+    : filter === "image"
+      ? "Ảnh"
+      : filter === "video"
+        ? "Video"
+        : "Âm thanh";
+}
+
+function assetRoleLabel(role: SessionAssetRole) {
+  if (role === "background") return "Background";
+  if (role === "audio_track") return "Âm thanh";
+  if (role === "intro") return "Mở đầu";
+  if (role === "outro") return "Kết thúc";
+  return "Video dự án";
+}
+
+function clampVolume(value?: number) {
+  if (!Number.isFinite(value)) return 1;
+  return Math.max(0, Math.min(1, value as number));
+}
+
+function initials(name: string) {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || "AI"
+  );
+}

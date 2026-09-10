@@ -1,0 +1,294 @@
+.studio-destination-list label > span {
+  display: grid;
+  gap: 3px;
+}
+
+.studio-destination-list small {
+  color: var(--studio-muted);
+}
+
+.studio-custom-destination {
+  margin: 0 32px 24px;
+  border-top: 1px solid var(--studio-line);
+}
+
+.studio-custom-destination summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  color: var(--studio-cyan);
+  font-weight: 750;
+  cursor: pointer;
+  list-style: none;
+}
+
+.studio-custom-destination summary::-webkit-details-marker {
+  display: none;
+}
+
+.studio-destination-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 4px 0 12px;
+}
+
+.studio-destination-form label {
+  display: grid;
+  gap: 7px;
+}
+
+.studio-destination-form label > span {
+  color: var(--studio-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.studio-destination-form > button {
+  align-self: end;
+}
+
+.studio-review-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(340px, 0.72fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.studio-review-stage,
+.studio-onair-stage {
+  min-width: 0;
+}
+
+.studio-stage-minimal .campaign-broadcast-shell {
+  display: block;
+}
+
+.studio-stage-minimal .campaign-run-sheet {
+  display: none;
+}
+
+.studio-session-stage,
+.studio-session-stage .livekit-stage,
+.studio-session-stage .livekit-stage-source-grid {
+  width: 100%;
+  min-height: 0;
+}
+
+.studio-session-stage.studio-canvas-landscape,
+.studio-session-stage.studio-canvas-landscape .livekit-stage {
+  aspect-ratio: 16 / 9;
+}
+
+.studio-session-stage.studio-canvas-portrait,
+.studio-session-stage.studio-canvas-square {
+  display: grid;
+  place-items: center;
+}
+
+.studio-session-stage.studio-canvas-portrait .livekit-stage {
+  width: min(100%, 560px);
+  aspect-ratio: 9 / 16;
+}
+
+.studio-onair-stage .studio-session-stage.studio-canvas-portrait .livekit-stage {
+  width: min(100%, 360px);
+}
+
+.studio-review-stage .studio-session-stage.studio-canvas-portrait .livekit-stage {
+  width: min(100%, 460px);
+}
+
+.studio-session-stage.studio-canvas-square .livekit-stage {
+  width: min(100%, 760px);
+  aspect-ratio: 1 / 1;
+}
+
+.studio-session-stage .livekit-stage {
+  overflow: hidden;
+  border: 1px solid rgba(92, 225, 230, 0.22);
+  border-radius: 12px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+}
+
+.studio-session-stage .livekit-stage video {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+
+.livekit-stage-source-grid.studio-live-composition {
+  display: block;
+  isolation: isolate;
+  grid-template: none;
+}
+
+.studio-live-background,
+.studio-live-project-video,
+.studio-live-vignette,
+.studio-live-overlay,
+.studio-live-composition-cast {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.studio-live-background {
+  z-index: 0;
+  object-fit: cover;
+}
+
+.studio-live-brand-background {
+  background:
+    radial-gradient(circle at 78% 18%, rgba(92, 225, 230, 0.24), transparent 30%),
+    radial-gradient(circle at 14% 84%, rgba(42, 116, 224, 0.28), transparent 36%),
+    linear-gradient(145deg, #07162c 0%, #0b2644 52%, #061326 100%);
+}
+
+.studio-live-brand-background::before,
+.studio-live-brand-background::after {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+}
+
+.studio-live-brand-background::before {
+  inset: 8%;
+  border: 1px solid rgba(92, 225, 230, 0.12);
+  border-radius: 50%;
+  box-shadow: 0 0 90px rgba(92, 225, 230, 0.08);
+}
+
+.studio-live-brand-background::after {
+  inset: 0;
+  opacity: 0.18;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 100% 42px;
+}
+
+.studio-live-project-video {
+  z-index: 1;
+  object-fit: cover;
+  background: #020814;
+}
+
+.studio-live-vignette {
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(2, 8, 20, 0.18), transparent 44%, rgba(2, 8, 20, 0.52));
+}
+
+.studio-live-composition-cast {
+  z-index: 3;
+  overflow: hidden;
+}
+
+.studio-live-composition-cast .livekit-stage-primary-video,
+.studio-live-composition-cast .livekit-stage-secondary-video {
+  min-width: 0;
+  min-height: 0;
+  object-fit: cover;
+  object-position: 50% 18%;
+  background: #020617;
+}
+
+.studio-live-composition.is-host-focus .studio-live-composition-cast {
+  display: grid;
+  inset: 0;
+}
+
+.studio-live-composition.is-host-focus.studio-cast-count-1 .studio-live-composition-cast {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.studio-live-composition.is-host-focus.studio-cast-count-2 .studio-live-composition-cast {
+  grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+}
+
+.studio-live-composition.is-host-focus.studio-cast-count-3 .studio-live-composition-cast {
+  grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 1.2fr) minmax(0, 1fr);
+}
+
+.studio-live-composition.is-host-focus.studio-cast-count-3 .livekit-stage-primary-video {
+  grid-row: 1 / 3;
+}
+
+.studio-live-composition.is-host-focus.studio-cast-count-4 .studio-live-composition-cast {
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+}
+
+.studio-live-composition.is-host-focus.studio-cast-count-2 .livekit-stage-secondary-video,
+.studio-live-composition.is-host-focus.studio-cast-count-3 .livekit-stage-secondary-video,
+.studio-live-composition.is-host-focus.studio-cast-count-4 .livekit-stage-secondary-video {
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.studio-live-composition.has-project-video .studio-live-composition-cast {
+  inset: auto 2% 2%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1.5%;
+  width: 96%;
+  height: 38%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.studio-live-composition.has-project-video .livekit-stage-primary-video,
+.studio-live-composition.has-project-video .livekit-stage-secondary-video {
+  flex: 0 1 auto;
+  width: 24%;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.38);
+}
+
+.studio-live-composition.has-project-video.studio-cast-count-1 .studio-live-composition-cast {
+  right: 2%;
+  left: auto;
+  width: 34%;
+  height: 56%;
+}
+
+.studio-live-composition.has-project-video.studio-cast-count-1 .livekit-stage-primary-video {
+  width: 100%;
+}
+
+.studio-live-composition.has-project-video.studio-cast-count-2 .studio-live-composition-cast {
+  justify-content: space-between;
+  height: 50%;
+}
+
+.studio-live-composition.has-project-video.studio-cast-count-2 .livekit-stage-primary-video,
+.studio-live-composition.has-project-video.studio-cast-count-2 .livekit-stage-secondary-video {
+  width: 29%;
+}
+
+.studio-live-composition.has-project-video.studio-cast-count-3 .livekit-stage-primary-video,
+.studio-live-composition.has-project-video.studio-cast-count-3 .livekit-stage-secondary-video {
+  width: 32%;
+}
+
+.studio-live-overlay {
+  z-index: 4;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.studio-live-local-audio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.studio-live-composition ~ .livekit-stage-top,
+.studio-live-composition ~ .livekit-stage-bottom {
+  z-index: 7;
+}

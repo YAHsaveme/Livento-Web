@@ -1,0 +1,153 @@
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+import { resolve } from "node:path";
+import { VitePWA } from "vite-plugin-pwa";
+
+export default defineConfig({
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: "prompt",
+      injectRegister: false,
+      includeAssets: ["pwa/apple-touch-icon.png"],
+      manifest: {
+        id: "/",
+        name: "LIVENTO AI Livestream Studio",
+        short_name: "LIVENTO",
+        description: "Tạo và vận hành KOL AI livestream đa nền tảng cho doanh nghiệp Việt Nam.",
+        lang: "vi",
+        start_url: "/",
+        scope: "/",
+        display: "standalone",
+        background_color: "#061126",
+        theme_color: "#061126",
+        categories: ["business", "productivity"],
+        icons: [
+          { src: "/pwa/icon-192.png", sizes: "192x192", type: "image/png" },
+          { src: "/pwa/icon-512.png", sizes: "512x512", type: "image/png" },
+          {
+            src: "/pwa/icon-maskable-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
+        shortcuts: [
+          {
+            name: "Mở Studio",
+            short_name: "Studio",
+            url: "/studio",
+            icons: [{ src: "/pwa/icon-192.png", sizes: "192x192" }],
+          },
+          {
+            name: "Thư viện KOL AI",
+            short_name: "KOL AI",
+            url: "/kol-ai",
+            icons: [{ src: "/pwa/icon-192.png", sizes: "192x192" }],
+          },
+          {
+            name: "Liên hệ LIVENTO",
+            short_name: "Liên hệ",
+            url: "/lien-he",
+            icons: [{ src: "/pwa/icon-192.png", sizes: "192x192" }],
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,svg,png,webp,jpg,jpeg,woff2}"],
+        // Manifest icons are added explicitly by vite-plugin-pwa. Excluding the
+        // public copies here prevents duplicate precache entries.
+        globIgnores: ["pwa/*.png"],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        navigateFallback: "/index.html",
+        navigateFallbackDenylist: [/^\/api\//, /^\/healthz$/],
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: false,
+      },
+    }),
+  ],
+  build: {
+    // livekit-client ships as one media-focused ESM bundle. It is isolated behind
+    // two lazy boundaries and is only downloaded when Studio preview is opened.
+    chunkSizeWarningLimit: 550,
+    rolldownOptions: {
+      input: {
+        app: resolve(process.cwd(), "index.html"),
+        studioLayout: resolve(process.cwd(), "studio-layout.html"),
+      },
+      output: {
+        manualChunks(id) {
+          if (id.includes("@livekit/protocol") || id.includes("/jose/")) {
+            return "livekit-protocol";
+          }
+          if (
+            id.includes("/livekit-client/") ||
+            id.includes("@livekit/mutex") ||
+            id.includes("/webrtc-adapter/") ||
+            id.includes("/sdp-transform/")
+          ) {
+            return "livekit-media";
+          }
+          return undefined;
+        },
+      },
+    },
+  },
+  server: {
+    port: 5173,
+    strictPort: false,
+    proxy: {
+      "/api/v1/operations/ai-runtime": { target: "http://127.0.0.1:8006" },
+      "/healthz": { target: "http://127.0.0.1:8001" },
+      "/api/v1/auth": {
+        target: "http://127.0.0.1:8001",
+        rewrite: (path) => path.replace(/^\/api\/v1\/auth/, ""),
+      },
+      "/api/v1/studio-layout": { target: "http://127.0.0.1:8004" },
+      "/api/v1/tenants": {
+        target: "http://127.0.0.1:8002",
+        rewrite: (path) => path.replace(/^\/api\/v1\/tenants/, ""),
+      },
+      "^/api/v1/workspaces/[^/]+/ai-hosts": { target: "http://127.0.0.1:8003" },
+      "^/api/v1/workspaces/[^/]+/(streams|studio-media|generation-artifacts|generation-jobs/[^/]+/artifacts)":
+        {
+          target: "http://127.0.0.1:8004",
+        },
+      "^/api/v1/workspaces/[^/]+/platforms": { target: "http://127.0.0.1:8005" },
+      "^/api/v1/platforms/scripts/media-jobs": {
+        target: "http://127.0.0.1:8005",
+        rewrite: (path) => path.replace(/^\/api\/v1\/platforms/, ""),
+      },
+      "/api/v1/platforms": { target: "http://127.0.0.1:8005" },
+      "^/api/v1/workspaces/[^/]+/generation/jobs": { target: "http://127.0.0.1:8006" },
+      "/api/v1/ai": {
+        target: "http://127.0.0.1:8006",
+        rewrite: (path) => path.replace(/^\/api\/v1\/ai/, ""),
+      },
+      "/api/v1/realtime": { target: "http://127.0.0.1:8007" },
+      "^/api/v1/workspaces/[^/]+/budget": { target: "http://127.0.0.1:8008" },
+      "/api/v1/usage": {
+        target: "http://127.0.0.1:8008",
+        rewrite: (path) => path.replace(/^\/api\/v1\/usage/, ""),
+      },
+      "/api/v1/analytics/web-traffic": { target: "http://127.0.0.1:8009" },
+      "^/api/v1/workspaces/[^/]+/analytics": { target: "http://127.0.0.1:8009" },
+      "^/api/v1/workspaces/[^/]+/moderation": { target: "http://127.0.0.1:8010" },
+      "/api/v1/moderation": {
+        target: "http://127.0.0.1:8010",
+        rewrite: (path) => path.replace(/^\/api\/v1\/moderation/, ""),
+      },
+      "/api/v1/audit": {
+        target: "http://127.0.0.1:8011",
+        rewrite: (path) => path.replace(/^\/api\/v1\/audit/, ""),
+      },
+      "^/api/v1/workspaces/[^/]+/billing": { target: "http://127.0.0.1:8012" },
+      "/api/v1/customer": { target: "http://127.0.0.1:8012" },
+    },
+  },
+  preview: {
+    port: 4173,
+    strictPort: false,
+  },
+});

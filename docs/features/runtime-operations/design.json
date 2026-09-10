@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 2,
+  "title": "LIVENTO — Vận hành AI",
+  "extensions": {
+    "breakpoints": [{ "name": "desktop-workspace", "value": "800px" }],
+    "shadows": [
+      {
+        "name": "input-focus",
+        "value": "0 0 0 3px rgba(92, 225, 230, 0.12)",
+        "purpose": "Vòng focus trường nhập kế thừa apps/studio/src/styles/_root.scss."
+      }
+    ]
+  }
+}

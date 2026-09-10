@@ -1,0 +1,1094 @@
+import { readStudioEntryIntent } from "@livento/web-contract";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { api } from "./api";
+import { AIHostPanel } from "./components/AIHostPanel";
+import { AnalyticsPanel } from "./components/AnalyticsPanel";
+import { AssetsPanel } from "./components/AssetsPanel";
+import { AuditPanel } from "./components/AuditPanel";
+import { CommandCenter } from "./components/CommandCenter";
+import { ModuleHeader, Sidebar, TopBar } from "./components/layout";
+import { ModerationPanel } from "./components/ModerationPanel";
+import { PlatformPanel } from "./components/PlatformPanel";
+import { RealtimePanel } from "./components/RealtimePanel";
+import { StreamPanel } from "./components/StreamPanel";
+import { UsagePanel } from "./components/UsagePanel";
+import { WorkspacePanel } from "./components/WorkspacePanel";
+import { createAnalyticsActions } from "./features/studio-actions/analytics";
+import { createBroadcastActions } from "./features/studio-actions/broadcast";
+import { createHostsActions } from "./features/studio-actions/hosts";
+import { createMediaActions } from "./features/studio-actions/media";
+import { createModerationActions } from "./features/studio-actions/moderation";
+import { createPlatformsActions } from "./features/studio-actions/platforms";
+import { createProjectsActions } from "./features/studio-actions/projects";
+import { createRuntimeActions } from "./features/studio-actions/runtime";
+import {
+  catalogPreparationFromSession,
+  readStoredVoiceProfileID,
+  resolveCommentRelayIngestURL,
+  statusOrder,
+} from "./features/studio-actions/support";
+import { createVoicesActions } from "./features/studio-actions/voices";
+import { createWorkspaceActions } from "./features/studio-actions/workspace";
+import {
+  defaultSessionID,
+  defaultTenantID,
+  modules,
+  activityEvents as seedActivity,
+  analyticsCost as seedAnalyticsCost,
+  analyticsLatency as seedAnalyticsLatency,
+  analyticsOverview as seedAnalyticsOverview,
+  analyticsPlatforms as seedAnalyticsPlatforms,
+  analyticsTimeSeries as seedAnalyticsTimeSeries,
+  analyticsUsage as seedAnalyticsUsage,
+  analyticsViewers as seedAnalyticsViewers,
+  artifacts as seedArtifacts,
+  budgetSummary as seedBudgetSummary,
+  aiConfigs as seedConfigs,
+  aiHosts as seedHosts,
+  members as seedMembers,
+  moderationItems as seedModeration,
+  platformIntegrations as seedPlatformIntegrations,
+  streamEvents as seedStreamEvents,
+  streams as seedStreams,
+  workspaces as seedWorkspaces,
+} from "./mockData";
+import { subscribeToLiventoRealtime } from "./realtime/liventoRealtime";
+import { LiventoLoader } from "./site/components/LiventoLoader";
+import type {
+  ActivityEvent,
+  AIRuntimeAvatar,
+  AIRuntimeCatalogPreparation,
+  AIRuntimeHealth,
+  AIRuntimeMediaSource,
+  AIRuntimeSession,
+  AnalyticsBreakdownItem,
+  AnalyticsCostReport,
+  AnalyticsLatencyReport,
+  AnalyticsMetric,
+  AnalyticsOverview,
+  AnalyticsTimeSeries,
+  AnalyticsViewerReport,
+  Artifact,
+  BackendModuleKey,
+  BroadcastDestination,
+  BudgetSummary,
+  CommentRelayGrant,
+  ConnectionMode,
+  LiveAvatarHealth,
+  LiveAvatarMediaToken,
+  LiveAvatarSession,
+  LiveKitEgress,
+  LiveMetric,
+  ModerationQueueItem,
+  Platform,
+  PlatformIntegrationStatus,
+  PlatformOAuthConnection,
+  PlatformRouteResponse,
+  RealtimeConnectionState,
+  RealtimeEvent,
+  RuleEvaluationResult,
+  SessionAssetAttachment,
+  SessionCommentReadiness,
+  StatusEvent,
+  StreamSession,
+  TTSVoiceProfile,
+  WebTrafficReport,
+  WorkspaceInvitation,
+} from "./types";
+
+const ProfessionalLiveStudio = lazy(() =>
+  import("./components/studio/ProfessionalLiveStudio").then((module) => ({
+    default: module.ProfessionalLiveStudio,
+  })),
+);
+
+function App() {
+  const [studioPhase, setStudioPhase] = useState<"loading" | "ready" | "setup" | "empty" | "error">(
+    "loading",
+  );
+  const [studioError, setStudioError] = useState("");
+  const [activeTenantID, setActiveTenantID] = useState(defaultTenantID);
+  const [activeModule, setActiveModule] = useState<BackendModuleKey>("live-studio");
+  const [connection, setConnection] = useState<ConnectionMode>("checking");
+  const [workspaces, setWorkspaces] = useState(seedWorkspaces);
+  const [members, setMembers] = useState(seedMembers);
+  const [invitations, setInvitations] = useState<WorkspaceInvitation[]>([]);
+  const [hosts, setHosts] = useState(seedHosts);
+  const [configs, setConfigs] = useState(seedConfigs);
+  const [streams, setStreams] = useState(seedStreams);
+  const [selectedStreamID, setSelectedStreamID] = useState(defaultSessionID);
+  const [streamEvents, setStreamEvents] = useState<StatusEvent[]>(seedStreamEvents);
+  const [moderationItems, setModerationItems] = useState<ModerationQueueItem[]>(seedModeration);
+  const [artifacts, setArtifacts] = useState<Artifact[]>(seedArtifacts);
+  const [budgetSummary, setBudgetSummary] = useState<BudgetSummary>(seedBudgetSummary);
+  const [analyticsOverview, setAnalyticsOverview] =
+    useState<AnalyticsOverview>(seedAnalyticsOverview);
+  const [analyticsSeries, setAnalyticsSeries] =
+    useState<AnalyticsTimeSeries>(seedAnalyticsTimeSeries);
+  const [analyticsUsage, setAnalyticsUsage] =
+    useState<AnalyticsBreakdownItem[]>(seedAnalyticsUsage);
+  const [analyticsPlatforms, setAnalyticsPlatforms] =
+    useState<AnalyticsBreakdownItem[]>(seedAnalyticsPlatforms);
+  const [analyticsViewers, setAnalyticsViewers] =
+    useState<AnalyticsViewerReport>(seedAnalyticsViewers);
+  const [analyticsLatency, setAnalyticsLatency] =
+    useState<AnalyticsLatencyReport>(seedAnalyticsLatency);
+  const [analyticsCost, setAnalyticsCost] = useState<AnalyticsCostReport>(seedAnalyticsCost);
+  const [analyticsWebTraffic, setAnalyticsWebTraffic] = useState<WebTrafficReport | null>(null);
+  const [analyticsMetric, setAnalyticsMetric] = useState<AnalyticsMetric>("engagements");
+  const [activity, setActivity] = useState<ActivityEvent[]>(seedActivity);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [toast, setToast] = useState("Bảng điều phối LIVENTO đã sẵn sàng.");
+  const [moderationResult, setModerationResult] = useState<RuleEvaluationResult | null>(null);
+  const [platformResult, setPlatformResult] = useState<PlatformRouteResponse | null>(null);
+  const [platformIntegrations, setPlatformIntegrations] =
+    useState<PlatformIntegrationStatus[]>(seedPlatformIntegrations);
+  const [platformConnections, setPlatformConnections] = useState<PlatformOAuthConnection[]>([]);
+  const [selectedPlatform, setSelectedPlatform] = useState<Platform>("tiktok");
+  const [scriptText, setScriptText] = useState("");
+  const [moderationText, setModerationText] = useState("");
+  const [platformComment, setPlatformComment] = useState("");
+  const [volume, setVolume] = useState(72);
+  const [backgroundMusic, setBackgroundMusic] = useState(true);
+  const [autoModeration, setAutoModeration] = useState(true);
+  const [runtimeHealth, setRuntimeHealth] = useState<AIRuntimeHealth | null>(null);
+  const [runtimeSession, setRuntimeSession] = useState<AIRuntimeSession | null>(null);
+  const [studioSnapshotSessionID, setStudioSnapshotSessionID] = useState("");
+  const [runtimeAvatars, setRuntimeAvatars] = useState<AIRuntimeAvatar[]>([]);
+  const [runtimeCatalog, setRuntimeCatalog] = useState<AIRuntimeCatalogPreparation | null>(null);
+  const [selectedAvatarID, setSelectedAvatarID] = useState("");
+  const [runtimeMediaSources, setRuntimeMediaSources] = useState<AIRuntimeMediaSource[]>([]);
+  const [liveAvatarHealth, setLiveAvatarHealth] = useState<LiveAvatarHealth | null>(null);
+  const [liveAvatarSession, setLiveAvatarSession] = useState<LiveAvatarSession | null>(null);
+  const [liveAvatarMediaToken, setLiveAvatarMediaToken] = useState<LiveAvatarMediaToken | null>(
+    null,
+  );
+  const [voiceProfiles, setVoiceProfiles] = useState<TTSVoiceProfile[]>([]);
+  const [voiceProfilesState, setVoiceProfilesState] = useState<
+    "idle" | "loading" | "ready" | "error"
+  >("idle");
+  const [selectedVoiceProfileID, setSelectedVoiceProfileID] = useState("");
+  const [realtimeEvents, setRealtimeEvents] = useState<RealtimeEvent[]>([]);
+  const [realtimeState, setRealtimeState] = useState<RealtimeConnectionState>("idle");
+  const [realtimeDetail, setRealtimeDetail] = useState("");
+  const [liveKitEgress, setLiveKitEgress] = useState<LiveKitEgress[]>([]);
+  const [broadcastDestinations, setBroadcastDestinations] = useState<BroadcastDestination[]>([]);
+  const [commentRelayGrants, setCommentRelayGrants] = useState<CommentRelayGrant[]>([]);
+  const [commentReadiness, setCommentReadiness] = useState<SessionCommentReadiness | null>(null);
+  const [studioMedia, setStudioMedia] = useState<Artifact[]>([]);
+  const [studioAssets, setStudioAssets] = useState<SessionAssetAttachment[]>([]);
+  const guidedCreateAttemptRef = useRef<{
+    signature: string;
+    key: string;
+    body: Partial<StreamSession>;
+  } | null>(null);
+
+  const selectedStream = streams.find((stream) => stream.id === selectedStreamID) || streams[0];
+  const activeHost = hosts.find((host) => host.id === selectedStream.ai_host_id) || hosts[0];
+  const activeConfig =
+    configs.find((config) => config.id === selectedStream.ai_host_config_id) || configs[0];
+  const activeModuleMeta = modules.find((item) => item.key === activeModule) || modules[0];
+  const currentRole = members.find((member) => member.user_id === api.userID)?.role;
+  const canOperate = currentRole === "owner" || currentRole === "admin" || connection === "mock";
+  const canManageStreams =
+    currentRole === "owner" || currentRole === "admin" || connection === "mock";
+
+  const studioMetrics = useMemo<LiveMetric[]>(() => {
+    const liveCount = streams.filter((stream) => stream.status === "live").length;
+    const pendingModeration = moderationItems.filter((item) => item.status === "pending").length;
+    const readyPlatforms = platformIntegrations.filter((item) => item.state === "connected").length;
+    return [
+      {
+        label: "Phiên đang trực tiếp",
+        value: String(liveCount),
+        change: `${streams.length} phiên của doanh nghiệp`,
+        tone: liveCount > 0 ? "good" : "info",
+      },
+      {
+        label: "Nhân vật AI",
+        value: String(hosts.length),
+        change: `${configs.length} phiên bản cấu hình`,
+        tone: "info",
+      },
+      {
+        label: "Hàng đợi kiểm duyệt",
+        value: String(pendingModeration),
+        change: "Nội dung đang chờ đội ngũ xem lại",
+        tone: pendingModeration > 0 ? "warn" : "good",
+      },
+      {
+        label: "Nền tảng sẵn sàng",
+        value: String(readyPlatforms),
+        change: `${platformIntegrations.length} kết nối đã kiểm tra`,
+        tone: readyPlatforms > 0 ? "good" : "warn",
+      },
+    ];
+  }, [configs.length, hosts.length, moderationItems, platformIntegrations, streams]);
+
+  const liveReadiness = useMemo(() => {
+    const statusIndex = statusOrder.indexOf(selectedStream.status);
+    return Math.max(12, Math.round(((statusIndex + 1) / statusOrder.length) * 100));
+  }, [selectedStream.status]);
+
+  useEffect(() => {
+    let mounted = true;
+    async function loadInitialState() {
+      try {
+        const mode = await api.checkGateway();
+        if (!mounted) return;
+        setConnection(mode);
+        if (mode === "error")
+          throw new Error("LIVENTO tạm thời chưa thể kết nối. Vui lòng thử lại sau.");
+        if (mode !== "mock" && !api.token && !(await api.refreshSession())) {
+          window.location.assign("/dang-nhap?returnTo=%2Fstudio");
+          return;
+        }
+        const workspaceList = await api.listWorkspaces();
+        if (!mounted) return;
+        setWorkspaces(workspaceList);
+        const entryContext = readStudioEntryIntent(window.location.search);
+        const tenantID =
+          workspaceList.find((workspace) => workspace.id === entryContext.workspaceID)?.id ||
+          workspaceList[0]?.id;
+        if (!tenantID) {
+          setStudioPhase("empty");
+          return;
+        }
+        setActiveTenantID(tenantID);
+        const [memberList, hostList, streamList, queue, budget, integrationCatalog] =
+          await Promise.all([
+            api.listMembers(tenantID),
+            api.listAIHosts(tenantID),
+            api.listStreams(tenantID),
+            api.listModerationQueue(tenantID),
+            api.getBudgetSummary(tenantID),
+            api.listPlatformIntegrations(tenantID),
+          ]);
+        const firstHost = hostList[0];
+        const firstStream =
+          streamList.find((stream) => stream.id === entryContext.projectID) || streamList[0];
+        const configList = (
+          await Promise.all(hostList.map((host) => api.listAIConfigs(tenantID, host.id)))
+        ).flat();
+        const currentRole = memberList.find((member) => member.user_id === api.userID)?.role;
+        const invitationList =
+          currentRole === "owner" || currentRole === "admin"
+            ? await api.listInvitations(tenantID)
+            : [];
+        if (!mounted) return;
+        if (!firstHost || !firstStream || configList.length === 0) {
+          setMembers(memberList);
+          setInvitations(invitationList);
+          setActivity([]);
+          setConnection(api.mode);
+          setActiveModule("workspace");
+          setStudioPhase("setup");
+          return;
+        }
+        setMembers(memberList);
+        setInvitations(invitationList);
+        setHosts(hostList);
+        setConfigs(configList);
+        setStreams(streamList);
+        setSelectedStreamID(firstStream.id);
+        setModerationItems(queue.items);
+        setArtifacts([]);
+        setBudgetSummary(budget);
+        setPlatformIntegrations(integrationCatalog.items);
+        const [events, overview, series, usage, platforms, viewers, latency, cost, webTraffic] =
+          await Promise.all([
+            api.listStreamEvents(tenantID, firstStream.id),
+            api.getAnalyticsOverview(tenantID),
+            api.getAnalyticsTimeSeries(tenantID, "engagements"),
+            api.getAnalyticsUsage(tenantID),
+            api.getAnalyticsPlatforms(tenantID),
+            api.getAnalyticsViewers(tenantID, firstStream.id),
+            api.getAnalyticsLatency(tenantID, firstStream.id),
+            api.getAnalyticsCost(tenantID, firstStream.id),
+            api.getAnalyticsWebTraffic(tenantID).catch(() => null),
+          ]);
+        if (!mounted) return;
+        setStreamEvents(events);
+        setAnalyticsOverview(overview);
+        setAnalyticsSeries(series);
+        setAnalyticsUsage(usage);
+        setAnalyticsPlatforms(platforms);
+        setAnalyticsViewers(viewers);
+        setAnalyticsLatency(latency);
+        setAnalyticsCost(cost);
+        setAnalyticsWebTraffic(webTraffic);
+        setActivity([]);
+        setConnection(api.mode);
+        setStudioPhase("ready");
+        addActivity(
+          "Đồng bộ bảng điều phối",
+          "Dữ liệu quản lý đã được cập nhật.",
+          "frontend",
+          "good",
+        );
+      } catch (error) {
+        if (!mounted) return;
+        setStudioError(error instanceof Error ? error.message : "Không thể tải dữ liệu Studio.");
+        setConnection("error");
+        setStudioPhase("error");
+      }
+    }
+    void loadInitialState();
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const integration = platformIntegrations.find((item) => item.platform.id === selectedPlatform);
+    if (!activeTenantID || !integration?.oauth_adapter_available || studioPhase === "loading") {
+      setPlatformConnections([]);
+      return () => {
+        active = false;
+      };
+    }
+    api
+      .listPlatformConnections(activeTenantID, selectedPlatform)
+      .then((items) => {
+        if (active) setPlatformConnections(items);
+      })
+      .catch(() => {
+        if (active) setPlatformConnections([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTenantID, selectedPlatform, studioPhase, platformIntegrations]);
+
+  useEffect(() => {
+    if (studioPhase !== "ready" || !activeTenantID || !selectedStreamID) return;
+    let mounted = true;
+    setRuntimeMediaSources([]);
+    setRuntimeCatalog(null);
+    setRuntimeSession(null);
+    setLiveAvatarMediaToken(null);
+    setLiveAvatarSession(null);
+    setVoiceProfilesState("loading");
+    setLiveKitEgress([]);
+    setCommentReadiness(null);
+    setStudioSnapshotSessionID("");
+    setRealtimeEvents([]);
+    void fetchStudioSnapshot(activeTenantID, selectedStreamID, activeHost.id).then((snapshot) => {
+      if (!mounted) return;
+      applyStudioSnapshot(snapshot);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [studioPhase, activeTenantID, selectedStreamID, activeHost.id]);
+
+  useEffect(() => {
+    if (studioPhase !== "ready" || !activeTenantID || !selectedStreamID) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      void api
+        .getSessionCommentReadiness(activeTenantID, selectedStreamID)
+        .then((result) => {
+          if (active) setCommentReadiness(result);
+        })
+        .catch(() => undefined);
+    }, 15_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [studioPhase, activeTenantID, selectedStreamID]);
+
+  useEffect(() => {
+    if (studioPhase !== "ready" || connection === "mock" || !activeTenantID || !selectedStreamID) {
+      setRealtimeState(connection === "mock" ? "idle" : "closed");
+      return;
+    }
+    const subscription = subscribeToLiventoRealtime(api, {
+      tenantID: activeTenantID,
+      sessionID: selectedStreamID,
+      onState: (state, detail) => {
+        setRealtimeState(state);
+        if (detail) setRealtimeDetail(detail);
+      },
+      onEvent: (event) => {
+        setRealtimeEvents((current) => {
+          if (current.some((item) => item.event_id === event.event_id)) return current;
+          return [event, ...current].slice(0, 250);
+        });
+        if (event.event_type === "ai.runtime.control.event") {
+          void api
+            .getAIRuntimeSession(activeTenantID, selectedStreamID)
+            .then(setRuntimeSession)
+            .catch(() => undefined);
+        }
+      },
+    });
+    return subscription.close;
+  }, [studioPhase, connection, activeTenantID, selectedStreamID]);
+
+  function addActivity(
+    title: string,
+    detail: string,
+    source: string,
+    tone: ActivityEvent["tone"] = "info",
+  ) {
+    const now = new Date();
+    setActivity((current) => [
+      {
+        id: `act-${now.getTime()}`,
+        at: now.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
+        title,
+        detail,
+        source,
+        tone,
+      },
+      ...current.slice(0, 8),
+    ]);
+  }
+
+  async function runAction<T>(
+    key: string,
+    label: string,
+    action: () => Promise<T>,
+    onSuccess?: (result: T) => void,
+  ): Promise<T | undefined> {
+    setBusyAction(key);
+    setToast(`${label}...`);
+    try {
+      const result = await action();
+      onSuccess?.(result);
+      setToast(`${label} hoàn tất.`);
+      addActivity(label, "LIVENTO đã xác nhận thao tác.", "frontend", "good");
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Lỗi không xác định";
+      setToast(`${label} thất bại: ${message}`);
+      addActivity(label, message, "frontend", "danger");
+      return undefined;
+    } finally {
+      setBusyAction(null);
+      setConnection(api.mode);
+    }
+  }
+
+  function upsertStream(updated: StreamSession) {
+    setStreams((current) => current.map((stream) => (stream.id === updated.id ? updated : stream)));
+    setSelectedStreamID(updated.id);
+  }
+
+  async function fetchStudioSnapshot(tenantID: string, sessionID: string, aiHostID: string) {
+    setVoiceProfilesState("loading");
+    const [
+      health,
+      runtime,
+      avatars,
+      egress,
+      viewerSnapshot,
+      destinations,
+      relayGrants,
+      commentPath,
+      avatarHealth,
+      avatarSession,
+      mediaLibrary,
+      sessionAssets,
+      runtimeMedia,
+      voiceProfileList,
+    ] = await Promise.allSettled([
+      api.getAIRuntimeHealth(tenantID),
+      api.getAIRuntimeSession(tenantID, sessionID),
+      api.listAIRuntimeAvatars(tenantID, aiHostID),
+      api.listLiveKitEgress(tenantID, sessionID, true),
+      api.getAnalyticsViewers(tenantID, sessionID),
+      api.listBroadcastDestinations(tenantID),
+      canManageStreams ? api.listCommentRelayGrants(tenantID, sessionID) : Promise.resolve([]),
+      api.getSessionCommentReadiness(tenantID, sessionID),
+      api.getLiveAvatarHealth(tenantID),
+      api.getLiveAvatarSession(tenantID, sessionID),
+      api.listStudioMedia(tenantID),
+      api.listSessionAssets(tenantID, sessionID),
+      api.mode === "mock"
+        ? Promise.resolve({ sources: [] })
+        : api.mintAIRuntimeMediaSources(tenantID, sessionID),
+      api.listTTSVoiceProfiles(tenantID),
+    ]);
+    return {
+      sessionID,
+      health: health.status === "fulfilled" ? health.value : null,
+      runtime: runtime.status === "fulfilled" ? runtime.value : null,
+      avatars: avatars.status === "fulfilled" ? avatars.value : [],
+      egress: egress.status === "fulfilled" ? egress.value : [],
+      viewers: viewerSnapshot.status === "fulfilled" ? viewerSnapshot.value : null,
+      destinations: destinations.status === "fulfilled" ? destinations.value : [],
+      commentRelayGrants: relayGrants.status === "fulfilled" ? relayGrants.value : [],
+      commentReadiness: commentPath.status === "fulfilled" ? commentPath.value : null,
+      liveAvatarHealth: avatarHealth.status === "fulfilled" ? avatarHealth.value : null,
+      liveAvatarSession: avatarSession.status === "fulfilled" ? avatarSession.value : null,
+      mediaLibrary: mediaLibrary.status === "fulfilled" ? mediaLibrary.value : [],
+      sessionAssets: sessionAssets.status === "fulfilled" ? sessionAssets.value : [],
+      runtimeMediaSources: runtimeMedia.status === "fulfilled" ? runtimeMedia.value.sources : [],
+      voiceProfiles: voiceProfileList.status === "fulfilled" ? voiceProfileList.value : [],
+      voiceProfilesLoaded: voiceProfileList.status === "fulfilled",
+    };
+  }
+
+  function applyStudioSnapshot(snapshot: Awaited<ReturnType<typeof fetchStudioSnapshot>>) {
+    setStudioSnapshotSessionID(snapshot.sessionID);
+    setRuntimeHealth(snapshot.health);
+    setRuntimeSession(snapshot.runtime);
+    setRuntimeCatalog(catalogPreparationFromSession(snapshot.runtime));
+    setRuntimeAvatars(snapshot.avatars);
+    setLiveKitEgress(snapshot.egress);
+    setBroadcastDestinations(snapshot.destinations);
+    setCommentRelayGrants(snapshot.commentRelayGrants);
+    setCommentReadiness(snapshot.commentReadiness);
+    setLiveAvatarHealth(snapshot.liveAvatarHealth);
+    setLiveAvatarSession(snapshot.liveAvatarSession);
+    setStudioMedia(snapshot.mediaLibrary);
+    setStudioAssets(snapshot.sessionAssets);
+    setRuntimeMediaSources(snapshot.runtimeMediaSources);
+    if (snapshot.voiceProfilesLoaded) {
+      setVoiceProfiles(snapshot.voiceProfiles);
+      setVoiceProfilesState("ready");
+      setSelectedVoiceProfileID((current) => {
+        if (
+          snapshot.sessionID === studioSnapshotSessionID &&
+          snapshot.voiceProfiles.some((profile) => profile.id === current)
+        ) {
+          return current;
+        }
+        const project = streams.find((stream) => stream.id === snapshot.sessionID);
+        const projectVoiceID =
+          typeof project?.metadata?.studio_tts_voice_profile_id === "string"
+            ? project.metadata.studio_tts_voice_profile_id
+            : "";
+        if (snapshot.voiceProfiles.some((profile) => profile.id === projectVoiceID))
+          return projectVoiceID;
+        const stored = readStoredVoiceProfileID(activeTenantID, snapshot.sessionID);
+        return snapshot.voiceProfiles.some((profile) => profile.id === stored) ? stored : "";
+      });
+    } else {
+      setVoiceProfilesState("error");
+    }
+    if (snapshot.viewers) setAnalyticsViewers(snapshot.viewers);
+    if (selectedAvatarID && !snapshot.avatars.some((avatar) => avatar.id === selectedAvatarID)) {
+      setSelectedAvatarID("");
+    }
+  }
+
+  async function refreshProfessionalStudio() {
+    await runAction(
+      "studio-refresh",
+      "Đồng bộ Live Studio",
+      () => fetchStudioSnapshot(activeTenantID, selectedStream.id, activeHost.id),
+      applyStudioSnapshot,
+    );
+  }
+  const {
+    createWorkspace,
+    inviteWorkspaceMember,
+    updateWorkspaceMemberRole,
+    removeWorkspaceMember,
+    transferWorkspaceOwnership,
+    revokeWorkspaceInvitation,
+  } = createWorkspaceActions({
+    runAction,
+    setWorkspaces,
+    activeTenantID,
+    setInvitations,
+    setMembers,
+  });
+  const { createAIHost, createAIConfig, activateAIConfig } = createHostsActions({
+    runAction,
+    activeTenantID,
+    setHosts,
+    activeHost,
+    activeConfig,
+    backgroundMusic,
+    volume,
+    setConfigs,
+  });
+  const {
+    routePlatformEvent,
+    checkPlatformReadiness,
+    connectPlatform,
+    refreshPlatformConnection,
+    disconnectPlatformConnection,
+  } = createPlatformsActions({
+    setToast,
+    platformComment,
+    runAction,
+    activeTenantID,
+    selectedStream,
+    selectedPlatform,
+    setPlatformResult,
+    setPlatformIntegrations,
+    setPlatformConnections,
+  });
+  const {
+    createBroadcastDestination,
+    deleteBroadcastDestination,
+    stopStudioEgress,
+    startStudioRecording,
+    copyOBSBrowserSource,
+    createCommentRelay,
+    revokeCommentRelay,
+  } = createBroadcastActions({
+    runAction,
+    activeTenantID,
+    setBroadcastDestinations,
+    selectedStream,
+    setLiveKitEgress,
+    setStudioMedia,
+    setToast,
+    setCommentRelayGrants,
+  });
+  const {
+    startAIRuntime,
+    stopAIRuntime,
+    interruptAIRuntime,
+    sayWithAIRuntime,
+    prepareAIRuntimeCatalog,
+    openAIRuntimePreview,
+    startLiveAvatar,
+    stopLiveAvatar,
+    openLiveAvatarPreview,
+  } = createRuntimeActions({
+    runAction,
+    activeTenantID,
+    selectedStream,
+    selectedAvatarID,
+    setRuntimeSession,
+    setRuntimeCatalog,
+    setRuntimeMediaSources,
+    liveAvatarHealth,
+    setLiveAvatarSession,
+    setLiveAvatarMediaToken,
+  });
+  const {
+    selectVoiceProfile,
+    refreshVoiceProfiles,
+    createVoiceProfile,
+    deleteVoiceProfile,
+    speakWithLiveAvatar,
+    chatWithLiveAvatar,
+    commandLiveAvatar,
+  } = createVoicesActions({
+    setSelectedVoiceProfileID,
+    activeTenantID,
+    selectedStream,
+    setVoiceProfilesState,
+    runAction,
+    setVoiceProfiles,
+    selectedVoiceProfileID,
+  });
+  const {
+    requestMediaJob,
+    uploadStudioMedia,
+    attachStudioMedia,
+    updateStudioAsset,
+    detachStudioAsset,
+  } = createMediaActions({
+    scriptText,
+    setToast,
+    runAction,
+    activeTenantID,
+    selectedStream,
+    activeConfig,
+    activeHost,
+    setStudioMedia,
+    setStudioAssets,
+  });
+  const { evaluateModeration, approveModeration } = createModerationActions({
+    moderationText,
+    setToast,
+    runAction,
+    activeTenantID,
+    setModerationResult,
+    selectedStream,
+    setModerationItems,
+  });
+  const { reloadBudget, saveBudgetPolicy, reloadAnalytics, changeAnalyticsMetric } =
+    createAnalyticsActions({
+      runAction,
+      activeTenantID,
+      setBudgetSummary,
+      analyticsMetric,
+      selectedStreamID,
+      setAnalyticsOverview,
+      setAnalyticsSeries,
+      setAnalyticsUsage,
+      setAnalyticsPlatforms,
+      setAnalyticsViewers,
+      setAnalyticsLatency,
+      setAnalyticsCost,
+      setAnalyticsWebTraffic,
+      setAnalyticsMetric,
+    });
+  const {
+    transitionStream,
+    createStream,
+    createGuidedSession,
+    saveStudioCast,
+    duplicateStudioProject,
+    saveStudioProject,
+    launchGuidedStream,
+  } = createProjectsActions({
+    runAction,
+    activeTenantID,
+    selectedStream,
+    upsertStream,
+    setStreamEvents,
+    activeHost,
+    activeConfig,
+    setStreams,
+    setToast,
+    configs,
+    guidedCreateAttemptRef,
+    setSelectedStreamID,
+    runtimeSession,
+    liveAvatarSession,
+    setRuntimeSession,
+    setRuntimeCatalog,
+    setRuntimeMediaSources,
+    setLiveAvatarSession,
+    setLiveAvatarMediaToken,
+    refreshProfessionalStudio,
+    streams,
+    selectedVoiceProfileID,
+    setLiveKitEgress,
+  });
+
+  function workspacePanel() {
+    return (
+      <WorkspacePanel
+        workspaces={workspaces}
+        activeTenantID={activeTenantID}
+        members={members}
+        invitations={invitations}
+        currentUserID={api.userID}
+        busyAction={busyAction}
+        onCreateWorkspace={createWorkspace}
+        onInvite={inviteWorkspaceMember}
+        onRole={updateWorkspaceMemberRole}
+        onRemove={removeWorkspaceMember}
+        onTransfer={transferWorkspaceOwnership}
+        onRevoke={revokeWorkspaceInvitation}
+      />
+    );
+  }
+
+  function renderActiveModule() {
+    switch (activeModule) {
+      case "live-studio":
+        return (
+          <Suspense fallback={<LiventoLoader compact label="Đang mở Studio LIVENTO" />}>
+            <ProfessionalLiveStudio
+              streams={streams}
+              selectedStream={selectedStream}
+              hosts={hosts}
+              configs={configs}
+              activeHost={activeHost}
+              runtimeHealth={runtimeHealth}
+              runtimeSession={runtimeSession}
+              avatars={runtimeAvatars}
+              runtimeCatalog={runtimeCatalog}
+              selectedAvatarID={selectedAvatarID}
+              mediaSources={runtimeMediaSources}
+              liveAvatarHealth={liveAvatarHealth}
+              liveAvatarSession={liveAvatarSession}
+              liveAvatarMediaToken={liveAvatarMediaToken}
+              voiceProfiles={voiceProfiles}
+              voiceProfilesState={voiceProfilesState}
+              selectedVoiceProfileID={selectedVoiceProfileID}
+              realtimeEvents={realtimeEvents}
+              realtimeState={realtimeState}
+              realtimeDetail={realtimeDetail}
+              viewers={analyticsViewers}
+              moderationItems={moderationItems}
+              integrations={platformIntegrations}
+              egress={liveKitEgress}
+              destinations={broadcastDestinations}
+              commentRelayGrants={commentRelayGrants}
+              commentReadiness={commentReadiness}
+              commentRelayIngestURL={resolveCommentRelayIngestURL()}
+              mediaLibrary={studioMedia}
+              sessionAssets={studioAssets}
+              snapshotSessionID={studioSnapshotSessionID}
+              canOperate={canManageStreams}
+              busyAction={busyAction}
+              onSelectStream={setSelectedStreamID}
+              onSelectAvatar={setSelectedAvatarID}
+              onRefresh={() => void refreshProfessionalStudio()}
+              onCreateGuidedSession={createGuidedSession}
+              onDuplicateProject={duplicateStudioProject}
+              onSaveProject={saveStudioProject}
+              onUploadMedia={uploadStudioMedia}
+              onAttachMedia={attachStudioMedia}
+              onUpdateMedia={updateStudioAsset}
+              onDetachMedia={detachStudioAsset}
+              onSaveCast={saveStudioCast}
+              onLaunchGuided={launchGuidedStream}
+              onStartRuntime={startAIRuntime}
+              onStopRuntime={() => void stopAIRuntime()}
+              onInterruptRuntime={() => void interruptAIRuntime()}
+              onSay={(text) => void sayWithAIRuntime(text)}
+              onPrepareCatalog={prepareAIRuntimeCatalog}
+              onOpenPreview={() => void openAIRuntimePreview()}
+              onStartLiveAvatar={() => void startLiveAvatar()}
+              onStopLiveAvatar={() => void stopLiveAvatar()}
+              onOpenLiveAvatarPreview={() => void openLiveAvatarPreview()}
+              onSelectVoiceProfile={selectVoiceProfile}
+              onRefreshVoiceProfiles={() => void refreshVoiceProfiles()}
+              onCreateVoiceProfile={createVoiceProfile}
+              onDeleteVoiceProfile={deleteVoiceProfile}
+              onLiveAvatarSpeak={(text) => void speakWithLiveAvatar(text)}
+              onLiveAvatarChat={(message) => void chatWithLiveAvatar(message)}
+              onLiveAvatarCommand={(command) => void commandLiveAvatar(command)}
+              onTransition={(action, reason) => void transitionStream(action, reason)}
+              onOpenModeration={() => setActiveModule("moderation")}
+              onOpenPlatforms={() => setActiveModule("platform")}
+              onOpenHosts={() => setActiveModule("ai-host")}
+              onConnectPlatform={(platform) => void connectPlatform(platform)}
+              onCreateDestination={(input) => void createBroadcastDestination(input)}
+              onDeleteDestination={(id) => void deleteBroadcastDestination(id)}
+              onStopEgress={(id) => void stopStudioEgress(id)}
+              onStartRecording={() => void startStudioRecording()}
+              onCopyOBSBrowserSource={() => void copyOBSBrowserSource()}
+              onCreateCommentRelay={createCommentRelay}
+              onRevokeCommentRelay={revokeCommentRelay}
+            />
+          </Suspense>
+        );
+      case "workspace":
+        return workspacePanel();
+      case "ai-host":
+        return (
+          <AIHostPanel
+            hosts={hosts}
+            configs={configs}
+            activeHost={activeHost}
+            activeConfig={activeConfig}
+            volume={volume}
+            backgroundMusic={backgroundMusic}
+            busyAction={busyAction}
+            onVolume={setVolume}
+            onBackgroundMusic={setBackgroundMusic}
+            onCreateHost={createAIHost}
+            onCreateConfig={createAIConfig}
+            onActivateConfig={activateAIConfig}
+          />
+        );
+      case "stream":
+        return (
+          <StreamPanel
+            streams={streams}
+            selectedStream={selectedStream}
+            streamEvents={streamEvents}
+            readiness={liveReadiness}
+            busyAction={busyAction}
+            onSelect={setSelectedStreamID}
+            onTransition={transitionStream}
+            onCreateStream={(title, platform, accountID) =>
+              void createStream(title, platform, accountID)
+            }
+            onEnsureRoom={() =>
+              runAction("livekit-room", "Đảm bảo phòng LiveKit", () =>
+                api.ensureLiveKitRoom(activeTenantID, selectedStream.id),
+              )
+            }
+          />
+        );
+      case "platform":
+        return (
+          <PlatformPanel
+            platform={selectedPlatform}
+            integrations={platformIntegrations}
+            connections={platformConnections}
+            comment={platformComment}
+            result={platformResult}
+            busyAction={busyAction}
+            onPlatform={setSelectedPlatform}
+            onComment={setPlatformComment}
+            onRoute={routePlatformEvent}
+            onReadiness={checkPlatformReadiness}
+            onConnectPlatform={connectPlatform}
+            onRefreshConnection={refreshPlatformConnection}
+            onDisconnectConnection={disconnectPlatformConnection}
+          />
+        );
+      case "moderation":
+        return (
+          <ModerationPanel
+            items={moderationItems}
+            text={moderationText}
+            result={moderationResult}
+            autoModeration={autoModeration}
+            busyAction={busyAction}
+            onText={setModerationText}
+            onAutoModeration={setAutoModeration}
+            onEvaluate={evaluateModeration}
+            onApprove={approveModeration}
+          />
+        );
+      case "assets":
+        return (
+          <AssetsPanel
+            artifacts={artifacts}
+            busyAction={busyAction}
+            onReload={() =>
+              runAction(
+                "assets-load",
+                "Tải lại tạo phẩm",
+                () => api.listArtifactsByJob(activeTenantID),
+                setArtifacts,
+              )
+            }
+          />
+        );
+      case "realtime":
+        return (
+          <RealtimePanel events={activity} streamEvents={streamEvents} connection={connection} />
+        );
+      case "usage":
+        return (
+          <UsagePanel
+            summary={budgetSummary}
+            busyAction={busyAction}
+            onReload={() => void reloadBudget()}
+            onSave={(update) => void saveBudgetPolicy(update)}
+          />
+        );
+      case "analytics":
+        return (
+          <AnalyticsPanel
+            overview={analyticsOverview}
+            series={analyticsSeries}
+            usage={analyticsUsage}
+            platforms={analyticsPlatforms}
+            viewers={analyticsViewers}
+            latency={analyticsLatency}
+            cost={analyticsCost}
+            webTraffic={analyticsWebTraffic}
+            metric={analyticsMetric}
+            busy={busyAction === "analytics-reload"}
+            onMetric={changeAnalyticsMetric}
+            onReload={() => void reloadAnalytics()}
+          />
+        );
+      case "audit":
+        return <AuditPanel events={activity} />;
+      case "command":
+      default:
+        return (
+          <CommandCenter
+            metrics={studioMetrics}
+            selectedStream={selectedStream}
+            activeHost={activeHost}
+            activeConfig={activeConfig}
+            readiness={liveReadiness}
+            viewerCount={analyticsViewers.summary?.latest_viewers || 0}
+            activity={activity}
+            connection={connection}
+            busyAction={busyAction}
+            onCreateStream={() => setActiveModule("stream")}
+            onMediaJob={requestMediaJob}
+            onRoutePlatform={routePlatformEvent}
+            onEvaluate={evaluateModeration}
+            scriptText={scriptText}
+            onScriptChange={setScriptText}
+          />
+        );
+    }
+  }
+
+  if (studioPhase === "setup") {
+    const workspaceModule = modules.find((item) => item.key === "workspace") || modules[0];
+    return (
+      <div className="app-shell">
+        <Sidebar
+          activeModule="workspace"
+          onSelect={(module) =>
+            module === "workspace"
+              ? setActiveModule(module)
+              : setToast("Hãy hoàn tất dữ liệu vận hành trước khi mở mô-đun này.")
+          }
+          connection={connection}
+        />
+        <div className="app-main">
+          <TopBar
+            connection={connection}
+            toast={toast}
+            onRefresh={() => void api.checkGateway().then(setConnection)}
+          />
+          <main className="content-grid" aria-live="polite">
+            <section className="module-band">
+              <ModuleHeader module={workspaceModule} />
+              {workspacePanel()}
+            </section>
+          </main>
+        </div>
+      </div>
+    );
+  }
+
+  if (studioPhase !== "ready") {
+    const loading = studioPhase === "loading";
+    return (
+      <div className="studio-gate">
+        <a className="studio-gate-brand" href="/">
+          LIVENTO
+        </a>
+        {loading ? (
+          <LiventoLoader compact label="Đang chuẩn bị dữ liệu vận hành" />
+        ) : (
+          <section>
+            <span>
+              {studioPhase === "empty" ? "Chưa có phiên livestream" : "Không thể mở Studio"}
+            </span>
+            <h1>
+              {studioPhase === "empty" ? "Tài khoản đã sẵn sàng" : "Studio tạm thời chưa sẵn sàng"}
+            </h1>
+            <p>
+              {studioPhase === "empty"
+                ? "Hãy thiết lập KOL AI, kênh bán và phiên livestream đầu tiên."
+                : studioError}
+            </p>
+            <div>
+              <a className="studio-gate-primary" href="/lien-he">
+                Liên hệ triển khai
+              </a>
+              <a href="/">Về trang chủ</a>
+            </div>
+          </section>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className={activeModule === "live-studio" ? "app-shell app-shell-studio" : "app-shell"}>
+      <Sidebar activeModule={activeModule} onSelect={setActiveModule} connection={connection} />
+      <div className="app-main">
+        <TopBar
+          connection={connection}
+          toast={toast}
+          onRefresh={() => void api.checkGateway().then(setConnection)}
+        />
+        <main className="content-grid" aria-live="polite">
+          <section
+            className={
+              activeModule === "live-studio" ? "module-band studio-surface-band" : "module-band"
+            }
+          >
+            {activeModule !== "live-studio" && <ModuleHeader module={activeModuleMeta} />}
+            {renderActiveModule()}
+          </section>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+export default App;

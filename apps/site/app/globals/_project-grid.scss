@@ -1,0 +1,214 @@
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.project-card {
+  border: 1px solid var(--livento-color-line);
+  border-radius: var(--livento-radius-panel);
+  background: var(--livento-color-panel);
+  overflow: hidden;
+  transition:
+    transform var(--livento-motion-standard) var(--livento-ease-out),
+    border-color var(--livento-motion-standard) ease,
+    box-shadow var(--livento-motion-standard) ease;
+}
+
+.project-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(92, 225, 230, 0.5);
+  box-shadow: var(--livento-shadow-panel);
+}
+
+.project-card > a {
+  display: block;
+}
+
+.project-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  display: block;
+  overflow: hidden;
+  background: #050d1b;
+}
+
+.project-thumb > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 600ms var(--livento-ease-out);
+}
+
+.project-card:hover .project-thumb > img {
+  transform: scale(1.04);
+}
+
+.project-thumb > span {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 8px;
+  background: rgba(5, 11, 23, 0.76);
+  backdrop-filter: blur(10px);
+}
+
+.project-card-copy {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 18px;
+}
+
+.project-card-copy > strong {
+  width: 100%;
+  overflow: hidden;
+  font-size: 0.98rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-card-copy > small {
+  color: var(--livento-color-muted);
+  font-size: 0.74rem;
+}
+
+.project-card-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #8fa5bf;
+  font-size: 0.7rem;
+}
+
+.project-card-open {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 5px;
+  padding-top: 12px;
+  border-top: 1px solid var(--livento-color-line);
+  color: #b9c9dc;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid rgba(92, 225, 230, 0.28);
+  border-radius: 999px;
+  background: rgba(92, 225, 230, 0.08);
+  color: var(--livento-color-cyan);
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+
+.status-live,
+.status-ready {
+  border-color: rgba(66, 217, 155, 0.35);
+  background: rgba(66, 217, 155, 0.08);
+  color: var(--livento-color-green);
+}
+
+.status-failed {
+  border-color: rgba(237, 91, 143, 0.35);
+  background: rgba(237, 91, 143, 0.08);
+  color: #ff98bc;
+}
+
+.launcher-feedback {
+  min-height: 260px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 32px;
+  border: 1px solid var(--livento-color-line);
+  border-radius: var(--livento-radius-panel);
+  background: var(--livento-color-panel);
+  text-align: center;
+}
+
+.launcher-feedback > svg {
+  color: var(--livento-color-cyan);
+}
+
+.launcher-feedback p {
+  max-width: 520px;
+  margin: 0 0 5px;
+  color: var(--livento-color-muted);
+  line-height: 1.55;
+}
+
+.launcher-feedback-error > svg {
+  color: var(--livento-color-pink);
+}
+
+.spin {
+  animation: livento-spin 900ms linear infinite;
+}
+
+@keyframes livento-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1040px) {
+  .desktop-navigation {
+    display: none;
+  }
+
+  .mobile-navigation {
+    display: block;
+  }
+
+  .site-header-actions {
+    margin-left: auto;
+  }
+
+  .hero-grid {
+    gap: 42px;
+  }
+
+  .workflow-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .pricing-preview-inner {
+    grid-template-columns: 1fr 0.9fr;
+  }
+
+  .pricing-preview-inner .button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .project-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .launcher-intro {
+    grid-template-columns: minmax(0, 1fr) minmax(310px, 0.72fr);
+    gap: 34px;
+  }
+}
+
+.status-ended,
+.status-canceled {
+  border-color: rgba(169, 185, 207, 0.28);
+  background: rgba(169, 185, 207, 0.08);
+  color: #bdcadd;
+}

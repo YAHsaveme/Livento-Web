@@ -1,0 +1,297 @@
+import type { ApiEnvelope, ConnectionMode, TokenResponse, User } from "../types";
+import { accessTokenNeedsRefresh, redirectToLogin } from "../auth/session";
+import { ApiError } from "./errors";
+import { delay, isEnvelope, httpErrorMessage } from "./helpers";
+
+const tokenKey = "livento.access_token";
+const refreshTokenKey = "livento.refresh_token";
+const demoAuthEnabled =
+  import.meta.env.DEV && import.meta.env.VITE_LIVENTO_ENABLE_DEMO_AUTH === "true";
+const demoDataEnabled =
+  import.meta.env.DEV && import.meta.env.VITE_LIVENTO_ENABLE_DEMO_DATA === "true";
+let accessTokenMemory = "";
+
+export interface AIRuntimeScriptSetBindingResponse {
+  ok: boolean;
+  session_id: string;
+  binding: {
+    script_set_id: string;
+    products: Array<{ product_id: string; approved_version_id: string; spoken_text: string }>;
+  };
+}
+
+export class ApiTransport {
+  baseURL: string;
+
+  mode: ConnectionMode = "checking";
+
+  constructor(baseURL = import.meta.env.VITE_LIVENTO_API_BASE_URL || "/api/v1") {
+    this.baseURL = baseURL.replace(/\/$/, "");
+  }
+
+  get token() {
+    return accessTokenMemory;
+  }
+
+  get userID() {
+    const token = this.token;
+    if (!token) return "";
+    try {
+      const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+      const decoded = JSON.parse(
+        window.atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, "=")),
+      ) as { user_id?: string; sub?: string };
+      return decoded.user_id || decoded.sub || "";
+    } catch {
+      return "";
+    }
+  }
+
+  setTokens(tokens: TokenResponse) {
+    accessTokenMemory = tokens.access_token;
+    // Refresh tokens stay in an HttpOnly cookie; remove legacy browser storage.
+    window.sessionStorage.removeItem(tokenKey);
+    window.localStorage.removeItem(tokenKey);
+    window.localStorage.removeItem(refreshTokenKey);
+  }
+
+  clearTokens() {
+    accessTokenMemory = "";
+    window.sessionStorage.removeItem(tokenKey);
+    window.localStorage.removeItem(refreshTokenKey);
+    window.localStorage.removeItem(tokenKey);
+  }
+
+  getGoogleLoginURL() {
+    return `${this.baseURL}/auth/google/login`;
+  }
+
+  async checkGateway(): Promise<ConnectionMode> {
+    if (demoDataEnabled) {
+      this.mode = "mock";
+      return this.mode;
+    }
+    try {
+      const healthURL = this.baseURL.endsWith("/api/v1")
+        ? `${this.baseURL.slice(0, -7)}/healthz`
+        : `${this.baseURL}/healthz`;
+      const response = await fetch(healthURL, { method: "GET", credentials: "include" });
+      const payload = await response.text();
+      this.mode =
+        response.ok && (payload.includes('"status":"ok"') || payload.trim() === "OK")
+          ? "connected"
+          : demoDataEnabled
+            ? "mock"
+            : "error";
+    } catch {
+      this.mode = demoDataEnabled ? "mock" : "error";
+    }
+    return this.mode;
+  }
+
+  async login(email: string, password: string, remember = false): Promise<TokenResponse> {
+    return this.request<TokenResponse>("/auth/login", {
+      method: "POST",
+      body: { email, password, remember },
+      mock: {
+        access_token: "mock-access-token",
+        refresh_token: "mock-refresh-token",
+        expires_in: 900,
+      },
+      fallbackOnError: demoAuthEnabled,
+    }).then((tokens) => {
+      this.setTokens(tokens);
+      return tokens;
+    });
+  }
+
+  async register(email: string, password: string, fullName: string): Promise<User> {
+    return this.request<User>("/auth/register", {
+      method: "POST",
+      body: { email, password, full_name: fullName },
+      mock: {
+        id: "user-demo-001",
+        email,
+        full_name: fullName,
+        is_active: true,
+      },
+      fallbackOnError: demoAuthEnabled,
+    });
+  }
+
+  async requestPasswordReset(email: string): Promise<{ sent: boolean }> {
+    return this.request<{ sent: boolean }>("/auth/forgot-password", {
+      method: "POST",
+      body: { email },
+      mock: { sent: true },
+      fallbackOnError: demoAuthEnabled,
+    });
+  }
+
+  async refreshSession(): Promise<boolean> {
+    try {
+      const response = await fetch(`${this.baseURL}/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Livento-Client": "web",
+        },
+        body: "{}",
+      });
+      if (!response.ok) {
+        this.clearTokens();
+        return false;
+      }
+
+      const json = (await response.json()) as ApiEnvelope<TokenResponse> | TokenResponse;
+      const tokens = isEnvelope(json) ? json.data : json;
+      if (!tokens?.access_token) {
+        this.clearTokens();
+        return false;
+      }
+      this.setTokens(tokens);
+      return true;
+    } catch {
+      this.clearTokens();
+      return false;
+    }
+  }
+
+  async refreshWorkspaceClaims(): Promise<void> {
+    if (this.mode === "mock") return;
+    if (!(await this.refreshSession())) {
+      throw new ApiError(
+        "Dữ liệu đã được lưu nhưng phiên đăng nhập cần được xác thực lại.",
+        "SESSION_REFRESH_REQUIRED",
+        401,
+      );
+    }
+  }
+
+  async request<T>(
+    path: string,
+    options: {
+      method?: string;
+      body?: unknown;
+      rawBody?: BodyInit;
+      contentType?: string;
+      mock?: T;
+      fallbackOnError?: boolean;
+      idempotencyKey?: string;
+      optional?: boolean;
+    },
+  ): Promise<T> {
+    const allowFallback =
+      options.mock !== undefined &&
+      (options.fallbackOnError === true || (options.fallbackOnError !== false && demoDataEnabled));
+    if (this.mode === "mock" && allowFallback) {
+      return delay(options.mock as T);
+    }
+
+    try {
+      const idempotencyKey = options.idempotencyKey || `web-${crypto.randomUUID()}`;
+      const execute = () => {
+        const headers: Record<string, string> = {
+          "Idempotency-Key": idempotencyKey,
+          "X-Livento-Client": "web",
+        };
+        if (options.rawBody !== undefined)
+          headers["Content-Type"] = options.contentType || "application/octet-stream";
+        else if (options.body !== undefined) headers["Content-Type"] = "application/json";
+        if (this.token) headers.Authorization = `Bearer ${this.token}`;
+        return fetch(`${this.baseURL}${path}`, {
+          method: options.method || "GET",
+          credentials: "include",
+          headers,
+          body:
+            options.rawBody !== undefined
+              ? options.rawBody
+              : options.body !== undefined
+                ? JSON.stringify(options.body)
+                : undefined,
+        });
+      };
+
+      if (
+        !path.startsWith("/auth/") &&
+        accessTokenNeedsRefresh(this.token) &&
+        !(await this.refreshSession())
+      ) {
+        redirectToLogin();
+        throw new ApiError(
+          "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+          "SESSION_EXPIRED",
+          401,
+        );
+      }
+
+      let response = await execute();
+      if (response.status === 401 && !path.startsWith("/auth/")) {
+        if (!(await this.refreshSession())) {
+          redirectToLogin();
+          throw new ApiError(
+            "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+            "SESSION_EXPIRED",
+            401,
+          );
+        }
+        response = await execute();
+      }
+
+      const contentType = response.headers.get("content-type") || "";
+      if (!response.ok) {
+        let message = httpErrorMessage(response.status);
+        let code = "HTTP_ERROR";
+        if (contentType.includes("application/json")) {
+          const errorPayload = (await response.json()) as ApiEnvelope<unknown>;
+          if (isEnvelope(errorPayload) && errorPayload.error) {
+            message = errorPayload.error.message || message;
+            code = errorPayload.error.code || code;
+          }
+        }
+        throw new ApiError(message, code, response.status);
+      }
+
+      if (response.status === 204) {
+        if (this.mode !== "mock") this.mode = "connected";
+        return undefined as T;
+      }
+
+      if (!contentType.includes("application/json")) {
+        throw new ApiError(
+          "API trả về định dạng không hợp lệ.",
+          "INVALID_CONTENT_TYPE",
+          response.status,
+        );
+      }
+
+      const json = (await response.json()) as ApiEnvelope<T> | T;
+      if (isEnvelope(json)) {
+        if (!json.success && json.error) {
+          throw new ApiError(json.error.message, json.error.code, response.status);
+        }
+        if (json.data === undefined)
+          throw new ApiError("API không trả về dữ liệu.", "EMPTY_RESPONSE", response.status);
+        if (this.mode !== "mock") this.mode = "connected";
+        return json.data;
+      }
+      if (this.mode !== "mock") this.mode = "connected";
+      return json as T;
+    } catch (error) {
+      if (allowFallback) {
+        if (import.meta.env.DEV)
+          console.warn("[LiventoApi] Using explicitly enabled demo response", path, error);
+        this.mode = "mock";
+        return delay(options.mock as T);
+      }
+      if (error instanceof ApiError) throw error;
+      if (!options.optional) this.mode = "error";
+      throw new ApiError(
+        "Không thể kết nối API LIVENTO. Vui lòng kiểm tra cấu hình backend.",
+        "NETWORK_ERROR",
+        503,
+      );
+    }
+  }
+}

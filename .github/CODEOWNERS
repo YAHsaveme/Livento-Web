@@ -1,0 +1,9 @@
+# Existing accountable fallback; replace with verified organization teams when assigned.
+* @YAHsaveme
+
+/.github/ @YAHsaveme
+/apps/studio/ @YAHsaveme
+/apps/site/ @YAHsaveme
+/packages/contracts/ @YAHsaveme
+/deployments/ @YAHsaveme
+/tools/ @YAHsaveme

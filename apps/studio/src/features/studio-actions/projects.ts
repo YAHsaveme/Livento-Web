@@ -1,0 +1,352 @@
+import type React from "react";
+import { api } from "../../api";
+import { streamActionLabel } from "../../labels";
+import type { StudioCanvasFormat } from "../../studio/studioComposition";
+import type {
+  AIHost,
+  AIHostConfig,
+  AIRuntimeCatalogPreparation,
+  AIRuntimeMediaSource,
+  AIRuntimeSession,
+  LiveAvatarMediaToken,
+  LiveAvatarSession,
+  LiveKitEgress,
+  StatusEvent,
+  StreamSession,
+} from "../../types";
+import { maxStudioCastMembers, studioCastFromHosts, waitForActiveEgress } from "./support";
+
+interface ProjectsContext {
+  runAction: <T>(
+    key: string,
+    label: string,
+    action: () => Promise<T>,
+    onSuccess?: (result: T) => void,
+  ) => Promise<T | undefined>;
+  activeTenantID: string;
+  selectedStream: StreamSession;
+  upsertStream: (updated: StreamSession) => void;
+  setStreamEvents: React.Dispatch<React.SetStateAction<StatusEvent[]>>;
+  activeHost: AIHost;
+  activeConfig: AIHostConfig;
+  setStreams: React.Dispatch<React.SetStateAction<StreamSession[]>>;
+  setToast: React.Dispatch<React.SetStateAction<string>>;
+  configs: AIHostConfig[];
+  guidedCreateAttemptRef: React.RefObject<{
+    signature: string;
+    key: string;
+    body: Partial<StreamSession>;
+  } | null>;
+  setSelectedStreamID: React.Dispatch<React.SetStateAction<string>>;
+  runtimeSession: AIRuntimeSession | null;
+  liveAvatarSession: LiveAvatarSession | null;
+  setRuntimeSession: React.Dispatch<React.SetStateAction<AIRuntimeSession | null>>;
+  setRuntimeCatalog: React.Dispatch<React.SetStateAction<AIRuntimeCatalogPreparation | null>>;
+  setRuntimeMediaSources: React.Dispatch<React.SetStateAction<AIRuntimeMediaSource[]>>;
+  setLiveAvatarSession: React.Dispatch<React.SetStateAction<LiveAvatarSession | null>>;
+  setLiveAvatarMediaToken: React.Dispatch<React.SetStateAction<LiveAvatarMediaToken | null>>;
+  refreshProfessionalStudio: () => Promise<void>;
+  streams: StreamSession[];
+  selectedVoiceProfileID: string;
+  setLiveKitEgress: React.Dispatch<React.SetStateAction<LiveKitEgress[]>>;
+}
+
+export function createProjectsActions(context: ProjectsContext) {
+  const {
+    runAction,
+    activeTenantID,
+    selectedStream,
+    upsertStream,
+    setStreamEvents,
+    activeHost,
+    activeConfig,
+    setStreams,
+    setToast,
+    configs,
+    guidedCreateAttemptRef,
+    setSelectedStreamID,
+    runtimeSession,
+    liveAvatarSession,
+    setRuntimeSession,
+    setRuntimeCatalog,
+    setRuntimeMediaSources,
+    setLiveAvatarSession,
+    setLiveAvatarMediaToken,
+    refreshProfessionalStudio,
+    streams,
+    selectedVoiceProfileID,
+    setLiveKitEgress,
+  } = context;
+  async function transitionStream(action: string, reason: string) {
+    await runAction(
+      `stream-${action}`,
+      `Chuyển trạng thái: ${streamActionLabel(action)}`,
+      () => api.transitionStream(activeTenantID, selectedStream.id, action, reason),
+      (updated) => {
+        upsertStream(updated);
+        setStreamEvents((current) => [
+          {
+            id: `evt-${Date.now()}`,
+            tenant_id: activeTenantID,
+            session_id: selectedStream.id,
+            from_status: selectedStream.status,
+            to_status: updated.status,
+            reason,
+            occurred_at: new Date().toISOString(),
+          },
+          ...current,
+        ]);
+      },
+    );
+  }
+
+  async function createStream(title: string, platform: string, platformAccountID: string) {
+    await runAction(
+      "stream-create",
+      "Tạo phiên trực tiếp",
+      () =>
+        api.createStream(activeTenantID, {
+          ai_host_id: activeHost.id,
+          ai_host_config_id: activeConfig.id,
+          title,
+          platform: platform as StreamSession["platform"],
+          platform_account_id: platformAccountID,
+          priority: 78,
+          auto_start: false,
+          scheduled_start_at: new Date(Date.now() + 30 * 60_000).toISOString(),
+        }),
+      (stream) => setStreams((current) => [stream, ...current]),
+    );
+  }
+
+  async function createGuidedSession(hostIDs: string[]): Promise<string | null> {
+    if (hostIDs.length > maxStudioCastMembers) {
+      setToast(`Mỗi phiên hỗ trợ tối đa ${maxStudioCastMembers} KOL AI.`);
+      return null;
+    }
+    const primaryHostID = hostIDs[0];
+    const { members: cast, missingHostIDs } = studioCastFromHosts(hostIDs, configs);
+    const config = cast[0];
+    if (!primaryHostID || !config || missingHostIDs.length > 0) {
+      setToast(
+        "Mỗi KOL trong đội hình cần một cấu hình đang hoạt động. Hãy hoàn tất cấu hình trước khi tạo phiên.",
+      );
+      return null;
+    }
+    const signature = `${activeTenantID}:${hostIDs.join(",")}`;
+    let attempt = guidedCreateAttemptRef.current;
+    if (!attempt || attempt.signature !== signature) {
+      const now = new Date();
+      attempt = {
+        signature,
+        key: `studio-create-${crypto.randomUUID()}`,
+        body: {
+          ai_host_id: primaryHostID,
+          ai_host_config_id: config.ai_host_config_id,
+          title: `Phiên livestream ${now.toLocaleDateString("vi-VN")}`,
+          description: "Phiên được tạo từ Studio hướng dẫn của LIVENTO.",
+          platform: "tiktok",
+          platform_account_id: "pending-connection",
+          status: "draft",
+          priority: 78,
+          auto_start: false,
+          scheduled_start_at: new Date(now.getTime() + 30 * 60_000).toISOString(),
+          cast,
+          metadata: {
+            ai_host_ids: hostIDs,
+            studio_cast_confirmed: true,
+            studio_setup_version: 1,
+          },
+        },
+      };
+      guidedCreateAttemptRef.current = attempt;
+    }
+    const created = await runAction(
+      "studio-session-create",
+      "Tạo phiên livestream mới",
+      () => api.createStream(activeTenantID, attempt.body, attempt.key),
+      (stream) => {
+        guidedCreateAttemptRef.current = null;
+        setStreams((current) => [stream, ...current]);
+        setSelectedStreamID(stream.id);
+      },
+    );
+    return created?.id || null;
+  }
+
+  async function saveStudioCast(hostIDs: string[]): Promise<boolean> {
+    if (hostIDs.length > maxStudioCastMembers) {
+      setToast(`Mỗi phiên hỗ trợ tối đa ${maxStudioCastMembers} KOL AI.`);
+      return false;
+    }
+    if (!["draft", "scheduled"].includes(selectedStream.status)) {
+      const existingIDs = (selectedStream.cast || []).map((member) => member.ai_host_id);
+      const unchanged =
+        existingIDs.length === hostIDs.length &&
+        existingIDs.every((id, index) => id === hostIDs[index]);
+      if (unchanged) return true;
+      setToast(
+        "Phiên đã bắt đầu chuẩn bị nên không thể đổi đội hình. Hãy tạo phiên mới để chọn thêm KOL AI.",
+      );
+      return false;
+    }
+    const { members: cast, missingHostIDs } = studioCastFromHosts(
+      hostIDs,
+      configs,
+      selectedStream.cast || [],
+    );
+    if (missingHostIDs.length > 0) {
+      setToast("Mỗi KOL trong đội hình cần một cấu hình đang hoạt động trước khi lưu.");
+      return false;
+    }
+    const runtimeNeedsStop =
+      runtimeSession?.stream_session_id === selectedStream.id &&
+      !["stopped", "failed"].includes(runtimeSession.status);
+    const liveAvatarNeedsStop =
+      liveAvatarSession?.stream_session_id === selectedStream.id &&
+      !["stopped", "failed"].includes(liveAvatarSession.status);
+    const updated = await runAction(
+      "studio-cast-save",
+      "Lưu đội hình KOL AI",
+      async () => {
+        if (liveAvatarNeedsStop) await api.stopLiveAvatar(activeTenantID, selectedStream.id);
+        if (runtimeNeedsStop) await api.stopAIRuntime(activeTenantID, selectedStream.id);
+        return api.replaceStreamCast(activeTenantID, selectedStream.id, cast);
+      },
+      (stream) => {
+        setRuntimeSession(null);
+        setRuntimeCatalog(null);
+        setRuntimeMediaSources([]);
+        setLiveAvatarSession(null);
+        setLiveAvatarMediaToken(null);
+        upsertStream(stream);
+      },
+    );
+    if (!updated && (runtimeNeedsStop || liveAvatarNeedsStop)) void refreshProfessionalStudio();
+    return Boolean(updated);
+  }
+
+  async function duplicateStudioProject(sourceID: string): Promise<string | null> {
+    const source = streams.find((stream) => stream.id === sourceID);
+    const duplicated = await runAction(
+      "studio-project-duplicate",
+      "Tạo bản chỉnh sửa an toàn",
+      () =>
+        api.duplicateStream(
+          activeTenantID,
+          sourceID,
+          source ? `Bản chỉnh sửa ${source.title}` : undefined,
+          `studio-duplicate-${crypto.randomUUID()}`,
+        ),
+      (stream) => {
+        setStreams((current) => [stream, ...current]);
+        setSelectedStreamID(stream.id);
+      },
+    );
+    return duplicated?.id || null;
+  }
+
+  async function saveStudioProject(input: {
+    title?: string;
+    script?: string;
+    canvasFormat?: StudioCanvasFormat;
+  }): Promise<boolean> {
+    const metadata = {
+      ...(selectedStream.metadata || {}),
+      ...(input.script !== undefined ? { studio_script: input.script } : {}),
+      ...(input.canvasFormat !== undefined
+        ? { studio_canvas_format: input.canvasFormat, studio_auto_layout: true }
+        : {}),
+      studio_tts_voice_profile_id: selectedVoiceProfileID || null,
+      studio_project_saved_at: new Date().toISOString(),
+    };
+    const updated = await runAction(
+      "studio-project-save",
+      "Lưu dự án",
+      () =>
+        api.updateStream(activeTenantID, selectedStream.id, {
+          ...(input.title !== undefined ? { title: input.title } : {}),
+          metadata,
+        }),
+      upsertStream,
+    );
+    return Boolean(updated);
+  }
+
+  async function launchGuidedStream(destinationIDs: string[]): Promise<boolean> {
+    if (destinationIDs.length === 0) {
+      setToast("Hãy chọn ít nhất một điểm phát trước khi lên sóng.");
+      return false;
+    }
+    const launched = await runAction(
+      "studio-go-live",
+      "Phát trực tiếp",
+      async () => {
+        const updated = await api.updateStream(activeTenantID, selectedStream.id, {
+          platform_account_id: destinationIDs[0],
+          metadata: {
+            ...(selectedStream.metadata || {}),
+            broadcast_destination_ids: destinationIDs,
+            studio_setup_completed: true,
+          },
+        });
+        let current = updated;
+        if (current.status === "draft" || current.status === "scheduled") {
+          current = await api.transitionStream(
+            activeTenantID,
+            current.id,
+            "start",
+            "LIVENTO tự động bắt đầu chuẩn bị sau xác nhận cuối",
+          );
+        }
+        if (current.status === "preparing") {
+          current = await api.transitionStream(
+            activeTenantID,
+            current.id,
+            "ready",
+            "LIVENTO đã xác nhận nội dung, KOL AI và điểm phát",
+          );
+        }
+        if (current.status !== "ready") {
+          throw new Error(`Phiên chưa sẵn sàng để phát (trạng thái: ${current.status}).`);
+        }
+        let startedEgress: LiveKitEgress | null = null;
+        try {
+          startedEgress = await api.startLiveKitEgress(activeTenantID, current.id, destinationIDs);
+          startedEgress = await waitForActiveEgress(activeTenantID, current.id, startedEgress);
+          current = await api.transitionStream(
+            activeTenantID,
+            current.id,
+            "go-live",
+            "Đầu ra phát sóng đã hoạt động và chủ sở hữu xác nhận từ Studio",
+          );
+          return { stream: current, egress: startedEgress };
+        } catch (error) {
+          if (startedEgress?.egress_id) {
+            await api
+              .stopLiveKitEgress(activeTenantID, current.id, startedEgress.egress_id)
+              .catch(() => undefined);
+          }
+          throw error;
+        }
+      },
+      (result) => {
+        upsertStream(result.stream);
+        setLiveKitEgress((current) => [
+          result.egress,
+          ...current.filter((item) => item.egress_id !== result.egress.egress_id),
+        ]);
+      },
+    );
+    return launched?.stream.status === "live";
+  }
+  return {
+    transitionStream,
+    createStream,
+    createGuidedSession,
+    saveStudioCast,
+    duplicateStudioProject,
+    saveStudioProject,
+    launchGuidedStream,
+  };
+}

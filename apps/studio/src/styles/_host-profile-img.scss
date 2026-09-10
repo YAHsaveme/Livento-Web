@@ -1,0 +1,278 @@
+.host-profile img {
+  width: 156px;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #020617;
+}
+
+.host-profile h3 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.host-profile p {
+  color: var(--muted);
+  line-height: 1.56;
+}
+
+.session-picker {
+  display: grid;
+  gap: 8px;
+}
+
+.session-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 12px;
+  color: var(--paper);
+}
+
+.session-chip.active {
+  border-color: var(--cyan);
+  background: rgba(92, 225, 230, 0.08);
+}
+
+.timeline-bar,
+.bar-track {
+  overflow: hidden;
+  height: 10px;
+  margin: 14px 0;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+}
+
+.timeline-bar span,
+.bar-track span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--violet), var(--pink), var(--green));
+}
+
+.event-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 10px;
+}
+
+.event-row span {
+  color: var(--cyan);
+  font-weight: 900;
+}
+
+.json-box {
+  overflow: auto;
+  max-height: 380px;
+  margin: 0;
+  padding: 12px;
+  color: #c7f9ff;
+  background: #061126;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.moderation-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  padding: 14px;
+}
+
+.moderation-row p {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.row-actions {
+  display: grid;
+  align-content: start;
+  justify-items: end;
+  gap: 8px;
+}
+
+.evaluation {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 8px;
+}
+
+.evaluation.good {
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.32);
+}
+
+.evaluation.warn {
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+}
+
+.asset-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.asset-item {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  min-height: 160px;
+  padding: 12px;
+}
+
+.asset-item img {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.asset-item span {
+  color: var(--muted);
+}
+
+.budget-bar > div:first-child {
+  display: flex;
+  justify-content: space-between;
+}
+
+.budget-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(340px, 0.92fr);
+  gap: 14px;
+}
+
+.budget-layout > .panel:last-child {
+  grid-column: 1 / -1;
+}
+
+.budget-state-row,
+.budget-progress-heading,
+.budget-threshold-labels,
+.budget-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.budget-state-row > div:first-child {
+  display: grid;
+  gap: 9px;
+}
+
+.budget-caption,
+.budget-period span,
+.budget-kpi span,
+.budget-progress-heading span,
+.budget-threshold-labels,
+.form-version {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.budget-period {
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+  text-align: right;
+}
+
+.budget-progress-block {
+  margin: 24px 0 18px;
+}
+
+.budget-progress-heading strong {
+  font-size: 22px;
+}
+
+.budget-progress-track {
+  position: relative;
+  height: 14px;
+  margin: 12px 0 7px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+}
+
+.budget-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+}
+
+.budget-progress-fill.good {
+  background: var(--green);
+}
+
+.budget-progress-fill.warn {
+  background: var(--amber);
+}
+
+.budget-progress-fill.danger {
+  background: var(--red);
+}
+
+.budget-threshold {
+  position: absolute;
+  top: -5px;
+  width: 2px;
+  height: 24px;
+  background: var(--paper);
+  transform: translateX(-1px);
+}
+
+.budget-threshold.downgrade {
+  background: var(--amber);
+}
+
+.budget-threshold.lock {
+  background: var(--red);
+}
+
+.budget-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.budget-kpi {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: 14px 12px;
+  border-right: 1px solid var(--line);
+}
+
+.budget-kpi:first-child {
+  padding-left: 0;
+}
+
+.budget-kpi:last-child {
+  padding-right: 0;
+  border-right: 0;
+}
+
+.budget-kpi strong {
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.budget-policy-form {
+  display: grid;
+  gap: 14px;
+}

@@ -1,0 +1,11 @@
+# Dependencies, generated output and local/private files also follow .gitignore.
+**/node_modules/
+**/dist/
+**/.next/
+**/build/
+**/coverage/
+**/package-lock.json
+**/*.tsbuildinfo
+**/next-env.d.ts
+**/assets/
+**/public/

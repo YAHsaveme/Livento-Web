@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" role="img" aria-labelledby="title desc">
+  <title id="title">Livento AI livestream host</title>
+  <desc id="desc">A futuristic AI livestream presenter in a teal-lit broadcast studio.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#061719"/>
+      <stop offset=".48" stop-color="#0a3d41"/>
+      <stop offset="1" stop-color="#111220"/>
+    </linearGradient>
+    <linearGradient id="skin" x1=".2" y1=".05" x2=".8" y2="1">
+      <stop offset="0" stop-color="#ffd8c7"/>
+      <stop offset=".58" stop-color="#d79686"/>
+      <stop offset="1" stop-color="#814f57"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2=".8">
+      <stop offset="0" stop-color="#d7ffff" stop-opacity=".78"/>
+      <stop offset=".55" stop-color="#5ce1e6" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#3bffa0" stop-opacity=".18"/>
+    </linearGradient>
+    <linearGradient id="jacket" x1=".1" y1=".1" x2=".8" y2="1">
+      <stop offset="0" stop-color="#222838"/>
+      <stop offset=".62" stop-color="#080c13"/>
+      <stop offset="1" stop-color="#111827"/>
+    </linearGradient>
+    <radialGradient id="halo" cx=".72" cy=".2" r=".7">
+      <stop offset="0" stop-color="#5ce1e6" stop-opacity=".8"/>
+      <stop offset=".45" stop-color="#33f2be" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#33f2be" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="10" result="blur"/>
+      <feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.22 0 0 0 0 1 0 0 0 0 0.72 0 0 0 .9 0"/>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="portraitClip">
+      <rect x="22" y="22" width="916" height="596" rx="56"/>
+    </clipPath>
+  </defs>
+
+  <rect width="960" height="640" fill="url(#bg)"/>
+  <g clip-path="url(#portraitClip)">
+    <rect x="0" y="0" width="960" height="640" fill="url(#bg)"/>
+    <ellipse cx="700" cy="114" rx="350" ry="260" fill="url(#halo)"/>
+    <g opacity=".48">
+      <path d="M88 120h150M88 162h98M740 96h106M778 132h58M680 486h174M724 524h82" stroke="#5ce1e6" stroke-width="4" stroke-linecap="round"/>
+      <path d="M70 430h104v78H70zM762 250h120v86H762z" fill="#071c21" stroke="#3bffa0" stroke-width="2"/>
+      <path d="M88 454h64M88 482h42M784 278h76M784 306h46" stroke="#3bffa0" stroke-width="5" stroke-linecap="round"/>
+    </g>
+
+    <g transform="translate(84 48)">
+      <path d="M402 502c25-84 102-136 190-124 95 13 161 70 192 150 13 34-12 70-49 70H454c-39 0-64-40-52-96Z" fill="url(#jacket)"/>
+      <path d="M456 498c42 28 93 42 153 39 57-3 101-21 133-52" fill="none" stroke="#1e293b" stroke-width="18" stroke-linecap="round"/>
+      <path d="M478 516c54 22 116 23 184 3" fill="none" stroke="#5ce1e6" stroke-width="8" stroke-linecap="round" opacity=".75" filter="url(#softGlow)"/>
+
+      <path d="M355 130c-38 42-56 102-50 169 7 81 46 142 106 181 65 42 151 40 213-9 56-44 89-111 93-193 4-76-22-139-71-178-78-63-218-49-291 30Z" fill="#101827"/>
+      <path d="M401 154c-34 40-50 92-44 150 9 91 75 165 158 174 88 10 160-54 178-151 14-76-5-139-52-177-64-52-183-48-240 4Z" fill="url(#skin)"/>
+      <path d="M360 247c-20 1-35 23-30 49 5 24 24 40 43 34l-5-81-8-2ZM690 248c20 3 32 27 24 53-7 24-28 38-46 30l15-80 7-3Z" fill="#c98579"/>
+
+      <path d="M342 225c31-92 93-145 188-157 83-10 149 20 186 86 25 45 27 107 11 159-15-37-45-62-88-77-84-30-177-17-270-37-12 11-20 20-27 26Z" fill="#0b111b"/>
+      <path d="M376 183c54 24 144 28 213 19 48-7 84 12 120 46-19-82-85-139-171-143-73-4-128 22-162 78Z" fill="#171f2d"/>
+      <path d="M383 201c52 27 124 37 221 31" stroke="#263244" stroke-width="11" stroke-linecap="round" opacity=".9"/>
+
+      <g filter="url(#softGlow)">
+        <path d="M399 251c50-18 94-19 132-3 10 4 17 13 17 24v34c0 10-7 19-16 22-48 14-92 11-132-9-9-4-14-13-14-23v-26c0-9 5-16 13-19Z" fill="url(#glass)" stroke="#b9ffff" stroke-width="3"/>
+        <path d="M562 253c36-14 75-13 116 3 8 3 13 11 13 19v25c0 11-6 20-16 24-37 15-74 15-111 1-10-4-16-13-16-23v-28c0-10 6-18 14-21Z" fill="url(#glass)" stroke="#b9ffff" stroke-width="3"/>
+        <path d="M544 277c12-8 21-8 33 0" stroke="#b9ffff" stroke-width="5" stroke-linecap="round"/>
+        <path d="M420 268h92M586 272h70M443 292h42M606 296h32" stroke="#3bffa0" stroke-width="4" stroke-linecap="round"/>
+      </g>
+
+      <path d="M451 344c28 13 55 13 82 0" stroke="#422936" stroke-width="6" stroke-linecap="round" opacity=".65"/>
+      <path d="M511 298c-10 24-16 43-17 58 10 6 21 6 32 1" fill="none" stroke="#a86a69" stroke-width="5" stroke-linecap="round"/>
+      <path d="M438 286c23-10 45-10 66 2M591 288c19-9 40-8 61 4" stroke="#17202e" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="478" cy="299" r="10" fill="#101827"/>
+      <circle cx="624" cy="301" r="10" fill="#101827"/>
+
+      <path d="M673 350c56 10 96 43 118 99" stroke="#0b1018" stroke-width="16" stroke-linecap="round"/>
+      <path d="M764 458c16-6 33 2 39 18s-2 33-18 39-33-2-39-18 2-33 18-39Z" fill="#101827" stroke="#293244" stroke-width="4"/>
+      <path d="M659 374c58 4 97 33 116 87" stroke="#5ce1e6" stroke-width="5" stroke-linecap="round" opacity=".72" filter="url(#softGlow)"/>
+      <path d="M705 220c36 22 58 61 60 110" stroke="#1e293b" stroke-width="14" stroke-linecap="round"/>
+      <path d="M713 238c21 15 34 45 36 86" stroke="#5ce1e6" stroke-width="5" stroke-linecap="round" opacity=".6" filter="url(#softGlow)"/>
+    </g>
+
+    <g transform="translate(622 376)">
+      <rect x="0" y="0" width="238" height="138" rx="24" fill="#071016" opacity=".86" stroke="#2dd4bf" stroke-opacity=".42"/>
+      <circle cx="34" cy="36" r="8" fill="#fb7185"/>
+      <text x="54" y="42" fill="#f8fafc" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700">LIVE</text>
+      <text x="24" y="78" fill="#8fb9ba" font-family="Inter, Arial, sans-serif" font-size="14">Audience pulse</text>
+      <rect x="24" y="96" width="84" height="10" rx="5" fill="#3bffa0"/>
+      <rect x="116" y="96" width="48" height="10" rx="5" fill="#fbbf24"/>
+      <rect x="172" y="96" width="34" height="10" rx="5" fill="#fb7185"/>
+    </g>
+  </g>
+  <rect x="23" y="23" width="914" height="594" rx="55" fill="none" stroke="#3bffa0" stroke-opacity=".24" stroke-width="2"/>
+</svg>

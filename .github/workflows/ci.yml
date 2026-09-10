@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  format:
+    name: Prettier
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.19.0
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked formatting tool
+        run: npm ci --ignore-scripts
+
+      - name: Check formatting
+        run: npm run format:check
+
+  frontend:
+    name: Frontend Build and Audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/studio
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.19.0
+          cache: npm
+          cache-dependency-path: apps/studio/package-lock.json
+
+      - name: Verify repository boundaries and ownership
+        run: node ../../tools/verify-repository-structure.mjs
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Test frontend contracts and Studio voice-command safety
+        run: npm run test:unit
+
+      - name: Audit runtime and build dependencies
+        run: npm audit --audit-level=high
+
+      - name: Type-check and build
+        run: npm run build
+
+      - name: Validate installable PWA contract
+        run: npm run test:pwa
+
+  frontend-next-shadow:
+    name: Next Shadow Build and Audit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/site
+    env:
+      LIVENTO_API_ORIGIN: https://api.invalid
+      NEXT_PUBLIC_LIVENTO_VITE_ORIGIN: https://vite-shadow.invalid
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.19.0
+          cache: npm
+          cache-dependency-path: apps/site/package-lock.json
+
+      - name: Verify repository boundaries and ownership
+        run: node ../../tools/verify-repository-structure.mjs
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Test shared, authentication and migration contracts
+        run: npm test
+
+      - name: Audit runtime and build dependencies
+        run: npm audit --audit-level=high
+
+      - name: Lint and type-check
+        run: |
+          npm run lint
+          npm run typecheck
+
+      - name: Build standalone shadow runtime
+        run: npm run build

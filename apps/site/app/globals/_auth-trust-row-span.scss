@@ -1,0 +1,286 @@
+.auth-trust-row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 7px;
+  background: rgba(5, 11, 23, 0.55);
+  color: #dce6f4;
+  font-size: 0.74rem;
+  backdrop-filter: blur(10px);
+}
+
+.auth-trust-row svg {
+  color: var(--livento-color-green);
+}
+
+.auth-panel {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 40px clamp(34px, 6vw, 88px) 28px;
+  background: #07162c;
+}
+
+.auth-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-self: start;
+  color: #b7c6d9;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.auth-back-link:hover {
+  color: var(--livento-color-cyan);
+}
+
+.auth-form-wrap {
+  width: min(100%, 500px);
+  align-self: center;
+  margin-block: 42px;
+}
+
+.auth-form-wrap h1 {
+  margin: 15px 0 12px;
+  font-size: clamp(2.1rem, 4vw, 3.6rem);
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+}
+
+.auth-description {
+  margin: 0 0 30px;
+  color: var(--livento-color-muted);
+  line-height: 1.65;
+}
+
+.auth-form {
+  display: grid;
+  gap: 18px;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+  color: #dbe5f3;
+  font-size: 0.81rem;
+  font-weight: 700;
+}
+
+.field input {
+  width: 100%;
+  min-height: 50px;
+  border: 1px solid rgba(197, 216, 241, 0.24);
+  border-radius: var(--livento-radius-control);
+  padding: 0 14px;
+  background: #061126;
+  color: white;
+  outline: none;
+  transition:
+    border-color var(--livento-motion-fast) ease,
+    box-shadow var(--livento-motion-fast) ease,
+    background-color var(--livento-motion-fast) ease;
+}
+
+.field input:hover {
+  border-color: rgba(197, 216, 241, 0.4);
+}
+
+.field input:focus {
+  border-color: var(--livento-color-cyan);
+  background: #081a34;
+  box-shadow: 0 0 0 4px rgba(92, 225, 230, 0.1);
+}
+
+.field input::placeholder {
+  color: #687d99;
+}
+
+.field > small {
+  color: #8296b0;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.password-control {
+  position: relative;
+}
+
+.password-control input {
+  padding-right: 48px;
+}
+
+.password-control button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #91a4bd;
+  cursor: pointer;
+}
+
+.password-control button:hover {
+  background: var(--livento-color-panel-strong);
+  color: white;
+}
+
+.auth-form-options {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 0.78rem;
+}
+
+.auth-form-options > a,
+.auth-footer a {
+  color: var(--livento-color-cyan);
+  font-weight: 750;
+}
+
+.check-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #b8c7da;
+}
+
+.check-field input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--livento-color-cyan);
+}
+
+.auth-submit {
+  width: 100%;
+  margin-top: 2px;
+}
+
+.auth-google {
+  width: 100%;
+}
+
+.form-message {
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid rgba(237, 91, 143, 0.38);
+  border-radius: var(--livento-radius-control);
+  background: rgba(237, 91, 143, 0.08);
+  color: #ffc1d7;
+  font-size: 0.79rem;
+  line-height: 1.5;
+}
+
+.password-meter {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: -9px;
+}
+
+.password-meter span {
+  height: 3px;
+  background: #17304f;
+}
+
+.password-meter span.active {
+  background: var(--livento-color-green);
+}
+
+.auth-footer {
+  margin-top: 26px;
+  color: var(--livento-color-muted);
+  font-size: 0.82rem;
+}
+
+.auth-footer p {
+  margin: 0;
+}
+
+.auth-legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 17px;
+  color: #7186a1;
+  font-size: 0.7rem;
+}
+
+.auth-legal-links a:hover {
+  color: var(--livento-color-cyan);
+}
+
+.auth-success {
+  display: grid;
+  justify-items: start;
+  gap: 11px;
+  padding: 24px;
+  border: 1px solid rgba(66, 217, 155, 0.35);
+  border-radius: var(--livento-radius-panel);
+  background: rgba(66, 217, 155, 0.07);
+}
+
+.auth-success svg {
+  color: var(--livento-color-green);
+}
+
+.auth-success p {
+  margin: 0 0 8px;
+  color: #b8c7da;
+  line-height: 1.6;
+}
+
+/* Project launcher */
+.studio-launcher-shell {
+  position: relative;
+  isolation: isolate;
+  min-height: 100dvh;
+  background: var(--livento-color-canvas);
+  overflow: clip;
+}
+
+.studio-launcher-shell::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(circle at 82% 18%, rgba(92, 225, 230, 0.1), transparent 26rem),
+    linear-gradient(180deg, rgba(6, 25, 50, 0.42), transparent 38rem);
+  content: "";
+  pointer-events: none;
+}
+
+.launcher-topbar {
+  width: min(1380px, calc(100% - 48px));
+  margin-inline: auto;
+  border-bottom: 1px solid var(--livento-color-line);
+}
+
+.launcher-topbar nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.launcher-topbar nav .launcher-support-link {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--livento-color-line);
+  border-radius: 9px;
+  color: #bcd0e6;
+  transition:
+    transform var(--livento-motion-fast) var(--livento-ease-out),
+    border-color var(--livento-motion-fast) ease,
+    color var(--livento-motion-fast) ease,
+    background-color var(--livento-motion-fast) ease;
+}

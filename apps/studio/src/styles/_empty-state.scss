@@ -1,0 +1,258 @@
+.empty-state {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  min-height: 220px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.empty-state strong {
+  color: var(--paper);
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 1180px) {
+  .app-shell {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+
+  .brand-lockup span:not(.brand-mark),
+  .nav-item span,
+  .nav-item small,
+  .connection-tile span {
+    display: none;
+  }
+
+  .sidebar {
+    align-items: center;
+  }
+
+  .nav-item {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    width: 52px;
+  }
+}
+
+@media (max-width: 920px) {
+  .app-shell {
+    display: block;
+  }
+
+  .sidebar {
+    position: static;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .module-nav {
+    display: flex;
+    overflow-x: auto;
+    width: 100%;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .module-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav-item {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+  }
+
+  .brand-lockup span:not(.brand-mark),
+  .nav-item span,
+  .nav-item small,
+  .connection-tile span {
+    display: block;
+  }
+
+  .nav-item {
+    grid-template-columns: 20px minmax(110px, 1fr) auto;
+    width: auto;
+  }
+
+  .connection-tile {
+    display: none;
+  }
+
+  .hero-console,
+  .split-area,
+  .two-column,
+  .ai-host-layout,
+  .stream-layout,
+  .moderation-layout,
+  .budget-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .budget-layout > .panel:last-child {
+    grid-column: auto;
+  }
+
+  .stream-layout .panel:first-child {
+    grid-row: auto;
+  }
+
+  .metric-grid,
+  .metric-grid.compact,
+  .asset-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .module-header {
+    display: grid;
+  }
+
+  .endpoint-stack {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 12px;
+  }
+
+  .content-grid {
+    padding: 14px;
+  }
+
+  .module-header h1,
+  .command-hero-copy h2 {
+    font-size: 26px;
+  }
+
+  .hero-console {
+    padding: 16px;
+  }
+
+  .metric-grid,
+  .metric-grid.compact,
+  .asset-grid,
+  .form-grid,
+  .control-grid,
+  .host-profile,
+  .budget-kpis,
+  .budget-protection-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .budget-kpi,
+  .budget-kpi:first-child,
+  .budget-kpi:last-child,
+  .budget-protection-item,
+  .budget-protection-item:first-child,
+  .budget-protection-item:last-child {
+    padding: 11px 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .budget-kpi:last-child,
+  .budget-protection-item:last-child {
+    border-bottom: 0;
+  }
+
+  .budget-state-row,
+  .budget-form-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .budget-period {
+    justify-items: start;
+    text-align: left;
+  }
+
+  .phone-stage {
+    width: min(100%, 320px);
+  }
+
+  .moderation-row,
+  .list-row {
+    grid-template-columns: 1fr;
+  }
+
+  .row-actions {
+    justify-items: start;
+  }
+
+  .button-row,
+  .command-actions,
+  .top-actions {
+    flex-wrap: wrap;
+  }
+}
+
+.analytics-layout {
+  display: grid;
+  gap: 16px;
+}
+
+.analytics-period {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.analytics-period > span {
+  font-weight: 900;
+}
+
+.analytics-period > small {
+  color: var(--muted);
+}
+
+.analytics-period .action-button {
+  margin-left: auto;
+}
+
+.analytics-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.analytics-operational-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.analytics-operational-card {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  min-height: 188px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.analytics-operational-card.viewer {
+  border-top: 3px solid var(--cyan);
+}
+.analytics-operational-card.latency {
+  border-top: 3px solid var(--amber);
+}
+.analytics-operational-card.cost {
+  border-top: 3px solid var(--green);
+}
