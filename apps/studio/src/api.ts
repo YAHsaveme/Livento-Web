@@ -7,6 +7,7 @@ import { createBroadcastApi } from "./api/broadcast";
 import { createRuntimeApi } from "./api/runtime";
 import { createVoicesApi } from "./api/voices";
 import { createAvatarsApi } from "./api/avatars";
+import { createTikTokContentApi } from "./api/tiktok-content";
 import { createPlatformsApi } from "./api/platforms";
 import { createModerationApi } from "./api/moderation";
 import { createBudgetApi } from "./api/budget";
@@ -25,6 +26,7 @@ export interface LiventoApi
     ReturnType<typeof createVoicesApi>,
     ReturnType<typeof createAvatarsApi>,
     ReturnType<typeof createPlatformsApi>,
+    ReturnType<typeof createTikTokContentApi>,
     ReturnType<typeof createModerationApi>,
     ReturnType<typeof createBudgetApi>,
     ReturnType<typeof createAnalyticsApi> {}
@@ -42,6 +44,7 @@ export class LiventoApi extends ApiTransport {
       createVoicesApi(this),
       createAvatarsApi(this),
       createPlatformsApi(this),
+      createTikTokContentApi(this),
       createModerationApi(this),
       createBudgetApi(this),
       createAnalyticsApi(this),

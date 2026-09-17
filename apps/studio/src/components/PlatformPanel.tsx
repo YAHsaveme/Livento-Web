@@ -1,3 +1,4 @@
+import { TikTokContentPanel } from "../features/tiktok/TikTokContentPanel";
 import {
   BadgeCheck,
   Database,
@@ -23,6 +24,11 @@ import {
 } from "./platform/PlatformIntegrationCatalog";
 
 export function PlatformPanel({
+  tenantID,
+  canOperate,
+  connectionsLoading,
+  connectionsError,
+  onReloadConnections,
   platform,
   integrations,
   comment,
@@ -37,6 +43,11 @@ export function PlatformPanel({
   onRefreshConnection,
   onDisconnectConnection,
 }: {
+  tenantID: string;
+  canOperate: boolean;
+  connectionsLoading: boolean;
+  connectionsError: string;
+  onReloadConnections: () => void;
   platform: Platform;
   integrations: PlatformIntegrationStatus[];
   comment: string;
@@ -75,42 +86,44 @@ export function PlatformPanel({
       </section>
 
       <div className="two-column">
-        <Panel title="Kiểm tra bình luận mẫu" icon={Router}>
-          <div className="form-grid">
-            <label>
-              Nền tảng
-              <select
-                value={platform}
-                onChange={(event) => onPlatform(event.target.value as Platform)}
-              >
-                {options.map((option) => (
-                  <option key={option} value={option}>
-                    {platformLabel(option)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Bình luận người xem
-              <input value={comment} onChange={(event) => onComment(event.target.value)} />
-            </label>
-          </div>
-          <div className="button-row">
-            <ActionButton
-              icon={Send}
-              label="Gửi bình luận thử"
-              busy={busyAction === "platform-route"}
-              onClick={onRoute}
-            />
-            <ActionButton
-              icon={BadgeCheck}
-              label="Kiểm tra kết nối"
-              busy={busyAction === "platform-readiness"}
-              onClick={onReadiness}
-              variant="secondary"
-            />
-          </div>
-        </Panel>
+        {import.meta.env.DEV && canOperate && (
+          <Panel title="Kiểm tra bình luận mẫu" icon={Router}>
+            <div className="form-grid">
+              <label>
+                Nền tảng
+                <select
+                  value={platform}
+                  onChange={(event) => onPlatform(event.target.value as Platform)}
+                >
+                  {options.map((option) => (
+                    <option key={option} value={option}>
+                      {platformLabel(option)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Bình luận người xem
+                <input value={comment} onChange={(event) => onComment(event.target.value)} />
+              </label>
+            </div>
+            <div className="button-row">
+              <ActionButton
+                icon={Send}
+                label="Gửi bình luận thử"
+                busy={busyAction === "platform-route"}
+                onClick={onRoute}
+              />
+              <ActionButton
+                icon={BadgeCheck}
+                label="Kiểm tra kết nối"
+                busy={busyAction === "platform-readiness"}
+                onClick={onReadiness}
+                variant="secondary"
+              />
+            </div>
+          </Panel>
+        )}
 
         <Panel
           title={`Mức sẵn sàng ${selected?.platform.name || platformLabel(platform)}`}
@@ -128,13 +141,11 @@ export function PlatformPanel({
                   <strong>{selected.active_connection_count}</strong>
                 </div>
                 <div>
-                  <small>Cập nhật trực tiếp</small>
-                  <strong>
-                    {selected.webhook_configured ? "Đang nhận dữ liệu" : "Chưa sẵn sàng"}
-                  </strong>
+                  <small>Nhận cập nhật tự động</small>
+                  <strong>{selected.webhook_configured ? "Đã cấu hình" : "Chưa cấu hình"}</strong>
                 </div>
               </div>
-              {selected.oauth_adapter_available && (
+              {canOperate && selected.oauth_adapter_available && (
                 <div className="button-row">
                   <ActionButton
                     icon={KeyRound}
@@ -170,6 +181,18 @@ export function PlatformPanel({
                   Cần bổ sung thông tin kết nối. Đội LIVENTO có thể hỗ trợ bạn.
                 </p>
               )}
+              {connectionsLoading && <p role="status">Đang tải tài khoản đã kết nối…</p>}
+              {connectionsError && (
+                <div role="alert">
+                  <p>{connectionsError}</p>
+                  <ActionButton
+                    icon={RefreshCw}
+                    label="Tải lại tài khoản"
+                    onClick={onReloadConnections}
+                    variant="secondary"
+                  />
+                </div>
+              )}
               {connections.length > 0 && (
                 <div
                   className="platform-account-list"
@@ -183,24 +206,38 @@ export function PlatformPanel({
                           {connection.status === "active" ? "Đang hoạt động" : "Cần kết nối lại"}
                         </small>
                       </span>
-                      <span className="platform-account-actions">
-                        {connection.platform !== "facebook" && (
+                      {canOperate && (
+                        <span className="platform-account-actions">
+                          {connection.platform === "tiktok_shop" &&
+                          connection.status !== "active" ? (
+                            <ActionButton
+                              icon={KeyRound}
+                              label="Kết nối lại"
+                              busy={busyAction === "platform-connect-tiktok_shop"}
+                              onClick={() => onConnectPlatform("tiktok_shop")}
+                              disabled={!selected.configured}
+                              variant="secondary"
+                            />
+                          ) : (
+                            connection.platform !== "facebook" && (
+                              <ActionButton
+                                icon={RefreshCw}
+                                label="Làm mới"
+                                busy={busyAction === `platform-refresh-${connection.id}`}
+                                onClick={() => onRefreshConnection(connection.id)}
+                                variant="secondary"
+                              />
+                            )
+                          )}
                           <ActionButton
-                            icon={RefreshCw}
-                            label="Làm mới"
-                            busy={busyAction === `platform-refresh-${connection.id}`}
-                            onClick={() => onRefreshConnection(connection.id)}
+                            icon={Unlink}
+                            label="Ngắt kết nối"
+                            busy={busyAction === `platform-disconnect-${connection.id}`}
+                            onClick={() => onDisconnectConnection(connection.id)}
                             variant="secondary"
                           />
-                        )}
-                        <ActionButton
-                          icon={Unlink}
-                          label="Ngắt kết nối"
-                          busy={busyAction === `platform-disconnect-${connection.id}`}
-                          onClick={() => onDisconnectConnection(connection.id)}
-                          variant="secondary"
-                        />
-                      </span>
+                        </span>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -215,36 +252,38 @@ export function PlatformPanel({
           )}
         </Panel>
 
-        <Panel title="Kết quả kiểm tra" icon={Database}>
-          {result ? (
-            <div className="platform-readiness-kpis">
-              <div>
-                <small>Kết quả</small>
-                <strong>
-                  {result.status === "accepted"
-                    ? "Đã tiếp nhận"
-                    : result.status === "duplicate"
-                      ? "Đã nhận trước đó"
-                      : "Chưa xử lý"}
-                </strong>
+        {import.meta.env.DEV && canOperate && (
+          <Panel title="Kết quả kiểm tra" icon={Database}>
+            {result ? (
+              <div className="platform-readiness-kpis">
+                <div>
+                  <small>Kết quả</small>
+                  <strong>
+                    {result.status === "accepted"
+                      ? "Đã tiếp nhận"
+                      : result.status === "duplicate"
+                        ? "Đã nhận trước đó"
+                        : "Chưa xử lý"}
+                  </strong>
+                </div>
+                <div>
+                  <small>Bình luận đã nhận</small>
+                  <strong>{result.count}</strong>
+                </div>
+                <div>
+                  <small>Đã chuyển tới KOL AI</small>
+                  <strong>{result.routed}</strong>
+                </div>
               </div>
-              <div>
-                <small>Bình luận đã nhận</small>
-                <strong>{result.count}</strong>
-              </div>
-              <div>
-                <small>Đã chuyển tới KOL AI</small>
-                <strong>{result.routed}</strong>
-              </div>
-            </div>
-          ) : (
-            <EmptyState
-              icon={Router}
-              title="Chưa có kết quả"
-              text="Gửi một bình luận mẫu để kiểm tra trước khi bắt đầu phiên live."
-            />
-          )}
-        </Panel>
+            ) : (
+              <EmptyState
+                icon={Router}
+                title="Chưa có kết quả"
+                text="Gửi một bình luận mẫu để kiểm tra trước khi bắt đầu phiên live."
+              />
+            )}
+          </Panel>
+        )}
 
         <Panel title="Bảo vệ tài khoản và dữ liệu" icon={ShieldCheck}>
           <p className="policy-copy">
@@ -257,6 +296,14 @@ export function PlatformPanel({
           </p>
         </Panel>
       </div>
+      {platform === "tiktok" && !connectionsLoading && !connectionsError && (
+        <TikTokContentPanel
+          key={tenantID}
+          tenantID={tenantID}
+          connections={connections}
+          canOperate={canOperate}
+        />
+      )}
     </div>
   );
 }

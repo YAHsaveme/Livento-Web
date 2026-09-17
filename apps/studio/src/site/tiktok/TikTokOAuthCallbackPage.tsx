@@ -1,27 +1,19 @@
 import { ArrowRight, CheckCircle2, LoaderCircle, LogIn, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api } from "../../api";
+import { api, ApiError } from "../../api";
 import type { TikTokExchangeCodeResponse } from "../../types";
 import { AuthShell } from "../auth/AuthShell";
 import { useDocumentTitle } from "../useDocumentTitle";
-import { clearTikTokOAuthTenant, readTikTokOAuthTenant } from "./oauthStorage";
+import {
+  captureOAuthCallback,
+  createOAuthExchangeOnce,
+  oauthRestartMessage,
+} from "../oauthCallback";
+import { clearTikTokOAuthTenant, readTikTokOAuthRequest } from "./oauthStorage";
 
 type CallbackState = "checking" | "guest" | "exchanging" | "success" | "error" | "idle";
 
-const exchanges = new Map<string, Promise<TikTokExchangeCodeResponse>>();
-
-function exchangeOnce(tenantID: string, code: string, state: string) {
-  const key = `${tenantID}:${code}`;
-  const existing = exchanges.get(key);
-  if (existing) return existing;
-
-  const request = api.exchangeTikTokAuthorizationCode(tenantID, code, state).catch((error) => {
-    exchanges.delete(key);
-    throw error;
-  });
-  exchanges.set(key, request);
-  return request;
-}
+const exchangeOnce = createOAuthExchangeOnce<TikTokExchangeCodeResponse>();
 
 export function TikTokOAuthCallbackPage() {
   useDocumentTitle("Kết nối TikTok - LIVENTO");
@@ -29,65 +21,65 @@ export function TikTokOAuthCallbackPage() {
   const [message, setMessage] = useState("");
   const [result, setResult] = useState<TikTokExchangeCodeResponse | null>(null);
 
-  const params = new URLSearchParams(window.location.search);
-  const code = params.get("code")?.trim() || "";
-  const oauthState = params.get("state")?.trim() || "";
-  const oauthError = params.get("error")?.trim() || "";
-  const oauthErrorDescription = params.get("error_description")?.trim() || "";
-  const tenantID = readTikTokOAuthTenant();
-  const returnPath = `${window.location.pathname}${window.location.search}`;
+  const [callback] = useState(() => ({
+    ...captureOAuthCallback(window.location.search),
+    request: readTikTokOAuthRequest(),
+    returnPath: `${window.location.pathname}${window.location.search}`,
+  }));
+  const { code, oauthState, oauthError, errorDescription, request, returnPath } = callback;
 
   useEffect(() => {
     let active = true;
-
-    async function completeOAuth() {
+    function finishError(message: string) {
+      if (!active) return;
+      window.history.replaceState({}, "", window.location.pathname);
+      clearTikTokOAuthTenant();
+      setMessage(message);
+      setStatus("error");
+    }
+    async function complete() {
       if (oauthError) {
-        setMessage(oauthErrorDescription || "TikTok không cấp quyền cho yêu cầu kết nối.");
-        setStatus("error");
+        finishError(errorDescription || "Nền tảng không cấp quyền cho yêu cầu kết nối.");
         return;
       }
       if (!code && !oauthState) {
         setStatus("idle");
         return;
       }
-      if (!code || !oauthState) {
-        setMessage("TikTok chưa trả về đủ thông tin để hoàn tất kết nối.");
-        setStatus("error");
-        return;
-      }
-      if (!tenantID) {
-        setMessage(
-          "Không tìm thấy doanh nghiệp đã khởi tạo yêu cầu. Hãy quay lại Studio và kết nối lại.",
+      if (!request || !code || !oauthState || request.state !== oauthState) {
+        finishError(
+          "Không tìm thấy yêu cầu kết nối hợp lệ trong tab này. Hãy bắt đầu lại từ Studio.",
         );
-        setStatus("error");
         return;
       }
-
-      if (!api.token && !(await api.refreshSession())) {
-        if (active) setStatus("guest");
-        return;
-      }
-
-      if (active) setStatus("exchanging");
       try {
-        const exchangeResult = await exchangeOnce(tenantID, code, oauthState);
+        if (!api.token && !(await api.refreshSession())) {
+          if (active) setStatus("guest");
+          return;
+        }
         if (!active) return;
-        clearTikTokOAuthTenant();
+        setStatus("exchanging");
+        const result = await exchangeOnce([request.tenantID, "tiktok", oauthState, code], () =>
+          api.exchangeTikTokAuthorizationCode(request.tenantID, code, oauthState),
+        );
+        if (!active) return;
         window.history.replaceState({}, "", window.location.pathname);
-        setResult(exchangeResult);
+        clearTikTokOAuthTenant();
+        setResult(result);
         setStatus("success");
       } catch (error) {
-        if (!active) return;
-        setMessage(error instanceof Error ? error.message : "Không thể hoàn tất kết nối TikTok.");
-        setStatus("error");
+        finishError(
+          error instanceof ApiError && error.code === "OAUTH_STATE_UNAVAILABLE"
+            ? oauthRestartMessage
+            : "Chưa thể hoàn tất kết nối. Hãy bắt đầu lại từ Studio để nhận yêu cầu mới.",
+        );
       }
     }
-
-    void completeOAuth();
+    void complete();
     return () => {
       active = false;
     };
-  }, [code, oauthError, oauthErrorDescription, oauthState, tenantID]);
+  }, [code, oauthState, oauthError, errorDescription, request]);
 
   return (
     <AuthShell
@@ -148,7 +140,7 @@ export function TikTokOAuthCallbackPage() {
       {status === "idle" && (
         <div className="auth-success">
           <CheckCircle2 size={28} />
-          <h2>Kết nối TikTok đã sẵn sàng</h2>
+          <h2>Kết nối TikTok từ Studio</h2>
           <p>Hãy bắt đầu từ Studio để kết nối tài khoản TikTok của bạn.</p>
           <a className="site-button site-button-primary" href="/studio">
             Kết nối từ Studio <ArrowRight size={17} />

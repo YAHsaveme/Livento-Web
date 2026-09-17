@@ -25,7 +25,7 @@ export const voiceProfileStoragePrefix = "livento.voice-profile";
 
 export const oauthHostSuffixes: Partial<Record<Platform, string[]>> = {
   tiktok: ["tiktok.com"],
-  tiktok_shop: ["tiktok.com"],
+  tiktok_shop: ["tiktok.com", "services.tiktokshop.com", "services.us.tiktokshop.com"],
   youtube: ["accounts.google.com"],
   facebook: ["facebook.com"],
   instagram: ["facebook.com", "instagram.com"],
@@ -41,7 +41,7 @@ export const oauthHostSuffixes: Partial<Record<Platform, string[]>> = {
 export function isTrustedOAuthURL(value: string, platform: Platform) {
   try {
     const url = new URL(value);
-    if (url.protocol !== "https:") return false;
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return false;
     return (oauthHostSuffixes[platform] || []).some(
       (suffix) => url.hostname === suffix || url.hostname.endsWith(`.${suffix}`),
     );

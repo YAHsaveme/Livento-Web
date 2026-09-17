@@ -144,6 +144,9 @@ function App() {
   const [platformIntegrations, setPlatformIntegrations] =
     useState<PlatformIntegrationStatus[]>(seedPlatformIntegrations);
   const [platformConnections, setPlatformConnections] = useState<PlatformOAuthConnection[]>([]);
+  const [platformConnectionsLoading, setPlatformConnectionsLoading] = useState(false);
+  const [platformConnectionsError, setPlatformConnectionsError] = useState("");
+  const [platformConnectionsVersion, setPlatformConnectionsVersion] = useState(0);
   const [selectedPlatform, setSelectedPlatform] = useState<Platform>("tiktok");
   const [scriptText, setScriptText] = useState("");
   const [moderationText, setModerationText] = useState("");
@@ -342,24 +345,37 @@ function App() {
   useEffect(() => {
     let active = true;
     const integration = platformIntegrations.find((item) => item.platform.id === selectedPlatform);
+    setPlatformConnections([]);
+    setPlatformConnectionsError("");
+    setPlatformConnectionsLoading(false);
     if (!activeTenantID || !integration?.oauth_adapter_available || studioPhase === "loading") {
       setPlatformConnections([]);
       return () => {
         active = false;
       };
     }
+    setPlatformConnectionsLoading(true);
     api
       .listPlatformConnections(activeTenantID, selectedPlatform)
       .then((items) => {
         if (active) setPlatformConnections(items);
       })
       .catch(() => {
-        if (active) setPlatformConnections([]);
+        if (active) setPlatformConnectionsError("Không thể tải tài khoản đã kết nối. Hãy thử lại.");
+      })
+      .finally(() => {
+        if (active) setPlatformConnectionsLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [activeTenantID, selectedPlatform, studioPhase, platformIntegrations]);
+  }, [
+    activeTenantID,
+    selectedPlatform,
+    studioPhase,
+    platformIntegrations,
+    platformConnectionsVersion,
+  ]);
 
   useEffect(() => {
     if (studioPhase !== "ready" || !activeTenantID || !selectedStreamID) return;
@@ -903,6 +919,11 @@ function App() {
       case "platform":
         return (
           <PlatformPanel
+            tenantID={activeTenantID}
+            canOperate={canOperate}
+            connectionsLoading={platformConnectionsLoading}
+            connectionsError={platformConnectionsError}
+            onReloadConnections={() => setPlatformConnectionsVersion((value) => value + 1)}
             platform={selectedPlatform}
             integrations={platformIntegrations}
             connections={platformConnections}

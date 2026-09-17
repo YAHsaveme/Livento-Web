@@ -14,6 +14,8 @@
 
 ## features
 
+- [TikTok trong Livento Studio](features/tiktok-integration.md)
+
 - [Design System: LIVENTO — Vận hành AI](features/runtime-operations/DESIGN.md)
 
 ## runbooks

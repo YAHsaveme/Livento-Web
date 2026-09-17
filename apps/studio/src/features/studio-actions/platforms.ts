@@ -103,7 +103,7 @@ export function createPlatformsActions(context: PlatformsContext) {
           if (!isTrustedOAuthURL(authorization.authorization_url, "tiktok")) {
             throw new Error("Địa chỉ ủy quyền TikTok không thuộc miền tin cậy.");
           }
-          rememberTikTokOAuthTenant(activeTenantID);
+          rememberTikTokOAuthTenant(activeTenantID, authorization.state);
           window.location.assign(authorization.authorization_url);
         },
       );
@@ -117,7 +117,7 @@ export function createPlatformsActions(context: PlatformsContext) {
         if (!isTrustedOAuthURL(authorization.authorization_url, platform)) {
           throw new Error(`Địa chỉ ủy quyền ${platformLabel(platform)} không thuộc miền tin cậy.`);
         }
-        rememberPlatformOAuthRequest(activeTenantID, platform);
+        rememberPlatformOAuthRequest(activeTenantID, platform, authorization.state);
         window.location.assign(authorization.authorization_url);
       },
     );
@@ -127,11 +127,28 @@ export function createPlatformsActions(context: PlatformsContext) {
     await runAction(
       `platform-refresh-${connectionID}`,
       `Làm mới kết nối ${platformLabel(selectedPlatform)}`,
-      () => api.refreshPlatformConnection(activeTenantID, selectedPlatform, connectionID),
+      async () => {
+        const updated = await api.refreshPlatformConnection(
+          activeTenantID,
+          selectedPlatform,
+          connectionID,
+        );
+        if (selectedPlatform !== "tiktok_shop") return [updated];
+        try {
+          return await api.listPlatformConnections(activeTenantID, "tiktok_shop");
+        } catch {
+          throw new Error(
+            "Quyền TikTok Shop đã được làm mới nhưng chưa tải lại được danh sách cửa hàng. Hãy tải lại tài khoản để xem trạng thái mới nhất.",
+          );
+        }
+      },
       (updated) =>
-        setPlatformConnections((current) =>
-          current.map((item) => (item.id === updated.id ? updated : item)),
-        ),
+        setPlatformConnections((current) => {
+          if (current.some((item) => item.platform !== selectedPlatform)) return current;
+          return selectedPlatform === "tiktok_shop"
+            ? updated
+            : current.map((item) => updated.find((entry) => entry.id === item.id) ?? item);
+        }),
     );
   }
 

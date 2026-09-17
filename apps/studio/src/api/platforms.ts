@@ -165,6 +165,7 @@ export function createPlatformsApi(transport: ApiTransport) {
     async buildTikTokAuthorizationURL(
       tenantID: string,
       redirectURI = `${window.location.origin}/tiktok/oauth/callback`,
+      scopes: string[] = ["user.info.basic"],
     ): Promise<TikTokAuthorizationURL> {
       return transport.request<TikTokAuthorizationURL>(
         `/workspaces/${tenantID}/platforms/tiktok/oauth/authorize`,
@@ -172,7 +173,7 @@ export function createPlatformsApi(transport: ApiTransport) {
           method: "POST",
           body: {
             redirect_uri: redirectURI,
-            scopes: ["user.info.basic"],
+            scopes,
           },
           fallbackOnError: false,
         },

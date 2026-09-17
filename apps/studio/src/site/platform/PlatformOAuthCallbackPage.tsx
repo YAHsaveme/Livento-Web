@@ -1,88 +1,96 @@
 import { ArrowRight, CheckCircle2, LoaderCircle, LogIn, ShieldAlert } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api } from "../../api";
+import { api, ApiError } from "../../api";
 import { platformLabel } from "../../labels";
 import type { PlatformOAuthExchangeResponse } from "../../types";
 import { AuthShell } from "../auth/AuthShell";
 import { useDocumentTitle } from "../useDocumentTitle";
+import {
+  captureOAuthCallback,
+  createOAuthExchangeOnce,
+  oauthRestartMessage,
+} from "../oauthCallback";
 import { clearPlatformOAuthRequest, readPlatformOAuthRequest } from "./oauthStorage";
 
 type CallbackState = "checking" | "guest" | "exchanging" | "success" | "error" | "idle";
 
-const exchanges = new Map<string, Promise<PlatformOAuthExchangeResponse>>();
-
-function exchangeOnce(
-  tenantID: string,
-  platform: PlatformOAuthExchangeResponse["platform"],
-  code: string,
-  state: string,
-) {
-  const key = `${tenantID}:${platform}:${code}`;
-  const existing = exchanges.get(key);
-  if (existing) return existing;
-  const request = api
-    .exchangePlatformAuthorizationCode(tenantID, platform, code, state)
-    .catch((error) => {
-      exchanges.delete(key);
-      throw error;
-    });
-  exchanges.set(key, request);
-  return request;
-}
+const exchangeOnce = createOAuthExchangeOnce<PlatformOAuthExchangeResponse>();
 
 export function PlatformOAuthCallbackPage() {
   useDocumentTitle("Kết nối kênh bán hàng - LIVENTO");
   const [status, setStatus] = useState<CallbackState>("checking");
   const [message, setMessage] = useState("");
   const [result, setResult] = useState<PlatformOAuthExchangeResponse | null>(null);
-  const request = readPlatformOAuthRequest();
-  const params = new URLSearchParams(window.location.search);
-  const code = (params.get("code") || params.get("auth_code") || "").trim();
-  const oauthState = params.get("state")?.trim() || "";
-  const oauthError = params.get("error")?.trim() || "";
-  const errorDescription = params.get("error_description")?.trim() || "";
-  const returnPath = `${window.location.pathname}${window.location.search}`;
+  const [callback] = useState(() => ({
+    ...captureOAuthCallback(window.location.search),
+    request: readPlatformOAuthRequest(),
+    returnPath: `${window.location.pathname}${window.location.search}`,
+  }));
+  const { code, oauthState, oauthError, errorDescription, request, returnPath } = callback;
 
   useEffect(() => {
     let active = true;
+    function finishError(message: string) {
+      if (!active) return;
+      window.history.replaceState({}, "", window.location.pathname);
+      clearPlatformOAuthRequest();
+      setMessage(message);
+      setStatus("error");
+    }
     async function complete() {
       if (oauthError) {
-        setMessage(errorDescription || "Nền tảng không cấp quyền cho yêu cầu kết nối.");
-        setStatus("error");
+        finishError(errorDescription || "Nền tảng không cấp quyền cho yêu cầu kết nối.");
         return;
       }
       if (!code && !oauthState) {
         setStatus("idle");
         return;
       }
-      if (!request || !code || !oauthState) {
-        setMessage("Không tìm thấy yêu cầu kết nối hợp lệ. Hãy quay lại Studio và thực hiện lại.");
-        setStatus("error");
+      if (!request || !code || !oauthState || request.state !== oauthState) {
+        finishError(
+          "Không tìm thấy yêu cầu kết nối hợp lệ trong tab này. Hãy bắt đầu lại từ Studio.",
+        );
         return;
       }
-      if (!api.token && !(await api.refreshSession())) {
-        if (active) setStatus("guest");
-        return;
-      }
-      if (active) setStatus("exchanging");
       try {
-        const exchange = await exchangeOnce(request.tenantID, request.platform, code, oauthState);
+        if (!api.token && !(await api.refreshSession())) {
+          if (active) setStatus("guest");
+          return;
+        }
         if (!active) return;
-        clearPlatformOAuthRequest();
+        setStatus("exchanging");
+        const result = await exchangeOnce(
+          [request.tenantID, request.platform, oauthState, code],
+          () =>
+            api.exchangePlatformAuthorizationCode(
+              request.tenantID,
+              request.platform,
+              code,
+              oauthState,
+            ),
+        );
+        if (!active) return;
         window.history.replaceState({}, "", window.location.pathname);
-        setResult(exchange);
+        clearPlatformOAuthRequest();
+        setResult(result);
         setStatus("success");
       } catch (error) {
-        if (!active) return;
-        setMessage(error instanceof Error ? error.message : "Không thể hoàn tất kết nối nền tảng.");
-        setStatus("error");
+        finishError(
+          error instanceof ApiError && error.code === "OAUTH_STATE_UNAVAILABLE"
+            ? oauthRestartMessage
+            : error instanceof ApiError &&
+                error.code === "PLATFORM_AUTHORIZATION_REQUIRED" &&
+                request.platform === "tiktok_shop"
+              ? "TikTok Shop chưa xác nhận quyền của tài khoản người bán. Hãy quay lại Studio và kết nối bằng tài khoản TikTok Shop của cửa hàng."
+              : "Chưa thể hoàn tất kết nối. Hãy bắt đầu lại từ Studio để nhận yêu cầu mới.",
+        );
       }
     }
     void complete();
     return () => {
       active = false;
     };
-  }, [code, errorDescription, oauthError, oauthState, request?.platform, request?.tenantID]);
+  }, [code, oauthState, oauthError, errorDescription, request]);
 
   const name = result
     ? platformLabel(result.platform)
@@ -133,7 +141,7 @@ export function PlatformOAuthCallbackPage() {
       {status === "idle" && (
         <div className="auth-success">
           <CheckCircle2 size={28} />
-          <h2>Kết nối đã sẵn sàng</h2>
+          <h2>Kết nối kênh từ Studio</h2>
           <p>Hãy bắt đầu từ Studio để chọn kênh bạn muốn kết nối.</p>
           <a className="site-button site-button-primary" href="/studio">
             Mở Studio <ArrowRight size={17} />

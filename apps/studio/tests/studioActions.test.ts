@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { api } from "../src/api";
+import { isTrustedOAuthURL } from "../src/features/studio-actions/support";
 import { createProjectsActions } from "../src/features/studio-actions/projects";
 import { aiConfigs, aiHosts, streams } from "../src/mockData";
 import type { LiveKitEgress, StreamSession } from "../src/types";
@@ -106,4 +107,26 @@ test("Studio refuses to replace an active cast without calling the API", async (
   const replace = t.mock.method(api, "replaceStreamCast", async () => ctx.selectedStream);
   assert.equal(await createProjectsActions(ctx).saveStudioCast(["different-host"]), false);
   assert.equal(replace.mock.callCount(), 0);
+});
+
+test("TikTok Shop accepts official seller authorization domains and rejects lookalikes", () => {
+  for (const domain of ["services.tiktokshop.com", "services.us.tiktokshop.com"]) {
+    assert.equal(
+      isTrustedOAuthURL(`https://${domain}/open/authorize?service_id=fixture`, "tiktok_shop"),
+      true,
+    );
+  }
+  for (const url of [
+    "https://services.tiktokshop.com.attacker.example/open/authorize",
+    "https://fake-tiktokshop.com/open/authorize",
+    "http://services.tiktokshop.com/open/authorize",
+    "https://user:password@services.tiktokshop.com/open/authorize",
+    "https://services.tiktokshop.com:444/open/authorize",
+  ]) {
+    assert.equal(isTrustedOAuthURL(url, "tiktok_shop"), false);
+  }
+  assert.equal(
+    isTrustedOAuthURL("https://services.tiktokshop.com/open/authorize", "tiktok"),
+    false,
+  );
 });

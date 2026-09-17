@@ -6,10 +6,12 @@ interface PlatformOAuthRequest {
   tenantID: string;
   platform: Platform;
   createdAt: number;
+  state: string;
 }
 
-export function rememberPlatformOAuthRequest(tenantID: string, platform: Platform) {
-  const value: PlatformOAuthRequest = { tenantID, platform, createdAt: Date.now() };
+export function rememberPlatformOAuthRequest(tenantID: string, platform: Platform, state: string) {
+  if (!tenantID.trim() || !state.trim()) throw new Error("Thiếu thông tin yêu cầu kết nối.");
+  const value: PlatformOAuthRequest = { tenantID, platform, state, createdAt: Date.now() };
   window.sessionStorage.setItem(storageKey, JSON.stringify(value));
 }
 
@@ -18,7 +20,17 @@ export function readPlatformOAuthRequest(): PlatformOAuthRequest | null {
     const raw = window.sessionStorage.getItem(storageKey);
     if (!raw) return null;
     const value = JSON.parse(raw) as PlatformOAuthRequest;
-    if (!value.tenantID || !value.platform || Date.now() - value.createdAt > 15 * 60 * 1000) {
+    const age = Date.now() - value.createdAt;
+    if (
+      typeof value.tenantID !== "string" ||
+      !value.tenantID.trim() ||
+      !["youtube", "facebook", "twitch", "tiktok_shop"].includes(value.platform) ||
+      typeof value.state !== "string" ||
+      !value.state.trim() ||
+      !Number.isFinite(age) ||
+      age < 0 ||
+      age > 15 * 60 * 1000
+    ) {
       clearPlatformOAuthRequest();
       return null;
     }
@@ -30,5 +42,9 @@ export function readPlatformOAuthRequest(): PlatformOAuthRequest | null {
 }
 
 export function clearPlatformOAuthRequest() {
-  window.sessionStorage.removeItem(storageKey);
+  try {
+    window.sessionStorage.removeItem(storageKey);
+  } catch {
+    /* Callback feedback remains available. */
+  }
 }
