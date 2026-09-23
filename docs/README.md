@@ -14,6 +14,10 @@
 
 ## features
 
+- [Facebook trong Livento Studio — ưu tiên hiện tại](features/facebook-integration.md)
+- [Lộ trình thực thi Facebook và công cụ local](features/facebook-delivery-roadmap.md)
+- [Rà soát nguồn Facebook ngày 21/09/2026](features/platform-source-review-2026-09-21.md)
+- [Notification Platform: trải nghiệm và hợp đồng](features/notification-platform.md)
 - [TikTok trong Livento Studio](features/tiktok-integration.md)
 
 - [Design System: LIVENTO — Vận hành AI](features/runtime-operations/DESIGN.md)

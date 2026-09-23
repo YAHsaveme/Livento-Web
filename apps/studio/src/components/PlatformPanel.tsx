@@ -1,4 +1,5 @@
 import { TikTokContentPanel } from "../features/tiktok/TikTokContentPanel";
+import { FacebookConnectionDetails } from "../features/facebook/FacebookConnectionDetails";
 import {
   BadgeCheck,
   Database,
@@ -202,12 +203,26 @@ export function PlatformPanel({
                     <div className="platform-account-row" key={connection.id}>
                       <span>
                         <strong>{connection.account_name || selected.platform.name}</strong>
-                        <small>
-                          {connection.status === "active" ? "Đang hoạt động" : "Cần kết nối lại"}
-                        </small>
+                        {connection.platform === "facebook" ? (
+                          <FacebookConnectionDetails connection={connection} />
+                        ) : (
+                          <small>
+                            {connection.status === "active" ? "Đang hoạt động" : "Cần kết nối lại"}
+                          </small>
+                        )}
                       </span>
                       {canOperate && (
                         <span className="platform-account-actions">
+                          {connection.platform === "facebook" && (
+                            <ActionButton
+                              icon={KeyRound}
+                              label="Kết nối lại Facebook"
+                              busy={busyAction === "platform-connect-facebook"}
+                              onClick={() => onConnectPlatform("facebook")}
+                              disabled={!selected.configured || !selected.oauth_adapter_available}
+                              variant="secondary"
+                            />
+                          )}
                           {connection.platform === "tiktok_shop" &&
                           connection.status !== "active" ? (
                             <ActionButton

@@ -6,6 +6,7 @@ import { readProgress } from "../src/features/runtime-operations/client";
 import "./studioActions.test";
 import "./tiktokPosting.test";
 import "./oauthCallback.test";
+import "./facebookConnection.test";
 import {
   displayVideoCount,
   safeTikTokURL,
