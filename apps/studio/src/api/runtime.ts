@@ -42,7 +42,11 @@ export function createRuntimeApi(transport: ApiTransport) {
     async startAIRuntimeSession(
       tenantID: string,
       streamSessionID: string,
-      input: { avatar_id?: string; is_sandbox?: boolean; execution_contract?: "p0.execution.v1" } = {},
+      input: {
+        avatar_id?: string;
+        is_sandbox?: boolean;
+        execution_contract?: "p0.execution.v1";
+      } = {},
     ): Promise<AIRuntimeSessionStart> {
       return transport.request<AIRuntimeSessionStart>(
         `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/start`,
@@ -78,7 +82,10 @@ export function createRuntimeApi(transport: ApiTransport) {
       );
     },
 
-    async getAIRuntimeExecution(tenantID: string, streamSessionID: string): Promise<{ state: ExecutionState; capabilities: ExecutionCapabilities }> {
+    async getAIRuntimeExecution(
+      tenantID: string,
+      streamSessionID: string,
+    ): Promise<{ state: ExecutionState; capabilities: ExecutionCapabilities }> {
       return transport.request<{ state: ExecutionState; capabilities: ExecutionCapabilities }>(
         `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/execution`,
         { fallbackOnError: false },

@@ -52,7 +52,10 @@ export function createRuntimeActions(context: RuntimeContext) {
         const result = await api.startAIRuntimeSession(activeTenantID, selectedStream.id, {
           avatar_id: selectedAvatarID || undefined,
           is_sandbox: selectedStream.status !== "live",
-          execution_contract: selectedStream.metadata?.p0_execution_contract === "p0.execution.v1" ? "p0.execution.v1" : undefined,
+          execution_contract:
+            selectedStream.metadata?.p0_execution_contract === "p0.execution.v1"
+              ? "p0.execution.v1"
+              : undefined,
         });
         const runtimeConfig = selectedStream.metadata?.ai_runtime_config;
         const scriptSetID = selectedStream.metadata?.ai_runtime_script_set_id;
@@ -87,10 +90,19 @@ export function createRuntimeActions(context: RuntimeContext) {
       "Dừng KOL AI",
       async () => {
         const session = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
-        if (selectedStream.metadata?.p0_execution_contract === "p0.execution.v1" || session.metadata?.execution_contract === "p0.execution.v1") {
-          requireAppliedCommand(await api.requestAIRuntimeCommand(
-            activeTenantID, selectedStream.id, "end", crypto.randomUUID(), new Date().toISOString(),
-          ));
+        if (
+          selectedStream.metadata?.p0_execution_contract === "p0.execution.v1" ||
+          session.metadata?.execution_contract === "p0.execution.v1"
+        ) {
+          requireAppliedCommand(
+            await api.requestAIRuntimeCommand(
+              activeTenantID,
+              selectedStream.id,
+              "end",
+              crypto.randomUUID(),
+              new Date().toISOString(),
+            ),
+          );
           return api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         }
         return api.stopAIRuntime(activeTenantID, selectedStream.id);
@@ -105,9 +117,16 @@ export function createRuntimeActions(context: RuntimeContext) {
   async function interruptAIRuntime() {
     await runAction("ai-runtime-interrupt", "Ngắt lời KOL AI", async () => {
       const runtimeSession = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
-      if (selectedStream.metadata?.p0_execution_contract === "p0.execution.v1" || runtimeSession.metadata?.execution_contract === "p0.execution.v1") {
+      if (
+        selectedStream.metadata?.p0_execution_contract === "p0.execution.v1" ||
+        runtimeSession.metadata?.execution_contract === "p0.execution.v1"
+      ) {
         const result = await api.requestAIRuntimeCommand(
-          activeTenantID, selectedStream.id, "interrupt", crypto.randomUUID(), new Date().toISOString(),
+          activeTenantID,
+          selectedStream.id,
+          "interrupt",
+          crypto.randomUUID(),
+          new Date().toISOString(),
         );
         return requireAppliedCommand(result);
       }

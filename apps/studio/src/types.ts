@@ -207,7 +207,8 @@ export interface AIRuntimeSession {
   updated_at: string;
 }
 
-export type ExecutionPhase = "preparing" | "ready" | "warming" | "selling" | "closing" | "ending" | "ended" | "failed";
+export type ExecutionPhase =
+  "preparing" | "ready" | "warming" | "selling" | "closing" | "ending" | "ended" | "failed";
 export type ExecutionCommand = "hold" | "resume" | "interrupt" | "end" | "emergency_end";
 
 export interface ExecutionIdentity {
