@@ -207,6 +207,46 @@ export interface AIRuntimeSession {
   updated_at: string;
 }
 
+export type ExecutionPhase = "preparing" | "ready" | "warming" | "selling" | "closing" | "ending" | "ended" | "failed";
+export type ExecutionCommand = "hold" | "resume" | "interrupt" | "end" | "emergency_end";
+
+export interface ExecutionIdentity {
+  tenant_id: string;
+  business_session_id: string;
+  runtime_session_id: string;
+  generation: string;
+}
+
+export interface ExecutionState extends ExecutionIdentity {
+  sequence: number;
+  phase: ExecutionPhase;
+  runtime_ready: boolean;
+  first_ai_broadcast: boolean;
+  healthy?: boolean;
+  terminal_reason?: "normal_end" | "merchant_emergency_end" | "execution_failed";
+}
+
+export interface ExecutionCapabilities {
+  version: "p0.execution.v1";
+  available: string[];
+}
+
+export interface ExecutionCommandOutcome extends ExecutionIdentity {
+  command_id: string;
+  command: ExecutionCommand;
+  actor_id: string;
+  requested_at: string;
+  status: "accepted" | "applied" | "rejected";
+  reason_code?: string;
+  result_at: string;
+  sequence?: number;
+}
+
+export interface ExecutionCommandResponse {
+  outcome: ExecutionCommandOutcome;
+  replayed: boolean;
+}
+
 export interface AIRuntimeSessionStart {
   session: AIRuntimeSession;
   livekit_client_token?: string;

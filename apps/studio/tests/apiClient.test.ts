@@ -7,6 +7,7 @@ import "./studioActions.test";
 import "./tiktokPosting.test";
 import "./oauthCallback.test";
 import "./facebookConnection.test";
+import "./executionOutcome.test";
 import {
   displayVideoCount,
   safeTikTokURL,

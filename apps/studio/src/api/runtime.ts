@@ -11,6 +11,10 @@ import type {
   AIRuntimeMediaSourcesResponse,
   AIRuntimeSession,
   AIRuntimeSessionStart,
+  ExecutionCapabilities,
+  ExecutionCommand,
+  ExecutionCommandResponse,
+  ExecutionState,
 } from "../types";
 import type { ApiTransport } from "./transport";
 import type { AIRuntimeScriptSetBindingResponse } from "./transport";
@@ -38,7 +42,7 @@ export function createRuntimeApi(transport: ApiTransport) {
     async startAIRuntimeSession(
       tenantID: string,
       streamSessionID: string,
-      input: { avatar_id?: string; is_sandbox?: boolean } = {},
+      input: { avatar_id?: string; is_sandbox?: boolean; execution_contract?: "p0.execution.v1" } = {},
     ): Promise<AIRuntimeSessionStart> {
       return transport.request<AIRuntimeSessionStart>(
         `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/start`,
@@ -57,6 +61,7 @@ export function createRuntimeApi(transport: ApiTransport) {
       return transport.request<AIRuntimeSession>(
         `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/`,
         {
+          fallbackOnError: false,
           mock: {
             id: `runtime-${streamSessionID}`,
             tenant_id: tenantID,
@@ -69,6 +74,30 @@ export function createRuntimeApi(transport: ApiTransport) {
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString(),
           },
+        },
+      );
+    },
+
+    async getAIRuntimeExecution(tenantID: string, streamSessionID: string): Promise<{ state: ExecutionState; capabilities: ExecutionCapabilities }> {
+      return transport.request<{ state: ExecutionState; capabilities: ExecutionCapabilities }>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/execution`,
+        { fallbackOnError: false },
+      );
+    },
+
+    async requestAIRuntimeCommand(
+      tenantID: string,
+      streamSessionID: string,
+      command: ExecutionCommand,
+      commandID: string,
+      requestedAt: string,
+    ): Promise<ExecutionCommandResponse> {
+      return transport.request<ExecutionCommandResponse>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/execution/commands`,
+        {
+          method: "POST",
+          body: { command_id: commandID, command, requested_at: requestedAt },
+          fallbackOnError: false,
         },
       );
     },
