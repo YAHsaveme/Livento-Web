@@ -16,20 +16,20 @@ Cập nhật tự động từ TikTok là phần có thể mở rộng. Số th�
 
 Các đường dẫn dưới đây đều có tiền tố /api/v1/workspaces/{tenantId}/platforms/tiktok.
 
-| Backend | UI hoặc tự động hóa |
-|---|---|
-| GET /readiness?connection_id=... | Quyền của tài khoản, cấu hình và webhook_activity |
-| GET /connections/{id}/profile | Tên/hồ sơ mới nhất của tài khoản |
-| GET /connections/{id}/videos | Thư viện video công khai với phân trang |
-| POST /connections/{id}/videos/query | Đọc lại thông tin và số liệu từng video |
-| POST /authorize, POST /token | Chọn và cấp quyền qua TikTok, callback hiện có |
-| GET /connections/{id}/creator-info | Privacy options, giới hạn thời lượng, cấm tương tác |
-| POST /connections/{id}/posts/video/direct | Xác nhận đăng video từ thư viện qua PULL_FROM_URL |
-| POST /connections/{id}/posts/status | Tiến trình tự kiểm tra và nút kiểm tra lại |
-| GET /connections/{id}/posts | Lịch sử dùng chung giữa các thiết bị, phân trang 50 mục |
-| Worker webhook TikTok | Phần Cập nhật tự động hiển thị số đếm, pending/processing/failed và thời điểm |
-| Generic connection refresh/revoke | Nút theo quyền trong PlatformPanel |
-| Destination Vault + LiveKit egress | Luồng thiết lập và bắt đầu phiên live hiện có; yêu cầu ingest chính thức |
+| Backend                                   | UI hoặc tự động hóa                                                           |
+| ----------------------------------------- | ----------------------------------------------------------------------------- |
+| GET /readiness?connection_id=...          | Quyền của tài khoản, cấu hình và webhook_activity                             |
+| GET /connections/{id}/profile             | Tên/hồ sơ mới nhất của tài khoản                                              |
+| GET /connections/{id}/videos              | Thư viện video công khai với phân trang                                       |
+| POST /connections/{id}/videos/query       | Đọc lại thông tin và số liệu từng video                                       |
+| POST /authorize, POST /token              | Chọn và cấp quyền qua TikTok, callback hiện có                                |
+| GET /connections/{id}/creator-info        | Privacy options, giới hạn thời lượng, cấm tương tác                           |
+| POST /connections/{id}/posts/video/direct | Xác nhận đăng video từ thư viện qua PULL_FROM_URL                             |
+| POST /connections/{id}/posts/status       | Tiến trình tự kiểm tra và nút kiểm tra lại                                    |
+| GET /connections/{id}/posts               | Lịch sử dùng chung giữa các thiết bị, phân trang 50 mục                       |
+| Worker webhook TikTok                     | Phần Cập nhật tự động hiển thị số đếm, pending/processing/failed và thời điểm |
+| Generic connection refresh/revoke         | Nút theo quyền trong PlatformPanel                                            |
+| Destination Vault + LiveKit egress        | Luồng thiết lập và bắt đầu phiên live hiện có; yêu cầu ingest chính thức      |
 
 ## Tình trạng và phần việc còn mở
 
@@ -54,7 +54,6 @@ Fixture tại /tests/fixtures/tiktok-publishing.html sử dụng component và h
 
 Bằng chứng 11/09/2026: 39 unit/API tests đạt; typecheck/build đạt. Form đã kiểm tra 360, 390, 768, 1024 và 1440px không tràn ngang; lựa chọn có vùng chạm tối thiểu 44px. Browser xác nhận privacy trống, interaction restrictions, disclosure, consent bị hủy sau sửa caption, viewer không có thao tác ghi, tải lại khi lỗi, bấm đúp một lần gửi, receipt và uncertain state còn sau reload. Phần Cập nhật tự động cũng đã kiểm tra refresh và không tràn ngang ở cả 5 kích thước; số liệu fixture chỉ là mẫu kiểm thử. Kiểm tra này không chứng minh upload/post thật, app audit, TikTok webhook delivery hoặc phát LIVE thành công.
 
-
 ## OAuth callback dùng một lần — 12/09/2026
 
 - Studio lưu state do backend phát hành cùng tenant/platform và thời điểm vào sessionStorage của tab; không lưu authorization code hoặc token.
@@ -66,7 +65,6 @@ Bằng chứng 11/09/2026: 39 unit/API tests đạt; typecheck/build đạt. For
 
 Kiểm chứng cục bộ: 42 test frontend (23 unit và 19 API/logic), TypeScript/build và PWA qua. Fixture `tests/fixtures/oauth-callback.html` chạy component thật với API giả lập: TikTok và Shop thành công/lỗi chỉ đổi mã một lần, sai state không đổi mã, TikTok hết phiên hiển thị đăng nhập. Trạng thái thành công còn nguyên sau xóa URL; không tràn ngang tại 360/768/1440 px. Fixture không nằm trong entry production và không gọi TikTok. Chưa thay thế nghiệm thu bằng ứng dụng và tài khoản TikTok thật.
 
-
 ## Lịch sử xuất bản — 13/09/2026
 
 Studio tạo request_id UUID trước POST; backend cần migration 000036 và phiên bản hỗ trợ publication ledger. Lịch sử tại Nội dung TikTok được mở theo nhu cầu, có phân trang và giữ mã bài công khai dưới dạng chuỗi. Thành viên chỉ xem được lịch sử; owner/admin có thể cập nhật một biên nhận từ TikTok. Dữ liệu nhạy cảm và URL nguồn không xuất hiện trong lịch sử.
@@ -77,9 +75,7 @@ Lịch sử đọc lại database 30 giây khi mở và tab hiển thị; có pr
 
 Kiểm chứng: 43 unit/API tests qua; TypeScript/build/PWA qua, gồm bản sau tinh chỉnh màu. Browser fixture kiểm tra phân trang hết hai trang rồi làm mới không hiện lại Tải thêm; viewer chỉ có nút đọc lịch sử; lỗi tải có thông báo; mất phản hồi khôi phục accepted/PUBLISH_COMPLETE và số lần tạo bài vẫn là 1 sau bấm lại. Đo 360/768/1440 px không tràn ngang, nút lịch sử cao 44 px. Đã thay màu thời gian theo biến theme để đọc rõ trên nền tối và sửa khóa React trùng trong fixture. Kiểm chứng dùng stub cục bộ, không gọi TikTok thật.
 
-
 Bổ sung webhook: backend tự cập nhật ledger khi nhận complete/failed/inbox-delivered/publicly-available/no-longer-publicly-available, không cần browser mở. Studio tiếp tục đọc API lịch sử; trong fixture, mô phỏng bài chuyển khỏi công khai làm mã bài biến mất sau chu kỳ tự đọc 30 giây, không cần bấm cập nhật và không gửi thêm yêu cầu tạo bài. Đây là phép kiểm tra liên kết UI với response giả lập; chữ ký, mapping và projection được kiểm tra riêng ở backend bằng unit tests/PostgreSQL. Chưa có kiểm chứng end-to-end webhook production.
-
 
 ## Thư viện video công khai — 13/09/2026
 
@@ -89,11 +85,9 @@ Danh sách tải tối đa 20 video mỗi trang. Cập nhật video dùng Query 
 
 45 unit/API tests, TypeScript/build/PWA qua. Fixture browser xác nhận phân trang, video không khả dụng, quota, rỗng, thiếu scope, viewer, và đóng/mở trong lúc tải chậm không bị kẹt. Đo 360/768/1440 px không tràn ngang; nút ít nhất 44 px. Số đếm dài có hàng riêng trên mobile. Chưa gọi Display API với tài khoản thật hoặc kiểm tra URL ảnh/share thật trong browser. API cần phát hành trước Web; không có migration Display riêng, credential vẫn ở database/backend hiện có. Runbook chi tiết trong Livento-API: docs/runbooks/tiktok-display-api.md.
 
-
 ### Đối soát trạng thái khi đóng Studio
 
 Backend có worker kiểm tra các biên nhận đã biết trong cửa sổ 72 giờ với hạn mức dùng chung giữa worker và nút cập nhật trên Studio. Lịch sử nhận `last_status_checked_at` và `automatic_check_expired`, hiển thị lần kiểm tra thành công cùng hướng dẫn kiểm tra tiếp trên TikTok hoặc cập nhật thủ công. Hết thời gian theo dõi không được trình bày thành bài thất bại. Thời hạn 72 giờ là chính sách Livento; webhook vẫn cập nhật sau đó. Cần migration 000038 và cấu hình worker bên API. Fixture có kịch bản `reconciliation-expired` để kiểm tra nội dung này.
-
 
 ### Kiểm tra seller TikTok Shop — 14/09/2026
 
