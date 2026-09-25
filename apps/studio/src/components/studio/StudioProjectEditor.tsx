@@ -38,6 +38,8 @@ import type {
   StreamSession,
   TTSVoiceProfile,
 } from "../../types";
+import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
+import { isMerchantPreparationReady } from "../../features/studio-actions/merchantPreparationReadiness";
 import { StudioVoicePanel } from "./StudioVoicePanel";
 
 type LibraryFilter = "all" | "image" | "video" | "audio";
@@ -66,6 +68,7 @@ export function StudioProjectEditor({
   onStartRuntime,
   onPrepareCatalog,
   merchantPreparation,
+  merchantPreparationBinding,
   onCreateMerchantPreparation,
   onSaveMerchantPreparationDrafts,
   onSubmitMerchantPreparation,
@@ -103,6 +106,7 @@ export function StudioProjectEditor({
   onStartRuntime: () => Promise<void>;
   onPrepareCatalog: () => Promise<void>;
   merchantPreparation: MerchantPreparation | null;
+  merchantPreparationBinding: AIRuntimeScriptSetBindingResponse | null;
   onCreateMerchantPreparation: () => Promise<void>;
   onSaveMerchantPreparationDrafts: (
     drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
@@ -138,12 +142,10 @@ export function StudioProjectEditor({
   const [selectedAttachmentID, setSelectedAttachmentID] = useState(sessionAssets.at(-1)?.id || "");
   const [playbackDraft, setPlaybackDraft] = useState<PlaybackConfig>({});
   const selectedAttachment = sessionAssets.find((item) => item.id === selectedAttachmentID) || null;
-  const merchantReady = Boolean(
-    merchantPreparation &&
-    merchantPreparation.product_ids.length > 0 &&
-    merchantPreparation.product_ids.every(
-      (productID) => merchantPreparation.items[productID]?.state === "APPROVED",
-    ),
+  const merchantReady = isMerchantPreparationReady(
+    merchantPreparation,
+    merchantPreparationBinding,
+    stream.id,
   );
   const ready = runtimeActive && merchantReady;
   const busy = Boolean(busyAction);

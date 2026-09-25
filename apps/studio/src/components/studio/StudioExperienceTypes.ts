@@ -29,6 +29,7 @@ import type {
   StreamSession,
   TTSVoiceProfile,
 } from "../../types";
+import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
 import type { StudioCanvasFormat } from "../../studio/studioComposition";
 
 export type StudioExperienceProps = {
@@ -90,6 +91,7 @@ export type StudioExperienceProps = {
   onSay: (text: string) => void;
   onPrepareCatalog: () => Promise<void>;
   merchantPreparation: MerchantPreparation | null;
+  merchantPreparationBinding: AIRuntimeScriptSetBindingResponse | null;
   onCreateMerchantPreparation: () => Promise<void>;
   onSaveMerchantPreparationDrafts: (
     drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,

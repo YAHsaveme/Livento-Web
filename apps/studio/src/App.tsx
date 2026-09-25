@@ -1,6 +1,6 @@
 import { readStudioEntryIntent } from "@livento/web-contract";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { api } from "./api";
+import { api, type AIRuntimeScriptSetBindingResponse } from "./api";
 import { AIHostPanel } from "./components/AIHostPanel";
 import { AnalyticsPanel } from "./components/AnalyticsPanel";
 import { AssetsPanel } from "./components/AssetsPanel";
@@ -161,6 +161,8 @@ function App() {
   const [runtimeAvatars, setRuntimeAvatars] = useState<AIRuntimeAvatar[]>([]);
   const [runtimeCatalog, setRuntimeCatalog] = useState<AIRuntimeCatalogPreparation | null>(null);
   const [merchantPreparation, setMerchantPreparation] = useState<MerchantPreparation | null>(null);
+  const [merchantPreparationBinding, setMerchantPreparationBinding] =
+    useState<AIRuntimeScriptSetBindingResponse | null>(null);
   const [selectedAvatarID, setSelectedAvatarID] = useState("");
   const [runtimeMediaSources, setRuntimeMediaSources] = useState<AIRuntimeMediaSource[]>([]);
   const [liveAvatarHealth, setLiveAvatarHealth] = useState<LiveAvatarHealth | null>(null);
@@ -686,6 +688,7 @@ function App() {
     setRuntimeSession,
     setRuntimeCatalog,
     setMerchantPreparation,
+    setMerchantPreparationBinding,
     setRuntimeMediaSources,
     liveAvatarHealth,
     setLiveAvatarSession,
@@ -861,6 +864,7 @@ function App() {
               onSay={(text) => void sayWithAIRuntime(text)}
               onPrepareCatalog={prepareAIRuntimeCatalog}
               merchantPreparation={merchantPreparation}
+              merchantPreparationBinding={merchantPreparationBinding}
               onCreateMerchantPreparation={createMerchantPreparation}
               onSaveMerchantPreparationDrafts={saveMerchantPreparationDrafts}
               onSubmitMerchantPreparation={submitMerchantPreparation}

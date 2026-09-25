@@ -14,6 +14,7 @@ import { StudioProjectLauncher } from "./StudioProjectLauncher";
 import { StudioReviewStep } from "./StudioReviewStep";
 import { StudioVoiceCommand } from "./StudioVoiceCommand";
 import type { StudioVoiceAction } from "./studioVoiceCommands";
+import { isMerchantPreparationReady } from "../../features/studio-actions/merchantPreparationReadiness";
 
 const terminalProjectStatuses = new Set(["ended", "canceled", "failed"]);
 const completedEgressStatuses = new Set(["EGRESS_COMPLETE", "EGRESS_FAILED", "EGRESS_ABORTED"]);
@@ -42,10 +43,10 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   const catalogReady = Boolean(
     snapshotReady &&
     runtimeBelongsToStream &&
-    props.merchantPreparation &&
-    props.merchantPreparation.product_ids.length > 0 &&
-    props.merchantPreparation.product_ids.every(
-      (productID) => props.merchantPreparation?.items[productID]?.state === "APPROVED",
+    isMerchantPreparationReady(
+      props.merchantPreparation,
+      props.merchantPreparationBinding,
+      selectedStream.id,
     ),
   );
   const liveAvatarActive =
@@ -512,6 +513,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             onStartRuntime={props.onStartRuntime}
             onPrepareCatalog={props.onPrepareCatalog}
             merchantPreparation={props.merchantPreparation}
+            merchantPreparationBinding={props.merchantPreparationBinding}
             onCreateMerchantPreparation={props.onCreateMerchantPreparation}
             onSaveMerchantPreparationDrafts={props.onSaveMerchantPreparationDrafts}
             onSubmitMerchantPreparation={props.onSubmitMerchantPreparation}
