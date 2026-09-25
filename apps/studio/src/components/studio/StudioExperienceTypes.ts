@@ -15,6 +15,7 @@ import type {
   LiveAvatarHealth,
   LiveAvatarMediaToken,
   LiveAvatarSession,
+  MerchantPreparation,
   ModerationQueueItem,
   Platform,
   PlatformIntegrationStatus,
@@ -88,6 +89,17 @@ export type StudioExperienceProps = {
   onInterruptRuntime: () => void;
   onSay: (text: string) => void;
   onPrepareCatalog: () => Promise<void>;
+  merchantPreparation: MerchantPreparation | null;
+  onCreateMerchantPreparation: () => Promise<void>;
+  onSaveMerchantPreparationDrafts: (
+    drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
+  ) => Promise<void>;
+  onSubmitMerchantPreparation: (productIDs: string[]) => Promise<void>;
+  onApproveMerchantPreparation: (
+    productIDs: string[],
+    versionIDs: Record<string, string>,
+  ) => Promise<void>;
+  onBindMerchantPreparation: () => Promise<void>;
   onOpenPreview: () => void;
   onStartLiveAvatar: () => void;
   onStopLiveAvatar: () => void;

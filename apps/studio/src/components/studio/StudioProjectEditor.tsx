@@ -31,6 +31,7 @@ import type {
   AIRuntimeCatalogPreparation,
   AIRuntimeHealth,
   Artifact,
+  MerchantPreparation,
   PlaybackConfig,
   SessionAssetAttachment,
   SessionAssetRole,
@@ -64,6 +65,12 @@ export function StudioProjectEditor({
   onDetach,
   onStartRuntime,
   onPrepareCatalog,
+  merchantPreparation,
+  onCreateMerchantPreparation,
+  onSaveMerchantPreparationDrafts,
+  onSubmitMerchantPreparation,
+  onApproveMerchantPreparation,
+  onBindMerchantPreparation,
   onSelectVoiceProfile,
   onRefreshVoiceProfiles,
   onCreateVoiceProfile,
@@ -95,6 +102,17 @@ export function StudioProjectEditor({
   onDetach: (attachmentID: string) => Promise<boolean>;
   onStartRuntime: () => Promise<void>;
   onPrepareCatalog: () => Promise<void>;
+  merchantPreparation: MerchantPreparation | null;
+  onCreateMerchantPreparation: () => Promise<void>;
+  onSaveMerchantPreparationDrafts: (
+    drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
+  ) => Promise<void>;
+  onSubmitMerchantPreparation: (productIDs: string[]) => Promise<void>;
+  onApproveMerchantPreparation: (
+    productIDs: string[],
+    versionIDs: Record<string, string>,
+  ) => Promise<void>;
+  onBindMerchantPreparation: () => Promise<void>;
   onSelectVoiceProfile: (id: string) => void;
   onRefreshVoiceProfiles: () => void;
   onCreateVoiceProfile: (input: {
@@ -120,9 +138,14 @@ export function StudioProjectEditor({
   const [selectedAttachmentID, setSelectedAttachmentID] = useState(sessionAssets.at(-1)?.id || "");
   const [playbackDraft, setPlaybackDraft] = useState<PlaybackConfig>({});
   const selectedAttachment = sessionAssets.find((item) => item.id === selectedAttachmentID) || null;
-  const phases = catalog?.plan?.phases || [];
-  const catalogReady = Boolean(catalog && catalog.product_count > 0 && phases.length > 0);
-  const ready = runtimeActive && catalogReady;
+  const merchantReady = Boolean(
+    merchantPreparation &&
+    merchantPreparation.product_ids.length > 0 &&
+    merchantPreparation.product_ids.every(
+      (productID) => merchantPreparation.items[productID]?.state === "APPROVED",
+    ),
+  );
+  const ready = runtimeActive && merchantReady;
   const busy = Boolean(busyAction);
 
   useEffect(() => {
@@ -190,7 +213,7 @@ export function StudioProjectEditor({
     if (!(await saveProject())) return;
     if (!ready) {
       if (!runtimeActive) await onStartRuntime();
-      else await onPrepareCatalog();
+      else await onCreateMerchantPreparation();
       return;
     }
     onContinue();
@@ -512,6 +535,16 @@ export function StudioProjectEditor({
               disabled={!canOperate || busy}
             />
           </label>
+          <MerchantPreparationReview
+            preparation={merchantPreparation}
+            canOperate={canOperate}
+            busy={busy}
+            onCreate={onCreateMerchantPreparation}
+            onSaveDrafts={onSaveMerchantPreparationDrafts}
+            onSubmit={onSubmitMerchantPreparation}
+            onApprove={onApproveMerchantPreparation}
+            onBind={onBindMerchantPreparation}
+          />
         </aside>
       </div>
 
@@ -522,7 +555,7 @@ export function StudioProjectEditor({
             ready={Boolean(runtimeHealth?.render_backend || runtimeActive)}
           />
           <Readiness label="KOL AI" ready={runtimeActive} />
-          <Readiness label="Nội dung tự động" ready={catalogReady} />
+          <Readiness label="Nội dung đã phê duyệt" ready={merchantReady} />
         </div>
         <button
           type="button"
@@ -535,9 +568,135 @@ export function StudioProjectEditor({
             ? "Tiếp tục chọn kênh"
             : !runtimeActive
               ? "Chuẩn bị KOL AI"
-              : "Tạo nội dung tự động"}
+              : "Chuẩn bị để rà soát"}
         </button>
       </footer>
+    </section>
+  );
+}
+
+function MerchantPreparationReview({
+  preparation,
+  canOperate,
+  busy,
+  onCreate,
+  onSaveDrafts,
+  onSubmit,
+  onApprove,
+  onBind,
+}: {
+  preparation: MerchantPreparation | null;
+  canOperate: boolean;
+  busy: boolean;
+  onCreate: () => Promise<void>;
+  onSaveDrafts: (
+    drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
+  ) => Promise<void>;
+  onSubmit: (productIDs: string[]) => Promise<void>;
+  onApprove: (productIDs: string[], versionIDs: Record<string, string>) => Promise<void>;
+  onBind: () => Promise<void>;
+}) {
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  useEffect(() => {
+    setDrafts(
+      Object.fromEntries(
+        (preparation?.product_ids || []).map((productID) => [
+          productID,
+          preparation?.items[productID]?.current_version?.display_text || "",
+        ]),
+      ),
+    );
+  }, [preparation]);
+  if (!preparation) {
+    return (
+      <section className="studio-content-summary" aria-label="Chuẩn bị và rà soát kịch bản">
+        <strong>Rà soát kịch bản theo dữ kiện đã duyệt</strong>
+        <p>Không có nội dung nào được tự phê duyệt hoặc tự nói trong bước này.</p>
+        <button
+          type="button"
+          className="studio-secondary-button"
+          onClick={() => void onCreate()}
+          disabled={!canOperate || busy}
+        >
+          Chuẩn bị để rà soát
+        </button>
+      </section>
+    );
+  }
+  const productIDs = preparation.product_ids;
+  const reviewable = productIDs.filter((id) => preparation.items[id]?.state === "REVIEWABLE");
+  const approved = productIDs.filter((id) => preparation.items[id]?.state === "APPROVED");
+  const versionIDs = Object.fromEntries(
+    reviewable.map((id) => [id, preparation.items[id]?.current_version_id || ""]),
+  );
+  return (
+    <section className="studio-content-summary" aria-label="Rà soát kịch bản sản phẩm">
+      <strong>Rà soát và phê duyệt thủ công</strong>
+      <p>
+        {preparation.merchant_scope.fact_source} · phiên dữ kiện{" "}
+        {preparation.merchant_scope.product_facts_version}
+      </p>
+      {productIDs.map((productID) => {
+        const item = preparation.items[productID];
+        return (
+          <label className="studio-script-field" key={productID}>
+            <span>
+              <strong>{productID}</strong>
+              <small>Trạng thái: {item?.state || "EMPTY"}</small>
+            </span>
+            <textarea
+              value={drafts[productID] || ""}
+              rows={3}
+              onChange={(event) =>
+                setDrafts((current) => ({ ...current, [productID]: event.target.value }))
+              }
+              disabled={!canOperate || busy || item?.state === "APPROVED"}
+            />
+          </label>
+        );
+      })}
+      <div className="studio-step-footer">
+        <button
+          type="button"
+          className="studio-secondary-button"
+          onClick={() =>
+            void onSaveDrafts(
+              productIDs.map((product_id) => ({
+                product_id,
+                display_text: drafts[product_id] || "",
+                spoken_text: drafts[product_id] || "",
+              })),
+            )
+          }
+          disabled={!canOperate || busy}
+        >
+          Lưu bản thảo
+        </button>
+        <button
+          type="button"
+          className="studio-secondary-button"
+          onClick={() => void onSubmit(productIDs)}
+          disabled={!canOperate || busy}
+        >
+          Kiểm tra
+        </button>
+        <button
+          type="button"
+          className="studio-secondary-button"
+          onClick={() => void onApprove(reviewable, versionIDs)}
+          disabled={!canOperate || busy || reviewable.length !== productIDs.length}
+        >
+          Phê duyệt đã kiểm tra
+        </button>
+        <button
+          type="button"
+          className="studio-primary-button"
+          onClick={() => void onBind()}
+          disabled={!canOperate || busy || approved.length !== productIDs.length}
+        >
+          Gắn vào phiên phát
+        </button>
+      </div>
     </section>
   );
 }

@@ -78,6 +78,7 @@ import type {
   LiveAvatarMediaToken,
   LiveAvatarSession,
   LiveKitEgress,
+  MerchantPreparation,
   LiveMetric,
   ModerationQueueItem,
   Platform,
@@ -159,6 +160,7 @@ function App() {
   const [studioSnapshotSessionID, setStudioSnapshotSessionID] = useState("");
   const [runtimeAvatars, setRuntimeAvatars] = useState<AIRuntimeAvatar[]>([]);
   const [runtimeCatalog, setRuntimeCatalog] = useState<AIRuntimeCatalogPreparation | null>(null);
+  const [merchantPreparation, setMerchantPreparation] = useState<MerchantPreparation | null>(null);
   const [selectedAvatarID, setSelectedAvatarID] = useState("");
   const [runtimeMediaSources, setRuntimeMediaSources] = useState<AIRuntimeMediaSource[]>([]);
   const [liveAvatarHealth, setLiveAvatarHealth] = useState<LiveAvatarHealth | null>(null);
@@ -382,6 +384,7 @@ function App() {
     let mounted = true;
     setRuntimeMediaSources([]);
     setRuntimeCatalog(null);
+    setMerchantPreparation(null);
     setRuntimeSession(null);
     setLiveAvatarMediaToken(null);
     setLiveAvatarSession(null);
@@ -666,6 +669,11 @@ function App() {
     interruptAIRuntime,
     sayWithAIRuntime,
     prepareAIRuntimeCatalog,
+    createMerchantPreparation,
+    saveMerchantPreparationDrafts,
+    submitMerchantPreparation,
+    approveMerchantPreparation,
+    bindMerchantPreparation,
     openAIRuntimePreview,
     startLiveAvatar,
     stopLiveAvatar,
@@ -677,6 +685,7 @@ function App() {
     selectedAvatarID,
     setRuntimeSession,
     setRuntimeCatalog,
+    setMerchantPreparation,
     setRuntimeMediaSources,
     liveAvatarHealth,
     setLiveAvatarSession,
@@ -851,6 +860,12 @@ function App() {
               onInterruptRuntime={() => void interruptAIRuntime()}
               onSay={(text) => void sayWithAIRuntime(text)}
               onPrepareCatalog={prepareAIRuntimeCatalog}
+              merchantPreparation={merchantPreparation}
+              onCreateMerchantPreparation={createMerchantPreparation}
+              onSaveMerchantPreparationDrafts={saveMerchantPreparationDrafts}
+              onSubmitMerchantPreparation={submitMerchantPreparation}
+              onApproveMerchantPreparation={approveMerchantPreparation}
+              onBindMerchantPreparation={bindMerchantPreparation}
               onOpenPreview={() => void openAIRuntimePreview()}
               onStartLiveAvatar={() => void startLiveAvatar()}
               onStopLiveAvatar={() => void stopLiveAvatar()}

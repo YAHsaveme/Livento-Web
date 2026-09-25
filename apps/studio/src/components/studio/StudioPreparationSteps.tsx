@@ -163,7 +163,7 @@ export function StudioContentStep({
           <ActionButton
             icon={Sparkles}
             label="Tạo nội dung tự động"
-            busy={busyAction === "ai-runtime-catalog"}
+            busy={busyAction === "merchant-preparation-create"}
             onClick={onPrepareCatalog}
             disabled={!canOperate || busy}
           />

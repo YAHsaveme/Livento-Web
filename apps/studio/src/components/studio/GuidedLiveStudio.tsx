@@ -42,9 +42,11 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   const catalogReady = Boolean(
     snapshotReady &&
     runtimeBelongsToStream &&
-    runtimeCatalog &&
-    runtimeCatalog.product_count > 0 &&
-    (runtimeCatalog.plan?.phases || []).length > 0,
+    props.merchantPreparation &&
+    props.merchantPreparation.product_ids.length > 0 &&
+    props.merchantPreparation.product_ids.every(
+      (productID) => props.merchantPreparation?.items[productID]?.state === "APPROVED",
+    ),
   );
   const liveAvatarActive =
     snapshotReady &&
@@ -509,6 +511,12 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             onDetach={props.onDetachMedia}
             onStartRuntime={props.onStartRuntime}
             onPrepareCatalog={props.onPrepareCatalog}
+            merchantPreparation={props.merchantPreparation}
+            onCreateMerchantPreparation={props.onCreateMerchantPreparation}
+            onSaveMerchantPreparationDrafts={props.onSaveMerchantPreparationDrafts}
+            onSubmitMerchantPreparation={props.onSubmitMerchantPreparation}
+            onApproveMerchantPreparation={props.onApproveMerchantPreparation}
+            onBindMerchantPreparation={props.onBindMerchantPreparation}
             onSelectVoiceProfile={props.onSelectVoiceProfile}
             onRefreshVoiceProfiles={props.onRefreshVoiceProfiles}
             onCreateVoiceProfile={props.onCreateVoiceProfile}
