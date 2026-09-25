@@ -426,6 +426,28 @@ export interface AIRuntimeCatalogPreparation {
   plan?: AIRuntimeRunPlan;
 }
 
+export interface MerchantPreparationItem {
+  state: "EMPTY" | "DRAFT" | "REVIEWABLE" | "APPROVED" | "GATE_FAILED";
+  current_version_id?: string;
+  approved_version_id?: string;
+  current_version?: { id: string; display_text: string; spoken_text: string } | null;
+  gate?: { state: "passed" | "gate_failed"; violations?: Array<{ message: string }> } | null;
+}
+
+export interface MerchantPreparation {
+  id: string;
+  product_ids: string[];
+  items: Record<string, MerchantPreparationItem>;
+  merchant_scope: {
+    tenant_id: string;
+    business_session_id: string;
+    fact_source: string;
+    product_facts_version: string;
+    promotion_version: string;
+    facts_valid_until?: string;
+  };
+}
+
 export type RealtimeConnectionState =
   "idle" | "connecting" | "connected" | "reconnecting" | "closed" | "error";
 

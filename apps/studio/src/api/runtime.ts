@@ -9,6 +9,7 @@ import type {
   AIRuntimeHealth,
   AIRuntimeMediaToken,
   AIRuntimeMediaSourcesResponse,
+  MerchantPreparation,
   AIRuntimeSession,
   AIRuntimeSessionStart,
   ExecutionCapabilities,
@@ -231,6 +232,79 @@ export function createRuntimeApi(transport: ApiTransport) {
           method: "POST",
           fallbackOnError: false,
         },
+      );
+    },
+
+    async createMerchantPreparation(
+      tenantID: string,
+      streamSessionID: string,
+    ): Promise<MerchantPreparation> {
+      return transport.request<MerchantPreparation>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/merchant-preparation`,
+        { method: "POST", fallbackOnError: false },
+      );
+    },
+
+    async getMerchantPreparation(
+      tenantID: string,
+      streamSessionID: string,
+    ): Promise<MerchantPreparation> {
+      return transport.request<MerchantPreparation>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/merchant-preparation`,
+        { fallbackOnError: false },
+      );
+    },
+
+    async saveMerchantPreparationDrafts(
+      tenantID: string,
+      streamSessionID: string,
+      drafts: Array<{
+        product_id: string;
+        display_text: string;
+        spoken_text?: string;
+        revision?: number;
+      }>,
+    ): Promise<MerchantPreparation> {
+      return transport.request<MerchantPreparation>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/merchant-preparation/drafts`,
+        { method: "PUT", body: { drafts }, fallbackOnError: false },
+      );
+    },
+
+    async submitMerchantPreparation(
+      tenantID: string,
+      streamSessionID: string,
+      productIDs: string[],
+    ): Promise<MerchantPreparation> {
+      return transport.request<MerchantPreparation>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/merchant-preparation/submit`,
+        { method: "POST", body: { product_ids: productIDs }, fallbackOnError: false },
+      );
+    },
+
+    async approveMerchantPreparation(
+      tenantID: string,
+      streamSessionID: string,
+      productIDs: string[],
+      versionIDs: Record<string, string>,
+    ): Promise<MerchantPreparation> {
+      return transport.request<MerchantPreparation>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/merchant-preparation/approve`,
+        {
+          method: "POST",
+          body: { product_ids: productIDs, version_ids: versionIDs },
+          fallbackOnError: false,
+        },
+      );
+    },
+
+    async bindMerchantPreparation(
+      tenantID: string,
+      streamSessionID: string,
+    ): Promise<AIRuntimeScriptSetBindingResponse> {
+      return transport.request<AIRuntimeScriptSetBindingResponse>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/merchant-preparation/bind`,
+        { method: "POST", fallbackOnError: false },
       );
     },
 

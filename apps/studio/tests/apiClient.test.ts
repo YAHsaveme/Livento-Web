@@ -3,6 +3,8 @@ import { afterEach, beforeEach, test } from "node:test";
 import { LiventoApi, ApiError } from "../src/api";
 import { defaultOperation, resolveSchema } from "../src/features/runtime-operations/contracts";
 import { readProgress } from "../src/features/runtime-operations/client";
+import { isMerchantPreparationReady } from "../src/features/studio-actions/merchantPreparationReadiness";
+import type { MerchantPreparation } from "../src/types";
 import "./studioActions.test";
 import "./tiktokPosting.test";
 import "./oauthCallback.test";
@@ -55,6 +57,81 @@ test("feature clients preserve tenant routing and keep access tokens out of stor
     "http://livento.test/api/v1/workspaces/tenant-a/studio-media/library?limit=100",
   );
   assert.equal(storageWrites, 0);
+});
+
+test("merchant readiness requires an exact successful binding and recovers on retry", async () => {
+  const preparation: MerchantPreparation = {
+    id: "script-set-1",
+    product_ids: ["P001"],
+    items: {
+      P001: {
+        state: "APPROVED",
+        approved_version_id: "version-1",
+      },
+    },
+    merchant_scope: {
+      tenant_id: "tenant-a",
+      business_session_id: "session-a",
+      fact_source: "approved-catalog",
+      product_facts_version: "facts-1",
+      promotion_version: "promotion-1",
+    },
+  };
+  const exact = {
+    ok: true,
+    session_id: "session-a",
+    binding: {
+      script_set_id: "script-set-1",
+      products: [
+        { product_id: "P001", approved_version_id: "version-1", spoken_text: "Đã duyệt." },
+      ],
+    },
+  };
+
+  assert.equal(isMerchantPreparationReady(preparation, null, "session-a"), false);
+  assert.equal(
+    isMerchantPreparationReady(preparation, { ...exact, session_id: "other-session" }, "session-a"),
+    false,
+  );
+  assert.equal(
+    isMerchantPreparationReady(
+      preparation,
+      { ...exact, binding: { ...exact.binding, script_set_id: "stale-set" } },
+      "session-a",
+    ),
+    false,
+  );
+  assert.equal(
+    isMerchantPreparationReady(
+      { ...preparation, items: { P001: { state: "GATE_FAILED" } } },
+      exact,
+      "session-a",
+    ),
+    false,
+  );
+  assert.equal(isMerchantPreparationReady(preparation, exact, "session-a"), true);
+});
+
+test("merchant binding client preserves the successful receipt", async () => {
+  let requested = "";
+  globalThis.fetch = async (url, options) => {
+    requested = String(url);
+    assert.equal(options?.method, "POST");
+    return Response.json({
+      success: true,
+      data: {
+        ok: true,
+        session_id: "session-a",
+        binding: { script_set_id: "script-set-1", products: [] },
+      },
+    });
+  };
+  const binding = await client.bindMerchantPreparation("tenant-a", "session-a");
+  assert.equal(binding.binding.script_set_id, "script-set-1");
+  assert.equal(
+    requested,
+    "http://livento.test/api/v1/workspaces/tenant-a/ai-runtime/sessions/session-a/merchant-preparation/bind",
+  );
 });
 
 test("media upload signs, uploads without Livento credentials, completes, then reads its signed URL", async () => {

@@ -8,8 +8,10 @@ import type {
   LiveAvatarHealth,
   LiveAvatarMediaToken,
   LiveAvatarSession,
+  MerchantPreparation,
   StreamSession,
 } from "../../types";
+import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
 import { catalogPreparationFromSession } from "./support";
 import { requireAppliedCommand } from "./executionOutcome";
 
@@ -25,6 +27,10 @@ interface RuntimeContext {
   selectedAvatarID: string;
   setRuntimeSession: React.Dispatch<React.SetStateAction<AIRuntimeSession | null>>;
   setRuntimeCatalog: React.Dispatch<React.SetStateAction<AIRuntimeCatalogPreparation | null>>;
+  setMerchantPreparation: React.Dispatch<React.SetStateAction<MerchantPreparation | null>>;
+  setMerchantPreparationBinding: React.Dispatch<
+    React.SetStateAction<AIRuntimeScriptSetBindingResponse | null>
+  >;
   setRuntimeMediaSources: React.Dispatch<React.SetStateAction<AIRuntimeMediaSource[]>>;
   liveAvatarHealth: LiveAvatarHealth | null;
   setLiveAvatarSession: React.Dispatch<React.SetStateAction<LiveAvatarSession | null>>;
@@ -39,11 +45,17 @@ export function createRuntimeActions(context: RuntimeContext) {
     selectedAvatarID,
     setRuntimeSession,
     setRuntimeCatalog,
+    setMerchantPreparation,
+    setMerchantPreparationBinding,
     setRuntimeMediaSources,
     liveAvatarHealth,
     setLiveAvatarSession,
     setLiveAvatarMediaToken,
   } = context;
+  function applyMerchantPreparation(preparation: MerchantPreparation) {
+    setMerchantPreparation(preparation);
+    setMerchantPreparationBinding(null);
+  }
   async function startAIRuntime() {
     await runAction(
       "ai-runtime-start",
@@ -58,7 +70,6 @@ export function createRuntimeActions(context: RuntimeContext) {
               : undefined,
         });
         const runtimeConfig = selectedStream.metadata?.ai_runtime_config;
-        const scriptSetID = selectedStream.metadata?.ai_runtime_script_set_id;
         try {
           if (runtimeConfig && typeof runtimeConfig === "object" && !Array.isArray(runtimeConfig)) {
             await api.applyAIRuntimeConfig(
@@ -66,9 +77,6 @@ export function createRuntimeActions(context: RuntimeContext) {
               selectedStream.id,
               runtimeConfig as AIRuntimeRuntimeConfig,
             );
-          }
-          if (typeof scriptSetID === "string" && scriptSetID.trim()) {
-            await api.bindAIRuntimeScriptSet(activeTenantID, selectedStream.id, scriptSetID.trim());
           }
           return result;
         } catch (error) {
@@ -142,10 +150,63 @@ export function createRuntimeActions(context: RuntimeContext) {
 
   async function prepareAIRuntimeCatalog() {
     await runAction(
-      "ai-runtime-catalog",
-      "Chuẩn bị sản phẩm và kịch bản bán hàng",
-      () => api.prepareAIRuntimeCatalog(activeTenantID, selectedStream.id),
-      setRuntimeCatalog,
+      "merchant-preparation-create",
+      "Chuẩn bị dữ kiện sản phẩm để rà soát",
+      () => api.createMerchantPreparation(activeTenantID, selectedStream.id),
+      applyMerchantPreparation,
+    );
+  }
+
+  async function createMerchantPreparation() {
+    await runAction(
+      "merchant-preparation-create",
+      "Chuẩn bị dữ kiện sản phẩm để rà soát",
+      () => api.createMerchantPreparation(activeTenantID, selectedStream.id),
+      applyMerchantPreparation,
+    );
+  }
+
+  async function saveMerchantPreparationDrafts(
+    drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
+  ) {
+    await runAction(
+      "merchant-preparation-drafts",
+      "Lưu bản thảo kịch bản để rà soát",
+      () => api.saveMerchantPreparationDrafts(activeTenantID, selectedStream.id, drafts),
+      applyMerchantPreparation,
+    );
+  }
+
+  async function submitMerchantPreparation(productIDs: string[]) {
+    await runAction(
+      "merchant-preparation-review",
+      "Kiểm tra kịch bản theo dữ kiện đã duyệt",
+      () => api.submitMerchantPreparation(activeTenantID, selectedStream.id, productIDs),
+      applyMerchantPreparation,
+    );
+  }
+
+  async function approveMerchantPreparation(
+    productIDs: string[],
+    versionIDs: Record<string, string>,
+  ) {
+    await runAction(
+      "merchant-preparation-approve",
+      "Phê duyệt kịch bản đã kiểm tra",
+      () =>
+        api.approveMerchantPreparation(activeTenantID, selectedStream.id, productIDs, versionIDs),
+      applyMerchantPreparation,
+    );
+  }
+
+  async function bindMerchantPreparation() {
+    // A failed/stale bind attempt must not leave a prior receipt looking ready.
+    setMerchantPreparationBinding(null);
+    await runAction(
+      "merchant-preparation-bind",
+      "Gắn đúng kịch bản đã phê duyệt vào phiên phát",
+      () => api.bindMerchantPreparation(activeTenantID, selectedStream.id),
+      setMerchantPreparationBinding,
     );
   }
 
@@ -203,6 +264,11 @@ export function createRuntimeActions(context: RuntimeContext) {
     interruptAIRuntime,
     sayWithAIRuntime,
     prepareAIRuntimeCatalog,
+    createMerchantPreparation,
+    saveMerchantPreparationDrafts,
+    submitMerchantPreparation,
+    approveMerchantPreparation,
+    bindMerchantPreparation,
     openAIRuntimePreview,
     startLiveAvatar,
     stopLiveAvatar,
