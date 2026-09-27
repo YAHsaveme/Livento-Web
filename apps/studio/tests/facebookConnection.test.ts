@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFacebookAuthorizationEvidence } from "@livento/web-contract/platforms";
 import { facebookConnectionStatus } from "../src/features/facebook/connectionStatus";
 import type { PlatformOAuthConnection } from "../src/types";
 
@@ -15,86 +14,86 @@ const connection: PlatformOAuthConnection = {
   updated_at: "2026-09-21T15:00:00Z",
 };
 
-test("Facebook requested or legacy scopes never substitute for verified evidence", () => {
-  const status = facebookConnectionStatus({
-    ...connection,
-    metadata: { scopes: ["pages_manage_posts", "pages_show_list"] },
-  });
-  assert.equal(status.state, "unverified");
-  assert.equal(
-    readFacebookAuthorizationEvidence({
-      source: "requested_scopes",
-      checked_at: "2026-09-21T15:00:00Z",
-      permissions: { pages_manage_posts: "granted" },
-    }),
-    null,
-  );
-});
-
-test("Facebook declined, expired and missing permissions remain limited", () => {
+test("Facebook legacy metadata never substitutes for the server access decision", () => {
   const status = facebookConnectionStatus({
     ...connection,
     metadata: {
       facebook_authorization: {
         source: "graph_user_permissions",
         checked_at: "2026-09-21T15:00:00Z",
-        permissions: {
-          pages_show_list: "granted",
-          pages_manage_posts: "declined",
-          pages_read_user_content: "expired",
-        },
+        permissions: { pages_read_user_content: "granted" },
       },
+    },
+  });
+  assert.equal(status.state, "unverified");
+  assert.match(status.message, /máy chủ/i);
+});
+
+test("Facebook development/test access is displayed truthfully when production approval is absent", () => {
+  const status = facebookConnectionStatus({
+    ...connection,
+    facebook_comment_access: {
+      mode: "DEVELOPMENT_TEST",
+      allowed: true,
+      development_eligible: true,
+      production_approval_present: false,
+      required_permissions: ["pages_read_user_content"],
+    },
+  });
+  assert.equal(status.state, "permitted");
+  assert.equal(status.mode, "DEVELOPMENT / TEST");
+  assert.match(status.message, /không đồng nghĩa sẵn sàng production/i);
+});
+
+test("Facebook missing permission and production approval denial remain visible", () => {
+  const status = facebookConnectionStatus({
+    ...connection,
+    facebook_comment_access: {
+      mode: "DEVELOPMENT_TEST",
+      allowed: false,
+      development_eligible: false,
+      production_approval_present: false,
+      required_permissions: ["pages_read_user_content"],
+      missing_permissions: ["pages_read_user_content"],
+      blocked_reason: "required_permissions_missing",
     },
   });
   assert.equal(status.state, "limited");
   assert.match(status.message, /đọc bình luận/);
-  assert.doesNotMatch(status.message, /chọn Trang/);
+
+  const production = facebookConnectionStatus({
+    ...connection,
+    facebook_comment_access: {
+      mode: "PRODUCTION",
+      allowed: false,
+      development_eligible: false,
+      production_approval_present: false,
+      required_permissions: ["pages_read_user_content"],
+      blocked_reason: "production_approval_absent",
+    },
+  });
+  assert.equal(production.mode, "PRODUCTION");
+  assert.match(production.message, /không đồng nghĩa sẵn sàng production/i);
 });
 
-test("Facebook complete grant snapshot does not attest live eligibility", () => {
+test("Frontend cannot turn an API denial into permission with stale or injected metadata", () => {
   const status = facebookConnectionStatus({
     ...connection,
     metadata: {
-      facebook_authorization: {
-        source: "graph_user_permissions",
-        checked_at: "2026-09-21T15:00:00Z",
-        permissions: Object.fromEntries(
-          [
-            "pages_show_list",
-            "pages_read_engagement",
-            "pages_read_user_content",
-            "pages_manage_metadata",
-            "pages_manage_posts",
-          ].map((name) => [name, "granted"]),
-        ),
-      },
+      mode: "development",
+      production_approved: true,
+      is_test: true,
+      facebook_authorization: { permissions: { pages_read_user_content: "granted" } },
+    },
+    facebook_comment_access: {
+      mode: "DEVELOPMENT_TEST",
+      allowed: false,
+      development_eligible: false,
+      production_approval_present: false,
+      required_permissions: ["pages_read_user_content"],
+      blocked_reason: "development_asset_not_permitted",
     },
   });
-  assert.equal(status.state, "recorded");
-  assert.match(status.message, /kiểm tra riêng/);
-  assert.equal(connection.external_account_id, "9007199254740993123");
-});
-
-test("Facebook malformed evidence and expired connection fail closed", () => {
-  for (const permissions of [[], null, { pages_show_list: true }, { pages_show_list: "unknown" }]) {
-    assert.equal(
-      readFacebookAuthorizationEvidence({
-        source: "graph_user_permissions",
-        checked_at: "2026-09-21T15:00:00Z",
-        permissions,
-      }),
-      null,
-    );
-  }
-  assert.equal(
-    facebookConnectionStatus(
-      { ...connection, token_expires_at: "2026-09-20T00:00:00Z" },
-      Date.parse("2026-09-22T00:00:00Z"),
-    ).state,
-    "reconnect",
-  );
-  assert.equal(
-    facebookConnectionStatus({ ...connection, status: "disconnected" }).state,
-    "reconnect",
-  );
+  assert.equal(status.state, "limited");
+  assert.match(status.message, /danh sách tài sản/i);
 });

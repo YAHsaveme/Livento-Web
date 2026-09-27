@@ -1,3 +1,5 @@
+import type { FacebookCommentAccess as FacebookCommentAccessContract } from "@livento/web-contract/platforms";
+
 export type ConnectionMode = "checking" | "connected" | "mock" | "error";
 
 export type BackendModuleKey =
@@ -693,9 +695,12 @@ export interface PlatformOAuthConnection {
   token_expires_at?: string;
   refresh_expires_at?: string;
   metadata?: Record<string, unknown>;
+  facebook_comment_access?: FacebookCommentAccess;
   created_at: string;
   updated_at: string;
 }
+
+export type FacebookCommentAccess = FacebookCommentAccessContract;
 
 export interface PlatformOAuthExchangeResponse {
   platform: Platform;

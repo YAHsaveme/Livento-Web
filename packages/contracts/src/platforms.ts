@@ -22,6 +22,21 @@ export interface FacebookAuthorizationEvidence {
   permissions: Record<string, "granted" | "declined" | "expired">;
 }
 
+/**
+ * Server-derived Facebook comment access decision returned with a platform
+ * connection. Clients render this state; they do not infer it from OAuth
+ * metadata or choose the mode.
+ */
+export interface FacebookCommentAccess {
+  mode: "DEVELOPMENT_TEST" | "PRODUCTION";
+  allowed: boolean;
+  development_eligible: boolean;
+  production_approval_present: boolean;
+  required_permissions: string[];
+  missing_permissions?: string[];
+  blocked_reason?: string;
+}
+
 export function readFacebookAuthorizationEvidence(
   value: unknown,
 ): FacebookAuthorizationEvidence | null {
