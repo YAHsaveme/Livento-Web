@@ -1,39 +1,71 @@
-import { readFacebookAuthorizationEvidence } from "@livento/web-contract/platforms";
-import type { PlatformOAuthConnection } from "../../types";
+import type { FacebookCommentAccess, PlatformOAuthConnection } from "../../types";
 
-const pagePermissions = {
-  pages_show_list: "chọn Trang",
-  pages_read_engagement: "đọc nội dung Trang",
+const permissionLabels: Record<string, string> = {
   pages_read_user_content: "đọc bình luận của người xem",
+  pages_read_engagement: "đọc tương tác Trang",
+  pages_manage_posts: "quản lý nội dung Trang",
+  pages_show_list: "liệt kê Trang",
   pages_manage_metadata: "nhận cập nhật từ Trang",
-  pages_manage_posts: "quản lý nội dung và phiên phát",
-} as const;
+};
 
-export function facebookConnectionStatus(connection: PlatformOAuthConnection, now = Date.now()) {
-  if (
-    connection.status !== "active" ||
-    (connection.token_expires_at && Date.parse(connection.token_expires_at) <= now)
-  ) {
-    return { state: "reconnect" as const, message: "Cần kết nối lại Facebook để kiểm tra quyền." };
+function permissionList(permissions: string[] | undefined) {
+  return (permissions || [])
+    .map((permission) => permissionLabels[permission] || permission)
+    .join(", ");
+}
+
+function modeLabel(access: FacebookCommentAccess) {
+  return access.mode === "DEVELOPMENT_TEST" ? "DEVELOPMENT / TEST" : "PRODUCTION";
+}
+
+function blockedMessage(access: FacebookCommentAccess) {
+  switch (access.blocked_reason) {
+    case "development_asset_not_permitted":
+      return "Trang này không nằm trong danh sách tài sản DEVELOPMENT / TEST do máy chủ quản lý.";
+    case "production_approval_absent":
+      return "Chưa có bằng chứng truy cập production; DEVELOPMENT / TEST không đồng nghĩa sẵn sàng production.";
+    case "required_permissions_missing":
+      return `Thiếu quyền bắt buộc: ${permissionList(access.missing_permissions)}.`;
+    case "permission_evidence_unavailable":
+      return "Máy chủ chưa có bằng chứng quyền Facebook đã cấp cho Trang này.";
+    case "token_expired":
+    case "connection_not_active":
+      return "Kết nối hoặc token Facebook không còn hợp lệ. Hãy kết nối lại.";
+    case "development_configuration_invalid":
+      return "Cấu hình DEVELOPMENT / TEST của máy chủ chưa hợp lệ.";
+    default:
+      return "Máy chủ chưa cho phép thao tác Facebook cho Trang này.";
   }
-  const evidence = readFacebookAuthorizationEvidence(connection.metadata?.facebook_authorization);
-  if (!evidence) {
+}
+
+export function facebookConnectionStatus(connection: PlatformOAuthConnection) {
+  const access = connection.facebook_comment_access;
+  if (!access) {
     return {
       state: "unverified" as const,
-      message: "Chưa có xác nhận quyền. Hãy kết nối lại Facebook.",
+      mode: "UNKNOWN",
+      message: "Máy chủ chưa trả về quyết định truy cập Facebook cho Trang này.",
     };
   }
-  const missing = Object.entries(pagePermissions)
-    .filter(([permission]) => evidence.permissions[permission] !== "granted")
-    .map(([, label]) => label);
-  if (missing.length) {
+  if (access.allowed) {
+    if (access.mode === "DEVELOPMENT_TEST") {
+      return {
+        state: "permitted" as const,
+        mode: modeLabel(access),
+        message:
+          "DEVELOPMENT / TEST được máy chủ cho phép. Điều này không đồng nghĩa sẵn sàng production.",
+      };
+    }
     return {
-      state: "limited" as const,
-      message: `Cần cấp quyền: ${missing.join(", ")}.`,
+      state: "permitted" as const,
+      mode: modeLabel(access),
+      message:
+        "Chế độ PRODUCTION đang được máy chủ kiểm soát theo bằng chứng truy cập riêng của Trang.",
     };
   }
   return {
-    state: "recorded" as const,
-    message: "Đã ghi nhận quyền khi kết nối. Điều kiện phát sẽ được kiểm tra riêng.",
+    state: "limited" as const,
+    mode: modeLabel(access),
+    message: blockedMessage(access),
   };
 }
