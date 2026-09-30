@@ -15,6 +15,7 @@ import { StudioReviewStep } from "./StudioReviewStep";
 import { StudioVoiceCommand } from "./StudioVoiceCommand";
 import type { StudioVoiceAction } from "./studioVoiceCommands";
 import { isMerchantPreparationReady } from "../../features/studio-actions/merchantPreparationReadiness";
+import { isP0Execution } from "../../features/studio-actions/executionOutcome";
 
 const terminalProjectStatuses = new Set(["ended", "canceled", "failed"]);
 const completedEgressStatuses = new Set(["EGRESS_COMPLETE", "EGRESS_FAILED", "EGRESS_ABORTED"]);
@@ -311,6 +312,13 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         setVoiceFeedback("Đã gửi lệnh ngắt lời KOL AI.");
         return;
       case "pause_stream":
+        // P0-FB-016 / FLAG-016-1: business pause is not an AI Hold substitute.
+        if (isP0Execution(selectedStream.metadata, runtimeSession?.metadata)) {
+          setVoiceFeedback(
+            "Phiên AI P0 không tạm dừng phiên bằng giọng nói; hãy dùng nút Tạm giữ AI trong Bảng điều phối.",
+          );
+          return;
+        }
         if (selectedStream.status !== "live") {
           setVoiceFeedback(
             selectedStream.status === "paused"
