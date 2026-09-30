@@ -759,7 +759,7 @@ function App() {
     });
   // P0-FB-016 F3: remember the execution state shown to the operator so on-air
   // controls pin that generation; reload when the stream or runtime changes.
-  const p0StreamID = isP0Execution(selectedStream.metadata, runtimeSession?.metadata)
+  const p0StreamID = isP0Execution(selectedStream.platform, selectedStream.metadata, runtimeSession?.metadata)
     ? selectedStream.id
     : "";
   const runtimeRowID = runtimeSession?.id;
@@ -1066,7 +1066,7 @@ function App() {
             scriptText={scriptText}
             onScriptChange={setScriptText}
             rescueControls={
-              isP0Execution(selectedStream.metadata) ? (
+              isP0Execution(selectedStream.platform, selectedStream.metadata) ? (
                 <RescueControls
                   tenantID={activeTenantID}
                   stream={selectedStream}

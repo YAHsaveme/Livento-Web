@@ -86,8 +86,9 @@ export function createProjectsActions(context: ProjectsContext) {
     const shown = shownExecutions.get(selectedStream.id);
     const route = routeP0Transition(
       action,
-      isP0Execution(selectedStream.metadata, runtimeSession?.metadata),
+      isP0Execution(selectedStream.platform, selectedStream.metadata, runtimeSession?.metadata),
       shown?.capabilities,
+      Boolean(runtimeSession),
     );
     if (route.kind === "blocked") {
       await runAction(`stream-${action}`, streamActionLabel(action), async () => {

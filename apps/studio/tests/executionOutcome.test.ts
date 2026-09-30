@@ -5,6 +5,7 @@ import {
   commandIntentKey,
   createCommandIntents,
   isP0Execution,
+  REFRESH_PROMPT,
   requireAppliedCommand,
   requireShownGeneration,
   routeP0Transition,
@@ -98,9 +99,12 @@ test("one command_id per intent: reused after unknown failure, fresh after a fin
 });
 
 test("P0 streams never map voice pause to business pause", () => {
-  assert.equal(isP0Execution({ p0_execution_contract: "p0.execution.v1" }), true);
-  assert.equal(isP0Execution(undefined, { execution_contract: "p0.execution.v1" }), true);
-  assert.equal(isP0Execution({}, undefined), false);
+  assert.equal(isP0Execution("facebook", { p0_execution_contract: "p0.execution.v1" }), true);
+  assert.equal(isP0Execution("facebook", undefined, { execution_contract: "p0.execution.v1" }), true);
+  assert.equal(isP0Execution("facebook", {}, undefined), false);
+  // F1: platform gates P0 detection; TikTok/legacy never is P0.
+  assert.equal(isP0Execution("tiktok", { p0_execution_contract: "p0.execution.v1" }), false);
+  assert.equal(isP0Execution(undefined, { execution_contract: "p0.execution.v1" }), false);
 });
 
 const rescueCaps = {
@@ -173,7 +177,15 @@ test("P0 transition routing sends End / Emergency End, blocks pause, keeps legac
   });
   assert.equal(routeP0Transition("pause", true, rescueCaps).kind, "blocked");
   assert.equal(routeP0Transition("resume", true, rescueCaps).kind, "blocked");
-  assert.equal(routeP0Transition("stop", true, undefined).kind, "legacy");
+  // F2: no shown execution state on a P0 session with a Runtime blocks the
+  // untracked stop / emergency-stop; without a Runtime session nothing is live.
+  for (const action of ["stop", "emergency-stop"]) {
+    assert.deepEqual(routeP0Transition(action, true, undefined), {
+      kind: "blocked",
+      message: REFRESH_PROMPT,
+    });
+    assert.equal(routeP0Transition(action, true, undefined, false).kind, "legacy");
+  }
   assert.equal(routeP0Transition("stop", true, { ...rescueCaps, available: [] }).kind, "legacy");
   assert.equal(routeP0Transition("pause", true, undefined).kind, "legacy");
   assert.equal(routeP0Transition("stop", false, rescueCaps).kind, "legacy");
@@ -194,7 +206,12 @@ test("on-air Stop routes to End on P0 with the capability and to /stop otherwise
     },
     listStreams: async () => [],
   });
-  const make = (metadata: Record<string, unknown>) =>
+  const make = (
+    metadata: Record<string, unknown>,
+    id = "s-f2",
+    platform = "facebook",
+    runtimeSession: unknown = null,
+  ) =>
     createProjectsActions({
       runAction: async (_k: string, _l: string, action: () => Promise<unknown>) => {
         try {
@@ -204,8 +221,8 @@ test("on-air Stop routes to End on P0 with the capability and to /stop otherwise
         }
       },
       activeTenantID: "t",
-      selectedStream: { id: "s-f2", status: "live", metadata },
-      runtimeSession: null,
+      selectedStream: { id, status: "live", metadata, platform },
+      runtimeSession,
       upsertStream: () => {},
     } as never);
   try {
@@ -223,6 +240,18 @@ test("on-air Stop routes to End on P0 with the capability and to /stop otherwise
     await make(p0).transitionStream("stop", "r");
     await make({}).transitionStream("stop", "r");
     assert.deepEqual(calls.slice(3), ["transition:stop", "transition:stop"]);
+    // F2: Facebook P0 with a Runtime session and NO shown execution state must
+    // not reach the untracked business emergency-stop / stop.
+    calls.length = 0;
+    const live = { id: "s-f2-unloaded", session: { metadata: p0 } };
+    for (const action of ["emergency-stop", "stop"])
+      await make(p0, live.id, "facebook", live.session).transitionStream(action, "r");
+    assert.equal(calls.length, 2);
+    assert.ok(calls.every((c) => c.startsWith("error:") && c.includes(REFRESH_PROMPT)), String(calls));
+    // F1: a TikTok stream with stale P0 metadata keeps the legacy transition.
+    calls.length = 0;
+    await make(p0, "s-tiktok", "tiktok", live.session).transitionStream("emergency-stop", "r");
+    assert.deepEqual(calls, ["transition:emergency-stop"]);
   } finally {
     restore();
   }

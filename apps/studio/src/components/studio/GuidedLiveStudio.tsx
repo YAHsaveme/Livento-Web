@@ -313,7 +313,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         return;
       case "pause_stream":
         // P0-FB-016 / FLAG-016-1: business pause is not an AI Hold substitute.
-        if (isP0Execution(selectedStream.metadata, runtimeSession?.metadata)) {
+        if (isP0Execution(selectedStream.platform, selectedStream.metadata, runtimeSession?.metadata)) {
           setVoiceFeedback(
             "Phiên AI P0 không tạm dừng phiên bằng giọng nói; hãy dùng nút Tạm giữ AI trong Bảng điều phối.",
           );

@@ -30,7 +30,13 @@ export function canRunCommand(
   );
 }
 
-export function isP0Execution(...metadata: Array<Record<string, unknown> | undefined>): boolean {
+// F1: only a Facebook stream can be a P0 execution; a TikTok/legacy stream keeps
+// its legacy controls even if stale metadata carries the marker.
+export function isP0Execution(
+  platform: string | undefined,
+  ...metadata: Array<Record<string, unknown> | undefined>
+): boolean {
+  if (platform !== "facebook") return false;
   return metadata.some(
     (item) =>
       item?.p0_execution_contract === "p0.execution.v1" ||
@@ -110,8 +116,14 @@ export function routeP0Transition(
   action: string,
   p0: boolean,
   capabilities: ExecutionCapabilities | null | undefined,
+  hasRuntime = true,
 ): TransitionRoute {
   if (!p0) return { kind: "legacy" };
+  // F2: with a live Runtime session but no shown execution state we cannot tell
+  // whether the untracked business stop / emergency-stop is safe. Fail closed.
+  if (!capabilities && hasRuntime && (action === "stop" || action === "emergency-stop")) {
+    return { kind: "blocked", message: REFRESH_PROMPT };
+  }
   const command = action === "stop" ? "end" : action === "emergency-stop" ? "emergency_end" : null;
   if (command && canRunCommand(capabilities, command)) return { kind: "command", command };
   if ((action === "pause" || action === "resume") && canRunCommand(capabilities, "hold")) {
