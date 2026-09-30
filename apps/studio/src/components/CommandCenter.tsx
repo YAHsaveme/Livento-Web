@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Activity, FileText, Radio, Router, ShieldCheck, Wand2 } from "lucide-react";
 import { configStatusLabel } from "../labels";
 import type {
@@ -27,6 +28,7 @@ export function CommandCenter({
   onMediaJob,
   onRoutePlatform,
   onEvaluate,
+  rescueControls,
 }: {
   metrics: LiveMetric[];
   selectedStream: StreamSession;
@@ -43,6 +45,8 @@ export function CommandCenter({
   onMediaJob: () => void;
   onRoutePlatform: () => void;
   onEvaluate: () => void;
+  // P0-FB-016: rescue controls for a P0 execution, rendered by the caller.
+  rescueControls?: ReactNode;
 }) {
   return (
     <div className="command-layout">
@@ -90,6 +94,8 @@ export function CommandCenter({
           viewerCount={viewerCount}
         />
       </section>
+
+      {rescueControls}
 
       <div className="metric-grid">
         {metrics.map((metric) => (

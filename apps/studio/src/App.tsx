@@ -6,6 +6,8 @@ import { AnalyticsPanel } from "./components/AnalyticsPanel";
 import { AssetsPanel } from "./components/AssetsPanel";
 import { AuditPanel } from "./components/AuditPanel";
 import { CommandCenter } from "./components/CommandCenter";
+import { RescueControls } from "./components/RescueControls";
+import { isP0Execution } from "./features/studio-actions/executionOutcome";
 import { ModuleHeader, Sidebar, TopBar } from "./components/layout";
 import { ModerationPanel } from "./components/ModerationPanel";
 import { PlatformPanel } from "./components/PlatformPanel";
@@ -669,6 +671,7 @@ function App() {
     startAIRuntime,
     stopAIRuntime,
     interruptAIRuntime,
+    runRescueCommand,
     sayWithAIRuntime,
     prepareAIRuntimeCatalog,
     createMerchantPreparation,
@@ -1038,6 +1041,17 @@ function App() {
             onEvaluate={evaluateModeration}
             scriptText={scriptText}
             onScriptChange={setScriptText}
+            rescueControls={
+              isP0Execution(selectedStream.metadata) ? (
+                <RescueControls
+                  tenantID={activeTenantID}
+                  stream={selectedStream}
+                  canOperate={canManageStreams}
+                  busyAction={busyAction}
+                  onCommand={runRescueCommand}
+                />
+              ) : null
+            }
           />
         );
     }

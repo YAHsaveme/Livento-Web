@@ -1,0 +1,116 @@
+import { useCallback, useEffect, useState } from "react";
+import { OctagonX, Pause, Play, Power, ShieldAlert, VolumeX } from "lucide-react";
+import { api } from "../api";
+import { canRunCommand } from "../features/studio-actions/executionOutcome";
+import type {
+  ExecutionCapabilities,
+  ExecutionCommand,
+  ExecutionCommandResponse,
+  ExecutionState,
+  StreamSession,
+} from "../types";
+import { ActionButton, Panel, StatusPill } from "./common";
+
+// P0-FB-016 minimum rescue controls. AI Hold is shown separately from the
+// business stream status: holding the AI never pauses the stream or platform.
+export function RescueControls({
+  tenantID,
+  stream,
+  canOperate,
+  busyAction,
+  onCommand,
+}: {
+  tenantID: string;
+  stream: StreamSession;
+  canOperate: boolean;
+  busyAction: string | null;
+  onCommand: (
+    command: ExecutionCommand,
+    onOutcome: (result: ExecutionCommandResponse) => void,
+  ) => Promise<unknown>;
+}) {
+  const [execution, setExecution] = useState<{
+    state: ExecutionState;
+    capabilities: ExecutionCapabilities;
+  } | null>(null);
+  const [last, setLast] = useState<ExecutionCommandResponse | null>(null);
+
+  const refresh = useCallback(() => {
+    api
+      .getAIRuntimeExecution(tenantID, stream.id)
+      .then(setExecution)
+      .catch(() => setExecution(null));
+  }, [tenantID, stream.id]);
+  useEffect(refresh, [refresh]);
+
+  const held = execution?.state.hold?.held === true;
+  const run = (command: ExecutionCommand, confirmText?: string) => {
+    if (confirmText && !window.confirm(confirmText)) return;
+    void onCommand(command, setLast).finally(refresh);
+  };
+  const enabled = (command: ExecutionCommand) =>
+    canOperate && canRunCommand(execution?.capabilities, command);
+  const busy = (command: ExecutionCommand) => busyAction === `ai-runtime-${command}`;
+  const outcome = last?.outcome;
+
+  return (
+    <Panel
+      title="Điều khiển cứu hộ KOL AI"
+      icon={ShieldAlert}
+      action={
+        held ? (
+          <StatusPill label="AI đang tạm giữ" tone="warn" />
+        ) : (
+          <StatusPill label="AI không tạm giữ" tone="info" />
+        )
+      }
+    >
+      <div className="command-actions">
+        <ActionButton
+          icon={held ? Play : Pause}
+          label={held ? "Tiếp tục AI" : "Tạm giữ AI"}
+          variant="secondary"
+          busy={busy(held ? "resume" : "hold")}
+          disabled={!enabled(held ? "resume" : "hold")}
+          onClick={() => run(held ? "resume" : "hold")}
+        />
+        <ActionButton
+          icon={VolumeX}
+          label="Ngắt lời"
+          variant="secondary"
+          busy={busy("interrupt")}
+          disabled={!enabled("interrupt")}
+          onClick={() => run("interrupt")}
+        />
+        <ActionButton
+          icon={Power}
+          label="Kết thúc"
+          variant="secondary"
+          busy={busy("end")}
+          disabled={!enabled("end")}
+          onClick={() => run("end", "Kết thúc phiên AI bằng phần kết đã duyệt?")}
+        />
+        <ActionButton
+          icon={OctagonX}
+          label="Dừng khẩn cấp"
+          variant="danger"
+          busy={busy("emergency_end")}
+          disabled={!enabled("emergency_end")}
+          onClick={() =>
+            run("emergency_end", "Dừng khẩn cấp: cắt lời ngay và bỏ phần kết. Tiếp tục?")
+          }
+        />
+      </div>
+      <div className="inline-controls">
+        <span>Trạng thái phiên: {stream.status}</span>
+        {outcome ? (
+          <span>
+            {outcome.command}: {outcome.status}
+            {outcome.reason_code ? ` (${outcome.reason_code})` : ""}
+            {outcome.effect ? ` · ${outcome.effect}` : ""}
+          </span>
+        ) : null}
+      </div>
+    </Panel>
+  );
+}
