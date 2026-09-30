@@ -99,12 +99,18 @@ export function createRuntimeApi(transport: ApiTransport) {
       command: ExecutionCommand,
       commandID: string,
       requestedAt: string,
+      expectedGeneration: string,
     ): Promise<ExecutionCommandResponse> {
       return transport.request<ExecutionCommandResponse>(
         `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/execution/commands`,
         {
           method: "POST",
-          body: { command_id: commandID, command, requested_at: requestedAt },
+          body: {
+            command_id: commandID,
+            command,
+            requested_at: requestedAt,
+            expected_generation: expectedGeneration,
+          },
           fallbackOnError: false,
         },
       );
