@@ -14,6 +14,8 @@ import type {
   StatusEvent,
   StreamSession,
 } from "../../types";
+import { isP0Execution, routeP0Transition, shownExecutions } from "./executionOutcome";
+import { sendExecutionCommand } from "./runtime";
 import { maxStudioCastMembers, studioCastFromHosts, waitForActiveEgress } from "./support";
 
 interface ProjectsContext {
@@ -78,6 +80,36 @@ export function createProjectsActions(context: ProjectsContext) {
     setLiveKitEgress,
   } = context;
   async function transitionStream(action: string, reason: string) {
+    // P0-FB-016 F2: on a P0 stream with rescue commands advertised, Stop and
+    // Emergency run End / Emergency End; business pause/resume is refused. The
+    // legacy transition stays for non-P0 streams and when the capability is off.
+    const shown = shownExecutions.get(selectedStream.id);
+    const route = routeP0Transition(
+      action,
+      isP0Execution(selectedStream.metadata, runtimeSession?.metadata),
+      shown?.capabilities,
+    );
+    if (route.kind === "blocked") {
+      await runAction(`stream-${action}`, streamActionLabel(action), async () => {
+        throw new Error(route.message);
+      });
+      return;
+    }
+    if (route.kind === "command") {
+      const command = route.command;
+      await runAction(
+        `ai-runtime-${command}`,
+        streamActionLabel(action),
+        () => sendExecutionCommand(activeTenantID, selectedStream.id, command, shown?.generation),
+        async () => {
+          const fresh = (await api.listStreams(activeTenantID)).find(
+            (stream) => stream.id === selectedStream.id,
+          );
+          if (fresh) upsertStream(fresh);
+        },
+      );
+      return;
+    }
     await runAction(
       `stream-${action}`,
       `Chuyển trạng thái: ${streamActionLabel(action)}`,

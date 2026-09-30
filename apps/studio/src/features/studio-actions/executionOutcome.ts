@@ -6,7 +6,13 @@ import type {
 
 // HTTP receipt only confirms delivery to the command endpoint. The operator
 // success path requires a correlated applied outcome.
+export const REFRESH_PROMPT =
+  "Trạng thái phiên AI đã thay đổi hoặc chưa được tải. Hãy làm mới trạng thái rồi thử lại.";
+
 export function requireAppliedCommand(result: ExecutionCommandResponse): ExecutionCommandResponse {
+  if (result.outcome.reason_code === "stale_generation") {
+    throw new Error(`stale_generation: ${REFRESH_PROMPT}`);
+  }
   if (result.outcome.status !== "applied") {
     throw new Error(result.outcome.reason_code || "runtime_command_not_applied");
   }
@@ -72,3 +78,47 @@ export function createCommandIntents(newID: () => string = () => crypto.randomUU
 
 export const commandIntentKey = (streamID: string, generation: string, command: ExecutionCommand) =>
   `${streamID}:${generation}:${command}`;
+
+// P0-FB-016 F3: the generation is the one the operator was shown (last loaded
+// execution state), never one fetched at click time.
+export type ShownExecution = { generation: string; capabilities: ExecutionCapabilities };
+
+export function createShownExecutions() {
+  const shown = new Map<string, ShownExecution>();
+  return {
+    remember: (streamID: string, execution: ShownExecution) => void shown.set(streamID, execution),
+    get: (streamID: string) => shown.get(streamID),
+  };
+}
+
+export const shownExecutions = createShownExecutions();
+
+export function requireShownGeneration(generation: string | undefined | null): string {
+  if (!generation) throw new Error(`no_execution_state: ${REFRESH_PROMPT}`);
+  return generation;
+}
+
+// P0-FB-016 F2: on a P0 stream with the capability advertised, the on-air Stop /
+// Emergency buttons run the execution commands and business pause/resume is
+// refused (AI Hold is the P0 control). Otherwise the legacy transition stays.
+export type TransitionRoute =
+  | { kind: "legacy" }
+  | { kind: "command"; command: ExecutionCommand }
+  | { kind: "blocked"; message: string };
+
+export function routeP0Transition(
+  action: string,
+  p0: boolean,
+  capabilities: ExecutionCapabilities | null | undefined,
+): TransitionRoute {
+  if (!p0) return { kind: "legacy" };
+  const command = action === "stop" ? "end" : action === "emergency-stop" ? "emergency_end" : null;
+  if (command && canRunCommand(capabilities, command)) return { kind: "command", command };
+  if ((action === "pause" || action === "resume") && canRunCommand(capabilities, "hold")) {
+    return {
+      kind: "blocked",
+      message: "Phiên AI P0 không dùng tạm dừng phiên; hãy dùng Tạm giữ AI / Tiếp tục AI.",
+    };
+  }
+  return { kind: "legacy" };
+}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { OctagonX, Pause, Play, Power, ShieldAlert, VolumeX } from "lucide-react";
 import { api } from "../api";
-import { canRunCommand } from "../features/studio-actions/executionOutcome";
+import { canRunCommand, shownExecutions } from "../features/studio-actions/executionOutcome";
 import type {
   ExecutionCapabilities,
   ExecutionCommand,
@@ -26,6 +26,7 @@ export function RescueControls({
   busyAction: string | null;
   onCommand: (
     command: ExecutionCommand,
+    expectedGeneration: string | undefined,
     onOutcome: (result: ExecutionCommandResponse) => void,
   ) => Promise<unknown>;
 }) {
@@ -38,7 +39,13 @@ export function RescueControls({
   const refresh = useCallback(() => {
     api
       .getAIRuntimeExecution(tenantID, stream.id)
-      .then(setExecution)
+      .then((loaded) => {
+        shownExecutions.remember(stream.id, {
+          generation: loaded.state.generation,
+          capabilities: loaded.capabilities,
+        });
+        setExecution(loaded);
+      })
       .catch(() => setExecution(null));
   }, [tenantID, stream.id]);
   useEffect(refresh, [refresh]);
@@ -46,7 +53,7 @@ export function RescueControls({
   const held = execution?.state.hold?.held === true;
   const run = (command: ExecutionCommand, confirmText?: string) => {
     if (confirmText && !window.confirm(confirmText)) return;
-    void onCommand(command, setLast).finally(refresh);
+    void onCommand(command, execution?.state.generation, setLast).finally(refresh);
   };
   const enabled = (command: ExecutionCommand) =>
     canOperate && canRunCommand(execution?.capabilities, command);
@@ -88,7 +95,12 @@ export function RescueControls({
           variant="secondary"
           busy={busy("end")}
           disabled={!enabled("end")}
-          onClick={() => run("end", "Kết thúc phiên AI bằng phần kết đã duyệt?")}
+          onClick={() =>
+            run(
+              "end",
+              "Kết thúc phiên AI ngay lập tức? Sẽ không có lời kết được đọc cho người xem.",
+            )
+          }
         />
         <ActionButton
           icon={OctagonX}
@@ -97,7 +109,7 @@ export function RescueControls({
           busy={busy("emergency_end")}
           disabled={!enabled("emergency_end")}
           onClick={() =>
-            run("emergency_end", "Dừng khẩn cấp: cắt lời ngay và bỏ phần kết. Tiếp tục?")
+            run("emergency_end", "Dừng khẩn cấp: cắt lời ngay, không có lời kết. Tiếp tục?")
           }
         />
       </div>

@@ -7,7 +7,7 @@ import { AssetsPanel } from "./components/AssetsPanel";
 import { AuditPanel } from "./components/AuditPanel";
 import { CommandCenter } from "./components/CommandCenter";
 import { RescueControls } from "./components/RescueControls";
-import { isP0Execution } from "./features/studio-actions/executionOutcome";
+import { isP0Execution, shownExecutions } from "./features/studio-actions/executionOutcome";
 import { ModuleHeader, Sidebar, TopBar } from "./components/layout";
 import { ModerationPanel } from "./components/ModerationPanel";
 import { PlatformPanel } from "./components/PlatformPanel";
@@ -757,6 +757,30 @@ function App() {
       setAnalyticsWebTraffic,
       setAnalyticsMetric,
     });
+  // P0-FB-016 F3: remember the execution state shown to the operator so on-air
+  // controls pin that generation; reload when the stream or runtime changes.
+  const p0StreamID = isP0Execution(selectedStream.metadata, runtimeSession?.metadata)
+    ? selectedStream.id
+    : "";
+  const runtimeRowID = runtimeSession?.id;
+  useEffect(() => {
+    if (!p0StreamID || !activeTenantID) return;
+    let current = true;
+    api
+      .getAIRuntimeExecution(activeTenantID, p0StreamID)
+      .then((loaded) => {
+        if (current)
+          shownExecutions.remember(p0StreamID, {
+            generation: loaded.state.generation,
+            capabilities: loaded.capabilities,
+          });
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [activeTenantID, p0StreamID, runtimeRowID]);
+
   const {
     transitionStream,
     createStream,

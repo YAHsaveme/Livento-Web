@@ -20,10 +20,48 @@ import {
   createCommandIntents,
   isP0Execution,
   requireAppliedCommand,
+  requireShownGeneration,
+  shownExecutions,
 } from "./executionOutcome";
 
 // P0-FB-016: survives re-renders so a retry reuses the operator's command_id.
 const commandIntents = createCommandIntents();
+
+// Rescue command pinned to the generation the operator was shown (F3). Only
+// `applied` is success; a rejected reason_code (incl. stale_generation)
+// surfaces through runAction's error.
+export async function sendExecutionCommand(
+  tenantID: string,
+  streamID: string,
+  command: ExecutionCommand,
+  shownGeneration: string | undefined | null,
+  onOutcome?: (result: ExecutionCommandResponse) => void,
+): Promise<ExecutionCommandResponse> {
+  const generation = requireShownGeneration(shownGeneration);
+  const result = await commandIntents.send(
+    commandIntentKey(streamID, generation, command),
+    (commandID, requestedAt) =>
+      api.requestAIRuntimeCommand(tenantID, streamID, command, commandID, requestedAt, generation),
+  );
+  onOutcome?.(result);
+  try {
+    return requireAppliedCommand(result);
+  } catch (error) {
+    if (result.outcome.reason_code === "stale_generation") {
+      // Reload what is shown; the operator retries deliberately, never retargeted.
+      void api
+        .getAIRuntimeExecution(tenantID, streamID)
+        .then((loaded) =>
+          shownExecutions.remember(streamID, {
+            generation: loaded.state.generation,
+            capabilities: loaded.capabilities,
+          }),
+        )
+        .catch(() => undefined);
+    }
+    throw error;
+  }
+}
 
 interface RuntimeContext {
   runAction: <T>(
@@ -102,28 +140,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     );
   }
 
-  // Rescue command against the execution the operator sees. Only `applied`
-  // is success; a rejected reason_code surfaces through runAction's error.
-  async function sendExecutionCommand(
-    command: ExecutionCommand,
-    onOutcome?: (result: ExecutionCommandResponse) => void,
-  ): Promise<ExecutionCommandResponse> {
-    const { state } = await api.getAIRuntimeExecution(activeTenantID, selectedStream.id);
-    const result = await commandIntents.send(
-      commandIntentKey(selectedStream.id, state.generation, command),
-      (commandID, requestedAt) =>
-        api.requestAIRuntimeCommand(
-          activeTenantID,
-          selectedStream.id,
-          command,
-          commandID,
-          requestedAt,
-          state.generation,
-        ),
-    );
-    onOutcome?.(result);
-    return requireAppliedCommand(result);
-  }
+  const shownGeneration = () => shownExecutions.get(selectedStream.id)?.generation;
 
   async function stopAIRuntime() {
     await runAction(
@@ -132,7 +149,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       async () => {
         const session = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         if (isP0Execution(selectedStream.metadata, session.metadata)) {
-          await sendExecutionCommand("end");
+          await sendExecutionCommand(activeTenantID, selectedStream.id, "end", shownGeneration());
           return api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         }
         return api.stopAIRuntime(activeTenantID, selectedStream.id);
@@ -148,7 +165,12 @@ export function createRuntimeActions(context: RuntimeContext) {
     await runAction("ai-runtime-interrupt", "Ngắt lời KOL AI", async () => {
       const runtimeSession = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
       if (isP0Execution(selectedStream.metadata, runtimeSession.metadata)) {
-        return sendExecutionCommand("interrupt");
+        return sendExecutionCommand(
+          activeTenantID,
+          selectedStream.id,
+          "interrupt",
+          shownGeneration(),
+        );
       }
       return api.interruptAIRuntime(activeTenantID, selectedStream.id);
     });
@@ -158,17 +180,24 @@ export function createRuntimeActions(context: RuntimeContext) {
     hold: "Tạm giữ KOL AI",
     resume: "Tiếp tục KOL AI",
     interrupt: "Ngắt lời KOL AI",
-    end: "Kết thúc phiên AI",
+    end: "Kết thúc phiên AI ngay",
     emergency_end: "Dừng khẩn cấp KOL AI",
   };
 
   // P0 rescue controls (Command Center). Never touches business pause/stop.
   async function runRescueCommand(
     command: ExecutionCommand,
+    expectedGeneration: string | undefined,
     onOutcome?: (result: ExecutionCommandResponse) => void,
   ) {
     return runAction(`ai-runtime-${command}`, rescueLabels[command], () =>
-      sendExecutionCommand(command, onOutcome),
+      sendExecutionCommand(
+        activeTenantID,
+        selectedStream.id,
+        command,
+        expectedGeneration,
+        onOutcome,
+      ),
     );
   }
 

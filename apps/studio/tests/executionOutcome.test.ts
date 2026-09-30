@@ -6,7 +6,13 @@ import {
   createCommandIntents,
   isP0Execution,
   requireAppliedCommand,
+  requireShownGeneration,
+  routeP0Transition,
+  shownExecutions,
 } from "../src/features/studio-actions/executionOutcome";
+import { api } from "../src/api";
+import { sendExecutionCommand } from "../src/features/studio-actions/runtime";
+import { createProjectsActions } from "../src/features/studio-actions/projects";
 import type { ExecutionCommandResponse } from "../src/types";
 
 const response: ExecutionCommandResponse = {
@@ -95,4 +101,129 @@ test("P0 streams never map voice pause to business pause", () => {
   assert.equal(isP0Execution({ p0_execution_contract: "p0.execution.v1" }), true);
   assert.equal(isP0Execution(undefined, { execution_contract: "p0.execution.v1" }), true);
   assert.equal(isP0Execution({}, undefined), false);
+});
+
+const rescueCaps = {
+  version: "p0.execution.v1" as const,
+  available: ["hold", "resume", "interrupt", "end", "emergency_end"].map((c) => `command.${c}`),
+};
+
+function stubApi(overrides: Record<string, unknown>) {
+  const target = api as unknown as Record<string, unknown>;
+  const saved = Object.fromEntries(Object.keys(overrides).map((k) => [k, target[k]]));
+  Object.assign(target, overrides);
+  return () => Object.assign(target, saved);
+}
+
+// F3: the generation pinned is the one the operator was shown, never a fresh fetch.
+test("command pins the shown generation and never retargets after a change", async () => {
+  const sent: string[] = [];
+  let fetched = 0;
+  const restore = stubApi({
+    getAIRuntimeExecution: async () => {
+      fetched += 1;
+      return { state: { generation: "gen-B" }, capabilities: rescueCaps };
+    },
+    requestAIRuntimeCommand: async (
+      _t: string,
+      _s: string,
+      command: string,
+      _id: string,
+      _at: string,
+      generation: string,
+    ) => {
+      sent.push(generation);
+      return {
+        replayed: false,
+        outcome: {
+          ...response.outcome,
+          command,
+          status: "rejected" as const,
+          reason_code: "stale_generation",
+        },
+      };
+    },
+  });
+  try {
+    await assert.rejects(
+      sendExecutionCommand("t", "s-f3", "hold", "gen-A"),
+      /stale_generation.*làm mới/,
+    );
+    assert.deepEqual(sent, ["gen-A"]);
+    await assert.rejects(
+      sendExecutionCommand("t", "s-f3", "hold", undefined),
+      /no_execution_state/,
+    );
+    assert.equal(sent.length, 1, "no state shown -> no request");
+    assert.equal(fetched, 1, "only the post-stale reload; never a click-time fetch");
+    assert.throws(() => requireShownGeneration(""), /no_execution_state/);
+  } finally {
+    restore();
+  }
+});
+
+test("P0 transition routing sends End / Emergency End, blocks pause, keeps legacy otherwise", () => {
+  assert.deepEqual(routeP0Transition("stop", true, rescueCaps), {
+    kind: "command",
+    command: "end",
+  });
+  assert.deepEqual(routeP0Transition("emergency-stop", true, rescueCaps), {
+    kind: "command",
+    command: "emergency_end",
+  });
+  assert.equal(routeP0Transition("pause", true, rescueCaps).kind, "blocked");
+  assert.equal(routeP0Transition("resume", true, rescueCaps).kind, "blocked");
+  assert.equal(routeP0Transition("stop", true, undefined).kind, "legacy");
+  assert.equal(routeP0Transition("stop", true, { ...rescueCaps, available: [] }).kind, "legacy");
+  assert.equal(routeP0Transition("pause", true, undefined).kind, "legacy");
+  assert.equal(routeP0Transition("stop", false, rescueCaps).kind, "legacy");
+  assert.equal(routeP0Transition("go-live", true, rescueCaps).kind, "legacy");
+});
+
+// F2 end to end through the real transitionStream action.
+test("on-air Stop routes to End on P0 with the capability and to /stop otherwise", async () => {
+  const calls: string[] = [];
+  const restore = stubApi({
+    requestAIRuntimeCommand: async (_t: string, _s: string, command: string) => {
+      calls.push(`command:${command}`);
+      return { replayed: false, outcome: { ...response.outcome, command, status: "applied" } };
+    },
+    transitionStream: async (_t: string, _s: string, action: string) => {
+      calls.push(`transition:${action}`);
+      return { id: "s-f2", status: "ending" };
+    },
+    listStreams: async () => [],
+  });
+  const make = (metadata: Record<string, unknown>) =>
+    createProjectsActions({
+      runAction: async (_k: string, _l: string, action: () => Promise<unknown>) => {
+        try {
+          return await action();
+        } catch (error) {
+          calls.push(`error:${(error as Error).message}`);
+        }
+      },
+      activeTenantID: "t",
+      selectedStream: { id: "s-f2", status: "live", metadata },
+      runtimeSession: null,
+      upsertStream: () => {},
+    } as never);
+  try {
+    const p0 = { p0_execution_contract: "p0.execution.v1" };
+    shownExecutions.remember("s-f2", { generation: "gen-A", capabilities: rescueCaps });
+    await make(p0).transitionStream("stop", "r");
+    await make(p0).transitionStream("emergency-stop", "r");
+    await make(p0).transitionStream("pause", "r");
+    assert.deepEqual(calls.slice(0, 2), ["command:end", "command:emergency_end"]);
+    assert.match(calls[2], /^error:.*Tạm giữ AI/);
+    shownExecutions.remember("s-f2", {
+      generation: "gen-A",
+      capabilities: { ...rescueCaps, available: [] },
+    });
+    await make(p0).transitionStream("stop", "r");
+    await make({}).transitionStream("stop", "r");
+    assert.deepEqual(calls.slice(3), ["transition:stop", "transition:stop"]);
+  } finally {
+    restore();
+  }
 });
