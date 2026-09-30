@@ -89,6 +89,7 @@ export function createProjectsActions(context: ProjectsContext) {
       isP0Execution(selectedStream.platform, selectedStream.metadata, runtimeSession?.metadata),
       shown?.capabilities,
       Boolean(runtimeSession),
+      selectedStream.status === "live" || selectedStream.status === "paused",
     );
     if (route.kind === "blocked") {
       await runAction(`stream-${action}`, streamActionLabel(action), async () => {

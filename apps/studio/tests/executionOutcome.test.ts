@@ -190,6 +190,11 @@ test("P0 transition routing sends End / Emergency End, blocks pause, keeps legac
   assert.equal(routeP0Transition("pause", true, undefined).kind, "legacy");
   assert.equal(routeP0Transition("stop", false, rescueCaps).kind, "legacy");
   assert.equal(routeP0Transition("go-live", true, rescueCaps).kind, "legacy");
+  // R4-O4: pre-live Stop / Emergency use the legacy pre-live route, never a command.
+  for (const action of ["stop", "emergency-stop"]) {
+    assert.equal(routeP0Transition(action, true, rescueCaps, true, false).kind, "legacy");
+    assert.equal(routeP0Transition(action, true, undefined, true, false).kind, "legacy");
+  }
 });
 
 // F2 end to end through the real transitionStream action.

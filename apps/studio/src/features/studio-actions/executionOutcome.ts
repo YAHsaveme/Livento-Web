@@ -117,8 +117,11 @@ export function routeP0Transition(
   p0: boolean,
   capabilities: ExecutionCapabilities | null | undefined,
   hasRuntime = true,
+  streamLive = true,
 ): TransitionRoute {
   if (!p0) return { kind: "legacy" };
+  // R4-O4: before live there is nothing to End; the API allows the pre-live route.
+  if (!streamLive && (action === "stop" || action === "emergency-stop")) return { kind: "legacy" };
   // F2: with a live Runtime session but no shown execution state we cannot tell
   // whether the untracked business stop / emergency-stop is safe. Fail closed.
   if (!capabilities && hasRuntime && (action === "stop" || action === "emergency-stop")) {
