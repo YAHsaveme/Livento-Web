@@ -2,6 +2,8 @@ import type React from "react";
 import { api } from "../../api";
 import type {
   AIRuntimeCatalogPreparation,
+  ExecutionCommand,
+  ExecutionCommandResponse,
   AIRuntimeMediaSource,
   AIRuntimeRuntimeConfig,
   AIRuntimeSession,
@@ -13,7 +15,15 @@ import type {
 } from "../../types";
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
 import { catalogPreparationFromSession } from "./support";
-import { requireAppliedCommand } from "./executionOutcome";
+import {
+  commandIntentKey,
+  createCommandIntents,
+  isP0Execution,
+  requireAppliedCommand,
+} from "./executionOutcome";
+
+// P0-FB-016: survives re-renders so a retry reuses the operator's command_id.
+const commandIntents = createCommandIntents();
 
 interface RuntimeContext {
   runAction: <T>(
@@ -92,25 +102,37 @@ export function createRuntimeActions(context: RuntimeContext) {
     );
   }
 
+  // Rescue command against the execution the operator sees. Only `applied`
+  // is success; a rejected reason_code surfaces through runAction's error.
+  async function sendExecutionCommand(
+    command: ExecutionCommand,
+    onOutcome?: (result: ExecutionCommandResponse) => void,
+  ): Promise<ExecutionCommandResponse> {
+    const { state } = await api.getAIRuntimeExecution(activeTenantID, selectedStream.id);
+    const result = await commandIntents.send(
+      commandIntentKey(selectedStream.id, state.generation, command),
+      (commandID, requestedAt) =>
+        api.requestAIRuntimeCommand(
+          activeTenantID,
+          selectedStream.id,
+          command,
+          commandID,
+          requestedAt,
+          state.generation,
+        ),
+    );
+    onOutcome?.(result);
+    return requireAppliedCommand(result);
+  }
+
   async function stopAIRuntime() {
     await runAction(
       "ai-runtime-stop",
       "Dừng KOL AI",
       async () => {
         const session = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
-        if (
-          selectedStream.metadata?.p0_execution_contract === "p0.execution.v1" ||
-          session.metadata?.execution_contract === "p0.execution.v1"
-        ) {
-          requireAppliedCommand(
-            await api.requestAIRuntimeCommand(
-              activeTenantID,
-              selectedStream.id,
-              "end",
-              crypto.randomUUID(),
-              new Date().toISOString(),
-            ),
-          );
+        if (isP0Execution(selectedStream.metadata, session.metadata)) {
+          await sendExecutionCommand("end");
           return api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         }
         return api.stopAIRuntime(activeTenantID, selectedStream.id);
@@ -125,21 +147,29 @@ export function createRuntimeActions(context: RuntimeContext) {
   async function interruptAIRuntime() {
     await runAction("ai-runtime-interrupt", "Ngắt lời KOL AI", async () => {
       const runtimeSession = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
-      if (
-        selectedStream.metadata?.p0_execution_contract === "p0.execution.v1" ||
-        runtimeSession.metadata?.execution_contract === "p0.execution.v1"
-      ) {
-        const result = await api.requestAIRuntimeCommand(
-          activeTenantID,
-          selectedStream.id,
-          "interrupt",
-          crypto.randomUUID(),
-          new Date().toISOString(),
-        );
-        return requireAppliedCommand(result);
+      if (isP0Execution(selectedStream.metadata, runtimeSession.metadata)) {
+        return sendExecutionCommand("interrupt");
       }
       return api.interruptAIRuntime(activeTenantID, selectedStream.id);
     });
+  }
+
+  const rescueLabels: Record<ExecutionCommand, string> = {
+    hold: "Tạm giữ KOL AI",
+    resume: "Tiếp tục KOL AI",
+    interrupt: "Ngắt lời KOL AI",
+    end: "Kết thúc phiên AI",
+    emergency_end: "Dừng khẩn cấp KOL AI",
+  };
+
+  // P0 rescue controls (Command Center). Never touches business pause/stop.
+  async function runRescueCommand(
+    command: ExecutionCommand,
+    onOutcome?: (result: ExecutionCommandResponse) => void,
+  ) {
+    return runAction(`ai-runtime-${command}`, rescueLabels[command], () =>
+      sendExecutionCommand(command, onOutcome),
+    );
   }
 
   async function sayWithAIRuntime(text: string) {
@@ -262,6 +292,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     startAIRuntime,
     stopAIRuntime,
     interruptAIRuntime,
+    runRescueCommand,
     sayWithAIRuntime,
     prepareAIRuntimeCatalog,
     createMerchantPreparation,
