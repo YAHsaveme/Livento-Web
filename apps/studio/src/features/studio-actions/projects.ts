@@ -89,9 +89,16 @@ export function createProjectsActions(context: ProjectsContext) {
   // Bounded refresh of the shown execution state before an on-air stop. A failed
   // read invalidates the cache so a stale capability can never route a command.
   async function refreshShownExecution(): Promise<void> {
-    for (let attempt = 0; attempt < 3; attempt++) {
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const loaded = await api.getAIRuntimeExecution(activeTenantID, selectedStream.id);
+        // A hung Runtime must not hold Stop for the full API timeout: 4s per try.
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const loaded = await Promise.race([
+          api.getAIRuntimeExecution(activeTenantID, selectedStream.id),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error("timeout")), 4000);
+          }),
+        ]).finally(() => clearTimeout(timer));
         shownExecutions.remember(selectedStream.id, {
           generation: loaded.state.generation,
           capabilities: loaded.capabilities,
@@ -99,7 +106,7 @@ export function createProjectsActions(context: ProjectsContext) {
         return;
       } catch {
         shownExecutions.forget(selectedStream.id);
-        if (attempt < 2) await new Promise((done) => setTimeout(done, 250 * (attempt + 1)));
+        if (attempt < 1) await new Promise((done) => setTimeout(done, 250));
       }
     }
   }
