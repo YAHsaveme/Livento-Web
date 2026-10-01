@@ -19,6 +19,7 @@ export function RescueControls({
   canOperate,
   busyAction,
   onCommand,
+  onForceEmergencyStop,
 }: {
   tenantID: string;
   stream: StreamSession;
@@ -29,11 +30,15 @@ export function RescueControls({
     expectedGeneration: string | undefined,
     onOutcome: (result: ExecutionCommandResponse) => void,
   ) => Promise<unknown>;
+  // Used when the execution state cannot be read: the legacy stop route, where
+  // the server decides (409 while alive, allowed once the execution is dead).
+  onForceEmergencyStop: () => void;
 }) {
   const [execution, setExecution] = useState<{
     state: ExecutionState;
     capabilities: ExecutionCapabilities;
   } | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [last, setLast] = useState<ExecutionCommandResponse | null>(null);
 
   const refresh = useCallback(() => {
@@ -45,10 +50,12 @@ export function RescueControls({
           capabilities: loaded.capabilities,
         });
         setExecution(loaded);
+        setLoadFailed(false);
       })
       .catch(() => {
         shownExecutions.forget(stream.id);
         setExecution(null);
+        setLoadFailed(true);
       });
   }, [tenantID, stream.id]);
   useEffect(refresh, [refresh]);
@@ -56,11 +63,20 @@ export function RescueControls({
   const held = execution?.state.hold?.held === true;
   const run = (command: ExecutionCommand, confirmText?: string) => {
     if (confirmText && !window.confirm(confirmText)) return;
+    if (command === "emergency_end" && !execution) {
+      onForceEmergencyStop(); // never dead-end on an unreadable state
+      return;
+    }
     void onCommand(command, execution?.state.generation, setLast).finally(refresh);
   };
   const enabled = (command: ExecutionCommand) =>
     canOperate && canRunCommand(execution?.capabilities, command);
-  const busy = (command: ExecutionCommand) => busyAction === `ai-runtime-${command}`;
+  // Emergency stop stays usable when the state read failed (force path).
+  const emergencyEnabled = canOperate && (loadFailed || enabled("emergency_end"));
+  const busy = (command: ExecutionCommand) =>
+    busyAction === `ai-runtime-${command}` ||
+    (command === "emergency_end" && busyAction === "stream-emergency-stop") ||
+    (command === "end" && busyAction === "stream-stop");
   const outcome = last?.outcome;
 
   return (
@@ -110,12 +126,18 @@ export function RescueControls({
           label="Dừng khẩn cấp"
           variant="danger"
           busy={busy("emergency_end")}
-          disabled={!enabled("emergency_end")}
+          disabled={!emergencyEnabled}
           onClick={() =>
             run("emergency_end", "Dừng khẩn cấp: cắt lời ngay, không có lời kết. Tiếp tục?")
           }
         />
       </div>
+      {loadFailed ? (
+        <div className="inline-controls">
+          <span>Không đọc được trạng thái AI. Dừng khẩn cấp vẫn dùng được.</span>
+          <ActionButton icon={Play} label="Tải lại" variant="secondary" compact onClick={refresh} />
+        </div>
+      ) : null}
       <div className="inline-controls">
         <span>Trạng thái phiên: {stream.status}</span>
         {outcome ? (

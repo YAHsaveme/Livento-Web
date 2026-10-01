@@ -16,7 +16,6 @@ import type {
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
 import { catalogPreparationFromSession } from "./support";
 import {
-  commandIntentKey,
   createCommandIntents,
   isP0Execution,
   requireAppliedCommand,
@@ -24,7 +23,7 @@ import {
   shownExecutions,
 } from "./executionOutcome";
 
-// P0-FB-016: survives re-renders so a retry reuses the operator's command_id.
+// P0-FB-016: a fresh command_id per click; same-click retries replay it.
 const commandIntents = createCommandIntents();
 
 // Rescue command pinned to the generation the operator was shown (F3). Only
@@ -39,7 +38,6 @@ export async function sendExecutionCommand(
 ): Promise<ExecutionCommandResponse> {
   const generation = requireShownGeneration(shownGeneration);
   const result = await commandIntents.send(
-    commandIntentKey(streamID, generation, command),
     (commandID, requestedAt) =>
       api.requestAIRuntimeCommand(tenantID, streamID, command, commandID, requestedAt, generation),
   );

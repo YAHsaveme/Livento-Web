@@ -796,6 +796,7 @@ function App() {
     launchGuidedStream,
   } = createProjectsActions({
     runAction,
+    setBusyAction,
     activeTenantID,
     selectedStream,
     upsertStream,
@@ -1071,13 +1072,18 @@ function App() {
             scriptText={scriptText}
             onScriptChange={setScriptText}
             rescueControls={
-              isP0Execution(selectedStream.platform, selectedStream.metadata) ? (
+              // The API never writes p0_execution_contract on the stream; the runtime
+              // session's execution_contract (set at start) is what it does return.
+              isP0Execution(selectedStream.platform, selectedStream.metadata, runtimeSession?.metadata) ? (
                 <RescueControls
                   tenantID={activeTenantID}
                   stream={selectedStream}
                   canOperate={canManageStreams}
                   busyAction={busyAction}
                   onCommand={runRescueCommand}
+                  onForceEmergencyStop={() =>
+                    void transitionStream("emergency-stop", "Dừng khẩn cấp từ bảng cứu hộ")
+                  }
                 />
               ) : null
             }

@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   canRunCommand,
-  commandIntentKey,
   createCommandIntents,
   isP0Execution,
+  isRuntimeGone,
   EXECUTION_ALIVE_MESSAGE,
   REFRESH_PROMPT,
   requireAppliedCommand,
@@ -36,7 +36,8 @@ const response: ExecutionCommandResponse = {
 };
 
 test("command HTTP receipt and rejection never display applied success", () => {
-  assert.throws(() => requireAppliedCommand(response), /runtime_command_not_applied/);
+  // accepted = delivered, final outcome pending: not shown as a failure.
+  assert.equal(requireAppliedCommand(response), response);
   assert.throws(
     () =>
       requireAppliedCommand({
@@ -66,39 +67,60 @@ test("rescue controls are enabled only for advertised capabilities", () => {
   );
 });
 
-test("one command_id per intent: reused after unknown failure, fresh after a final outcome", async () => {
+test("command_id is replayed only to retry the same click; each click gets a new id", async () => {
   let n = 0;
-  const intents = createCommandIntents(() => `id-${++n}`);
-  const key = commandIntentKey("stream-1", "gen-1", "hold");
-  const seen: Array<[string, string]> = [];
-  const answer =
-    (status: "applied" | "rejected" | "accepted") => async (id: string, at: string) => {
-      seen.push([id, at]);
-      return { ...response, outcome: { ...response.outcome, command_id: id, status } };
-    };
+  const intents = createCommandIntents(() => `id-${++n}`, async () => {});
+  const seen: string[] = [];
+  const answer = (status: "applied" | "rejected" | "accepted") => async (id: string) => {
+    seen.push(id);
+    return { ...response, outcome: { ...response.outcome, command_id: id, status } };
+  };
+  // Click 1: two network failures then success -> same id replayed within the click.
+  let fails = 2;
+  const first = await intents.send(async (id) => {
+    seen.push(id);
+    if (fails-- > 0) throw new ApiError("offline", "NETWORK_ERROR", 503);
+    return { ...response, outcome: { ...response.outcome, command_id: id, status: "applied" as const } };
+  });
+  assert.deepEqual(seen, ["id-1", "id-1", "id-1"]);
+  assert.equal(first.outcome.command_id, "id-1");
+  // Clicks 2-4 (accepted, applied, rejected): never reuse an earlier id.
+  await intents.send(answer("accepted"));
+  await intents.send(answer("applied"));
+  await intents.send(answer("rejected"));
+  assert.deepEqual(seen.slice(3), ["id-2", "id-3", "id-4"]);
+  // A failed click (retries exhausted) does not leak its id to the next click.
   await assert.rejects(
-    intents.send(key, async (id, at) => {
-      seen.push([id, at]);
-      throw Object.assign(new Error("network"), { status: 503 });
+    intents.send(async (id) => {
+      seen.push(id);
+      throw new ApiError("offline", "NETWORK_ERROR", 503);
     }),
   );
-  await intents.send(key, answer("accepted"));
-  const applied = await intents.send(key, answer("applied"));
-  assert.equal(applied.outcome.command_id, "id-1");
-  assert.deepEqual(new Set(seen.map((item) => item.join("|"))).size, 1, "retry reuses id and time");
-  await intents.send(key, answer("rejected"));
-  assert.equal(seen.at(-1)?.[0], "id-2", "a new intent after a final outcome");
+  assert.deepEqual(seen.slice(6), ["id-5", "id-5", "id-5"], "bounded attempts");
+  await intents.send(answer("applied"));
+  assert.equal(seen.at(-1), "id-6");
+  // A definitive 4xx is not retried.
+  let calls = 0;
   await assert.rejects(
-    intents.send(key, async () => {
-      throw Object.assign(new Error("conflict"), { status: 409 });
+    intents.send(async () => {
+      calls++;
+      throw new ApiError("conflict", "CONFLICT", 409);
     }),
   );
-  assert.equal(intents.pending(key), undefined, "a definitive 4xx clears the intent");
-  assert.notEqual(
-    commandIntentKey("stream-1", "gen-2", "hold"),
-    key,
-    "a new generation is a new intent",
-  );
+  assert.equal(calls, 1);
+});
+
+test("a network error is not a gone Runtime; a 502/404 still is", () => {
+  assert.equal(isRuntimeGone(new ApiError("net", "NETWORK_ERROR", 503)), false);
+  assert.equal(isRuntimeGone(new ApiError("bad", "BAD_GATEWAY", 502)), true);
+  assert.equal(isRuntimeGone(new ApiError("nf", "NOT_FOUND", 404)), true);
+});
+
+test("rescue controls show from runtime-session metadata the API returns", () => {
+  const session = { execution_contract: "p0.execution.v1" };
+  assert.equal(isP0Execution("facebook", {}, session), true);
+  assert.equal(isP0Execution("facebook", {}, undefined), false);
+  assert.equal(isP0Execution("tiktok", {}, session), false);
 });
 
 test("P0 streams never map voice pause to business pause", () => {
@@ -204,6 +226,8 @@ test("P0 transition routing sends End / Emergency End, blocks pause, keeps legac
 // F2 end to end through the real transitionStream action.
 test("on-air Stop routes to End on P0 with the capability and to /stop otherwise", async () => {
   const calls: string[] = [];
+  const keys: string[] = [];
+  const busy: Array<string | null> = [];
   let execution: unknown = { state: { generation: "gen-A" }, capabilities: rescueCaps };
   const restore = stubApi({
     getAIRuntimeExecution: async () => {
@@ -227,13 +251,15 @@ test("on-air Stop routes to End on P0 with the capability and to /stop otherwise
     runtimeSession: unknown = null,
   ) =>
     createProjectsActions({
-      runAction: async (_k: string, _l: string, action: () => Promise<unknown>) => {
+      runAction: async (k: string, _l: string, action: () => Promise<unknown>) => {
+        keys.push(k);
         try {
           return await action();
         } catch (error) {
           calls.push(`error:${(error as Error).message}`);
         }
       },
+      setBusyAction: (key: string | null) => busy.push(key),
       activeTenantID: "t",
       selectedStream: { id, status: "live", metadata, platform },
       runtimeSession,
@@ -246,6 +272,9 @@ test("on-air Stop routes to End on P0 with the capability and to /stop otherwise
     await make(p0).transitionStream("emergency-stop", "r");
     await make(p0).transitionStream("pause", "r");
     assert.deepEqual(calls.slice(0, 2), ["command:end", "command:emergency_end"]);
+    // The pressed Stop / Emergency button is busy (also during the state refresh).
+    assert.deepEqual(keys.slice(0, 2), ["stream-stop", "stream-emergency-stop"]);
+    assert.deepEqual(busy.slice(0, 2), ["stream-stop", "stream-emergency-stop"]);
     assert.match(calls[2], /^error:.*Tạm giữ AI/);
     execution = { state: { generation: "gen-A" }, capabilities: { ...rescueCaps, available: [] } };
     await make(p0).transitionStream("stop", "r");
@@ -378,7 +407,8 @@ test("on-air Stop never dead-ends: stale cache, no cache, failed read, server 40
     (api as unknown as Record<string, unknown>).getAIRuntimeExecution = async () => good;
     commandError = new ApiError("upstream", "BAD_GATEWAY", 502);
     await make().transitionStream("stop", "r");
-    assert.deepEqual(calls, ["command:end", "transition:stop"]);
+    // 502 is an unknown result: the same click retries (bounded) before the fallback.
+    assert.deepEqual(calls, ["command:end", "command:end", "command:end", "transition:stop"]);
     assert.match(toasts.at(-1) ?? "", /nghiệp vụ/);
     // Server says the execution is alive: a plain message, not a refresh prompt.
     calls.length = 0;

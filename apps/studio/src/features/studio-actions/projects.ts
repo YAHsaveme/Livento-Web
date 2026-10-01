@@ -34,6 +34,8 @@ interface ProjectsContext {
   ) => Promise<T | undefined>;
   activeTenantID: string;
   selectedStream: StreamSession;
+  // Optional: marks the Stop button busy during the pre-command state refresh.
+  setBusyAction?: (key: string | null) => void;
   upsertStream: (updated: StreamSession) => void;
   setStreamEvents: React.Dispatch<React.SetStateAction<StatusEvent[]>>;
   activeHost: AIHost;
@@ -85,6 +87,7 @@ export function createProjectsActions(context: ProjectsContext) {
     streams,
     selectedVoiceProfileID,
     setLiveKitEgress,
+    setBusyAction,
   } = context;
   // Bounded refresh of the shown execution state before an on-air stop. A failed
   // read invalidates the cache so a stale capability can never route a command.
@@ -119,6 +122,7 @@ export function createProjectsActions(context: ProjectsContext) {
     );
     const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
     if (p0 && onAir && (action === "stop" || action === "emergency-stop")) {
+      setBusyAction?.(`stream-${action}`);
       await refreshShownExecution();
     }
     // P0-FB-016 F2: on a P0 stream with rescue commands advertised, Stop and
@@ -148,7 +152,7 @@ export function createProjectsActions(context: ProjectsContext) {
     if (route.kind === "command") {
       const command = route.command;
       await runAction(
-        `ai-runtime-${command}`,
+        `stream-${action}`, // the Stop / Emergency button the operator pressed shows busy
         streamActionLabel(action),
         () =>
           sendExecutionCommand(activeTenantID, selectedStream.id, command, shown?.generation).catch(

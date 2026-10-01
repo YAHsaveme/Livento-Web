@@ -13,7 +13,8 @@ export function requireAppliedCommand(result: ExecutionCommandResponse): Executi
   if (result.outcome.reason_code === "stale_generation") {
     throw new Error(`stale_generation: ${REFRESH_PROMPT}`);
   }
-  if (result.outcome.status !== "applied") {
+  // accepted = delivered, outcome not final yet: not a failure.
+  if (result.outcome.status !== "applied" && result.outcome.status !== "accepted") {
     throw new Error(result.outcome.reason_code || "runtime_command_not_applied");
   }
   return result;
@@ -44,46 +45,38 @@ export function isP0Execution(
   );
 }
 
-type Intent = { command_id: string; requested_at: string };
+// One fresh command_id per operator click. The SAME id is replayed only to
+// retry that click after a transport/5xx failure (result unknown); the id is
+// never kept past the click, so the next click always sends a new command.
+export const COMMAND_SEND_ATTEMPTS = 3;
 
-// One command_id per operator intent. An unknown result (thrown transport
-// error) keeps the intent so the retry replays the same command; a final
-// outcome (applied/rejected) or a server answer such as a 409 clears it.
-export function createCommandIntents(newID: () => string = () => crypto.randomUUID()) {
-  const intents = new Map<string, Intent>();
+export function isUnknownSendFailure(error: unknown): boolean {
+  const e = error as { status?: number; code?: string };
+  if (e?.code === "NETWORK_ERROR" || typeof e?.status !== "number") return true;
+  return e.status >= 500 || e.status === 408 || e.status === 429;
+}
+
+export function createCommandIntents(
+  newID: () => string = () => crypto.randomUUID(),
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms)),
+) {
   return {
-    pending: (key: string) => intents.get(key),
     async send(
-      key: string,
       request: (commandID: string, requestedAt: string) => Promise<ExecutionCommandResponse>,
     ): Promise<ExecutionCommandResponse> {
-      let intent = intents.get(key);
-      if (!intent) {
-        intent = { command_id: newID(), requested_at: new Date().toISOString() };
-        intents.set(key, intent);
-      }
-      try {
-        const result = await request(intent.command_id, intent.requested_at);
-        if (result.outcome.status !== "accepted") intents.delete(key);
-        return result;
-      } catch (error) {
-        const status = (error as { status?: number }).status;
-        // 4xx is a definitive server answer; anything else may have applied.
-        if (
-          typeof status === "number" &&
-          status >= 400 &&
-          status < 500 &&
-          ![408, 429].includes(status)
-        )
-          intents.delete(key);
-        throw error;
+      const commandID = newID();
+      const requestedAt = new Date().toISOString();
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await request(commandID, requestedAt);
+        } catch (error) {
+          if (attempt >= COMMAND_SEND_ATTEMPTS || !isUnknownSendFailure(error)) throw error;
+          await sleep(300 * attempt);
+        }
       }
     },
   };
 }
-
-export const commandIntentKey = (streamID: string, generation: string, command: ExecutionCommand) =>
-  `${streamID}:${generation}:${command}`;
 
 // P0-FB-016 F3: the generation is the one the operator was shown (last loaded
 // execution state), never one fetched at click time.
@@ -149,7 +142,8 @@ export function isUseExecutionCommand(error: unknown): boolean {
 
 // A command sent to a dead Runtime: transport/5xx/404 or a phase rejection.
 export function isRuntimeGone(error: unknown): boolean {
-  const e = error as { status?: number; message?: string };
+  const e = error as { status?: number; message?: string; code?: string };
+  if (e?.code === "NETWORK_ERROR") return false; // our own connectivity, not a dead Runtime
   if (typeof e?.status === "number" && [404, 502, 503, 504].includes(e.status)) return true;
   return /invalid_lifecycle_state|runtime_not_ready|runtime_unavailable|session_not_found/i.test(
     e?.message ?? "",
