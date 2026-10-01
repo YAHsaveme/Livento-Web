@@ -27,6 +27,7 @@ import type {
   RealtimeConnectionState,
   RealtimeEvent,
   StreamSession,
+  GuidedSessionIdentity,
   TTSVoiceProfile,
 } from "../../types";
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
@@ -69,7 +70,10 @@ export type StudioExperienceProps = {
   onSelectStream: (id: string) => void;
   onSelectAvatar: (id: string) => void;
   onRefresh: () => void;
-  onCreateGuidedSession: (hostIDs: string[]) => Promise<string | null>;
+  onCreateGuidedSession: (
+    hostIDs: string[],
+    identity: GuidedSessionIdentity,
+  ) => Promise<string | null>;
   onDuplicateProject: (sourceID: string) => Promise<string | null>;
   onSaveProject: (input: {
     title?: string;

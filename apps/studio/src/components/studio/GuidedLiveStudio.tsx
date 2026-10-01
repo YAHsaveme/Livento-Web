@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { readStudioEntryIntent } from "@livento/web-contract";
 import { FolderOpen, Plus, RefreshCw, ShieldAlert } from "lucide-react";
 import { streamStatusLabel } from "../../labels";
-import type { StreamSession } from "../../types";
+import type { GuidedSessionIdentity, StreamSession } from "../../types";
+import { GuidedPlatformIdentity } from "./GuidedPlatformIdentity";
+import { FacebookPreparationStatus } from "./FacebookPreparationStatus";
 import { StatusPill } from "../common";
 import type { StudioExperienceProps, StudioStepIndex } from "./StudioExperienceTypes";
 import { StudioJourneyRail } from "./StudioJourneyRail";
@@ -56,13 +58,17 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     liveAvatarSession.connection_state === "connected";
   const activeMedia = mediaSources.length > 0 ? mediaSources : liveAvatarMediaToken;
   const [creatingNew, setCreatingNew] = useState(false);
+  const [creationIdentity, setCreationIdentity] = useState<GuidedSessionIdentity | null>(null);
   const [entryMode, setEntryMode] = useState<"launcher" | "studio">("launcher");
   const [openedProjectID, setOpenedProjectID] = useState("");
   const [createdSessionID, setCreatedSessionID] = useState("");
   const [selectedDestinationIDs, setSelectedDestinationIDs] = useState<string[]>(() =>
     destinationIDsFromStream(selectedStream, destinations),
   );
-  const channelReady = selectedDestinationIDs.length > 0;
+  const channelReady =
+    selectedStream.platform === "facebook"
+      ? Boolean(selectedStream.external_session_id)
+      : selectedDestinationIDs.length > 0;
   const [step, setStep] = useState<StudioStepIndex>(() =>
     initialStep(selectedStream, runtimeActive, catalogReady, selectedDestinationIDs.length > 0),
   );
@@ -200,7 +206,8 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
 
   async function continueFromKolStep() {
     if (creatingNew) {
-      const sessionID = await props.onCreateGuidedSession(selectedHostIDs);
+      if (!creationIdentity) return;
+      const sessionID = await props.onCreateGuidedSession(selectedHostIDs, creationIdentity);
       if (!sessionID) return;
       setCreatedSessionID(sessionID);
       setEntryMode("studio");
@@ -210,7 +217,8 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     if (await props.onSaveCast(selectedHostIDs)) setStep(1);
   }
 
-  const connectedChannelCount = selectedDestinationIDs.length;
+  const connectedChannelCount =
+    selectedStream.platform === "facebook" ? Number(channelReady) : selectedDestinationIDs.length;
 
   async function duplicateAndOpen(sourceID: string) {
     const duplicatedID = await props.onDuplicateProject(sourceID);
@@ -476,17 +484,27 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         key={`${selectedStream.id}-${step}-${creatingNew ? "new" : "existing"}`}
       >
         {step === 0 && (
-          <StudioKolStep
-            hosts={props.hosts}
-            configs={props.configs}
-            selectedIDs={selectedHostIDs}
-            canOperate={canOperate}
-            busy={busyAction === "studio-cast-save" || busyAction === "studio-session-create"}
-            creatingNew={creatingNew}
-            onChange={setSelectedHostIDs}
-            onContinue={() => void continueFromKolStep()}
-            onManageHosts={props.onOpenHosts}
-          />
+          <>
+            {creatingNew && (
+              <GuidedPlatformIdentity
+                tenantID={selectedStream.tenant_id}
+                disabled={!canOperate || Boolean(busyAction)}
+                onChange={setCreationIdentity}
+                onOpenPlatforms={props.onOpenPlatforms}
+              />
+            )}
+            <StudioKolStep
+              hosts={props.hosts}
+              configs={props.configs}
+              selectedIDs={selectedHostIDs}
+              canOperate={canOperate && (!creatingNew || Boolean(creationIdentity))}
+              busy={busyAction === "studio-cast-save" || busyAction === "studio-session-create"}
+              creatingNew={creatingNew}
+              onChange={setSelectedHostIDs}
+              onContinue={() => void continueFromKolStep()}
+              onManageHosts={props.onOpenHosts}
+            />
+          </>
         )}
 
         {step === 1 && (
@@ -530,7 +548,10 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
           />
         )}
 
-        {step === 2 && (
+        {step === 2 && selectedStream.platform === "facebook" && (
+          <FacebookPreparationStatus stream={selectedStream} onContinue={() => setStep(3)} />
+        )}
+        {step === 2 && selectedStream.platform !== "facebook" && (
           <StudioChannelStep
             integrations={integrations}
             commentReadiness={snapshotReady ? props.commentReadiness : null}
@@ -571,7 +592,10 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
           />
         )}
 
-        {step === 4 && (
+        {step === 4 && selectedStream.platform === "facebook" && (
+          <FacebookPreparationStatus stream={selectedStream} />
+        )}
+        {step === 4 && selectedStream.platform !== "facebook" && (
           <StudioLaunchStep
             stream={selectedStream}
             hostCount={selectedHostIDs.length}

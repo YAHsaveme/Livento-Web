@@ -1,0 +1,138 @@
+import type {
+  GuidedSessionIdentity,
+  PlatformOAuthConnection,
+  StreamReadiness,
+  StreamSession,
+} from "../../types.ts";
+import type { LiventoApi } from "../../api.ts";
+import { facebookConnectionStatus } from "../facebook/connectionStatus.ts";
+
+export const facebookDevelopmentLabel =
+  "Chế độ phát triển (tài sản thử nghiệm được phép) — không phải phê duyệt production của Meta";
+
+export function eligibleGuidedConnections(
+  connections: PlatformOAuthConnection[],
+  tenantID: string,
+  now = Date.now(),
+) {
+  return connections.filter(
+    (connection) =>
+      connection.tenant_id === tenantID &&
+      connection.status === "active" &&
+      connection.external_account_id.trim() !== "" &&
+      connection.external_account_id !== "pending-connection" &&
+      (!connection.token_expires_at || Date.parse(connection.token_expires_at) > now) &&
+      (connection.platform === "tiktok" ||
+        (connection.platform === "facebook" &&
+          facebookConnectionStatus(connection).state === "permitted")),
+  );
+}
+
+export function guidedIdentity(connection: PlatformOAuthConnection): GuidedSessionIdentity {
+  if (connection.platform === "facebook")
+    return {
+      platform: "facebook",
+      platform_connection_id: connection.id,
+      platform_account_id: connection.external_account_id,
+    };
+  if (connection.platform === "tiktok")
+    return { platform: "tiktok", platform_account_id: connection.external_account_id };
+  throw new Error("Kênh này chưa hỗ trợ tạo phiên hướng dẫn.");
+}
+
+export function guidedCreateSignature(
+  tenantID: string,
+  hostIDs: string[],
+  identity: GuidedSessionIdentity,
+) {
+  return JSON.stringify([
+    tenantID,
+    hostIDs,
+    identity.platform,
+    identity.platform_account_id,
+    identity.platform === "facebook" ? identity.platform_connection_id : "",
+  ]);
+}
+
+export const guidedErrorMessages: Record<string, string> = {
+  VALIDATION_ERROR: "Thông tin phiên chưa hợp lệ. Hãy kiểm tra KOL và tài khoản đã kết nối.",
+  PLATFORM_BINDING_FORBIDDEN: "Kết nối hoặc Page không còn được phép dùng trong workspace này.",
+  IDEMPOTENCY_CONFLICT:
+    "Yêu cầu tạo phiên đã thay đổi. Hãy kiểm tra phiên đã tạo trước khi thử lại.",
+  FACEBOOK_LIVE_ACCESS_DENIED: "Quyền tạo Facebook Live chưa được cấp cho Page này.",
+  FACEBOOK_LIVE_BINDING_OWNERSHIP: "Live không thuộc đúng phiên, kết nối và Page đã chọn.",
+  FACEBOOK_LIVE_RECONCILIATION_REQUIRED: "Kết quả tạo Live cần được đối soát trước khi tiếp tục.",
+  FACEBOOK_LIVE_STATE_INCOMPATIBLE:
+    "Trạng thái Facebook Live không còn phù hợp. Hãy kiểm tra lại Live.",
+  FACEBOOK_LIVE_DESTINATION_MISSING: "Live chưa có điểm nhận tín hiệu hợp lệ.",
+  FACEBOOK_LIVE_PROVIDER_ERROR:
+    "Facebook chưa hoàn tất yêu cầu. Hãy kiểm tra trạng thái trước khi thử lại.",
+  FACEBOOK_LIVE_BINDING_IN_PROGRESS:
+    "Facebook đang tạo liên kết Live. Hãy đồng bộ lại sau ít giây.",
+  FACEBOOK_LIVE_BINDING_BUSY: "Liên kết Live đang được cập nhật. Hãy thử lại sau ít giây.",
+  FACEBOOK_LIVE_BINDING_REQUIRED: "Cần liên kết Facebook Live hợp lệ trước khi bắt đầu chuẩn bị.",
+  READINESS_EVIDENCE_REQUIRED: "Nội dung đã duyệt chưa được gắn vào lượt chạy KOL hiện tại.",
+  MEDIA_CAPABILITY_REQUIRED: "Phiên đã chuẩn bị; chức năng phát hình tới người xem chưa khả dụng.",
+};
+
+export function guidedErrorMessage(error: unknown) {
+  const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+  return (
+    guidedErrorMessages[code] ||
+    (error instanceof Error ? error.message : "Không thể hoàn tất thao tác.")
+  );
+}
+
+export async function withGuidedErrors<T>(action: () => Promise<T>): Promise<T> {
+  try {
+    return await action();
+  } catch (error) {
+    throw new Error(guidedErrorMessage(error), { cause: error });
+  }
+}
+
+export function readinessMessage(readiness: StreamReadiness) {
+  const labels: Record<string, string> = {
+    runtime_not_active: "KOL chưa hoạt động",
+    merchant_binding_required: "Nội dung đã duyệt chưa được gắn vào phiên",
+    facebook_live_binding_required: guidedErrorMessages.FACEBOOK_LIVE_BINDING_REQUIRED,
+    platform_binding_forbidden: guidedErrorMessages.PLATFORM_BINDING_FORBIDDEN,
+    session_not_ready: "Máy chủ chưa xác nhận phiên sẵn sàng",
+    media_capability_unavailable: guidedErrorMessages.MEDIA_CAPABILITY_REQUIRED,
+  };
+  return readiness.blockers.map((blocker) => labels[blocker] || blocker).join(". ");
+}
+
+export async function startGuidedPreparation(
+  client: Pick<LiventoApi, "getStream" | "createFacebookLiveBinding" | "transitionStream">,
+  tenantID: string,
+  sessionID: string,
+) {
+  let stream = await client.getStream(tenantID, sessionID);
+  if (stream.status === "draft" || stream.status === "scheduled") {
+    if (stream.platform === "facebook") await client.createFacebookLiveBinding(tenantID, stream);
+    stream = await client.transitionStream(
+      tenantID,
+      sessionID,
+      "start",
+      "Chủ sở hữu bắt đầu chuẩn bị từ Studio",
+    );
+  }
+  if (!["preparing", "ready", "live", "paused"].includes(stream.status))
+    throw new Error("Phiên không còn ở trạng thái có thể chuẩn bị.");
+  return stream;
+}
+
+export async function requireGuidedReady(
+  client: Pick<LiventoApi, "getStream" | "getStreamReadiness">,
+  tenantID: string,
+  sessionID: string,
+): Promise<StreamSession> {
+  const stream = await client.getStream(tenantID, sessionID);
+  const readiness = await client.getStreamReadiness(tenantID, sessionID);
+  if (stream.status !== "ready" || !readiness.dependency_ready)
+    throw new Error(readinessMessage(readiness) || "Máy chủ chưa xác nhận phiên sẵn sàng.");
+  if (stream.platform === "facebook")
+    throw new Error(guidedErrorMessages.MEDIA_CAPABILITY_REQUIRED);
+  return stream;
+}

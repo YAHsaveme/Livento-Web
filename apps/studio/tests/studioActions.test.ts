@@ -3,10 +3,23 @@ import { test } from "node:test";
 import { api } from "../src/api";
 import { isTrustedOAuthURL } from "../src/features/studio-actions/support";
 import { createProjectsActions } from "../src/features/studio-actions/projects";
+import { createRuntimeActions } from "../src/features/studio-actions/runtime";
+import { ApiError } from "../src/api";
 import { aiConfigs, aiHosts, streams } from "../src/mockData";
 import type { LiveKitEgress, StreamSession } from "../src/types";
 
 type Context = Parameters<typeof createProjectsActions>[0];
+function runtimeContext(overrides: Partial<Parameters<typeof createRuntimeActions>[0]> = {}) {
+  const base = context();
+  return {
+    ...base,
+    selectedAvatarID: "",
+    liveAvatarHealth: null,
+    setMerchantPreparation: () => {},
+    setMerchantPreparationBinding: () => {},
+    ...overrides,
+  };
+}
 function context(overrides: Partial<Context> = {}): Context {
   const noop = () => {};
   return {
@@ -53,10 +66,200 @@ test("Studio rejects going live without a selected destination before any API wr
   assert.equal(update.mock.callCount(), 0);
 });
 
+test("Lost start response reconciles the stream, preserves the error, and retries without another start", async (t) => {
+  let server = { ...streams[0], platform: "facebook", status: "draft" } as StreamSession;
+  let shown = server;
+  let failure = "";
+  t.mock.method(api, "getStream", async () => server);
+  const binding = t.mock.method(api, "createFacebookLiveBinding", async () => ({}) as any);
+  const start = t.mock.method(api, "transitionStream", async () => {
+    server = { ...server, status: "preparing" };
+    throw new ApiError("response lost", "NETWORK_ERROR", 503);
+  });
+  const refresh = t.mock.fn(async () => {});
+  const ctx = runtimeContext({
+    selectedStream: shown,
+    upsertStream: (stream) => {
+      shown = stream;
+    },
+    refreshProfessionalStudio: refresh,
+    async runAction(_key, _label, action, onSuccess) {
+      try {
+        const result = await action();
+        onSuccess?.(result);
+        return result;
+      } catch (error) {
+        failure = (error as Error).message;
+        return undefined;
+      }
+    },
+  });
+  await createRuntimeActions(ctx).startAIRuntime();
+  assert.equal(shown.status, "preparing");
+  assert.equal(failure, "response lost");
+  assert.equal(refresh.mock.callCount(), 0);
+  t.mock.method(
+    api,
+    "getStreamReadiness",
+    async () => ({ preparation_mode: "merchant_preparation_required" }) as any,
+  );
+  t.mock.method(
+    api,
+    "getAIRuntimeSession",
+    async () => ({ status: "active", metadata: {} }) as any,
+  );
+  const manual = t.mock.method(api, "startAIRuntimeSession", async () => {
+    throw Error("no manual start");
+  });
+  await createRuntimeActions({ ...ctx, selectedStream: shown }).startAIRuntime();
+  assert.equal(start.mock.callCount(), 1);
+  assert.equal(binding.mock.callCount(), 1);
+  assert.equal(manual.mock.callCount(), 0);
+  assert.equal(refresh.mock.callCount(), 1);
+});
+
+test("Authoritative legacy mode overrides writable P0 metadata for runtime actions", async (t) => {
+  const ctx = runtimeContext({
+    selectedStream: {
+      ...streams[0],
+      status: "preparing",
+      metadata: { p0_execution_contract: "p0.execution.v1" },
+    },
+  });
+  const session = { status: "active", metadata: {} } as any;
+  t.mock.method(api, "getStream", async () => ctx.selectedStream);
+  t.mock.method(api, "getStreamReadiness", async () => ({ preparation_mode: "legacy" }) as any);
+  t.mock.method(api, "getAIRuntimeSession", async () => session);
+  const manual = t.mock.method(api, "startAIRuntimeSession", async () => ({
+    session,
+    media_sources: [],
+  }));
+  const stop = t.mock.method(api, "stopAIRuntime", async () => session);
+  const interrupt = t.mock.method(api, "interruptAIRuntime", async () => session);
+  const command = t.mock.method(api, "requestAIRuntimeCommand", async () => {
+    throw Error("legacy must not send P0 command");
+  });
+  const actions = createRuntimeActions(ctx);
+  await actions.startAIRuntime();
+  await actions.stopAIRuntime();
+  await actions.interruptAIRuntime();
+  assert.equal(manual.mock.callCount(), 1);
+  assert.equal(manual.mock.calls[0].arguments[2].execution_contract, undefined);
+  assert.equal(stop.mock.callCount(), 1);
+  assert.equal(interrupt.mock.callCount(), 1);
+  assert.equal(command.mock.callCount(), 0);
+});
+
+test("Lost start plus failed reconciliation recovers through the next save without repeating start", async (t) => {
+  let server = { ...streams[0], platform: "facebook", status: "draft" } as StreamSession;
+  let shown = server;
+  let reads = 0;
+  t.mock.method(api, "getStream", async () => {
+    reads += 1;
+    if (reads === 2) throw new ApiError("brief outage", "NETWORK_ERROR", 503);
+    return server;
+  });
+  t.mock.method(api, "createFacebookLiveBinding", async () => ({}) as any);
+  const start = t.mock.method(api, "transitionStream", async () => {
+    server = { ...server, status: "preparing" };
+    throw new ApiError("response lost", "NETWORK_ERROR", 503);
+  });
+  const upsertStream = (value: StreamSession) => {
+    shown = value;
+  };
+  await createRuntimeActions(
+    runtimeContext({ selectedStream: shown, upsertStream }),
+  ).startAIRuntime();
+  assert.equal(shown.status, "draft");
+  t.mock.method(api, "updateStream", async () => {
+    throw new ApiError("not editable", "INVALID_STATE", 409);
+  });
+  assert.equal(
+    await createProjectsActions(context({ selectedStream: shown, upsertStream })).saveStudioProject(
+      { title: "Title" },
+    ),
+    false,
+  );
+  assert.equal(shown.status, "preparing");
+  t.mock.method(
+    api,
+    "getStreamReadiness",
+    async () => ({ preparation_mode: "merchant_preparation_required" }) as any,
+  );
+  t.mock.method(
+    api,
+    "getAIRuntimeSession",
+    async () => ({ status: "active", metadata: {} }) as any,
+  );
+  const manual = t.mock.method(api, "startAIRuntimeSession", async () => {
+    throw Error("no manual start");
+  });
+  await createRuntimeActions(
+    runtimeContext({ selectedStream: shown, upsertStream }),
+  ).startAIRuntime();
+  assert.equal(start.mock.callCount(), 1);
+  assert.equal(manual.mock.callCount(), 0);
+});
+
+test("Failed save keeps editable inputs when server status has not changed", async (t) => {
+  const upsert = t.mock.fn();
+  const ctx = context({ upsertStream: upsert });
+  t.mock.method(api, "updateStream", async () => {
+    throw new ApiError("temporary failure", "NETWORK_ERROR", 503);
+  });
+  t.mock.method(api, "getStream", async () => ({ ...ctx.selectedStream, metadata: {} }));
+  assert.equal(
+    await createProjectsActions(ctx).saveStudioProject({
+      title: "Unsaved title",
+      script: "Unsaved script",
+    }),
+    false,
+  );
+  assert.equal(upsert.mock.callCount(), 0);
+});
+
+test("TikTok launch uses fresh READY then egress and go-live, with no preparation writes", async (t) => {
+  const ctx = context();
+  const ready = { ...ctx.selectedStream, platform: "tiktok", status: "ready" } as StreamSession;
+  t.mock.method(api, "getStream", async () => ready);
+  t.mock.method(
+    api,
+    "getStreamReadiness",
+    async () => ({ dependency_ready: true, blockers: [] }) as any,
+  );
+  const update = t.mock.method(api, "updateStream", async () => {
+    throw Error("no update at launch");
+  });
+  const egress = t.mock.method(
+    api,
+    "startLiveKitEgress",
+    async () => ({ egress_id: "egress", status: "EGRESS_ACTIVE" }) as any,
+  );
+  const transition = t.mock.method(api, "transitionStream", async () => ({
+    ...ready,
+    status: "live",
+  }));
+  assert.equal(await createProjectsActions(ctx).launchGuidedStream(["destination"]), true);
+  assert.equal(update.mock.callCount(), 0);
+  assert.equal(egress.mock.callCount(), 1);
+  assert.deepEqual(
+    transition.mock.calls.map((call) => call.arguments[2]),
+    ["go-live"],
+  );
+});
+
 test("Studio stops a failed egress and never transitions the session to live", async (t) => {
   const ctx = context();
   const transitions: string[] = [];
-  t.mock.method(api, "updateStream", async () => ctx.selectedStream);
+  t.mock.method(api, "updateStream", async () => {
+    throw Error("launch must not update");
+  });
+  t.mock.method(api, "getStream", async () => ({ ...ctx.selectedStream, status: "ready" }));
+  t.mock.method(
+    api,
+    "getStreamReadiness",
+    async () => ({ dependency_ready: true, blockers: [] }) as any,
+  );
   t.mock.method(api, "transitionStream", async (_tenant, _id, action) => {
     transitions.push(action);
     return {
@@ -76,7 +279,7 @@ test("Studio stops a failed egress and never transitions the session to live", a
   );
   const stop = t.mock.method(api, "stopLiveKitEgress", async () => ({}) as LiveKitEgress);
   assert.equal(await createProjectsActions(ctx).launchGuidedStream(["destination-1"]), false);
-  assert.deepEqual(transitions, ["start", "ready"]);
+  assert.deepEqual(transitions, []);
   assert.deepEqual(stop.mock.calls[0].arguments, [
     "tenant-test",
     ctx.selectedStream.id,
@@ -94,9 +297,21 @@ test("Studio preserves its idempotency key across a failed create and clears it 
   });
   const actions = createProjectsActions(ctx);
   const hosts = [ctx.configs[0].ai_host_id];
-  assert.equal(await actions.createGuidedSession(hosts), null);
+  assert.equal(
+    await actions.createGuidedSession(hosts, {
+      platform: "tiktok",
+      platform_account_id: "account-1",
+    }),
+    null,
+  );
   assert.ok(ctx.guidedCreateAttemptRef.current);
-  assert.equal(await actions.createGuidedSession(hosts), "created-session");
+  assert.equal(
+    await actions.createGuidedSession(hosts, {
+      platform: "tiktok",
+      platform_account_id: "account-1",
+    }),
+    "created-session",
+  );
   assert.equal(keys[0], keys[1]);
   assert.match(keys[0]!, /^studio-create-/);
   assert.equal(ctx.guidedCreateAttemptRef.current, null);
@@ -129,4 +344,111 @@ test("TikTok Shop accepts official seller authorization domains and rejects look
     isTrustedOAuthURL("https://services.tiktokshop.com/open/authorize", "tiktok"),
     false,
   );
+});
+
+test("Guided Facebook create sends selected connection/Page and changes retry identity with the Page", async (t) => {
+  const ctx = context({ configs: [{ ...aiConfigs[0], status: "active" }] });
+  const calls: Array<{ body: Partial<StreamSession>; key?: string }> = [];
+  t.mock.method(api, "createStream", async (_tenant, body, key) => {
+    calls.push({ body, key });
+    throw Error("uncertain response");
+  });
+  const actions = createProjectsActions(ctx);
+  const hosts = [ctx.configs[0].ai_host_id];
+  const identity = {
+    platform: "facebook",
+    platform_connection_id: "connection-a",
+    platform_account_id: "page-a",
+  } as const;
+  await actions.createGuidedSession(hosts, identity);
+  await actions.createGuidedSession(hosts, identity);
+  await actions.createGuidedSession(hosts, {
+    ...identity,
+    platform_connection_id: "connection-b",
+    platform_account_id: "page-b",
+  });
+  assert.equal(calls[0].body.platform, "facebook");
+  assert.equal(calls[0].body.platform_connection_id, "connection-a");
+  assert.equal(calls[0].body.platform_account_id, "page-a");
+  assert.equal(calls[0].body.auto_start, false);
+  assert.equal(calls[0].key, calls[1].key);
+  assert.notEqual(calls[0].key, calls[2].key);
+});
+
+test("Guided Facebook READY does not update, start egress or call go-live", async (t) => {
+  const ctx = context({
+    selectedStream: { ...streams[0], platform: "facebook", status: "preparing" },
+  });
+  t.mock.method(api, "getStream", async () => ({ ...ctx.selectedStream, status: "ready" }));
+  t.mock.method(
+    api,
+    "getStreamReadiness",
+    async () => ({ dependency_ready: true, blockers: ["media_capability_unavailable"] }) as any,
+  );
+  const writes = ["updateStream", "transitionStream", "startLiveKitEgress"] as const;
+  const mocks = writes.map((name) =>
+    t.mock.method(api, name, async () => {
+      throw Error("must not write");
+    }),
+  );
+  assert.equal(await createProjectsActions(ctx).launchGuidedStream([]), false);
+  for (const mock of mocks) assert.equal(mock.mock.callCount(), 0);
+});
+
+test("Guided preparation uses 009 then business start and adopts the consumer Runtime without manual start", async (t) => {
+  const { createRuntimeActions } = await import("../src/features/studio-actions/runtime");
+  const stream = {
+    ...streams[0],
+    platform: "facebook",
+    platform_connection_id: "connection",
+    platform_account_id: "page",
+    status: "draft",
+  } as StreamSession;
+  const calls: string[] = [];
+  t.mock.method(api, "getStream", async () => stream);
+  t.mock.method(api, "createFacebookLiveBinding", async () => {
+    calls.push("binding");
+    return {} as any;
+  });
+  t.mock.method(api, "transitionStream", async (_tenant, _id, action) => {
+    calls.push(action);
+    return { ...stream, status: "preparing" };
+  });
+  t.mock.method(
+    api,
+    "getStreamReadiness",
+    async () => ({ preparation_mode: "merchant_preparation_required" }) as any,
+  );
+  t.mock.method(api, "getAIRuntimeSession", async () => {
+    calls.push("runtime-read");
+    return { status: "active", metadata: {} } as any;
+  });
+  const manual = t.mock.method(api, "startAIRuntimeSession", async () => {
+    throw Error("FIND-1 owns P0 start");
+  });
+  let installed = false;
+  const noop = () => {};
+  await createRuntimeActions({
+    runAction: context().runAction,
+    activeTenantID: "tenant-test",
+    selectedStream: stream,
+    selectedAvatarID: "",
+    upsertStream: noop,
+    refreshProfessionalStudio: async () => {
+      calls.push("refresh");
+    },
+    setRuntimeSession: () => {
+      installed = true;
+    },
+    setRuntimeCatalog: noop,
+    setRuntimeMediaSources: noop,
+    setMerchantPreparation: noop,
+    setMerchantPreparationBinding: noop,
+    liveAvatarHealth: null,
+    setLiveAvatarSession: noop,
+    setLiveAvatarMediaToken: noop,
+  }).startAIRuntime();
+  assert.deepEqual(calls, ["binding", "start", "runtime-read", "refresh"]);
+  assert.equal(manual.mock.callCount(), 0);
+  assert.equal(installed, true);
 });

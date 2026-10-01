@@ -174,6 +174,7 @@ export interface StreamSession {
   description?: string;
   platform: Platform | "tiktok";
   platform_account_id: string;
+  platform_connection_id?: string;
   external_session_id?: string;
   status: StreamStatus;
   auto_start: boolean;
@@ -189,6 +190,33 @@ export interface StreamSession {
 }
 
 export type AIRuntimeSessionStatus = "starting" | "active" | "stopping" | "stopped" | "failed";
+
+export type GuidedSessionIdentity =
+  | { platform: "facebook"; platform_connection_id: string; platform_account_id: string }
+  | { platform: "tiktok"; platform_account_id: string };
+
+export interface StreamReadiness {
+  session_id: string;
+  status: StreamStatus;
+  preparation_mode: string;
+  dependency_ready: boolean;
+  runtime: { status: string; merchant_binding_verified: boolean };
+  platform: { platform: string; live_binding_state?: string; live_bound: boolean };
+  media_ready: boolean;
+  viewer_ready: boolean;
+  blockers: string[];
+  evidence_source: "server_verified";
+}
+
+export interface FacebookLiveBinding {
+  id: string;
+  tenant_id: string;
+  session_id: string;
+  platform_connection_id: string;
+  page_id: string;
+  external_session_id: string;
+  state: "creating" | "bound" | "published" | "ended" | "failed" | "reconciliation_required";
+}
 
 export interface AIRuntimeSession {
   id: string;
