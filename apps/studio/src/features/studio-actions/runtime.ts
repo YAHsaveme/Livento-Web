@@ -148,7 +148,12 @@ export function createRuntimeActions(context: RuntimeContext) {
       "Dừng KOL AI",
       async () => {
         const session = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
-        if (isP0Execution(selectedStream.platform, selectedStream.metadata, session.metadata)) {
+        // End is valid only once on air; before live use the pre-live runtime stop.
+        const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
+        if (
+          onAir &&
+          isP0Execution(selectedStream.platform, selectedStream.metadata, session.metadata)
+        ) {
           await sendExecutionCommand(activeTenantID, selectedStream.id, "end", shownGeneration());
           return api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         }
@@ -164,7 +169,9 @@ export function createRuntimeActions(context: RuntimeContext) {
   async function interruptAIRuntime() {
     await runAction("ai-runtime-interrupt", "Ngắt lời KOL AI", async () => {
       const runtimeSession = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
-      if (isP0Execution(selectedStream.platform, selectedStream.metadata, runtimeSession.metadata)) {
+      if (
+        isP0Execution(selectedStream.platform, selectedStream.metadata, runtimeSession.metadata)
+      ) {
         return sendExecutionCommand(
           activeTenantID,
           selectedStream.id,

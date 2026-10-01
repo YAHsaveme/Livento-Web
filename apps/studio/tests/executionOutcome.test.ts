@@ -13,6 +13,7 @@ import {
 } from "../src/features/studio-actions/executionOutcome";
 import { api } from "../src/api";
 import { sendExecutionCommand } from "../src/features/studio-actions/runtime";
+import { createRuntimeActions } from "../src/features/studio-actions/runtime";
 import { createProjectsActions } from "../src/features/studio-actions/projects";
 import type { ExecutionCommandResponse } from "../src/types";
 
@@ -100,7 +101,10 @@ test("one command_id per intent: reused after unknown failure, fresh after a fin
 
 test("P0 streams never map voice pause to business pause", () => {
   assert.equal(isP0Execution("facebook", { p0_execution_contract: "p0.execution.v1" }), true);
-  assert.equal(isP0Execution("facebook", undefined, { execution_contract: "p0.execution.v1" }), true);
+  assert.equal(
+    isP0Execution("facebook", undefined, { execution_contract: "p0.execution.v1" }),
+    true,
+  );
   assert.equal(isP0Execution("facebook", {}, undefined), false);
   // F1: platform gates P0 detection; TikTok/legacy never is P0.
   assert.equal(isP0Execution("tiktok", { p0_execution_contract: "p0.execution.v1" }), false);
@@ -252,11 +256,49 @@ test("on-air Stop routes to End on P0 with the capability and to /stop otherwise
     for (const action of ["emergency-stop", "stop"])
       await make(p0, live.id, "facebook", live.session).transitionStream(action, "r");
     assert.equal(calls.length, 2);
-    assert.ok(calls.every((c) => c.startsWith("error:") && c.includes(REFRESH_PROMPT)), String(calls));
+    assert.ok(
+      calls.every((c) => c.startsWith("error:") && c.includes(REFRESH_PROMPT)),
+      String(calls),
+    );
     // F1: a TikTok stream with stale P0 metadata keeps the legacy transition.
     calls.length = 0;
     await make(p0, "s-tiktok", "tiktok", live.session).transitionStream("emergency-stop", "r");
     assert.deepEqual(calls, ["transition:emergency-stop"]);
+  } finally {
+    restore();
+  }
+});
+
+// Final-heads F5: the AI-panel stop on a READY P0 stream must not send End.
+test("AI-panel stop sends End only on air; READY uses the pre-live runtime stop", async () => {
+  const calls: string[] = [];
+  const p0 = { p0_execution_contract: "p0.execution.v1" };
+  const restore = stubApi({
+    getAIRuntimeSession: async () => ({ metadata: p0 }),
+    requestAIRuntimeCommand: async (_t: string, _s: string, command: string) => {
+      calls.push(`command:${command}`);
+      return { replayed: false, outcome: { ...response.outcome, command, status: "applied" } };
+    },
+    stopAIRuntime: async () => {
+      calls.push("runtime-stop");
+      return { metadata: p0 };
+    },
+  });
+  const noop = () => {};
+  const stop = (status: string) =>
+    createRuntimeActions({
+      runAction: async (_k: string, _l: string, action: () => Promise<unknown>) => action(),
+      activeTenantID: "t",
+      selectedStream: { id: "s-f5", status, metadata: p0, platform: "facebook" },
+      setRuntimeSession: noop,
+      setRuntimeMediaSources: noop,
+    } as never).stopAIRuntime();
+  try {
+    shownExecutions.remember("s-f5", { generation: "gen-A", capabilities: rescueCaps });
+    await stop("ready");
+    await stop("preparing");
+    await stop("live");
+    assert.deepEqual(calls, ["runtime-stop", "runtime-stop", "command:end"]);
   } finally {
     restore();
   }
