@@ -14,7 +14,14 @@ import type {
   StatusEvent,
   StreamSession,
 } from "../../types";
-import { isP0Execution, routeP0Transition, shownExecutions } from "./executionOutcome";
+import {
+  EXECUTION_ALIVE_MESSAGE,
+  isP0Execution,
+  isRuntimeGone,
+  isUseExecutionCommand,
+  routeP0Transition,
+  shownExecutions,
+} from "./executionOutcome";
 import { sendExecutionCommand } from "./runtime";
 import { maxStudioCastMembers, studioCastFromHosts, waitForActiveEgress } from "./support";
 
@@ -79,18 +86,52 @@ export function createProjectsActions(context: ProjectsContext) {
     selectedVoiceProfileID,
     setLiveKitEgress,
   } = context;
+  // Bounded refresh of the shown execution state before an on-air stop. A failed
+  // read invalidates the cache so a stale capability can never route a command.
+  async function refreshShownExecution(): Promise<void> {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const loaded = await api.getAIRuntimeExecution(activeTenantID, selectedStream.id);
+        shownExecutions.remember(selectedStream.id, {
+          generation: loaded.state.generation,
+          capabilities: loaded.capabilities,
+        });
+        return;
+      } catch {
+        shownExecutions.forget(selectedStream.id);
+        if (attempt < 2) await new Promise((done) => setTimeout(done, 250 * (attempt + 1)));
+      }
+    }
+  }
+
   async function transitionStream(action: string, reason: string) {
+    const p0 = isP0Execution(
+      selectedStream.platform,
+      selectedStream.metadata,
+      runtimeSession?.metadata,
+    );
+    const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
+    if (p0 && onAir && (action === "stop" || action === "emergency-stop")) {
+      await refreshShownExecution();
+    }
     // P0-FB-016 F2: on a P0 stream with rescue commands advertised, Stop and
     // Emergency run End / Emergency End; business pause/resume is refused. The
     // legacy transition stays for non-P0 streams and when the capability is off.
     const shown = shownExecutions.get(selectedStream.id);
     const route = routeP0Transition(
       action,
-      isP0Execution(selectedStream.platform, selectedStream.metadata, runtimeSession?.metadata),
+      p0,
       shown?.capabilities,
       Boolean(runtimeSession),
       selectedStream.status === "live" || selectedStream.status === "paused",
     );
+    // Server-decided legacy route; a 409 use_execution_command means the
+    // execution is alive, which is stated plainly instead of a refresh loop.
+    const legacyTransition = () =>
+      api.transitionStream(activeTenantID, selectedStream.id, action, reason).catch((error) => {
+        if (isUseExecutionCommand(error)) throw new Error(EXECUTION_ALIVE_MESSAGE);
+        throw error;
+      });
     if (route.kind === "blocked") {
       await runAction(`stream-${action}`, streamActionLabel(action), async () => {
         throw new Error(route.message);
@@ -102,7 +143,17 @@ export function createProjectsActions(context: ProjectsContext) {
       await runAction(
         `ai-runtime-${command}`,
         streamActionLabel(action),
-        () => sendExecutionCommand(activeTenantID, selectedStream.id, command, shown?.generation),
+        () =>
+          sendExecutionCommand(activeTenantID, selectedStream.id, command, shown?.generation).catch(
+            async (error) => {
+              // The Runtime cannot take the command (gone / failed phase): fall back
+              // once to the business route; the server decides.
+              if (!isRuntimeGone(error)) throw error;
+              shownExecutions.forget(selectedStream.id);
+              setToast("Runtime không phản hồi: đang kết thúc qua đường nghiệp vụ.");
+              return legacyTransition();
+            },
+          ),
         async () => {
           const fresh = (await api.listStreams(activeTenantID)).find(
             (stream) => stream.id === selectedStream.id,
@@ -115,7 +166,7 @@ export function createProjectsActions(context: ProjectsContext) {
     await runAction(
       `stream-${action}`,
       `Chuyển trạng thái: ${streamActionLabel(action)}`,
-      () => api.transitionStream(activeTenantID, selectedStream.id, action, reason),
+      legacyTransition,
       (updated) => {
         upsertStream(updated);
         setStreamEvents((current) => [

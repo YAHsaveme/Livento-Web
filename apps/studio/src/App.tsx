@@ -759,12 +759,17 @@ function App() {
     });
   // P0-FB-016 F3: remember the execution state shown to the operator so on-air
   // controls pin that generation; reload when the stream or runtime changes.
-  const p0StreamID = isP0Execution(selectedStream.platform, selectedStream.metadata, runtimeSession?.metadata)
+  const p0StreamID = isP0Execution(
+    selectedStream.platform,
+    selectedStream.metadata,
+    runtimeSession?.metadata,
+  )
     ? selectedStream.id
     : "";
   const runtimeRowID = runtimeSession?.id;
   useEffect(() => {
     if (!p0StreamID || !activeTenantID) return;
+    shownExecutions.forget(p0StreamID); // runtime/stream change: never keep a stale entry
     let current = true;
     api
       .getAIRuntimeExecution(activeTenantID, p0StreamID)
@@ -775,7 +780,7 @@ function App() {
             capabilities: loaded.capabilities,
           });
       })
-      .catch(() => undefined);
+      .catch(() => shownExecutions.forget(p0StreamID));
     return () => {
       current = false;
     };

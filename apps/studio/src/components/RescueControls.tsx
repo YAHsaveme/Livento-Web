@@ -46,7 +46,10 @@ export function RescueControls({
         });
         setExecution(loaded);
       })
-      .catch(() => setExecution(null));
+      .catch(() => {
+        shownExecutions.forget(stream.id);
+        setExecution(null);
+      });
   }, [tenantID, stream.id]);
   useEffect(refresh, [refresh]);
 

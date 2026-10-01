@@ -5,6 +5,7 @@ import {
   commandIntentKey,
   createCommandIntents,
   isP0Execution,
+  EXECUTION_ALIVE_MESSAGE,
   REFRESH_PROMPT,
   requireAppliedCommand,
   requireShownGeneration,
@@ -12,6 +13,7 @@ import {
   shownExecutions,
 } from "../src/features/studio-actions/executionOutcome";
 import { api } from "../src/api";
+import { ApiError } from "../src/api/errors";
 import { sendExecutionCommand } from "../src/features/studio-actions/runtime";
 import { createRuntimeActions } from "../src/features/studio-actions/runtime";
 import { createProjectsActions } from "../src/features/studio-actions/projects";
@@ -183,11 +185,9 @@ test("P0 transition routing sends End / Emergency End, blocks pause, keeps legac
   assert.equal(routeP0Transition("resume", true, rescueCaps).kind, "blocked");
   // F2: no shown execution state on a P0 session with a Runtime blocks the
   // untracked stop / emergency-stop; without a Runtime session nothing is live.
+  // R-B: no readable execution state => legacy route, the server decides.
   for (const action of ["stop", "emergency-stop"]) {
-    assert.deepEqual(routeP0Transition(action, true, undefined), {
-      kind: "blocked",
-      message: REFRESH_PROMPT,
-    });
+    assert.equal(routeP0Transition(action, true, undefined).kind, "legacy");
     assert.equal(routeP0Transition(action, true, undefined, false).kind, "legacy");
   }
   assert.equal(routeP0Transition("stop", true, { ...rescueCaps, available: [] }).kind, "legacy");
@@ -204,7 +204,12 @@ test("P0 transition routing sends End / Emergency End, blocks pause, keeps legac
 // F2 end to end through the real transitionStream action.
 test("on-air Stop routes to End on P0 with the capability and to /stop otherwise", async () => {
   const calls: string[] = [];
+  let execution: unknown = { state: { generation: "gen-A" }, capabilities: rescueCaps };
   const restore = stubApi({
+    getAIRuntimeExecution: async () => {
+      if (!execution) throw new Error("runtime gone");
+      return execution;
+    },
     requestAIRuntimeCommand: async (_t: string, _s: string, command: string) => {
       calls.push(`command:${command}`);
       return { replayed: false, outcome: { ...response.outcome, command, status: "applied" } };
@@ -242,24 +247,18 @@ test("on-air Stop routes to End on P0 with the capability and to /stop otherwise
     await make(p0).transitionStream("pause", "r");
     assert.deepEqual(calls.slice(0, 2), ["command:end", "command:emergency_end"]);
     assert.match(calls[2], /^error:.*Tạm giữ AI/);
-    shownExecutions.remember("s-f2", {
-      generation: "gen-A",
-      capabilities: { ...rescueCaps, available: [] },
-    });
+    execution = { state: { generation: "gen-A" }, capabilities: { ...rescueCaps, available: [] } };
     await make(p0).transitionStream("stop", "r");
     await make({}).transitionStream("stop", "r");
     assert.deepEqual(calls.slice(3), ["transition:stop", "transition:stop"]);
-    // F2: Facebook P0 with a Runtime session and NO shown execution state must
-    // not reach the untracked business emergency-stop / stop.
+    // R-B: no readable execution state (read keeps failing, cache dropped): the
+    // legacy route is used and the server decides; never a refresh-prompt dead end.
     calls.length = 0;
+    execution = null;
     const live = { id: "s-f2-unloaded", session: { metadata: p0 } };
     for (const action of ["emergency-stop", "stop"])
       await make(p0, live.id, "facebook", live.session).transitionStream(action, "r");
-    assert.equal(calls.length, 2);
-    assert.ok(
-      calls.every((c) => c.startsWith("error:") && c.includes(REFRESH_PROMPT)),
-      String(calls),
-    );
+    assert.deepEqual(calls, ["transition:emergency-stop", "transition:stop"]);
     // F1: a TikTok stream with stale P0 metadata keeps the legacy transition.
     calls.length = 0;
     await make(p0, "s-tiktok", "tiktok", live.session).transitionStream("emergency-stop", "r");
@@ -299,6 +298,100 @@ test("AI-panel stop sends End only on air; READY uses the pre-live runtime stop"
     await stop("preparing");
     await stop("live");
     assert.deepEqual(calls, ["runtime-stop", "runtime-stop", "command:end"]);
+  } finally {
+    restore();
+  }
+});
+
+// R-B end to end: dead Runtime with a cached capabilities entry, dead Runtime
+// without a cache, alive Runtime with a failed read, and the server 409 message.
+test("on-air Stop never dead-ends: stale cache, no cache, failed read, server 409", async () => {
+  const calls: string[] = [];
+  const toasts: string[] = [];
+  const errors: string[] = [];
+  const p0 = { p0_execution_contract: "p0.execution.v1" };
+  const good = { state: { generation: "gen-A" }, capabilities: rescueCaps };
+  let execution: unknown = good;
+  let commandError: unknown = null;
+  let serverAlive = false;
+  const restore = stubApi({
+    getAIRuntimeExecution: async () => {
+      if (!execution) throw new ApiError("runtime gone", "NOT_FOUND", 404);
+      return execution;
+    },
+    requestAIRuntimeCommand: async (_t: string, _s: string, command: string) => {
+      calls.push(`command:${command}`);
+      if (commandError) throw commandError;
+      return { replayed: false, outcome: { ...response.outcome, command, status: "applied" } };
+    },
+    transitionStream: async (_t: string, _s: string, action: string) => {
+      calls.push(`transition:${action}`);
+      if (serverAlive)
+        throw new ApiError(
+          "invalid status transition: use_execution_command",
+          "INVALID_TRANSITION",
+          409,
+        );
+      return { id: "s-rb", status: "ending" };
+    },
+    listStreams: async () => [],
+  });
+  const make = () =>
+    createProjectsActions({
+      runAction: async (_k: string, _l: string, action: () => Promise<unknown>) => {
+        try {
+          return await action();
+        } catch (error) {
+          errors.push((error as Error).message);
+        }
+      },
+      activeTenantID: "t",
+      selectedStream: { id: "s-rb", status: "live", metadata: p0, platform: "facebook" },
+      runtimeSession: { metadata: p0 },
+      upsertStream: () => {},
+      setToast: (message: string) => toasts.push(message),
+    } as never);
+  try {
+    // Dead Runtime, stale cache from before the failure: the refresh fails, the cache
+    // is dropped, no End is sent, the business route is used.
+    shownExecutions.remember("s-rb", { generation: "gen-A", capabilities: rescueCaps });
+    execution = null;
+    await make().transitionStream("stop", "r");
+    assert.deepEqual(calls, ["transition:stop"]);
+    assert.equal(shownExecutions.get("s-rb"), undefined);
+    // Dead Runtime, no cache at all: same.
+    calls.length = 0;
+    await make().transitionStream("emergency-stop", "r");
+    assert.deepEqual(calls, ["transition:emergency-stop"]);
+    // Alive Runtime whose first read failed: the bounded retry recovers and End is sent.
+    calls.length = 0;
+    let reads = 0;
+    execution = null;
+    (api as unknown as Record<string, unknown>).getAIRuntimeExecution = async () => {
+      if (++reads === 1) throw new ApiError("blip", "UNAVAILABLE", 503);
+      return good;
+    };
+    await make().transitionStream("stop", "r");
+    assert.deepEqual(calls, ["command:end"]);
+    // End sent to a Runtime that died after the read: one fallback to the business route.
+    calls.length = 0;
+    (api as unknown as Record<string, unknown>).getAIRuntimeExecution = async () => good;
+    commandError = new ApiError("upstream", "BAD_GATEWAY", 502);
+    await make().transitionStream("stop", "r");
+    assert.deepEqual(calls, ["command:end", "transition:stop"]);
+    assert.match(toasts.at(-1) ?? "", /nghiệp vụ/);
+    // Server says the execution is alive: a plain message, not a refresh prompt.
+    calls.length = 0;
+    errors.length = 0;
+    commandError = null;
+    (api as unknown as Record<string, unknown>).getAIRuntimeExecution = async () => {
+      throw new ApiError("gone", "NOT_FOUND", 404);
+    };
+    serverAlive = true;
+    await make().transitionStream("stop", "r");
+    assert.deepEqual(calls, ["transition:stop"]);
+    assert.equal(errors.length, 1);
+    assert.ok(errors[0].includes(EXECUTION_ALIVE_MESSAGE) && !errors[0].includes(REFRESH_PROMPT));
   } finally {
     restore();
   }

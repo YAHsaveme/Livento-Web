@@ -94,6 +94,8 @@ export function createShownExecutions() {
   return {
     remember: (streamID: string, execution: ShownExecution) => void shown.set(streamID, execution),
     get: (streamID: string) => shown.get(streamID),
+    // A failed or stale read must never leave old capabilities behind.
+    forget: (streamID: string) => void shown.delete(streamID),
   };
 }
 
@@ -122,11 +124,9 @@ export function routeP0Transition(
   if (!p0) return { kind: "legacy" };
   // R4-O4: before live there is nothing to End; the API allows the pre-live route.
   if (!streamLive && (action === "stop" || action === "emergency-stop")) return { kind: "legacy" };
-  // F2: with a live Runtime session but no shown execution state we cannot tell
-  // whether the untracked business stop / emergency-stop is safe. Fail closed.
-  if (!capabilities && hasRuntime && (action === "stop" || action === "emergency-stop")) {
-    return { kind: "blocked", message: REFRESH_PROMPT };
-  }
+  // R-B: with no readable execution state the legacy route is used and the
+  // SERVER decides (409 use_execution_command while alive, allowed when dead);
+  // the Web never blocks forever on a refresh that cannot succeed.
   const command = action === "stop" ? "end" : action === "emergency-stop" ? "emergency_end" : null;
   if (command && canRunCommand(capabilities, command)) return { kind: "command", command };
   if ((action === "pause" || action === "resume") && canRunCommand(capabilities, "hold")) {
@@ -136,4 +136,22 @@ export function routeP0Transition(
     };
   }
   return { kind: "legacy" };
+}
+
+export const EXECUTION_ALIVE_MESSAGE =
+  "Phiên AI đang chạy: hãy dùng Tạm giữ AI hoặc Kết thúc phiên AI (lệnh có kiểm soát).";
+
+// The server answers use_execution_command while the execution is alive.
+export function isUseExecutionCommand(error: unknown): boolean {
+  const e = error as { message?: string; code?: string };
+  return /use_execution_command/i.test(`${e?.message ?? ""} ${e?.code ?? ""}`);
+}
+
+// A command sent to a dead Runtime: transport/5xx/404 or a phase rejection.
+export function isRuntimeGone(error: unknown): boolean {
+  const e = error as { status?: number; message?: string };
+  if (typeof e?.status === "number" && [404, 502, 503, 504].includes(e.status)) return true;
+  return /invalid_lifecycle_state|runtime_not_ready|runtime_unavailable|session_not_found/i.test(
+    e?.message ?? "",
+  );
 }
