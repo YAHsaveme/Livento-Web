@@ -31,6 +31,7 @@ import type {
   SessionCommentReadiness,
   StreamSession,
 } from "../../types";
+import { DIRECT_INPUT_DISABLED_NOTICE } from "../../features/studio-actions/directInput";
 import { ActionButton, StatusPill } from "../common";
 import { StudioSessionStage } from "./StudioSessionStage";
 import { StudioCommentRelayPanel } from "./StudioCommentRelayPanel";
@@ -58,6 +59,7 @@ export function StudioOnAirRoom({
   runtimeActive,
   onNarrate,
   onSay,
+  directInputDisabled,
   onInterrupt,
   onTransition,
   onOpenModeration,
@@ -91,6 +93,8 @@ export function StudioOnAirRoom({
   runtimeActive: boolean;
   onNarrate: (text: string) => void;
   onSay: (text: string) => void;
+  // P0-FB-015: P0 sessions accept no direct text; the API answers 409 DIRECT_INPUT_DISABLED.
+  directInputDisabled: boolean;
   onInterrupt: () => void;
   onTransition: (action: string, reason: string) => void;
   onOpenModeration: () => void;
@@ -276,7 +280,13 @@ export function StudioOnAirRoom({
         </details>
       </div>
 
-      {composerOpen && (
+      {directInputDisabled && stream.status === "live" && (
+        <p id="studio-say-disabled" role="status" className="studio-live-composer-note">
+          {DIRECT_INPUT_DISABLED_NOTICE}
+        </p>
+      )}
+
+      {composerOpen && !directInputDisabled && (
         <div className="studio-live-composer">
           <label htmlFor="studio-say-now">Nội dung KOL AI cần nói ngay</label>
           <div>
@@ -323,7 +333,9 @@ export function StudioOnAirRoom({
           type="button"
           className="studio-dock-button primary"
           onClick={() => setComposerOpen((value) => !value)}
-          disabled={!canOperate || stream.status !== "live"}
+          disabled={!canOperate || stream.status !== "live" || directInputDisabled}
+          aria-describedby={directInputDisabled ? "studio-say-disabled" : undefined}
+          title={directInputDisabled ? DIRECT_INPUT_DISABLED_NOTICE : undefined}
         >
           <Mic2 size={21} /> Nói ngay
         </button>

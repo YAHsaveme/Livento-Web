@@ -1,6 +1,7 @@
 import type React from "react";
 import { api } from "../../api";
 import type { StreamSession, TTSVoiceProfile } from "../../types";
+import { DIRECT_INPUT_DISABLED_NOTICE } from "./directInput";
 import { storeVoiceProfileID } from "./support";
 
 interface VoicesContext {
@@ -18,6 +19,8 @@ interface VoicesContext {
   ) => Promise<T | undefined>;
   setVoiceProfiles: React.Dispatch<React.SetStateAction<TTSVoiceProfile[]>>;
   selectedVoiceProfileID: string;
+  // P0-FB-015: live-avatar speak/chat are refused by the API on a P0 stream.
+  directInputDisabled?: () => boolean;
 }
 
 export function createVoicesActions(context: VoicesContext) {
@@ -29,6 +32,7 @@ export function createVoicesActions(context: VoicesContext) {
     runAction,
     setVoiceProfiles,
     selectedVoiceProfileID,
+    directInputDisabled,
   } = context;
   function selectVoiceProfile(profileID: string) {
     setSelectedVoiceProfileID(profileID);
@@ -91,6 +95,12 @@ export function createVoicesActions(context: VoicesContext) {
   }
 
   async function speakWithLiveAvatar(text: string) {
+    if (directInputDisabled?.()) {
+      await runAction("live-avatar-speak", "Gửi lời dẫn tới LiveAvatar", async () => {
+        throw new Error(DIRECT_INPUT_DISABLED_NOTICE);
+      });
+      return;
+    }
     await runAction("live-avatar-speak", "Gửi lời dẫn tới LiveAvatar", () =>
       api.speakWithLiveAvatar(
         activeTenantID,
@@ -102,6 +112,12 @@ export function createVoicesActions(context: VoicesContext) {
   }
 
   async function chatWithLiveAvatar(message: string) {
+    if (directInputDisabled?.()) {
+      await runAction("live-avatar-chat", "Tạo câu trả lời và phát qua avatar", async () => {
+        throw new Error(DIRECT_INPUT_DISABLED_NOTICE);
+      });
+      return;
+    }
     await runAction("live-avatar-chat", "Tạo câu trả lời và phát qua avatar", () =>
       api.chatWithLiveAvatar(
         activeTenantID,

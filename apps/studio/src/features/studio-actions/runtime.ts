@@ -23,6 +23,7 @@ import {
   requireShownGeneration,
   shownExecutions,
 } from "./executionOutcome";
+import { DIRECT_INPUT_DISABLED_NOTICE } from "./directInput";
 import { startGuidedPreparation, withGuidedErrors } from "./guidedSession";
 
 // P0-FB-016: a fresh command_id per click; same-click retries replay it.
@@ -260,6 +261,17 @@ export function createRuntimeActions(context: RuntimeContext) {
   }
 
   async function sayWithAIRuntime(text: string) {
+    // P0 is selected from server data only; no say request is sent for it.
+    // A failed session read falls back to readiness alone; the API refuses P0 say anyway.
+    const session = await api
+      .getAIRuntimeSession(activeTenantID, selectedStream.id)
+      .catch(() => null);
+    if (await isP0(session?.metadata)) {
+      await runAction("ai-runtime-say", "Gửi lời dẫn cho KOL AI", async () => {
+        throw new Error(DIRECT_INPUT_DISABLED_NOTICE);
+      });
+      return;
+    }
     await runAction("ai-runtime-say", "Gửi lời dẫn cho KOL AI", () =>
       api.sayWithAIRuntime(activeTenantID, selectedStream.id, text),
     );

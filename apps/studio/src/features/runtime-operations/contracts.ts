@@ -26,6 +26,20 @@ export type Operation = {
 };
 
 export type Catalog = { operations: Operation[]; schemas: Record<string, Schema> };
+
+// P0-FB-015 (C1): session-scoped mutations and the LiveKit room grant leave the
+// generic operator catalog; the tenant-scoped Studio actions are the only path.
+// The API drops them too; this keeps an older catalog from offering them.
+export function isSessionMutation(operation: Pick<Operation, "method" | "path">): boolean {
+  if (operation.path.includes("/media/livekit/room/")) return true;
+  return (
+    operation.method.toUpperCase() !== "GET" && /\/sessions\/\{[^}/]+\}(\/|$)/.test(operation.path)
+  );
+}
+
+export function withoutSessionMutations(catalog: Catalog): Catalog {
+  return { ...catalog, operations: catalog.operations.filter((item) => !isSessionMutation(item)) };
+}
 export type OperationInput = {
   operation_id: string;
   parameters: Record<string, string>;
@@ -80,10 +94,6 @@ const actions: Record<string, string> = {
   "generation-preview": "Xem kế hoạch tạo",
   regenerate: "Tạo lại",
   submit: "Kiểm tra bản nháp",
-  say: "Cho AI nói",
-  interrupt: "Ngắt lời",
-  stop: "Kết thúc phiên",
-  attach: "Gắn sản phẩm",
   "script-set": "Gắn bộ kịch bản",
   preset: "Áp dụng giọng có sẵn",
   preview: "Nghe thử giọng",
@@ -96,8 +106,6 @@ export function operationLabel(operation: Operation): string {
   const tail = operation.path.split("/").at(-1) || "";
   if (operation.path.endsWith("/config"))
     return operation.method === "GET" ? "Xem cấu hình" : "Cập nhật cấu hình phiên";
-  if (operation.path.endsWith("/plan/create")) return "Tạo kế hoạch phiên";
-  if (operation.path.includes("/media/livekit/")) return "Mở quyền xem trực tiếp";
   if (actions[tail]) return actions[tail];
   if (operation.method === "GET") return tail.startsWith("{") ? "Xem chi tiết" : "Xem danh sách";
   return (

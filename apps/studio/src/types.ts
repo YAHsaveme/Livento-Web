@@ -365,12 +365,6 @@ export interface AIRuntimeMediaSourcesResponse {
 export type StudioLiveKitMedia =
   AIRuntimeMediaSource[] | AIRuntimeMediaToken | LiveAvatarMediaToken | null;
 
-export interface AIRuntimeChatResult {
-  accepted: boolean;
-  comment_id?: string;
-  queue_stats?: Record<string, unknown>;
-}
-
 export type LiveAvatarSessionStatus = "starting" | "active" | "stopping" | "stopped" | "failed";
 export type LiveAvatarConnectionState =
   "connecting" | "connected" | "closing" | "closed" | "failed";
@@ -445,17 +439,6 @@ export interface TTSVoiceProfile {
 export interface TTSVoiceProfileResult {
   profile: TTSVoiceProfile;
   replayed: boolean;
-}
-
-export interface AIRuntimeComment {
-  text: string;
-  t?: number;
-}
-
-export interface AIRuntimeIngestInput {
-  comments: AIRuntimeComment[];
-  viewer_count?: number;
-  msg_rate?: number;
 }
 
 export interface AIRuntimeRunPlan {
@@ -596,6 +579,18 @@ export interface ModerationQueueItem {
   reviewer_id?: string;
   due_at?: string;
   created_at?: string;
+}
+
+// Audit event of a queue item. approved_not_delivered (P0-FB-015) records that an
+// approval never reached the AI, with metadata.reason.
+export interface ModerationQueueEvent {
+  id: string;
+  item_id: string;
+  event_type:
+    "created" | "updated" | "assigned" | "decision" | "deleted" | "approved_not_delivered";
+  reason?: string;
+  metadata?: Record<string, unknown>;
+  occurred_at?: string;
 }
 
 export interface RuleEvaluationResult {
@@ -835,25 +830,6 @@ export interface CreatedCommentRelayGrant {
   grant: CommentRelayGrant;
   token: string;
   ingest_path: string;
-}
-
-export type AIRuntimeEventType = "viewer.comment" | "viewer.join" | "viewer.follow" | "viewer.like";
-
-export interface AIRuntimePlatformEvent {
-  event_id: string;
-  platform: string;
-  source_stream_id: string;
-  occurred_at: number;
-  type: AIRuntimeEventType;
-  viewer?: { viewer_id: string; display_name?: string; avatar_url?: string };
-  payload: { text?: string; count?: number };
-}
-
-export interface AIRuntimeEventsResponse {
-  events: Array<{ event_id: string; status: string; comment_id?: string; reason?: string }>;
-  accepted: number;
-  duplicate: number;
-  rejected: number;
 }
 
 export interface AIRuntimeRuntimeConfig {

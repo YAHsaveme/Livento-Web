@@ -10,6 +10,7 @@ import "./tiktokPosting.test";
 import "./oauthCallback.test";
 import "./facebookConnection.test";
 import "./executionOutcome.test";
+import "./directInput.test";
 import {
   displayVideoCount,
   safeTikTokURL,

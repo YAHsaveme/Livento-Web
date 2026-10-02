@@ -1,8 +1,10 @@
 import { api } from "../../api";
-import type { Catalog, OperationInput } from "./contracts";
+import { withoutSessionMutations, type Catalog, type OperationInput } from "./contracts";
 
-export function loadRuntimeCatalog(): Promise<Catalog> {
-  return api.request<Catalog>("/operations/ai-runtime/capabilities", {});
+export async function loadRuntimeCatalog(): Promise<Catalog> {
+  return withoutSessionMutations(
+    await api.request<Catalog>("/operations/ai-runtime/capabilities", {}),
+  );
 }
 
 export async function executeRuntimeOperation(

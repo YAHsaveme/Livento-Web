@@ -92,6 +92,13 @@
   line-height: 1.5;
 }
 
+.moderation-outcome {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
 .row-actions {
   display: grid;
   align-content: start;

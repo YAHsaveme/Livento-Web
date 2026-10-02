@@ -20,6 +20,10 @@ import { createBroadcastActions } from "./features/studio-actions/broadcast";
 import { createHostsActions } from "./features/studio-actions/hosts";
 import { createMediaActions } from "./features/studio-actions/media";
 import { createModerationActions } from "./features/studio-actions/moderation";
+import {
+  fetchApprovalEvents,
+  itemsNeedingOutcome,
+} from "./features/studio-actions/moderationOutcome";
 import { createPlatformsActions } from "./features/studio-actions/platforms";
 import { createProjectsActions } from "./features/studio-actions/projects";
 import { createRuntimeActions } from "./features/studio-actions/runtime";
@@ -82,6 +86,7 @@ import type {
   LiveKitEgress,
   MerchantPreparation,
   LiveMetric,
+  ModerationQueueEvent,
   ModerationQueueItem,
   Platform,
   PlatformIntegrationStatus,
@@ -122,6 +127,7 @@ function App() {
   const [selectedStreamID, setSelectedStreamID] = useState(defaultSessionID);
   const [streamEvents, setStreamEvents] = useState<StatusEvent[]>(seedStreamEvents);
   const [moderationItems, setModerationItems] = useState<ModerationQueueItem[]>(seedModeration);
+  const [approvalEvents, setApprovalEvents] = useState<Record<string, ModerationQueueEvent[]>>({});
   const [artifacts, setArtifacts] = useState<Artifact[]>(seedArtifacts);
   const [budgetSummary, setBudgetSummary] = useState<BudgetSummary>(seedBudgetSummary);
   const [analyticsOverview, setAnalyticsOverview] =
@@ -233,6 +239,26 @@ function App() {
       },
     ];
   }, [configs.length, hosts.length, moderationItems, platformIntegrations, streams]);
+
+  // P0-FB-015: read the audit trail of approved chat items so an approval that was
+  // never delivered is shown truthfully. Re-read on each visit to the module.
+  useEffect(() => {
+    if (activeModule !== "moderation" || !activeTenantID) return;
+    const wanted = itemsNeedingOutcome(moderationItems, approvalEvents);
+    if (wanted.length === 0) return;
+    let current = true;
+    void fetchApprovalEvents(
+      (id) => api.listModerationQueueEvents(activeTenantID, id),
+      wanted,
+    ).then((loaded) => {
+      if (current && Object.keys(loaded).length > 0)
+        setApprovalEvents((known) => ({ ...known, ...loaded }));
+    });
+    return () => {
+      current = false;
+    };
+    // approvalEvents is deliberately not a dependency: re-reading happens per visit/item change.
+  }, [activeModule, activeTenantID, moderationItems]);
 
   const liveReadiness = useMemo(() => {
     const statusIndex = statusOrder.indexOf(selectedStream.status);
@@ -715,6 +741,7 @@ function App() {
     runAction,
     setVoiceProfiles,
     selectedVoiceProfileID,
+    directInputDisabled: () => p0Execution,
   });
   const {
     requestMediaJob,
@@ -1021,6 +1048,7 @@ function App() {
         return (
           <ModerationPanel
             items={moderationItems}
+            approvalEvents={approvalEvents}
             text={moderationText}
             result={moderationResult}
             autoModeration={autoModeration}
