@@ -189,6 +189,9 @@ jobs:
         run: npx playwright install chromium
 
       - name: Run visual checks against the Vite dev server
+        env:
+          # Runner has no sudo; chromium shared libs (nspr/nss/alsa) are extracted user-space here.
+          LD_LIBRARY_PATH: /home/anh/pwlibs/usr/lib/x86_64-linux-gnu
         shell: bash
         run: |
           set -euo pipefail
