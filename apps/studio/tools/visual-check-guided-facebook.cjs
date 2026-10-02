@@ -18,8 +18,12 @@ const connection={id:'dev-connection',tenant_id:'fixture-tenant',platform:'faceb
 api.listPlatformConnections=async(_tenant,platform)=>platform==='facebook'?[connection,{...connection,id:'expired',account_name:'Page hết hạn',token_expires_at:'2000-01-01T00:00:00Z'}, {...connection,id:'blocked',account_name:'Page thiếu quyền',facebook_comment_access:{allowed:false,mode:'DEVELOPMENT_TEST',blocked_reason:'required_permissions_missing',missing_permissions:['pages_manage_posts']}}]:[];
 api.getFacebookLiveBinding=async()=>({state:'bound',external_session_id:'fixture-live-009'});
 api.getStreamReadiness=async()=>({session_id:'fixture-session',status:caseName==='ready'?'ready':'preparing',preparation_mode:'merchant_preparation_required',dependency_ready:caseName==='ready',runtime:{status:'active',merchant_binding_verified:caseName==='ready'},platform:{platform:'facebook',live_bound:true,live_binding_state:'bound'},media_ready:false,viewer_ready:false,blockers:caseName==='ready'?['media_capability_unavailable']:['merchant_binding_required','session_not_ready','media_capability_unavailable'],evidence_source:'server_verified'});
+if(caseName==='binding-failed'||caseName==='ancillary-failed') api.getFacebookLiveBinding=async()=>{throw {code:'FACEBOOK_LIVE_RECONCILIATION_REQUIRED',status:409}};
+if(caseName==='connections-failed'||caseName==='ancillary-failed') api.listPlatformConnections=async()=>{throw new Error('Fixture: connections unavailable')};
+if(caseName==='readiness-failed') api.getStreamReadiness=async()=>{throw new Error('Fixture: readiness unavailable')};
 const props=caseName==='identity'?{tenantID:'fixture-tenant',disabled:false,onChange:(value)=>window.selectedIdentity=value,onOpenPlatforms:()=>{}}:{stream:{id:'fixture-session',tenant_id:'fixture-tenant',platform:'facebook',platform_connection_id:'dev-connection',platform_account_id:'dev-page',status:caseName==='ready'?'ready':'preparing'}};
 const component = caseName.startsWith('journey') ? (await import('/tools/fixtures/guided-facebook.tsx')).GuidedFacebookFixture : caseName==='identity'?GuidedPlatformIdentity:FacebookPreparationStatus;
+if(caseName.endsWith('-failed')) props.onContinue=()=>{};
 createRoot(document.getElementById('fixture')).render(React.createElement(component,props));
 </script></body></html>`;
 (async () => {
@@ -30,7 +34,17 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
   fs.writeFileSync(preview, html);
   try {
     for (const width of [1440, 390])
-      for (const caseName of ["identity", "preparing", "ready", "journey", "journey-retry"]) {
+      for (const caseName of [
+        "identity",
+        "preparing",
+        "ready",
+        "journey",
+        "journey-retry",
+        "binding-failed",
+        "connections-failed",
+        "ancillary-failed",
+        "readiness-failed",
+      ]) {
         const page = await browser.newPage({
           viewport: { width, height: width === 390 ? 844 : 1000 },
         });
@@ -122,6 +136,36 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
             await select.locator('option[value="blocked"]').evaluate((option) => option.disabled),
             true,
           );
+        } else if (caseName.endsWith("-failed")) {
+          const next = page.getByRole("button", { name: "Tiếp tục", exact: true });
+          if (caseName === "readiness-failed") {
+            await page
+              .getByRole("alert")
+              .filter({ hasText: "Fixture: readiness unavailable" })
+              .waitFor();
+            assert.equal(await next.isDisabled(), true);
+            assert.equal(await page.getByRole("status").count(), 0);
+            assert.equal(await page.getByText("Live đã liên kết:", { exact: false }).count(), 0);
+          } else {
+            await page
+              .getByRole("status")
+              .filter({ hasText: "Máy chủ chưa xác nhận phiên sẵn sàng" })
+              .waitFor();
+            assert.equal(await next.isDisabled(), false);
+            if (caseName === "binding-failed" || caseName === "ancillary-failed") {
+              await page
+                .getByRole("alert")
+                .filter({ hasText: "Kết quả tạo Live cần được đối soát" })
+                .waitFor();
+              assert.equal(await page.getByText("Live đã liên kết:", { exact: false }).count(), 0);
+            }
+            if (caseName === "connections-failed" || caseName === "ancillary-failed") {
+              await page
+                .getByText("Chưa xác định được chế độ truy cập Meta.", { exact: true })
+                .waitFor();
+              assert.equal(await page.getByText("Chế độ phát triển", { exact: false }).count(), 0);
+            }
+          }
         } else {
           await page.getByText("Live đã liên kết:", { exact: false }).waitFor();
           assert.equal(
@@ -133,9 +177,10 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
               .getByRole("heading", { name: "Phiên đã sẵn sàng — chưa phát tới người xem" })
               .waitFor();
         }
-        await page
-          .getByText("Chế độ phát triển (tài sản thử nghiệm được phép)", { exact: false })
-          .waitFor();
+        if (!["connections-failed", "ancillary-failed", "readiness-failed"].includes(caseName))
+          await page
+            .getByText("Chế độ phát triển (tài sản thử nghiệm được phép)", { exact: false })
+            .waitFor();
         await page.screenshot({
           path: path.join(output, caseName + "-" + width + ".png"),
           fullPage: true,

@@ -6,10 +6,16 @@ import {
   guidedCreateSignature,
   guidedErrorMessage,
   guidedErrorMessages,
+  loadFacebookPreparationSnapshot,
   startGuidedPreparation,
   requireGuidedReady,
 } from "../src/features/studio-actions/guidedSession.ts";
-import type { PlatformOAuthConnection, StreamSession, StreamReadiness } from "../src/types.ts";
+import type {
+  FacebookLiveBinding,
+  PlatformOAuthConnection,
+  StreamSession,
+  StreamReadiness,
+} from "../src/types.ts";
 
 const connection = {
   id: "connection",
@@ -140,4 +146,107 @@ test("launch requires server READY and Facebook never reaches media/go-live", as
 test("all guided server error codes have an actionable message", () => {
   for (const [code, message] of Object.entries(guidedErrorMessages))
     assert.equal(guidedErrorMessage({ code }), message);
+});
+
+const binding: FacebookLiveBinding = {
+  id: "binding",
+  tenant_id: "tenant",
+  session_id: "session",
+  platform_connection_id: "connection",
+  page_id: "page",
+  external_session_id: "live",
+  state: "bound",
+};
+
+for (const bindingFails of [false, true])
+  for (const connectionsFail of [false, true])
+    for (const liveBound of [false, true])
+      test(`preparation preserves server readiness: bindingFails=${bindingFails}, connectionsFail=${connectionsFail}, liveBound=${liveBound}`, async () => {
+        const serverReadiness = {
+          ...readiness,
+          dependency_ready: false,
+          platform: { platform: "facebook", live_bound: liveBound },
+          blockers: ["facebook_live_binding_required", "session_not_ready"],
+        };
+        const calls: unknown[][] = [];
+        const snapshot = await loadFacebookPreparationSnapshot(
+          {
+            getFacebookLiveBinding: async (...args) => {
+              calls.push(["binding", ...args]);
+              if (bindingFails)
+                throw { status: 409, code: "FACEBOOK_LIVE_RECONCILIATION_REQUIRED" };
+              return binding;
+            },
+            getStreamReadiness: async (...args) => {
+              calls.push(["readiness", ...args]);
+              return serverReadiness;
+            },
+            listPlatformConnections: async (...args) => {
+              calls.push(["connections", ...args]);
+              if (connectionsFail) throw new Error("Connections unavailable");
+              return [connection];
+            },
+          },
+          stream,
+        );
+        assert.equal(snapshot.readiness, serverReadiness);
+        assert.deepEqual(snapshot.readiness.blockers, [
+          "facebook_live_binding_required",
+          "session_not_ready",
+        ]);
+        assert.equal(snapshot.readiness.platform.live_bound, liveBound);
+        assert.equal(snapshot.binding, bindingFails ? undefined : binding);
+        assert.equal(
+          snapshot.bindingError,
+          bindingFails ? guidedErrorMessages.FACEBOOK_LIVE_RECONCILIATION_REQUIRED : undefined,
+        );
+        assert.equal(snapshot.development, connectionsFail ? null : true);
+        assert.deepEqual(calls, [
+          ["binding", "tenant", "session"],
+          ["readiness", "tenant", "session"],
+          ["connections", "tenant", "facebook"],
+        ]);
+      });
+
+for (const ancillaryFails of [false, true])
+  test(`readiness failure rejects the preparation snapshot: ancillaryFails=${ancillaryFails}`, async () => {
+    const failure = new Error("Readiness unavailable");
+    await assert.rejects(
+      loadFacebookPreparationSnapshot(
+        {
+          getFacebookLiveBinding: async () => {
+            if (ancillaryFails) throw new Error("Binding unavailable");
+            return binding;
+          },
+          getStreamReadiness: async () => {
+            throw failure;
+          },
+          listPlatformConnections: async () => {
+            if (ancillaryFails) throw new Error("Connections unavailable");
+            return [connection];
+          },
+        },
+        stream,
+      ),
+      (error) => error === failure,
+    );
+  });
+
+test("preparation development disclosure follows only the selected connection", async () => {
+  for (const connections of [
+    [{ ...connection, facebook_comment_access: { allowed: true, mode: "PRODUCTION" } }],
+    [{ ...connection, id: "another-connection" }],
+  ]) {
+    const snapshot = await loadFacebookPreparationSnapshot(
+      {
+        getFacebookLiveBinding: async () => binding,
+        getStreamReadiness: async () => readiness,
+        listPlatformConnections: async () => connections as PlatformOAuthConnection[],
+      },
+      stream,
+    );
+    assert.equal(snapshot.development, false);
+    assert.equal(snapshot.readiness, readiness);
+    assert.equal(snapshot.binding, binding);
+  }
 });

@@ -1,4 +1,5 @@
 import type {
+  FacebookLiveBinding,
   GuidedSessionIdentity,
   PlatformOAuthConnection,
   StreamReadiness,
@@ -81,6 +82,40 @@ export function guidedErrorMessage(error: unknown) {
     guidedErrorMessages[code] ||
     (error instanceof Error ? error.message : "Không thể hoàn tất thao tác.")
   );
+}
+
+export interface FacebookPreparationSnapshot {
+  readiness: StreamReadiness;
+  binding?: FacebookLiveBinding;
+  bindingError?: string;
+  development: boolean | null;
+}
+
+export async function loadFacebookPreparationSnapshot(
+  client: Pick<
+    LiventoApi,
+    "getFacebookLiveBinding" | "getStreamReadiness" | "listPlatformConnections"
+  >,
+  stream: StreamSession,
+): Promise<FacebookPreparationSnapshot> {
+  const [binding, readiness, connections] = await Promise.allSettled([
+    client.getFacebookLiveBinding(stream.tenant_id, stream.id),
+    client.getStreamReadiness(stream.tenant_id, stream.id),
+    client.listPlatformConnections(stream.tenant_id, "facebook"),
+  ]);
+  // Only server readiness can establish blockers and whether Continue is available.
+  if (readiness.status === "rejected") throw readiness.reason;
+  return {
+    readiness: readiness.value,
+    ...(binding.status === "fulfilled"
+      ? { binding: binding.value }
+      : { bindingError: guidedErrorMessage(binding.reason) }),
+    development:
+      connections.status === "fulfilled"
+        ? connections.value.find((connection) => connection.id === stream.platform_connection_id)
+            ?.facebook_comment_access?.mode === "DEVELOPMENT_TEST"
+        : null,
+  };
 }
 
 export async function withGuidedErrors<T>(action: () => Promise<T>): Promise<T> {

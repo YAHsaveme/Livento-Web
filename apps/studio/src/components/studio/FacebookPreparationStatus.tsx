@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api";
-import type { FacebookLiveBinding, StreamReadiness, StreamSession } from "../../types";
+import type { StreamSession } from "../../types";
 import {
   facebookDevelopmentLabel,
   guidedErrorMessage,
+  loadFacebookPreparationSnapshot,
   readinessMessage,
+  type FacebookPreparationSnapshot,
 } from "../../features/studio-actions/guidedSession";
 
 export function FacebookPreparationStatus({
@@ -14,31 +16,16 @@ export function FacebookPreparationStatus({
   stream: StreamSession;
   onContinue?: () => void;
 }) {
-  const [snapshot, setSnapshot] = useState<{
-    binding: FacebookLiveBinding;
-    readiness: StreamReadiness;
-    development: boolean;
-  } | null>(null);
+  const [snapshot, setSnapshot] = useState<FacebookPreparationSnapshot | null>(null);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     let canceled = false;
     setSnapshot(null);
     setError("");
-    void Promise.all([
-      api.getFacebookLiveBinding(stream.tenant_id, stream.id),
-      api.getStreamReadiness(stream.tenant_id, stream.id),
-      api.listPlatformConnections(stream.tenant_id, "facebook"),
-    ])
-      .then(([binding, readiness, connections]) => {
-        if (!canceled)
-          setSnapshot({
-            binding,
-            readiness,
-            development:
-              connections.find((connection) => connection.id === stream.platform_connection_id)
-                ?.facebook_comment_access?.mode === "DEVELOPMENT_TEST",
-          });
+    void loadFacebookPreparationSnapshot(api, stream)
+      .then((result) => {
+        if (!canceled) setSnapshot(result);
       })
       .catch((cause) => {
         if (!canceled) setError(guidedErrorMessage(cause));
@@ -57,11 +44,15 @@ export function FacebookPreparationStatus({
       <p>Page: {stream.platform_account_id}</p>
       {snapshot && (
         <>
-          <p>
-            Live đã liên kết: {snapshot.binding.external_session_id || "Đang chờ"} ·{" "}
-            {snapshot.binding.state}
-          </p>
-          {snapshot.development && <p>{facebookDevelopmentLabel}</p>}
+          {snapshot.binding && (
+            <p>
+              Live đã liên kết: {snapshot.binding.external_session_id || "Đang chờ"} ·{" "}
+              {snapshot.binding.state}
+            </p>
+          )}
+          {snapshot.bindingError && <p role="alert">{snapshot.bindingError}</p>}
+          {snapshot.development === true && <p>{facebookDevelopmentLabel}</p>}
+          {snapshot.development === null && <p>Chưa xác định được chế độ truy cập Meta.</p>}
           <p role="status">{readinessMessage(snapshot.readiness)}</p>
         </>
       )}
