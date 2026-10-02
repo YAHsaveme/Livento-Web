@@ -681,6 +681,8 @@ function App() {
     stopLiveAvatar,
     openLiveAvatarPreview,
   } = createRuntimeActions({
+    upsertStream,
+    refreshProfessionalStudio,
     runAction,
     activeTenantID,
     selectedStream,

@@ -59,6 +59,45 @@ test("feature clients preserve tenant routing and keep access tokens out of stor
   assert.equal(storageWrites, 0);
 });
 
+test("Guided clients use the Phase C and 009 routes with explicit identity and no Live ID override", async () => {
+  const calls: Array<{ url: string; method: string; body: unknown }> = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({
+      url: String(url),
+      method: options?.method || "GET",
+      body: options?.body ? JSON.parse(String(options.body)) : null,
+    });
+    return Response.json({ success: true, data: { id: "session" } });
+  };
+  await client.getStream("tenant", "session");
+  await client.getStreamReadiness("tenant", "session");
+  await client.createFacebookLiveBinding("tenant", {
+    id: "session",
+    platform_connection_id: "connection",
+    platform_account_id: "9007199254740993123",
+    title: "Title",
+    external_session_id: "must-not-override",
+  } as any);
+  await client.getFacebookLiveBinding("tenant", "session");
+  const base = "http://livento.test/api/v1/workspaces/tenant";
+  assert.deepEqual(calls, [
+    { url: `${base}/streams/session/`, method: "GET", body: null },
+    { url: `${base}/streams/session/readiness`, method: "GET", body: null },
+    {
+      url: `${base}/platforms/facebook/sessions/session/live/binding`,
+      method: "POST",
+      body: {
+        platform_connection_id: "connection",
+        page_id: "9007199254740993123",
+        title: "Title",
+        description: "",
+      },
+    },
+    { url: `${base}/platforms/facebook/sessions/session/live/binding`, method: "GET", body: null },
+  ]);
+  assert.equal(storageWrites, 0);
+});
+
 test("merchant readiness requires an exact successful binding and recovers on retry", async () => {
   const preparation: MerchantPreparation = {
     id: "script-set-1",

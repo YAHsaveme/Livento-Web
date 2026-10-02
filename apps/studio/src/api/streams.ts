@@ -11,12 +11,87 @@ import type {
   StatusEvent,
   StreamCastMember,
   StreamSession,
+  StreamReadiness,
+  FacebookLiveBinding,
 } from "../types";
 import type { ApiTransport } from "./transport";
 import { asArray } from "./helpers";
 
 export function createStreamsApi(transport: ApiTransport) {
   const actions = {
+    async getStream(tenantID: string, sessionID: string): Promise<StreamSession> {
+      return transport.request(`/workspaces/${tenantID}/streams/${sessionID}/`, {
+        mock: streams.find((stream) => stream.id === sessionID) || {
+          ...streams[0],
+          id: sessionID,
+          tenant_id: tenantID,
+        },
+      });
+    },
+
+    async getStreamReadiness(tenantID: string, sessionID: string): Promise<StreamReadiness> {
+      return transport.request(`/workspaces/${tenantID}/streams/${sessionID}/readiness`, {
+        mock: {
+          session_id: sessionID,
+          status: "preparing",
+          preparation_mode: "merchant_preparation_required",
+          dependency_ready: false,
+          runtime: { status: "starting", merchant_binding_verified: false },
+          platform: { platform: "facebook", live_bound: false },
+          media_ready: false,
+          viewer_ready: false,
+          blockers: ["merchant_binding_required", "media_capability_unavailable"],
+          evidence_source: "server_verified",
+        },
+      });
+    },
+
+    async createFacebookLiveBinding(
+      tenantID: string,
+      stream: StreamSession,
+    ): Promise<FacebookLiveBinding> {
+      return transport.request(
+        `/workspaces/${tenantID}/platforms/facebook/sessions/${stream.id}/live/binding`,
+        {
+          method: "POST",
+          body: {
+            platform_connection_id: stream.platform_connection_id,
+            page_id: stream.platform_account_id,
+            title: stream.title,
+            description: stream.description || "",
+          },
+          mock: {
+            id: `binding-${stream.id}`,
+            tenant_id: tenantID,
+            session_id: stream.id,
+            platform_connection_id: stream.platform_connection_id || "",
+            page_id: stream.platform_account_id,
+            external_session_id: "mock-facebook-live",
+            state: "bound",
+          },
+        },
+      );
+    },
+
+    async getFacebookLiveBinding(
+      tenantID: string,
+      sessionID: string,
+    ): Promise<FacebookLiveBinding> {
+      return transport.request(
+        `/workspaces/${tenantID}/platforms/facebook/sessions/${sessionID}/live/binding`,
+        {
+          mock: {
+            id: `binding-${sessionID}`,
+            tenant_id: tenantID,
+            session_id: sessionID,
+            platform_connection_id: "",
+            page_id: "",
+            external_session_id: "",
+            state: "creating",
+          },
+        },
+      );
+    },
     async listStreams(tenantID = defaultTenantID): Promise<StreamSession[]> {
       const result = await transport.request<StreamSession[] | null>(
         `/workspaces/${tenantID}/streams/`,

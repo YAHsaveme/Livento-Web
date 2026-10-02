@@ -130,6 +130,7 @@ export function StudioProjectEditor({
   onContinue: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const projectEditable = ["draft", "scheduled"].includes(stream.status);
   const attachmentCountRef = useRef(sessionAssets.length);
   const [filter, setFilter] = useState<LibraryFilter>("all");
   const [title, setTitle] = useState(stream.title);
@@ -212,7 +213,7 @@ export function StudioProjectEditor({
   }
 
   async function saveAndContinue() {
-    if (!(await saveProject())) return;
+    if (projectEditable && !(await saveProject())) return;
     if (!ready) {
       if (!runtimeActive) await onStartRuntime();
       else await onCreateMerchantPreparation();
@@ -235,7 +236,7 @@ export function StudioProjectEditor({
           <input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            disabled={!canOperate || busy}
+            disabled={!canOperate || busy || !projectEditable}
             maxLength={180}
           />
         </label>
@@ -243,7 +244,7 @@ export function StudioProjectEditor({
           type="button"
           className="studio-secondary-button"
           onClick={() => void saveProject()}
-          disabled={!canOperate || busy || !title.trim()}
+          disabled={!canOperate || busy || !title.trim() || !projectEditable}
         >
           <Save size={16} /> Lưu
         </button>
@@ -332,7 +333,7 @@ export function StudioProjectEditor({
                     aria-checked={canvasFormat === format.id}
                     className={canvasFormat === format.id ? "is-active" : ""}
                     onClick={() => setCanvasFormat(format.id)}
-                    disabled={!canOperate || busy}
+                    disabled={!canOperate || busy || !projectEditable}
                     title={format.detail}
                   >
                     <Icon size={15} />
@@ -528,13 +529,19 @@ export function StudioProjectEditor({
             <span>
               <strong>Kịch bản gợi ý</strong>
               <small>AI tuân theo nội dung đã duyệt trong suốt phiên phát.</small>
+              {!projectEditable && (
+                <small>
+                  Tên, tỷ lệ màn hình và gợi ý đã khóa khi bắt đầu chuẩn bị. Bạn vẫn có thể rà soát
+                  và duyệt nội dung bên dưới.
+                </small>
+              )}
             </span>
             <textarea
               value={script}
               onChange={(event) => setScript(event.target.value)}
               placeholder="Ví dụ: Chào khách, giới thiệu ưu đãi, trả lời câu hỏi..."
               rows={6}
-              disabled={!canOperate || busy}
+              disabled={!canOperate || busy || !projectEditable}
             />
           </label>
           <MerchantPreparationReview
@@ -569,7 +576,7 @@ export function StudioProjectEditor({
           {ready
             ? "Tiếp tục chọn kênh"
             : !runtimeActive
-              ? "Chuẩn bị KOL AI"
+              ? "Bắt đầu chuẩn bị"
               : "Chuẩn bị để rà soát"}
         </button>
       </footer>
