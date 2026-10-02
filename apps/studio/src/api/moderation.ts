@@ -1,5 +1,5 @@
 import { defaultTenantID, moderationItems, workspaces } from "../mockData";
-import type { ModerationQueueItem, RuleEvaluationResult } from "../types";
+import type { ModerationQueueEvent, ModerationQueueItem, RuleEvaluationResult } from "../types";
 import type { ApiTransport } from "./transport";
 import { asArray } from "./helpers";
 
@@ -53,6 +53,19 @@ export function createModerationApi(transport: ApiTransport) {
         mock: { items: moderationItems, limit: 50, offset: 0 },
       });
       return { ...result, items: asArray(result.items) };
+    },
+
+    // Audit trail of one item. The only place a manual chat approval that was
+    // never delivered (approved_not_delivered) becomes visible.
+    async listModerationQueueEvents(
+      tenantID: string,
+      itemID: string,
+    ): Promise<ModerationQueueEvent[]> {
+      const result = await transport.request<{ events?: ModerationQueueEvent[] | null }>(
+        `/workspaces/${tenantID}/moderation/queue/${itemID}/events?limit=200`,
+        { mock: { events: [] }, fallbackOnError: false },
+      );
+      return asArray(result.events);
     },
 
     async decideModeration(

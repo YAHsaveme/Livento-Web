@@ -1,7 +1,7 @@
 import type { ApiEnvelope, ConnectionMode, TokenResponse, User } from "../types";
 import { accessTokenNeedsRefresh, redirectToLogin } from "../auth/session";
 import { ApiError } from "./errors";
-import { delay, isEnvelope, httpErrorMessage } from "./helpers";
+import { delay, isEnvelope, httpErrorMessage, typedErrorMessage } from "./helpers";
 
 const tokenKey = "livento.access_token";
 const refreshTokenKey = "livento.refresh_token";
@@ -246,8 +246,8 @@ export class ApiTransport {
         if (contentType.includes("application/json")) {
           const errorPayload = (await response.json()) as ApiEnvelope<unknown>;
           if (isEnvelope(errorPayload) && errorPayload.error) {
-            message = errorPayload.error.message || message;
             code = errorPayload.error.code || code;
+            message = typedErrorMessage(code) || errorPayload.error.message || message;
           }
         }
         throw new ApiError(message, code, response.status);

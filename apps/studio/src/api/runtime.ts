@@ -1,10 +1,6 @@
 import { workspaces } from "../mockData";
 import type {
   AIRuntimeCatalogPreparation,
-  AIRuntimeChatResult,
-  AIRuntimeIngestInput,
-  AIRuntimePlatformEvent,
-  AIRuntimeEventsResponse,
   AIRuntimeRuntimeConfig,
   AIRuntimeHealth,
   AIRuntimeMediaToken,
@@ -152,21 +148,6 @@ export function createRuntimeApi(transport: ApiTransport) {
       );
     },
 
-    async sendAIRuntimeEvents(
-      tenantID: string,
-      streamSessionID: string,
-      events: AIRuntimePlatformEvent[],
-    ): Promise<AIRuntimeEventsResponse> {
-      return transport.request<AIRuntimeEventsResponse>(
-        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/events`,
-        {
-          method: "POST",
-          body: { events },
-          fallbackOnError: false,
-        },
-      );
-    },
-
     async applyAIRuntimeConfig(
       tenantID: string,
       streamSessionID: string,
@@ -192,37 +173,6 @@ export function createRuntimeApi(transport: ApiTransport) {
         {
           method: "PUT",
           body: { script_set_id: scriptSetID },
-          fallbackOnError: false,
-        },
-      );
-    },
-
-    async sendAIRuntimeChat(
-      tenantID: string,
-      streamSessionID: string,
-      text: string,
-      author = "viewer",
-    ): Promise<AIRuntimeChatResult> {
-      return transport.request<AIRuntimeChatResult>(
-        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/chat`,
-        {
-          method: "POST",
-          body: { text, author },
-          fallbackOnError: false,
-        },
-      );
-    },
-
-    async ingestAIRuntimeComments(
-      tenantID: string,
-      streamSessionID: string,
-      input: AIRuntimeIngestInput,
-    ): Promise<Record<string, unknown>> {
-      return transport.request<Record<string, unknown>>(
-        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/ingest`,
-        {
-          method: "POST",
-          body: input,
           fallbackOnError: false,
         },
       );

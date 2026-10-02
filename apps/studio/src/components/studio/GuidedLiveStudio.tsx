@@ -458,6 +458,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
           runtimeActive={runtimeActive}
           onNarrate={props.onLiveAvatarSpeak}
           onSay={props.onSay}
+          directInputDisabled={props.p0Execution}
           onInterrupt={props.onInterruptRuntime}
           onTransition={props.onTransition}
           onOpenModeration={props.onOpenModeration}

@@ -21,6 +21,21 @@ export function httpErrorMessage(status: number): string {
   }
 }
 
+// P0-FB-015: typed API rejections shown in Vietnamese instead of the server's
+// English text. Unknown codes keep the server message.
+const typedErrorMessages: Record<string, string> = {
+  DIRECT_INPUT_DISABLED:
+    "Phiên AI P0 không nhận nội dung nhập trực tiếp. Bình luận của người xem chỉ đến KOL AI sau khi được kiểm duyệt.",
+  CHAT_APPROVAL_REQUIRES_DECISION:
+    "Bình luận chỉ được duyệt bằng thao tác Duyệt trong hàng đợi kiểm duyệt, không đổi trạng thái trực tiếp.",
+  CHAT_APPROVAL_UNAVAILABLE:
+    "Chưa ghi nhận được quyết định duyệt vì kho lưu trữ chưa sẵn sàng. Hãy thử lại sau.",
+};
+
+export function typedErrorMessage(code: string): string | undefined {
+  return typedErrorMessages[code];
+}
+
 export function isEnvelope<T>(value: ApiEnvelope<T> | T): value is ApiEnvelope<T> {
   return typeof value === "object" && value !== null && "success" in value;
 }
