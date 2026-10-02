@@ -430,36 +430,79 @@ test("on-air Stop never dead-ends: stale cache, no cache, failed read, server 40
   }
 });
 
-test("on-air Stop routes by server readiness even without a runtime session marker", async () => {
+// R1/O3: the AI-panel Stop and Interrupt use the execution command only when the
+// session advertises it; otherwise the legacy runtime call (the API refuses it on
+// rescue-marked sessions, so the fallback fails safe).
+test("AI-panel Stop/Interrupt: command only with capability on a P0 Facebook stream", async () => {
   const calls: string[] = [];
-  let mode = "merchant_preparation_required";
+  let readiness: () => Promise<unknown> = async () => ({ preparation_mode: "merchant_prep" });
   const restore = stubApi({
     getAIRuntimeSession: async () => ({ metadata: {} }),
-    getStreamReadiness: async () => ({ preparation_mode: mode }),
+    getStreamReadiness: async () => {
+      calls.push("readiness");
+      return readiness();
+    },
     requestAIRuntimeCommand: async (_t: string, _s: string, command: string) => {
       calls.push(`command:${command}`);
       return { replayed: false, outcome: { ...response.outcome, command, status: "applied" } };
     },
-    stopAIRuntime: async () => {
-      calls.push("runtime-stop");
-      return { metadata: {} };
-    },
+    stopAIRuntime: async () => (calls.push("runtime-stop"), { metadata: {} }),
+    interruptAIRuntime: async () => (calls.push("runtime-interrupt"), { metadata: {} }),
   });
-  const stop = () =>
+  const actions = (id: string, platform = "facebook") =>
     createRuntimeActions({
       runAction: async (_k: string, _l: string, action: () => Promise<unknown>) => action(),
       activeTenantID: "t",
-      selectedStream: { id: "s-rd", status: "live", metadata: {}, platform: "facebook" },
+      selectedStream: { id, status: "live", metadata: {}, platform },
       setRuntimeSession: () => {},
       setRuntimeMediaSources: () => {},
-    } as never).stopAIRuntime();
+    } as never);
+  const both = async (id: string, platform?: string) => {
+    calls.length = 0;
+    await actions(id, platform).stopAIRuntime();
+    await actions(id, platform).interruptAIRuntime();
+    return [...calls];
+  };
   try {
-    shownExecutions.remember("s-rd", { generation: "gen-A", capabilities: rescueCaps });
-    await stop();
-    mode = "legacy";
-    await stop();
-    assert.deepEqual(calls, ["command:end", "runtime-stop"]);
+    // P0 readiness without the capability: legacy calls.
+    shownExecutions.forget("s-r1");
+    assert.deepEqual(await both("s-r1"), [
+      "readiness",
+      "runtime-stop",
+      "readiness",
+      "runtime-interrupt",
+    ]);
+    // P0 with the capability: commands.
+    shownExecutions.remember("s-r1", { generation: "g", capabilities: rescueCaps });
+    assert.deepEqual(await both("s-r1"), [
+      "readiness",
+      "command:end",
+      "readiness",
+      "command:interrupt",
+    ]);
+    // Legacy Facebook keeps the legacy call even with capabilities cached.
+    readiness = async () => ({ preparation_mode: "legacy" });
+    assert.deepEqual(await both("s-r1"), [
+      "readiness",
+      "runtime-stop",
+      "readiness",
+      "runtime-interrupt",
+    ]);
+    // TikTok: legacy calls and no readiness request at all.
+    assert.deepEqual(await both("s-r1", "tiktok"), ["runtime-stop", "runtime-interrupt"]);
+    // Readiness fails: legacy fallback, Stop is not blocked.
+    readiness = async () => {
+      throw new Error("readiness down");
+    };
+    shownExecutions.forget("s-r1");
+    assert.deepEqual(await both("s-r1"), [
+      "readiness",
+      "runtime-stop",
+      "readiness",
+      "runtime-interrupt",
+    ]);
   } finally {
+    shownExecutions.forget("s-r1");
     restore();
   }
 });

@@ -16,6 +16,7 @@ import type {
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
 import { catalogPreparationFromSession } from "./support";
 import {
+  canRunCommand,
   createCommandIntents,
   isP0Execution,
   requireAppliedCommand,
@@ -180,6 +181,22 @@ export function createRuntimeActions(context: RuntimeContext) {
 
   const shownGeneration = () => shownExecutions.get(selectedStream.id)?.generation;
 
+  // Server signals only. No readiness request off Facebook; if readiness cannot be
+  // read, fall back to the session marker (the API still refuses legacy calls on
+  // rescue-marked sessions with 409, so a wrong fallback fails safe).
+  async function isP0(sessionMetadata: Record<string, unknown> | undefined) {
+    if (selectedStream.platform !== "facebook") return false;
+    const mode = await api
+      .getStreamReadiness(activeTenantID, selectedStream.id)
+      .then((readiness) => readiness.preparation_mode)
+      .catch(() => undefined);
+    return isP0Execution(selectedStream.platform, sessionMetadata, mode);
+  }
+
+  // The execution command is used only when the Runtime advertises it.
+  const canSend = (command: ExecutionCommand) =>
+    canRunCommand(shownExecutions.get(selectedStream.id)?.capabilities, command);
+
   async function stopAIRuntime() {
     await runAction(
       "ai-runtime-stop",
@@ -188,12 +205,8 @@ export function createRuntimeActions(context: RuntimeContext) {
         const session = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         // End is valid only once on air; before live use the pre-live runtime stop.
         // Server signals only: readiness.preparation_mode and the runtime session marker.
-        const readiness = await api.getStreamReadiness(activeTenantID, selectedStream.id);
         const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
-        if (
-          onAir &&
-          isP0Execution(selectedStream.platform, session.metadata, readiness.preparation_mode)
-        ) {
+        if (onAir && (await isP0(session.metadata)) && canSend("end")) {
           await sendExecutionCommand(activeTenantID, selectedStream.id, "end", shownGeneration());
           return api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         }
@@ -209,10 +222,7 @@ export function createRuntimeActions(context: RuntimeContext) {
   async function interruptAIRuntime() {
     await runAction("ai-runtime-interrupt", "Ngắt lời KOL AI", async () => {
       const runtimeSession = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
-      const readiness = await api.getStreamReadiness(activeTenantID, selectedStream.id);
-      if (
-        isP0Execution(selectedStream.platform, runtimeSession.metadata, readiness.preparation_mode)
-      ) {
+      if ((await isP0(runtimeSession.metadata)) && canSend("interrupt")) {
         return sendExecutionCommand(
           activeTenantID,
           selectedStream.id,

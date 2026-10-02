@@ -772,7 +772,14 @@ function App() {
         (r) =>
           current && setReadinessMode({ streamID: selectedStream.id, mode: r.preparation_mode }),
       )
-      .catch(() => current && setReadinessMode({ streamID: selectedStream.id, mode: "" }));
+      .catch(
+        () =>
+          current &&
+          // keep the last known mode for this stream; no flicker on a transient failure
+          setReadinessMode((prev) =>
+            prev.streamID === selectedStream.id ? prev : { streamID: selectedStream.id, mode: "" },
+          ),
+      );
     return () => {
       current = false;
     };
@@ -1097,6 +1104,7 @@ function App() {
                 <RescueControls
                   tenantID={activeTenantID}
                   stream={selectedStream}
+                  runtimeKey={runtimeSession?.id}
                   canOperate={canManageStreams}
                   busyAction={busyAction}
                   onCommand={runRescueCommand}

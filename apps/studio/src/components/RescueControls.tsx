@@ -16,6 +16,7 @@ import { ActionButton, Panel, StatusPill } from "./common";
 export function RescueControls({
   tenantID,
   stream,
+  runtimeKey,
   canOperate,
   busyAction,
   onCommand,
@@ -23,6 +24,8 @@ export function RescueControls({
 }: {
   tenantID: string;
   stream: StreamSession;
+  // Reload the execution state when the stream goes live or a runtime starts.
+  runtimeKey?: string;
   canOperate: boolean;
   busyAction: string | null;
   onCommand: (
@@ -58,7 +61,7 @@ export function RescueControls({
         setLoadFailed(true);
       });
   }, [tenantID, stream.id]);
-  useEffect(refresh, [refresh]);
+  useEffect(refresh, [refresh, stream.status, runtimeKey]);
 
   const held = execution?.state.hold?.held === true;
   const run = (command: ExecutionCommand, confirmText?: string) => {
