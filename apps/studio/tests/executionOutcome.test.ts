@@ -69,7 +69,10 @@ test("rescue controls are enabled only for advertised capabilities", () => {
 
 test("command_id is replayed only to retry the same click; each click gets a new id", async () => {
   let n = 0;
-  const intents = createCommandIntents(() => `id-${++n}`, async () => {});
+  const intents = createCommandIntents(
+    () => `id-${++n}`,
+    async () => {},
+  );
   const seen: string[] = [];
   const answer = (status: "applied" | "rejected" | "accepted") => async (id: string) => {
     seen.push(id);
@@ -80,7 +83,10 @@ test("command_id is replayed only to retry the same click; each click gets a new
   const first = await intents.send(async (id) => {
     seen.push(id);
     if (fails-- > 0) throw new ApiError("offline", "NETWORK_ERROR", 503);
-    return { ...response, outcome: { ...response.outcome, command_id: id, status: "applied" as const } };
+    return {
+      ...response,
+      outcome: { ...response.outcome, command_id: id, status: "applied" as const },
+    };
   });
   assert.deepEqual(seen, ["id-1", "id-1", "id-1"]);
   assert.equal(first.outcome.command_id, "id-1");
@@ -116,23 +122,19 @@ test("a network error is not a gone Runtime; a 502/404 still is", () => {
   assert.equal(isRuntimeGone(new ApiError("nf", "NOT_FOUND", 404)), true);
 });
 
-test("rescue controls show from runtime-session metadata the API returns", () => {
+test("rescue visibility uses server signals only; forged stream metadata is ignored", () => {
   const session = { execution_contract: "p0.execution.v1" };
-  assert.equal(isP0Execution("facebook", {}, session), true);
-  assert.equal(isP0Execution("facebook", {}, undefined), false);
-  assert.equal(isP0Execution("tiktok", {}, session), false);
-});
-
-test("P0 streams never map voice pause to business pause", () => {
-  assert.equal(isP0Execution("facebook", { p0_execution_contract: "p0.execution.v1" }), true);
+  assert.equal(isP0Execution("facebook", session, ""), true);
+  assert.equal(isP0Execution("facebook", {}, "merchant_preparation_required"), true);
+  assert.equal(isP0Execution("facebook", undefined, undefined), false);
+  assert.equal(isP0Execution("facebook", {}, "legacy"), false);
   assert.equal(
-    isP0Execution("facebook", undefined, { execution_contract: "p0.execution.v1" }),
-    true,
+    isP0Execution("facebook", { p0_execution_contract: "p0.execution.v1" }, "legacy"),
+    false,
   );
-  assert.equal(isP0Execution("facebook", {}, undefined), false);
-  // F1: platform gates P0 detection; TikTok/legacy never is P0.
-  assert.equal(isP0Execution("tiktok", { p0_execution_contract: "p0.execution.v1" }), false);
-  assert.equal(isP0Execution(undefined, { execution_contract: "p0.execution.v1" }), false);
+  // platform gates P0 detection; TikTok/legacy never is P0.
+  assert.equal(isP0Execution("tiktok", session, "merchant_preparation_required"), false);
+  assert.equal(isP0Execution(undefined, session), false);
 });
 
 const rescueCaps = {
@@ -248,7 +250,7 @@ test("on-air Stop routes to End on P0 with the capability and to /stop otherwise
     metadata: Record<string, unknown>,
     id = "s-f2",
     platform = "facebook",
-    runtimeSession: unknown = null,
+    runtimeSession: unknown = { metadata },
   ) =>
     createProjectsActions({
       runAction: async (k: string, _l: string, action: () => Promise<unknown>) => {
@@ -261,12 +263,12 @@ test("on-air Stop routes to End on P0 with the capability and to /stop otherwise
       },
       setBusyAction: (key: string | null) => busy.push(key),
       activeTenantID: "t",
-      selectedStream: { id, status: "live", metadata, platform },
+      selectedStream: { id, status: "live", metadata: {}, platform },
       runtimeSession,
       upsertStream: () => {},
     } as never);
   try {
-    const p0 = { p0_execution_contract: "p0.execution.v1" };
+    const p0 = { execution_contract: "p0.execution.v1" };
     shownExecutions.remember("s-f2", { generation: "gen-A", capabilities: rescueCaps });
     await make(p0).transitionStream("stop", "r");
     await make(p0).transitionStream("emergency-stop", "r");
@@ -300,9 +302,10 @@ test("on-air Stop routes to End on P0 with the capability and to /stop otherwise
 // Final-heads F5: the AI-panel stop on a READY P0 stream must not send End.
 test("AI-panel stop sends End only on air; READY uses the pre-live runtime stop", async () => {
   const calls: string[] = [];
-  const p0 = { p0_execution_contract: "p0.execution.v1" };
+  const p0 = { execution_contract: "p0.execution.v1" };
   const restore = stubApi({
     getAIRuntimeSession: async () => ({ metadata: p0 }),
+    getStreamReadiness: async () => ({ preparation_mode: "legacy" }),
     requestAIRuntimeCommand: async (_t: string, _s: string, command: string) => {
       calls.push(`command:${command}`);
       return { replayed: false, outcome: { ...response.outcome, command, status: "applied" } };
@@ -317,7 +320,7 @@ test("AI-panel stop sends End only on air; READY uses the pre-live runtime stop"
     createRuntimeActions({
       runAction: async (_k: string, _l: string, action: () => Promise<unknown>) => action(),
       activeTenantID: "t",
-      selectedStream: { id: "s-f5", status, metadata: p0, platform: "facebook" },
+      selectedStream: { id: "s-f5", status, metadata: {}, platform: "facebook" },
       setRuntimeSession: noop,
       setRuntimeMediaSources: noop,
     } as never).stopAIRuntime();
@@ -338,7 +341,7 @@ test("on-air Stop never dead-ends: stale cache, no cache, failed read, server 40
   const calls: string[] = [];
   const toasts: string[] = [];
   const errors: string[] = [];
-  const p0 = { p0_execution_contract: "p0.execution.v1" };
+  const p0 = { execution_contract: "p0.execution.v1" };
   const good = { state: { generation: "gen-A" }, capabilities: rescueCaps };
   let execution: unknown = good;
   let commandError: unknown = null;
@@ -375,7 +378,7 @@ test("on-air Stop never dead-ends: stale cache, no cache, failed read, server 40
         }
       },
       activeTenantID: "t",
-      selectedStream: { id: "s-rb", status: "live", metadata: p0, platform: "facebook" },
+      selectedStream: { id: "s-rb", status: "live", metadata: {}, platform: "facebook" },
       runtimeSession: { metadata: p0 },
       upsertStream: () => {},
       setToast: (message: string) => toasts.push(message),
@@ -422,6 +425,40 @@ test("on-air Stop never dead-ends: stale cache, no cache, failed read, server 40
     assert.deepEqual(calls, ["transition:stop"]);
     assert.equal(errors.length, 1);
     assert.ok(errors[0].includes(EXECUTION_ALIVE_MESSAGE) && !errors[0].includes(REFRESH_PROMPT));
+  } finally {
+    restore();
+  }
+});
+
+test("on-air Stop routes by server readiness even without a runtime session marker", async () => {
+  const calls: string[] = [];
+  let mode = "merchant_preparation_required";
+  const restore = stubApi({
+    getAIRuntimeSession: async () => ({ metadata: {} }),
+    getStreamReadiness: async () => ({ preparation_mode: mode }),
+    requestAIRuntimeCommand: async (_t: string, _s: string, command: string) => {
+      calls.push(`command:${command}`);
+      return { replayed: false, outcome: { ...response.outcome, command, status: "applied" } };
+    },
+    stopAIRuntime: async () => {
+      calls.push("runtime-stop");
+      return { metadata: {} };
+    },
+  });
+  const stop = () =>
+    createRuntimeActions({
+      runAction: async (_k: string, _l: string, action: () => Promise<unknown>) => action(),
+      activeTenantID: "t",
+      selectedStream: { id: "s-rd", status: "live", metadata: {}, platform: "facebook" },
+      setRuntimeSession: () => {},
+      setRuntimeMediaSources: () => {},
+    } as never).stopAIRuntime();
+  try {
+    shownExecutions.remember("s-rd", { generation: "gen-A", capabilities: rescueCaps });
+    await stop();
+    mode = "legacy";
+    await stop();
+    assert.deepEqual(calls, ["command:end", "runtime-stop"]);
   } finally {
     restore();
   }

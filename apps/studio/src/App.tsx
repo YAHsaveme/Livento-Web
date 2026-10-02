@@ -684,6 +684,8 @@ function App() {
     stopLiveAvatar,
     openLiveAvatarPreview,
   } = createRuntimeActions({
+    upsertStream,
+    refreshProfessionalStudio,
     runAction,
     activeTenantID,
     selectedStream,
@@ -759,13 +761,28 @@ function App() {
     });
   // P0-FB-016 F3: remember the execution state shown to the operator so on-air
   // controls pin that generation; reload when the stream or runtime changes.
-  const p0StreamID = isP0Execution(
+  const [readinessMode, setReadinessMode] = useState({ streamID: "", mode: "" });
+  const preparationMode = readinessMode.streamID === selectedStream.id ? readinessMode.mode : "";
+  useEffect(() => {
+    if (!activeTenantID || !selectedStream.id || selectedStream.platform !== "facebook") return;
+    let current = true;
+    api
+      .getStreamReadiness(activeTenantID, selectedStream.id)
+      .then(
+        (r) =>
+          current && setReadinessMode({ streamID: selectedStream.id, mode: r.preparation_mode }),
+      )
+      .catch(() => current && setReadinessMode({ streamID: selectedStream.id, mode: "" }));
+    return () => {
+      current = false;
+    };
+  }, [activeTenantID, selectedStream.id, selectedStream.platform, selectedStream.status]);
+  const p0Execution = isP0Execution(
     selectedStream.platform,
-    selectedStream.metadata,
     runtimeSession?.metadata,
-  )
-    ? selectedStream.id
-    : "";
+    preparationMode,
+  );
+  const p0StreamID = p0Execution ? selectedStream.id : "";
   const runtimeRowID = runtimeSession?.id;
   useEffect(() => {
     if (!p0StreamID || !activeTenantID) return;
@@ -809,6 +826,7 @@ function App() {
     guidedCreateAttemptRef,
     setSelectedStreamID,
     runtimeSession,
+    preparationMode,
     liveAvatarSession,
     setRuntimeSession,
     setRuntimeCatalog,
@@ -853,6 +871,7 @@ function App() {
               activeHost={activeHost}
               runtimeHealth={runtimeHealth}
               runtimeSession={runtimeSession}
+              p0Execution={p0Execution}
               avatars={runtimeAvatars}
               runtimeCatalog={runtimeCatalog}
               selectedAvatarID={selectedAvatarID}
@@ -1072,9 +1091,9 @@ function App() {
             scriptText={scriptText}
             onScriptChange={setScriptText}
             rescueControls={
-              // The API never writes p0_execution_contract on the stream; the runtime
-              // session's execution_contract (set at start) is what it does return.
-              isP0Execution(selectedStream.platform, selectedStream.metadata, runtimeSession?.metadata) ? (
+              // Server signals only: readiness.preparation_mode and the runtime
+              // session's execution_contract. Buttons stay capability-driven.
+              p0Execution ? (
                 <RescueControls
                   tenantID={activeTenantID}
                   stream={selectedStream}

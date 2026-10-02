@@ -1,5 +1,5 @@
 import type React from "react";
-import { api } from "../../api";
+import { api, ApiError } from "../../api";
 import type {
   AIRuntimeCatalogPreparation,
   ExecutionCommand,
@@ -22,6 +22,7 @@ import {
   requireShownGeneration,
   shownExecutions,
 } from "./executionOutcome";
+import { startGuidedPreparation, withGuidedErrors } from "./guidedSession";
 
 // P0-FB-016: a fresh command_id per click; same-click retries replay it.
 const commandIntents = createCommandIntents();
@@ -37,9 +38,8 @@ export async function sendExecutionCommand(
   onOutcome?: (result: ExecutionCommandResponse) => void,
 ): Promise<ExecutionCommandResponse> {
   const generation = requireShownGeneration(shownGeneration);
-  const result = await commandIntents.send(
-    (commandID, requestedAt) =>
-      api.requestAIRuntimeCommand(tenantID, streamID, command, commandID, requestedAt, generation),
+  const result = await commandIntents.send((commandID, requestedAt) =>
+    api.requestAIRuntimeCommand(tenantID, streamID, command, commandID, requestedAt, generation),
   );
   onOutcome?.(result);
   try {
@@ -62,6 +62,8 @@ export async function sendExecutionCommand(
 }
 
 interface RuntimeContext {
+  upsertStream: (stream: StreamSession) => void;
+  refreshProfessionalStudio: () => Promise<void>;
   runAction: <T>(
     key: string,
     label: string,
@@ -85,6 +87,8 @@ interface RuntimeContext {
 
 export function createRuntimeActions(context: RuntimeContext) {
   const {
+    upsertStream,
+    refreshProfessionalStudio,
     runAction,
     activeTenantID,
     selectedStream,
@@ -103,39 +107,75 @@ export function createRuntimeActions(context: RuntimeContext) {
     setMerchantPreparationBinding(null);
   }
   async function startAIRuntime() {
-    await runAction(
+    const prepared = await runAction(
       "ai-runtime-start",
-      "Khởi động KOL AI",
-      async () => {
-        const result = await api.startAIRuntimeSession(activeTenantID, selectedStream.id, {
-          avatar_id: selectedAvatarID || undefined,
-          is_sandbox: selectedStream.status !== "live",
-          execution_contract:
-            selectedStream.metadata?.p0_execution_contract === "p0.execution.v1"
-              ? "p0.execution.v1"
-              : undefined,
-        });
-        const runtimeConfig = selectedStream.metadata?.ai_runtime_config;
-        try {
-          if (runtimeConfig && typeof runtimeConfig === "object" && !Array.isArray(runtimeConfig)) {
-            await api.applyAIRuntimeConfig(
-              activeTenantID,
-              selectedStream.id,
-              runtimeConfig as AIRuntimeRuntimeConfig,
+      "Bắt đầu chuẩn bị",
+      () =>
+        withGuidedErrors(async () => {
+          let current: StreamSession;
+          try {
+            current = await startGuidedPreparation(api, activeTenantID, selectedStream.id);
+          } catch (error) {
+            // A lost response can follow a committed start. Reconcile the status
+            // so the editor will not attempt a draft-only save on the next retry.
+            await api
+              .getStream(activeTenantID, selectedStream.id)
+              .then(upsertStream)
+              .catch(() => {});
+            throw error;
+          }
+          upsertStream(current);
+          const readiness = await api.getStreamReadiness(activeTenantID, current.id);
+          if (readiness.preparation_mode !== "legacy") {
+            // FIND-1 owns start/adoption for P0. Retrying the UI only polls the
+            // existing generation and cannot create a second Runtime session.
+            for (let attempt = 0; attempt < 16; attempt += 1) {
+              try {
+                const session = await api.getAIRuntimeSession(activeTenantID, current.id);
+                if (session.status === "active") return { session, media_sources: [] };
+                if (session.status === "failed" || session.status === "stopped")
+                  throw new Error(session.last_error || "KOL chưa thể bắt đầu chuẩn bị.");
+              } catch (error) {
+                if (!(error instanceof ApiError && error.status === 404)) throw error;
+              }
+              await new Promise((resolve) => window.setTimeout(resolve, 750));
+            }
+            throw new Error(
+              "Phiên đang chuẩn bị; máy chủ chưa xác nhận KOL hoạt động. Hãy đồng bộ lại.",
             );
           }
-          return result;
-        } catch (error) {
-          await api.stopAIRuntime(activeTenantID, selectedStream.id).catch(() => undefined);
-          throw error;
-        }
-      },
+          const result = await api.startAIRuntimeSession(activeTenantID, selectedStream.id, {
+            avatar_id: selectedAvatarID || undefined,
+            is_sandbox: selectedStream.status !== "live",
+          });
+          const runtimeConfig = selectedStream.metadata?.ai_runtime_config;
+          try {
+            if (
+              runtimeConfig &&
+              typeof runtimeConfig === "object" &&
+              !Array.isArray(runtimeConfig)
+            ) {
+              await api.applyAIRuntimeConfig(
+                activeTenantID,
+                selectedStream.id,
+                runtimeConfig as AIRuntimeRuntimeConfig,
+              );
+            }
+            return result;
+          } catch (error) {
+            await api.stopAIRuntime(activeTenantID, selectedStream.id).catch(() => undefined);
+            throw error;
+          }
+        }),
       (result) => {
         setRuntimeSession(result.session);
         setRuntimeCatalog(catalogPreparationFromSession(result.session));
         setRuntimeMediaSources(result.media_sources || []);
       },
     );
+    // A successful refresh must not overwrite a preparation error with a
+    // misleading success toast.
+    if (prepared) await refreshProfessionalStudio();
   }
 
   const shownGeneration = () => shownExecutions.get(selectedStream.id)?.generation;
@@ -147,10 +187,12 @@ export function createRuntimeActions(context: RuntimeContext) {
       async () => {
         const session = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         // End is valid only once on air; before live use the pre-live runtime stop.
+        // Server signals only: readiness.preparation_mode and the runtime session marker.
+        const readiness = await api.getStreamReadiness(activeTenantID, selectedStream.id);
         const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
         if (
           onAir &&
-          isP0Execution(selectedStream.platform, selectedStream.metadata, session.metadata)
+          isP0Execution(selectedStream.platform, session.metadata, readiness.preparation_mode)
         ) {
           await sendExecutionCommand(activeTenantID, selectedStream.id, "end", shownGeneration());
           return api.getAIRuntimeSession(activeTenantID, selectedStream.id);
@@ -167,8 +209,9 @@ export function createRuntimeActions(context: RuntimeContext) {
   async function interruptAIRuntime() {
     await runAction("ai-runtime-interrupt", "Ngắt lời KOL AI", async () => {
       const runtimeSession = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
+      const readiness = await api.getStreamReadiness(activeTenantID, selectedStream.id);
       if (
-        isP0Execution(selectedStream.platform, selectedStream.metadata, runtimeSession.metadata)
+        isP0Execution(selectedStream.platform, runtimeSession.metadata, readiness.preparation_mode)
       ) {
         return sendExecutionCommand(
           activeTenantID,

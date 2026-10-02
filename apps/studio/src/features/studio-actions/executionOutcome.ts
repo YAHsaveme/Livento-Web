@@ -32,16 +32,18 @@ export function canRunCommand(
 }
 
 // F1: only a Facebook stream can be a P0 execution; a TikTok/legacy stream keeps
-// its legacy controls even if stale metadata carries the marker.
+// its legacy controls. Server signals only: GET /streams/{id}/readiness
+// preparation_mode (not "legacy") or the runtime session's execution_contract.
+// Stream metadata is never read (the API does not write it; clients can forge it).
 export function isP0Execution(
   platform: string | undefined,
-  ...metadata: Array<Record<string, unknown> | undefined>
+  runtimeSessionMetadata: Record<string, unknown> | undefined,
+  preparationMode?: string | null,
 ): boolean {
   if (platform !== "facebook") return false;
-  return metadata.some(
-    (item) =>
-      item?.p0_execution_contract === "p0.execution.v1" ||
-      item?.execution_contract === "p0.execution.v1",
+  return (
+    runtimeSessionMetadata?.execution_contract === "p0.execution.v1" ||
+    (Boolean(preparationMode) && preparationMode !== "legacy")
   );
 }
 

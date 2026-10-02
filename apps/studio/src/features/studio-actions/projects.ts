@@ -13,6 +13,7 @@ import type {
   LiveKitEgress,
   StatusEvent,
   StreamSession,
+  GuidedSessionIdentity,
 } from "../../types";
 import {
   EXECUTION_ALIVE_MESSAGE,
@@ -24,6 +25,7 @@ import {
 } from "./executionOutcome";
 import { sendExecutionCommand } from "./runtime";
 import { maxStudioCastMembers, studioCastFromHosts, waitForActiveEgress } from "./support";
+import { guidedCreateSignature, requireGuidedReady, withGuidedErrors } from "./guidedSession";
 
 interface ProjectsContext {
   runAction: <T>(
@@ -50,6 +52,7 @@ interface ProjectsContext {
   } | null>;
   setSelectedStreamID: React.Dispatch<React.SetStateAction<string>>;
   runtimeSession: AIRuntimeSession | null;
+  preparationMode: string;
   liveAvatarSession: LiveAvatarSession | null;
   setRuntimeSession: React.Dispatch<React.SetStateAction<AIRuntimeSession | null>>;
   setRuntimeCatalog: React.Dispatch<React.SetStateAction<AIRuntimeCatalogPreparation | null>>;
@@ -77,6 +80,7 @@ export function createProjectsActions(context: ProjectsContext) {
     guidedCreateAttemptRef,
     setSelectedStreamID,
     runtimeSession,
+    preparationMode,
     liveAvatarSession,
     setRuntimeSession,
     setRuntimeCatalog,
@@ -115,11 +119,7 @@ export function createProjectsActions(context: ProjectsContext) {
   }
 
   async function transitionStream(action: string, reason: string) {
-    const p0 = isP0Execution(
-      selectedStream.platform,
-      selectedStream.metadata,
-      runtimeSession?.metadata,
-    );
+    const p0 = isP0Execution(selectedStream.platform, runtimeSession?.metadata, preparationMode);
     const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
     if (p0 && onAir && (action === "stop" || action === "emergency-stop")) {
       setBusyAction?.(`stream-${action}`);
@@ -215,7 +215,10 @@ export function createProjectsActions(context: ProjectsContext) {
     );
   }
 
-  async function createGuidedSession(hostIDs: string[]): Promise<string | null> {
+  async function createGuidedSession(
+    hostIDs: string[],
+    identity: GuidedSessionIdentity,
+  ): Promise<string | null> {
     if (hostIDs.length > maxStudioCastMembers) {
       setToast(`Mỗi phiên hỗ trợ tối đa ${maxStudioCastMembers} KOL AI.`);
       return null;
@@ -229,7 +232,7 @@ export function createProjectsActions(context: ProjectsContext) {
       );
       return null;
     }
-    const signature = `${activeTenantID}:${hostIDs.join(",")}`;
+    const signature = guidedCreateSignature(activeTenantID, hostIDs, identity);
     let attempt = guidedCreateAttemptRef.current;
     if (!attempt || attempt.signature !== signature) {
       const now = new Date();
@@ -241,8 +244,7 @@ export function createProjectsActions(context: ProjectsContext) {
           ai_host_config_id: config.ai_host_config_id,
           title: `Phiên livestream ${now.toLocaleDateString("vi-VN")}`,
           description: "Phiên được tạo từ Studio hướng dẫn của LIVENTO.",
-          platform: "tiktok",
-          platform_account_id: "pending-connection",
+          ...identity,
           status: "draft",
           priority: 78,
           auto_start: false,
@@ -260,7 +262,7 @@ export function createProjectsActions(context: ProjectsContext) {
     const created = await runAction(
       "studio-session-create",
       "Tạo phiên livestream mới",
-      () => api.createStream(activeTenantID, attempt.body, attempt.key),
+      () => withGuidedErrors(() => api.createStream(activeTenantID, attempt.body, attempt.key)),
       (stream) => {
         guidedCreateAttemptRef.current = null;
         setStreams((current) => [stream, ...current]);
@@ -359,73 +361,64 @@ export function createProjectsActions(context: ProjectsContext) {
     const updated = await runAction(
       "studio-project-save",
       "Lưu dự án",
-      () =>
-        api.updateStream(activeTenantID, selectedStream.id, {
-          ...(input.title !== undefined ? { title: input.title } : {}),
-          metadata,
-        }),
+      async () => {
+        try {
+          return await api.updateStream(activeTenantID, selectedStream.id, {
+            ...(input.title !== undefined ? { title: input.title } : {}),
+            metadata,
+          });
+        } catch (error) {
+          // Recover stale draft state even if the first reconciliation after
+          // a lost start response failed during a brief connection outage.
+          await api
+            .getStream(activeTenantID, selectedStream.id)
+            .then((current) => {
+              if (current.status !== selectedStream.status) upsertStream(current);
+            })
+            .catch(() => {});
+          throw error;
+        }
+      },
       upsertStream,
     );
     return Boolean(updated);
   }
 
   async function launchGuidedStream(destinationIDs: string[]): Promise<boolean> {
-    if (destinationIDs.length === 0) {
+    if (selectedStream.platform !== "facebook" && destinationIDs.length === 0) {
       setToast("Hãy chọn ít nhất một điểm phát trước khi lên sóng.");
       return false;
     }
     const launched = await runAction(
       "studio-go-live",
       "Phát trực tiếp",
-      async () => {
-        const updated = await api.updateStream(activeTenantID, selectedStream.id, {
-          platform_account_id: destinationIDs[0],
-          metadata: {
-            ...(selectedStream.metadata || {}),
-            broadcast_destination_ids: destinationIDs,
-            studio_setup_completed: true,
-          },
-        });
-        let current = updated;
-        if (current.status === "draft" || current.status === "scheduled") {
-          current = await api.transitionStream(
-            activeTenantID,
-            current.id,
-            "start",
-            "LIVENTO tự động bắt đầu chuẩn bị sau xác nhận cuối",
-          );
-        }
-        if (current.status === "preparing") {
-          current = await api.transitionStream(
-            activeTenantID,
-            current.id,
-            "ready",
-            "LIVENTO đã xác nhận nội dung, KOL AI và điểm phát",
-          );
-        }
-        if (current.status !== "ready") {
-          throw new Error(`Phiên chưa sẵn sàng để phát (trạng thái: ${current.status}).`);
-        }
-        let startedEgress: LiveKitEgress | null = null;
-        try {
-          startedEgress = await api.startLiveKitEgress(activeTenantID, current.id, destinationIDs);
-          startedEgress = await waitForActiveEgress(activeTenantID, current.id, startedEgress);
-          current = await api.transitionStream(
-            activeTenantID,
-            current.id,
-            "go-live",
-            "Đầu ra phát sóng đã hoạt động và chủ sở hữu xác nhận từ Studio",
-          );
-          return { stream: current, egress: startedEgress };
-        } catch (error) {
-          if (startedEgress?.egress_id) {
-            await api
-              .stopLiveKitEgress(activeTenantID, current.id, startedEgress.egress_id)
-              .catch(() => undefined);
+      () =>
+        withGuidedErrors(async () => {
+          let current = await requireGuidedReady(api, activeTenantID, selectedStream.id);
+          let startedEgress: LiveKitEgress | null = null;
+          try {
+            startedEgress = await api.startLiveKitEgress(
+              activeTenantID,
+              current.id,
+              destinationIDs,
+            );
+            startedEgress = await waitForActiveEgress(activeTenantID, current.id, startedEgress);
+            current = await api.transitionStream(
+              activeTenantID,
+              current.id,
+              "go-live",
+              "Đầu ra phát sóng đã hoạt động và chủ sở hữu xác nhận từ Studio",
+            );
+            return { stream: current, egress: startedEgress };
+          } catch (error) {
+            if (startedEgress?.egress_id) {
+              await api
+                .stopLiveKitEgress(activeTenantID, current.id, startedEgress.egress_id)
+                .catch(() => undefined);
+            }
+            throw error;
           }
-          throw error;
-        }
-      },
+        }),
       (result) => {
         upsertStream(result.stream);
         setLiveKitEgress((current) => [
