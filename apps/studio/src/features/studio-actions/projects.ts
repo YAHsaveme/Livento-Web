@@ -15,6 +15,15 @@ import type {
   StreamSession,
   GuidedSessionIdentity,
 } from "../../types";
+import {
+  EXECUTION_ALIVE_MESSAGE,
+  isP0Execution,
+  isRuntimeGone,
+  isUseExecutionCommand,
+  routeP0Transition,
+  shownExecutions,
+} from "./executionOutcome";
+import { sendExecutionCommand } from "./runtime";
 import { maxStudioCastMembers, studioCastFromHosts, waitForActiveEgress } from "./support";
 import { guidedCreateSignature, requireGuidedReady, withGuidedErrors } from "./guidedSession";
 
@@ -27,6 +36,8 @@ interface ProjectsContext {
   ) => Promise<T | undefined>;
   activeTenantID: string;
   selectedStream: StreamSession;
+  // Optional: marks the Stop button busy during the pre-command state refresh.
+  setBusyAction?: (key: string | null) => void;
   upsertStream: (updated: StreamSession) => void;
   setStreamEvents: React.Dispatch<React.SetStateAction<StatusEvent[]>>;
   activeHost: AIHost;
@@ -41,6 +52,7 @@ interface ProjectsContext {
   } | null>;
   setSelectedStreamID: React.Dispatch<React.SetStateAction<string>>;
   runtimeSession: AIRuntimeSession | null;
+  preparationMode: string;
   liveAvatarSession: LiveAvatarSession | null;
   setRuntimeSession: React.Dispatch<React.SetStateAction<AIRuntimeSession | null>>;
   setRuntimeCatalog: React.Dispatch<React.SetStateAction<AIRuntimeCatalogPreparation | null>>;
@@ -68,6 +80,7 @@ export function createProjectsActions(context: ProjectsContext) {
     guidedCreateAttemptRef,
     setSelectedStreamID,
     runtimeSession,
+    preparationMode,
     liveAvatarSession,
     setRuntimeSession,
     setRuntimeCatalog,
@@ -78,12 +91,93 @@ export function createProjectsActions(context: ProjectsContext) {
     streams,
     selectedVoiceProfileID,
     setLiveKitEgress,
+    setBusyAction,
   } = context;
+  // Bounded refresh of the shown execution state before an on-air stop. A failed
+  // read invalidates the cache so a stale capability can never route a command.
+  async function refreshShownExecution(): Promise<void> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        // A hung Runtime must not hold Stop for the full API timeout: 4s per try.
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const loaded = await Promise.race([
+          api.getAIRuntimeExecution(activeTenantID, selectedStream.id),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error("timeout")), 4000);
+          }),
+        ]).finally(() => clearTimeout(timer));
+        shownExecutions.remember(selectedStream.id, {
+          generation: loaded.state.generation,
+          capabilities: loaded.capabilities,
+        });
+        return;
+      } catch {
+        shownExecutions.forget(selectedStream.id);
+        if (attempt < 1) await new Promise((done) => setTimeout(done, 250));
+      }
+    }
+  }
+
   async function transitionStream(action: string, reason: string) {
+    const p0 = isP0Execution(selectedStream.platform, runtimeSession?.metadata, preparationMode);
+    const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
+    if (p0 && onAir && (action === "stop" || action === "emergency-stop")) {
+      setBusyAction?.(`stream-${action}`);
+      await refreshShownExecution();
+    }
+    // P0-FB-016 F2: on a P0 stream with rescue commands advertised, Stop and
+    // Emergency run End / Emergency End; business pause/resume is refused. The
+    // legacy transition stays for non-P0 streams and when the capability is off.
+    const shown = shownExecutions.get(selectedStream.id);
+    const route = routeP0Transition(
+      action,
+      p0,
+      shown?.capabilities,
+      Boolean(runtimeSession),
+      selectedStream.status === "live" || selectedStream.status === "paused",
+    );
+    // Server-decided legacy route; a 409 use_execution_command means the
+    // execution is alive, which is stated plainly instead of a refresh loop.
+    const legacyTransition = () =>
+      api.transitionStream(activeTenantID, selectedStream.id, action, reason).catch((error) => {
+        if (isUseExecutionCommand(error)) throw new Error(EXECUTION_ALIVE_MESSAGE);
+        throw error;
+      });
+    if (route.kind === "blocked") {
+      await runAction(`stream-${action}`, streamActionLabel(action), async () => {
+        throw new Error(route.message);
+      });
+      return;
+    }
+    if (route.kind === "command") {
+      const command = route.command;
+      await runAction(
+        `stream-${action}`, // the Stop / Emergency button the operator pressed shows busy
+        streamActionLabel(action),
+        () =>
+          sendExecutionCommand(activeTenantID, selectedStream.id, command, shown?.generation).catch(
+            async (error) => {
+              // The Runtime cannot take the command (gone / failed phase): fall back
+              // once to the business route; the server decides.
+              if (!isRuntimeGone(error)) throw error;
+              shownExecutions.forget(selectedStream.id);
+              setToast("Runtime không phản hồi: đang kết thúc qua đường nghiệp vụ.");
+              return legacyTransition();
+            },
+          ),
+        async () => {
+          const fresh = (await api.listStreams(activeTenantID)).find(
+            (stream) => stream.id === selectedStream.id,
+          );
+          if (fresh) upsertStream(fresh);
+        },
+      );
+      return;
+    }
     await runAction(
       `stream-${action}`,
       `Chuyển trạng thái: ${streamActionLabel(action)}`,
-      () => api.transitionStream(activeTenantID, selectedStream.id, action, reason),
+      legacyTransition,
       (updated) => {
         upsertStream(updated);
         setStreamEvents((current) => [

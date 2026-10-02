@@ -2,6 +2,8 @@ import type React from "react";
 import { api, ApiError } from "../../api";
 import type {
   AIRuntimeCatalogPreparation,
+  ExecutionCommand,
+  ExecutionCommandResponse,
   AIRuntimeMediaSource,
   AIRuntimeRuntimeConfig,
   AIRuntimeSession,
@@ -13,8 +15,52 @@ import type {
 } from "../../types";
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
 import { catalogPreparationFromSession } from "./support";
-import { requireAppliedCommand } from "./executionOutcome";
+import {
+  canRunCommand,
+  createCommandIntents,
+  isP0Execution,
+  requireAppliedCommand,
+  requireShownGeneration,
+  shownExecutions,
+} from "./executionOutcome";
 import { startGuidedPreparation, withGuidedErrors } from "./guidedSession";
+
+// P0-FB-016: a fresh command_id per click; same-click retries replay it.
+const commandIntents = createCommandIntents();
+
+// Rescue command pinned to the generation the operator was shown (F3). Only
+// `applied` is success; a rejected reason_code (incl. stale_generation)
+// surfaces through runAction's error.
+export async function sendExecutionCommand(
+  tenantID: string,
+  streamID: string,
+  command: ExecutionCommand,
+  shownGeneration: string | undefined | null,
+  onOutcome?: (result: ExecutionCommandResponse) => void,
+): Promise<ExecutionCommandResponse> {
+  const generation = requireShownGeneration(shownGeneration);
+  const result = await commandIntents.send((commandID, requestedAt) =>
+    api.requestAIRuntimeCommand(tenantID, streamID, command, commandID, requestedAt, generation),
+  );
+  onOutcome?.(result);
+  try {
+    return requireAppliedCommand(result);
+  } catch (error) {
+    if (result.outcome.reason_code === "stale_generation") {
+      // Reload what is shown; the operator retries deliberately, never retargeted.
+      void api
+        .getAIRuntimeExecution(tenantID, streamID)
+        .then((loaded) =>
+          shownExecutions.remember(streamID, {
+            generation: loaded.state.generation,
+            capabilities: loaded.capabilities,
+          }),
+        )
+        .catch(() => undefined);
+    }
+    throw error;
+  }
+}
 
 interface RuntimeContext {
   upsertStream: (stream: StreamSession) => void;
@@ -133,23 +179,35 @@ export function createRuntimeActions(context: RuntimeContext) {
     if (prepared) await refreshProfessionalStudio();
   }
 
+  const shownGeneration = () => shownExecutions.get(selectedStream.id)?.generation;
+
+  // Server signals only. No readiness request off Facebook; if readiness cannot be
+  // read, fall back to the session marker (the API still refuses legacy calls on
+  // rescue-marked sessions with 409, so a wrong fallback fails safe).
+  async function isP0(sessionMetadata: Record<string, unknown> | undefined) {
+    if (selectedStream.platform !== "facebook") return false;
+    const mode = await api
+      .getStreamReadiness(activeTenantID, selectedStream.id)
+      .then((readiness) => readiness.preparation_mode)
+      .catch(() => undefined);
+    return isP0Execution(selectedStream.platform, sessionMetadata, mode);
+  }
+
+  // The execution command is used only when the Runtime advertises it.
+  const canSend = (command: ExecutionCommand) =>
+    canRunCommand(shownExecutions.get(selectedStream.id)?.capabilities, command);
+
   async function stopAIRuntime() {
     await runAction(
       "ai-runtime-stop",
       "Dừng KOL AI",
       async () => {
         const session = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
-        const readiness = await api.getStreamReadiness(activeTenantID, selectedStream.id);
-        if (readiness.preparation_mode !== "legacy") {
-          requireAppliedCommand(
-            await api.requestAIRuntimeCommand(
-              activeTenantID,
-              selectedStream.id,
-              "end",
-              crypto.randomUUID(),
-              new Date().toISOString(),
-            ),
-          );
+        // End is valid only once on air; before live use the pre-live runtime stop.
+        // Server signals only: readiness.preparation_mode and the runtime session marker.
+        const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
+        if (onAir && (await isP0(session.metadata)) && canSend("end")) {
+          await sendExecutionCommand(activeTenantID, selectedStream.id, "end", shownGeneration());
           return api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         }
         return api.stopAIRuntime(activeTenantID, selectedStream.id);
@@ -163,19 +221,42 @@ export function createRuntimeActions(context: RuntimeContext) {
 
   async function interruptAIRuntime() {
     await runAction("ai-runtime-interrupt", "Ngắt lời KOL AI", async () => {
-      const readiness = await api.getStreamReadiness(activeTenantID, selectedStream.id);
-      if (readiness.preparation_mode !== "legacy") {
-        const result = await api.requestAIRuntimeCommand(
+      const runtimeSession = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
+      if ((await isP0(runtimeSession.metadata)) && canSend("interrupt")) {
+        return sendExecutionCommand(
           activeTenantID,
           selectedStream.id,
           "interrupt",
-          crypto.randomUUID(),
-          new Date().toISOString(),
+          shownGeneration(),
         );
-        return requireAppliedCommand(result);
       }
       return api.interruptAIRuntime(activeTenantID, selectedStream.id);
     });
+  }
+
+  const rescueLabels: Record<ExecutionCommand, string> = {
+    hold: "Tạm giữ KOL AI",
+    resume: "Tiếp tục KOL AI",
+    interrupt: "Ngắt lời KOL AI",
+    end: "Kết thúc phiên AI ngay",
+    emergency_end: "Dừng khẩn cấp KOL AI",
+  };
+
+  // P0 rescue controls (Command Center). Never touches business pause/stop.
+  async function runRescueCommand(
+    command: ExecutionCommand,
+    expectedGeneration: string | undefined,
+    onOutcome?: (result: ExecutionCommandResponse) => void,
+  ) {
+    return runAction(`ai-runtime-${command}`, rescueLabels[command], () =>
+      sendExecutionCommand(
+        activeTenantID,
+        selectedStream.id,
+        command,
+        expectedGeneration,
+        onOutcome,
+      ),
+    );
   }
 
   async function sayWithAIRuntime(text: string) {
@@ -298,6 +379,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     startAIRuntime,
     stopAIRuntime,
     interruptAIRuntime,
+    runRescueCommand,
     sayWithAIRuntime,
     prepareAIRuntimeCatalog,
     createMerchantPreparation,

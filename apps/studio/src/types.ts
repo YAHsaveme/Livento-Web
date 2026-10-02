@@ -255,7 +255,20 @@ export interface ExecutionState extends ExecutionIdentity {
   first_ai_broadcast: boolean;
   healthy?: boolean;
   terminal_reason?: "normal_end" | "merchant_emergency_end" | "execution_failed";
+  hold?: ExecutionHold;
 }
+
+// AI Hold is an execution flag, never business "paused" (C-RESCUE-CMD-001).
+export interface ExecutionHold {
+  held: boolean;
+  hold_command_id?: string;
+  held_at?: string;
+  resumed_command_id?: string;
+  resumed_at?: string;
+}
+
+export type ExecutionCommandEffect =
+  "held_at_safe_boundary" | "resumed" | "speech_cancelled" | "closing_started" | "ending_started";
 
 export interface ExecutionCapabilities {
   version: "p0.execution.v1";
@@ -271,6 +284,8 @@ export interface ExecutionCommandOutcome extends ExecutionIdentity {
   reason_code?: string;
   result_at: string;
   sequence?: number;
+  effect?: ExecutionCommandEffect;
+  held?: boolean;
 }
 
 export interface ExecutionCommandResponse {

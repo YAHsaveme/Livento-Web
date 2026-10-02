@@ -6,27 +6,33 @@ import { spawn } from "node:child_process";
 
 const output = await mkdtemp(join(tmpdir(), "livento-api-test-"));
 try {
-  await build({
-    configFile: false,
-    logLevel: "error",
-    define: { "import.meta.env": JSON.stringify({ DEV: false, PROD: true }) },
-    build: {
-      outDir: output,
-      emptyOutDir: false,
-      minify: false,
-      lib: {
-        entry: resolve("tests/apiClient.test.ts"),
-        formats: ["es"],
-        fileName: () => "api-client.test.mjs",
+  const suites = ["apiClient", "executionOutcome", "studioActions"];
+  for (const suite of suites)
+    await build({
+      configFile: false,
+      logLevel: "error",
+      define: { "import.meta.env": JSON.stringify({ DEV: false, PROD: true }) },
+      build: {
+        outDir: output,
+        emptyOutDir: false,
+        minify: false,
+        lib: {
+          entry: resolve(`tests/${suite}.test.ts`),
+          formats: ["es"],
+          fileName: () => `${suite}.test.mjs`,
+        },
+        rolldownOptions: { external: [/^node:/] },
       },
-      rolldownOptions: { external: [/^node:/] },
-    },
-  });
-  process.exitCode = await new Promise((done, reject) => {
-    const child = spawn(process.execPath, ["--test", join(output, "api-client.test.mjs")], {
-      stdio: "inherit",
-      windowsHide: true,
     });
+  process.exitCode = await new Promise((done, reject) => {
+    const child = spawn(
+      process.execPath,
+      ["--test", ...suites.map((suite) => join(output, `${suite}.test.mjs`))],
+      {
+        stdio: "inherit",
+        windowsHide: true,
+      },
+    );
     child.on("error", reject);
     child.on("close", (code) => done(code ?? 1));
   });

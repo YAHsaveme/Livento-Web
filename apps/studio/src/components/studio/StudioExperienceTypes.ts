@@ -41,6 +41,7 @@ export type StudioExperienceProps = {
   activeHost: AIHost;
   runtimeHealth: AIRuntimeHealth | null;
   runtimeSession: AIRuntimeSession | null;
+  p0Execution: boolean;
   avatars: AIRuntimeAvatar[];
   runtimeCatalog: AIRuntimeCatalogPreparation | null;
   selectedAvatarID: string;

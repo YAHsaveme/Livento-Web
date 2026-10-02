@@ -6,6 +6,8 @@ import { AnalyticsPanel } from "./components/AnalyticsPanel";
 import { AssetsPanel } from "./components/AssetsPanel";
 import { AuditPanel } from "./components/AuditPanel";
 import { CommandCenter } from "./components/CommandCenter";
+import { RescueControls } from "./components/RescueControls";
+import { isP0Execution, shownExecutions } from "./features/studio-actions/executionOutcome";
 import { ModuleHeader, Sidebar, TopBar } from "./components/layout";
 import { ModerationPanel } from "./components/ModerationPanel";
 import { PlatformPanel } from "./components/PlatformPanel";
@@ -669,6 +671,7 @@ function App() {
     startAIRuntime,
     stopAIRuntime,
     interruptAIRuntime,
+    runRescueCommand,
     sayWithAIRuntime,
     prepareAIRuntimeCatalog,
     createMerchantPreparation,
@@ -756,6 +759,57 @@ function App() {
       setAnalyticsWebTraffic,
       setAnalyticsMetric,
     });
+  // P0-FB-016 F3: remember the execution state shown to the operator so on-air
+  // controls pin that generation; reload when the stream or runtime changes.
+  const [readinessMode, setReadinessMode] = useState({ streamID: "", mode: "" });
+  const preparationMode = readinessMode.streamID === selectedStream.id ? readinessMode.mode : "";
+  useEffect(() => {
+    if (!activeTenantID || !selectedStream.id || selectedStream.platform !== "facebook") return;
+    let current = true;
+    api
+      .getStreamReadiness(activeTenantID, selectedStream.id)
+      .then(
+        (r) =>
+          current && setReadinessMode({ streamID: selectedStream.id, mode: r.preparation_mode }),
+      )
+      .catch(
+        () =>
+          current &&
+          // keep the last known mode for this stream; no flicker on a transient failure
+          setReadinessMode((prev) =>
+            prev.streamID === selectedStream.id ? prev : { streamID: selectedStream.id, mode: "" },
+          ),
+      );
+    return () => {
+      current = false;
+    };
+  }, [activeTenantID, selectedStream.id, selectedStream.platform, selectedStream.status]);
+  const p0Execution = isP0Execution(
+    selectedStream.platform,
+    runtimeSession?.metadata,
+    preparationMode,
+  );
+  const p0StreamID = p0Execution ? selectedStream.id : "";
+  const runtimeRowID = runtimeSession?.id;
+  useEffect(() => {
+    if (!p0StreamID || !activeTenantID) return;
+    shownExecutions.forget(p0StreamID); // runtime/stream change: never keep a stale entry
+    let current = true;
+    api
+      .getAIRuntimeExecution(activeTenantID, p0StreamID)
+      .then((loaded) => {
+        if (current)
+          shownExecutions.remember(p0StreamID, {
+            generation: loaded.state.generation,
+            capabilities: loaded.capabilities,
+          });
+      })
+      .catch(() => shownExecutions.forget(p0StreamID));
+    return () => {
+      current = false;
+    };
+  }, [activeTenantID, p0StreamID, runtimeRowID]);
+
   const {
     transitionStream,
     createStream,
@@ -766,6 +820,7 @@ function App() {
     launchGuidedStream,
   } = createProjectsActions({
     runAction,
+    setBusyAction,
     activeTenantID,
     selectedStream,
     upsertStream,
@@ -778,6 +833,7 @@ function App() {
     guidedCreateAttemptRef,
     setSelectedStreamID,
     runtimeSession,
+    preparationMode,
     liveAvatarSession,
     setRuntimeSession,
     setRuntimeCatalog,
@@ -822,6 +878,7 @@ function App() {
               activeHost={activeHost}
               runtimeHealth={runtimeHealth}
               runtimeSession={runtimeSession}
+              p0Execution={p0Execution}
               avatars={runtimeAvatars}
               runtimeCatalog={runtimeCatalog}
               selectedAvatarID={selectedAvatarID}
@@ -1040,6 +1097,23 @@ function App() {
             onEvaluate={evaluateModeration}
             scriptText={scriptText}
             onScriptChange={setScriptText}
+            rescueControls={
+              // Server signals only: readiness.preparation_mode and the runtime
+              // session's execution_contract. Buttons stay capability-driven.
+              p0Execution ? (
+                <RescueControls
+                  tenantID={activeTenantID}
+                  stream={selectedStream}
+                  runtimeKey={runtimeSession?.id}
+                  canOperate={canManageStreams}
+                  busyAction={busyAction}
+                  onCommand={runRescueCommand}
+                  onForceEmergencyStop={() =>
+                    void transitionStream("emergency-stop", "Dừng khẩn cấp từ bảng cứu hộ")
+                  }
+                />
+              ) : null
+            }
           />
         );
     }
