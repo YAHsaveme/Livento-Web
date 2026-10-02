@@ -250,3 +250,22 @@ test("preparation development disclosure follows only the selected connection", 
     assert.equal(snapshot.binding, binding);
   }
 });
+
+test("binding 404 rejection preserves server readiness and maps bindingError", async () => {
+  const snapshot = await loadFacebookPreparationSnapshot(
+    {
+      getFacebookLiveBinding: async () => {
+        throw Object.assign(new Error("not found"), { status: 404 });
+      },
+      getStreamReadiness: async () => readiness,
+      listPlatformConnections: async () => [connection],
+    },
+    stream,
+  );
+  assert.equal(snapshot.readiness, readiness);
+  assert.deepEqual(snapshot.readiness.blockers, ["media_capability_unavailable"]);
+  assert.equal(snapshot.binding, undefined);
+  // A plain 404 has no code, so the mapped message is the error's own message.
+  assert.equal(snapshot.bindingError, "not found");
+  assert.equal(snapshot.development, true);
+});

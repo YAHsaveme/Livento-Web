@@ -17,13 +17,13 @@ const caseName=new URL(location.href).searchParams.get('case');
 const connection={id:'dev-connection',tenant_id:'fixture-tenant',platform:'facebook',external_account_id:'dev-page',account_name:'Page dev (fixture)',status:'active',facebook_comment_access:{allowed:true,mode:'DEVELOPMENT_TEST'}};
 api.listPlatformConnections=async(_tenant,platform)=>platform==='facebook'?[connection,{...connection,id:'expired',account_name:'Page hết hạn',token_expires_at:'2000-01-01T00:00:00Z'}, {...connection,id:'blocked',account_name:'Page thiếu quyền',facebook_comment_access:{allowed:false,mode:'DEVELOPMENT_TEST',blocked_reason:'required_permissions_missing',missing_permissions:['pages_manage_posts']}}]:[];
 api.getFacebookLiveBinding=async()=>({state:'bound',external_session_id:'fixture-live-009'});
-api.getStreamReadiness=async()=>({session_id:'fixture-session',status:caseName==='ready'?'ready':'preparing',preparation_mode:'merchant_preparation_required',dependency_ready:caseName==='ready',runtime:{status:'active',merchant_binding_verified:caseName==='ready'},platform:{platform:'facebook',live_bound:true,live_binding_state:'bound'},media_ready:false,viewer_ready:false,blockers:caseName==='ready'?['media_capability_unavailable']:['merchant_binding_required','session_not_ready','media_capability_unavailable'],evidence_source:'server_verified'});
+api.getStreamReadiness=async()=>({session_id:'fixture-session',status:caseName==='ready'||caseName==='unbound-ready'?'ready':'preparing',preparation_mode:'merchant_preparation_required',dependency_ready:caseName==='ready',runtime:{status:'active',merchant_binding_verified:caseName==='ready'},platform:{platform:'facebook',live_bound:caseName!=='unbound-ready',live_binding_state:'bound'},media_ready:false,viewer_ready:false,blockers:caseName==='unbound-ready'?['facebook_live_binding_required']:caseName==='ready'?['media_capability_unavailable']:['merchant_binding_required','session_not_ready','media_capability_unavailable'],evidence_source:'server_verified'});
 if(caseName==='binding-failed'||caseName==='ancillary-failed') api.getFacebookLiveBinding=async()=>{throw {code:'FACEBOOK_LIVE_RECONCILIATION_REQUIRED',status:409}};
 if(caseName==='connections-failed'||caseName==='ancillary-failed') api.listPlatformConnections=async()=>{throw new Error('Fixture: connections unavailable')};
 if(caseName==='readiness-failed') api.getStreamReadiness=async()=>{throw new Error('Fixture: readiness unavailable')};
 const props=caseName==='identity'?{tenantID:'fixture-tenant',disabled:false,onChange:(value)=>window.selectedIdentity=value,onOpenPlatforms:()=>{}}:{stream:{id:'fixture-session',tenant_id:'fixture-tenant',platform:'facebook',platform_connection_id:'dev-connection',platform_account_id:'dev-page',status:caseName==='ready'?'ready':'preparing'}};
 const component = caseName.startsWith('journey') ? (await import('/tools/fixtures/guided-facebook.tsx')).GuidedFacebookFixture : caseName==='identity'?GuidedPlatformIdentity:FacebookPreparationStatus;
-if(caseName.endsWith('-failed')) props.onContinue=()=>{};
+if(caseName.endsWith('-failed')||caseName==='unbound-ready') props.onContinue=()=>{};
 createRoot(document.getElementById('fixture')).render(React.createElement(component,props));
 </script></body></html>`;
 (async () => {
@@ -44,6 +44,7 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
         "connections-failed",
         "ancillary-failed",
         "readiness-failed",
+        "unbound-ready",
       ]) {
         const page = await browser.newPage({
           viewport: { width, height: width === 390 ? 844 : 1000 },
@@ -134,6 +135,15 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
           );
           assert.equal(
             await select.locator('option[value="blocked"]').evaluate((option) => option.disabled),
+            true,
+          );
+        } else if (caseName === "unbound-ready") {
+          await page
+            .getByRole("status")
+            .filter({ hasText: "Cần liên kết Facebook Live hợp lệ" })
+            .waitFor();
+          assert.equal(
+            await page.getByRole("button", { name: "Tiếp tục", exact: true }).isDisabled(),
             true,
           );
         } else if (caseName.endsWith("-failed")) {

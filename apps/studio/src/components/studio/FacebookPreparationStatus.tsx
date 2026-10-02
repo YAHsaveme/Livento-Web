@@ -52,7 +52,9 @@ export function FacebookPreparationStatus({
           )}
           {snapshot.bindingError && <p role="alert">{snapshot.bindingError}</p>}
           {snapshot.development === true && <p>{facebookDevelopmentLabel}</p>}
-          {snapshot.development === null && <p>Chưa xác định được chế độ truy cập Meta.</p>}
+          {snapshot.development === null && (
+            <p className="studio-step-muted">Chưa xác định được chế độ truy cập Meta.</p>
+          )}
           <p role="status">{readinessMessage(snapshot.readiness)}</p>
         </>
       )}
