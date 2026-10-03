@@ -1,5 +1,11 @@
 import { readStudioEntryIntent } from "@livento/web-contract";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import {
+  entitlementExhausted,
+  liveCreditForTenant,
+  startLiveCreditReads,
+  type LiveCreditEntry,
+} from "./api/liveCredits";
 import { api, type AIRuntimeScriptSetBindingResponse } from "./api";
 import { AIHostPanel } from "./components/AIHostPanel";
 import { AnalyticsPanel } from "./components/AnalyticsPanel";
@@ -130,6 +136,9 @@ function App() {
   const [approvalEvents, setApprovalEvents] = useState<Record<string, ModerationQueueEvent[]>>({});
   const [artifacts, setArtifacts] = useState<Artifact[]>(seedArtifacts);
   const [budgetSummary, setBudgetSummary] = useState<BudgetSummary>(seedBudgetSummary);
+  const [liveCreditEntry, setLiveCreditEntry] = useState<LiveCreditEntry | null>(null);
+  // Data read for another workspace reads as loading until this workspace answers.
+  const liveCredit = liveCreditForTenant(liveCreditEntry, activeTenantID);
   const [analyticsOverview, setAnalyticsOverview] =
     useState<AnalyticsOverview>(seedAnalyticsOverview);
   const [analyticsSeries, setAnalyticsSeries] =
@@ -239,6 +248,31 @@ function App() {
       },
     ];
   }, [configs.length, hosts.length, moderationItems, platformIntegrations, streams]);
+
+  // P0-FB-018: read-only Live Credit summary. Read on entering the usage or command module and
+  // on a workspace change; on the command module it is re-read every 20 s and when the tab
+  // regains focus, because the stop notice is time-sensitive. It never throws: billing is off
+  // by default and that is a quiet state.
+  useEffect(() => {
+    if ((activeModule !== "usage" && activeModule !== "command") || !activeTenantID) return;
+    const tenantID = activeTenantID;
+    return startLiveCreditReads({
+      read: () => api.getLiveCreditSummary(tenantID),
+      onState: (state) => setLiveCreditEntry({ tenantID, state }),
+      intervalMs: activeModule === "command" ? 20_000 : undefined,
+      listen: (refresh) => {
+        const onVisible = () => {
+          if (document.visibilityState === "visible") refresh();
+        };
+        window.addEventListener("focus", refresh);
+        document.addEventListener("visibilitychange", onVisible);
+        return () => {
+          window.removeEventListener("focus", refresh);
+          document.removeEventListener("visibilitychange", onVisible);
+        };
+      },
+    });
+  }, [activeModule, activeTenantID]);
 
   // P0-FB-015: read the audit trail of approved chat items so an approval that was
   // never delivered is shown truthfully. Re-read on each visit to the module.
@@ -1082,6 +1116,7 @@ function App() {
         return (
           <UsagePanel
             summary={budgetSummary}
+            liveCredit={liveCredit}
             busyAction={busyAction}
             onReload={() => void reloadBudget()}
             onSave={(update) => void saveBudgetPolicy(update)}
@@ -1125,6 +1160,7 @@ function App() {
             onEvaluate={evaluateModeration}
             scriptText={scriptText}
             onScriptChange={setScriptText}
+            entitlementExhausted={entitlementExhausted(liveCredit, selectedStream.id)}
             rescueControls={
               // Server signals only: readiness.preparation_mode and the runtime
               // session's execution_contract. Buttons stay capability-driven.
