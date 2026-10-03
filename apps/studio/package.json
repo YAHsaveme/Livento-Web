@@ -13,6 +13,7 @@
     "test:visual:comments": "node tools/visual-check-comment-readiness.cjs",
     "test:visual:surfaces": "node tools/visual-check-surfaces.cjs",
     "test:visual:guided-facebook": "node tools/visual-check-guided-facebook.cjs",
+    "test:visual:live-credit": "node tools/visual-check-live-credit.cjs",
     "test:visual:moderation-outcome": "node tools/visual-check-moderation-outcome.cjs",
     "preview": "vite preview --host 0.0.0.0",
     "test:api": "node tools/test-api-client.mjs",

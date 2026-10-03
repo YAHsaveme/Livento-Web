@@ -53,7 +53,7 @@ export function LiveCreditBlock({ state }: { state: LiveCreditState }) {
       <div className="budget-period">
         <span>Điều chỉnh gần nhất</span>
         {adjustment ? (
-          <strong>
+          <strong style={{ overflowWrap: "anywhere" }}>
             {directionLabels[adjustment.direction] ?? "Điều chỉnh"}{" "}
             {formatLiveCreditTime(adjustment.amount_ms)} · {when(adjustment.created_at)}
             {adjustment.reason_code ? ` · mã ${adjustment.reason_code}` : ""}
@@ -63,8 +63,11 @@ export function LiveCreditBlock({ state }: { state: LiveCreditState }) {
         )}
       </div>
       {sessions.length > 0 && (
-        <div style={{ overflowX: "auto" }}>
-          <table className="live-credit-sessions" style={{ width: "100%" }}>
+        <div>
+          <table
+            className="live-credit-sessions"
+            style={{ width: "100%", tableLayout: "fixed", overflowWrap: "anywhere" }}
+          >
             <caption className="budget-caption">Thời gian đã tính theo phiên live</caption>
             <thead>
               <tr>
