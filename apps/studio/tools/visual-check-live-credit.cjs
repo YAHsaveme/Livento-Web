@@ -24,7 +24,7 @@ const summary={balance_ms:5400500,granted_ms:100*3600000,used_ms:1800000,outstan
 const noop=()=>{};
 const usage=(liveCredit)=>React.createElement(UsagePanel,{summary:budgetSummary,liveCredit,busyAction:null,onReload:noop,onSave:noop});
 const command=(entitlementExhausted)=>React.createElement(CommandCenter,{metrics,selectedStream:streams[0],activeHost:aiHosts[0],activeConfig:aiConfigs[0],readiness:50,viewerCount:0,activity:[],connection:'connected',busyAction:null,scriptText:'',onScriptChange:noop,onCreateStream:noop,onMediaJob:noop,onRoutePlatform:noop,onEvaluate:noop,entitlementExhausted});
-const el={ready:usage({kind:'ready',summary}),off:usage({kind:'off'}),unavailable:usage({kind:'unavailable'}),loading:usage({kind:'loading'}),stop:command(true),nostop:command(false)}[caseName];
+const el={ready:usage({kind:'ready',summary}),off:usage({kind:'off'}),unavailable:usage({kind:'unavailable'}),forbidden:usage({kind:'forbidden'}),overdrawn:usage({kind:'ready',summary:{...summary,balance_ms:-300000}}),loading:usage({kind:'loading'}),stop:command(true),nostop:command(false)}[caseName];
 createRoot(document.getElementById('fixture')).render(el);
 </script></body></html>`;
 (async () => {
@@ -35,7 +35,16 @@ createRoot(document.getElementById('fixture')).render(el);
   const results = [];
   try {
     for (const width of [1440, 390]) {
-      for (const name of ["ready", "off", "unavailable", "loading", "stop", "nostop"]) {
+      for (const name of [
+        "ready",
+        "off",
+        "unavailable",
+        "forbidden",
+        "overdrawn",
+        "loading",
+        "stop",
+        "nostop",
+      ]) {
         const page = await browser.newPage({
           viewport: { width, height: width === 390 ? 844 : 900 },
         });
@@ -71,6 +80,14 @@ createRoot(document.getElementById('fixture')).render(el);
         }
         if (name === "unavailable")
           await page.getByRole("status").filter({ hasText: "Chưa đọc được" }).waitFor();
+        if (name === "forbidden") {
+          await page.getByRole("status").filter({ hasText: "không có quyền" }).waitFor();
+          assert.doesNotMatch(body, /chưa bật/);
+        }
+        if (name === "overdrawn") {
+          assert.match(body, /-0:05:00/);
+          assert.match(body, /đang âm/);
+        }
         if (name === "loading") assert.doesNotMatch(body, /Thời gian Live Credit/);
         if (name === "stop")
           await page.getByRole("status").filter({ hasText: "hết thời gian Live Credit" }).waitFor();

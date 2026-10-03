@@ -63,3 +63,6 @@ test-results/
 *.tfstate.*
 *.tfvars.json
 !*.tfvars.json.example
+
+# Written by tools/visual-check-live-credit.cjs
+apps/studio/tools/.018-preview.html

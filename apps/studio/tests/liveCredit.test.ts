@@ -4,6 +4,9 @@ import { LiventoApi } from "../src/api";
 import {
   entitlementExhausted,
   formatLiveCreditTime,
+  formatSignedLiveCreditTime,
+  liveCreditForTenant,
+  startLiveCreditReads,
   parseLiveCreditSummary,
 } from "../src/api/liveCredits";
 import type { LiveCreditState } from "../src/types";
@@ -97,7 +100,7 @@ test("parseLiveCreditSummary keeps exact ms and nulls invalid fields", () => {
   assert.equal(ok.last_adjustment?.amount_ms, 600_000);
   const bad = parseLiveCreditSummary({
     ...wire,
-    balance_ms: -5,
+    balance_ms: "x",
     used_ms: "9",
     granted_ms: null,
     sessions: null,
@@ -123,8 +126,8 @@ test("getLiveCreditSummary reads the tenant route with GET and unwraps the envel
   assert.deepEqual(methods, ["GET"]);
 });
 
-test("404, 503, 403 and a non-JSON page are a quiet off state, never a throw", async () => {
-  for (const status of [404, 503, 403]) {
+test("404, 503 and a non-JSON page are a quiet off state, never a throw", async () => {
+  for (const status of [404, 503]) {
     reply(JSON.stringify({ success: false, error: { code: "X", message: "m" } }), {
       status,
       headers: { "content-type": "application/json" },
@@ -168,4 +171,137 @@ test("entitlement_exhausted comes only from the matching session record", () => 
   // A zero balance alone must not read as exhausted.
   const zero = parseLiveCreditSummary({ ...wire, balance_ms: 0, sessions: [] });
   assert.equal(entitlementExhausted({ kind: "ready", summary: zero }, "bs-1"), false);
+});
+
+test("403 is a distinct quiet forbidden state, not off", async () => {
+  reply(JSON.stringify({ success: false, error: { code: "TENANT_ACCESS_DENIED", message: "m" } }), {
+    status: 403,
+    headers: { "content-type": "application/json" },
+  });
+  assert.deepEqual(await client.getLiveCreditSummary("t"), { kind: "forbidden" });
+});
+
+test("a negative balance is kept signed and shown exactly; other negatives stay invalid", () => {
+  const s = parseLiveCreditSummary({ ...wire, balance_ms: -300_000, used_ms: -1, granted_ms: -2 });
+  assert.equal(s.balance_ms, -300_000);
+  assert.equal(s.used_ms, null);
+  assert.equal(s.granted_ms, null);
+  assert.equal(formatSignedLiveCreditTime(-300_000), "-0:05:00");
+  assert.equal(formatSignedLiveCreditTime(-1), "-0:00:00.001");
+  assert.equal(formatSignedLiveCreditTime(5_400_000), "1:30:00");
+  assert.equal(formatSignedLiveCreditTime(0), "0:00:00");
+  for (const bad of [Number.NaN, 1.5, null, undefined])
+    assert.equal(formatSignedLiveCreditTime(bad), "—");
+  assert.equal(formatLiveCreditTime(-300_000), "—");
+});
+
+test("data read for tenant A never shows for tenant B after a workspace switch", () => {
+  const ready: LiveCreditState = { kind: "ready", summary: parseLiveCreditSummary(wire) };
+  const entry = { tenantID: "A", state: ready };
+  assert.equal(liveCreditForTenant(entry, "A"), ready);
+  assert.deepEqual(liveCreditForTenant(entry, "B"), { kind: "loading" });
+  assert.deepEqual(liveCreditForTenant(null, "A"), { kind: "loading" });
+  // The stop notice built from the switched-to view must not use A's sessions.
+  assert.equal(entitlementExhausted(liveCreditForTenant(entry, "B"), "bs-1"), false);
+});
+
+function fakeTimers() {
+  const timers = new Map<number, () => void>();
+  let next = 1;
+  return {
+    timers,
+    setTimer: (fn: () => void) => {
+      timers.set(next, fn);
+      return next++;
+    },
+    clearTimer: (id: unknown) => void timers.delete(id as number),
+    fire: () => [...timers.values()].forEach((fn) => fn()),
+  };
+}
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+test("reads once, then on every interval tick, and stops on stop()", async () => {
+  const t = fakeTimers();
+  let reads = 0;
+  const seen: string[] = [];
+  const stop = startLiveCreditReads({
+    read: async () => (reads++, { kind: "unavailable" }),
+    onState: (s) => seen.push(s.kind),
+    intervalMs: 20_000,
+    setTimer: t.setTimer,
+    clearTimer: t.clearTimer,
+  });
+  await flush();
+  assert.equal(reads, 1);
+  t.fire();
+  await flush();
+  assert.equal(reads, 2);
+  stop();
+  assert.equal(t.timers.size, 0, "interval cleared");
+  t.fire();
+  await flush();
+  assert.equal(reads, 2);
+  assert.deepEqual(seen, ["unavailable", "unavailable"]);
+});
+
+test("a single read has no interval; focus signals trigger a refresh", async () => {
+  const t = fakeTimers();
+  let reads = 0;
+  let refresh = () => {};
+  let unlistened = false;
+  const stop = startLiveCreditReads({
+    read: async () => (reads++, { kind: "unavailable" }),
+    onState: () => {},
+    setTimer: t.setTimer,
+    clearTimer: t.clearTimer,
+    listen: (r) => {
+      refresh = r;
+      return () => {
+        unlistened = true;
+      };
+    },
+  });
+  await flush();
+  assert.equal(t.timers.size, 0);
+  refresh();
+  await flush();
+  assert.equal(reads, 2);
+  stop();
+  assert.equal(unlistened, true);
+});
+
+test("never overlaps requests and ignores a response that lands after stop()", async () => {
+  const t = fakeTimers();
+  let reads = 0;
+  let release: (s: LiveCreditState) => void = () => {};
+  const seen: string[] = [];
+  const stop = startLiveCreditReads({
+    read: () => (reads++, new Promise<LiveCreditState>((resolve) => (release = resolve))),
+    onState: (s) => seen.push(s.kind),
+    intervalMs: 1,
+    setTimer: t.setTimer,
+    clearTimer: t.clearTimer,
+  });
+  t.fire();
+  t.fire();
+  assert.equal(reads, 1, "no second request while one is in flight");
+  stop();
+  release({ kind: "ready", summary: parseLiveCreditSummary(wire) });
+  await flush();
+  assert.deepEqual(seen, [], "late response after stop is dropped");
+});
+
+test("the interval stops itself once the API says off or forbidden", async () => {
+  for (const kind of ["off", "forbidden"] as const) {
+    const t = fakeTimers();
+    startLiveCreditReads({
+      read: async () => ({ kind }),
+      onState: () => {},
+      intervalMs: 20_000,
+      setTimer: t.setTimer,
+      clearTimer: t.clearTimer,
+    });
+    await flush();
+    assert.equal(t.timers.size, 0, kind);
+  }
 });

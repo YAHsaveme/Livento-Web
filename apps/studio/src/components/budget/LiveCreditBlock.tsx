@@ -1,5 +1,5 @@
 import { Timer } from "lucide-react";
-import { formatLiveCreditTime } from "../../api/liveCredits";
+import { formatLiveCreditTime, formatSignedLiveCreditTime } from "../../api/liveCredits";
 import type { LiveCreditState } from "../../types";
 import { Panel } from "../common";
 
@@ -26,6 +26,15 @@ export function LiveCreditBlock({ state }: { state: LiveCreditState }) {
       </Panel>
     );
   }
+  if (state.kind === "forbidden") {
+    return (
+      <Panel title="Thời gian Live Credit" icon={Timer}>
+        <p className="budget-caption" role="status">
+          Bạn không có quyền xem thời gian Live Credit của không gian làm việc này.
+        </p>
+      </Panel>
+    );
+  }
   if (state.kind === "unavailable") {
     return (
       <Panel title="Thời gian Live Credit" icon={Timer}>
@@ -38,10 +47,14 @@ export function LiveCreditBlock({ state }: { state: LiveCreditState }) {
   const { summary } = state;
   const adjustment = summary.last_adjustment;
   const sessions = summary.sessions.slice(0, 5);
+  const overdrawn = summary.balance_ms !== null && summary.balance_ms < 0;
   return (
     <Panel title="Thời gian Live Credit" icon={Timer}>
       <div className="budget-kpis">
-        <Kpi label="Còn lại" value={formatLiveCreditTime(summary.balance_ms)} />
+        <Kpi
+          label={overdrawn ? "Còn lại (đang âm)" : "Còn lại"}
+          value={formatSignedLiveCreditTime(summary.balance_ms)}
+        />
         <Kpi label="Đã dùng" value={formatLiveCreditTime(summary.used_ms)} />
         <Kpi label="Đã cấp" value={formatLiveCreditTime(summary.granted_ms)} />
         <Kpi

@@ -967,6 +967,7 @@ export interface LiveCreditSummary {
 export type LiveCreditState =
   | { kind: "loading" }
   | { kind: "off" }
+  | { kind: "forbidden" }
   | { kind: "unavailable" }
   | { kind: "ready"; summary: LiveCreditSummary };
 

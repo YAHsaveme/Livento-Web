@@ -9,6 +9,11 @@ function ms(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
+// Only the balance may be negative (an overdraw); every other duration must be >= 0.
+function signedMs(value: unknown): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) ? value : null;
+}
+
 function text(value: unknown): string | null {
   return typeof value === "string" && value !== "" ? value : null;
 }
@@ -21,7 +26,7 @@ export function parseLiveCreditSummary(raw: unknown): LiveCreditSummary {
   const sessions = Array.isArray(body.sessions) ? body.sessions : [];
   const adj = body.last_adjustment as Record<string, unknown> | null | undefined;
   return {
-    balance_ms: ms(body.balance_ms),
+    balance_ms: signedMs(body.balance_ms),
     granted_ms: ms(body.granted_ms),
     used_ms: ms(body.used_ms),
     outstanding_lease_ms: ms(body.outstanding_lease_ms),
@@ -71,9 +76,76 @@ export function entitlementExhausted(state: LiveCreditState, sessionID: string):
   );
 }
 
-// 404/503 (route not mounted or billing disabled), 403 and a non-JSON reply are all "off":
-// billing is disabled by default, so this is a quiet state, never an error.
-const offStatuses = new Set([403, 404, 503]);
+// Signed, exact: an overdraw must stay visible ("-0:05:00"), never hidden as a dash.
+export function formatSignedLiveCreditTime(value: number | null | undefined): string {
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) return "—";
+  return value < 0 ? `-${formatLiveCreditTime(-value)}` : formatLiveCreditTime(value);
+}
+
+// Live Credit data belongs to the tenant it was read for. After a workspace switch the old
+// tenant's entry must read as loading, never as the new tenant's data.
+export interface LiveCreditEntry {
+  tenantID: string;
+  state: LiveCreditState;
+}
+
+export function liveCreditForTenant(
+  entry: LiveCreditEntry | null,
+  tenantID: string,
+): LiveCreditState {
+  return entry && entry.tenantID === tenantID ? entry.state : { kind: "loading" };
+}
+
+interface ReadOptions {
+  read: () => Promise<LiveCreditState>;
+  onState: (state: LiveCreditState) => void;
+  // Re-read period while open. Omit for a single read. The interval stops by itself once the
+  // API says the feature is off or forbidden (nothing to refresh).
+  intervalMs?: number;
+  // Injected for tests; default to the global timers.
+  setTimer?: (fn: () => void, ms: number) => unknown;
+  clearTimer?: (id: unknown) => void;
+  // Subscribe to "user came back" signals (focus/visibility); returns an unsubscribe.
+  listen?: (refresh: () => void) => () => void;
+}
+
+// Reads once now, then every intervalMs and on listen() signals. Never overlaps two requests,
+// ignores a response that lands after stop(). Returns stop().
+export function startLiveCreditReads(options: ReadOptions): () => void {
+  const setTimer = options.setTimer ?? ((fn, ms) => setInterval(fn, ms));
+  const clearTimer = options.clearTimer ?? ((id) => clearInterval(id as number));
+  let stopped = false;
+  let inflight = false;
+  let timer: unknown;
+  const stopTimer = () => {
+    if (timer !== undefined) clearTimer(timer);
+    timer = undefined;
+  };
+  const tick = async () => {
+    if (stopped || inflight) return;
+    inflight = true;
+    try {
+      const state = await options.read();
+      if (stopped) return;
+      options.onState(state);
+      if (state.kind === "off" || state.kind === "forbidden") stopTimer();
+    } finally {
+      inflight = false;
+    }
+  };
+  void tick();
+  if (options.intervalMs) timer = setTimer(() => void tick(), options.intervalMs);
+  const unlisten = options.listen?.(() => void tick());
+  return () => {
+    stopped = true;
+    stopTimer();
+    unlisten?.();
+  };
+}
+
+// 404/503 (route not mounted or billing disabled) and a non-JSON reply are "off": billing is
+// disabled by default, so this is a quiet state, never an error. 403 is its own quiet state.
+const offStatuses = new Set([404, 503]);
 
 export function createLiveCreditsApi(transport: ApiTransport) {
   return {
@@ -87,6 +159,7 @@ export function createLiveCreditsApi(transport: ApiTransport) {
       } catch (error) {
         if (error instanceof ApiError) {
           if (error.code === "INVALID_CONTENT_TYPE") return { kind: "off" };
+          if (error.status === 403 && error.code !== "NETWORK_ERROR") return { kind: "forbidden" };
           if (offStatuses.has(error.status) && error.code !== "NETWORK_ERROR")
             return { kind: "off" };
         }
