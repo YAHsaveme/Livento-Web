@@ -1,5 +1,6 @@
 import { readStudioEntryIntent } from "@livento/web-contract";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { entitlementExhausted } from "./api/liveCredits";
 import { api, type AIRuntimeScriptSetBindingResponse } from "./api";
 import { AIHostPanel } from "./components/AIHostPanel";
 import { AnalyticsPanel } from "./components/AnalyticsPanel";
@@ -78,6 +79,7 @@ import type {
   BackendModuleKey,
   BroadcastDestination,
   BudgetSummary,
+  LiveCreditState,
   CommentRelayGrant,
   ConnectionMode,
   LiveAvatarHealth,
@@ -130,6 +132,7 @@ function App() {
   const [approvalEvents, setApprovalEvents] = useState<Record<string, ModerationQueueEvent[]>>({});
   const [artifacts, setArtifacts] = useState<Artifact[]>(seedArtifacts);
   const [budgetSummary, setBudgetSummary] = useState<BudgetSummary>(seedBudgetSummary);
+  const [liveCredit, setLiveCredit] = useState<LiveCreditState>({ kind: "loading" });
   const [analyticsOverview, setAnalyticsOverview] =
     useState<AnalyticsOverview>(seedAnalyticsOverview);
   const [analyticsSeries, setAnalyticsSeries] =
@@ -239,6 +242,19 @@ function App() {
       },
     ];
   }, [configs.length, hosts.length, moderationItems, platformIntegrations, streams]);
+
+  // P0-FB-018: read-only Live Credit summary, re-read on each visit to the usage or command
+  // module. It never throws: billing is off by default and that is a quiet state.
+  useEffect(() => {
+    if ((activeModule !== "usage" && activeModule !== "command") || !activeTenantID) return;
+    let current = true;
+    void api.getLiveCreditSummary(activeTenantID).then((state) => {
+      if (current) setLiveCredit(state);
+    });
+    return () => {
+      current = false;
+    };
+  }, [activeModule, activeTenantID]);
 
   // P0-FB-015: read the audit trail of approved chat items so an approval that was
   // never delivered is shown truthfully. Re-read on each visit to the module.
@@ -1082,6 +1098,7 @@ function App() {
         return (
           <UsagePanel
             summary={budgetSummary}
+            liveCredit={liveCredit}
             busyAction={busyAction}
             onReload={() => void reloadBudget()}
             onSave={(update) => void saveBudgetPolicy(update)}
@@ -1125,6 +1142,7 @@ function App() {
             onEvaluate={evaluateModeration}
             scriptText={scriptText}
             onScriptChange={setScriptText}
+            entitlementExhausted={entitlementExhausted(liveCredit, selectedStream.id)}
             rescueControls={
               // Server signals only: readiness.preparation_mode and the runtime
               // session's execution_contract. Buttons stay capability-driven.

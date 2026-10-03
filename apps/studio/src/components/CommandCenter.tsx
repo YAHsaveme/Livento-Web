@@ -29,6 +29,7 @@ export function CommandCenter({
   onRoutePlatform,
   onEvaluate,
   rescueControls,
+  entitlementExhausted = false,
 }: {
   metrics: LiveMetric[];
   selectedStream: StreamSession;
@@ -47,6 +48,8 @@ export function CommandCenter({
   onEvaluate: () => void;
   // P0-FB-016: rescue controls for a P0 execution, rendered by the caller.
   rescueControls?: ReactNode;
+  // P0-FB-018: true only when the API session record says entitlement_exhausted.
+  entitlementExhausted?: boolean;
 }) {
   return (
     <div className="command-layout">
@@ -96,6 +99,13 @@ export function CommandCenter({
       </section>
 
       {rescueControls}
+
+      {entitlementExhausted && (
+        <div className="permission-notice" role="status">
+          <StatusPill label="Đã dừng" tone="danger" /> Phiên live đã dừng vì hết thời gian Live
+          Credit. Thông tin này lấy từ bản ghi của hệ thống.
+        </div>
+      )}
 
       <div className="metric-grid">
         {metrics.map((metric) => (

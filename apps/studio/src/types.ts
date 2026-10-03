@@ -937,6 +937,39 @@ export interface BudgetSummary {
   utilization_bps: number;
 }
 
+// P0-FB-018: exact milliseconds from the summary route. A null field was missing or invalid.
+export interface LiveCreditSession {
+  business_session_id: string;
+  generation: string;
+  billed_ms: number | null;
+  settled_through: string | null;
+  stop_reason: string | null;
+  finalized: boolean;
+}
+
+export interface LiveCreditAdjustment {
+  reason_code: string;
+  direction: string;
+  amount_ms: number | null;
+  created_at: string | null;
+}
+
+export interface LiveCreditSummary {
+  balance_ms: number | null;
+  granted_ms: number | null;
+  used_ms: number | null;
+  outstanding_lease_ms: number | null;
+  sessions: LiveCreditSession[];
+  last_adjustment: LiveCreditAdjustment | null;
+}
+
+// off: route absent or billing disabled (quiet). unavailable: answered with a failure.
+export type LiveCreditState =
+  | { kind: "loading" }
+  | { kind: "off" }
+  | { kind: "unavailable" }
+  | { kind: "ready"; summary: LiveCreditSummary };
+
 export interface BudgetPolicyUpdate {
   enabled: boolean;
   monthly_limit_usd: string;

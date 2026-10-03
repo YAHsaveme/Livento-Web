@@ -1,17 +1,20 @@
 import { Gauge, ShieldCheck } from "lucide-react";
-import type { BudgetPolicyUpdate, BudgetSummary } from "../types";
+import type { BudgetPolicyUpdate, BudgetSummary, LiveCreditState } from "../types";
 import { Panel } from "./common";
 import { BudgetOverview } from "./budget/BudgetOverview";
 import { BudgetPolicyForm } from "./budget/BudgetPolicyForm";
 import { BudgetProtection } from "./budget/BudgetProtection";
+import { LiveCreditBlock } from "./budget/LiveCreditBlock";
 
 export function UsagePanel({
   summary,
+  liveCredit,
   busyAction,
   onReload,
   onSave,
 }: {
   summary: BudgetSummary;
+  liveCredit: LiveCreditState;
   busyAction: string | null;
   onReload: () => void;
   onSave: (update: BudgetPolicyUpdate) => void;
@@ -19,6 +22,7 @@ export function UsagePanel({
   return (
     <div className="budget-layout">
       <BudgetOverview summary={summary} busy={busyAction === "budget-reload"} onReload={onReload} />
+      <LiveCreditBlock state={liveCredit} />
       <Panel title="Chính sách bảo vệ" icon={Gauge}>
         <BudgetPolicyForm
           policy={summary.policy}

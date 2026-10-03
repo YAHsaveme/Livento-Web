@@ -11,6 +11,7 @@ import "./oauthCallback.test";
 import "./facebookConnection.test";
 import "./executionOutcome.test";
 import "./directInput.test";
+import "./liveCredit.test";
 import {
   displayVideoCount,
   safeTikTokURL,

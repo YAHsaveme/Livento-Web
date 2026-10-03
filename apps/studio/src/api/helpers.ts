@@ -30,6 +30,9 @@ const typedErrorMessages: Record<string, string> = {
     "Bình luận chỉ được duyệt bằng thao tác Duyệt trong hàng đợi kiểm duyệt, không đổi trạng thái trực tiếp.",
   CHAT_APPROVAL_UNAVAILABLE:
     "Chưa ghi nhận được quyết định duyệt vì kho lưu trữ chưa sẵn sàng. Hãy thử lại sau.",
+  TENANT_ACCESS_DENIED: "Bạn không có quyền xem thời gian Live Credit của không gian làm việc này.",
+  LIVE_CREDIT_INVALID: "Yêu cầu thời gian Live Credit không hợp lệ.",
+  LIVE_CREDIT_INTERNAL_ERROR: "Hệ thống chưa đọc được thời gian Live Credit. Hãy thử lại sau.",
 };
 
 export function typedErrorMessage(code: string): string | undefined {

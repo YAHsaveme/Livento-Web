@@ -1,0 +1,97 @@
+import type { LiveCreditState, LiveCreditSummary } from "../types";
+import { ApiError } from "./errors";
+import type { ApiTransport } from "./transport";
+
+// P0-FB-018 S7. Read-only. The API speaks exact milliseconds (unit "ms"); this client never
+// converts to a credit number, a price or a rounded figure (H1).
+
+function ms(value: unknown): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+function text(value: unknown): string | null {
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+export function parseLiveCreditSummary(raw: unknown): LiveCreditSummary {
+  const body = raw as Record<string, unknown> | null;
+  if (typeof body !== "object" || body === null || body.unit !== "ms") {
+    throw new ApiError("Dữ liệu thời gian Live Credit không hợp lệ.", "LIVE_CREDIT_SHAPE", 502);
+  }
+  const sessions = Array.isArray(body.sessions) ? body.sessions : [];
+  const adj = body.last_adjustment as Record<string, unknown> | null | undefined;
+  return {
+    balance_ms: ms(body.balance_ms),
+    granted_ms: ms(body.granted_ms),
+    used_ms: ms(body.used_ms),
+    outstanding_lease_ms: ms(body.outstanding_lease_ms),
+    sessions: sessions
+      .filter((s): s is Record<string, unknown> => typeof s === "object" && s !== null)
+      .map((s) => ({
+        business_session_id: text(s.business_session_id) ?? "",
+        generation: text(s.generation) ?? "",
+        billed_ms: ms(s.billed_ms),
+        settled_through: text(s.settled_through),
+        stop_reason: text(s.stop_reason),
+        finalized: s.finalized === true,
+      })),
+    last_adjustment:
+      adj && typeof adj === "object"
+        ? {
+            reason_code: text(adj.reason_code) ?? "",
+            direction: text(adj.direction) ?? "",
+            amount_ms: ms(adj.amount_ms),
+            created_at: text(adj.created_at),
+          }
+        : null,
+  };
+}
+
+// Exact h:mm:ss from milliseconds. Hours are not capped (30 h shows 30:00:00). A sub-second
+// remainder is shown as .mmm so 500 ms never reads as zero. Invalid input gives an em dash.
+export function formatLiveCreditTime(value: number | null | undefined): string {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) return "—";
+  const totalSeconds = Math.floor(value / 1000);
+  const frac = value % 1000;
+  const h = Math.floor(totalSeconds / 3600);
+  const m = Math.floor((totalSeconds % 3600) / 60);
+  const s = totalSeconds % 60;
+  const base = `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return frac === 0 ? base : `${base}.${String(frac).padStart(3, "0")}`;
+}
+
+// The stop reason is read from the API session record only, never inferred from the balance.
+export function entitlementExhausted(state: LiveCreditState, sessionID: string): boolean {
+  return (
+    state.kind === "ready" &&
+    sessionID !== "" &&
+    state.summary.sessions.some(
+      (s) => s.business_session_id === sessionID && s.stop_reason === "entitlement_exhausted",
+    )
+  );
+}
+
+// 404/503 (route not mounted or billing disabled), 403 and a non-JSON reply are all "off":
+// billing is disabled by default, so this is a quiet state, never an error.
+const offStatuses = new Set([403, 404, 503]);
+
+export function createLiveCreditsApi(transport: ApiTransport) {
+  return {
+    async getLiveCreditSummary(tenantID: string): Promise<LiveCreditState> {
+      try {
+        const raw = await transport.request<unknown>(
+          `/workspaces/${encodeURIComponent(tenantID)}/live-credits/summary`,
+          { optional: true },
+        );
+        return { kind: "ready", summary: parseLiveCreditSummary(raw) };
+      } catch (error) {
+        if (error instanceof ApiError) {
+          if (error.code === "INVALID_CONTENT_TYPE") return { kind: "off" };
+          if (offStatuses.has(error.status) && error.code !== "NETWORK_ERROR")
+            return { kind: "off" };
+        }
+        return { kind: "unavailable" };
+      }
+    },
+  };
+}
