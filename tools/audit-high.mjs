@@ -57,7 +57,11 @@ export function evaluate(text, now = new Date()) {
     return { ok: false, failures: ["npm audit output is not an object"], waived };
   }
   if (report.error) {
-    return { ok: false, failures: [`npm audit reported an error: ${report.error.code ?? "unknown"}`], waived };
+    return {
+      ok: false,
+      failures: [`npm audit reported an error: ${report.error.code ?? "unknown"}`],
+      waived,
+    };
   }
   const vulns = report.vulnerabilities;
   if (!vulns || typeof vulns !== "object") {
@@ -75,7 +79,9 @@ export function evaluate(text, now = new Date()) {
     for (const advisory of advisories) {
       const waiver = WAIVERS.find((w) => w.id === advisory.id);
       if (!waiver) {
-        failures.push(`${name}: ${advisory.id ?? "unknown advisory"} (${advisory.severity ?? vuln.severity}) is not waived`);
+        failures.push(
+          `${name}: ${advisory.id ?? "unknown advisory"} (${advisory.severity ?? vuln.severity}) is not waived`,
+        );
       } else if (now > new Date(waiver.expires)) {
         failures.push(`${name}: waiver for ${waiver.id} expired on ${waiver.expires}`);
       } else {

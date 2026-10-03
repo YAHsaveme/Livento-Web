@@ -9,7 +9,11 @@ function report(vulnerabilities) {
 }
 
 const waivedChain = {
-  braces: { name: "braces", severity: "high", via: [{ source: 1, name: "braces", severity: "high", url: WAIVED_URL }] },
+  braces: {
+    name: "braces",
+    severity: "high",
+    via: [{ source: 1, name: "braces", severity: "high", url: WAIVED_URL }],
+  },
   micromatch: { name: "micromatch", severity: "high", via: ["braces"] },
   "fast-glob": { name: "fast-glob", severity: "high", via: ["micromatch"] },
 };
@@ -26,7 +30,14 @@ test("any other high advisory still fails", () => {
     lodash: {
       name: "lodash",
       severity: "high",
-      via: [{ source: 2, name: "lodash", severity: "high", url: "https://github.com/advisories/GHSA-aaaa-bbbb-cccc" }],
+      via: [
+        {
+          source: 2,
+          name: "lodash",
+          severity: "high",
+          url: "https://github.com/advisories/GHSA-aaaa-bbbb-cccc",
+        },
+      ],
     },
   };
   const result = evaluate(report(other), new Date("2026-10-03T00:00:00Z"));
