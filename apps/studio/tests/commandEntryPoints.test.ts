@@ -316,16 +316,192 @@ test("divergent execution reads: the slice follows the shared store, so an accep
   assert.equal(pending().length, 1);
 });
 
-test("flag on but the shared store has no outcomes capability: pre-021 behavior", async () => {
+test("reverse completion order: App's read fails AFTER RescueControls succeeded, accepted is still unconfirmed", async () => {
   shownExecutions.remember(STREAM, {
     generation: "3",
-    capabilities: { version: "p0.execution.v1", available: ["command.end"] },
+    capabilities: {
+      version: "p0.execution.v1",
+      available: ["command.end", "merchant.outcomes.v1"],
+    },
   });
-  assert.equal(outcomesLiveFor(true, shownExecutions, STREAM), false);
+  shownExecutions.forget(STREAM); // App's own execution request then fails and deletes the entry
   answer("accepted");
-  await runtimeActions(true).stopAIRuntime();
+  await runtimeActions(true).runRescueCommand(
+    "end",
+    "3",
+    () => {},
+    () => {},
+  );
+  assert.match(lastToast(), /chờ xác nhận/);
+  assert.doesNotMatch(lastToast(), /hoàn tất/);
+  assert.equal(
+    activities.some((a) => a.tone === "good"),
+    false,
+  );
+  assert.equal(pending().length, 1);
+});
+
+test("no capability information at all: an accepted End is never 'hoàn tất' (flag on)", async () => {
+  shownExecutions.forget(STREAM);
+  answer("accepted");
+  await runtimeActions(true).runRescueCommand(
+    "end",
+    "3",
+    () => {},
+    () => {},
+  );
+  assert.match(lastToast(), /chờ xác nhận/);
+  assert.doesNotMatch(lastToast(), /hoàn tất/);
+  assert.equal(
+    activities.some((a) => a.tone === "good"),
+    false,
+  );
+  toasts = [];
+  activities = [];
+  lose(); // transport-unknown with no capability information either
+  await runtimeActions(true).runRescueCommand(
+    "end",
+    "3",
+    () => {},
+    () => {},
+  );
+  assert.match(lastToast(), /Chưa xác nhận kết quả/);
+  assert.doesNotMatch(lastToast(), /thất bại|hoàn tất/);
+  assert.equal(
+    activities.some((a) => a.tone === "good" || a.tone === "danger"),
+    false,
+  );
+});
+
+test("only a response status=applied is completion", async () => {
+  shownExecutions.forget(STREAM);
+  answer("applied");
+  await runtimeActions(true).runRescueCommand(
+    "end",
+    "3",
+    () => {},
+    () => {},
+  );
   assert.match(lastToast(), /hoàn tất/);
-  assert.equal(pending().length, 0);
+  assert.equal(activities[0].tone, "good");
+});
+
+test("a late completion issued in another context writes nothing into the current one", async () => {
+  let current = "tenant|A";
+  const busy: Array<string | null> = [];
+  const run = createRunAction({
+    setBusyAction: (k) => busy.push(k),
+    setToast: (m) => toasts.push(m),
+    addActivity: (_t, detail, _s, tone) => activities.push({ detail, tone }),
+    setConnection: () => {},
+    getContext: () => current,
+  });
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  let succeeded = 0;
+  const done = run(
+    "end-A",
+    "Kết thúc A",
+    async () => {
+      await gate;
+      return 1;
+    },
+    () => succeeded++,
+    { fence: true },
+  );
+  current = "tenant|B"; // operator switched session while A is in flight
+  release();
+  await done;
+  assert.deepEqual(toasts, ["Kết thúc A..."], "no success toast for A in B");
+  assert.deepEqual(activities, []);
+  assert.equal(succeeded, 0, "A's onSuccess state is not applied in B");
+  // the same for a failure and for an unconfirmed result
+  toasts = [];
+  const f = run(
+    "x",
+    "L",
+    async () => {
+      current = "tenant|C";
+      throw new Error("boom");
+    },
+    undefined,
+    { fence: true },
+  );
+  await f;
+  assert.deepEqual(toasts, ["L..."]);
+  // busy: a late completion does not clear the busy state of a newer action
+  const b1: Array<string | null> = [];
+  const run2 = createRunAction({
+    setBusyAction: (k) => b1.push(k),
+    setToast: () => {},
+    addActivity: () => {},
+    setConnection: () => {},
+    getContext: () => current,
+  });
+  let rel1: () => void = () => {};
+  const first = run2("A", "A", () => new Promise<void>((r) => (rel1 = r)), undefined, {
+    fence: true,
+  });
+  let rel2: () => void = () => {};
+  const second = run2("B", "B", () => new Promise<void>((r) => (rel2 = r)), undefined, {
+    fence: true,
+  });
+  rel1();
+  await first;
+  assert.deepEqual(b1, ["A", "B"], "A finishing late must not clear B's busy state");
+  rel2();
+  await second;
+  assert.deepEqual(b1, ["A", "B", null]);
+});
+
+test("real runtime Stop: End applied in A after switching to B shows nothing in B (fenced)", async () => {
+  let current = `${TENANT}|${STREAM}`;
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  (api as unknown as Record<string, unknown>).requestAIRuntimeCommand = async (
+    _t: string,
+    _s: string,
+    command: ExecutionCommand,
+    id: string,
+  ) => {
+    await gate;
+    const r = outcome("applied", command);
+    r.outcome.command_id = id;
+    return r;
+  };
+  const actions = createRuntimeActions({
+    outcomesFlag: true,
+    upsertStream: () => {},
+    refreshProfessionalStudio: async () => {},
+    runAction: createRunAction({
+      setBusyAction: () => {},
+      setToast: (m) => toasts.push(m),
+      addActivity: (_t, detail, _s, tone) => activities.push({ detail, tone }),
+      setConnection: () => {},
+      getContext: () => current,
+    }),
+    activeTenantID: TENANT,
+    selectedStream: stream,
+    selectedAvatarID: "",
+    setRuntimeSession: () => {},
+    setRuntimeCatalog: () => {},
+    setMerchantPreparation: () => {},
+    setMerchantPreparationBinding: () => {},
+    setRuntimeMediaSources: () => {},
+    liveAvatarHealth: null,
+    setLiveAvatarSession: () => {},
+    setLiveAvatarMediaToken: () => {},
+  } as never);
+  const p = actions.stopAIRuntime();
+  await new Promise((r) => setTimeout(r, 20));
+  current = `${TENANT}|other-session`;
+  release();
+  await p;
+  assert.equal(
+    toasts.some((t) => /hoàn tất/.test(t)),
+    false,
+  );
+  assert.equal(activities.length, 0);
 });
 
 test("the shared execution store notifies App-level subscribers on every change", () => {

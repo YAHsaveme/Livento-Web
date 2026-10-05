@@ -33,6 +33,7 @@ interface ProjectsContext {
     label: string,
     action: () => Promise<T>,
     onSuccess?: (result: T) => void,
+    options?: { fence?: boolean },
   ) => Promise<T | undefined>;
   activeTenantID: string;
   selectedStream: StreamSession;
@@ -174,6 +175,7 @@ export function createProjectsActions(context: ProjectsContext) {
           );
           if (fresh) upsertStream(fresh);
         },
+        { fence: outcomesFlag },
       );
       return;
     }

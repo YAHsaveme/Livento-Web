@@ -23,7 +23,6 @@ import {
   isP0Execution,
   isRuntimeGone,
   isUnknownSendFailure,
-  outcomesLiveFor,
   requireAppliedCommand,
   requireShownGeneration,
   shownExecutions,
@@ -37,7 +36,7 @@ const commandIntents = createCommandIntents();
 // Rescue command pinned to the generation the operator was shown (F3). Only
 // `applied` is success; a rejected reason_code (incl. stale_generation)
 // surfaces through runAction's error.
-// P0-FB-021: with the slice on (Web flag AND backend capability, decided per command from the shared execution store), EVERY entry point registers the
+// P0-FB-021: with the Web flag on (decided from the command response itself, independent of capability reads), EVERY entry point registers the
 // click's opaque command id as a pending pointer before the first request (so a reload can
 // look it up in the durable audit), and an accepted / unknown result is reported as
 // unconfirmed instead of success or failure. Callers must say explicitly (no default).
@@ -56,7 +55,10 @@ export async function sendExecutionCommand(
   options: SendCommandOptions,
 ): Promise<ExecutionCommandResponse> {
   const generation = requireShownGeneration(shownGeneration);
-  const slice = outcomesLiveFor(options.flag, shownExecutions, streamID);
+  // Completed-vs-pending is decided from the COMMAND RESPONSE whenever the flag is on, never
+  // from a (racy) capability read: only status=applied is done; accepted, an unknown/transport
+  // result and anything else never show completion.
+  const slice = options.flag;
   let issued = "";
   let result: ExecutionCommandResponse;
   try {
@@ -118,6 +120,7 @@ interface RuntimeContext {
     label: string,
     action: () => Promise<T>,
     onSuccess?: (result: T) => void,
+    options?: { fence?: boolean },
   ) => Promise<T | undefined>;
   activeTenantID: string;
   selectedStream: StreamSession;
@@ -269,23 +272,30 @@ export function createRuntimeActions(context: RuntimeContext) {
         setRuntimeSession(session);
         setRuntimeMediaSources([]);
       },
+      { fence: outcomesFlag },
     );
   }
 
   async function interruptAIRuntime() {
-    await runAction("ai-runtime-interrupt", "Ngắt lời KOL AI", async () => {
-      const runtimeSession = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
-      if ((await isP0(runtimeSession.metadata)) && canSend("interrupt")) {
-        return sendExecutionCommand(
-          activeTenantID,
-          selectedStream.id,
-          "interrupt",
-          shownGeneration(),
-          { flag: outcomesFlag },
-        );
-      }
-      return api.interruptAIRuntime(activeTenantID, selectedStream.id);
-    });
+    await runAction(
+      "ai-runtime-interrupt",
+      "Ngắt lời KOL AI",
+      async () => {
+        const runtimeSession = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
+        if ((await isP0(runtimeSession.metadata)) && canSend("interrupt")) {
+          return sendExecutionCommand(
+            activeTenantID,
+            selectedStream.id,
+            "interrupt",
+            shownGeneration(),
+            { flag: outcomesFlag },
+          );
+        }
+        return api.interruptAIRuntime(activeTenantID, selectedStream.id);
+      },
+      undefined,
+      { fence: outcomesFlag },
+    );
   }
 
   const rescueLabels: Record<ExecutionCommand, string> = {
@@ -303,12 +313,17 @@ export function createRuntimeActions(context: RuntimeContext) {
     onOutcome?: (result: ExecutionCommandResponse) => void,
     onIssued?: (commandID: string) => void,
   ) {
-    return runAction(`ai-runtime-${command}`, rescueLabels[command], () =>
-      sendExecutionCommand(activeTenantID, selectedStream.id, command, expectedGeneration, {
-        flag: outcomesFlag,
-        onOutcome,
-        onIssued,
-      }),
+    return runAction(
+      `ai-runtime-${command}`,
+      rescueLabels[command],
+      () =>
+        sendExecutionCommand(activeTenantID, selectedStream.id, command, expectedGeneration, {
+          flag: outcomesFlag,
+          onOutcome,
+          onIssued,
+        }),
+      undefined,
+      { fence: outcomesFlag },
     );
   }
 

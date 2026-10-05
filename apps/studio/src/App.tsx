@@ -546,7 +546,12 @@ function App() {
     ]);
   }
 
+  // The context the operator is looking at now (workspace + session). Read live by fenced
+  // actions so a late completion for another session cannot write into this one.
+  const contextRef = useRef("");
+  contextRef.current = `${activeTenantID}|${selectedStream.id}`;
   const runAction = createRunAction({
+    getContext: () => contextRef.current,
     setBusyAction,
     setToast,
     addActivity,

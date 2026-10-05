@@ -856,6 +856,83 @@ const cases = {
       );
     },
   },
+
+  // ---- Codex review round 5 (79aa710) regression scenarios ----------------------------
+  "hold-newer-unknown-goes-stale": {
+    // legacy seq 29 knows held=false; the newer outcomes fact (seq 30) does not know Hold; the
+    // next outcomes refresh FAILS (stale): the stale newer unknown still blocks the older known.
+    config: (() => {
+      const f = JSON.parse(JSON.stringify(fixtures.execution_available_hold));
+      delete f.data.execution.data.hold;
+      return withRoutes(
+        { seq: [ok(f), err("error_unavailable", 503)] },
+        { [EXEC]: ok(exec({ held: false }, 29)) },
+      );
+    })(),
+    steps: async (page) => {
+      await waitText(page, /Chưa rõ trạng thái tạm giữ AI/);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await waitText(page, /Chưa cập nhật được/);
+      await page.waitForTimeout(300);
+    },
+    check: async (body, page) => {
+      assert.match(body, /Chưa rõ trạng thái tạm giữ AI/);
+      assert.doesNotMatch(body, /AI không tạm giữ/, "29 must not re-enable Hold");
+      assert.equal(
+        await page.getByRole("button", { name: /Tạm giữ AI|Tiếp tục AI/ }).isDisabled(),
+        true,
+      );
+    },
+  },
+  "accepted-no-capability-real-wiring": {
+    // flag on, the execution read advertises NO merchant.outcomes.v1 and no capability reached
+    // the sender store as the slice: an accepted End is still never shown as completed
+    config: (() => {
+      const c = {
+        flag: true,
+        realCommands: true,
+        routes: {
+          [OUT]: ok(fixtures.terminal_not_recorded),
+          [EXEC]: ok(exec({ held: false })),
+          ["POST " + CMD.slice(0, -1)]: ok({
+            success: true,
+            data: {
+              replayed: false,
+              outcome: {
+                tenant_id: "11111111-1111-4111-8111-111111111111",
+                business_session_id: SID,
+                runtime_session_id: "rt-0001",
+                generation: "3",
+                command_id: "x",
+                command: "end",
+                actor_id: "a",
+                requested_at: "2026-10-05T10:00:00Z",
+                status: "accepted",
+                result_at: "2026-10-05T10:00:01Z",
+              },
+            },
+          }),
+        },
+      };
+      c.routes[EXEC][1].data.capabilities.available = ["command.end"];
+      return c;
+    })(),
+    steps: async (page) => {
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll("#fixture button")].some(
+          (b) => b.textContent.trim() === "Kết thúc" && !b.disabled,
+        ),
+      );
+      await page.getByRole("button", { name: "Kết thúc" }).click();
+      await page.waitForFunction(() => window.__toasts.length >= 2);
+      const toasts = await page.evaluate(() => window.__toasts.join(" | "));
+      const acts = await page.evaluate(() => window.__acts.join(","));
+      assert.match(toasts, /chờ xác nhận/);
+      assert.doesNotMatch(toasts, /hoàn tất/);
+      assert.doesNotMatch(acts, /good/);
+    },
+    check: () => undefined,
+  },
   "lc-ready": {
     component: "lc-ready",
     config: { routes: {} },

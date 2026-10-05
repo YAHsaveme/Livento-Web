@@ -184,16 +184,22 @@ export function RescueControls({
   const liveKey = useRef(outcomes.key);
   liveKey.current = outcomes.key;
   const legacyHold = shown?.state.hold;
-  const outcomesExec =
-    outcomes.view.status === "available" &&
-    outcomes.view.data?.execution.availability === "available"
-      ? outcomes.view.data.execution.data
-      : null;
+  // The retained outcomes fact takes part in the ordering even when it is stale or its Runtime
+  // section is currently unavailable: a NEWER unknown blocks an OLDER known (watermark).
+  const od = outcomes.view.data;
+  const outcomesFact =
+    od === null
+      ? null
+      : od.execution.availability === "available"
+        ? { sequence: od.execution.data.sequence, held: od.execution.data.hold?.held }
+        : od.max_sequence !== null
+          ? { sequence: od.max_sequence, held: undefined }
+          : null;
   // Unknown Hold is not "false" (flag on): neither Hold nor Resume is offered then. Hold is
   // the newest current-identity fact (higher execution sequence wins).
   const knownHold = newestHold(
     shown ? { sequence: shown.state.sequence, held: legacyHold?.held } : null,
-    outcomesExec ? { sequence: outcomesExec.sequence, held: outcomesExec.hold?.held } : null,
+    outcomesFact,
   );
   const holdKnown = !outcomesOn || typeof knownHold === "boolean";
   const held = knownHold === true;
