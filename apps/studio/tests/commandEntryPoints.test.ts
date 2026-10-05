@@ -1109,3 +1109,30 @@ test("inventory: EVERY state write reachable from an issued command is accounted
   const handler = read("src/features/studio-actions/runAction.ts");
   assert.deepEqual(count(handler), { setToast: 5, setBusyAction: 4, addActivity: 3 });
 });
+
+test("an action that only starts after the operator moved on does not take over the current busy ownership", async () => {
+  const busy: Array<string | null> = [];
+  const act = createRunAction({
+    setBusyAction: (k) => busy.push(k),
+    setToast: (m) => toasts.push(m),
+    addActivity: () => {},
+    setConnection: () => {},
+    getContext: () => currentScope,
+    getGeneration: () => currentGeneration,
+  });
+  currentScope = `${TENANT}|${OTHER_STREAM}`;
+  const rel = deferred();
+  const mine = act("B-action", "Việc của B", () => rel.gate, undefined, { fence: true });
+  await tick();
+  // a late-starting action issued for A (scope captured earlier) runs while B owns the screen
+  const late = await act("A-late", "Việc của A", async () => 1, undefined, {
+    fence: true,
+    scope: `${TENANT}|${STREAM}`,
+  });
+  assert.equal(late, 1);
+  assert.deepEqual(toasts, ["Việc của B..."], "no startup or completion write for A in B");
+  assert.deepEqual(busy, ["B-action"], "A neither set nor cleared busy");
+  rel.release();
+  await mine;
+  assert.deepEqual(busy, ["B-action", null], "B still owns its busy clear");
+});

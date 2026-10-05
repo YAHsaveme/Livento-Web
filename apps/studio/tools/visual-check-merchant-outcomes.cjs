@@ -1010,6 +1010,47 @@ const cases = {
       assert.doesNotMatch(body, /đã áp dụng/);
     },
   },
+
+  "older-generation-after-newer": {
+    // generation 4 confirmed; a late generation-3 execution (seq 50, not held) must change NO local
+    // state, binding or Hold
+    config: {
+      flag: true,
+      routes: {
+        [EXEC]: { seq: [ok(exec({ held: true }, 1, "4")), ok(exec({ held: false }, 50, "3"))] },
+        [OUT]: ok(
+          JSON.parse(
+            JSON.stringify(fixtures.execution_available_hold)
+              .replace('"generation":"3"', '"generation":"4"')
+              .replace('"sequence":30', '"sequence":1'),
+          ),
+        ),
+      },
+    },
+    steps: async (page) => {
+      await waitText(page, /AI đang tạm giữ/);
+      await page.evaluate(() => window.__setRk("rt-2")); // second hot read answers generation 3
+      await page.waitForFunction(
+        () => window.__requests.filter((r) => r.endsWith("/execution")).length >= 2,
+      );
+      await page.waitForTimeout(400);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus"))); // outcomes re-read
+      await page.waitForFunction(
+        () => window.__requests.filter((r) => r.includes("/outcomes")).length >= 3,
+      );
+    },
+    check: (body) => {
+      assert.match(body, /AI đang tạm giữ/);
+      assert.doesNotMatch(body, /AI không tạm giữ/);
+    },
+    after: (requests) =>
+      assert.ok(
+        requests
+          .filter((r) => r.includes("/outcomes"))
+          .every((r) => r.includes("expected_generation=4")),
+        "the binding never went back to generation 3",
+      ),
+  },
   "lc-ready": {
     component: "lc-ready",
     config: { routes: {} },
