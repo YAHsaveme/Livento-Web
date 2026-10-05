@@ -60,6 +60,7 @@ export function classifyError(error: unknown): ErrorKind {
 
 // Whole-section state of a successful read: nothing recorded is not an error and not "ended".
 export function statusOf(data: MerchantOutcomes): ViewStatus {
+  if (data.terminal_stale) return "stale";
   const t = data.terminal.availability;
   const x = data.execution.availability;
   if (t === "available" || x === "available") return "available";
@@ -105,4 +106,31 @@ export function reconciliation(data: MerchantOutcomes): Reconciliation {
   )
     return { kind: "syncing" };
   return { kind: "reconciled", at: t.reconciled_at };
+}
+
+// Hold comes from the NEWEST current-identity fact: the one with the higher execution
+// sequence wins (an older legacy read must not override a newer one, nor the reverse). On a
+// tie the legacy read wins. Unknown (no boolean) stays unknown, never false.
+export interface HoldFact {
+  sequence: number;
+  held: boolean | undefined;
+}
+export function newestHold(
+  legacy: HoldFact | null | undefined,
+  outcomes: HoldFact | null | undefined,
+): boolean | undefined {
+  const l = legacy && typeof legacy.held === "boolean" ? legacy : null;
+  const o = outcomes && typeof outcomes.held === "boolean" ? outcomes : null;
+  if (l && o) return o.sequence > l.sequence ? o.held : l.held;
+  return (l ?? o)?.held;
+}
+
+// Viewers are known only for a supported measurement of THIS session. Anything else
+// (missing report, other session, demo seed) is unknown, never 0.
+export function viewerCountOrUnknown(
+  report: { session_id?: string; summary?: { latest_viewers?: number } | null } | null | undefined,
+  sessionID: string,
+): number | null {
+  const n = report?.summary?.latest_viewers;
+  return report?.session_id === sessionID && typeof n === "number" && Number.isFinite(n) ? n : null;
 }

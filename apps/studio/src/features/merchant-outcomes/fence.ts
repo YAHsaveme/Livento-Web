@@ -85,12 +85,32 @@ export function mergeOutcomes(
     next.execution.data.sequence < prev.execution.data.sequence
   )
     return { value: prev, accepted: false };
-  let terminal = next.terminal;
   if (prev.terminal.availability === "available") {
-    terminal =
-      next.terminal.availability === "available"
-        ? { availability: "available", data: mergeTerminal(prev.terminal.data, next.terminal.data) }
-        : prev.terminal;
+    if (next.terminal.availability === "available") {
+      return {
+        value: {
+          ...next,
+          terminal: {
+            availability: "available",
+            data: mergeTerminal(prev.terminal.data, next.terminal.data),
+          },
+          terminal_observed_at: next.read_at,
+          terminal_stale: false,
+        },
+        accepted: true,
+      };
+    }
+    // A confirmed terminal never disappears, but this read could not confirm it: keep the
+    // facts, keep the ORIGINAL observation time and mark them stale.
+    return {
+      value: {
+        ...next,
+        terminal: prev.terminal,
+        terminal_observed_at: prev.terminal_observed_at ?? prev.read_at,
+        terminal_stale: true,
+      },
+      accepted: true,
+    };
   }
-  return { value: { ...next, terminal }, accepted: true };
+  return { value: next, accepted: true };
 }

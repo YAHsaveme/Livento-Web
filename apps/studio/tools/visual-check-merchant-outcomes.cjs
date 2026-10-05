@@ -36,31 +36,45 @@ const exp=Math.floor(Date.now()/1000)+3600;
 const jwt='h.'+btoa(JSON.stringify({sub:'user-visual',exp})).replace(/=+$/,'')+'.s';
 api.setTokens({access_token:jwt,refresh_token:'x',expires_in:3600});
 const TENANT='11111111-1111-4111-8111-111111111111', SESSION='22222222-2222-4222-8222-222222222222';
-window.__requests=[];
+window.__requests=[]; window.__seq={};
 const realFetch=window.fetch.bind(window);
 window.fetch=async(input,init)=>{
   const url=String(input);
   if(!url.includes('/api/v1/')) return realFetch(input,init);
   const method=(init&&init.method)||'GET';
   window.__requests.push(method+' '+url);
-  const hit=Object.entries(cfg.routes||{}).find(([k])=>url.includes(k));
+  const hit=Object.entries(cfg.routes||{}).filter(([k])=>url.includes(k)).sort((x,y)=>y[0].length-x[0].length)[0];
   if(!hit) return new Response(JSON.stringify({success:false,error:{code:'NOT_MOCKED',message:'x'}}),{status:500,headers:{'content-type':'application/json'}});
-  const [status,body]=hit[1];
+  const v=hit[1];
+  let status,body;
+  if(Array.isArray(v)){[status,body]=v;}
+  else { const n=(window.__seq[hit[0]]=(window.__seq[hit[0]]||0)); const item=v.seq[Math.min(n,v.seq.length-1)]; window.__seq[hit[0]]=n+1; [status,body]=item; }
+  if(v&&v.delay) await new Promise(r=>setTimeout(r,v.delay));
   return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
 };
 for(const p of cfg.pending||[]) addPending(window.sessionStorage,{userID:'user-visual',tenantID:TENANT,sessionID:SESSION,generation:'3'},p);
 const noop=()=>{};
 const stream={...streams[0],id:SESSION,status:'live',platform:'facebook'};
-const rescue=(flag)=>React.createElement(RescueControls,{tenantID:TENANT,stream,runtimeKey:'rt-0001',canOperate:true,busyAction:null,
-  onCommand:async()=>undefined,onForceEmergencyStop:noop,merchantOutcomes:flag});
+const {saveBinding}=await import('/src/features/merchant-outcomes/pendingCommands.ts');
+if(cfg.binding) saveBinding(window.sessionStorage,{userID:'user-visual',tenantID:TENANT,sessionID:SESSION},{generation:'3'});
+const lateResponse=(command)=>({replayed:false,outcome:{tenant_id:TENANT,business_session_id:SESSION,runtime_session_id:'rt-0001',generation:'3',command_id:'cmd-late',command,actor_id:'a',requested_at:'2026-10-05T10:00:00Z',status:'applied',result_at:'2026-10-05T10:00:01Z',effect:'closing_started'}});
+const delayedCommand=(command,gen,onOutcome,onIssued)=>{onIssued('cmd-late');return new Promise((res)=>{window.__finishCmd=()=>{onOutcome(lateResponse(command));res(undefined);};});};
+function Wrapper(){
+  const [sid,setSid]=React.useState(SESSION); const [rk,setRk]=React.useState('rt-0001');
+  window.__setStream=setSid; window.__setRk=setRk;
+  const st={...streams[0],id:sid,status:'live',platform:'facebook'};
+  return React.createElement(RescueControls,{tenantID:TENANT,stream:st,runtimeKey:rk,canOperate:true,busyAction:null,
+    onCommand:cfg.delayCmd?delayedCommand:async()=>undefined,onForceEmergencyStop:noop,merchantOutcomes:cfg.flag});
+}
+const rescue=()=>React.createElement(Wrapper);
 const summary={balance_ms:5400500,granted_ms:100*3600000,used_ms:1800000,outstanding_lease_ms:60000,
  sessions:[{business_session_id:'0123456789abcdef',generation:'g1',billed_ms:1800000,settled_through:'2026-10-03T01:00:00Z',stop_reason:'entitlement_exhausted',finalized:true},
  {business_session_id:'fedcba9876543210',generation:'g1',billed_ms:5,settled_through:null,stop_reason:null,finalized:false}],
  last_adjustment:{reason_code:'support_credit',direction:'credit',amount_ms:600000,created_at:'2026-10-02T10:00:00Z'}};
-const command=(flag)=>React.createElement(CommandCenter,{metrics,selectedStream:streams[0],activeHost:aiHosts[0],activeConfig:aiConfigs[0],readiness:50,viewerCount:0,activity:[],connection:'connected',busyAction:null,scriptText:'',onScriptChange:noop,onCreateStream:noop,onMediaJob:noop,onRoutePlatform:noop,onEvaluate:noop,entitlementExhausted:true,merchantOutcomes:flag});
+const command=(flag,viewers=0)=>React.createElement(CommandCenter,{metrics,selectedStream:streams[0],activeHost:aiHosts[0],activeConfig:aiConfigs[0],readiness:50,viewerCount:viewers,activity:[],connection:'connected',busyAction:null,scriptText:'',onScriptChange:noop,onCreateStream:noop,onMediaJob:noop,onRoutePlatform:noop,onEvaluate:noop,entitlementExhausted:true,merchantOutcomes:flag});
 const lc=(state,flag)=>React.createElement(LiveCreditBlock,{state,merchantOutcomes:flag});
 const el={
-  rescue:()=>rescue(cfg.flag),
+  rescue:()=>rescue(),'cmd-viewers-unknown':()=>command(true,null),'cmd-viewers-zero-flagoff':()=>command(false,0),
   'lc-ready':()=>lc({kind:'ready',summary},true),
   'lc-disabled':()=>lc({kind:'off'},true),
   'lc-outage':()=>lc({kind:'unavailable'},true),
@@ -72,7 +86,7 @@ createRoot(document.getElementById('fixture')).render(el);
 </script></body></html>`;
 
 const ok = (body) => [200, body];
-const exec = (hold) => ({
+const exec = (hold, sequence = 30) => ({
   success: true,
   data: {
     state: {
@@ -80,7 +94,7 @@ const exec = (hold) => ({
       business_session_id: "22222222-2222-4222-8222-222222222222",
       runtime_session_id: "rt-0001",
       generation: "3",
-      sequence: 30,
+      sequence,
       phase: "selling",
       runtime_ready: true,
       first_ai_broadcast: true,
@@ -102,6 +116,17 @@ const exec = (hold) => ({
 const OUT = "/ai-runtime/sessions/22222222-2222-4222-8222-222222222222/outcomes";
 const CMD = "/ai-runtime/sessions/22222222-2222-4222-8222-222222222222/execution/commands/";
 const EXEC = "/ai-runtime/sessions/22222222-2222-4222-8222-222222222222/execution";
+const B = "33333333-3333-4333-8333-333333333333";
+const SID = "22222222-2222-4222-8222-222222222222";
+const forB = (obj) => JSON.parse(JSON.stringify(obj).split(SID).join(B));
+const OUTB = OUT.replace(SID, B);
+const EXECB = EXEC.replace(SID, B);
+const waitText = (page, re, timeout = 8000) =>
+  page.waitForFunction(
+    ([src, flags]) => new RegExp(src, flags).test(document.querySelector("#fixture").innerText),
+    [re.source, re.flags],
+    { timeout },
+  );
 const withRoutes = (outcomesRes, extra = {}, hold = { held: false }) => ({
   flag: true,
   routes: {
@@ -254,6 +279,200 @@ const cases = {
         "no capability, no read",
       ),
   },
+
+  // ---- Codex review round 1 (fee8d9f) regression scenarios ----------------------------
+  "runtime-loss-reload": {
+    // Reload while the Runtime is down: the durable facade is still read.
+    config: {
+      flag: true,
+      binding: true,
+      routes: {
+        [OUT]: ok(fixtures[ENDED]),
+        [EXEC]: [500, { success: false, error: { code: "RUNTIME_DOWN", message: "x" } }],
+      },
+    },
+    check: (body) => {
+      assert.match(body, /Kết thúc bình thường theo yêu cầu của bạn/);
+      assert.match(body, /Không đọc được trạng thái AI/);
+    },
+    after: (requests) =>
+      assert.ok(requests.some((r) => r.includes("/outcomes?expected_generation=3"))),
+  },
+  "runtime-loss-after-confirm": {
+    config: {
+      flag: true,
+      routes: {
+        [OUT]: ok(fixtures[ENDED]),
+        [EXEC]: {
+          seq: [
+            ok(exec({ held: false })),
+            [500, { success: false, error: { code: "X", message: "x" } }],
+          ],
+        },
+      },
+    },
+    steps: async (page) => {
+      await waitText(page, /Kết thúc bình thường theo yêu cầu của bạn/);
+      await page.evaluate(() => window.__setRk("rt-2")); // refresh the hot state: it now fails
+      await waitText(page, /Không đọc được trạng thái AI/);
+      await page.waitForTimeout(500);
+    },
+    check: (body) => {
+      assert.match(
+        body,
+        /Kết thúc bình thường theo yêu cầu của bạn/,
+        "terminal survives hot-state loss",
+      );
+      assert.doesNotMatch(body, /Đang tải kết quả phiên/);
+    },
+  },
+  "delayed-command-context-switch": {
+    config: {
+      flag: true,
+      delayCmd: true,
+      routes: {
+        [OUT]: ok(fixtures.terminal_not_recorded),
+        [EXEC]: ok(exec({ held: false })),
+        [OUTB]: ok(forB(fixtures[ENDED])),
+        [EXECB]: ok(forB(exec({ held: false }))),
+      },
+    },
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Kết thúc" }).click();
+      await waitText(page, /Kết thúc: đang gửi/);
+      await page.evaluate((id) => window.__setStream(id), B); // operator switches to session B
+      await waitText(page, /Kết thúc bình thường theo yêu cầu của bạn/);
+      const count = () =>
+        page.evaluate(
+          (sid) => window.__requests.filter((r) => r.includes("/sessions/" + sid + "/")).length,
+          SID,
+        );
+      const before = await count();
+      await page.evaluate(() => window.__finishCmd()); // session A command finishes late
+      await page.waitForTimeout(700);
+      assert.equal(await count(), before, "A completion starts no read of its own session");
+    },
+    check: (body) => {
+      assert.match(body, /Kết thúc bình thường theo yêu cầu của bạn/, "B keeps its own facts");
+      assert.doesNotMatch(body, /đã áp dụng|đang gửi/, "A command never paints in B");
+      assert.doesNotMatch(body, /Đang tải kết quả phiên/);
+    },
+  },
+  "two-pending-ids": {
+    config: withRoutes(ok(fixtures.terminal_not_recorded), {
+      [CMD + "cmd-0001"]: ok(fixtures.command_applied),
+      [CMD + "cmd-0002"]: ok(
+        JSON.parse(
+          JSON.stringify(fixtures.command_rejected)
+            .split("cmd-0001")
+            .join("cmd-0002")
+            .split('"command":"end"')
+            .join('"command":"hold"'),
+        ),
+      ),
+    }),
+    pending: [
+      { command_id: "cmd-0001", command: "end" },
+      { command_id: "cmd-0002", command: "hold" },
+    ],
+    check: (body) => {
+      assert.match(body, /Kết thúc: đã áp dụng/);
+      assert.match(body, /Tạm giữ AI: bị từ chối \(stale_generation\)/);
+    },
+    after: (requests) => {
+      assert.ok(requests.some((r) => r.includes("cmd-0001?")));
+      assert.ok(requests.some((r) => r.includes("cmd-0002?")));
+      assert.equal(requests.filter((r) => r.startsWith("POST")).length, 0);
+    },
+  },
+  "outage-after-terminal": {
+    config: withRoutes({ seq: [ok(fixtures[ENDED]), err("error_unavailable", 503)] }),
+    steps: async (page) => {
+      await waitText(page, /Kết thúc bình thường theo yêu cầu của bạn/);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await waitText(page, /Chưa cập nhật được/);
+    },
+    check: (body) => {
+      assert.match(body, /Kết thúc bình thường theo yêu cầu của bạn/);
+      assert.match(body, /dữ liệu cũ lúc/);
+      assert.doesNotMatch(body, /chưa được bật|Đang tải kết quả phiên/);
+    },
+  },
+  "terminal-unreadable-envelope": {
+    config: withRoutes({
+      seq: [
+        ok(fixtures[ENDED]),
+        ok({
+          ...fixtures.terminal_unavailable,
+          data: { ...fixtures.terminal_unavailable.data, read_at: "2026-10-05T11:30:00Z" },
+        }),
+      ],
+    }),
+    steps: async (page) => {
+      await waitText(page, /Kết thúc bình thường theo yêu cầu của bạn/);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await waitText(page, /Chưa cập nhật được/);
+    },
+    check: (body) => {
+      assert.match(body, /Kết thúc bình thường theo yêu cầu của bạn/);
+      assert.match(body, /dữ liệu cũ lúc [^\n]*:01:00/, "original observation time");
+      assert.doesNotMatch(body, /dữ liệu cũ lúc [^\n]*:30:00/, "not the later envelope time");
+    },
+  },
+  "pending-recheck-on-focus": {
+    config: withRoutes(ok(fixtures.terminal_not_recorded), {
+      [CMD + "cmd-0001"]: { seq: [ok(fixtures.command_pending), ok(fixtures.command_applied)] },
+    }),
+    pending: [{ command_id: "cmd-0001", command: "end" }],
+    steps: async (page) => {
+      await waitText(page, /Kết thúc: chưa xác nhận kết quả \(đang chờ\)/);
+      await page.getByRole("button", { name: "Kiểm tra lại" }).waitFor();
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await waitText(page, /Kết thúc: đã áp dụng/);
+    },
+    check: (body) => assert.doesNotMatch(body, /đang chờ/),
+  },
+  "pending-manual-check": {
+    config: withRoutes(ok(fixtures.terminal_not_recorded), {
+      [CMD + "cmd-0001"]: { seq: [ok(fixtures.command_pending), ok(fixtures.command_applied)] },
+    }),
+    pending: [{ command_id: "cmd-0001", command: "end" }],
+    steps: async (page) => {
+      await waitText(page, /đang chờ/);
+      await page.getByRole("button", { name: "Kiểm tra lại" }).click();
+      await waitText(page, /Kết thúc: đã áp dụng/);
+    },
+    check: () => undefined,
+  },
+  "hold-newest-outcomes": {
+    // the legacy read is OLDER (seq 29, not held) than the outcomes fact (seq 30, held)
+    config: withRoutes(ok(fixtures.execution_available_hold), {
+      [EXEC]: ok(exec({ held: false }, 29)),
+    }),
+    check: (body) => assert.match(body, /AI đang tạm giữ/),
+  },
+  "hold-newest-legacy": {
+    config: withRoutes(ok(fixtures.execution_available_hold), {
+      [EXEC]: ok(exec({ held: false }, 31)),
+    }),
+    check: (body) => {
+      assert.match(body, /AI không tạm giữ/);
+      assert.doesNotMatch(body, /AI đang tạm giữ/);
+    },
+  },
+  "viewers-unknown": {
+    component: "cmd-viewers-unknown",
+    config: { routes: {} },
+    check: (body) => {
+      assert.match(body, /Chưa có số liệu người xem/);
+      assert.doesNotMatch(body, /\b0 người xem/);
+    },
+  },
+  "viewers-zero-flagoff": {
+    component: "cmd-viewers-zero-flagoff",
+    config: { routes: {} },
+    check: (body) => assert.match(body, /0 người xem/),
+  },
   "lc-ready": {
     component: "lc-ready",
     config: { routes: {} },
@@ -322,6 +541,7 @@ const cases = {
           },
           { ...spec.config, component: spec.component, pending: spec.pending },
         );
+        page.on("dialog", (d) => d.accept());
         await page.goto(base + "/tools/.021-preview.html?case=" + name);
         await page.locator("#fixture > *").first().waitFor();
         if (!spec.component) {
@@ -332,6 +552,7 @@ const cases = {
             { timeout: 8000 },
           );
         }
+        if (spec.steps) await spec.steps(page);
         await page.waitForTimeout(300);
         const body = await page.locator("#fixture").innerText();
         await spec.check(body, page);

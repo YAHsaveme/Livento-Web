@@ -53,6 +53,10 @@ export interface MerchantOutcomes {
   business_status: Section<{ status: string }>;
   execution: Section<ExecutionData>;
   terminal: Section<TerminalData>;
+  // When the durable terminal was last actually READ (not when the envelope arrived). If a
+  // later read could not read it, the old terminal is kept with terminal_stale = true.
+  terminal_observed_at: string | null;
+  terminal_stale: boolean;
 }
 
 export type CommandRecordState = "pending" | "not_recorded" | "unavailable" | "recorded";

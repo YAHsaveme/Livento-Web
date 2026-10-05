@@ -37,7 +37,7 @@ export function CommandCenter({
   activeHost: AIHost;
   activeConfig: AIHostConfig;
   readiness: number;
-  viewerCount: number;
+  viewerCount: number | null;
   activity: ActivityEvent[];
   connection: ConnectionMode;
   busyAction: string | null;

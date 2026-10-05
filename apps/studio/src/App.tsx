@@ -13,7 +13,10 @@ import { AssetsPanel } from "./components/AssetsPanel";
 import { AuditPanel } from "./components/AuditPanel";
 import { CommandCenter } from "./components/CommandCenter";
 import { RescueControls } from "./components/RescueControls";
-import { merchantOutcomesFlag } from "./features/merchant-outcomes/availability";
+import {
+  merchantOutcomesFlag,
+  viewerCountOrUnknown,
+} from "./features/merchant-outcomes/availability";
 import { isP0Execution, shownExecutions } from "./features/studio-actions/executionOutcome";
 import { ModuleHeader, Sidebar, TopBar } from "./components/layout";
 import { ModerationPanel } from "./components/ModerationPanel";
@@ -1152,7 +1155,11 @@ function App() {
             activeHost={activeHost}
             activeConfig={activeConfig}
             readiness={liveReadiness}
-            viewerCount={analyticsViewers.summary?.latest_viewers || 0}
+            viewerCount={
+              merchantOutcomesFlag()
+                ? viewerCountOrUnknown(analyticsViewers, selectedStream.id)
+                : analyticsViewers.summary?.latest_viewers || 0
+            }
             activity={activity}
             connection={connection}
             busyAction={busyAction}

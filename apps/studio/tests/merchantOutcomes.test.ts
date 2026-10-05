@@ -13,6 +13,8 @@ import {
   hasOutcomesCapability,
   initialView,
   merchantOutcomesFlag,
+  newestHold,
+  viewerCountOrUnknown,
   outcomesActive,
   reconciliation,
   statusOf,
@@ -44,6 +46,9 @@ import {
   MAX_PENDING,
   PENDING_PREFIX,
   addPending,
+  forgetBinding,
+  loadBinding,
+  saveBinding,
   clearPending,
   listPending,
 } from "../src/features/merchant-outcomes/pendingCommands";
@@ -781,4 +786,91 @@ test("an unusable storage never throws", () => {
 test("the pending module cannot send commands (no resubmit path)", () => {
   const src = readFileSync("src/features/merchant-outcomes/pendingCommands.ts", "utf8");
   assert.doesNotMatch(src, /requestAIRuntimeCommand|fetch\(|sendExecutionCommand|import /);
+});
+
+// ---- Codex review round 1 regressions ----------------------------------------------------------
+test("a confirmed terminal that a later read cannot read stays, stale, with its ORIGINAL observation time", () => {
+  const first = applySuccess(initialView("k"), outcomes("terminal_ended"));
+  const later = body("terminal_unavailable");
+  later.read_at = "2026-10-05T11:30:00Z";
+  const merged = applySuccess(first, parseOutcomes(later));
+  assert.equal(merged.status, "stale");
+  assert.equal(merged.data?.terminal_stale, true);
+  assert.equal(merged.data?.terminal.availability, "available");
+  assert.equal(merged.data?.terminal_observed_at, "2026-10-05T10:01:00Z");
+  // not_recorded / unsupported after a confirmed terminal behave the same
+  for (const name of ["terminal_not_recorded", "terminal_unsupported"]) {
+    const m = applySuccess(first, outcomes(name));
+    assert.equal(m.status, "stale", name);
+    assert.equal(m.data?.terminal_observed_at, "2026-10-05T10:01:00Z", name);
+  }
+  // a later successful read clears the stale mark and moves the observation time
+  const again = body("terminal_ended");
+  again.read_at = "2026-10-05T12:00:00Z";
+  const fresh = applySuccess(merged, parseOutcomes(again));
+  assert.equal(fresh.status, "available");
+  assert.equal(fresh.data?.terminal_stale, false);
+  assert.equal(fresh.data?.terminal_observed_at, "2026-10-05T12:00:00Z");
+  // repeated unreadable reads keep the first observation time
+  const twice = applySuccess(merged, parseOutcomes(later));
+  assert.equal(twice.data?.terminal_observed_at, "2026-10-05T10:01:00Z");
+});
+
+test("Hold comes from the newest fact by execution sequence, unknown stays unknown", () => {
+  assert.equal(newestHold({ sequence: 29, held: false }, { sequence: 30, held: true }), true);
+  assert.equal(newestHold({ sequence: 31, held: false }, { sequence: 30, held: true }), false);
+  assert.equal(
+    newestHold({ sequence: 30, held: false }, { sequence: 30, held: true }),
+    false,
+    "tie: legacy",
+  );
+  assert.equal(newestHold({ sequence: 5, held: undefined }, { sequence: 4, held: true }), true);
+  assert.equal(newestHold({ sequence: 5, held: false }, { sequence: 9, held: undefined }), false);
+  assert.equal(newestHold({ sequence: 5, held: undefined }, null), undefined);
+  assert.equal(newestHold(null, null), undefined);
+});
+
+test("viewers are unknown unless measured for THIS session; a measured zero is zero", () => {
+  const report = (session_id: string, latest: number | undefined) => ({
+    session_id,
+    summary: latest === undefined ? null : { latest_viewers: latest },
+  });
+  assert.equal(viewerCountOrUnknown(null, SESSION), null);
+  assert.equal(viewerCountOrUnknown(report(SESSION, undefined), SESSION), null);
+  assert.equal(viewerCountOrUnknown(report("other", 1248), SESSION), null, "demo/other session");
+  assert.equal(viewerCountOrUnknown(report(SESSION, 0), SESSION), 0);
+  assert.equal(viewerCountOrUnknown(report(SESSION, 12), SESSION), 12);
+});
+
+test("the last confirmed binding is a bounded pointer per user/workspace/session and dies with logout", () => {
+  const s = memoryStore();
+  const b = { userID: "u1", tenantID: TENANT, sessionID: SESSION };
+  assert.equal(loadBinding(s, b), null);
+  saveBinding(s, b, { generation: "3" });
+  assert.deepEqual(loadBinding(s, b), { generation: "3" });
+  assert.equal(loadBinding(s, { ...b, userID: "u2" }), null);
+  assert.equal(loadBinding(s, { ...b, sessionID: "other" }), null);
+  saveBinding(s, b, { generation: "has space" });
+  saveBinding(s, { ...b, userID: "" }, { generation: "9" });
+  assert.deepEqual(loadBinding(s, b), { generation: "3" }, "invalid values are refused");
+  s.m.set([...s.m.keys()][0], "{bad");
+  assert.equal(loadBinding(s, b), null);
+  saveBinding(s, b, { generation: "3" });
+  clearPending(s, { ...pctx, sessionID: "elsewhere" }); // context change drops other contexts
+  assert.equal(loadBinding(s, b), null);
+  saveBinding(s, b, { generation: "3" });
+  clearPending(s); // logout
+  assert.equal(loadBinding(s, b), null);
+  saveBinding(s, b, { generation: "3" });
+  forgetBinding(s, b);
+  assert.equal(loadBinding(s, b), null);
+});
+
+test("a stale_generation error keeps the API's current_generation for adoption", async () => {
+  reply("error_stale_generation", 409);
+  await assert.rejects(client.getMerchantOutcomes(TENANT, SESSION, "1"), (e: any) => {
+    assert.equal(e.code, "stale_generation");
+    assert.equal(e.data.current_generation, "3");
+    return true;
+  });
 });

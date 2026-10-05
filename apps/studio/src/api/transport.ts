@@ -247,14 +247,18 @@ export class ApiTransport {
       if (!response.ok) {
         let message = httpErrorMessage(response.status);
         let code = "HTTP_ERROR";
+        let errorData: unknown;
         if (contentType.includes("application/json")) {
           const errorPayload = (await response.json()) as ApiEnvelope<unknown>;
           if (isEnvelope(errorPayload) && errorPayload.error) {
             code = errorPayload.error.code || code;
             message = typedErrorMessage(code) || errorPayload.error.message || message;
+            errorData = errorPayload.data;
           }
         }
-        throw new ApiError(message, code, response.status);
+        const failure = new ApiError(message, code, response.status);
+        failure.data = errorData;
+        throw failure;
       }
 
       if (response.status === 204) {

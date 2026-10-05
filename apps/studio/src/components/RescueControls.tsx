@@ -2,7 +2,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { OctagonX, Pause, Play, Power, ShieldAlert, VolumeX } from "lucide-react";
 import { api } from "../api";
 import { canRunCommand, shownExecutions } from "../features/studio-actions/executionOutcome";
-import { merchantOutcomesFlag, outcomesActive } from "../features/merchant-outcomes/availability";
+import {
+  hasOutcomesCapability,
+  merchantOutcomesFlag,
+  newestHold,
+} from "../features/merchant-outcomes/availability";
+import {
+  forgetBinding,
+  loadBinding,
+  saveBinding,
+} from "../features/merchant-outcomes/pendingCommands";
 import { holdText } from "../features/merchant-outcomes/text";
 import { MerchantOutcomesBlock } from "./MerchantOutcomesBlock";
 import { useMerchantOutcomes } from "../features/merchant-outcomes/useMerchantOutcomes";
@@ -52,6 +61,31 @@ export function RescueControls({
   const [loadFailed, setLoadFailed] = useState(false);
   const [last, setLast] = useState<ExecutionCommandResponse | null>(null);
 
+  // P0-FB-021 binding (flag on): the last CONFIRMED generation + outcomes capability of this
+  // stream. A failed hot-state read (Runtime down) must not drop it, otherwise the durable
+  // terminal could neither stay visible nor be read after a reload.
+  const ctxKey = `${tenantID}|${stream.id}`;
+  const [binding, setBinding] = useState<{ key: string; generation: string } | null>(null);
+  useEffect(() => {
+    if (!merchantOutcomes) return;
+    const b = loadBinding(window.sessionStorage, {
+      userID: api.userID,
+      tenantID,
+      sessionID: stream.id,
+    });
+    setBinding(b ? { key: ctxKey, generation: b.generation } : null);
+  }, [merchantOutcomes, ctxKey, tenantID, stream.id]);
+  const adoptBinding = useCallback(
+    (generation: string) => {
+      setBinding({ key: ctxKey, generation });
+      saveBinding(
+        window.sessionStorage,
+        { userID: api.userID, tenantID, sessionID: stream.id },
+        { generation },
+      );
+    },
+    [ctxKey, tenantID, stream.id],
+  );
   // Flag on: responses of an older request / another stream never paint (W1 fence).
   const requestSeq = useRef(0);
   const refresh = useCallback(() => {
@@ -66,6 +100,20 @@ export function RescueControls({
         });
         setExecution(loaded);
         setLoadFailed(false);
+        if (merchantOutcomes) {
+          const same =
+            loaded.state.business_session_id === stream.id && loaded.state.tenant_id === tenantID;
+          if (same && hasOutcomesCapability(loaded.capabilities))
+            adoptBinding(loaded.state.generation);
+          else if (same) {
+            setBinding(null);
+            forgetBinding(window.sessionStorage, {
+              userID: api.userID,
+              tenantID,
+              sessionID: stream.id,
+            });
+          }
+        }
       })
       .catch(() => {
         if (merchantOutcomes && seq !== requestSeq.current) return;
@@ -73,7 +121,7 @@ export function RescueControls({
         setExecution(null);
         setLoadFailed(true);
       });
-  }, [tenantID, stream.id, merchantOutcomes]);
+  }, [tenantID, stream.id, merchantOutcomes, adoptBinding]);
   useEffect(refresh, [refresh, stream.status, runtimeKey]);
 
   // Flag on: state of another stream (business_session_id must equal the Studio stream id)
@@ -84,23 +132,38 @@ export function RescueControls({
     (execution.state.business_session_id !== stream.id || execution.state.tenant_id !== tenantID)
       ? null
       : execution;
-  const outcomesOn = outcomesActive(merchantOutcomes, shown?.capabilities);
+  const boundGeneration = binding?.key === ctxKey ? binding.generation : undefined;
+  // Flag AND a confirmed capability binding. Survives a hot-state failure on purpose.
+  const outcomesOn = merchantOutcomes && Boolean(boundGeneration);
+  const onStaleGeneration = useCallback(
+    (current?: string) => {
+      if (current) adoptBinding(current);
+      refresh();
+    },
+    [adoptBinding, refresh],
+  );
   const outcomes = useMerchantOutcomes({
     enabled: outcomesOn,
     tenantID,
     sessionID: stream.id,
-    generation: shown?.state.generation,
+    generation: boundGeneration,
     reloadKey: String(runtimeKey ?? ""),
-    onStaleGeneration: refresh,
+    onStaleGeneration,
   });
+  const liveKey = useRef(outcomes.key);
+  liveKey.current = outcomes.key;
   const legacyHold = shown?.state.hold;
   const outcomesExec =
+    outcomes.view.status === "available" &&
     outcomes.view.data?.execution.availability === "available"
       ? outcomes.view.data.execution.data
       : null;
-  // Unknown Hold is not "false" (flag on): neither Hold nor Resume is offered then.
-  const knownHold =
-    typeof legacyHold?.held === "boolean" ? legacyHold.held : outcomesExec?.hold?.held;
+  // Unknown Hold is not "false" (flag on): neither Hold nor Resume is offered then. Hold is
+  // the newest current-identity fact (higher execution sequence wins).
+  const knownHold = newestHold(
+    shown ? { sequence: shown.state.sequence, held: legacyHold?.held } : null,
+    outcomesExec ? { sequence: outcomesExec.sequence, held: outcomesExec.hold?.held } : null,
+  );
   const holdKnown = !merchantOutcomes || typeof knownHold === "boolean";
   const held = knownHold === true;
   const run = (command: ExecutionCommand, confirmText?: string) => {
@@ -115,11 +178,17 @@ export function RescueControls({
     }
     let issued = "";
     let answered = false;
+    // Everything below is fenced against the CURRENT context: a command issued in session A
+    // that finishes after the operator switched to B must not touch B (state, refresh,
+    // fences), only its own context's pending id.
+    const issuedKey = outcomes.key;
+    const current = () => liveKey.current === issuedKey;
     void onCommand(
       command,
       shown?.state.generation,
       (result) => {
         answered = true;
+        if (!current()) return;
         setLast(result);
         if (issued) outcomes.commandResult(issued, result);
       },
@@ -130,9 +199,10 @@ export function RescueControls({
     )
       .then(() => {
         // No outcome arrived: the result is UNKNOWN. Look it up; never resend.
-        if (issued && !answered) outcomes.commandUnknown(issued, command);
+        if (current() && issued && !answered) outcomes.commandUnknown(issued, command);
       })
       .finally(() => {
+        if (!current()) return;
         refresh();
         outcomes.reload();
       });

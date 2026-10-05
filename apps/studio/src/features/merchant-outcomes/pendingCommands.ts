@@ -62,15 +62,59 @@ export function addPending(store: Store, ctx: PendingContext, item: PendingComma
   }
 }
 
-// Clear every pending entry except (optionally) the current context's. Used on logout
-// (keep = undefined) and on workspace/session/generation change.
+// Last confirmed binding (generation + outcomes capability) of a stream, so a reload while the
+// Runtime is down can still read the durable facade. It is only a pointer: the server still
+// validates the generation (409 stale_generation answers with the current one).
+export const BINDING_PREFIX = "livento.p021.binding.v1:";
+const GEN_PATTERN = /^[A-Za-z0-9._:-]{1,64}$/;
+export interface Binding {
+  generation: string;
+}
+type BindingContext = Pick<PendingContext, "userID" | "tenantID" | "sessionID">;
+const bindingKey = (c: BindingContext) =>
+  `${BINDING_PREFIX}${[c.userID, c.tenantID, c.sessionID].map(encodeURIComponent).join(":")}`;
+
+export function saveBinding(store: Store, ctx: BindingContext, binding: Binding): void {
+  if (!ctx.userID || !GEN_PATTERN.test(binding.generation)) return;
+  try {
+    store.setItem(bindingKey(ctx), JSON.stringify({ generation: binding.generation }));
+  } catch {
+    // ignore
+  }
+}
+
+export function forgetBinding(store: Store, ctx: BindingContext): void {
+  try {
+    store.removeItem(bindingKey(ctx));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadBinding(store: Store, ctx: BindingContext): Binding | null {
+  if (!ctx.userID) return null;
+  try {
+    const g: unknown = JSON.parse(store.getItem(bindingKey(ctx)) ?? "null")?.generation;
+    return typeof g === "string" && GEN_PATTERN.test(g) ? { generation: g } : null;
+  } catch {
+    return null;
+  }
+}
+
+// Clear every pending/binding entry except (optionally) the current context's. Used on
+// logout (keep = undefined) and on workspace/session/generation change.
 export function clearPending(store: Store, keep?: PendingContext): void {
   try {
-    const keepKey = keep ? keyOf(keep) : null;
+    const keepKeys = keep ? [keyOf(keep), bindingKey(keep)] : [];
     const drop: string[] = [];
     for (let i = 0; i < (store.length ?? 0); i++) {
       const k = store.key?.(i);
-      if (k?.startsWith(PENDING_PREFIX) && k !== keepKey) drop.push(k);
+      if (
+        k &&
+        (k.startsWith(PENDING_PREFIX) || k.startsWith(BINDING_PREFIX)) &&
+        !keepKeys.includes(k)
+      )
+        drop.push(k);
     }
     for (const k of drop) store.removeItem(k);
   } catch {

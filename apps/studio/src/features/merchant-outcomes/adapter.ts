@@ -114,7 +114,11 @@ function execution(raw: unknown): ExecutionData {
 export function parseOutcomes(raw: unknown): MerchantOutcomes {
   const o = obj(raw, "body");
   if (o.schema !== "p0.merchant_outcomes.v1") throw shape("schema");
+  const terminalSection = section(o.terminal, "terminal", terminal);
+  const readAt = str(o.read_at, "read_at");
   return {
+    terminal_observed_at: terminalSection.availability === "available" ? readAt : null,
+    terminal_stale: false,
     identity: identity(o.identity),
     read_at: str(o.read_at, "read_at"),
     runtime_session_status:
@@ -123,7 +127,7 @@ export function parseOutcomes(raw: unknown): MerchantOutcomes {
       status: str(obj(d, "business_status.data").status, "business_status.status"),
     })),
     execution: section(o.execution, "execution", execution),
-    terminal: section(o.terminal, "terminal", terminal),
+    terminal: terminalSection,
   };
 }
 

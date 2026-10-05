@@ -110,7 +110,9 @@ export function MerchantOutcomesBlock({
         <div className="inline-controls">
           <span role="status">
             Chưa cập nhật được
-            {data ? ` · đang hiện dữ liệu cũ lúc ${when(data.read_at)}` : ""}
+            {data
+              ? ` · đang hiện dữ liệu cũ lúc ${when(data.terminal_observed_at ?? data.read_at)}`
+              : ""}
           </span>
           <ActionButton
             icon={Play}
@@ -142,7 +144,10 @@ export function MerchantOutcomesBlock({
       {commands.map((c) => (
         <div className="inline-controls" key={c.id} data-command-state={c.state}>
           <span>{commandText(c)}</span>
-          {c.state === "unknown" || c.state === "pending" || c.state === "unavailable" ? (
+          {c.state === "unknown" ||
+          c.state === "pending" ||
+          c.state === "accepted" ||
+          c.state === "unavailable" ? (
             <ActionButton
               icon={Play}
               label="Kiểm tra lại"

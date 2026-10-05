@@ -12,7 +12,8 @@ export function LivePreview({
   stream: StreamSession;
   host: AIHost;
   readiness: number;
-  viewerCount: number;
+  // null = unknown (no supported measurement): never rendered as 0.
+  viewerCount: number | null;
 }) {
   return (
     <div className="phone-preview" aria-label="Bản xem trước livestream trên điện thoại">
@@ -26,11 +27,12 @@ export function LivePreview({
           <span>{host.name}</span>
           <small>
             <Eye size={12} />{" "}
-            {new Intl.NumberFormat("vi-VN", {
-              notation: "compact",
-              maximumFractionDigits: 1,
-            }).format(viewerCount || 0)}{" "}
-            người xem
+            {viewerCount === null
+              ? "Chưa có số liệu người xem"
+              : `${new Intl.NumberFormat("vi-VN", {
+                  notation: "compact",
+                  maximumFractionDigits: 1,
+                }).format(viewerCount || 0)} người xem`}
           </small>
         </div>
         <div className="phone-caption">
