@@ -3,7 +3,7 @@ name: Web Self-Hosted Exact-Head Verification
 on:
   push:
     branches:
-      - ci/p0-fb-018-web-self-hosted-exact-verification
+      - ci/p0-fb-021-web-self-hosted-exact-verification
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  CANDIDATE_SHA: e4d066e61bf04b5685acab577dfea02315d11987
+  CANDIDATE_SHA: fee8d9fb0d46a7b322ad7d4ed554b004900561d0
 
 jobs:
   runner-preflight:
@@ -160,7 +160,7 @@ jobs:
         run: npm run build
 
   visual:
-    name: Visual Checks (018 live credit, 015 moderation, 012 guided Facebook)
+    name: Visual Checks (021 merchant outcomes, 018 live credit, 015 moderation, 012 guided Facebook)
     runs-on: [self-hosted, linux, x64]
     needs: runner-preflight
     defaults:
@@ -207,6 +207,7 @@ jobs:
             sleep 1
           done
           curl -sf http://127.0.0.1:4174/ >/dev/null || { cat /tmp/vite-visual.log; exit 1; }
+          npm run test:visual:merchant-outcomes
           npm run test:visual:live-credit
           npm run test:visual:moderation-outcome
           npm run test:visual:guided-facebook
