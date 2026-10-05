@@ -1,3 +1,4 @@
+import { outcomesActive } from "../merchant-outcomes/availability";
 import type {
   ExecutionCapabilities,
   ExecutionCommand,
@@ -102,15 +103,42 @@ export type ShownExecution = { generation: string; capabilities: ExecutionCapabi
 
 export function createShownExecutions() {
   const shown = new Map<string, ShownExecution>();
+  const listeners = new Set<() => void>();
+  let version = 0;
+  const changed = () => {
+    version++;
+    for (const l of listeners) l();
+  };
   return {
-    remember: (streamID: string, execution: ShownExecution) => void shown.set(streamID, execution),
+    remember: (streamID: string, execution: ShownExecution) => {
+      shown.set(streamID, execution);
+      changed();
+    },
     get: (streamID: string) => shown.get(streamID),
     // A failed or stale read must never leave old capabilities behind.
-    forget: (streamID: string) => void shown.delete(streamID),
+    forget: (streamID: string) => {
+      if (shown.delete(streamID)) changed();
+    },
+    // One shared discovery (P0-FB-021): App display and command senders read the SAME store.
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    version: () => version,
   };
 }
 
 export const shownExecutions = createShownExecutions();
+
+// The slice (flag AND backend capability) is decided from the capabilities of the execution
+// read that is actually in the shared store, never from a second independent fetch.
+export function outcomesLiveFor(
+  flag: boolean,
+  store: { get: (streamID: string) => ShownExecution | undefined },
+  streamID: string,
+): boolean {
+  return outcomesActive(flag, store.get(streamID)?.capabilities);
+}
 
 export function requireShownGeneration(generation: string | undefined | null): string {
   if (!generation) throw new Error(`no_execution_state: ${REFRESH_PROMPT}`);

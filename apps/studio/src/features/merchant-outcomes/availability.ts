@@ -109,8 +109,8 @@ export function reconciliation(data: MerchantOutcomes): Reconciliation {
 }
 
 // Hold comes from the NEWEST current-identity fact: the one with the higher execution
-// sequence wins (an older legacy read must not override a newer one, nor the reverse). On a
-// tie the legacy read wins. Unknown (no boolean) stays unknown, never false.
+// sequence wins (an older read must not override a newer one). Unknown (no boolean) stays
+// unknown, never false, and is not filled from an older fact.
 export interface HoldFact {
   sequence: number;
   held: boolean | undefined;
@@ -119,9 +119,15 @@ export function newestHold(
   legacy: HoldFact | null | undefined,
   outcomes: HoldFact | null | undefined,
 ): boolean | undefined {
-  const l = legacy && typeof legacy.held === "boolean" ? legacy : null;
-  const o = outcomes && typeof outcomes.held === "boolean" ? outcomes : null;
-  if (l && o) return o.sequence > l.sequence ? o.held : l.held;
+  const l = legacy && Number.isFinite(legacy.sequence) ? legacy : null;
+  const o = outcomes && Number.isFinite(outcomes.sequence) ? outcomes : null;
+  // Pick the NEWEST fact first. If it does not know Hold, Hold is unknown: an older fact that
+  // does know must not fill the gap.
+  if (l && o) {
+    if (o.sequence > l.sequence) return o.held;
+    if (l.sequence > o.sequence) return l.held;
+    return l.held ?? o.held; // same snapshot
+  }
   return (l ?? o)?.held;
 }
 

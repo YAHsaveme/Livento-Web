@@ -43,7 +43,7 @@ window.fetch=async(input,init)=>{
   if(!url.includes('/api/v1/')) return realFetch(input,init);
   const method=(init&&init.method)||'GET';
   window.__requests.push(method+' '+url);
-  const hit=Object.entries(cfg.routes||{}).filter(([k])=>url.includes(k)).sort((x,y)=>y[0].length-x[0].length)[0];
+  const hit=Object.entries(cfg.routes||{}).filter(([k])=>k.startsWith('POST ')?(method==='POST'&&url.includes(k.slice(5))):(method==='GET'&&url.includes(k))).sort((x,y)=>y[0].length-x[0].length)[0];
   if(!hit) return new Response(JSON.stringify({success:false,error:{code:'NOT_MOCKED',message:'x'}}),{status:500,headers:{'content-type':'application/json'}});
   const v=hit[1];
   let status,body,dl=0;
@@ -56,6 +56,15 @@ for(const p of cfg.pending||[]) addPending(window.sessionStorage,{userID:'user-v
 const noop=()=>{};
 const stream={...streams[0],id:SESSION,status:'live',platform:'facebook'};
 const {saveBinding}=await import('/src/features/merchant-outcomes/pendingCommands.ts');
+const {createRunAction}=await import('/src/features/studio-actions/runAction.ts');
+const {createRuntimeActions}=await import('/src/features/studio-actions/runtime.ts');
+const {sendExecutionCommand}=await import('/src/features/studio-actions/runtime.ts');
+window.__toasts=[]; window.__acts=[];
+window.__send=(command)=>sendExecutionCommand(TENANT,SESSION,command,'3',{flag:true}).then(()=>'ok',(e)=>e.name+':'+e.message);
+const realActions=createRuntimeActions({outcomesFlag:true,
+  runAction:createRunAction({setBusyAction:()=>{},setToast:(m)=>window.__toasts.push(m),addActivity:(t,d,s,tone)=>window.__acts.push(tone),setConnection:()=>{}}),
+  upsertStream:()=>{},refreshProfessionalStudio:async()=>{},activeTenantID:TENANT,selectedStream:{id:SESSION,status:'live',platform:'facebook'},selectedAvatarID:'',
+  setRuntimeSession:()=>{},setRuntimeCatalog:()=>{},setMerchantPreparation:()=>{},setMerchantPreparationBinding:()=>{},setRuntimeMediaSources:()=>{},liveAvatarHealth:null,setLiveAvatarSession:()=>{},setLiveAvatarMediaToken:()=>{}});
 if(cfg.binding) saveBinding(window.sessionStorage,{userID:'user-visual',tenantID:TENANT,sessionID:SESSION},{generation:'3'});
 const lateResponse=(command)=>({replayed:false,outcome:{tenant_id:TENANT,business_session_id:SESSION,runtime_session_id:'rt-0001',generation:'3',command_id:'cmd-late',command,actor_id:'a',requested_at:'2026-10-05T10:00:00Z',status:'applied',result_at:'2026-10-05T10:00:01Z',effect:'closing_started'}});
 const delayedCommand=(command,gen,onOutcome,onIssued)=>{onIssued('cmd-late');return new Promise((res)=>{window.__finishCmd=()=>{onOutcome(lateResponse(command));res(undefined);};});};
@@ -64,7 +73,7 @@ function Wrapper(){
   window.__setStream=setSid; window.__setRk=setRk;
   const st={...streams[0],id:sid,status:'live',platform:'facebook'};
   return React.createElement(RescueControls,{tenantID:TENANT,stream:st,runtimeKey:rk,canOperate:true,busyAction:null,
-    onCommand:cfg.delayCmd?delayedCommand:async(c,g)=>{window.__cmdGen=g;},onForceEmergencyStop:noop,merchantOutcomes:cfg.flag});
+    onCommand:cfg.delayCmd?delayedCommand:cfg.realCommands?realActions.runRescueCommand:async(c,g)=>{window.__cmdGen=g;},onForceEmergencyStop:noop,merchantOutcomes:cfg.flag});
 }
 const rescue=()=>React.createElement(Wrapper);
 const summary={balance_ms:5400500,granted_ms:100*3600000,used_ms:1800000,outstanding_lease_ms:60000,
@@ -660,6 +669,192 @@ const cases = {
       await waitText(page, /Kết thúc: đã áp dụng/);
     },
     check: () => undefined,
+  },
+
+  // ---- Codex review round 4 (973a591) regression scenarios ----------------------------
+  "accepted-end-real-wiring": {
+    // real RescueControls -> real runRescueCommand -> real sender + shared handler; the page's
+    // execution read is the one source of the capability
+    config: {
+      flag: true,
+      realCommands: true,
+      routes: {
+        [OUT]: ok(fixtures.terminal_not_recorded),
+        [EXEC]: ok(exec({ held: false })),
+        ["POST " + CMD.slice(0, -1)]: ok({
+          success: true,
+          data: {
+            replayed: false,
+            outcome: {
+              tenant_id: "11111111-1111-4111-8111-111111111111",
+              business_session_id: SID,
+              runtime_session_id: "rt-0001",
+              generation: "3",
+              command_id: "x",
+              command: "end",
+              actor_id: "a",
+              requested_at: "2026-10-05T10:00:00Z",
+              status: "accepted",
+              result_at: "2026-10-05T10:00:01Z",
+            },
+          },
+        }),
+      },
+    },
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Kết thúc" }).waitFor();
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll("#fixture button")].some(
+          (b) => b.textContent.trim() === "Kết thúc" && !b.disabled,
+        ),
+      );
+      await page.getByRole("button", { name: "Kết thúc" }).click();
+      await page.waitForFunction(() => window.__toasts.length >= 2);
+      const toasts = await page.evaluate(() => window.__toasts.join(" | "));
+      const acts = await page.evaluate(() => window.__acts.join(","));
+      assert.match(toasts, /chờ xác nhận/);
+      assert.doesNotMatch(toasts, /hoàn tất/);
+      assert.doesNotMatch(acts, /good/);
+    },
+    check: (body) =>
+      assert.match(body, /Kết thúc: (đã nhận, chưa có kết quả áp dụng|chưa xác nhận kết quả)/),
+  },
+  "other-entry-point-recovery": {
+    // a command issued from ANOTHER entry point after mount is found on focus, no second POST
+    config: {
+      flag: true,
+      routes: {
+        [OUT]: ok(fixtures.terminal_not_recorded),
+        [EXEC]: ok(exec({ held: false })),
+        [CMD]: ok(fixtures.command_pending),
+        ["POST " + CMD.slice(0, -1)]: [
+          200,
+          {
+            success: true,
+            data: {
+              replayed: false,
+              outcome: {
+                tenant_id: "11111111-1111-4111-8111-111111111111",
+                business_session_id: SID,
+                runtime_session_id: "rt-0001",
+                generation: "3",
+                command_id: "x",
+                command: "end",
+                actor_id: "a",
+                requested_at: "2026-10-05T10:00:00Z",
+                status: "accepted",
+                result_at: "2026-10-05T10:00:01Z",
+              },
+            },
+          },
+        ],
+      },
+    },
+    steps: async (page) => {
+      await waitText(page, /Chưa có bản ghi kết thúc/);
+      await page.waitForFunction(() => window.__send);
+      await page.waitForTimeout(300);
+      const r = await page.evaluate(() => window.__send("end")); // e.g. the Studio Stop button
+      assert.match(r, /CommandUnconfirmed|command_accepted_pending|Error/);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await waitText(page, /Kết thúc: chưa xác nhận kết quả/);
+      await page.getByRole("button", { name: "Kiểm tra lại" }).waitFor();
+    },
+    check: () => undefined,
+    after: (requests) => {
+      assert.equal(requests.filter((r) => r.startsWith("POST")).length, 1, "no second POST");
+      assert.ok(
+        requests.some((r) => /GET .*\/execution\/commands\/[0-9a-f-]{36}\?/.test(r)),
+        "audit lookup by the original id",
+      );
+    },
+  },
+  "outcomes-watermark-after-outage": {
+    config: (() => {
+      const mk = (mutate) => {
+        const f = JSON.parse(JSON.stringify(fixtures.execution_available_hold));
+        mutate(f.data);
+        return f;
+      };
+      const held31 = mk((d) => (d.execution.data.sequence = 31));
+      const down = mk(
+        (d) => (d.execution = { availability: "unavailable", reason: "runtime_unreachable" }),
+      );
+      const old29 = mk((d) => {
+        d.execution.data.sequence = 29;
+        d.execution.data.hold = { held: false, held_at: null, resumed_at: null };
+      });
+      return {
+        flag: true,
+        binding: true,
+        routes: {
+          [EXEC]: [500, { success: false, error: { code: "X", message: "x" } }],
+          [OUT]: { seq: [ok(held31), ok(down), ok(old29)] },
+        },
+      };
+    })(),
+    steps: async (page) => {
+      await waitText(page, /AI đang tạm giữ/);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus"))); // Runtime read unavailable
+      await waitText(page, /Chưa rõ trạng thái tạm giữ AI|Chưa đọc được trạng thái thực thi/);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus"))); // an OLDER fact (seq 29)
+      await page.waitForFunction(
+        () => window.__requests.filter((r) => r.includes("/outcomes")).length >= 3,
+      );
+      await page.waitForTimeout(500);
+    },
+    check: (body) => {
+      assert.doesNotMatch(body, /AI không tạm giữ/, "seq 29 never revives Hold=false");
+      assert.doesNotMatch(body, /AI đang tạm giữ/);
+    },
+  },
+  "hot-watermark-after-error": {
+    config: {
+      flag: true,
+      routes: {
+        [OUT]: (() => {
+          const f = JSON.parse(JSON.stringify(fixtures.terminal_not_recorded));
+          f.data.execution = { availability: "unavailable", reason: "runtime_unreachable" };
+          return ok(f);
+        })(),
+        [EXEC]: {
+          seq: [
+            ok(exec({ held: true }, 31)),
+            [500, { success: false, error: { code: "X", message: "x" } }],
+            ok(exec({ held: false }, 29)),
+          ],
+        },
+      },
+    },
+    steps: async (page) => {
+      await waitText(page, /AI đang tạm giữ/);
+      await page.evaluate(() => window.__setRk("rt-2")); // hot read fails
+      await waitText(page, /Không đọc được trạng thái AI/);
+      await page.evaluate(() => window.__setRk("rt-3")); // an OLDER hot fact (seq 29)
+      await page.waitForFunction(
+        () => window.__requests.filter((r) => r.endsWith("/execution")).length >= 3,
+      );
+      await page.waitForTimeout(500);
+    },
+    check: (body) => {
+      assert.doesNotMatch(body, /AI không tạm giữ/, "seq 29 after an outage is rejected");
+    },
+  },
+  "hold-newest-unknown": {
+    // legacy seq 29 knows held=false; the NEWER outcomes fact (seq 30) does not know Hold
+    config: (() => {
+      const f = JSON.parse(JSON.stringify(fixtures.execution_available_hold));
+      delete f.data.execution.data.hold;
+      return withRoutes(ok(f), { [EXEC]: ok(exec({ held: false }, 29)) });
+    })(),
+    check: async (body, page) => {
+      assert.match(body, /Chưa rõ trạng thái tạm giữ AI/);
+      assert.doesNotMatch(body, /AI không tạm giữ/);
+      assert.equal(
+        await page.getByRole("button", { name: /Tạm giữ AI|Tiếp tục AI/ }).isDisabled(),
+        true,
+      );
+    },
   },
   "lc-ready": {
     component: "lc-ready",

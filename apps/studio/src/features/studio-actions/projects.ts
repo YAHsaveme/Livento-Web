@@ -39,7 +39,7 @@ interface ProjectsContext {
   // Optional: marks the Stop button busy during the pre-command state refresh.
   setBusyAction?: (key: string | null) => void;
   // P0-FB-021: flag AND backend capability merchant.outcomes.v1 (D1).
-  outcomesLive: boolean;
+  outcomesFlag: boolean;
   upsertStream: (updated: StreamSession) => void;
   setStreamEvents: React.Dispatch<React.SetStateAction<StatusEvent[]>>;
   activeHost: AIHost;
@@ -94,7 +94,7 @@ export function createProjectsActions(context: ProjectsContext) {
     selectedVoiceProfileID,
     setLiveKitEgress,
     setBusyAction,
-    outcomesLive,
+    outcomesFlag,
   } = context;
   // Bounded refresh of the shown execution state before an on-air stop. A failed
   // read invalidates the cache so a stale capability can never route a command.
@@ -159,7 +159,7 @@ export function createProjectsActions(context: ProjectsContext) {
         streamActionLabel(action),
         () =>
           sendExecutionCommand(activeTenantID, selectedStream.id, command, shown?.generation, {
-            slice: outcomesLive,
+            flag: outcomesFlag,
           }).catch(async (error) => {
             // The Runtime cannot take the command (gone / failed phase): fall back
             // once to the business route; the server decides.

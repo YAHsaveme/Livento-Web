@@ -88,7 +88,7 @@ export function RescueControls({
   );
   // Flag on: responses of an older request / another stream never paint (W1 fence).
   const requestSeq = useRef(0);
-  const executionRef = useRef<typeof execution>(null);
+  const watermark = useRef<{ key: string; seq: number } | null>(null);
   const refresh = useCallback(() => {
     const seq = ++requestSeq.current;
     api
@@ -101,19 +101,23 @@ export function RescueControls({
           (loaded.state.business_session_id !== stream.id || loaded.state.tenant_id !== tenantID)
         )
           return;
-        // Within one identity a lower execution sequence is an OLDER hot read: rejected.
-        const prev = executionRef.current;
+        // Within one identity a lower execution sequence is an OLDER hot read: rejected. The
+        // watermark survives failed reads (31 -> error -> 29 is still rejected).
+        const idKey = [
+          loaded.state.tenant_id,
+          loaded.state.business_session_id,
+          loaded.state.runtime_session_id,
+          loaded.state.generation,
+        ].join("|");
+        const mark = watermark.current;
         if (
           merchantOutcomes &&
-          prev !== null &&
-          prev.state.business_session_id === loaded.state.business_session_id &&
-          prev.state.tenant_id === loaded.state.tenant_id &&
-          prev.state.runtime_session_id === loaded.state.runtime_session_id &&
-          prev.state.generation === loaded.state.generation &&
-          loaded.state.sequence < prev.state.sequence
+          mark !== null &&
+          mark.key === idKey &&
+          loaded.state.sequence < mark.seq
         )
           return;
-        executionRef.current = loaded;
+        watermark.current = { key: idKey, seq: loaded.state.sequence };
         setExecution(loaded);
         shownExecutions.remember(stream.id, {
           generation: loaded.state.generation,
@@ -138,7 +142,6 @@ export function RescueControls({
       .catch(() => {
         if (merchantOutcomes && seq !== requestSeq.current) return;
         shownExecutions.forget(stream.id);
-        executionRef.current = null;
         setExecution(null);
         setLoadFailed(true);
       });

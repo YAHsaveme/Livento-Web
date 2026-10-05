@@ -78,11 +78,24 @@ export function mergeOutcomes(
   prev: MerchantOutcomes | null,
   next: MerchantOutcomes,
 ): { value: MerchantOutcomes; accepted: boolean } {
+  const merged = mergeInner(prev, next);
+  if (!merged.accepted) return merged;
+  const a = prev && sameIdentity(prev.identity, next.identity) ? (prev.max_sequence ?? null) : null;
+  const b = next.max_sequence;
+  const max = a === null ? b : b === null ? a : Math.max(a, b);
+  return { value: { ...merged.value, max_sequence: max }, accepted: true };
+}
+
+function mergeInner(
+  prev: MerchantOutcomes | null,
+  next: MerchantOutcomes,
+): { value: MerchantOutcomes; accepted: boolean } {
   if (!prev || !sameIdentity(prev.identity, next.identity)) return { value: next, accepted: true };
+  // The watermark is the highest sequence ever accepted, even across unavailable reads.
   if (
-    prev.execution.availability === "available" &&
     next.execution.availability === "available" &&
-    next.execution.data.sequence < prev.execution.data.sequence
+    prev.max_sequence !== null &&
+    next.execution.data.sequence < prev.max_sequence
   )
     return { value: prev, accepted: false };
   if (prev.terminal.availability === "available") {

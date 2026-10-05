@@ -57,6 +57,9 @@ export interface MerchantOutcomes {
   // later read could not read it, the old terminal is kept with terminal_stale = true.
   terminal_observed_at: string | null;
   terminal_stale: boolean;
+  // Highest execution sequence ever accepted for this identity. It survives reads where the
+  // execution is unavailable, so 31 -> unavailable -> 29 cannot slip an older fact in.
+  max_sequence: number | null;
 }
 
 export type CommandRecordState = "pending" | "not_recorded" | "unavailable" | "recorded";

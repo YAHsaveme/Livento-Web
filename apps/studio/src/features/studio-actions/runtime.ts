@@ -23,6 +23,7 @@ import {
   isP0Execution,
   isRuntimeGone,
   isUnknownSendFailure,
+  outcomesLiveFor,
   requireAppliedCommand,
   requireShownGeneration,
   shownExecutions,
@@ -36,12 +37,13 @@ const commandIntents = createCommandIntents();
 // Rescue command pinned to the generation the operator was shown (F3). Only
 // `applied` is success; a rejected reason_code (incl. stale_generation)
 // surfaces through runAction's error.
-// P0-FB-021: with `slice` on (flag AND backend capability), EVERY entry point registers the
+// P0-FB-021: with the slice on (Web flag AND backend capability, decided per command from the shared execution store), EVERY entry point registers the
 // click's opaque command id as a pending pointer before the first request (so a reload can
 // look it up in the durable audit), and an accepted / unknown result is reported as
 // unconfirmed instead of success or failure. Callers must say explicitly (no default).
 export interface SendCommandOptions {
-  slice: boolean;
+  // The Web flag. Whether the slice is on is decided here from the shared execution store.
+  flag: boolean;
   onOutcome?: (result: ExecutionCommandResponse) => void;
   onIssued?: (commandID: string) => void;
 }
@@ -54,6 +56,7 @@ export async function sendExecutionCommand(
   options: SendCommandOptions,
 ): Promise<ExecutionCommandResponse> {
   const generation = requireShownGeneration(shownGeneration);
+  const slice = outcomesLiveFor(options.flag, shownExecutions, streamID);
   let issued = "";
   let result: ExecutionCommandResponse;
   try {
@@ -69,7 +72,7 @@ export async function sendExecutionCommand(
         ),
       (id) => {
         issued = id;
-        if (options.slice && typeof window !== "undefined")
+        if (slice && typeof window !== "undefined")
           addPending(
             window.sessionStorage,
             { userID: api.userID, tenantID, sessionID: streamID, generation },
@@ -80,14 +83,14 @@ export async function sendExecutionCommand(
     );
   } catch (error) {
     // No answer is UNKNOWN, not "failed". A dead Runtime keeps its own fallback path.
-    if (options.slice && issued && isUnknownSendFailure(error) && !isRuntimeGone(error))
+    if (slice && issued && isUnknownSendFailure(error) && !isRuntimeGone(error))
       throw new CommandUnconfirmed("unknown", issued);
     throw error;
   }
   options.onOutcome?.(result);
   try {
     const applied = requireAppliedCommand(result);
-    if (options.slice && result.outcome.status === "accepted")
+    if (slice && result.outcome.status === "accepted")
       throw new CommandUnconfirmed("accepted", result.outcome.command_id);
     return applied;
   } catch (error) {
@@ -120,7 +123,7 @@ interface RuntimeContext {
   selectedStream: StreamSession;
   selectedAvatarID: string;
   // P0-FB-021: flag AND backend capability merchant.outcomes.v1 (D1).
-  outcomesLive: boolean;
+  outcomesFlag: boolean;
   setRuntimeSession: React.Dispatch<React.SetStateAction<AIRuntimeSession | null>>;
   setRuntimeCatalog: React.Dispatch<React.SetStateAction<AIRuntimeCatalogPreparation | null>>;
   setMerchantPreparation: React.Dispatch<React.SetStateAction<MerchantPreparation | null>>;
@@ -141,7 +144,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     activeTenantID,
     selectedStream,
     selectedAvatarID,
-    outcomesLive,
+    outcomesFlag,
     setRuntimeSession,
     setRuntimeCatalog,
     setMerchantPreparation,
@@ -256,7 +259,7 @@ export function createRuntimeActions(context: RuntimeContext) {
         const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
         if (onAir && (await isP0(session.metadata)) && canSend("end")) {
           await sendExecutionCommand(activeTenantID, selectedStream.id, "end", shownGeneration(), {
-            slice: outcomesLive,
+            flag: outcomesFlag,
           });
           return api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         }
@@ -278,7 +281,7 @@ export function createRuntimeActions(context: RuntimeContext) {
           selectedStream.id,
           "interrupt",
           shownGeneration(),
-          { slice: outcomesLive },
+          { flag: outcomesFlag },
         );
       }
       return api.interruptAIRuntime(activeTenantID, selectedStream.id);
@@ -302,7 +305,7 @@ export function createRuntimeActions(context: RuntimeContext) {
   ) {
     return runAction(`ai-runtime-${command}`, rescueLabels[command], () =>
       sendExecutionCommand(activeTenantID, selectedStream.id, command, expectedGeneration, {
-        slice: outcomesLive,
+        flag: outcomesFlag,
         onOutcome,
         onIssued,
       }),

@@ -125,18 +125,23 @@ export function useMerchantOutcomes(opts: {
     [active, commandFences, ctx, key, upsert],
   );
 
-  // Refresh / focus / manual retry: durable outcome AND every unresolved command.
-  const refreshAll = useCallback(() => {
-    load();
-    for (const c of commandsRef.current) if (isUnresolved(c.state)) lookupCommand(c.id, c.command);
-  }, [load, lookupCommand]);
-
   const userID = api.userID;
   const pendingCtx = useMemo(
     () => ({ userID, tenantID, sessionID, generation: generation ?? "" }),
     [userID, tenantID, sessionID, generation],
   );
   const store = typeof window === "undefined" ? undefined : window.sessionStorage;
+
+  // Refresh / focus / manual retry: durable outcome AND every unresolved command.
+  const refreshAll = useCallback(() => {
+    load();
+    const shown = new Set(commandsRef.current.map((c) => c.id));
+    for (const c of commandsRef.current) if (isUnresolved(c.state)) lookupCommand(c.id, c.command);
+    // Ids persisted by OTHER entry points (live Stop/Emergency, runtime Stop, Interrupt) after
+    // this hook mounted: re-scan the store so they get a row and a read-only lookup.
+    for (const p of store ? listPending(store, pendingCtx) : [])
+      if (!shown.has(p.command_id)) lookupCommand(p.command_id, p.command);
+  }, [load, lookupCommand, store, pendingCtx]);
 
   const loadRef = useRef(load);
   loadRef.current = load;

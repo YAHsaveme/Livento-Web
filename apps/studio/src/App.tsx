@@ -1,5 +1,5 @@
 import { readStudioEntryIntent } from "@livento/web-contract";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   entitlementExhausted,
   liveCreditForTenant,
@@ -14,11 +14,14 @@ import { AuditPanel } from "./components/AuditPanel";
 import { CommandCenter } from "./components/CommandCenter";
 import { RescueControls } from "./components/RescueControls";
 import {
-  hasOutcomesCapability,
   merchantOutcomesFlag,
   viewerCountOrUnknown,
 } from "./features/merchant-outcomes/availability";
-import { isP0Execution, shownExecutions } from "./features/studio-actions/executionOutcome";
+import {
+  isP0Execution,
+  outcomesLiveFor,
+  shownExecutions,
+} from "./features/studio-actions/executionOutcome";
 import { ModuleHeader, Sidebar, TopBar } from "./components/layout";
 import { ModerationPanel } from "./components/ModerationPanel";
 import { PlatformPanel } from "./components/PlatformPanel";
@@ -144,7 +147,6 @@ function App() {
   const [budgetSummary, setBudgetSummary] = useState<BudgetSummary>(seedBudgetSummary);
   // P0-FB-021 D1: new behavior needs the Web flag AND the backend capability merchant.outcomes.v1
   // seen on this stream's execution read. Anything else keeps the pre-021 behavior.
-  const [outcomesCapableStream, setOutcomesCapableStream] = useState("");
   const [liveCreditEntry, setLiveCreditEntry] = useState<LiveCreditEntry | null>(null);
   // Data read for another workspace reads as loading until this workspace answers.
   const liveCredit = liveCreditForTenant(liveCreditEntry, activeTenantID);
@@ -262,7 +264,10 @@ function App() {
   // on a workspace change; on the command module it is re-read every 20 s and when the tab
   // regains focus, because the stop notice is time-sensitive. It never throws: billing is off
   // by default and that is a quiet state.
-  const outcomesLive = merchantOutcomesFlag() && outcomesCapableStream === selectedStream.id;
+  // One shared discovery: the same store the command senders read (a second App-only fetch
+  // could diverge from RescueControls and flip the slice per component).
+  useSyncExternalStore(shownExecutions.subscribe, shownExecutions.version);
+  const outcomesLive = outcomesLiveFor(merchantOutcomesFlag(), shownExecutions, selectedStream.id);
   useEffect(() => {
     if ((activeModule !== "usage" && activeModule !== "command") || !activeTenantID) return;
     const tenantID = activeTenantID;
@@ -736,7 +741,7 @@ function App() {
     stopLiveAvatar,
     openLiveAvatarPreview,
   } = createRuntimeActions({
-    outcomesLive,
+    outcomesFlag: merchantOutcomesFlag(),
     upsertStream,
     refreshProfessionalStudio,
     runAction,
@@ -857,7 +862,6 @@ function App() {
             generation: loaded.state.generation,
             capabilities: loaded.capabilities,
           });
-          setOutcomesCapableStream(hasOutcomesCapability(loaded.capabilities) ? p0StreamID : "");
         }
       })
       .catch(() => shownExecutions.forget(p0StreamID));
@@ -875,7 +879,7 @@ function App() {
     saveStudioProject,
     launchGuidedStream,
   } = createProjectsActions({
-    outcomesLive,
+    outcomesFlag: merchantOutcomesFlag(),
     runAction,
     setBusyAction,
     activeTenantID,

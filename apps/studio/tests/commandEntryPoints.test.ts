@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test as nodeTest } from "node:test";
 import { api, ApiError } from "../src/api";
 import { createRunAction } from "../src/features/studio-actions/runAction";
-import { shownExecutions } from "../src/features/studio-actions/executionOutcome";
+import { outcomesLiveFor, shownExecutions } from "../src/features/studio-actions/executionOutcome";
 import { createProjectsActions } from "../src/features/studio-actions/projects";
 import { createRuntimeActions } from "../src/features/studio-actions/runtime";
 import { isUnresolved } from "../src/features/merchant-outcomes/commandView";
@@ -137,9 +137,9 @@ function teardown() {
 }
 
 const stream = { id: STREAM, status: "live", platform: "facebook", title: "t" } as never;
-function runtimeActions(outcomesLive: boolean) {
+function runtimeActions(outcomesFlag: boolean) {
   return createRuntimeActions({
-    outcomesLive,
+    outcomesFlag,
     upsertStream: () => {},
     refreshProfessionalStudio: async () => {},
     runAction: runAction(),
@@ -156,9 +156,9 @@ function runtimeActions(outcomesLive: boolean) {
     setLiveAvatarMediaToken: () => {},
   } as never);
 }
-function projectsActions(outcomesLive: boolean) {
+function projectsActions(outcomesFlag: boolean) {
   const ctx = {
-    outcomesLive,
+    outcomesFlag,
     runAction: runAction(),
     activeTenantID: TENANT,
     selectedStream: stream,
@@ -283,4 +283,63 @@ test("a command that is not recorded stays recoverable until applied/rejected", 
     assert.equal(isUnresolved(state), true, state);
   for (const state of ["applied", "rejected", "sending"] as const)
     assert.equal(isUnresolved(state), false, state);
+});
+
+test("divergent execution reads: the slice follows the shared store, so an accepted End is never 'hoàn tất'", async () => {
+  // App's own read FAILED (it forgets the entry) while RescueControls' read succeeded (it
+  // remembers the capabilities it uses): both write the ONE shared store the sender reads.
+  shownExecutions.forget(STREAM);
+  assert.equal(outcomesLiveFor(true, shownExecutions, STREAM), false);
+  shownExecutions.remember(STREAM, {
+    generation: "3",
+    capabilities: {
+      version: "p0.execution.v1",
+      available: ["command.end", "merchant.outcomes.v1"],
+    },
+  });
+  assert.equal(outcomesLiveFor(true, shownExecutions, STREAM), true);
+  answer("accepted");
+  // the rescue path (runRescueCommand) with the flag on
+  const actions = runtimeActions(true);
+  await actions.runRescueCommand(
+    "end",
+    "3",
+    () => {},
+    () => {},
+  );
+  assert.match(lastToast(), /chờ xác nhận/);
+  assert.doesNotMatch(lastToast(), /hoàn tất/);
+  assert.equal(
+    activities.some((a) => a.tone === "good"),
+    false,
+  );
+  assert.equal(pending().length, 1);
+});
+
+test("flag on but the shared store has no outcomes capability: pre-021 behavior", async () => {
+  shownExecutions.remember(STREAM, {
+    generation: "3",
+    capabilities: { version: "p0.execution.v1", available: ["command.end"] },
+  });
+  assert.equal(outcomesLiveFor(true, shownExecutions, STREAM), false);
+  answer("accepted");
+  await runtimeActions(true).stopAIRuntime();
+  assert.match(lastToast(), /hoàn tất/);
+  assert.equal(pending().length, 0);
+});
+
+test("the shared execution store notifies App-level subscribers on every change", () => {
+  let n = 0;
+  const off = shownExecutions.subscribe(() => n++);
+  const v = shownExecutions.version();
+  shownExecutions.forget(STREAM);
+  shownExecutions.remember(STREAM, {
+    generation: "4",
+    capabilities: { version: "p0.execution.v1", available: [] },
+  });
+  assert.equal(n, 2);
+  assert.equal(shownExecutions.version(), v + 2);
+  off();
+  shownExecutions.forget(STREAM);
+  assert.equal(n, 2);
 });

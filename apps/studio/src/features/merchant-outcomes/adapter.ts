@@ -116,7 +116,10 @@ export function parseOutcomes(raw: unknown): MerchantOutcomes {
   if (o.schema !== "p0.merchant_outcomes.v1") throw shape("schema");
   const terminalSection = section(o.terminal, "terminal", terminal);
   const readAt = str(o.read_at, "read_at");
+  const executionSection = section(o.execution, "execution", execution);
   return {
+    max_sequence:
+      executionSection.availability === "available" ? executionSection.data.sequence : null,
     terminal_observed_at: terminalSection.availability === "available" ? readAt : null,
     terminal_stale: false,
     identity: identity(o.identity),
@@ -126,7 +129,7 @@ export function parseOutcomes(raw: unknown): MerchantOutcomes {
     business_status: section(o.business_status, "business_status", (d) => ({
       status: str(obj(d, "business_status.data").status, "business_status.status"),
     })),
-    execution: section(o.execution, "execution", execution),
+    execution: executionSection,
     terminal: terminalSection,
   };
 }

@@ -824,8 +824,29 @@ test("Hold comes from the newest fact by execution sequence, unknown stays unkno
     false,
     "tie: legacy",
   );
-  assert.equal(newestHold({ sequence: 5, held: undefined }, { sequence: 4, held: true }), true);
-  assert.equal(newestHold({ sequence: 5, held: false }, { sequence: 9, held: undefined }), false);
+  // the NEWEST fact is chosen first; if it does not know Hold, Hold is unknown (not filled from an
+  // older fact)
+  assert.equal(
+    newestHold({ sequence: 29, held: false }, { sequence: 30, held: undefined }),
+    undefined,
+  );
+  assert.equal(
+    newestHold({ sequence: 31, held: undefined }, { sequence: 30, held: true }),
+    undefined,
+  );
+  assert.equal(
+    newestHold({ sequence: 5, held: undefined }, { sequence: 4, held: true }),
+    undefined,
+  );
+  assert.equal(
+    newestHold({ sequence: 5, held: false }, { sequence: 9, held: undefined }),
+    undefined,
+  );
+  assert.equal(
+    newestHold({ sequence: 5, held: undefined }, { sequence: 5, held: true }),
+    true,
+    "same snapshot",
+  );
   assert.equal(newestHold({ sequence: 5, held: undefined }, null), undefined);
   assert.equal(newestHold(null, null), undefined);
 });
@@ -929,4 +950,34 @@ test("a stale_generation error keeps the API's current_generation for adoption",
     assert.equal(e.data.current_generation, "3");
     return true;
   });
+});
+
+test("the execution sequence watermark survives an unavailable read: 31 -> unavailable -> 29 is rejected", () => {
+  const seq = (n: number, available = true) => {
+    const b = body("execution_available_hold");
+    if (available) b.execution.data.sequence = n;
+    else b.execution = { availability: "unavailable", reason: "runtime_unreachable" };
+    return parseOutcomes(b);
+  };
+  let v = applySuccess(initialView("k"), seq(31));
+  assert.equal(v.data?.max_sequence, 31);
+  v = applySuccess(v, seq(0, false)); // outage of the Runtime read
+  assert.equal(v.data?.execution.availability, "unavailable");
+  assert.equal(v.data?.max_sequence, 31, "watermark kept");
+  const before = v;
+  v = applySuccess(v, seq(29)); // an older fact arrives afterwards
+  assert.equal(v.data, before.data, "the older read is rejected whole");
+  assert.equal(v.data?.execution.availability, "unavailable");
+  // an equal or newer sequence is accepted again and raises the watermark
+  v = applySuccess(v, seq(33));
+  assert.equal(v.data?.max_sequence, 33);
+  assert.equal(v.data?.execution.availability, "available");
+  // a failed (error) read keeps the data and its watermark too
+  const err = applyError(v, new ApiError("x", "NETWORK_ERROR", 503));
+  assert.equal(applySuccess(err, seq(32)).data?.max_sequence, 33);
+  assert.equal(applySuccess(err, seq(32)).data?.execution.availability, "available");
+  assert.equal(
+    (applySuccess(err, seq(32)).data?.execution as { data: { sequence: number } }).data.sequence,
+    33,
+  );
 });
