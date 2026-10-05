@@ -159,13 +159,17 @@ function runtimeActions(outcomesFlag: boolean, action = runAction()) {
     setLiveAvatarMediaToken: () => {},
   } as never);
 }
-function projectsActions(outcomesFlag: boolean, action = runAction()) {
+function projectsActions(
+  outcomesFlag: boolean,
+  action = runAction(),
+  upsert: (s: unknown) => void = () => {},
+) {
   const ctx = {
     outcomesFlag,
     runAction: action,
     activeTenantID: TENANT,
     selectedStream: stream,
-    upsertStream: () => {},
+    upsertStream: upsert,
     setStreamEvents: () => {},
     runtimeSession: { id: "rt-1", metadata: { execution_contract: "p0.execution.v1" } },
     preparationMode: "merchant_preparation_required",
@@ -882,4 +886,226 @@ test("logout (clearTokens) drops the confirmed eligibility with the pending poin
   assert.equal(outcomesLiveFor(true, shownExecutions, TENANT, STREAM), true);
   api.clearTokens();
   assert.equal(outcomesLiveFor(true, shownExecutions, TENANT, STREAM), false);
+});
+
+// ---- round 8 ---------------------------------------------------------------------------------------------
+test("the command target is captured at the click: Stop at gen 3, discovery pauses, gen 4 becomes current -> NO POST", async () => {
+  for (const kind of ["stop", "interrupt"] as const) {
+    toasts = [];
+    activities = [];
+    posts = [];
+    shownExecutions.reset(); // generations are monotonic: start each probe from a clean store
+    observe(CAPS_WITH, "3");
+    currentGeneration = "3";
+    const sentGenerations: string[] = [];
+    (api as unknown as Record<string, unknown>).requestAIRuntimeCommand = async (
+      _t: string,
+      _s: string,
+      _c: ExecutionCommand,
+      id: string,
+      _r: string,
+      generation: string,
+    ) => {
+      posts.push(id);
+      sentGenerations.push(generation);
+      throw new ApiError("should not be reached", "HTTP_ERROR", 500);
+    };
+    const discovery = deferred();
+    (api as unknown as Record<string, unknown>).getAIRuntimeSession = async () => {
+      await discovery.gate; // session/readiness discovery pauses AFTER the click
+      return { id: "rt-1", metadata: { execution_contract: "p0.execution.v1" } };
+    };
+    const actions = runtimeActions(true);
+    const done = kind === "stop" ? actions.stopAIRuntime() : actions.interruptAIRuntime();
+    await tick();
+    observe(CAPS_WITH, "4"); // the session advanced while discovery was paused
+    currentGeneration = "4";
+    discovery.release();
+    await done;
+    assert.deepEqual(posts, [], `${kind}: nothing is sent to generation 4`);
+    assert.match(lastToast(), /thất bại: stale_generation/, kind);
+    assert.doesNotMatch(lastToast(), /hoàn tất/, kind);
+  }
+});
+
+test("control: with an unchanged generation the command is sent pinned to the captured generation", async () => {
+  observe(CAPS_WITH, "3");
+  const sent: string[] = [];
+  (api as unknown as Record<string, unknown>).requestAIRuntimeCommand = async (
+    tenantID: string,
+    streamID: string,
+    command: ExecutionCommand,
+    id: string,
+    _r: string,
+    generation: string,
+  ) => {
+    sent.push(generation);
+    const r: ExecutionCommandResponse = {
+      replayed: false,
+      outcome: {
+        tenant_id: tenantID,
+        business_session_id: streamID,
+        runtime_session_id: "rt-1",
+        generation,
+        command_id: id,
+        command,
+        actor_id: "a",
+        requested_at: "x",
+        status: "applied",
+        result_at: "y",
+      },
+    };
+    return r;
+  };
+  await runtimeActions(true).stopAIRuntime();
+  await runtimeActions(true).interruptAIRuntime();
+  assert.deepEqual(sent, ["3", "3"]);
+});
+
+test("startup writes obey the issued context: a delayed Stop writes no 'running' toast and cannot steal B's busy state", async () => {
+  const busy: Array<string | null> = [];
+  const act = createRunAction({
+    setBusyAction: (k) => busy.push(k),
+    setToast: (m) => toasts.push(m),
+    addActivity: (_t, detail, _s, tone) => activities.push({ detail, tone }),
+    setConnection: () => {},
+    getContext: () => currentScope,
+    getGeneration: () => currentGeneration,
+  });
+  const discovery = deferred();
+  (api as unknown as Record<string, unknown>).getAIRuntimeExecution = async () => {
+    await discovery.gate;
+    return {
+      state: { tenant_id: TENANT, business_session_id: STREAM, generation: "3", sequence: 1 },
+      capabilities: CAPS_WITH,
+    };
+  };
+  answer("applied");
+  const stop = projectsActions(true, act).transitionStream("stop", "r");
+  await tick();
+  assert.deepEqual(busy, ["stream-stop"], "busy taken at the click, in A");
+  // the operator switches to B and starts an action of its own
+  currentScope = `${TENANT}|${OTHER_STREAM}`;
+  const rel = deferred();
+  const other = act("B-action", "Việc của B", () => rel.gate, undefined, { fence: true });
+  await tick();
+  assert.deepEqual(busy, ["stream-stop", "B-action"]);
+  toasts = [];
+  discovery.release();
+  await stop; // A's runAction only starts now
+  assert.deepEqual(toasts, [], "no startup toast, no completion toast for A in B");
+  assert.equal(busy.at(-1), "B-action", "A did not clear or replace B's busy state");
+  rel.release();
+  await other;
+  assert.equal(busy.at(-1), null);
+  assert.deepEqual(busy.filter((b) => b === null).length, 1);
+});
+
+test("the post-success stream refresh is re-checked against the issued context before upsertStream", async () => {
+  const upserts: unknown[] = [];
+  for (const moves of ["generation", "session", "none"] as const) {
+    upserts.length = 0;
+    currentScope = `${TENANT}|${STREAM}`;
+    currentGeneration = "3";
+    observe(CAPS_WITH, "3");
+    const gate = deferred();
+    (api as unknown as Record<string, unknown>).listStreams = async () => {
+      await gate.gate;
+      return [{ id: STREAM, status: "ending" }];
+    };
+    answer("applied");
+    await projectsActions(true, runAction(), (st) => upserts.push(st)).transitionStream(
+      "stop",
+      "r",
+    );
+    // End applied; the (un-awaited) refresh is now waiting on listStreams()
+    if (moves === "generation") currentGeneration = "4";
+    if (moves === "session") currentScope = `${TENANT}|${OTHER_STREAM}`;
+    gate.release();
+    await tick();
+    assert.equal(upserts.length, moves === "none" ? 1 : 0, moves);
+  }
+});
+
+test("RescueControls and the store share one older-generation gate (inspection)", () => {
+  const rc = readFileSync("src/components/RescueControls.tsx", "utf8");
+  const refresh = rc.slice(
+    rc.indexOf("const refresh = useCallback"),
+    rc.indexOf("useEffect(refresh"),
+  );
+  const gate = refresh.indexOf("generationIsOlder(");
+  assert.ok(gate > 0);
+  for (const w of [
+    "setExecution(",
+    "adoptBinding(",
+    "setBinding(",
+    "forgetBinding(",
+    "shownExecutions.observe(",
+  ])
+    assert.ok(refresh.indexOf(w) > gate, `${w} comes after the older-generation gate`);
+  const adopt = rc.slice(rc.indexOf("const adoptBinding"), rc.indexOf("// Flag on: responses"));
+  assert.ok(adopt.indexOf("generationIsOlder(") > 0);
+  assert.ok(adopt.indexOf("generationIsOlder(") < adopt.indexOf("setBinding("));
+  assert.ok(adopt.indexOf("generationIsOlder(") < adopt.indexOf("saveBinding("));
+});
+
+test("inventory: EVERY state write reachable from an issued command is accounted for (adding one fails this test)", () => {
+  const WRITES =
+    /\b(setToast|setBusyAction|addActivity|upsertStream|setExecution|setBinding|adoptBinding|saveBinding|forgetBinding|setRuntimeSession|setRuntimeMediaSources|setStreamEvents|setLast|setLoadFailed|setStreams|setSelectedStreamID)\(/g;
+  const count = (txt: string) => {
+    const out: Record<string, number> = {};
+    for (const m of txt.matchAll(WRITES)) out[m[1]] = (out[m[1]] ?? 0) + 1;
+    return out;
+  };
+  const read = (p: string) => readFileSync(p, "utf8");
+  const region = (src: string, a: string, b: string) => src.slice(src.indexOf(a), src.indexOf(b));
+  const projects = read("src/features/studio-actions/projects.ts");
+  const transition = region(
+    projects,
+    "async function transitionStream",
+    "async function createStream",
+  );
+  // both upsertStream calls and the event log run inside runAction onSuccess callbacks (fenced
+  // by the issued token); the first one re-checks the context after its async gap
+  assert.deepEqual(count(transition), { upsertStream: 2, setStreamEvents: 1 });
+  assert.ok(
+    transition.indexOf("fx.current()") > 0 &&
+      transition.indexOf("fx.current()") < transition.indexOf("upsertStream("),
+  );
+  const runtime = read("src/features/studio-actions/runtime.ts");
+  const commands = region(
+    runtime,
+    "async function stopAIRuntime",
+    "async function sayWithAIRuntime",
+  );
+  assert.deepEqual(
+    count(commands),
+    { setRuntimeSession: 1, setRuntimeMediaSources: 1 },
+    "only inside the Stop onSuccess",
+  );
+  assert.ok(
+    commands.indexOf("fenceFor(") > commands.indexOf("setRuntimeSession("),
+    "the Stop onSuccess is passed to runAction with the fence token",
+  );
+  const rc = read("src/components/RescueControls.tsx");
+  assert.deepEqual(count(region(rc, "const refresh = useCallback", "useEffect(refresh")), {
+    setExecution: 2,
+    setLoadFailed: 2,
+    adoptBinding: 1,
+    setBinding: 1,
+    forgetBinding: 1,
+  });
+  assert.deepEqual(count(region(rc, "const adoptBinding", "// Flag on: responses")), {
+    setBinding: 1,
+    saveBinding: 1,
+  });
+  const run = region(rc, "const run = (", "const enabled =");
+  assert.deepEqual(count(run), { setLast: 1 });
+  assert.ok(
+    run.indexOf("if (!current()) return;") < run.indexOf("setLast("),
+    "setLast only for the current context",
+  );
+  // the handler itself: every toast/activity/busy write sits behind the token checks
+  const handler = read("src/features/studio-actions/runAction.ts");
+  assert.deepEqual(count(handler), { setToast: 5, setBusyAction: 4, addActivity: 3 });
 });
