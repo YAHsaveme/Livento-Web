@@ -13,6 +13,7 @@ import "./executionOutcome.test";
 import "./directInput.test";
 import "./liveCredit.test";
 import "./merchantOutcomes.test";
+import "./commandEntryPoints.test";
 import {
   displayVideoCount,
   safeTikTokURL,

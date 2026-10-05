@@ -180,12 +180,12 @@ test("command pins the shown generation and never retargets after a change", asy
   });
   try {
     await assert.rejects(
-      sendExecutionCommand("t", "s-f3", "hold", "gen-A"),
+      sendExecutionCommand("t", "s-f3", "hold", "gen-A", { slice: false }),
       /stale_generation.*làm mới/,
     );
     assert.deepEqual(sent, ["gen-A"]);
     await assert.rejects(
-      sendExecutionCommand("t", "s-f3", "hold", undefined),
+      sendExecutionCommand("t", "s-f3", "hold", undefined, { slice: false }),
       /no_execution_state/,
     );
     assert.equal(sent.length, 1, "no state shown -> no request");

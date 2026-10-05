@@ -1,0 +1,286 @@
+import assert from "node:assert/strict";
+import { test as nodeTest } from "node:test";
+import { api, ApiError } from "../src/api";
+import { createRunAction } from "../src/features/studio-actions/runAction";
+import { shownExecutions } from "../src/features/studio-actions/executionOutcome";
+import { createProjectsActions } from "../src/features/studio-actions/projects";
+import { createRuntimeActions } from "../src/features/studio-actions/runtime";
+import { isUnresolved } from "../src/features/merchant-outcomes/commandView";
+import { listPending } from "../src/features/merchant-outcomes/pendingCommands";
+import type { ExecutionCommand, ExecutionCommandResponse } from "../src/types";
+
+// P0-FB-021: the REAL shared action handler (the one App uses), the REAL runtime/projects action
+// factories and the REAL command sender, with API doubles only. Every execution-command entry
+// point must (a) report accepted / unknown results as unconfirmed, never as "hoàn tất" or a
+// failure, and (b) register the click's opaque id so a reload can find it.
+// Set up inside each test: the other suites in this bundle register their own global hooks
+// (window/token) that run after any hook registered here.
+const test = (name: string, fn: () => void | Promise<void>) =>
+  nodeTest(name, async () => {
+    setup();
+    try {
+      await fn();
+    } finally {
+      teardown();
+    }
+  });
+
+const TENANT = "11111111-1111-4111-8111-111111111111";
+const STREAM = "22222222-2222-4222-8222-222222222222";
+const token = `h.${Buffer.from(JSON.stringify({ sub: "user-e", exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.s`;
+
+const originalWindow = globalThis.window;
+const saved: Record<string, unknown> = {};
+const patched = [
+  "requestAIRuntimeCommand",
+  "getAIRuntimeSession",
+  "getStreamReadiness",
+  "getAIRuntimeExecution",
+  "listStreams",
+  "stopAIRuntime",
+  "transitionStream",
+] as const;
+let toasts: string[] = [];
+let activities: Array<{ detail: string; tone?: string }> = [];
+let posts: string[] = [];
+let store: Map<string, string>;
+let storage: ReturnType<typeof memoryStore>;
+
+function memoryStore() {
+  const m = new Map<string, string>();
+  store = m;
+  storage = {
+    get length() {
+      return m.size;
+    },
+    key: (i: number) => [...m.keys()][i] ?? null,
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, v),
+    removeItem: (k: string) => void m.delete(k),
+  };
+  return storage;
+}
+
+const runAction = () =>
+  createRunAction({
+    setBusyAction: () => {},
+    setToast: (m) => toasts.push(m),
+    addActivity: (_t, detail, _s, tone) => activities.push({ detail, tone }),
+    setConnection: () => {},
+  });
+
+function outcome(
+  status: "accepted" | "applied",
+  command: ExecutionCommand,
+): ExecutionCommandResponse {
+  return {
+    replayed: false,
+    outcome: {
+      tenant_id: TENANT,
+      business_session_id: STREAM,
+      runtime_session_id: "rt-1",
+      generation: "3",
+      command_id: "x",
+      command,
+      actor_id: "a",
+      requested_at: "2026-10-05T10:00:00Z",
+      status,
+      result_at: "2026-10-05T10:00:01Z",
+      effect: status === "applied" ? "closing_started" : undefined,
+    },
+  };
+}
+
+function setup() {
+  const s = memoryStore();
+  globalThis.window = {
+    atob: globalThis.atob,
+    localStorage: s,
+    sessionStorage: s,
+    location: { origin: "http://web.test", pathname: "/", search: "", assign: () => {} },
+    setTimeout,
+  } as unknown as Window & typeof globalThis;
+  api.setTokens({ access_token: token, refresh_token: "x", expires_in: 3600 });
+  for (const k of patched) saved[k] = (api as never)[k];
+  toasts = [];
+  activities = [];
+  posts = [];
+  shownExecutions.remember(STREAM, {
+    generation: "3",
+    capabilities: {
+      version: "p0.execution.v1",
+      available: [
+        "command.end",
+        "command.interrupt",
+        "command.emergency_end",
+        "merchant.outcomes.v1",
+      ],
+    },
+  });
+  const a = api as unknown as Record<string, unknown>;
+  a.getAIRuntimeSession = async () => ({
+    id: "rt-1",
+    metadata: { execution_contract: "p0.execution.v1" },
+  });
+  a.getStreamReadiness = async () => ({ preparation_mode: "merchant_preparation_required" });
+  a.getAIRuntimeExecution = async () => ({
+    state: { tenant_id: TENANT, business_session_id: STREAM, generation: "3", sequence: 1 },
+    capabilities: (shownExecutions.get(STREAM) as { capabilities: unknown }).capabilities,
+  });
+  a.listStreams = async () => [];
+  a.stopAIRuntime = async () => ({ id: "rt-1" });
+}
+function teardown() {
+  for (const k of patched) (api as never)[k] = saved[k] as never;
+  shownExecutions.forget(STREAM);
+  globalThis.window = originalWindow;
+}
+
+const stream = { id: STREAM, status: "live", platform: "facebook", title: "t" } as never;
+function runtimeActions(outcomesLive: boolean) {
+  return createRuntimeActions({
+    outcomesLive,
+    upsertStream: () => {},
+    refreshProfessionalStudio: async () => {},
+    runAction: runAction(),
+    activeTenantID: TENANT,
+    selectedStream: stream,
+    selectedAvatarID: "",
+    setRuntimeSession: () => {},
+    setRuntimeCatalog: () => {},
+    setMerchantPreparation: () => {},
+    setMerchantPreparationBinding: () => {},
+    setRuntimeMediaSources: () => {},
+    liveAvatarHealth: null,
+    setLiveAvatarSession: () => {},
+    setLiveAvatarMediaToken: () => {},
+  } as never);
+}
+function projectsActions(outcomesLive: boolean) {
+  const ctx = {
+    outcomesLive,
+    runAction: runAction(),
+    activeTenantID: TENANT,
+    selectedStream: stream,
+    upsertStream: () => {},
+    setStreamEvents: () => {},
+    runtimeSession: { id: "rt-1", metadata: { execution_contract: "p0.execution.v1" } },
+    preparationMode: "merchant_preparation_required",
+    setToast: (m: string) => toasts.push(m),
+    setBusyAction: () => {},
+  };
+  return createProjectsActions(ctx as unknown as Parameters<typeof createProjectsActions>[0]);
+}
+const pending = () =>
+  listPending(storage as unknown as Storage, {
+    userID: "user-e",
+    tenantID: TENANT,
+    sessionID: STREAM,
+    generation: "3",
+  });
+const lastToast = () => toasts[toasts.length - 1] ?? "";
+
+function answer(status: "accepted" | "applied") {
+  (api as unknown as Record<string, unknown>).requestAIRuntimeCommand = async (
+    _t: string,
+    _s: string,
+    command: ExecutionCommand,
+    id: string,
+  ) => {
+    posts.push(id);
+    const r = outcome(status, command);
+    r.outcome.command_id = id;
+    return r;
+  };
+}
+function lose() {
+  (api as unknown as Record<string, unknown>).requestAIRuntimeCommand = async (
+    _t: string,
+    _s: string,
+    _c: ExecutionCommand,
+    id: string,
+  ) => {
+    posts.push(id);
+    throw new ApiError("offline", "NETWORK_ERROR", 503);
+  };
+}
+
+test("Stop (runtime): an accepted End is 'chờ xác nhận', not 'hoàn tất' nor green, and its id is remembered", async () => {
+  answer("accepted");
+  await runtimeActions(true).stopAIRuntime();
+  assert.match(lastToast(), /chờ xác nhận/);
+  assert.doesNotMatch(lastToast(), /hoàn tất/);
+  assert.deepEqual(
+    activities.map((a) => a.tone),
+    ["warn"],
+  );
+  assert.deepEqual(
+    pending().map((p) => p.command_id),
+    posts,
+  );
+  assert.equal(pending()[0].command, "end");
+});
+
+test("Interrupt: accepted is unconfirmed and remembered", async () => {
+  answer("accepted");
+  await runtimeActions(true).interruptAIRuntime();
+  assert.match(lastToast(), /chờ xác nhận/);
+  assert.doesNotMatch(activities.map((a) => a.tone).join(), /good/);
+  assert.equal(pending()[0]?.command, "interrupt");
+});
+
+test("Studio Stop and Emergency (projects): accepted is unconfirmed and remembered", async () => {
+  for (const action of ["stop", "emergency-stop"]) {
+    toasts = [];
+    activities = [];
+    store.clear();
+    answer("accepted");
+    await projectsActions(true).transitionStream(action, "r");
+    assert.match(lastToast(), /chờ xác nhận/, action);
+    assert.doesNotMatch(lastToast(), /hoàn tất/, action);
+    assert.equal(
+      activities.some((a) => a.tone === "good"),
+      false,
+      action,
+    );
+    assert.equal(pending().length, 1, action);
+    assert.equal(pending()[0].command, action === "stop" ? "end" : "emergency_end");
+  }
+});
+
+test("a transport-unknown result is 'chưa xác nhận', not a failure, and the id survives", async () => {
+  lose();
+  await runtimeActions(true).stopAIRuntime();
+  assert.match(lastToast(), /Chưa xác nhận kết quả/);
+  assert.doesNotMatch(lastToast(), /thất bại/);
+  assert.equal(pending().length, 1);
+  assert.equal(new Set(posts).size, 1, "the same id is replayed, never a new command");
+  assert.equal(pending()[0].command_id, posts[0]);
+});
+
+test("applied is still success; an applied command also leaves its id (bounded pointer)", async () => {
+  answer("applied");
+  await runtimeActions(true).stopAIRuntime();
+  assert.match(lastToast(), /hoàn tất/);
+  assert.equal(activities[0].tone, "good");
+  assert.equal(pending().length, 1);
+});
+
+test("slice off (flag and capability not both on): old behavior and nothing stored", async () => {
+  answer("accepted");
+  await runtimeActions(false).stopAIRuntime();
+  assert.match(lastToast(), /hoàn tất/, "pre-021: accepted resolved as before");
+  assert.equal(pending().length, 0);
+  toasts = [];
+  lose();
+  await runtimeActions(false).stopAIRuntime();
+  assert.match(lastToast(), /thất bại/);
+  assert.equal(pending().length, 0);
+});
+
+test("a command that is not recorded stays recoverable until applied/rejected", () => {
+  for (const state of ["pending", "accepted", "unknown", "unavailable", "not_recorded"] as const)
+    assert.equal(isUnresolved(state), true, state);
+  for (const state of ["applied", "rejected", "sending"] as const)
+    assert.equal(isUnresolved(state), false, state);
+});

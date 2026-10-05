@@ -47,7 +47,7 @@ window.fetch=async(input,init)=>{
   if(!hit) return new Response(JSON.stringify({success:false,error:{code:'NOT_MOCKED',message:'x'}}),{status:500,headers:{'content-type':'application/json'}});
   const v=hit[1];
   let status,body,dl=0;
-  if(Array.isArray(v)){[status,body]=v;}
+  if(Array.isArray(v)){[status,body]=v;dl=v[2]||0;}
   else { const n=(window.__seq[hit[0]]=(window.__seq[hit[0]]||0)); const item=v.seq[Math.min(n,v.seq.length-1)]; window.__seq[hit[0]]=n+1; [status,body]=item; dl=item[2]||0; }
   if(dl) await new Promise(r=>setTimeout(r,dl));
   return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
@@ -566,6 +566,100 @@ const cases = {
     check: (body) => {
       assert.doesNotMatch(body, /AI không tạm giữ/);
     },
+  },
+
+  // ---- Codex review round 3 (64292cc) regression scenarios ----------------------------
+  "switch-with-delayed-b-execution": {
+    // A -> B while B execution read is delayed: B must not show A hold/controls.
+    config: {
+      flag: true,
+      routes: {
+        [OUT]: ok(fixtures.terminal_not_recorded),
+        [EXEC]: ok(exec({ held: true }, 30, "3")),
+        [OUTB]: ok(forB(fixtures.terminal_not_recorded)),
+        [EXECB]: [200, forB(exec({ held: false }, 5, "3")), 2500],
+      },
+    },
+    steps: async (page) => {
+      await waitText(page, /AI đang tạm giữ/); // A is held
+      await page.evaluate((id) => window.__setStream(id), B);
+      await page.waitForTimeout(500); // B hot read still pending
+      const body = await page.locator("#fixture").innerText();
+      assert.doesNotMatch(body, /AI đang tạm giữ/, "A hold never shown as B");
+      assert.equal(
+        await page.getByRole("button", { name: /Tạm giữ AI|Tiếp tục AI/ }).isDisabled(),
+        true,
+        "A controls are not B controls",
+      );
+      assert.equal(await page.getByRole("button", { name: "Kết thúc" }).isDisabled(), true);
+      // B own hot state arrives: controls become usable
+      await page.waitForFunction(
+        () =>
+          [...document.querySelectorAll("#fixture button")].some(
+            (b) => b.textContent.trim() === "Kết thúc" && !b.disabled,
+          ),
+        null,
+        { timeout: 8000 },
+      );
+    },
+    check: () => undefined,
+  },
+  "hot-sequence-regression": {
+    // a hot read at sequence 29 after 31 must not revert Hold
+    config: (() => {
+      const notExec = JSON.parse(JSON.stringify(fixtures.terminal_not_recorded));
+      notExec.data.execution = { availability: "unavailable", reason: "runtime_unreachable" };
+      return {
+        flag: true,
+        routes: {
+          [OUT]: ok(notExec),
+          [EXEC]: { seq: [ok(exec({ held: true }, 31)), ok(exec({ held: false }, 29))] },
+        },
+      };
+    })(),
+    steps: async (page) => {
+      await waitText(page, /AI đang tạm giữ/);
+      await page.evaluate(() => window.__setRk("rt-2")); // second hot read: older (seq 29)
+      await page.waitForFunction(
+        () => window.__requests.filter((r) => r.endsWith("/execution")).length >= 2,
+      );
+      await page.waitForTimeout(500);
+    },
+    check: (body) => {
+      assert.match(body, /AI đang tạm giữ/);
+      assert.doesNotMatch(body, /AI không tạm giữ/);
+    },
+  },
+  "not-recorded-recheck": {
+    // right after an unknown POST the audit may not have the row yet: still recoverable
+    config: withRoutes(ok(fixtures.terminal_not_recorded), {
+      [CMD + "cmd-0001"]: {
+        seq: [ok(fixtures.command_not_recorded), ok(fixtures.command_applied)],
+      },
+    }),
+    pending: [{ command_id: "cmd-0001", command: "end" }],
+    steps: async (page) => {
+      await waitText(page, /Kết thúc: hệ thống chưa ghi nhận lệnh này/);
+      await page.getByRole("button", { name: "Kiểm tra lại" }).waitFor();
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await waitText(page, /Kết thúc: đã áp dụng/);
+    },
+    check: (body) => assert.doesNotMatch(body, /chưa ghi nhận lệnh này/),
+    after: (requests) => assert.equal(requests.filter((r) => r.startsWith("POST")).length, 0),
+  },
+  "not-recorded-manual": {
+    config: withRoutes(ok(fixtures.terminal_not_recorded), {
+      [CMD + "cmd-0001"]: {
+        seq: [ok(fixtures.command_not_recorded), ok(fixtures.command_applied)],
+      },
+    }),
+    pending: [{ command_id: "cmd-0001", command: "end" }],
+    steps: async (page) => {
+      await waitText(page, /hệ thống chưa ghi nhận lệnh này/);
+      await page.getByRole("button", { name: "Kiểm tra lại" }).click();
+      await waitText(page, /Kết thúc: đã áp dụng/);
+    },
+    check: () => undefined,
   },
   "lc-ready": {
     component: "lc-ready",

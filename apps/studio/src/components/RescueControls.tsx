@@ -88,18 +88,37 @@ export function RescueControls({
   );
   // Flag on: responses of an older request / another stream never paint (W1 fence).
   const requestSeq = useRef(0);
-  const outcomesOnRef = useRef(false);
+  const executionRef = useRef<typeof execution>(null);
   const refresh = useCallback(() => {
     const seq = ++requestSeq.current;
     api
       .getAIRuntimeExecution(tenantID, stream.id)
       .then((loaded) => {
-        if (outcomesOnRef.current && seq !== requestSeq.current) return;
+        // Flag on: an older request, or a response for another stream/workspace, never paints.
+        if (merchantOutcomes && seq !== requestSeq.current) return;
+        if (
+          merchantOutcomes &&
+          (loaded.state.business_session_id !== stream.id || loaded.state.tenant_id !== tenantID)
+        )
+          return;
+        // Within one identity a lower execution sequence is an OLDER hot read: rejected.
+        const prev = executionRef.current;
+        if (
+          merchantOutcomes &&
+          prev !== null &&
+          prev.state.business_session_id === loaded.state.business_session_id &&
+          prev.state.tenant_id === loaded.state.tenant_id &&
+          prev.state.runtime_session_id === loaded.state.runtime_session_id &&
+          prev.state.generation === loaded.state.generation &&
+          loaded.state.sequence < prev.state.sequence
+        )
+          return;
+        executionRef.current = loaded;
+        setExecution(loaded);
         shownExecutions.remember(stream.id, {
           generation: loaded.state.generation,
           capabilities: loaded.capabilities,
         });
-        setExecution(loaded);
         setLoadFailed(false);
         if (merchantOutcomes) {
           const same =
@@ -117,8 +136,9 @@ export function RescueControls({
         }
       })
       .catch(() => {
-        if (outcomesOnRef.current && seq !== requestSeq.current) return;
+        if (merchantOutcomes && seq !== requestSeq.current) return;
         shownExecutions.forget(stream.id);
+        executionRef.current = null;
         setExecution(null);
         setLoadFailed(true);
       });
@@ -129,15 +149,17 @@ export function RescueControls({
   // Flag AND a confirmed backend capability binding (D1). Survives a hot-state failure on
   // purpose. Without BOTH, nothing below changes the pre-021 behavior.
   const outcomesOn = merchantOutcomes && Boolean(boundGeneration);
-  outcomesOnRef.current = outcomesOn;
   // Slice on: state of another stream/workspace/GENERATION (business_session_id must equal the
   // Studio stream id) is never shown, compared for Hold, or used to pin a command.
+  // Flag on (independent of capability discovery): state of another stream/workspace is never
+  // shown, compared for Hold, or used to pin a command; with the capability binding the
+  // GENERATION must match too.
   const shown =
-    outcomesOn &&
+    merchantOutcomes &&
     execution &&
     (execution.state.business_session_id !== stream.id ||
       execution.state.tenant_id !== tenantID ||
-      execution.state.generation !== boundGeneration)
+      (outcomesOn && execution.state.generation !== boundGeneration))
       ? null
       : execution;
   const onStaleGeneration = useCallback(

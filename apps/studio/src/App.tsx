@@ -38,6 +38,7 @@ import {
 import { createPlatformsActions } from "./features/studio-actions/platforms";
 import { createProjectsActions } from "./features/studio-actions/projects";
 import { createRuntimeActions } from "./features/studio-actions/runtime";
+import { createRunAction } from "./features/studio-actions/runAction";
 import {
   catalogPreparationFromSession,
   readStoredVoiceProfileID,
@@ -540,30 +541,12 @@ function App() {
     ]);
   }
 
-  async function runAction<T>(
-    key: string,
-    label: string,
-    action: () => Promise<T>,
-    onSuccess?: (result: T) => void,
-  ): Promise<T | undefined> {
-    setBusyAction(key);
-    setToast(`${label}...`);
-    try {
-      const result = await action();
-      onSuccess?.(result);
-      setToast(`${label} hoàn tất.`);
-      addActivity(label, "LIVENTO đã xác nhận thao tác.", "frontend", "good");
-      return result;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Lỗi không xác định";
-      setToast(`${label} thất bại: ${message}`);
-      addActivity(label, message, "frontend", "danger");
-      return undefined;
-    } finally {
-      setBusyAction(null);
-      setConnection(api.mode);
-    }
-  }
+  const runAction = createRunAction({
+    setBusyAction,
+    setToast,
+    addActivity,
+    setConnection: () => setConnection(api.mode),
+  });
 
   function upsertStream(updated: StreamSession) {
     setStreams((current) => current.map((stream) => (stream.id === updated.id ? updated : stream)));
@@ -753,6 +736,7 @@ function App() {
     stopLiveAvatar,
     openLiveAvatarPreview,
   } = createRuntimeActions({
+    outcomesLive,
     upsertStream,
     refreshProfessionalStudio,
     runAction,
@@ -891,6 +875,7 @@ function App() {
     saveStudioProject,
     launchGuidedStream,
   } = createProjectsActions({
+    outcomesLive,
     runAction,
     setBusyAction,
     activeTenantID,

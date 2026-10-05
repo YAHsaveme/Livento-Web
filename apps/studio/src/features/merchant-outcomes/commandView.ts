@@ -21,6 +21,17 @@ export interface CommandView {
   effect: string | null;
 }
 
+// Not final: looked up again (read-only, original id, never re-sent) on refresh/focus and by the
+// manual check. not_recorded stays here because right after an unknown POST result the audit
+// may simply not have the row yet. It leaves this set only at applied/rejected (or when the id
+// ages out of the bounded pending list).
+export const isUnresolved = (state: CommandViewState) =>
+  state === "pending" ||
+  state === "accepted" ||
+  state === "unknown" ||
+  state === "unavailable" ||
+  state === "not_recorded";
+
 export const sendingView = (id: string, command: string): CommandView => ({
   id,
   command,

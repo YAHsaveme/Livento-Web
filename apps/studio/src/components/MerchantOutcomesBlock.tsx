@@ -1,7 +1,11 @@
 import { ActionButton, StatusPill } from "./common";
 import { Play } from "lucide-react";
 import { reconciliation, type OutcomesView } from "../features/merchant-outcomes/availability";
-import { commandText, type CommandView } from "../features/merchant-outcomes/commandView";
+import {
+  commandText,
+  isUnresolved,
+  type CommandView,
+} from "../features/merchant-outcomes/commandView";
 import {
   cleanupLabel,
   failureLabel,
@@ -144,10 +148,7 @@ export function MerchantOutcomesBlock({
       {commands.map((c) => (
         <div className="inline-controls" key={c.id} data-command-state={c.state}>
           <span>{commandText(c)}</span>
-          {c.state === "unknown" ||
-          c.state === "pending" ||
-          c.state === "accepted" ||
-          c.state === "unavailable" ? (
+          {isUnresolved(c.state) ? (
             <ActionButton
               icon={Play}
               label="Kiểm tra lại"

@@ -10,6 +10,7 @@ import {
   type OutcomesView,
 } from "./availability";
 import {
+  isUnresolved,
   sendingView,
   unknownView,
   viewFromRecord,
@@ -21,7 +22,6 @@ import { addPending, clearPending, listPending } from "./pendingCommands";
 import type { ExecutionCommandResponse } from "../../types";
 
 // Commands whose result is not final: looked up again on refresh/focus/manual check.
-const UNRESOLVED = new Set(["pending", "accepted", "unknown", "unavailable"]);
 
 // P0-FB-021 W1. Reads the durable outcome and the command audit for ONE context
 // (workspace/session/generation). Every read goes through a fence: a delayed response from
@@ -128,8 +128,7 @@ export function useMerchantOutcomes(opts: {
   // Refresh / focus / manual retry: durable outcome AND every unresolved command.
   const refreshAll = useCallback(() => {
     load();
-    for (const c of commandsRef.current)
-      if (UNRESOLVED.has(c.state)) lookupCommand(c.id, c.command);
+    for (const c of commandsRef.current) if (isUnresolved(c.state)) lookupCommand(c.id, c.command);
   }, [load, lookupCommand]);
 
   const userID = api.userID;

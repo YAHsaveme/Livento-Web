@@ -20,6 +20,18 @@ export function requireAppliedCommand(result: ExecutionCommandResponse): Executi
   return result;
 }
 
+// P0-FB-021 (slice on only): the command is not confirmed applied. "accepted" = delivered, no
+// applied outcome yet; "unknown" = no answer. Never shown as success nor as a failure.
+export class CommandUnconfirmed extends Error {
+  kind: "accepted" | "unknown";
+  commandID: string;
+  constructor(kind: "accepted" | "unknown", commandID: string) {
+    super(kind === "accepted" ? "command_accepted_pending" : "command_result_unknown");
+    this.kind = kind;
+    this.commandID = commandID;
+  }
+}
+
 // P0-FB-016: a rescue control is enabled only when the Runtime advertises it.
 export function canRunCommand(
   capabilities: ExecutionCapabilities | null | undefined,
