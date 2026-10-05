@@ -830,16 +830,72 @@ test("Hold comes from the newest fact by execution sequence, unknown stays unkno
   assert.equal(newestHold(null, null), undefined);
 });
 
-test("viewers are unknown unless measured for THIS session; a measured zero is zero", () => {
-  const report = (session_id: string, latest: number | undefined) => ({
+test("viewers are unknown unless a measurement exists for THIS session; a measured zero is zero", () => {
+  const report = (
+    session_id: string,
+    latest: number,
+    samples = 3,
+    latest_at: string | null = "2026-10-05T10:00:00Z",
+  ) => ({
     session_id,
-    summary: latest === undefined ? null : { latest_viewers: latest },
+    summary: { latest_viewers: latest, sample_count: samples, latest_at: latest_at ?? undefined },
   });
   assert.equal(viewerCountOrUnknown(null, SESSION), null);
-  assert.equal(viewerCountOrUnknown(report(SESSION, undefined), SESSION), null);
+  assert.equal(viewerCountOrUnknown({ session_id: SESSION, summary: null }, SESSION), null);
   assert.equal(viewerCountOrUnknown(report("other", 1248), SESSION), null, "demo/other session");
-  assert.equal(viewerCountOrUnknown(report(SESSION, 0), SESSION), 0);
+  assert.equal(viewerCountOrUnknown(report(SESSION, 0, 0, null), SESSION), null, "empty aggregate");
+  assert.equal(viewerCountOrUnknown(report(SESSION, 0, 0), SESSION), null, "no samples");
+  assert.equal(viewerCountOrUnknown(report(SESSION, 7, 2, null), SESSION), null, "no latest_at");
+  assert.equal(viewerCountOrUnknown(report(SESSION, 7, 2, ""), SESSION), null);
+  assert.equal(viewerCountOrUnknown(report(SESSION, 0, 4), SESSION), 0, "measured zero");
   assert.equal(viewerCountOrUnknown(report(SESSION, 12), SESSION), 12);
+});
+
+test("the real analytics path: an empty API aggregate is unknown, a measured report is a number", async () => {
+  const wire = (summary: unknown) => {
+    globalThis.fetch = async (input) => {
+      urls.push(String(input));
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            session_id: SESSION,
+            platform: "tiktok",
+            interval: "5m",
+            source: "platform_snapshot",
+            points: [],
+            summary,
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    };
+  };
+  wire({ latest_viewers: 0, peak_viewers: 0, average_viewers: 0, sample_count: 0 });
+  const empty = await client.getAnalyticsViewers(TENANT, SESSION);
+  assert.equal(viewerCountOrUnknown(empty, SESSION), null);
+  wire({ latest_viewers: 0, peak_viewers: 0, average_viewers: 0, sample_count: 0, latest_at: "" });
+  assert.equal(
+    viewerCountOrUnknown(await client.getAnalyticsViewers(TENANT, SESSION), SESSION),
+    null,
+  );
+  wire({
+    latest_viewers: 5,
+    peak_viewers: 9,
+    average_viewers: 4.5,
+    sample_count: 6,
+    latest_at: "2026-10-05T10:00:00Z",
+  });
+  assert.equal(viewerCountOrUnknown(await client.getAnalyticsViewers(TENANT, SESSION), SESSION), 5);
+});
+
+test("D1 gating: flag alone, or capability alone, never activates the slice", () => {
+  const cap = { version: "p0.execution.v1" as const, available: ["merchant.outcomes.v1"] };
+  const none = { version: "p0.execution.v1" as const, available: ["command.hold"] };
+  assert.equal(outcomesActive(true, none), false);
+  assert.equal(outcomesActive(false, cap), false);
+  assert.equal(outcomesActive(true, undefined), false);
+  assert.equal(outcomesActive(true, cap), true);
 });
 
 test("the last confirmed binding is a bounded pointer per user/workspace/session and dies with logout", () => {

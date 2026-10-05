@@ -46,10 +46,10 @@ window.fetch=async(input,init)=>{
   const hit=Object.entries(cfg.routes||{}).filter(([k])=>url.includes(k)).sort((x,y)=>y[0].length-x[0].length)[0];
   if(!hit) return new Response(JSON.stringify({success:false,error:{code:'NOT_MOCKED',message:'x'}}),{status:500,headers:{'content-type':'application/json'}});
   const v=hit[1];
-  let status,body;
+  let status,body,dl=0;
   if(Array.isArray(v)){[status,body]=v;}
-  else { const n=(window.__seq[hit[0]]=(window.__seq[hit[0]]||0)); const item=v.seq[Math.min(n,v.seq.length-1)]; window.__seq[hit[0]]=n+1; [status,body]=item; }
-  if(v&&v.delay) await new Promise(r=>setTimeout(r,v.delay));
+  else { const n=(window.__seq[hit[0]]=(window.__seq[hit[0]]||0)); const item=v.seq[Math.min(n,v.seq.length-1)]; window.__seq[hit[0]]=n+1; [status,body]=item; dl=item[2]||0; }
+  if(dl) await new Promise(r=>setTimeout(r,dl));
   return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
 };
 for(const p of cfg.pending||[]) addPending(window.sessionStorage,{userID:'user-visual',tenantID:TENANT,sessionID:SESSION,generation:'3'},p);
@@ -64,7 +64,7 @@ function Wrapper(){
   window.__setStream=setSid; window.__setRk=setRk;
   const st={...streams[0],id:sid,status:'live',platform:'facebook'};
   return React.createElement(RescueControls,{tenantID:TENANT,stream:st,runtimeKey:rk,canOperate:true,busyAction:null,
-    onCommand:cfg.delayCmd?delayedCommand:async()=>undefined,onForceEmergencyStop:noop,merchantOutcomes:cfg.flag});
+    onCommand:cfg.delayCmd?delayedCommand:async(c,g)=>{window.__cmdGen=g;},onForceEmergencyStop:noop,merchantOutcomes:cfg.flag});
 }
 const rescue=()=>React.createElement(Wrapper);
 const summary={balance_ms:5400500,granted_ms:100*3600000,used_ms:1800000,outstanding_lease_ms:60000,
@@ -86,14 +86,14 @@ createRoot(document.getElementById('fixture')).render(el);
 </script></body></html>`;
 
 const ok = (body) => [200, body];
-const exec = (hold, sequence = 30) => ({
+const exec = (hold, sequence = 30, generation = "3") => ({
   success: true,
   data: {
     state: {
       tenant_id: "11111111-1111-4111-8111-111111111111",
       business_session_id: "22222222-2222-4222-8222-222222222222",
       runtime_session_id: "rt-0001",
-      generation: "3",
+      generation,
       sequence,
       phase: "selling",
       runtime_ready: true,
@@ -265,13 +265,22 @@ const cases = {
       ),
   },
   "no-capability": {
+    // flag ON but the backend does not advertise merchant.outcomes.v1: pre-021 behavior.
     config: (() => {
-      const c = withRoutes(ok(fixtures[ENDED]));
+      const c = withRoutes(ok(fixtures[ENDED]), { [EXEC]: ok(exec(null)) });
       c.routes[EXEC][1].data.capabilities.available = ["command.hold"];
       return c;
     })(),
-    check: async (body, page) =>
-      assert.equal(await page.getByTestId("merchant-outcomes").count(), 0),
+    check: async (body, page) => {
+      assert.equal(await page.getByTestId("merchant-outcomes").count(), 0);
+      assert.match(body, /AI không tạm giữ/, "old display: Hold omitted reads as not held");
+      assert.equal(
+        await page.getByRole("button", { name: "Tạm giữ AI" }).isDisabled(),
+        false,
+        "old behavior: Hold usable when command.hold is advertised",
+      );
+      assert.doesNotMatch(body, /Chưa rõ trạng thái tạm giữ AI/);
+    },
     after: (requests) =>
       assert.equal(
         requests.filter((r) => /\/outcomes/.test(r)).length,
@@ -472,6 +481,91 @@ const cases = {
     component: "cmd-viewers-zero-flagoff",
     config: { routes: {} },
     check: (body) => assert.match(body, /0 người xem/),
+  },
+
+  // ---- Codex review round 2 (8837bf1) regression scenarios ----------------------------
+  "runtime-loss-durable-read-fails": {
+    // Runtime disappears (reloadKey change) AND the durable read then fails: the confirmed
+    // terminal stays, stale, instead of becoming empty.
+    config: {
+      flag: true,
+      routes: {
+        [OUT]: { seq: [ok(fixtures[ENDED]), err("error_unavailable", 503)] },
+        [EXEC]: {
+          seq: [
+            ok(exec({ held: false })),
+            [500, { success: false, error: { code: "X", message: "x" } }],
+          ],
+        },
+      },
+    },
+    steps: async (page) => {
+      await waitText(page, /Kết thúc bình thường theo yêu cầu của bạn/);
+      await page.evaluate(() => window.__setRk("rt-2"));
+      await waitText(page, /Không đọc được trạng thái AI/);
+      await waitText(page, /Chưa cập nhật được/);
+      await page.waitForTimeout(400);
+    },
+    check: (body) => {
+      assert.match(body, /Kết thúc bình thường theo yêu cầu của bạn/, "terminal kept");
+      assert.match(body, /dữ liệu cũ lúc/);
+      assert.doesNotMatch(body, /Đang tải kết quả phiên|chưa được bật/);
+    },
+  },
+  "generation-transition": {
+    // stale_generation adopts generation 4: the cached generation-3 execution (seq 50) must not
+    // win the Hold comparison nor pin a command.
+    config: {
+      flag: true,
+      routes: {
+        [EXEC]: {
+          seq: [ok(exec({ held: false }, 50, "3")), [200, exec({ held: true }, 1, "4"), 2500]],
+        },
+        [OUT]: {
+          seq: [
+            [
+              409,
+              {
+                success: false,
+                data: { current_generation: "4" },
+                error: { code: "stale_generation", message: "x" },
+              },
+            ],
+            ok(
+              JSON.parse(
+                JSON.stringify(fixtures.execution_available_hold)
+                  .replace('"generation":"3"', '"generation":"4"')
+                  .replace('"sequence":30', '"sequence":1'),
+              ),
+            ),
+          ],
+        },
+      },
+    },
+    steps: async (page) => {
+      await waitText(page, /AI đang tạm giữ/); // from the newer outcomes fact, gen 4 seq 1
+      // the cached generation-3 execution (seq 50) must neither win Hold nor offer commands
+      assert.equal(await page.evaluate(() => window.__cmdGen), undefined);
+      assert.equal(
+        await page.getByRole("button", { name: /Tiếp tục AI|Tạm giữ AI/ }).isDisabled(),
+        true,
+      );
+      await page.waitForFunction(
+        () => !document.querySelector("#fixture button[disabled]") || false,
+        null,
+        { timeout: 8000 },
+      );
+      await page.getByRole("button", { name: "Tiếp tục AI" }).click();
+      await page.waitForFunction(() => window.__cmdGen !== undefined);
+      assert.equal(
+        await page.evaluate(() => window.__cmdGen),
+        "4",
+        "command pinned to generation 4",
+      );
+    },
+    check: (body) => {
+      assert.doesNotMatch(body, /AI không tạm giữ/);
+    },
   },
   "lc-ready": {
     component: "lc-ready",

@@ -88,12 +88,13 @@ export function RescueControls({
   );
   // Flag on: responses of an older request / another stream never paint (W1 fence).
   const requestSeq = useRef(0);
+  const outcomesOnRef = useRef(false);
   const refresh = useCallback(() => {
     const seq = ++requestSeq.current;
     api
       .getAIRuntimeExecution(tenantID, stream.id)
       .then((loaded) => {
-        if (merchantOutcomes && seq !== requestSeq.current) return;
+        if (outcomesOnRef.current && seq !== requestSeq.current) return;
         shownExecutions.remember(stream.id, {
           generation: loaded.state.generation,
           capabilities: loaded.capabilities,
@@ -116,7 +117,7 @@ export function RescueControls({
         }
       })
       .catch(() => {
-        if (merchantOutcomes && seq !== requestSeq.current) return;
+        if (outcomesOnRef.current && seq !== requestSeq.current) return;
         shownExecutions.forget(stream.id);
         setExecution(null);
         setLoadFailed(true);
@@ -124,23 +125,28 @@ export function RescueControls({
   }, [tenantID, stream.id, merchantOutcomes, adoptBinding]);
   useEffect(refresh, [refresh, stream.status, runtimeKey]);
 
-  // Flag on: state of another stream (business_session_id must equal the Studio stream id)
-  // or another workspace is never shown or used for a command.
+  const boundGeneration = binding?.key === ctxKey ? binding.generation : undefined;
+  // Flag AND a confirmed backend capability binding (D1). Survives a hot-state failure on
+  // purpose. Without BOTH, nothing below changes the pre-021 behavior.
+  const outcomesOn = merchantOutcomes && Boolean(boundGeneration);
+  outcomesOnRef.current = outcomesOn;
+  // Slice on: state of another stream/workspace/GENERATION (business_session_id must equal the
+  // Studio stream id) is never shown, compared for Hold, or used to pin a command.
   const shown =
-    merchantOutcomes &&
+    outcomesOn &&
     execution &&
-    (execution.state.business_session_id !== stream.id || execution.state.tenant_id !== tenantID)
+    (execution.state.business_session_id !== stream.id ||
+      execution.state.tenant_id !== tenantID ||
+      execution.state.generation !== boundGeneration)
       ? null
       : execution;
-  const boundGeneration = binding?.key === ctxKey ? binding.generation : undefined;
-  // Flag AND a confirmed capability binding. Survives a hot-state failure on purpose.
-  const outcomesOn = merchantOutcomes && Boolean(boundGeneration);
   const onStaleGeneration = useCallback(
     (current?: string) => {
+      shownExecutions.forget(stream.id); // never pin a command to the old generation
       if (current) adoptBinding(current);
       refresh();
     },
-    [adoptBinding, refresh],
+    [adoptBinding, refresh, stream.id],
   );
   const outcomes = useMerchantOutcomes({
     enabled: outcomesOn,
@@ -164,7 +170,7 @@ export function RescueControls({
     shown ? { sequence: shown.state.sequence, held: legacyHold?.held } : null,
     outcomesExec ? { sequence: outcomesExec.sequence, held: outcomesExec.hold?.held } : null,
   );
-  const holdKnown = !merchantOutcomes || typeof knownHold === "boolean";
+  const holdKnown = !outcomesOn || typeof knownHold === "boolean";
   const held = knownHold === true;
   const run = (command: ExecutionCommand, confirmText?: string) => {
     if (confirmText && !window.confirm(confirmText)) return;

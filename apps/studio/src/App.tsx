@@ -14,6 +14,7 @@ import { AuditPanel } from "./components/AuditPanel";
 import { CommandCenter } from "./components/CommandCenter";
 import { RescueControls } from "./components/RescueControls";
 import {
+  hasOutcomesCapability,
   merchantOutcomesFlag,
   viewerCountOrUnknown,
 } from "./features/merchant-outcomes/availability";
@@ -140,6 +141,9 @@ function App() {
   const [approvalEvents, setApprovalEvents] = useState<Record<string, ModerationQueueEvent[]>>({});
   const [artifacts, setArtifacts] = useState<Artifact[]>(seedArtifacts);
   const [budgetSummary, setBudgetSummary] = useState<BudgetSummary>(seedBudgetSummary);
+  // P0-FB-021 D1: new behavior needs the Web flag AND the backend capability merchant.outcomes.v1
+  // seen on this stream's execution read. Anything else keeps the pre-021 behavior.
+  const [outcomesCapableStream, setOutcomesCapableStream] = useState("");
   const [liveCreditEntry, setLiveCreditEntry] = useState<LiveCreditEntry | null>(null);
   // Data read for another workspace reads as loading until this workspace answers.
   const liveCredit = liveCreditForTenant(liveCreditEntry, activeTenantID);
@@ -257,11 +261,12 @@ function App() {
   // on a workspace change; on the command module it is re-read every 20 s and when the tab
   // regains focus, because the stop notice is time-sensitive. It never throws: billing is off
   // by default and that is a quiet state.
+  const outcomesLive = merchantOutcomesFlag() && outcomesCapableStream === selectedStream.id;
   useEffect(() => {
     if ((activeModule !== "usage" && activeModule !== "command") || !activeTenantID) return;
     const tenantID = activeTenantID;
     return startLiveCreditReads({
-      read: () => api.getLiveCreditSummary(tenantID),
+      read: () => api.getLiveCreditSummary(tenantID, outcomesLive),
       onState: (state) => setLiveCreditEntry({ tenantID, state }),
       intervalMs: activeModule === "command" ? 20_000 : undefined,
       listen: (refresh) => {
@@ -276,7 +281,7 @@ function App() {
         };
       },
     });
-  }, [activeModule, activeTenantID]);
+  }, [activeModule, activeTenantID, outcomesLive]);
 
   // P0-FB-015: read the audit trail of approved chat items so an approval that was
   // never delivered is shown truthfully. Re-read on each visit to the module.
@@ -863,11 +868,13 @@ function App() {
     api
       .getAIRuntimeExecution(activeTenantID, p0StreamID)
       .then((loaded) => {
-        if (current)
+        if (current) {
           shownExecutions.remember(p0StreamID, {
             generation: loaded.state.generation,
             capabilities: loaded.capabilities,
           });
+          setOutcomesCapableStream(hasOutcomesCapability(loaded.capabilities) ? p0StreamID : "");
+        }
       })
       .catch(() => shownExecutions.forget(p0StreamID));
     return () => {
@@ -1121,7 +1128,7 @@ function App() {
           <UsagePanel
             summary={budgetSummary}
             liveCredit={liveCredit}
-            merchantOutcomes={merchantOutcomesFlag()}
+            merchantOutcomes={outcomesLive}
             busyAction={busyAction}
             onReload={() => void reloadBudget()}
             onSave={(update) => void saveBudgetPolicy(update)}
@@ -1156,7 +1163,7 @@ function App() {
             activeConfig={activeConfig}
             readiness={liveReadiness}
             viewerCount={
-              merchantOutcomesFlag()
+              outcomesLive
                 ? viewerCountOrUnknown(analyticsViewers, selectedStream.id)
                 : analyticsViewers.summary?.latest_viewers || 0
             }
@@ -1170,7 +1177,7 @@ function App() {
             scriptText={scriptText}
             onScriptChange={setScriptText}
             entitlementExhausted={entitlementExhausted(liveCredit, selectedStream.id)}
-            merchantOutcomes={merchantOutcomesFlag()}
+            merchantOutcomes={outcomesLive}
             rescueControls={
               // Server signals only: readiness.preparation_mode and the runtime
               // session's execution_contract. Buttons stay capability-driven.

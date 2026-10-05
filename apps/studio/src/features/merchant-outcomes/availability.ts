@@ -128,9 +128,25 @@ export function newestHold(
 // Viewers are known only for a supported measurement of THIS session. Anything else
 // (missing report, other session, demo seed) is unknown, never 0.
 export function viewerCountOrUnknown(
-  report: { session_id?: string; summary?: { latest_viewers?: number } | null } | null | undefined,
+  report:
+    | {
+        session_id?: string;
+        summary?: { latest_viewers?: number; sample_count?: number; latest_at?: string } | null;
+      }
+    | null
+    | undefined,
   sessionID: string,
 ): number | null {
-  const n = report?.summary?.latest_viewers;
-  return report?.session_id === sessionID && typeof n === "number" && Number.isFinite(n) ? n : null;
+  const sum = report?.summary;
+  const n = sum?.latest_viewers;
+  // Measurement evidence is required: the API answers an empty aggregate (latest_viewers 0,
+  // sample_count 0, no latest_at) when nothing was measured; that is unknown, not zero.
+  const measured =
+    typeof sum?.sample_count === "number" &&
+    sum.sample_count > 0 &&
+    typeof sum.latest_at === "string" &&
+    sum.latest_at !== "";
+  return report?.session_id === sessionID && measured && typeof n === "number" && Number.isFinite(n)
+    ? n
+    : null;
 }

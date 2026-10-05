@@ -139,31 +139,35 @@ export function useMerchantOutcomes(opts: {
   );
   const store = typeof window === "undefined" ? undefined : window.sessionStorage;
 
-  // Context change: reset, drop other contexts' pending ids, re-read durable authority.
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const lookupRef = useRef(lookupCommand);
+  lookupRef.current = lookupCommand;
+
+  // Identity/generation change ONLY: reset, drop other contexts' pending ids, re-read durable
+  // authority and recover every retained command id (read-only).
   useEffect(() => {
     if (!active) return;
     setStored(initialView(key));
     if (store) clearPending(store, pendingCtx);
-    load();
-    // Reload recovery: look EVERY retained id up in the durable audit (read-only).
+    loadRef.current();
     for (const p of store ? listPending(store, pendingCtx) : [])
-      lookupCommand(p.command_id, p.command);
+      lookupRef.current(p.command_id, p.command);
     return () => {
       outcomesFence.cancel();
       for (const f of commandFences.values()) f.cancel();
       commandFences.clear();
     };
-  }, [
-    active,
-    key,
-    reloadKey,
-    load,
-    lookupCommand,
-    outcomesFence,
-    commandFences,
-    pendingCtx,
-    store,
-  ]);
+  }, [active, key, outcomesFence, commandFences, pendingCtx, store]);
+
+  // A runtime/reload key change re-reads but NEVER clears retained facts of the same identity:
+  // a failed durable read after Runtime loss keeps the confirmed terminal, marked stale.
+  const prevReloadKey = useRef(reloadKey);
+  useEffect(() => {
+    if (prevReloadKey.current === reloadKey) return;
+    prevReloadKey.current = reloadKey;
+    if (active) loadRef.current();
+  }, [reloadKey, active]);
 
   // Re-read on focus / becoming visible.
   useEffect(() => {
