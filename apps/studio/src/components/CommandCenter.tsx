@@ -30,6 +30,7 @@ export function CommandCenter({
   onEvaluate,
   rescueControls,
   entitlementExhausted = false,
+  merchantOutcomes = false,
 }: {
   metrics: LiveMetric[];
   selectedStream: StreamSession;
@@ -50,6 +51,9 @@ export function CommandCenter({
   rescueControls?: ReactNode;
   // P0-FB-018: true only when the API session record says entitlement_exhausted.
   entitlementExhausted?: boolean;
+  // P0-FB-021 (default off): the stop reason is a decision, not proof that cleanup or the
+  // business row finished.
+  merchantOutcomes?: boolean;
 }) {
   return (
     <div className="command-layout">
@@ -102,8 +106,18 @@ export function CommandCenter({
 
       {entitlementExhausted && (
         <div className="permission-notice" role="status">
-          <StatusPill label="Đã dừng" tone="danger" /> Phiên live đã dừng vì hết thời gian Live
-          Credit. Thông tin này lấy từ bản ghi của hệ thống.
+          {merchantOutcomes ? (
+            <>
+              <StatusPill label="Quyết định dừng" tone="danger" /> Hệ thống ghi nhận lý do dừng: hết
+              thời gian Live Credit. Kết quả kết thúc, đồng bộ trạng thái phiên và dọn dẹp xem ở mục
+              điều khiển cứu hộ.
+            </>
+          ) : (
+            <>
+              <StatusPill label="Đã dừng" tone="danger" /> Phiên live đã dừng vì hết thời gian Live
+              Credit. Thông tin này lấy từ bản ghi của hệ thống.
+            </>
+          )}
         </div>
       )}
 

@@ -65,9 +65,13 @@ export function createCommandIntents(
   return {
     async send(
       request: (commandID: string, requestedAt: string) => Promise<ExecutionCommandResponse>,
+      // P0-FB-021: called once with the click's id BEFORE the first request, so the id can be
+      // remembered (opaque pointer) and looked up if the result never arrives.
+      onIssued?: (commandID: string) => void,
     ): Promise<ExecutionCommandResponse> {
       const commandID = newID();
       const requestedAt = new Date().toISOString();
+      onIssued?.(commandID);
       for (let attempt = 1; ; attempt++) {
         try {
           return await request(commandID, requestedAt);

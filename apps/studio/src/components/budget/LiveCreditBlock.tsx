@@ -1,5 +1,6 @@
 import { Timer } from "lucide-react";
 import { formatLiveCreditTime, formatSignedLiveCreditTime } from "../../api/liveCredits";
+import { merchantOutcomesFlag } from "../../features/merchant-outcomes/availability";
 import type { LiveCreditState } from "../../types";
 import { Panel } from "../common";
 
@@ -15,13 +16,23 @@ function when(iso: string | null): string {
 }
 
 // P0-FB-018 S7: read-only. Exact time only: no credit number, price or money (H1).
-export function LiveCreditBlock({ state }: { state: LiveCreditState }) {
+export function LiveCreditBlock({
+  state,
+  merchantOutcomes = merchantOutcomesFlag(),
+}: {
+  state: LiveCreditState;
+  // P0-FB-021 (default off): explicit disabled vs outage copy, tenant-wide adjustment label,
+  // provisional marking.
+  merchantOutcomes?: boolean;
+}) {
   if (state.kind === "loading") return null;
   if (state.kind === "off") {
     return (
       <Panel title="Thời gian Live Credit" icon={Timer}>
         <p className="budget-caption" role="status">
-          Thời gian Live Credit chưa bật cho không gian làm việc này.
+          {merchantOutcomes
+            ? "Hệ thống báo Live Credit chưa được bật cho không gian làm việc này."
+            : "Thời gian Live Credit chưa bật cho không gian làm việc này."}
         </p>
       </Panel>
     );
@@ -58,13 +69,21 @@ export function LiveCreditBlock({ state }: { state: LiveCreditState }) {
         <Kpi label="Đã dùng" value={formatLiveCreditTime(summary.used_ms)} />
         <Kpi label="Đã cấp" value={formatLiveCreditTime(summary.granted_ms)} />
         <Kpi
-          label="Đang giữ cho phiên live"
+          label={
+            merchantOutcomes
+              ? "Đang giữ trước cho phiên live (chưa phải đã dùng)"
+              : "Đang giữ cho phiên live"
+          }
           value={formatLiveCreditTime(summary.outstanding_lease_ms)}
         />
       </div>
       <p className="budget-caption">Hiển thị theo giờ:phút:giây, chính xác đến từng mili giây.</p>
       <div className="budget-period">
-        <span>Điều chỉnh gần nhất</span>
+        <span>
+          {merchantOutcomes
+            ? "Điều chỉnh gần nhất của cả không gian làm việc (không riêng phiên này)"
+            : "Điều chỉnh gần nhất"}
+        </span>
         {adjustment ? (
           <strong style={{ overflowWrap: "anywhere" }}>
             {directionLabels[adjustment.direction] ?? "Điều chỉnh"}{" "}
@@ -101,7 +120,9 @@ export function LiveCreditBlock({ state }: { state: LiveCreditState }) {
                         ? `Đã dừng (${s.stop_reason})`
                         : s.finalized
                           ? "Đã chốt"
-                          : "Đang tính"}
+                          : merchantOutcomes
+                            ? "Đang tính (tạm tính, chưa chốt)"
+                            : "Đang tính"}
                   </td>
                 </tr>
               ))}

@@ -38,10 +38,13 @@ export async function sendExecutionCommand(
   command: ExecutionCommand,
   shownGeneration: string | undefined | null,
   onOutcome?: (result: ExecutionCommandResponse) => void,
+  onIssued?: (commandID: string) => void,
 ): Promise<ExecutionCommandResponse> {
   const generation = requireShownGeneration(shownGeneration);
-  const result = await commandIntents.send((commandID, requestedAt) =>
-    api.requestAIRuntimeCommand(tenantID, streamID, command, commandID, requestedAt, generation),
+  const result = await commandIntents.send(
+    (commandID, requestedAt) =>
+      api.requestAIRuntimeCommand(tenantID, streamID, command, commandID, requestedAt, generation),
+    onIssued,
   );
   onOutcome?.(result);
   try {
@@ -248,6 +251,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     command: ExecutionCommand,
     expectedGeneration: string | undefined,
     onOutcome?: (result: ExecutionCommandResponse) => void,
+    onIssued?: (commandID: string) => void,
   ) {
     return runAction(`ai-runtime-${command}`, rescueLabels[command], () =>
       sendExecutionCommand(
@@ -256,6 +260,7 @@ export function createRuntimeActions(context: RuntimeContext) {
         command,
         expectedGeneration,
         onOutcome,
+        onIssued,
       ),
     );
   }

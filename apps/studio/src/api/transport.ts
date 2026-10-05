@@ -1,6 +1,7 @@
 import type { ApiEnvelope, ConnectionMode, TokenResponse, User } from "../types";
 import { accessTokenNeedsRefresh, redirectToLogin } from "../auth/session";
 import { ApiError } from "./errors";
+import { clearPending } from "../features/merchant-outcomes/pendingCommands";
 import { delay, isEnvelope, httpErrorMessage, typedErrorMessage } from "./helpers";
 
 const tokenKey = "livento.access_token";
@@ -57,6 +58,7 @@ export class ApiTransport {
 
   clearTokens() {
     accessTokenMemory = "";
+    clearPending(window.sessionStorage); // P0-FB-021: pending command ids die with the login
     window.sessionStorage.removeItem(tokenKey);
     window.localStorage.removeItem(refreshTokenKey);
     window.localStorage.removeItem(tokenKey);
@@ -180,6 +182,7 @@ export class ApiTransport {
       fallbackOnError?: boolean;
       idempotencyKey?: string;
       optional?: boolean;
+      signal?: AbortSignal;
     },
   ): Promise<T> {
     const allowFallback =
@@ -203,6 +206,7 @@ export class ApiTransport {
         return fetch(`${this.baseURL}${path}`, {
           method: options.method || "GET",
           credentials: "include",
+          signal: options.signal,
           headers,
           body:
             options.rawBody !== undefined

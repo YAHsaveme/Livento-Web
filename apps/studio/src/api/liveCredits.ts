@@ -1,4 +1,5 @@
 import type { LiveCreditState, LiveCreditSummary } from "../types";
+import { merchantOutcomesFlag } from "../features/merchant-outcomes/availability";
 import { ApiError } from "./errors";
 import type { ApiTransport } from "./transport";
 
@@ -147,9 +148,30 @@ export function startLiveCreditReads(options: ReadOptions): () => void {
 // disabled by default, so this is a quiet state, never an error. 403 is its own quiet state.
 const offStatuses = new Set([404, 503]);
 
+// P0-FB-021 (flag on): the API now says LIVE_CREDITS_DISABLED explicitly. Only that code is
+// "off"; a bare 404/503 or a non-JSON reply is an outage/unknown, never proof of "disabled".
+export const LIVE_CREDITS_DISABLED_CODE = "LIVE_CREDITS_DISABLED";
+
+export function classifyLiveCreditError(error: unknown, outcomesFlag = false): LiveCreditState {
+  if (error instanceof ApiError) {
+    if (outcomesFlag) {
+      if (error.code === LIVE_CREDITS_DISABLED_CODE) return { kind: "off" };
+      if (error.status === 403 && error.code !== "NETWORK_ERROR") return { kind: "forbidden" };
+      return { kind: "unavailable" };
+    }
+    if (error.code === "INVALID_CONTENT_TYPE") return { kind: "off" };
+    if (error.status === 403 && error.code !== "NETWORK_ERROR") return { kind: "forbidden" };
+    if (offStatuses.has(error.status) && error.code !== "NETWORK_ERROR") return { kind: "off" };
+  }
+  return { kind: "unavailable" };
+}
+
 export function createLiveCreditsApi(transport: ApiTransport) {
   return {
-    async getLiveCreditSummary(tenantID: string): Promise<LiveCreditState> {
+    async getLiveCreditSummary(
+      tenantID: string,
+      outcomesFlag = merchantOutcomesFlag(),
+    ): Promise<LiveCreditState> {
       try {
         const raw = await transport.request<unknown>(
           `/workspaces/${encodeURIComponent(tenantID)}/live-credits/summary`,
@@ -157,13 +179,7 @@ export function createLiveCreditsApi(transport: ApiTransport) {
         );
         return { kind: "ready", summary: parseLiveCreditSummary(raw) };
       } catch (error) {
-        if (error instanceof ApiError) {
-          if (error.code === "INVALID_CONTENT_TYPE") return { kind: "off" };
-          if (error.status === 403 && error.code !== "NETWORK_ERROR") return { kind: "forbidden" };
-          if (offStatuses.has(error.status) && error.code !== "NETWORK_ERROR")
-            return { kind: "off" };
-        }
-        return { kind: "unavailable" };
+        return classifyLiveCreditError(error, outcomesFlag);
       }
     },
   };

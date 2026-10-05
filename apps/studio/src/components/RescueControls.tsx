@@ -1,7 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { OctagonX, Pause, Play, Power, ShieldAlert, VolumeX } from "lucide-react";
 import { api } from "../api";
 import { canRunCommand, shownExecutions } from "../features/studio-actions/executionOutcome";
+import { merchantOutcomesFlag, outcomesActive } from "../features/merchant-outcomes/availability";
+import { holdText } from "../features/merchant-outcomes/text";
+import { MerchantOutcomesBlock } from "./MerchantOutcomesBlock";
+import { useMerchantOutcomes } from "../features/merchant-outcomes/useMerchantOutcomes";
 import type {
   ExecutionCapabilities,
   ExecutionCommand,
@@ -21,6 +25,7 @@ export function RescueControls({
   busyAction,
   onCommand,
   onForceEmergencyStop,
+  merchantOutcomes = merchantOutcomesFlag(),
 }: {
   tenantID: string;
   stream: StreamSession;
@@ -32,10 +37,13 @@ export function RescueControls({
     command: ExecutionCommand,
     expectedGeneration: string | undefined,
     onOutcome: (result: ExecutionCommandResponse) => void,
+    onIssued?: (commandID: string) => void,
   ) => Promise<unknown>;
   // Used when the execution state cannot be read: the legacy stop route, where
   // the server decides (409 while alive, allowed once the execution is dead).
   onForceEmergencyStop: () => void;
+  // P0-FB-021 feature flag (default off). The slice also needs the backend capability.
+  merchantOutcomes?: boolean;
 }) {
   const [execution, setExecution] = useState<{
     state: ExecutionState;
@@ -44,10 +52,14 @@ export function RescueControls({
   const [loadFailed, setLoadFailed] = useState(false);
   const [last, setLast] = useState<ExecutionCommandResponse | null>(null);
 
+  // Flag on: responses of an older request / another stream never paint (W1 fence).
+  const requestSeq = useRef(0);
   const refresh = useCallback(() => {
+    const seq = ++requestSeq.current;
     api
       .getAIRuntimeExecution(tenantID, stream.id)
       .then((loaded) => {
+        if (merchantOutcomes && seq !== requestSeq.current) return;
         shownExecutions.remember(stream.id, {
           generation: loaded.state.generation,
           capabilities: loaded.capabilities,
@@ -56,38 +68,93 @@ export function RescueControls({
         setLoadFailed(false);
       })
       .catch(() => {
+        if (merchantOutcomes && seq !== requestSeq.current) return;
         shownExecutions.forget(stream.id);
         setExecution(null);
         setLoadFailed(true);
       });
-  }, [tenantID, stream.id]);
+  }, [tenantID, stream.id, merchantOutcomes]);
   useEffect(refresh, [refresh, stream.status, runtimeKey]);
 
-  const held = execution?.state.hold?.held === true;
+  // Flag on: state of another stream (business_session_id must equal the Studio stream id)
+  // or another workspace is never shown or used for a command.
+  const shown =
+    merchantOutcomes &&
+    execution &&
+    (execution.state.business_session_id !== stream.id || execution.state.tenant_id !== tenantID)
+      ? null
+      : execution;
+  const outcomesOn = outcomesActive(merchantOutcomes, shown?.capabilities);
+  const outcomes = useMerchantOutcomes({
+    enabled: outcomesOn,
+    tenantID,
+    sessionID: stream.id,
+    generation: shown?.state.generation,
+    reloadKey: String(runtimeKey ?? ""),
+    onStaleGeneration: refresh,
+  });
+  const legacyHold = shown?.state.hold;
+  const outcomesExec =
+    outcomes.view.data?.execution.availability === "available"
+      ? outcomes.view.data.execution.data
+      : null;
+  // Unknown Hold is not "false" (flag on): neither Hold nor Resume is offered then.
+  const knownHold =
+    typeof legacyHold?.held === "boolean" ? legacyHold.held : outcomesExec?.hold?.held;
+  const holdKnown = !merchantOutcomes || typeof knownHold === "boolean";
+  const held = knownHold === true;
   const run = (command: ExecutionCommand, confirmText?: string) => {
     if (confirmText && !window.confirm(confirmText)) return;
-    if (command === "emergency_end" && !execution) {
+    if (command === "emergency_end" && !shown) {
       onForceEmergencyStop(); // never dead-end on an unreadable state
       return;
     }
-    void onCommand(command, execution?.state.generation, setLast).finally(refresh);
+    if (!outcomesOn) {
+      void onCommand(command, shown?.state.generation, setLast).finally(refresh);
+      return;
+    }
+    let issued = "";
+    let answered = false;
+    void onCommand(
+      command,
+      shown?.state.generation,
+      (result) => {
+        answered = true;
+        setLast(result);
+        if (issued) outcomes.commandResult(issued, result);
+      },
+      (id) => {
+        issued = id;
+        outcomes.commandSending(id, command);
+      },
+    )
+      .then(() => {
+        // No outcome arrived: the result is UNKNOWN. Look it up; never resend.
+        if (issued && !answered) outcomes.commandUnknown(issued, command);
+      })
+      .finally(() => {
+        refresh();
+        outcomes.reload();
+      });
   };
   const enabled = (command: ExecutionCommand) =>
-    canOperate && canRunCommand(execution?.capabilities, command);
+    canOperate && canRunCommand(shown?.capabilities, command);
   // Emergency stop stays usable when the state read failed (force path).
   const emergencyEnabled = canOperate && (loadFailed || enabled("emergency_end"));
   const busy = (command: ExecutionCommand) =>
     busyAction === `ai-runtime-${command}` ||
     (command === "emergency_end" && busyAction === "stream-emergency-stop") ||
     (command === "end" && busyAction === "stream-stop");
-  const outcome = last?.outcome;
+  const outcome = outcomesOn ? undefined : last?.outcome;
 
   return (
     <Panel
       title="Điều khiển cứu hộ KOL AI"
       icon={ShieldAlert}
       action={
-        held ? (
+        !holdKnown ? (
+          <StatusPill label={holdText(null)} tone="info" />
+        ) : held ? (
           <StatusPill label="AI đang tạm giữ" tone="warn" />
         ) : (
           <StatusPill label="AI không tạm giữ" tone="info" />
@@ -100,7 +167,7 @@ export function RescueControls({
           label={held ? "Tiếp tục AI" : "Tạm giữ AI"}
           variant="secondary"
           busy={busy(held ? "resume" : "hold")}
-          disabled={!enabled(held ? "resume" : "hold")}
+          disabled={!enabled(held ? "resume" : "hold") || !holdKnown}
           onClick={() => run(held ? "resume" : "hold")}
         />
         <ActionButton
@@ -151,6 +218,17 @@ export function RescueControls({
           </span>
         ) : null}
       </div>
+      {outcomesOn ? (
+        <MerchantOutcomesBlock
+          view={outcomes.view}
+          commands={outcomes.commands}
+          onReload={() => {
+            refresh();
+            outcomes.reload();
+          }}
+          onCheckCommand={outcomes.lookupCommand}
+        />
+      ) : null}
     </Panel>
   );
 }

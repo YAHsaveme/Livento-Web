@@ -13,6 +13,7 @@ import { AssetsPanel } from "./components/AssetsPanel";
 import { AuditPanel } from "./components/AuditPanel";
 import { CommandCenter } from "./components/CommandCenter";
 import { RescueControls } from "./components/RescueControls";
+import { merchantOutcomesFlag } from "./features/merchant-outcomes/availability";
 import { isP0Execution, shownExecutions } from "./features/studio-actions/executionOutcome";
 import { ModuleHeader, Sidebar, TopBar } from "./components/layout";
 import { ModerationPanel } from "./components/ModerationPanel";
@@ -1117,6 +1118,7 @@ function App() {
           <UsagePanel
             summary={budgetSummary}
             liveCredit={liveCredit}
+            merchantOutcomes={merchantOutcomesFlag()}
             busyAction={busyAction}
             onReload={() => void reloadBudget()}
             onSave={(update) => void saveBudgetPolicy(update)}
@@ -1161,6 +1163,7 @@ function App() {
             scriptText={scriptText}
             onScriptChange={setScriptText}
             entitlementExhausted={entitlementExhausted(liveCredit, selectedStream.id)}
+            merchantOutcomes={merchantOutcomesFlag()}
             rescueControls={
               // Server signals only: readiness.preparation_mode and the runtime
               // session's execution_contract. Buttons stay capability-driven.

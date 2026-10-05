@@ -1,0 +1,117 @@
+import type { ExecutionCommandResponse } from "../../types";
+import { safeMachineCode } from "./labels";
+import type { CommandRecord } from "./types";
+
+// What the operator sees for one command. Only a correlated status=applied is success.
+export type CommandViewState =
+  | "sending"
+  | "accepted"
+  | "applied"
+  | "rejected"
+  | "pending"
+  | "not_recorded"
+  | "unavailable"
+  | "unknown";
+
+export interface CommandView {
+  id: string;
+  command: string;
+  state: CommandViewState;
+  reason: string | null;
+  effect: string | null;
+}
+
+export const sendingView = (id: string, command: string): CommandView => ({
+  id,
+  command,
+  state: "sending",
+  reason: null,
+  effect: null,
+});
+
+// Transport failure/timeout: the result is UNKNOWN, never "rejected".
+export const unknownView = (id: string, command: string): CommandView => ({
+  ...sendingView(id, command),
+  state: "unknown",
+});
+
+export function viewFromResponse(id: string, result: ExecutionCommandResponse): CommandView {
+  const o = result.outcome;
+  const state =
+    o.command_id !== id
+      ? "unknown"
+      : o.status === "applied"
+        ? "applied"
+        : o.status === "rejected"
+          ? "rejected"
+          : "accepted";
+  return {
+    id,
+    command: o.command,
+    state,
+    reason: safeMachineCode(o.reason_code),
+    effect: safeMachineCode(o.effect),
+  };
+}
+
+export function viewFromRecord(record: CommandRecord, fallbackCommand: string): CommandView {
+  const base = { id: record.command_id, command: record.command ?? fallbackCommand };
+  switch (record.state) {
+    case "recorded": {
+      const o = record.outcome;
+      if (!o) return { ...base, state: "unknown", reason: null, effect: null };
+      return {
+        ...base,
+        state: o.status === "accepted" ? "accepted" : o.status,
+        reason: o.reason_code,
+        effect: o.effect,
+      };
+    }
+    case "pending":
+      return { ...base, state: "pending", reason: null, effect: null };
+    case "not_recorded":
+      return { ...base, state: "not_recorded", reason: null, effect: null };
+    default:
+      return { ...base, state: "unavailable", reason: null, effect: null };
+  }
+}
+
+const effects: Record<string, string> = {
+  held_at_safe_boundary: "AI sẽ dừng ở ranh giới an toàn",
+  resumed: "AI đã tiếp tục",
+  speech_cancelled: "Đã ngắt lời (phiên vẫn tiếp tục)",
+  closing_started: "Đang kết thúc (chưa hoàn tất)",
+  ending_started: "Đang dừng (chưa hoàn tất)",
+};
+
+const commandNames: Record<string, string> = {
+  hold: "Tạm giữ AI",
+  resume: "Tiếp tục AI",
+  interrupt: "Ngắt lời",
+  end: "Kết thúc",
+  emergency_end: "Dừng khẩn cấp",
+};
+
+export const commandName = (c: string) => commandNames[c] ?? "Lệnh";
+
+export function commandText(v: CommandView): string {
+  const name = commandName(v.command);
+  switch (v.state) {
+    case "sending":
+      return `${name}: đang gửi…`;
+    case "accepted":
+      return `${name}: đã nhận, chưa có kết quả áp dụng`;
+    case "applied":
+      return `${name}: đã áp dụng${v.effect && effects[v.effect] ? ` · ${effects[v.effect]}` : ""}`;
+    case "rejected":
+      return `${name}: bị từ chối${v.reason ? ` (${v.reason})` : ""}`;
+    case "pending":
+      return `${name}: chưa xác nhận kết quả (đang chờ)`;
+    case "not_recorded":
+      return `${name}: hệ thống chưa ghi nhận lệnh này`;
+    case "unavailable":
+      return `${name}: chưa đọc được kết quả lệnh`;
+    default:
+      return `${name}: chưa xác nhận kết quả`;
+  }
+}

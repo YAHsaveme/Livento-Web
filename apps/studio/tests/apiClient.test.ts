@@ -12,6 +12,7 @@ import "./facebookConnection.test";
 import "./executionOutcome.test";
 import "./directInput.test";
 import "./liveCredit.test";
+import "./merchantOutcomes.test";
 import {
   displayVideoCount,
   safeTikTokURL,
