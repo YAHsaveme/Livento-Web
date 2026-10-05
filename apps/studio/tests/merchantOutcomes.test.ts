@@ -981,3 +981,37 @@ test("the execution sequence watermark survives an unavailable read: 31 -> unava
     33,
   );
 });
+
+test("a response is shown as applied only when it correlates with the expected identity and command", () => {
+  const resp = (patch: Record<string, unknown> = {}) =>
+    ({
+      replayed: false,
+      outcome: {
+        tenant_id: TENANT,
+        business_session_id: SESSION,
+        runtime_session_id: "rt",
+        generation: "3",
+        command_id: "c1",
+        command: "end",
+        actor_id: "a",
+        requested_at: "x",
+        status: "applied",
+        result_at: "y",
+        ...patch,
+      },
+    }) as unknown as ExecutionCommandResponse;
+  const expected = { tenantID: TENANT, sessionID: SESSION, generation: "3", command: "end" };
+  assert.equal(viewFromResponse("c1", resp(), expected).state, "applied");
+  for (const patch of [
+    { tenant_id: "t" },
+    { business_session_id: "s" },
+    { generation: "9" },
+    { command: "hold" },
+    { command_id: "c2" },
+  ])
+    assert.equal(
+      viewFromResponse("c1", resp(patch), expected).state,
+      "unknown",
+      JSON.stringify(patch),
+    );
+});

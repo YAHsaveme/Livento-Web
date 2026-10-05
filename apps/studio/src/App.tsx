@@ -15,7 +15,7 @@ import { CommandCenter } from "./components/CommandCenter";
 import { RescueControls } from "./components/RescueControls";
 import {
   merchantOutcomesFlag,
-  viewerCountOrUnknown,
+  viewerCountForDisplay,
 } from "./features/merchant-outcomes/availability";
 import {
   isP0Execution,
@@ -42,6 +42,7 @@ import { createPlatformsActions } from "./features/studio-actions/platforms";
 import { createProjectsActions } from "./features/studio-actions/projects";
 import { createRuntimeActions } from "./features/studio-actions/runtime";
 import { createRunAction } from "./features/studio-actions/runAction";
+import { loadBinding } from "./features/merchant-outcomes/pendingCommands";
 import {
   catalogPreparationFromSession,
   readStoredVoiceProfileID,
@@ -267,7 +268,12 @@ function App() {
   // One shared discovery: the same store the command senders read (a second App-only fetch
   // could diverge from RescueControls and flip the slice per component).
   useSyncExternalStore(shownExecutions.subscribe, shownExecutions.version);
-  const outcomesLive = outcomesLiveFor(merchantOutcomesFlag(), shownExecutions, selectedStream.id);
+  const outcomesLive = outcomesLiveFor(
+    merchantOutcomesFlag(),
+    shownExecutions,
+    activeTenantID,
+    selectedStream.id,
+  );
   useEffect(() => {
     if ((activeModule !== "usage" && activeModule !== "command") || !activeTenantID) return;
     const tenantID = activeTenantID;
@@ -550,8 +556,11 @@ function App() {
   // actions so a late completion for another session cannot write into this one.
   const contextRef = useRef("");
   contextRef.current = `${activeTenantID}|${selectedStream.id}`;
+  const streamRef = useRef("");
+  streamRef.current = selectedStream.id;
   const runAction = createRunAction({
     getContext: () => contextRef.current,
+    getGeneration: () => shownExecutions.generationOf(streamRef.current),
     setBusyAction,
     setToast,
     addActivity,
@@ -858,15 +867,22 @@ function App() {
   useEffect(() => {
     if (!p0StreamID || !activeTenantID) return;
     shownExecutions.forget(p0StreamID); // runtime/stream change: never keep a stale entry
+    // Confirmed eligibility survives reloads and read outages (separate from command readiness).
+    if (
+      merchantOutcomesFlag() &&
+      loadBinding(window.sessionStorage, {
+        userID: api.userID,
+        tenantID: activeTenantID,
+        sessionID: p0StreamID,
+      })
+    )
+      shownExecutions.confirmEligibility(activeTenantID, p0StreamID);
     let current = true;
     api
       .getAIRuntimeExecution(activeTenantID, p0StreamID)
       .then((loaded) => {
         if (current) {
-          shownExecutions.remember(p0StreamID, {
-            generation: loaded.state.generation,
-            capabilities: loaded.capabilities,
-          });
+          shownExecutions.observe(activeTenantID, p0StreamID, loaded);
         }
       })
       .catch(() => shownExecutions.forget(p0StreamID));
@@ -1156,11 +1172,7 @@ function App() {
             activeHost={activeHost}
             activeConfig={activeConfig}
             readiness={liveReadiness}
-            viewerCount={
-              outcomesLive
-                ? viewerCountOrUnknown(analyticsViewers, selectedStream.id)
-                : analyticsViewers.summary?.latest_viewers || 0
-            }
+            viewerCount={viewerCountForDisplay(outcomesLive, analyticsViewers, selectedStream.id)}
             activity={activity}
             connection={connection}
             busyAction={busyAction}

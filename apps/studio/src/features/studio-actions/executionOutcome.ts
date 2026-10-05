@@ -1,4 +1,4 @@
-import { outcomesActive } from "../merchant-outcomes/availability";
+import { hasOutcomesCapability } from "../merchant-outcomes/availability";
 import type {
   ExecutionCapabilities,
   ExecutionCommand,
@@ -24,13 +24,47 @@ export function requireAppliedCommand(result: ExecutionCommandResponse): Executi
 // P0-FB-021 (slice on only): the command is not confirmed applied. "accepted" = delivered, no
 // applied outcome yet; "unknown" = no answer. Never shown as success nor as a failure.
 export class CommandUnconfirmed extends Error {
-  kind: "accepted" | "unknown";
+  kind: "accepted" | "unknown" | "uncorrelated";
   commandID: string;
-  constructor(kind: "accepted" | "unknown", commandID: string) {
-    super(kind === "accepted" ? "command_accepted_pending" : "command_result_unknown");
+  constructor(kind: "accepted" | "unknown" | "uncorrelated", commandID: string) {
+    super(
+      kind === "accepted"
+        ? "command_accepted_pending"
+        : kind === "uncorrelated"
+          ? "command_response_uncorrelated"
+          : "command_result_unknown",
+    );
     this.kind = kind;
     this.commandID = commandID;
   }
+}
+
+// A response is success only if it is the answer to THIS request: same command id, command,
+// workspace, session and generation. (A stale_generation rejection legitimately carries the
+// current generation.) Anything else is "unconfirmed", never success.
+export interface CommandExpectation {
+  tenantID: string;
+  sessionID: string;
+  generation: string;
+  command: string;
+  commandID: string;
+}
+export function correlates(
+  result: ExecutionCommandResponse | undefined,
+  expected: CommandExpectation,
+): boolean {
+  const o = result?.outcome;
+  if (!o) return false;
+  if (
+    o.command_id !== expected.commandID ||
+    o.command !== expected.command ||
+    o.tenant_id !== expected.tenantID ||
+    o.business_session_id !== expected.sessionID
+  )
+    return false;
+  if (o.generation !== expected.generation)
+    return o.status === "rejected" && o.reason_code === "stale_generation";
+  return true;
 }
 
 // P0-FB-016: a rescue control is enabled only when the Runtime advertises it.
@@ -103,21 +137,60 @@ export type ShownExecution = { generation: string; capabilities: ExecutionCapabi
 
 export function createShownExecutions() {
   const shown = new Map<string, ShownExecution>();
+  // Last generation ever confirmed for a stream. Survives a failed read (it is the fence's
+  // notion of "which generation was the operator looking at").
+  const lastGeneration = new Map<string, string>();
+  // Confirmed feature eligibility (Web flag is separate; this is the backend capability
+  // merchant.outcomes.v1 CONFIRMED for a workspace+stream). Unlike command readiness above it
+  // survives outages: only a SUCCESSFUL read without the capability, or a reset, revokes it.
+  const eligible = new Set<string>();
   const listeners = new Set<() => void>();
   let version = 0;
   const changed = () => {
     version++;
     for (const l of listeners) l();
   };
+  const ekey = (tenantID: string, streamID: string) => `${tenantID}|${streamID}`;
   return {
     remember: (streamID: string, execution: ShownExecution) => {
       shown.set(streamID, execution);
+      lastGeneration.set(streamID, execution.generation);
       changed();
     },
     get: (streamID: string) => shown.get(streamID),
+    generationOf: (streamID: string) => lastGeneration.get(streamID) ?? "",
     // A failed or stale read must never leave old capabilities behind.
     forget: (streamID: string) => {
       if (shown.delete(streamID)) changed();
+    },
+    // A SUCCESSFUL execution read: command readiness + feature eligibility in one place.
+    observe: (
+      tenantID: string,
+      streamID: string,
+      loaded: { state: { generation: string }; capabilities: ExecutionCapabilities },
+    ) => {
+      shown.set(streamID, {
+        generation: loaded.state.generation,
+        capabilities: loaded.capabilities,
+      });
+      lastGeneration.set(streamID, loaded.state.generation);
+      if (hasOutcomesCapability(loaded.capabilities)) eligible.add(ekey(tenantID, streamID));
+      else eligible.delete(ekey(tenantID, streamID));
+      changed();
+    },
+    confirmEligibility: (tenantID: string, streamID: string) => {
+      if (!eligible.has(ekey(tenantID, streamID))) {
+        eligible.add(ekey(tenantID, streamID));
+        changed();
+      }
+    },
+    isEligible: (tenantID: string, streamID: string) => eligible.has(ekey(tenantID, streamID)),
+    // Logout / user change.
+    reset: () => {
+      shown.clear();
+      lastGeneration.clear();
+      eligible.clear();
+      changed();
     },
     // One shared discovery (P0-FB-021): App display and command senders read the SAME store.
     subscribe: (listener: () => void) => {
@@ -130,14 +203,14 @@ export function createShownExecutions() {
 
 export const shownExecutions = createShownExecutions();
 
-// The slice (flag AND backend capability) is decided from the capabilities of the execution
-// read that is actually in the shared store, never from a second independent fetch.
+// Flag AND confirmed capability for this workspace+stream (D1). Survives read outages.
 export function outcomesLiveFor(
   flag: boolean,
-  store: { get: (streamID: string) => ShownExecution | undefined },
+  store: { isEligible: (tenantID: string, streamID: string) => boolean },
+  tenantID: string,
   streamID: string,
 ): boolean {
-  return outcomesActive(flag, store.get(streamID)?.capabilities);
+  return flag && store.isEligible(tenantID, streamID);
 }
 
 export function requireShownGeneration(generation: string | undefined | null): string {

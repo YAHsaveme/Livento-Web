@@ -11,25 +11,29 @@ export interface RunActionDeps {
     tone?: ActivityEvent["tone"],
   ) => void;
   setConnection: () => void;
-  // The CURRENT workspace/session key. Actions run with `fence` capture it when they start; if it
-  // differs when they finish, the result belongs to another context and is not shown there.
+  // CURRENT workspace+session key and generation of what the operator is looking at now.
   getContext?: () => string;
+  getGeneration?: () => string;
 }
 
+// Fenced actions (execution commands, P0-FB-021 flag AND capability) compare the context they
+// were ISSUED in with the current one when they finish:
+//  - other workspace/session: nothing is shown (not success, not failure, not busy);
+//  - same session but the generation moved on: no success / unconfirmed feedback (it belongs to
+//    the old generation), but a failure, including a stale_generation rejection, is still shown.
+// Callers that await before runAction must capture `scope` before their first await.
 export interface RunActionOptions {
   fence?: boolean;
+  scope?: string;
+  // Pass `generation: undefined` explicitly to skip the generation comparison.
+  generation?: string;
 }
 
-// The one handler every Studio action goes through (used by App and by tests). Execution
-// commands (P0-FB-021, flag on) are fenced: a delayed completion issued in session A never writes
-// a toast, an activity row, its onSuccess state or the busy state into the context the operator
-// is looking at now. An execution command that is only accepted, or whose result is unknown, is
-// reported as unconfirmed: no "hoàn tất" toast, no green activity, no failure either.
 // Shared across instances: App builds a new runAction every render.
 let latest = 0;
 
 export function createRunAction(deps: RunActionDeps) {
-  return async function runAction<T>(
+  async function runAction<T>(
     key: string,
     label: string,
     action: () => Promise<T>,
@@ -37,25 +41,39 @@ export function createRunAction(deps: RunActionDeps) {
     options?: RunActionOptions,
   ): Promise<T | undefined> {
     const token = ++latest;
-    const issuedIn = options?.fence ? deps.getContext?.() : undefined;
-    const sameContext = () =>
-      issuedIn === undefined || deps.getContext === undefined || deps.getContext() === issuedIn;
+    const fenced = Boolean(options?.fence) && deps.getContext !== undefined;
+    const issuedScope = fenced ? (options?.scope ?? deps.getContext?.()) : undefined;
+    const issuedGeneration = !fenced
+      ? undefined
+      : options && "generation" in options
+        ? options.generation
+        : deps.getGeneration?.();
+    const scopeSame = () => !fenced || deps.getContext?.() === issuedScope;
+    const generationSame = () =>
+      !fenced ||
+      issuedGeneration === undefined ||
+      issuedGeneration === "" ||
+      deps.getGeneration === undefined ||
+      deps.getGeneration() === issuedGeneration;
     deps.setBusyAction(key);
     deps.setToast(`${label}...`);
     try {
       const result = await action();
-      if (!sameContext()) return result;
+      if (!scopeSame() || !generationSame()) return result;
       onSuccess?.(result);
       deps.setToast(`${label} hoàn tất.`);
       deps.addActivity(label, "LIVENTO đã xác nhận thao tác.", "frontend", "good");
       return result;
     } catch (error) {
-      if (!sameContext()) return undefined;
+      if (!scopeSame()) return undefined;
       if (error instanceof CommandUnconfirmed) {
+        if (!generationSame()) return undefined;
         const note =
           error.kind === "accepted"
             ? "LIVENTO đã nhận lệnh, chờ xác nhận kết quả."
-            : "Chưa xác nhận kết quả lệnh. Hãy kiểm tra lại, không gửi lại tự động.";
+            : error.kind === "uncorrelated"
+              ? "Phản hồi không khớp lệnh đã gửi; chưa xác nhận kết quả."
+              : "Chưa xác nhận kết quả lệnh. Hãy làm mới trạng thái trước khi thử lại; hệ thống không gửi lại tự động.";
         deps.setToast(`${label}: ${note}`);
         deps.addActivity(label, note, "frontend", "warn");
         return undefined;
@@ -72,5 +90,13 @@ export function createRunAction(deps: RunActionDeps) {
         deps.setConnection();
       }
     }
-  };
+  }
+  // The context a caller must capture BEFORE its first await.
+  runAction.capture = () => ({
+    scope: deps.getContext?.() ?? "",
+    generation: deps.getGeneration?.() ?? "",
+  });
+  return runAction;
 }
+
+export type RunActionFn = ReturnType<typeof createRunAction>;

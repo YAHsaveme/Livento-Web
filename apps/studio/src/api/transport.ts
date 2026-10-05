@@ -2,6 +2,7 @@ import type { ApiEnvelope, ConnectionMode, TokenResponse, User } from "../types"
 import { accessTokenNeedsRefresh, redirectToLogin } from "../auth/session";
 import { ApiError } from "./errors";
 import { clearPending } from "../features/merchant-outcomes/pendingCommands";
+import { shownExecutions } from "../features/studio-actions/executionOutcome";
 import { delay, isEnvelope, httpErrorMessage, typedErrorMessage } from "./helpers";
 
 const tokenKey = "livento.access_token";
@@ -59,6 +60,7 @@ export class ApiTransport {
   clearTokens() {
     accessTokenMemory = "";
     clearPending(window.sessionStorage); // P0-FB-021: pending command ids die with the login
+    shownExecutions.reset(); // ... and so does the confirmed eligibility
     window.sessionStorage.removeItem(tokenKey);
     window.localStorage.removeItem(refreshTokenKey);
     window.localStorage.removeItem(tokenKey);

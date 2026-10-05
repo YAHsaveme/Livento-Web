@@ -1,4 +1,5 @@
 import type { ExecutionCommandResponse } from "../../types";
+import { correlates, type CommandExpectation } from "../studio-actions/executionOutcome";
 import { safeMachineCode } from "./labels";
 import type { CommandRecord } from "./types";
 
@@ -46,10 +47,15 @@ export const unknownView = (id: string, command: string): CommandView => ({
   state: "unknown",
 });
 
-export function viewFromResponse(id: string, result: ExecutionCommandResponse): CommandView {
+export function viewFromResponse(
+  id: string,
+  result: ExecutionCommandResponse,
+  expected?: Omit<CommandExpectation, "commandID">,
+): CommandView {
   const o = result.outcome;
   const state =
-    o.command_id !== id
+    o.command_id !== id ||
+    (expected !== undefined && !correlates(result, { ...expected, commandID: id }))
       ? "unknown"
       : o.status === "applied"
         ? "applied"

@@ -74,6 +74,7 @@ export function RescueControls({
       sessionID: stream.id,
     });
     setBinding(b ? { key: ctxKey, generation: b.generation } : null);
+    if (b) shownExecutions.confirmEligibility(tenantID, stream.id);
   }, [merchantOutcomes, ctxKey, tenantID, stream.id]);
   const adoptBinding = useCallback(
     (generation: string) => {
@@ -119,10 +120,7 @@ export function RescueControls({
           return;
         watermark.current = { key: idKey, seq: loaded.state.sequence };
         setExecution(loaded);
-        shownExecutions.remember(stream.id, {
-          generation: loaded.state.generation,
-          capabilities: loaded.capabilities,
-        });
+        shownExecutions.observe(tenantID, stream.id, loaded);
         setLoadFailed(false);
         if (merchantOutcomes) {
           const same =
@@ -227,7 +225,7 @@ export function RescueControls({
         answered = true;
         if (!current()) return;
         setLast(result);
-        if (issued) outcomes.commandResult(issued, result);
+        if (issued) outcomes.commandResult(issued, result, command);
       },
       (id) => {
         issued = id;

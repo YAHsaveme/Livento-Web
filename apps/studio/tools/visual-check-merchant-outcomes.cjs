@@ -50,6 +50,7 @@ window.fetch=async(input,init)=>{
   if(Array.isArray(v)){[status,body]=v;dl=v[2]||0;}
   else { const n=(window.__seq[hit[0]]=(window.__seq[hit[0]]||0)); const item=v.seq[Math.min(n,v.seq.length-1)]; window.__seq[hit[0]]=n+1; [status,body]=item; dl=item[2]||0; }
   if(dl) await new Promise(r=>setTimeout(r,dl));
+  if(method==='POST'&&init&&typeof init.body==='string'){try{const rq=JSON.parse(init.body);if(rq.command_id&&body&&body.data&&body.data.outcome){body={...body,data:{...body.data,outcome:{...body.data.outcome,command_id:rq.command_id,command:rq.command}}};}}catch(e){}}
   return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
 };
 for(const p of cfg.pending||[]) addPending(window.sessionStorage,{userID:'user-visual',tenantID:TENANT,sessionID:SESSION,generation:'3'},p);
@@ -932,6 +933,63 @@ const cases = {
       assert.doesNotMatch(acts, /good/);
     },
     check: () => undefined,
+  },
+
+  "applied-uncorrelated-real-wiring": {
+    // an applied response that is NOT the answer to this request (other workspace) is never success
+    config: {
+      flag: true,
+      realCommands: true,
+      routes: {
+        [OUT]: ok(fixtures.terminal_not_recorded),
+        [EXEC]: ok(exec({ held: false })),
+        ["POST " + CMD.slice(0, -1)]: ok({
+          success: true,
+          data: {
+            replayed: false,
+            outcome: {
+              tenant_id: "44444444-4444-4444-8444-444444444444",
+              business_session_id: SID,
+              runtime_session_id: "rt-0001",
+              generation: "3",
+              command_id: "x",
+              command: "end",
+              actor_id: "a",
+              requested_at: "2026-10-05T10:00:00Z",
+              status: "applied",
+              result_at: "2026-10-05T10:00:01Z",
+            },
+          },
+        }),
+      },
+    },
+    steps: async (page) => {
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll("#fixture button")].some(
+          (b) => b.textContent.trim() === "Kết thúc" && !b.disabled,
+        ),
+      );
+      await page.getByRole("button", { name: "Kết thúc" }).click();
+      await page.waitForFunction(() => window.__toasts.length >= 2);
+      const toasts = await page.evaluate(() => window.__toasts.join(" | "));
+      const acts = await page.evaluate(() => window.__acts.join(","));
+      assert.match(toasts, /không khớp/);
+      assert.doesNotMatch(toasts, /hoàn tất/);
+      assert.doesNotMatch(acts, /good/);
+    },
+    check: (body) => assert.doesNotMatch(body, /đã áp dụng/),
+  },
+
+  "audit-row-for-another-command": {
+    // the audit row for this id names another command: never shown as this command's result
+    config: withRoutes(ok(fixtures.terminal_not_recorded), {
+      [CMD + "cmd-0001"]: ok(fixtures.command_applied),
+    }),
+    pending: [{ command_id: "cmd-0001", command: "hold" }],
+    check: (body) => {
+      assert.match(body, /Tạm giữ AI: chưa xác nhận kết quả/);
+      assert.doesNotMatch(body, /đã áp dụng/);
+    },
   },
   "lc-ready": {
     component: "lc-ready",

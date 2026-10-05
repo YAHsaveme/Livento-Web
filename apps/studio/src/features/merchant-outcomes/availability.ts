@@ -131,6 +131,18 @@ export function newestHold(
   return (l ?? o)?.held;
 }
 
+// The display decision App uses: with the slice live (flag AND confirmed capability, which
+// survives outages) a missing/empty measurement is unknown; otherwise the pre-021 value.
+export function viewerCountForDisplay(
+  live: boolean,
+  report: Parameters<typeof viewerCountOrUnknown>[0],
+  sessionID: string,
+): number | null {
+  return live
+    ? viewerCountOrUnknown(report, sessionID)
+    : (report?.summary?.latest_viewers ?? 0) || 0;
+}
+
 // Viewers are known only for a supported measurement of THIS session. Anything else
 // (missing report, other session, demo seed) is unknown, never 0.
 export function viewerCountOrUnknown(

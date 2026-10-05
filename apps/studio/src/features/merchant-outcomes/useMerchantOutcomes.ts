@@ -106,7 +106,12 @@ export function useMerchantOutcomes(opts: {
         .getMerchantCommandOutcome(ctx.tenantID, ctx.sessionID, id, ctx.generation, token.signal)
         .then((record) => {
           if (!f.isCurrent(token)) return;
-          if (!identityMatches(record.identity, token.ctx) || record.command_id !== id)
+          // The audit row must be THIS command: same id, same command (when named), same identity.
+          if (
+            !identityMatches(record.identity, token.ctx) ||
+            record.command_id !== id ||
+            (record.command !== null && record.command !== command)
+          )
             return upsert(unknownView(id, command), key);
           upsert(viewFromRecord(record, command), key);
         })
@@ -194,8 +199,16 @@ export function useMerchantOutcomes(opts: {
       if (store) addPending(store, pendingCtx, { command_id: id, command });
       upsert(sendingView(id, command), key);
     },
-    commandResult(id: string, result: ExecutionCommandResponse) {
-      upsert(viewFromResponse(id, result), key);
+    commandResult(id: string, result: ExecutionCommandResponse, command: string) {
+      upsert(
+        viewFromResponse(id, result, {
+          tenantID: ctx.tenantID,
+          sessionID: ctx.sessionID,
+          generation: ctx.generation,
+          command,
+        }),
+        key,
+      );
     },
     commandUnknown(id: string, command: string) {
       upsert(unknownView(id, command), key);

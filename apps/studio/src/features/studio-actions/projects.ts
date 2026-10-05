@@ -1,4 +1,5 @@
 import type React from "react";
+import type { RunActionOptions } from "./runAction";
 import { api } from "../../api";
 import { streamActionLabel } from "../../labels";
 import type { StudioCanvasFormat } from "../../studio/studioComposition";
@@ -20,6 +21,7 @@ import {
   isP0Execution,
   isRuntimeGone,
   isUseExecutionCommand,
+  outcomesLiveFor,
   routeP0Transition,
   shownExecutions,
 } from "./executionOutcome";
@@ -28,13 +30,13 @@ import { maxStudioCastMembers, studioCastFromHosts, waitForActiveEgress } from "
 import { guidedCreateSignature, requireGuidedReady, withGuidedErrors } from "./guidedSession";
 
 interface ProjectsContext {
-  runAction: <T>(
+  runAction: (<T>(
     key: string,
     label: string,
     action: () => Promise<T>,
     onSuccess?: (result: T) => void,
-    options?: { fence?: boolean },
-  ) => Promise<T | undefined>;
+    options?: RunActionOptions,
+  ) => Promise<T | undefined>) & { capture?: () => { scope: string; generation: string } };
   activeTenantID: string;
   selectedStream: StreamSession;
   // Optional: marks the Stop button busy during the pre-command state refresh.
@@ -110,10 +112,7 @@ export function createProjectsActions(context: ProjectsContext) {
             timer = setTimeout(() => reject(new Error("timeout")), 4000);
           }),
         ]).finally(() => clearTimeout(timer));
-        shownExecutions.remember(selectedStream.id, {
-          generation: loaded.state.generation,
-          capabilities: loaded.capabilities,
-        });
+        shownExecutions.observe(activeTenantID, selectedStream.id, loaded);
         return;
       } catch {
         shownExecutions.forget(selectedStream.id);
@@ -123,6 +122,15 @@ export function createProjectsActions(context: ProjectsContext) {
   }
 
   async function transitionStream(action: string, reason: string) {
+    // Context captured BEFORE the first await (execution discovery below): the action targets
+    // THIS workspace+session even if the operator switches while discovery runs.
+    const issuedScope = runAction.capture?.().scope;
+    const fenceOn = outcomesLiveFor(
+      outcomesFlag,
+      shownExecutions,
+      activeTenantID,
+      selectedStream.id,
+    );
     const p0 = isP0Execution(selectedStream.platform, runtimeSession?.metadata, preparationMode);
     const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
     if (p0 && onAir && (action === "stop" || action === "emergency-stop")) {
@@ -175,7 +183,7 @@ export function createProjectsActions(context: ProjectsContext) {
           );
           if (fresh) upsertStream(fresh);
         },
-        { fence: outcomesFlag },
+        { fence: fenceOn, scope: issuedScope, generation: shown?.generation },
       );
       return;
     }

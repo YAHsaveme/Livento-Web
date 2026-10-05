@@ -1,20 +1,32 @@
 import assert from "node:assert/strict";
 import { test as nodeTest } from "node:test";
 import { api, ApiError } from "../src/api";
-import { createRunAction } from "../src/features/studio-actions/runAction";
-import { outcomesLiveFor, shownExecutions } from "../src/features/studio-actions/executionOutcome";
-import { createProjectsActions } from "../src/features/studio-actions/projects";
-import { createRuntimeActions } from "../src/features/studio-actions/runtime";
+import { classifyLiveCreditError } from "../src/api/liveCredits";
+import { viewerCountForDisplay } from "../src/features/merchant-outcomes/availability";
 import { isUnresolved } from "../src/features/merchant-outcomes/commandView";
 import { listPending } from "../src/features/merchant-outcomes/pendingCommands";
+import { createRunAction } from "../src/features/studio-actions/runAction";
+import {
+  CommandUnconfirmed,
+  correlates,
+  outcomesLiveFor,
+  shownExecutions,
+} from "../src/features/studio-actions/executionOutcome";
+import { createProjectsActions } from "../src/features/studio-actions/projects";
+import { createRuntimeActions } from "../src/features/studio-actions/runtime";
 import type { ExecutionCommand, ExecutionCommandResponse } from "../src/types";
 
 // P0-FB-021: the REAL shared action handler (the one App uses), the REAL runtime/projects action
-// factories and the REAL command sender, with API doubles only. Every execution-command entry
-// point must (a) report accepted / unknown results as unconfirmed, never as "hoàn tất" or a
-// failure, and (b) register the click's opaque id so a reload can find it.
-// Set up inside each test: the other suites in this bundle register their own global hooks
-// (window/token) that run after any hook registered here.
+// factories, the REAL sender and the REAL shared execution store, with API doubles only.
+// Bug classes swept across ALL command entry points (RescueControls runRescueCommand, runtime
+// Stop, Interrupt, Studio Stop, Studio Emergency):
+//  1. completion truth: only a CORRELATED applied response is success;
+//  2. context fence: captured before the first await, workspace + session + generation;
+//  3. eligibility/readiness: confirmed capability survives read outages, readiness does not;
+//  4. gating: persistence and every new behavior need flag AND capability; completion truth is
+//     flag-only (never claim success without a correlated applied response).
+
+// Set up inside each test: other suites register their own global hooks (window/token).
 const test = (name: string, fn: () => void | Promise<void>) =>
   nodeTest(name, async () => {
     setup();
@@ -27,6 +39,7 @@ const test = (name: string, fn: () => void | Promise<void>) =>
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const STREAM = "22222222-2222-4222-8222-222222222222";
+const OTHER_STREAM = "33333333-3333-4333-8333-333333333333";
 const token = `h.${Buffer.from(JSON.stringify({ sub: "user-e", exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.s`;
 
 const originalWindow = globalThis.window;
@@ -45,6 +58,9 @@ let activities: Array<{ detail: string; tone?: string }> = [];
 let posts: string[] = [];
 let store: Map<string, string>;
 let storage: ReturnType<typeof memoryStore>;
+// What the operator is looking at NOW (App's contextRef / generation).
+let currentScope = "";
+let currentGeneration = "3";
 
 function memoryStore() {
   const m = new Map<string, string>();
@@ -67,29 +83,20 @@ const runAction = () =>
     setToast: (m) => toasts.push(m),
     addActivity: (_t, detail, _s, tone) => activities.push({ detail, tone }),
     setConnection: () => {},
+    getContext: () => currentScope,
+    getGeneration: () => currentGeneration,
   });
 
-function outcome(
-  status: "accepted" | "applied",
-  command: ExecutionCommand,
-): ExecutionCommandResponse {
-  return {
-    replayed: false,
-    outcome: {
-      tenant_id: TENANT,
-      business_session_id: STREAM,
-      runtime_session_id: "rt-1",
-      generation: "3",
-      command_id: "x",
-      command,
-      actor_id: "a",
-      requested_at: "2026-10-05T10:00:00Z",
-      status,
-      result_at: "2026-10-05T10:00:01Z",
-      effect: status === "applied" ? "closing_started" : undefined,
-    },
-  };
-}
+const CAPS_WITH = {
+  version: "p0.execution.v1" as const,
+  available: ["command.end", "command.interrupt", "command.emergency_end", "merchant.outcomes.v1"],
+};
+const CAPS_WITHOUT = {
+  version: "p0.execution.v1" as const,
+  available: ["command.end", "command.interrupt", "command.emergency_end"],
+};
+const observe = (caps = CAPS_WITH, generation = "3", stream = STREAM) =>
+  shownExecutions.observe(TENANT, stream, { state: { generation }, capabilities: caps });
 
 function setup() {
   const s = memoryStore();
@@ -105,18 +112,10 @@ function setup() {
   toasts = [];
   activities = [];
   posts = [];
-  shownExecutions.remember(STREAM, {
-    generation: "3",
-    capabilities: {
-      version: "p0.execution.v1",
-      available: [
-        "command.end",
-        "command.interrupt",
-        "command.emergency_end",
-        "merchant.outcomes.v1",
-      ],
-    },
-  });
+  currentScope = `${TENANT}|${STREAM}`;
+  currentGeneration = "3";
+  shownExecutions.reset();
+  observe();
   const a = api as unknown as Record<string, unknown>;
   a.getAIRuntimeSession = async () => ({
     id: "rt-1",
@@ -125,24 +124,26 @@ function setup() {
   a.getStreamReadiness = async () => ({ preparation_mode: "merchant_preparation_required" });
   a.getAIRuntimeExecution = async () => ({
     state: { tenant_id: TENANT, business_session_id: STREAM, generation: "3", sequence: 1 },
-    capabilities: (shownExecutions.get(STREAM) as { capabilities: unknown }).capabilities,
+    capabilities:
+      (shownExecutions.get(STREAM) as { capabilities: unknown } | undefined)?.capabilities ??
+      CAPS_WITH,
   });
   a.listStreams = async () => [];
   a.stopAIRuntime = async () => ({ id: "rt-1" });
 }
 function teardown() {
   for (const k of patched) (api as never)[k] = saved[k] as never;
-  shownExecutions.forget(STREAM);
+  shownExecutions.reset();
   globalThis.window = originalWindow;
 }
 
 const stream = { id: STREAM, status: "live", platform: "facebook", title: "t" } as never;
-function runtimeActions(outcomesFlag: boolean) {
+function runtimeActions(outcomesFlag: boolean, action = runAction()) {
   return createRuntimeActions({
     outcomesFlag,
     upsertStream: () => {},
     refreshProfessionalStudio: async () => {},
-    runAction: runAction(),
+    runAction: action,
     activeTenantID: TENANT,
     selectedStream: stream,
     selectedAvatarID: "",
@@ -156,10 +157,10 @@ function runtimeActions(outcomesFlag: boolean) {
     setLiveAvatarMediaToken: () => {},
   } as never);
 }
-function projectsActions(outcomesFlag: boolean) {
+function projectsActions(outcomesFlag: boolean, action = runAction()) {
   const ctx = {
     outcomesFlag,
-    runAction: runAction(),
+    runAction: action,
     activeTenantID: TENANT,
     selectedStream: stream,
     upsertStream: () => {},
@@ -179,20 +180,46 @@ const pending = () =>
     generation: "3",
   });
 const lastToast = () => toasts[toasts.length - 1] ?? "";
+const noGoodActivity = () => activities.every((a) => a.tone !== "good");
 
-function answer(status: "accepted" | "applied") {
+type Mutate = (r: ExecutionCommandResponse) => void;
+function respond(
+  status: "accepted" | "applied" | "rejected",
+  mutate?: Mutate,
+  gate?: Promise<void>,
+) {
   (api as unknown as Record<string, unknown>).requestAIRuntimeCommand = async (
-    _t: string,
-    _s: string,
+    tenantID: string,
+    streamID: string,
     command: ExecutionCommand,
     id: string,
+    _requestedAt: string,
+    generation: string,
   ) => {
     posts.push(id);
-    const r = outcome(status, command);
-    r.outcome.command_id = id;
+    if (gate) await gate;
+    const r: ExecutionCommandResponse = {
+      replayed: false,
+      outcome: {
+        tenant_id: tenantID,
+        business_session_id: streamID,
+        runtime_session_id: "rt-1",
+        generation,
+        command_id: id,
+        command,
+        actor_id: "a",
+        requested_at: "2026-10-05T10:00:00Z",
+        status,
+        result_at: "2026-10-05T10:00:01Z",
+        effect: status === "applied" ? "closing_started" : undefined,
+        reason_code: status === "rejected" ? "stale_generation" : undefined,
+      },
+    };
+    mutate?.(r);
     return r;
   };
 }
+const answer = (status: "accepted" | "applied") => respond(status);
 function lose() {
   (api as unknown as Record<string, unknown>).requestAIRuntimeCommand = async (
     _t: string,
@@ -204,7 +231,14 @@ function lose() {
     throw new ApiError("offline", "NETWORK_ERROR", 503);
   };
 }
+const deferred = () => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  return { gate, release };
+};
+const tick = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
+// ---- 1. completion truth, every entry point -------------------------------------------------
 test("Stop (runtime): an accepted End is 'chờ xác nhận', not 'hoàn tất' nor green, and its id is remembered", async () => {
   answer("accepted");
   await runtimeActions(true).stopAIRuntime();
@@ -225,7 +259,7 @@ test("Interrupt: accepted is unconfirmed and remembered", async () => {
   answer("accepted");
   await runtimeActions(true).interruptAIRuntime();
   assert.match(lastToast(), /chờ xác nhận/);
-  assert.doesNotMatch(activities.map((a) => a.tone).join(), /good/);
+  assert.equal(noGoodActivity(), true);
   assert.equal(pending()[0]?.command, "interrupt");
 });
 
@@ -238,14 +272,23 @@ test("Studio Stop and Emergency (projects): accepted is unconfirmed and remember
     await projectsActions(true).transitionStream(action, "r");
     assert.match(lastToast(), /chờ xác nhận/, action);
     assert.doesNotMatch(lastToast(), /hoàn tất/, action);
-    assert.equal(
-      activities.some((a) => a.tone === "good"),
-      false,
-      action,
-    );
+    assert.equal(noGoodActivity(), true, action);
     assert.equal(pending().length, 1, action);
     assert.equal(pending()[0].command, action === "stop" ? "end" : "emergency_end");
   }
+});
+
+test("rescue path: accepted is unconfirmed", async () => {
+  answer("accepted");
+  await runtimeActions(true).runRescueCommand(
+    "end",
+    "3",
+    () => {},
+    () => {},
+  );
+  assert.match(lastToast(), /chờ xác nhận/);
+  assert.equal(noGoodActivity(), true);
+  assert.equal(pending().length, 1);
 });
 
 test("a transport-unknown result is 'chưa xác nhận', not a failure, and the id survives", async () => {
@@ -258,15 +301,23 @@ test("a transport-unknown result is 'chưa xác nhận', not a failure, and the 
   assert.equal(pending()[0].command_id, posts[0]);
 });
 
-test("applied is still success; an applied command also leaves its id (bounded pointer)", async () => {
-  answer("applied");
-  await runtimeActions(true).stopAIRuntime();
-  assert.match(lastToast(), /hoàn tất/);
-  assert.equal(activities[0].tone, "good");
-  assert.equal(pending().length, 1);
+test("applied (correlated) is still success on every entry point", async () => {
+  for (const run of [
+    () => runtimeActions(true).stopAIRuntime(),
+    () => runtimeActions(true).interruptAIRuntime(),
+    () => runtimeActions(true).runRescueCommand("end", "3"),
+    () => projectsActions(true).transitionStream("stop", "r"),
+  ]) {
+    toasts = [];
+    activities = [];
+    answer("applied");
+    await run();
+    assert.match(lastToast(), /hoàn tất/);
+    assert.equal(activities[0].tone, "good");
+  }
 });
 
-test("slice off (flag and capability not both on): old behavior and nothing stored", async () => {
+test("flag off: old behavior everywhere, nothing stored", async () => {
   answer("accepted");
   await runtimeActions(false).stopAIRuntime();
   assert.match(lastToast(), /hoàn tất/, "pre-021: accepted resolved as before");
@@ -278,53 +329,10 @@ test("slice off (flag and capability not both on): old behavior and nothing stor
   assert.equal(pending().length, 0);
 });
 
-test("a command that is not recorded stays recoverable until applied/rejected", () => {
-  for (const state of ["pending", "accepted", "unknown", "unavailable", "not_recorded"] as const)
-    assert.equal(isUnresolved(state), true, state);
-  for (const state of ["applied", "rejected", "sending"] as const)
-    assert.equal(isUnresolved(state), false, state);
-});
-
-test("divergent execution reads: the slice follows the shared store, so an accepted End is never 'hoàn tất'", async () => {
-  // App's own read FAILED (it forgets the entry) while RescueControls' read succeeded (it
-  // remembers the capabilities it uses): both write the ONE shared store the sender reads.
-  shownExecutions.forget(STREAM);
-  assert.equal(outcomesLiveFor(true, shownExecutions, STREAM), false);
-  shownExecutions.remember(STREAM, {
-    generation: "3",
-    capabilities: {
-      version: "p0.execution.v1",
-      available: ["command.end", "merchant.outcomes.v1"],
-    },
-  });
-  assert.equal(outcomesLiveFor(true, shownExecutions, STREAM), true);
-  answer("accepted");
-  // the rescue path (runRescueCommand) with the flag on
-  const actions = runtimeActions(true);
-  await actions.runRescueCommand(
-    "end",
-    "3",
-    () => {},
-    () => {},
-  );
-  assert.match(lastToast(), /chờ xác nhận/);
-  assert.doesNotMatch(lastToast(), /hoàn tất/);
-  assert.equal(
-    activities.some((a) => a.tone === "good"),
-    false,
-  );
-  assert.equal(pending().length, 1);
-});
-
-test("reverse completion order: App's read fails AFTER RescueControls succeeded, accepted is still unconfirmed", async () => {
-  shownExecutions.remember(STREAM, {
-    generation: "3",
-    capabilities: {
-      version: "p0.execution.v1",
-      available: ["command.end", "merchant.outcomes.v1"],
-    },
-  });
-  shownExecutions.forget(STREAM); // App's own execution request then fails and deletes the entry
+test("flag on, capability ABSENT: never a false success, but NO persistence (D1)", async () => {
+  shownExecutions.reset();
+  observe(CAPS_WITHOUT); // a successful read WITHOUT merchant.outcomes.v1
+  assert.equal(outcomesLiveFor(true, shownExecutions, TENANT, STREAM), false);
   answer("accepted");
   await runtimeActions(true).runRescueCommand(
     "end",
@@ -334,31 +342,10 @@ test("reverse completion order: App's read fails AFTER RescueControls succeeded,
   );
   assert.match(lastToast(), /chờ xác nhận/);
   assert.doesNotMatch(lastToast(), /hoàn tất/);
-  assert.equal(
-    activities.some((a) => a.tone === "good"),
-    false,
-  );
-  assert.equal(pending().length, 1);
-});
-
-test("no capability information at all: an accepted End is never 'hoàn tất' (flag on)", async () => {
-  shownExecutions.forget(STREAM);
-  answer("accepted");
-  await runtimeActions(true).runRescueCommand(
-    "end",
-    "3",
-    () => {},
-    () => {},
-  );
-  assert.match(lastToast(), /chờ xác nhận/);
-  assert.doesNotMatch(lastToast(), /hoàn tất/);
-  assert.equal(
-    activities.some((a) => a.tone === "good"),
-    false,
-  );
+  assert.equal(noGoodActivity(), true);
+  assert.equal(pending().length, 0, "no recovery pointer without the capability");
   toasts = [];
-  activities = [];
-  lose(); // transport-unknown with no capability information either
+  lose();
   await runtimeActions(true).runRescueCommand(
     "end",
     "3",
@@ -366,15 +353,9 @@ test("no capability information at all: an accepted End is never 'hoàn tất' (
     () => {},
   );
   assert.match(lastToast(), /Chưa xác nhận kết quả/);
-  assert.doesNotMatch(lastToast(), /thất bại|hoàn tất/);
-  assert.equal(
-    activities.some((a) => a.tone === "good" || a.tone === "danger"),
-    false,
-  );
-});
-
-test("only a response status=applied is completion", async () => {
-  shownExecutions.forget(STREAM);
+  assert.equal(pending().length, 0);
+  // and no new fence either: the pre-021 handler behavior
+  toasts = [];
   answer("applied");
   await runtimeActions(true).runRescueCommand(
     "end",
@@ -383,21 +364,213 @@ test("only a response status=applied is completion", async () => {
     () => {},
   );
   assert.match(lastToast(), /hoàn tất/);
-  assert.equal(activities[0].tone, "good");
 });
 
-test("a late completion issued in another context writes nothing into the current one", async () => {
+test("no capability information at all: an accepted End is never 'hoàn tất' (flag on), nothing stored", async () => {
+  shownExecutions.reset();
+  answer("accepted");
+  await runtimeActions(true).runRescueCommand(
+    "end",
+    "3",
+    () => {},
+    () => {},
+  );
+  assert.match(lastToast(), /chờ xác nhận/);
+  assert.equal(noGoodActivity(), true);
+  assert.equal(pending().length, 0);
+});
+
+test("a command that is not recorded stays recoverable until applied/rejected", () => {
+  for (const state of ["pending", "accepted", "unknown", "unavailable", "not_recorded"] as const)
+    assert.equal(isUnresolved(state), true, state);
+  for (const state of ["applied", "rejected", "sending"] as const)
+    assert.equal(isUnresolved(state), false, state);
+});
+
+// ---- 1b. correlation of the response with the issued request -------------------------------------
+test("an applied response for ANOTHER command/tenant/session/generation is never success (sender path)", async () => {
+  const breakers: Array<[string, Mutate]> = [
+    ["command id", (r) => (r.outcome.command_id = "someone-else")],
+    ["command", (r) => (r.outcome.command = "interrupt")],
+    ["tenant", (r) => (r.outcome.tenant_id = "44444444-4444-4444-8444-444444444444")],
+    ["session", (r) => (r.outcome.business_session_id = OTHER_STREAM)],
+    ["generation", (r) => (r.outcome.generation = "9")],
+  ];
+  for (const [what, mutate] of breakers) {
+    for (const run of [
+      (onOutcome: () => void) => runtimeActions(true).runRescueCommand("end", "3", onOutcome),
+      () => runtimeActions(true).stopAIRuntime(),
+      () => projectsActions(true).transitionStream("stop", "r"),
+    ]) {
+      toasts = [];
+      activities = [];
+      let forwarded = 0;
+      respond("applied", mutate);
+      await run(() => forwarded++);
+      assert.match(lastToast(), /không khớp/, what);
+      assert.doesNotMatch(lastToast(), /hoàn tất/, what);
+      assert.equal(noGoodActivity(), true, what);
+      assert.equal(
+        forwarded,
+        0,
+        `${what}: an uncorrelated response is not forwarded as an outcome`,
+      );
+    }
+  }
+});
+
+test("correlates(): identity, command and id must all match; a stale_generation rejection may carry the current generation", () => {
+  const base = {
+    tenantID: TENANT,
+    sessionID: STREAM,
+    generation: "3",
+    command: "end",
+    commandID: "c1",
+  };
+  const r = (patch: Record<string, unknown> = {}) =>
+    ({
+      replayed: false,
+      outcome: {
+        tenant_id: TENANT,
+        business_session_id: STREAM,
+        runtime_session_id: "rt",
+        generation: "3",
+        command_id: "c1",
+        command: "end",
+        actor_id: "a",
+        requested_at: "x",
+        status: "applied",
+        result_at: "y",
+        ...patch,
+      },
+    }) as unknown as ExecutionCommandResponse;
+  assert.equal(correlates(r(), base), true);
+  assert.equal(correlates(undefined, base), false);
+  for (const patch of [
+    { command_id: "c2" },
+    { command: "hold" },
+    { tenant_id: "t" },
+    { business_session_id: "s" },
+    { generation: "4" },
+  ])
+    assert.equal(correlates(r(patch), base), false, JSON.stringify(patch));
+  assert.equal(
+    correlates(r({ generation: "4", status: "rejected", reason_code: "stale_generation" }), base),
+    true,
+  );
+  assert.equal(
+    correlates(r({ generation: "4", status: "rejected", reason_code: "other" }), base),
+    false,
+  );
+});
+
+// ---- 2. context fence, every entry point ---------------------------------------------------------------
+const lateEntries: Array<[string, (gate: Promise<void>) => Promise<unknown>]> = [
+  ["runtime Stop", () => runtimeActions(true).stopAIRuntime()],
+  ["Interrupt", () => runtimeActions(true).interruptAIRuntime()],
+  ["rescue End", () => runtimeActions(true).runRescueCommand("end", "3")],
+  ["Studio Stop", () => projectsActions(true).transitionStream("stop", "r")],
+  ["Studio Emergency", () => projectsActions(true).transitionStream("emergency-stop", "r")],
+];
+
+test("every entry point: a late completion issued in session A writes nothing into session B", async () => {
+  for (const [name, start] of lateEntries) {
+    toasts = [];
+    activities = [];
+    currentScope = `${TENANT}|${STREAM}`;
+    const { gate, release } = deferred();
+    respond("applied", undefined, gate);
+    const done = start(gate);
+    await tick();
+    currentScope = `${TENANT}|${OTHER_STREAM}`; // operator switched session
+    release();
+    await done;
+    assert.deepEqual(toasts, [toasts[0]], `${name}: only the 'running' toast, no completion in B`);
+    assert.doesNotMatch(toasts.join("|"), /hoàn tất|thất bại|chờ xác nhận/, name);
+    assert.deepEqual(activities, [], name);
+  }
+});
+
+test("Stop in A, switch to B DURING execution discovery, then A resolves: nothing is shown in B", async () => {
+  const discovery = deferred();
+  (api as unknown as Record<string, unknown>).getAIRuntimeExecution = async () => {
+    await discovery.gate; // slow Runtime read before the command is even issued
+    return {
+      state: { tenant_id: TENANT, business_session_id: STREAM, generation: "3", sequence: 1 },
+      capabilities: CAPS_WITH,
+    };
+  };
+  answer("applied");
+  const done = projectsActions(true).transitionStream("stop", "r");
+  await tick();
+  currentScope = `${TENANT}|${OTHER_STREAM}`; // switched while discovery is still running
+  discovery.release();
+  await done;
+  assert.equal(posts.length, 1, "the command still targets A");
+  assert.doesNotMatch(toasts.join("|"), /hoàn tất|thất bại|chờ xác nhận/);
+  assert.deepEqual(activities, []);
+});
+
+test("generation moved on: a late success/unconfirmed feedback is suppressed, a stale_generation rejection is still shown", async () => {
+  // success
+  let g = deferred();
+  respond("applied", undefined, g.gate);
+  let done = runtimeActions(true).runRescueCommand("end", "3");
+  await tick();
+  currentGeneration = "4"; // the session advanced to generation 4 (same session)
+  g.release();
+  await done;
+  assert.doesNotMatch(toasts.join("|"), /hoàn tất/);
+  assert.deepEqual(activities, []);
+  // accepted (unconfirmed) belongs to the old generation as well
+  currentGeneration = "3";
+  toasts = [];
+  g = deferred();
+  respond("accepted", undefined, g.gate);
+  done = runtimeActions(true).runRescueCommand("end", "3");
+  await tick();
+  currentGeneration = "4";
+  g.release();
+  await done;
+  assert.doesNotMatch(toasts.join("|"), /chờ xác nhận/);
+  // the command's own rejection (stale_generation) must surface its message
+  currentGeneration = "3";
+  toasts = [];
+  activities = [];
+  g = deferred();
+  respond("rejected", (r) => (r.outcome.generation = "4"), g.gate);
+  done = runtimeActions(true).runRescueCommand("end", "3");
+  await tick();
+  currentGeneration = "4";
+  g.release();
+  await done;
+  assert.match(lastToast(), /thất bại: stale_generation/);
+  assert.equal(activities.at(-1)?.tone, "danger");
+});
+
+test("without a confirmed capability nothing is fenced (pre-021 handler behavior)", async () => {
+  shownExecutions.reset();
+  observe(CAPS_WITHOUT);
+  const { gate, release } = deferred();
+  respond("applied", undefined, gate);
+  const done = runtimeActions(true).runRescueCommand("end", "3");
+  await tick();
+  currentScope = `${TENANT}|${OTHER_STREAM}`;
+  release();
+  await done;
+  assert.match(lastToast(), /hoàn tất/);
+});
+
+test("a late completion in another context writes nothing; busy state is owned by the newest action", async () => {
   let current = "tenant|A";
-  const busy: Array<string | null> = [];
   const run = createRunAction({
-    setBusyAction: (k) => busy.push(k),
+    setBusyAction: () => {},
     setToast: (m) => toasts.push(m),
     addActivity: (_t, detail, _s, tone) => activities.push({ detail, tone }),
     setConnection: () => {},
     getContext: () => current,
   });
-  let release: () => void = () => {};
-  const gate = new Promise<void>((r) => (release = r));
+  const { gate, release } = deferred();
   let succeeded = 0;
   const done = run(
     "end-A",
@@ -409,15 +582,14 @@ test("a late completion issued in another context writes nothing into the curren
     () => succeeded++,
     { fence: true },
   );
-  current = "tenant|B"; // operator switched session while A is in flight
+  current = "tenant|B";
   release();
   await done;
-  assert.deepEqual(toasts, ["Kết thúc A..."], "no success toast for A in B");
+  assert.deepEqual(toasts, ["Kết thúc A..."]);
   assert.deepEqual(activities, []);
-  assert.equal(succeeded, 0, "A's onSuccess state is not applied in B");
-  // the same for a failure and for an unconfirmed result
+  assert.equal(succeeded, 0);
   toasts = [];
-  const f = run(
+  await run(
     "x",
     "L",
     async () => {
@@ -427,9 +599,7 @@ test("a late completion issued in another context writes nothing into the curren
     undefined,
     { fence: true },
   );
-  await f;
   assert.deepEqual(toasts, ["L..."]);
-  // busy: a late completion does not clear the busy state of a newer action
   const b1: Array<string | null> = [];
   const run2 = createRunAction({
     setBusyAction: (k) => b1.push(k),
@@ -454,54 +624,85 @@ test("a late completion issued in another context writes nothing into the curren
   assert.deepEqual(b1, ["A", "B", null]);
 });
 
-test("real runtime Stop: End applied in A after switching to B shows nothing in B (fenced)", async () => {
-  let current = `${TENANT}|${STREAM}`;
-  let release: () => void = () => {};
-  const gate = new Promise<void>((r) => (release = r));
-  (api as unknown as Record<string, unknown>).requestAIRuntimeCommand = async (
-    _t: string,
-    _s: string,
-    command: ExecutionCommand,
-    id: string,
-  ) => {
-    await gate;
-    const r = outcome("applied", command);
-    r.outcome.command_id = id;
-    return r;
-  };
-  const actions = createRuntimeActions({
-    outcomesFlag: true,
-    upsertStream: () => {},
-    refreshProfessionalStudio: async () => {},
-    runAction: createRunAction({
-      setBusyAction: () => {},
-      setToast: (m) => toasts.push(m),
-      addActivity: (_t, detail, _s, tone) => activities.push({ detail, tone }),
-      setConnection: () => {},
-      getContext: () => current,
-    }),
-    activeTenantID: TENANT,
-    selectedStream: stream,
-    selectedAvatarID: "",
-    setRuntimeSession: () => {},
-    setRuntimeCatalog: () => {},
-    setMerchantPreparation: () => {},
-    setMerchantPreparationBinding: () => {},
-    setRuntimeMediaSources: () => {},
-    liveAvatarHealth: null,
-    setLiveAvatarSession: () => {},
-    setLiveAvatarMediaToken: () => {},
-  } as never);
-  const p = actions.stopAIRuntime();
-  await new Promise((r) => setTimeout(r, 20));
-  current = `${TENANT}|other-session`;
-  release();
-  await p;
+// ---- 3. eligibility survives outages, readiness does not ------------------------------------------------
+test("confirmed eligibility survives a failed read; command readiness does not; a read without the capability revokes it", () => {
+  assert.equal(outcomesLiveFor(true, shownExecutions, TENANT, STREAM), true);
+  shownExecutions.forget(STREAM); // App's second read FAILED and deleted the entry
+  assert.equal(shownExecutions.get(STREAM), undefined, "readiness is gone");
+  assert.equal(shownExecutions.generationOf(STREAM), "3", "the last confirmed generation stays");
+  assert.equal(outcomesLiveFor(true, shownExecutions, TENANT, STREAM), true, "eligibility stays");
+  assert.equal(outcomesLiveFor(false, shownExecutions, TENANT, STREAM), false, "flag off = off");
+  assert.equal(outcomesLiveFor(true, shownExecutions, TENANT, OTHER_STREAM), false, "per stream");
+  shownExecutions.observe(TENANT, STREAM, {
+    state: { generation: "3" },
+    capabilities: CAPS_WITHOUT,
+  });
   assert.equal(
-    toasts.some((t) => /hoàn tất/.test(t)),
+    outcomesLiveFor(true, shownExecutions, TENANT, STREAM),
     false,
+    "a successful read without the capability",
   );
-  assert.equal(activities.length, 0);
+  shownExecutions.confirmEligibility(TENANT, STREAM);
+  assert.equal(outcomesLiveFor(true, shownExecutions, TENANT, STREAM), true);
+  shownExecutions.reset(); // logout
+  assert.equal(outcomesLiveFor(true, shownExecutions, TENANT, STREAM), false);
+});
+
+test("outage after confirmation: unknown viewers stay unknown, legacy values only without the slice", () => {
+  const emptyAggregate = {
+    session_id: STREAM,
+    summary: { latest_viewers: 0, sample_count: 0, peak_viewers: 0, average_viewers: 0 },
+  };
+  shownExecutions.forget(STREAM); // outage
+  const live = outcomesLiveFor(true, shownExecutions, TENANT, STREAM);
+  assert.equal(live, true);
+  assert.equal(viewerCountForDisplay(live, emptyAggregate, STREAM), null, "not '0 người xem'");
+  // a supported measurement is still shown
+  assert.equal(
+    viewerCountForDisplay(
+      live,
+      {
+        session_id: STREAM,
+        summary: { latest_viewers: 5, sample_count: 3, latest_at: "2026-10-05T10:00:00Z" },
+      },
+      STREAM,
+    ),
+    5,
+  );
+  // flag on but capability absent: the pre-021 display
+  shownExecutions.observe(TENANT, STREAM, {
+    state: { generation: "3" },
+    capabilities: CAPS_WITHOUT,
+  });
+  assert.equal(
+    viewerCountForDisplay(
+      outcomesLiveFor(true, shownExecutions, TENANT, STREAM),
+      emptyAggregate,
+      STREAM,
+    ),
+    0,
+  );
+});
+
+test("outage after confirmation: Live Credit keeps the explicit disabled-vs-outage semantics", () => {
+  shownExecutions.forget(STREAM);
+  const live = outcomesLiveFor(true, shownExecutions, TENANT, STREAM);
+  // a bare 503 is an outage, not "disabled"
+  assert.deepEqual(classifyLiveCreditError(new ApiError("x", "HTTP_ERROR", 503), live), {
+    kind: "unavailable",
+  });
+  assert.deepEqual(classifyLiveCreditError(new ApiError("x", "LIVE_CREDITS_DISABLED", 503), live), {
+    kind: "off",
+  });
+  // capability absent: the pre-021 mapping
+  shownExecutions.observe(TENANT, STREAM, {
+    state: { generation: "3" },
+    capabilities: CAPS_WITHOUT,
+  });
+  const notLive = outcomesLiveFor(true, shownExecutions, TENANT, STREAM);
+  assert.deepEqual(classifyLiveCreditError(new ApiError("x", "HTTP_ERROR", 503), notLive), {
+    kind: "off",
+  });
 });
 
 test("the shared execution store notifies App-level subscribers on every change", () => {
@@ -509,13 +710,16 @@ test("the shared execution store notifies App-level subscribers on every change"
   const off = shownExecutions.subscribe(() => n++);
   const v = shownExecutions.version();
   shownExecutions.forget(STREAM);
-  shownExecutions.remember(STREAM, {
-    generation: "4",
-    capabilities: { version: "p0.execution.v1", available: [] },
-  });
+  shownExecutions.observe(TENANT, STREAM, { state: { generation: "4" }, capabilities: CAPS_WITH });
   assert.equal(n, 2);
   assert.equal(shownExecutions.version(), v + 2);
   off();
   shownExecutions.forget(STREAM);
   assert.equal(n, 2);
+});
+
+test("logout (clearTokens) drops the confirmed eligibility with the pending pointers", () => {
+  assert.equal(outcomesLiveFor(true, shownExecutions, TENANT, STREAM), true);
+  api.clearTokens();
+  assert.equal(outcomesLiveFor(true, shownExecutions, TENANT, STREAM), false);
 });
