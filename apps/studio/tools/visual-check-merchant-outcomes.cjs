@@ -991,6 +991,25 @@ const cases = {
       assert.doesNotMatch(body, /đã áp dụng/);
     },
   },
+
+  "audit-nested-outcome-mismatch": {
+    // outer record says cmd-0001/end, the nested outcome is another command's applied result
+    config: withRoutes(ok(fixtures.terminal_not_recorded), {
+      [CMD + "cmd-0001"]: ok(
+        (() => {
+          const f = JSON.parse(JSON.stringify(fixtures.command_applied));
+          f.data.outcome.command_id = "another-command";
+          f.data.outcome.command = "interrupt";
+          return f;
+        })(),
+      ),
+    }),
+    pending: [{ command_id: "cmd-0001", command: "end" }],
+    check: (body) => {
+      assert.match(body, /Kết thúc: chưa xác nhận kết quả/);
+      assert.doesNotMatch(body, /đã áp dụng/);
+    },
+  },
   "lc-ready": {
     component: "lc-ready",
     config: { routes: {} },

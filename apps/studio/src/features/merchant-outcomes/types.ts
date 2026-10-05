@@ -71,6 +71,9 @@ export interface CommandRecord {
   state: CommandRecordState;
   read_at: string;
   outcome: {
+    // The nested outcome names its own command; it must equal the outer record and the request.
+    command_id: string | null;
+    command: string | null;
     status: "applied" | "rejected" | "accepted";
     reason_code: string | null;
     effect: string | null;

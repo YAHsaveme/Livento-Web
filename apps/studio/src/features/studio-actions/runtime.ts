@@ -1,5 +1,5 @@
 import type React from "react";
-import type { RunActionOptions } from "./runAction";
+import type { ActionFx, RunActionOptions } from "./runAction";
 import { api, ApiError } from "../../api";
 import type {
   AIRuntimeCatalogPreparation,
@@ -121,7 +121,7 @@ interface RuntimeContext {
   runAction: (<T>(
     key: string,
     label: string,
-    action: () => Promise<T>,
+    action: (fx: ActionFx) => Promise<T>,
     onSuccess?: (result: T) => void,
     options?: RunActionOptions,
   ) => Promise<T | undefined>) & { capture?: () => { scope: string; generation: string } };
@@ -241,7 +241,7 @@ export function createRuntimeActions(context: RuntimeContext) {
   // generation they are pinned to) when the slice is live (flag AND confirmed capability).
   // Evaluated synchronously at the click, before any await.
   const fenceFor = (generation: string | undefined): RunActionOptions => ({
-    fence: outcomesLiveFor(outcomesFlag, shownExecutions, activeTenantID, selectedStream.id),
+    fence: outcomesFlag,
     scope: `${activeTenantID}|${selectedStream.id}`,
     generation,
   });

@@ -71,8 +71,29 @@ export function viewFromResponse(
   };
 }
 
-export function viewFromRecord(record: CommandRecord, fallbackCommand: string): CommandView {
-  const base = { id: record.command_id, command: record.command ?? fallbackCommand };
+// The audit record is THIS command only if the outer record, the nested outcome and the request
+// agree on id and command. Anything else is invalid: shown as unconfirmed, never as applied.
+export function recordMatches(
+  record: CommandRecord,
+  requested: { id: string; command: string },
+): boolean {
+  if (record.command_id !== requested.id) return false;
+  if (record.command !== null && record.command !== requested.command) return false;
+  const o = record.outcome;
+  if (o) {
+    if (o.command_id !== requested.id) return false;
+    if (o.command !== requested.command) return false;
+  }
+  return true;
+}
+
+export function viewFromRecord(
+  record: CommandRecord,
+  requested: { id: string; command: string },
+): CommandView {
+  const base = { id: requested.id, command: requested.command };
+  if (!recordMatches(record, requested))
+    return { ...base, state: "unknown", reason: null, effect: null };
   switch (record.state) {
     case "recorded": {
       const o = record.outcome;

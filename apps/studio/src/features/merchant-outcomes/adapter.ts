@@ -147,6 +147,8 @@ export function parseCommandOutcome(raw: unknown): CommandRecord {
     if (r.status !== "applied" && r.status !== "rejected" && r.status !== "accepted")
       throw shape("outcome.status");
     outcome = {
+      command_id: strOrNull(r.command_id),
+      command: safeCode(r.command),
       status: r.status,
       reason_code: safeCode(r.reason_code),
       effect: safeCode(r.effect),

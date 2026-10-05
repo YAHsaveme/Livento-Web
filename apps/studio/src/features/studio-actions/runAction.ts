@@ -16,17 +16,26 @@ export interface RunActionDeps {
   getGeneration?: () => string;
 }
 
-// Fenced actions (execution commands, P0-FB-021 flag AND capability) compare the context they
-// were ISSUED in with the current one when they finish:
+// ONE issued-context token per command. Everything a command shows (final toast, activity row,
+// fallback toasts, onSuccess state, busy-state clear) goes through this module and is compared
+// with the LIVE context:
 //  - other workspace/session: nothing is shown (not success, not failure, not busy);
 //  - same session but the generation moved on: no success / unconfirmed feedback (it belongs to
 //    the old generation), but a failure, including a stale_generation rejection, is still shown.
-// Callers that await before runAction must capture `scope` before their first await.
+// The fence applies whenever the Web flag is on (it only stops writes into the wrong screen); it
+// does not depend on capability discovery, which may still be running when the command is issued.
+// Callers that await before runAction must capture the scope BEFORE their first await
+// (`runAction.capture()`), and may pass the generation they end up pinning to.
 export interface RunActionOptions {
   fence?: boolean;
   scope?: string;
   // Pass `generation: undefined` explicitly to skip the generation comparison.
   generation?: string;
+}
+
+// What an action may show while it runs (e.g. a fallback notice). Same token, same fence.
+export interface ActionFx {
+  toast: (message: string) => void;
 }
 
 // Shared across instances: App builds a new runAction every render.
@@ -36,7 +45,7 @@ export function createRunAction(deps: RunActionDeps) {
   async function runAction<T>(
     key: string,
     label: string,
-    action: () => Promise<T>,
+    action: (fx: ActionFx) => Promise<T>,
     onSuccess?: (result: T) => void,
     options?: RunActionOptions,
   ): Promise<T | undefined> {
@@ -55,10 +64,15 @@ export function createRunAction(deps: RunActionDeps) {
       issuedGeneration === "" ||
       deps.getGeneration === undefined ||
       deps.getGeneration() === issuedGeneration;
+    const fx: ActionFx = {
+      toast: (message) => {
+        if (scopeSame() && generationSame()) deps.setToast(message);
+      },
+    };
     deps.setBusyAction(key);
     deps.setToast(`${label}...`);
     try {
-      const result = await action();
+      const result = await action(fx);
       if (!scopeSame() || !generationSame()) return result;
       onSuccess?.(result);
       deps.setToast(`${label} hoàn tất.`);

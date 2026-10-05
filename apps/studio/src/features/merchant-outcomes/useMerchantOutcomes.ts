@@ -11,6 +11,7 @@ import {
 } from "./availability";
 import {
   isUnresolved,
+  recordMatches,
   sendingView,
   unknownView,
   viewFromRecord,
@@ -106,14 +107,13 @@ export function useMerchantOutcomes(opts: {
         .getMerchantCommandOutcome(ctx.tenantID, ctx.sessionID, id, ctx.generation, token.signal)
         .then((record) => {
           if (!f.isCurrent(token)) return;
-          // The audit row must be THIS command: same id, same command (when named), same identity.
+          // The audit row must be THIS command: identity, outer and nested id/command.
           if (
             !identityMatches(record.identity, token.ctx) ||
-            record.command_id !== id ||
-            (record.command !== null && record.command !== command)
+            !recordMatches(record, { id, command })
           )
             return upsert(unknownView(id, command), key);
-          upsert(viewFromRecord(record, command), key);
+          upsert(viewFromRecord(record, { id, command }), key);
         })
         .catch((error: unknown) => {
           if (!f.isCurrent(token)) return;

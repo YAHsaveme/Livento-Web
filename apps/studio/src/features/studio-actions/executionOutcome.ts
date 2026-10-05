@@ -135,6 +135,13 @@ export function createCommandIntents(
 // execution state), never one fetched at click time.
 export type ShownExecution = { generation: string; capabilities: ExecutionCapabilities };
 
+// Generations are monotonic per session. Numeric strings compare numerically; anything else is
+// treated as "not older" (cannot be ordered, so it is accepted and replaces).
+export function generationIsOlder(candidate: string, known: string | undefined): boolean {
+  if (!known || !/^\d+$/.test(candidate) || !/^\d+$/.test(known)) return false;
+  return BigInt(candidate) < BigInt(known);
+}
+
 export function createShownExecutions() {
   const shown = new Map<string, ShownExecution>();
   // Last generation ever confirmed for a stream. Survives a failed read (it is the fence's
@@ -153,6 +160,9 @@ export function createShownExecutions() {
   const ekey = (tenantID: string, streamID: string) => `${tenantID}|${streamID}`;
   return {
     remember: (streamID: string, execution: ShownExecution) => {
+      // A late OLDER discovery (generation 3 after generation 4 was seen) is rejected here, in
+      // the store itself: it must not reopen the fence nor replace newer readiness.
+      if (generationIsOlder(execution.generation, lastGeneration.get(streamID))) return;
       shown.set(streamID, execution);
       lastGeneration.set(streamID, execution.generation);
       changed();
@@ -169,6 +179,7 @@ export function createShownExecutions() {
       streamID: string,
       loaded: { state: { generation: string }; capabilities: ExecutionCapabilities },
     ) => {
+      if (generationIsOlder(loaded.state.generation, lastGeneration.get(streamID))) return;
       shown.set(streamID, {
         generation: loaded.state.generation,
         capabilities: loaded.capabilities,

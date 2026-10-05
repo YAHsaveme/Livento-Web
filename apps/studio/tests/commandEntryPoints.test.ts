@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test as nodeTest } from "node:test";
 import { api, ApiError } from "../src/api";
 import { classifyLiveCreditError } from "../src/api/liveCredits";
@@ -9,6 +10,7 @@ import { createRunAction } from "../src/features/studio-actions/runAction";
 import {
   CommandUnconfirmed,
   correlates,
+  generationIsOlder,
   outcomesLiveFor,
   shownExecutions,
 } from "../src/features/studio-actions/executionOutcome";
@@ -548,17 +550,175 @@ test("generation moved on: a late success/unconfirmed feedback is suppressed, a 
   assert.equal(activities.at(-1)?.tone, "danger");
 });
 
-test("without a confirmed capability nothing is fenced (pre-021 handler behavior)", async () => {
-  shownExecutions.reset();
-  observe(CAPS_WITHOUT);
+test("the fence follows the flag, not capability discovery (capability absent or unknown: still fenced)", async () => {
+  for (const setupStore of [
+    () => {
+      shownExecutions.reset();
+      observe(CAPS_WITHOUT);
+    },
+    () => shownExecutions.reset(), // eligibility not (yet) known at all
+  ]) {
+    setupStore();
+    toasts = [];
+    currentScope = `${TENANT}|${STREAM}`;
+    const { gate, release } = deferred();
+    respond("applied", undefined, gate);
+    const done = runtimeActions(true).runRescueCommand("end", "3");
+    await tick();
+    currentScope = `${TENANT}|${OTHER_STREAM}`;
+    release();
+    await done;
+    assert.doesNotMatch(toasts.join("|"), /hoàn tất/);
+  }
+  // flag off: the pre-021 handler writes where it always did
+  toasts = [];
+  currentScope = `${TENANT}|${STREAM}`;
+  const g = deferred();
+  respond("applied", undefined, g.gate);
+  const done = runtimeActions(false).runRescueCommand("end", "3");
+  await tick();
+  currentScope = `${TENANT}|${OTHER_STREAM}`;
+  g.release();
+  await done;
+  assert.match(lastToast(), /hoàn tất/);
+});
+
+test("Stop from UNKNOWN eligibility: switch to B, discovery then confirms the capability, A's success still never shows in B", async () => {
+  shownExecutions.reset(); // eligibility unknown at the click
+  const discovery = deferred();
+  (api as unknown as Record<string, unknown>).getAIRuntimeExecution = async () => {
+    await discovery.gate;
+    return {
+      state: { tenant_id: TENANT, business_session_id: STREAM, generation: "3", sequence: 1 },
+      capabilities: CAPS_WITH, // the capability is confirmed only now
+    };
+  };
+  answer("applied");
+  const done = projectsActions(true).transitionStream("stop", "r");
+  await tick();
+  currentScope = `${TENANT}|${OTHER_STREAM}`;
+  discovery.release();
+  await done;
+  assert.equal(posts.length, 1);
+  assert.doesNotMatch(toasts.join("|"), /hoàn tất|thất bại|chờ xác nhận/);
+  assert.deepEqual(activities, []);
+});
+
+test("Runtime fallback notice goes through the same fenced token (never shown in another session)", async () => {
+  const gone = (gate?: Promise<void>) => {
+    (api as unknown as Record<string, unknown>).requestAIRuntimeCommand = async (
+      _t: string,
+      _s: string,
+      _c: ExecutionCommand,
+      id: string,
+    ) => {
+      posts.push(id);
+      if (gate) await gate;
+      throw new ApiError("gone", "HTTP_ERROR", 404); // Runtime gone: business-route fallback
+    };
+    (api as unknown as Record<string, unknown>).transitionStream = async () => ({
+      id: STREAM,
+      status: "stopped",
+    });
+  };
+  // control: still in A, the notice and the legacy completion are shown
+  gone();
+  await projectsActions(true).transitionStream("stop", "r");
+  assert.match(toasts.join("|"), /Runtime không phản hồi/);
+  // switched to B before the fallback runs: no notice, no completion in B
+  toasts = [];
+  activities = [];
+  currentScope = `${TENANT}|${STREAM}`;
+  shownExecutions.observe(TENANT, STREAM, { state: { generation: "3" }, capabilities: CAPS_WITH });
   const { gate, release } = deferred();
-  respond("applied", undefined, gate);
-  const done = runtimeActions(true).runRescueCommand("end", "3");
+  gone(gate);
+  const done = projectsActions(true).transitionStream("stop", "r");
   await tick();
   currentScope = `${TENANT}|${OTHER_STREAM}`;
   release();
   await done;
-  assert.match(lastToast(), /hoàn tất/);
+  assert.doesNotMatch(toasts.join("|"), /Runtime không phản hồi|hoàn tất|thất bại/);
+  assert.deepEqual(activities, []);
+});
+
+test("the shared store rejects an OLDER discovery itself: a late generation 3 never reopens the fence", async () => {
+  shownExecutions.reset();
+  observe(CAPS_WITH, "4"); // RescueControls discovered generation 4
+  shownExecutions.observe(TENANT, STREAM, {
+    state: { generation: "3" },
+    capabilities: CAPS_WITHOUT,
+  }); // App's late, older read
+  assert.equal(shownExecutions.generationOf(STREAM), "4");
+  assert.equal(shownExecutions.get(STREAM)?.generation, "4");
+  assert.deepEqual(
+    shownExecutions.get(STREAM)?.capabilities,
+    CAPS_WITH,
+    "older discovery does not replace readiness",
+  );
+  assert.equal(
+    outcomesLiveFor(true, shownExecutions, TENANT, STREAM),
+    true,
+    "nor revoke eligibility",
+  );
+  shownExecutions.remember(STREAM, { generation: "2", capabilities: CAPS_WITHOUT }); // same rule for remember()
+  assert.equal(shownExecutions.get(STREAM)?.generation, "4");
+  assert.equal(generationIsOlder("3", "4"), true);
+  assert.equal(generationIsOlder("10", "9"), false, "numeric, not lexical");
+  assert.equal(generationIsOlder("4", "4"), false);
+  assert.equal(generationIsOlder("x", "4"), false);
+  // the race through the production store as the fence's generation source
+  shownExecutions.reset();
+  observe(CAPS_WITH, "3");
+  const gated = deferred();
+  respond("applied", undefined, gated.gate);
+  const action = createRunAction({
+    setBusyAction: () => {},
+    setToast: (m) => toasts.push(m),
+    addActivity: (_t, detail, _s, tone) => activities.push({ detail, tone }),
+    setConnection: () => {},
+    getContext: () => currentScope,
+    getGeneration: () => shownExecutions.generationOf(STREAM), // production wiring, not injected
+  });
+  const done = runtimeActions(true, action).runRescueCommand("end", "3");
+  await tick();
+  observe(CAPS_WITH, "4"); // RescueControls discovers generation 4
+  observe(CAPS_WITH, "3"); // a late OLDER discovery lands afterwards
+  gated.release();
+  await done;
+  assert.doesNotMatch(toasts.join("|"), /hoàn tất/, "the gen-3 End must not report success");
+  assert.deepEqual(activities, []);
+});
+
+test("sweep: nothing reachable from an issued command writes feedback outside the fenced token", () => {
+  const read = (p: string) => readFileSync(p, "utf8");
+  const between = (src: string, from: string, to: string) =>
+    src.slice(src.indexOf(from), src.indexOf(to));
+  const projects = read("src/features/studio-actions/projects.ts");
+  const transition = between(
+    projects,
+    "async function transitionStream",
+    "async function createStream",
+  );
+  assert.doesNotMatch(transition, /setToast\(/, "Stop/Emergency fallback notice uses fx.toast");
+  assert.doesNotMatch(transition, /addActivity\(/);
+  assert.match(transition, /fx\.toast\(/);
+  assert.equal((transition.match(/runAction\(/g) ?? []).length, 3);
+  assert.equal(
+    (transition.match(/fenceOpts/g) ?? []).length >= 4,
+    true,
+    "every runAction of the flow carries the token",
+  );
+  const runtime = read("src/features/studio-actions/runtime.ts");
+  const commands = between(
+    runtime,
+    "async function stopAIRuntime",
+    "async function sayWithAIRuntime",
+  );
+  assert.doesNotMatch(commands, /setToast\(|addActivity\(/);
+  assert.equal((commands.match(/fenceFor\(/g) ?? []).length, 3, "stop, interrupt, rescue");
+  // runAction is the only place that writes the toast/activity/busy of an action
+  const handler = read("src/features/studio-actions/runAction.ts");
+  assert.equal((handler.match(/deps\.setToast\(/g) ?? []).length >= 4, true);
 });
 
 test("a late completion in another context writes nothing; busy state is owned by the newest action", async () => {

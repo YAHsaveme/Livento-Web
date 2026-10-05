@@ -1,5 +1,5 @@
 import type React from "react";
-import type { RunActionOptions } from "./runAction";
+import type { ActionFx, RunActionOptions } from "./runAction";
 import { api } from "../../api";
 import { streamActionLabel } from "../../labels";
 import type { StudioCanvasFormat } from "../../studio/studioComposition";
@@ -33,7 +33,7 @@ interface ProjectsContext {
   runAction: (<T>(
     key: string,
     label: string,
-    action: () => Promise<T>,
+    action: (fx: ActionFx) => Promise<T>,
     onSuccess?: (result: T) => void,
     options?: RunActionOptions,
   ) => Promise<T | undefined>) & { capture?: () => { scope: string; generation: string } };
@@ -125,15 +125,14 @@ export function createProjectsActions(context: ProjectsContext) {
     // Context captured BEFORE the first await (execution discovery below): the action targets
     // THIS workspace+session even if the operator switches while discovery runs.
     const issuedScope = runAction.capture?.().scope;
-    const fenceOn = outcomesLiveFor(
-      outcomesFlag,
-      shownExecutions,
-      activeTenantID,
-      selectedStream.id,
-    );
     const p0 = isP0Execution(selectedStream.platform, runtimeSession?.metadata, preparationMode);
     const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
-    if (p0 && onAir && (action === "stop" || action === "emergency-stop")) {
+    const stopFlow = p0 && onAir && (action === "stop" || action === "emergency-stop");
+    // ONE issued-context token for the whole Stop/Emergency flow (every outcome of it: final
+    // toast, activity, fallback notice, onSuccess state, busy clear). It applies whenever the Web
+    // flag is on, because capability discovery may still be running when the operator clicks.
+    const fenceOpts = { fence: outcomesFlag && stopFlow, scope: issuedScope };
+    if (stopFlow) {
       setBusyAction?.(`stream-${action}`);
       await refreshShownExecution();
     }
@@ -156,9 +155,15 @@ export function createProjectsActions(context: ProjectsContext) {
         throw error;
       });
     if (route.kind === "blocked") {
-      await runAction(`stream-${action}`, streamActionLabel(action), async () => {
-        throw new Error(route.message);
-      });
+      await runAction(
+        `stream-${action}`,
+        streamActionLabel(action),
+        async () => {
+          throw new Error(route.message);
+        },
+        undefined,
+        fenceOpts,
+      );
       return;
     }
     if (route.kind === "command") {
@@ -166,7 +171,7 @@ export function createProjectsActions(context: ProjectsContext) {
       await runAction(
         `stream-${action}`, // the Stop / Emergency button the operator pressed shows busy
         streamActionLabel(action),
-        () =>
+        (fx) =>
           sendExecutionCommand(activeTenantID, selectedStream.id, command, shown?.generation, {
             flag: outcomesFlag,
           }).catch(async (error) => {
@@ -174,7 +179,8 @@ export function createProjectsActions(context: ProjectsContext) {
             // once to the business route; the server decides.
             if (!isRuntimeGone(error)) throw error;
             shownExecutions.forget(selectedStream.id);
-            setToast("Runtime không phản hồi: đang kết thúc qua đường nghiệp vụ.");
+            // through the same issued-context token: never shown in another session
+            fx.toast("Runtime không phản hồi: đang kết thúc qua đường nghiệp vụ.");
             return legacyTransition();
           }),
         async () => {
@@ -183,7 +189,7 @@ export function createProjectsActions(context: ProjectsContext) {
           );
           if (fresh) upsertStream(fresh);
         },
-        { fence: fenceOn, scope: issuedScope, generation: shown?.generation },
+        { ...fenceOpts, generation: shown?.generation },
       );
       return;
     }
@@ -206,6 +212,7 @@ export function createProjectsActions(context: ProjectsContext) {
           ...current,
         ]);
       },
+      fenceOpts,
     );
   }
 

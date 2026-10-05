@@ -23,6 +23,8 @@ import {
 import {
   sendingView,
   unknownView,
+  commandText,
+  recordMatches,
   viewFromRecord,
   viewFromResponse,
 } from "../src/features/merchant-outcomes/commandView";
@@ -67,6 +69,7 @@ const terminalOf = (o: MerchantOutcomes): TerminalData => {
   return (o.terminal as { data: TerminalData }).data;
 };
 
+const REQ = { id: "cmd-0001", command: "end" };
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const SESSION = "22222222-2222-4222-8222-222222222222";
 const ctx = { tenantID: TENANT, sessionID: SESSION, generation: "3" };
@@ -659,22 +662,19 @@ test("only a correlated status=applied is applied; accepted is pending, not succ
 });
 
 test("durable command records: applied end is closing, rejected keeps its reason, pending stays unresolved", () => {
-  const applied = viewFromRecord(parseCommandOutcome(body("command_applied")), "end");
+  const applied = viewFromRecord(parseCommandOutcome(body("command_applied")), REQ);
   assert.equal(applied.state, "applied");
   assert.equal(applied.effect, "closing_started");
-  const rejected = viewFromRecord(parseCommandOutcome(body("command_rejected")), "end");
+  const rejected = viewFromRecord(parseCommandOutcome(body("command_rejected")), REQ);
   assert.equal(rejected.state, "rejected");
   assert.equal(rejected.reason, "stale_generation");
+  assert.equal(viewFromRecord(parseCommandOutcome(body("command_pending")), REQ).state, "pending");
   assert.equal(
-    viewFromRecord(parseCommandOutcome(body("command_pending")), "end").state,
-    "pending",
-  );
-  assert.equal(
-    viewFromRecord(parseCommandOutcome(body("command_not_recorded")), "end").state,
+    viewFromRecord(parseCommandOutcome(body("command_not_recorded")), REQ).state,
     "not_recorded",
   );
   assert.equal(
-    viewFromRecord(parseCommandOutcome(body("command_unavailable")), "end").state,
+    viewFromRecord(parseCommandOutcome(body("command_unavailable")), REQ).state,
     "unavailable",
   );
 });
@@ -1014,4 +1014,40 @@ test("a response is shown as applied only when it correlates with the expected i
       "unknown",
       JSON.stringify(patch),
     );
+});
+
+test("recovery: the NESTED outcome must name the requested command id and command (real adapter + view)", () => {
+  // outer record says cmd-0001/end, the nested outcome is another command's applied result
+  const mutate = (patch: Record<string, unknown>) => {
+    const b = body("command_applied");
+    Object.assign(b.outcome, patch);
+    return parseCommandOutcome(b);
+  };
+  const applied = parseCommandOutcome(body("command_applied"));
+  assert.equal(applied.outcome?.command_id, "cmd-0001", "the adapter keeps the nested id");
+  assert.equal(applied.outcome?.command, "end", "...and the nested command");
+  assert.equal(recordMatches(applied, REQ), true);
+  assert.equal(viewFromRecord(applied, REQ).state, "applied");
+  for (const patch of [
+    { command_id: "another-command", command: "interrupt" },
+    { command_id: "another-command" },
+    { command: "interrupt" },
+    { command_id: undefined },
+    { command: undefined },
+  ]) {
+    const rec = mutate(patch);
+    assert.equal(recordMatches(rec, REQ), false, JSON.stringify(patch));
+    const view = viewFromRecord(rec, REQ);
+    assert.equal(view.state, "unknown", JSON.stringify(patch));
+    assert.equal(commandText(view).includes("đã áp dụng"), false, JSON.stringify(patch));
+  }
+  // outer mismatches
+  const outerId = parseCommandOutcome({ ...body("command_applied"), command_id: "cmd-9" });
+  assert.equal(viewFromRecord(outerId, REQ).state, "unknown");
+  const outerCmd = parseCommandOutcome({ ...body("command_applied"), command: "hold" });
+  assert.equal(viewFromRecord(outerCmd, REQ).state, "unknown");
+  // the same holds for a rejected record
+  const rej = body("command_rejected");
+  rej.outcome.command_id = "another-command";
+  assert.equal(viewFromRecord(parseCommandOutcome(rej), REQ).state, "unknown");
 });
