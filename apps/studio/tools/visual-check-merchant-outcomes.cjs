@@ -1,0 +1,360 @@
+// P0-FB-021 Web: truthful merchant outcomes. Renders the real RescueControls (with the real hook,
+// adapters and fencing), UsagePanel LiveCreditBlock and CommandCenter against a running Vite
+// dev server (LIVENTO_VISUAL_BASE_URL, default http://127.0.0.1:4174) at 1440 and 390 px. The
+// only mock is window.fetch, which serves the API's golden fixtures
+// (tests/fixtures/merchantOutcomes, exact bodies of the real handlers). Screenshots go to the
+// git-ignored output/ directory.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const base = process.env.LIVENTO_VISUAL_BASE_URL || "http://127.0.0.1:4174";
+const output = path.resolve(__dirname, "../../../output/playwright/021-merchant-outcomes");
+const fixtureDir = path.resolve(__dirname, "../tests/fixtures/merchantOutcomes");
+const fixture = (name) => fs.readFileSync(path.join(fixtureDir, name + ".json"), "utf8");
+const fixtures = Object.fromEntries(
+  fs
+    .readdirSync(fixtureDir)
+    .map((f) => [f.replace(/\.json$/, ""), JSON.parse(fixture(f.slice(0, -5)))]),
+);
+
+const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="fixture" style="padding:24px;max-width:100%;box-sizing:border-box"></main>
+<script type="module">
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+await import('/src/styles.scss'); await import('/src/studio-experience.scss');
+const {RescueControls}=await import('/src/components/RescueControls.tsx');
+const {LiveCreditBlock}=await import('/src/components/budget/LiveCreditBlock.tsx');
+const {CommandCenter}=await import('/src/components/CommandCenter.tsx');
+const {api}=await import('/src/api.ts');
+const {addPending}=await import('/src/features/merchant-outcomes/pendingCommands.ts');
+const {metrics,aiHosts,aiConfigs,streams}=await import('/src/mockData.ts');
+const params=new URL(location.href).searchParams;
+const caseName=params.get('case');
+const cfg=JSON.parse(window.name||'{}'); // {routes:{...}, pending:[...], flag:bool}
+const exp=Math.floor(Date.now()/1000)+3600;
+const jwt='h.'+btoa(JSON.stringify({sub:'user-visual',exp})).replace(/=+$/,'')+'.s';
+api.setTokens({access_token:jwt,refresh_token:'x',expires_in:3600});
+const TENANT='11111111-1111-4111-8111-111111111111', SESSION='22222222-2222-4222-8222-222222222222';
+window.__requests=[];
+const realFetch=window.fetch.bind(window);
+window.fetch=async(input,init)=>{
+  const url=String(input);
+  if(!url.includes('/api/v1/')) return realFetch(input,init);
+  const method=(init&&init.method)||'GET';
+  window.__requests.push(method+' '+url);
+  const hit=Object.entries(cfg.routes||{}).find(([k])=>url.includes(k));
+  if(!hit) return new Response(JSON.stringify({success:false,error:{code:'NOT_MOCKED',message:'x'}}),{status:500,headers:{'content-type':'application/json'}});
+  const [status,body]=hit[1];
+  return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
+};
+for(const p of cfg.pending||[]) addPending(window.sessionStorage,{userID:'user-visual',tenantID:TENANT,sessionID:SESSION,generation:'3'},p);
+const noop=()=>{};
+const stream={...streams[0],id:SESSION,status:'live',platform:'facebook'};
+const rescue=(flag)=>React.createElement(RescueControls,{tenantID:TENANT,stream,runtimeKey:'rt-0001',canOperate:true,busyAction:null,
+  onCommand:async()=>undefined,onForceEmergencyStop:noop,merchantOutcomes:flag});
+const summary={balance_ms:5400500,granted_ms:100*3600000,used_ms:1800000,outstanding_lease_ms:60000,
+ sessions:[{business_session_id:'0123456789abcdef',generation:'g1',billed_ms:1800000,settled_through:'2026-10-03T01:00:00Z',stop_reason:'entitlement_exhausted',finalized:true},
+ {business_session_id:'fedcba9876543210',generation:'g1',billed_ms:5,settled_through:null,stop_reason:null,finalized:false}],
+ last_adjustment:{reason_code:'support_credit',direction:'credit',amount_ms:600000,created_at:'2026-10-02T10:00:00Z'}};
+const command=(flag)=>React.createElement(CommandCenter,{metrics,selectedStream:streams[0],activeHost:aiHosts[0],activeConfig:aiConfigs[0],readiness:50,viewerCount:0,activity:[],connection:'connected',busyAction:null,scriptText:'',onScriptChange:noop,onCreateStream:noop,onMediaJob:noop,onRoutePlatform:noop,onEvaluate:noop,entitlementExhausted:true,merchantOutcomes:flag});
+const lc=(state,flag)=>React.createElement(LiveCreditBlock,{state,merchantOutcomes:flag});
+const el={
+  rescue:()=>rescue(cfg.flag),
+  'lc-ready':()=>lc({kind:'ready',summary},true),
+  'lc-disabled':()=>lc({kind:'off'},true),
+  'lc-outage':()=>lc({kind:'unavailable'},true),
+  'lc-ready-flagoff':()=>lc({kind:'ready',summary},false),
+  'cmd-banner':()=>command(true),
+  'cmd-banner-flagoff':()=>command(false),
+}[cfg.component||'rescue']();
+createRoot(document.getElementById('fixture')).render(el);
+</script></body></html>`;
+
+const ok = (body) => [200, body];
+const exec = (hold) => ({
+  success: true,
+  data: {
+    state: {
+      tenant_id: "11111111-1111-4111-8111-111111111111",
+      business_session_id: "22222222-2222-4222-8222-222222222222",
+      runtime_session_id: "rt-0001",
+      generation: "3",
+      sequence: 30,
+      phase: "selling",
+      runtime_ready: true,
+      first_ai_broadcast: true,
+      ...(hold == null ? {} : { hold }),
+    },
+    capabilities: {
+      version: "p0.execution.v1",
+      available: [
+        "command.hold",
+        "command.resume",
+        "command.interrupt",
+        "command.end",
+        "command.emergency_end",
+        "merchant.outcomes.v1",
+      ],
+    },
+  },
+});
+const OUT = "/ai-runtime/sessions/22222222-2222-4222-8222-222222222222/outcomes";
+const CMD = "/ai-runtime/sessions/22222222-2222-4222-8222-222222222222/execution/commands/";
+const EXEC = "/ai-runtime/sessions/22222222-2222-4222-8222-222222222222/execution";
+const withRoutes = (outcomesRes, extra = {}, hold = { held: false }) => ({
+  flag: true,
+  routes: {
+    [OUT]: outcomesRes,
+    [CMD + "cmd-0001"]: ok(fixtures.command_pending),
+    [EXEC]: ok(exec(hold)),
+    ...extra,
+  },
+});
+const err = (name, status) => [status, fixtures[name]];
+const ENDED = "terminal_ended";
+
+// name -> { config, checks(body, page) }
+const cases = {
+  "ended-lag": {
+    config: withRoutes(ok(fixtures[ENDED])),
+    check: (body) => {
+      assert.match(body, /Kết thúc bình thường theo yêu cầu của bạn/);
+      assert.match(body, /Đang đồng bộ trạng thái phiên/);
+      assert.match(body, /Trạng thái phiên \(kinh doanh\): live/);
+      assert.match(body, /Dọn dẹp: Đã dọn dẹp xong/);
+      assert.match(body, /Chưa đọc được trạng thái thực thi|Phiên AI đã có bản ghi kết thúc/);
+      assert.match(body, /chưa có số liệu \(không phải 0\)/);
+      assert.doesNotMatch(body, /Đã đồng bộ/);
+      assert.doesNotMatch(body, /\b0 người xem|doanh thu: 0|đơn hàng: 0/i);
+    },
+  },
+  "failed-cleanup": {
+    config: withRoutes(ok(fixtures.terminal_failed)),
+    check: (body) => {
+      assert.match(body, /Thất bại/);
+      assert.match(body, /Mất kết nối với bộ điều khiển AI/);
+      assert.match(body, /Đang thử dọn dẹp lại/);
+      assert.match(body, /Đã đồng bộ lúc/);
+      assert.doesNotMatch(body, /Đã kết thúc\b/);
+    },
+  },
+  canceled: {
+    config: withRoutes(ok(fixtures.terminal_canceled)),
+    check: (body) => {
+      assert.match(body, /Đã hủy/);
+      assert.match(body, /Đã hủy trước khi phát cho người xem/);
+    },
+  },
+  "hold-known": {
+    config: withRoutes(ok(fixtures.execution_available_hold), {}, { held: true }),
+    check: (body) => {
+      assert.match(body, /AI đang tạm giữ/);
+      assert.match(body, /Chưa xác nhận người xem trên Facebook/);
+      assert.match(body, /Chưa có bản ghi kết thúc/);
+      assert.doesNotMatch(body, /Đã đồng bộ|Đã kết thúc/);
+    },
+  },
+  "hold-unknown": {
+    config: (() => {
+      const f = JSON.parse(JSON.stringify(fixtures.execution_available_hold));
+      delete f.data.execution.data.hold;
+      return withRoutes(ok(f), {}, null);
+    })(),
+    check: async (body, page) => {
+      assert.match(body, /Chưa rõ trạng thái tạm giữ AI/);
+      assert.doesNotMatch(body, /AI không tạm giữ/);
+      assert.equal(
+        await page.getByRole("button", { name: /Tạm giữ AI|Tiếp tục AI/ }).isDisabled(),
+        true,
+      );
+    },
+  },
+  outage: {
+    config: withRoutes(err("error_unavailable", 503)),
+    check: async (body, page) => {
+      assert.match(body, /Chưa cập nhật được/);
+      assert.doesNotMatch(body, /chưa được bật/);
+      assert.doesNotMatch(body, /Đã kết thúc|Kết thúc bình thường/);
+      await page.getByRole("button", { name: "Thử lại" }).waitFor();
+    },
+  },
+  disabled: {
+    config: withRoutes(err("error_disabled", 503)),
+    check: (body) => {
+      assert.match(body, /chưa được bật/);
+      assert.doesNotMatch(body, /Chưa cập nhật được/);
+    },
+  },
+  "cmd-pending": {
+    config: withRoutes(ok(fixtures.terminal_not_recorded), {}, { held: false }),
+    pending: [{ command_id: "cmd-0001", command: "end" }],
+    check: (body) => {
+      assert.match(body, /Kết thúc: chưa xác nhận kết quả \(đang chờ\)/);
+      assert.doesNotMatch(body, /đã áp dụng/);
+      assert.doesNotMatch(body, /bị từ chối/);
+    },
+    after: (requests) => {
+      assert.equal(requests.filter((r) => r.startsWith("POST")).length, 0, "never auto-resubmits");
+      assert.ok(requests.some((r) => r.includes(CMD + "cmd-0001?expected_generation=3")));
+    },
+  },
+  "cmd-applied": {
+    config: withRoutes(ok(fixtures.terminal_not_recorded), {
+      [CMD + "cmd-0001"]: ok(fixtures.command_applied),
+    }),
+    pending: [{ command_id: "cmd-0001", command: "end" }],
+    check: (body) => {
+      assert.match(body, /Kết thúc: đã áp dụng · Đang kết thúc \(chưa hoàn tất\)/);
+      assert.doesNotMatch(body, /Đã kết thúc\b/);
+    },
+  },
+  "cmd-rejected": {
+    config: withRoutes(ok(fixtures.terminal_not_recorded), {
+      [CMD + "cmd-0001"]: ok(fixtures.command_rejected),
+    }),
+    pending: [{ command_id: "cmd-0001", command: "end" }],
+    check: (body) => {
+      assert.match(body, /Kết thúc: bị từ chối \(stale_generation\)/);
+      assert.doesNotMatch(body, /đã áp dụng/);
+    },
+  },
+  "cmd-unavailable": {
+    config: withRoutes(ok(fixtures.terminal_not_recorded), {
+      [CMD + "cmd-0001"]: ok(fixtures.command_unavailable),
+    }),
+    pending: [{ command_id: "cmd-0001", command: "end" }],
+    check: (body) => assert.match(body, /chưa đọc được kết quả lệnh/),
+  },
+  "flag-off": {
+    config: { ...withRoutes(ok(fixtures[ENDED])), flag: false },
+    check: async (body, page) => {
+      assert.equal(await page.getByTestId("merchant-outcomes").count(), 0);
+      assert.match(body, /Điều khiển cứu hộ KOL AI/);
+    },
+    after: (requests) =>
+      assert.equal(
+        requests.filter((r) => /\/outcomes|\/execution\/commands\//.test(r)).length,
+        0,
+        "flag off makes no new request",
+      ),
+  },
+  "no-capability": {
+    config: (() => {
+      const c = withRoutes(ok(fixtures[ENDED]));
+      c.routes[EXEC][1].data.capabilities.available = ["command.hold"];
+      return c;
+    })(),
+    check: async (body, page) =>
+      assert.equal(await page.getByTestId("merchant-outcomes").count(), 0),
+    after: (requests) =>
+      assert.equal(
+        requests.filter((r) => /\/outcomes/.test(r)).length,
+        0,
+        "no capability, no read",
+      ),
+  },
+  "lc-ready": {
+    component: "lc-ready",
+    config: { routes: {} },
+    check: (body) => {
+      assert.match(
+        body,
+        /Điều chỉnh gần nhất của cả không gian làm việc \(không riêng phiên này\)/,
+      );
+      assert.match(body, /Đang tính \(tạm tính, chưa chốt\)/);
+      assert.match(body, /1:30:00\.500/);
+    },
+  },
+  "lc-disabled": {
+    component: "lc-disabled",
+    config: { routes: {} },
+    check: (body) => assert.match(body, /Hệ thống báo Live Credit chưa được bật/),
+  },
+  "lc-outage": {
+    component: "lc-outage",
+    config: { routes: {} },
+    check: (body) => {
+      assert.match(body, /Chưa đọc được thời gian Live Credit/);
+      assert.doesNotMatch(body, /chưa được bật|chưa bật/);
+    },
+  },
+  "lc-ready-flagoff": {
+    component: "lc-ready-flagoff",
+    config: { routes: {} },
+    check: (body) => {
+      assert.match(body, /Điều chỉnh gần nhất/);
+      assert.doesNotMatch(body, /của cả không gian làm việc/);
+    },
+  },
+  "cmd-banner": {
+    component: "cmd-banner",
+    config: { routes: {} },
+    check: (body) => {
+      assert.match(body, /Quyết định dừng/);
+      assert.match(body, /lý do dừng: hết\s+thời gian Live Credit/);
+    },
+  },
+  "cmd-banner-flagoff": {
+    component: "cmd-banner-flagoff",
+    config: { routes: {} },
+    check: (body) => assert.match(body, /Phiên live đã dừng vì hết thời gian Live\s+Credit/),
+  },
+};
+
+(async () => {
+  fs.mkdirSync(output, { recursive: true });
+  const browser = await chromium.launch({ headless: true });
+  const preview = path.join(__dirname, ".021-preview.html");
+  fs.writeFileSync(preview, html);
+  const results = [];
+  try {
+    for (const width of [1440, 390]) {
+      for (const [name, spec] of Object.entries(cases)) {
+        const page = await browser.newPage({
+          viewport: { width, height: width === 390 ? 844 : 900 },
+        });
+        const errors = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        await page.addInitScript(
+          (cfg) => {
+            window.name = JSON.stringify(cfg);
+          },
+          { ...spec.config, component: spec.component, pending: spec.pending },
+        );
+        await page.goto(base + "/tools/.021-preview.html?case=" + name);
+        await page.locator("#fixture > *").first().waitFor();
+        if (!spec.component) {
+          // wait until the first outcomes/commands read has settled
+          await page.waitForFunction(
+            () => !document.querySelector("#fixture").innerText.includes("Đang tải kết quả phiên"),
+            null,
+            { timeout: 8000 },
+          );
+        }
+        await page.waitForTimeout(300);
+        const body = await page.locator("#fixture").innerText();
+        await spec.check(body, page);
+        if (spec.after) spec.after(await page.evaluate(() => window.__requests));
+        await page.screenshot({
+          path: path.join(output, "merchant-outcomes-" + name + "-" + width + ".png"),
+          fullPage: true,
+        });
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > innerWidth + 1,
+        );
+        assert.equal(overflow, false, "overflow at " + width + " in " + name);
+        assert.deepEqual(errors, []);
+        results.push({ width, name, overflow });
+        await page.close();
+      }
+    }
+    console.log(JSON.stringify(results));
+  } finally {
+    await browser.close();
+    if (!process.env.KEEP) fs.unlinkSync(preview);
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

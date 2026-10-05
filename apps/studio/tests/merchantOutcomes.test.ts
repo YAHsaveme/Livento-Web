@@ -35,7 +35,9 @@ import {
   cleanupLabel,
   failureClasses,
   failureLabel,
+  outcomeLabel,
   reasonCodes,
+  safeMachineCode,
   reasonLabel,
 } from "../src/features/merchant-outcomes/labels";
 import {
@@ -334,6 +336,12 @@ test("the terminal core is immutable: a later different record or reason cannot 
   assert.equal(t.reason_code, "normal_end");
   assert.equal(t.business_outcome, "ENDED");
   assert.equal(t.failure_class, null);
+  // a different record contributes nothing, not even its cleanup or reconciliation
+  other.terminal.data.cleanup = { status: "failed", attempts: 9, last_error_class: "x" };
+  other.terminal.data.reconciled_at = "2030-01-01T00:00:00Z";
+  const t2 = terminalOf(mergeOutcomes(prev, parseOutcomes(other)).value);
+  assert.equal(t2.cleanup.status, "succeeded");
+  assert.equal(t2.reconciled_at, null);
 });
 
 test("a recorded FAILED never becomes ENDED", () => {
@@ -443,6 +451,19 @@ test("an unknown reason or class gets the neutral fallback, not a guess", () => 
   assert.equal(cleanupLabel("surprise"), "Chưa rõ trạng thái dọn dẹp");
 });
 
+test('the API neutral "unknown" value renders neutrally, never as a code or a guessed reason', () => {
+  const b = body("terminal_ended");
+  b.terminal.data.reason_code = "unknown";
+  b.terminal.data.failure_class = "unknown";
+  b.terminal.data.business_outcome = "unknown";
+  const t = terminalOf(parseOutcomes(b));
+  assert.equal(reasonLabel(t.reason_code), UNKNOWN_REASON);
+  assert.equal(failureLabel(t.failure_class), UNKNOWN_FAILURE);
+  assert.equal(safeMachineCode(t.reason_code), null);
+  assert.equal(outcomeLabel(t.business_outcome), "Chưa rõ kết quả");
+  assert.equal(reconciliation(parseOutcomes(b)).kind, "syncing");
+});
+
 test("normal and emergency end read as ENDED reasons, failure keeps its class", () => {
   assert.notEqual(reasonLabel("normal_end"), reasonLabel("merchant_emergency_end"));
   const f = terminalOf(outcomes("terminal_failed"));
@@ -489,6 +510,10 @@ test("reconciliation: business status and terminal are separate; lag shows as sy
   assert.deepEqual(reconciliation(lag), { kind: "syncing" });
   const done = outcomes("terminal_failed"); // FAILED + business failed + reconciled
   assert.deepEqual(reconciliation(done), { kind: "reconciled", at: "2026-10-05T10:00:12Z" });
+  // terminal recorded, business row already ended, but the API has not confirmed reconciliation
+  const unconfirmed = body("terminal_failed");
+  unconfirmed.terminal.data.reconciled_at = null;
+  assert.deepEqual(reconciliation(parseOutcomes(unconfirmed)), { kind: "syncing" });
   // reconciled_at set but business row conflicts: still syncing, not silently overwritten
   const conflict = body("terminal_failed");
   conflict.business_status.data.status = "live";
@@ -671,6 +696,11 @@ test("pending ids are bounded, opaque, deduplicated and per user/workspace/sessi
     addPending(s, pctx, { command_id: `c${i}`, command: "end" });
   const list = listPending(s, pctx);
   assert.equal(list.length, MAX_PENDING);
+  assert.equal(
+    JSON.parse([...s.m.values()][0]).length,
+    MAX_PENDING,
+    "stored bound, not only read bound",
+  );
   assert.equal(list[list.length - 1].command_id, `c${MAX_PENDING + 2}`);
   addPending(s, pctx, { command_id: `c${MAX_PENDING + 2}`, command: "end" });
   assert.equal(listPending(s, pctx).length, MAX_PENDING);

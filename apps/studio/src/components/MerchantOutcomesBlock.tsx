@@ -9,7 +9,7 @@ import {
   reasonLabel,
   safeMachineCode,
 } from "../features/merchant-outcomes/labels";
-import { broadcastText, holdText } from "../features/merchant-outcomes/text";
+import { broadcastText } from "../features/merchant-outcomes/text";
 import type { MerchantOutcomes } from "../features/merchant-outcomes/types";
 
 const when = (iso: string | null | undefined) => {
@@ -27,7 +27,16 @@ const stateText: Record<string, string> = {
 };
 
 function Terminal({ data }: { data: MerchantOutcomes }) {
-  if (data.terminal.availability !== "available") return null;
+  if (data.terminal.availability === "not_recorded")
+    return <p className="budget-caption">{stateText.not_recorded}</p>;
+  if (data.terminal.availability !== "available")
+    return (
+      <p className="budget-caption">
+        {data.terminal.availability === "unsupported"
+          ? "Hệ thống chưa hỗ trợ bản ghi kết thúc."
+          : "Chưa đọc được bản ghi kết thúc."}
+      </p>
+    );
   const t = data.terminal.data;
   const code = safeMachineCode(t.reason_code);
   const rec = reconciliation(data);
@@ -60,7 +69,9 @@ function Terminal({ data }: { data: MerchantOutcomes }) {
       <div className="inline-controls">
         <span>
           Trạng thái phiên (kinh doanh):{" "}
-          {biz.availability === "available" ? biz.data.status : "chưa đọc được"}
+          {biz.availability === "available" && biz.data.status !== "unknown"
+            ? biz.data.status
+            : "chưa đọc được"}
         </span>
         <span>
           {rec.kind === "syncing"
@@ -120,7 +131,6 @@ export function MerchantOutcomesBlock({
                   ? "Phiên AI đã có bản ghi kết thúc."
                   : "Chưa đọc được trạng thái thực thi."}
             </span>
-            <span>{holdText(exec)}</span>
           </div>
           <Terminal data={data} />
           <p className="budget-caption">

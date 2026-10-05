@@ -17,4 +17,3 @@ export function holdText(e: ExecutionData | null): string {
   if (!e || e.hold === null) return "Chưa rõ trạng thái tạm giữ AI";
   return e.hold.held ? "AI đang tạm giữ" : "AI không tạm giữ";
 }
-

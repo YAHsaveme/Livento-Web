@@ -49,8 +49,9 @@ export const UNKNOWN_FAILURE = "Loại sự cố chưa được nhận diện";
 const has = (table: Record<string, string>, key: string | null | undefined): key is string =>
   key != null && Object.prototype.hasOwnProperty.call(table, key);
 
+// The API replaces any unrecognized value with the neutral "unknown": never shown as a code.
 export const safeMachineCode = (code: string | null | undefined): string | null =>
-  code && /^[a-z0-9_.-]{1,64}$/i.test(code) ? code : null;
+  code && code !== "unknown" && /^[a-z0-9_.-]{1,64}$/i.test(code) ? code : null;
 
 export const reasonLabel = (code: string | null | undefined) =>
   has(reasons, code) ? reasons[code] : UNKNOWN_REASON;

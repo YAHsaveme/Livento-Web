@@ -54,10 +54,7 @@ function mergeTerminal(prev: TerminalData, next: TerminalData): TerminalData {
   if (prev.terminal_record_id !== next.terminal_record_id) return prev;
   const pc = prev.cleanup;
   const nc = next.cleanup;
-  const advance =
-    pc.status !== "failed" &&
-    nc.attempts >= pc.attempts &&
-    cleanupRank[nc.status] >= cleanupRank[pc.status];
+  const advance = nc.attempts >= pc.attempts && cleanupRank[nc.status] >= cleanupRank[pc.status];
   const cleanup = advance
     ? {
         status: nc.status,
