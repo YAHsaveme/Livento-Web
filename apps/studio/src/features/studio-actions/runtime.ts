@@ -27,6 +27,7 @@ import {
   isUnknownSendFailure,
   outcomesLiveFor,
   requireAppliedCommand,
+  REFRESH_PROMPT,
   requireShownGeneration,
   shownExecutions,
 } from "./executionOutcome";
@@ -122,9 +123,12 @@ interface RuntimeContext {
     key: string,
     label: string,
     action: (fx: ActionFx) => Promise<T>,
-    onSuccess?: (result: T) => void,
+    onSuccess?: (result: T, fx: ActionFx) => void,
     options?: RunActionOptions,
-  ) => Promise<T | undefined>) & { capture?: () => { scope: string; generation: string } };
+  ) => Promise<T | undefined>) & {
+    capture?: () => { scope: string; generation: string };
+    begin?: (key: string) => number;
+  };
   activeTenantID: string;
   selectedStream: StreamSession;
   selectedAvatarID: string;
@@ -262,7 +266,19 @@ export function createRuntimeActions(context: RuntimeContext) {
   const canSend = (command: ExecutionCommand) =>
     canRunCommand(shownExecutions.get(selectedStream.id)?.capabilities, command);
 
+  // The command's TARGET (workspace, session, generation) is captured ONCE, synchronously at the
+  // click, before any discovery await. The POST is pinned to it; if the live generation is no
+  // longer the captured one after discovery, nothing is sent.
+  const issueTarget = () => ({ generation: shownGeneration() });
+  const resolveTarget = (target: { generation: string | undefined }): string | undefined => {
+    const live = shownGeneration();
+    if (target.generation !== undefined && live !== target.generation)
+      throw new Error(`stale_generation: ${REFRESH_PROMPT}`);
+    return target.generation ?? live;
+  };
+
   async function stopAIRuntime() {
+    const target = issueTarget();
     await runAction(
       "ai-runtime-stop",
       "Dừng KOL AI",
@@ -272,9 +288,15 @@ export function createRuntimeActions(context: RuntimeContext) {
         // Server signals only: readiness.preparation_mode and the runtime session marker.
         const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
         if (onAir && (await isP0(session.metadata)) && canSend("end")) {
-          await sendExecutionCommand(activeTenantID, selectedStream.id, "end", shownGeneration(), {
-            flag: outcomesFlag,
-          });
+          await sendExecutionCommand(
+            activeTenantID,
+            selectedStream.id,
+            "end",
+            resolveTarget(target),
+            {
+              flag: outcomesFlag,
+            },
+          );
           return api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         }
         return api.stopAIRuntime(activeTenantID, selectedStream.id);
@@ -283,11 +305,12 @@ export function createRuntimeActions(context: RuntimeContext) {
         setRuntimeSession(session);
         setRuntimeMediaSources([]);
       },
-      fenceFor(shownGeneration()),
+      fenceFor(target.generation),
     );
   }
 
   async function interruptAIRuntime() {
+    const target = issueTarget();
     await runAction(
       "ai-runtime-interrupt",
       "Ngắt lời KOL AI",
@@ -298,14 +321,14 @@ export function createRuntimeActions(context: RuntimeContext) {
             activeTenantID,
             selectedStream.id,
             "interrupt",
-            shownGeneration(),
+            resolveTarget(target),
             { flag: outcomesFlag },
           );
         }
         return api.interruptAIRuntime(activeTenantID, selectedStream.id);
       },
       undefined,
-      fenceFor(shownGeneration()),
+      fenceFor(target.generation),
     );
   }
 

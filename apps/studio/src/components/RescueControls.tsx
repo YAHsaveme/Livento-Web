@@ -12,6 +12,7 @@ import {
   loadBinding,
   saveBinding,
 } from "../features/merchant-outcomes/pendingCommands";
+import { generationIsOlder } from "../features/studio-actions/executionOutcome";
 import { holdText } from "../features/merchant-outcomes/text";
 import { MerchantOutcomesBlock } from "./MerchantOutcomesBlock";
 import { useMerchantOutcomes } from "../features/merchant-outcomes/useMerchantOutcomes";
@@ -73,11 +74,13 @@ export function RescueControls({
       tenantID,
       sessionID: stream.id,
     });
-    setBinding(b ? { key: ctxKey, generation: b.generation } : null);
+    const usable = b && !generationIsOlder(b.generation, shownExecutions.generationOf(stream.id));
+    setBinding(usable && b ? { key: ctxKey, generation: b.generation } : null);
     if (b) shownExecutions.confirmEligibility(tenantID, stream.id);
   }, [merchantOutcomes, ctxKey, tenantID, stream.id]);
   const adoptBinding = useCallback(
     (generation: string) => {
+      if (generationIsOlder(generation, shownExecutions.generationOf(stream.id))) return;
       setBinding({ key: ctxKey, generation });
       saveBinding(
         window.sessionStorage,
@@ -100,6 +103,13 @@ export function RescueControls({
         if (
           merchantOutcomes &&
           (loaded.state.business_session_id !== stream.id || loaded.state.tenant_id !== tenantID)
+        )
+          return;
+        // A response for an OLDER generation than the one already confirmed is rejected before ANY
+        // local state, binding or persisted binding changes (same gate as the shared store).
+        if (
+          merchantOutcomes &&
+          generationIsOlder(loaded.state.generation, shownExecutions.generationOf(stream.id))
         )
           return;
         // Within one identity a lower execution sequence is an OLDER hot read: rejected. The

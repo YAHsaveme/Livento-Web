@@ -34,9 +34,12 @@ interface ProjectsContext {
     key: string,
     label: string,
     action: (fx: ActionFx) => Promise<T>,
-    onSuccess?: (result: T) => void,
+    onSuccess?: (result: T, fx: ActionFx) => void,
     options?: RunActionOptions,
-  ) => Promise<T | undefined>) & { capture?: () => { scope: string; generation: string } };
+  ) => Promise<T | undefined>) & {
+    capture?: () => { scope: string; generation: string };
+    begin?: (key: string) => number;
+  };
   activeTenantID: string;
   selectedStream: StreamSession;
   // Optional: marks the Stop button busy during the pre-command state refresh.
@@ -131,11 +134,14 @@ export function createProjectsActions(context: ProjectsContext) {
     // ONE issued-context token for the whole Stop/Emergency flow (every outcome of it: final
     // toast, activity, fallback notice, onSuccess state, busy clear). It applies whenever the Web
     // flag is on, because capability discovery may still be running when the operator clicks.
-    const fenceOpts = { fence: outcomesFlag && stopFlow, scope: issuedScope };
+    let busyToken: number | undefined;
     if (stopFlow) {
-      setBusyAction?.(`stream-${action}`);
-      await refreshShownExecution();
+      // busy is taken at the click through the same token the final clear will use
+      if (runAction.begin) busyToken = runAction.begin(`stream-${action}`);
+      else setBusyAction?.(`stream-${action}`);
     }
+    const fenceOpts = { fence: outcomesFlag && stopFlow, scope: issuedScope, busy: busyToken };
+    if (stopFlow) await refreshShownExecution();
     // P0-FB-016 F2: on a P0 stream with rescue commands advertised, Stop and
     // Emergency run End / Emergency End; business pause/resume is refused. The
     // legacy transition stays for non-P0 streams and when the capability is off.
@@ -183,11 +189,13 @@ export function createProjectsActions(context: ProjectsContext) {
             fx.toast("Runtime không phản hồi: đang kết thúc qua đường nghiệp vụ.");
             return legacyTransition();
           }),
-        async () => {
+        async (_result, fx) => {
           const fresh = (await api.listStreams(activeTenantID)).find(
             (stream) => stream.id === selectedStream.id,
           );
-          if (fresh) upsertStream(fresh);
+          // re-check the issued context after the async gap: a gen-3 snapshot must never
+          // overwrite the stream the operator is looking at now
+          if (fresh && fx.current()) upsertStream(fresh);
         },
         { ...fenceOpts, generation: shown?.generation },
       );

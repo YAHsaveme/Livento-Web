@@ -31,11 +31,16 @@ export interface RunActionOptions {
   scope?: string;
   // Pass `generation: undefined` explicitly to skip the generation comparison.
   generation?: string;
+  // Busy ownership already taken at the click (`runAction.begin`) by a caller that awaits before
+  // runAction; this action then neither re-sets busy nor steals the token.
+  busy?: number;
 }
 
 // What an action may show while it runs (e.g. a fallback notice). Same token, same fence.
 export interface ActionFx {
   toast: (message: string) => void;
+  // True while the live context still equals the issued one (re-check after any async gap).
+  current: () => boolean;
 }
 
 // Shared across instances: App builds a new runAction every render.
@@ -46,10 +51,9 @@ export function createRunAction(deps: RunActionDeps) {
     key: string,
     label: string,
     action: (fx: ActionFx) => Promise<T>,
-    onSuccess?: (result: T) => void,
+    onSuccess?: (result: T, fx: ActionFx) => void,
     options?: RunActionOptions,
   ): Promise<T | undefined> {
-    const token = ++latest;
     const fenced = Boolean(options?.fence) && deps.getContext !== undefined;
     const issuedScope = fenced ? (options?.scope ?? deps.getContext?.()) : undefined;
     const issuedGeneration = !fenced
@@ -68,13 +72,24 @@ export function createRunAction(deps: RunActionDeps) {
       toast: (message) => {
         if (scopeSame() && generationSame()) deps.setToast(message);
       },
+      current: () => scopeSame() && generationSame(),
     };
-    deps.setBusyAction(key);
-    deps.setToast(`${label}...`);
+    // Startup writes (initial toast, busy set, token acquisition) obey the same issued-context
+    // check: an action that only starts after a slow discovery, when the operator is already
+    // elsewhere, writes nothing and cannot take over the current screen's busy ownership.
+    const startsCurrent = scopeSame() && generationSame();
+    const ownedToken = options?.busy;
+    const token = ownedToken ?? (startsCurrent ? ++latest : 0);
+    if (startsCurrent) {
+      if (ownedToken === undefined) deps.setBusyAction(key);
+      deps.setToast(`${label}...`);
+    } else if (ownedToken !== undefined && ownedToken === latest) {
+      deps.setBusyAction(null); // the busy taken in the old context must not linger here
+    }
     try {
       const result = await action(fx);
-      if (!scopeSame() || !generationSame()) return result;
-      onSuccess?.(result);
+      if (!fx.current()) return result;
+      onSuccess?.(result, fx);
       deps.setToast(`${label} hoàn tất.`);
       deps.addActivity(label, "LIVENTO đã xác nhận thao tác.", "frontend", "good");
       return result;
@@ -99,12 +114,18 @@ export function createRunAction(deps: RunActionDeps) {
     } finally {
       // Only the newest action owns the busy state (a late completion of an older one, or of
       // another context, must not clear what the current screen is doing).
-      if (token === latest) {
+      if (token !== 0 && token === latest) {
         deps.setBusyAction(null);
         deps.setConnection();
       }
     }
   }
+  // For callers that await before runAction (Stop discovery): take the busy state at the click.
+  runAction.begin = (key: string): number => {
+    const token = ++latest;
+    deps.setBusyAction(key);
+    return token;
+  };
   // The context a caller must capture BEFORE its first await.
   runAction.capture = () => ({
     scope: deps.getContext?.() ?? "",
