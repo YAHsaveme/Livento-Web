@@ -14,6 +14,7 @@ import {
   type Metric,
 } from "../src/features/platform-admin/contracts";
 import { PlatformReadError, readDashboard } from "../src/features/platform-admin/client";
+import { readFileSync } from "node:fs";
 import { LiventoApi } from "../src/api";
 
 const originalWindow = globalThis.window;
@@ -232,4 +233,48 @@ test("cost inputs are exactly four configured estimates; zero is configured, unk
   bad([{ ...costInputs[0], reason: "cost_input_not_configured" }, ...costInputs.slice(1)]);
   bad([{ ...costInputs[0], provider: "other" }, ...costInputs.slice(1)]);
   assert.throws(() => parseDashboard({ ...dashboard, cost_inputs: undefined }));
+});
+
+// Real API output (Livento-API p0-fb/028-api-platform-admin @ 1e01ca6, docs/testdata): never hand-edited.
+const golden = (name: string): unknown =>
+  JSON.parse(
+    readFileSync(`${process.cwd()}/tests/fixtures/platform-admin-${name}.golden.json`, "utf8"),
+  );
+test("real API dashboard fixture parses unchanged, including configured cost estimates", () => {
+  const raw = golden("dashboard") as Dashboard;
+  const parsed = parseDashboard(raw);
+  assert.deepEqual(parsed, raw);
+  assert.deepEqual(
+    parsed.cost_inputs.map((item) => [item.provider, item.availability, item.value]),
+    [
+      ["lemonslice_over_cap", "available", 0],
+      ["llm", "available", 0.0125],
+      ["gpu", "unknown", null],
+      ["livekit", "unknown", null],
+    ],
+  );
+  assert.equal(parsed.metrics.find((item) => item.id === "margin")?.availability, "unknown");
+  assert.equal(
+    queryString({
+      ...parsed.window,
+      limit: parsed.merchants.limit,
+      offset: parsed.merchants.offset,
+    }).includes("limit=1"),
+    true,
+  );
+});
+test("decoded real issuer claims are accepted by the presentation gate and nothing weaker is", () => {
+  const claims = golden("claims") as Record<string, unknown> & { nbf: number; exp: number };
+  const token = `header.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`;
+  assert.equal(hasPlatformClaim(token, claims.nbf * 1000 + 1000), true);
+  assert.equal(hasPlatformClaim(token, claims.exp * 1000), false);
+  for (const change of [
+    { token_type: "access" },
+    { role: "owner" },
+    { iss: "livento-api" },
+    { aud: ["livento-api"] },
+  ]) {
+    const bad = `h.${Buffer.from(JSON.stringify({ ...claims, ...change })).toString("base64url")}.s`;
+    assert.equal(hasPlatformClaim(bad, claims.nbf * 1000 + 1000), false);
+  }
 });
