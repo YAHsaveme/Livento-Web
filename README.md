@@ -56,6 +56,8 @@ Trang `/van-hanh-ai` bổ sung giao diện cho 44 thao tác trong hợp đồng 
 
 Luồng xóa có xác nhận riêng. Dừng chờ kết quả không chứng minh AI đã dừng công việc; tác vụ batch có thao tác hủy riêng. UI hiển thị lỗi thực tế, không tự thay bằng dữ liệu demo.
 
+Trang nội bộ `/quan-tri-he-thong` cung cấp bảng theo dõi hệ thống chỉ đọc, sau flag riêng mặc định tắt và mã truy cập quản trị do người vận hành cấp. Quyền doanh nghiệp không mở được trang này. Xem [hợp đồng và kiểm chứng quản trị](docs/features/platform-admin.md).
+
 ## SCSS và quy ước code
 
 Toàn bộ stylesheet nguồn Livento được chuyển sang `.scss`. CSS trong `dist`, `.next`, dependency và trình duyệt vẫn là đầu ra hợp lệ. Stylesheet lớn được chia thành partial, dùng `@use`, giữ thứ tự cascade và đường dẫn tài nguyên. Mỗi feature giữ SCSS gần component; `src/styles` chỉ dành cho phần dùng chung.

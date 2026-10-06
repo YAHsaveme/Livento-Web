@@ -1,4 +1,8 @@
-import { readStudioEntryIntent } from "@livento/web-contract";
+import { normalizeRoutePath, readStudioEntryIntent, routePaths } from "@livento/web-contract";
+import { readAccessToken, subscribeAccessToken } from "./api/transport";
+import { isPlatformToken, platformAdminFlag } from "./features/platform-admin/session";
+import { PlatformAdminDashboard } from "./features/platform-admin/PlatformAdminDashboard";
+import { NotFoundPage } from "./site/pages/NotFoundPage";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   entitlementExhausted,
@@ -127,6 +131,24 @@ const ProfessionalLiveStudio = lazy(() =>
 );
 
 function App() {
+  const token = useSyncExternalStore(subscribeAccessToken, readAccessToken);
+  if (normalizeRoutePath(window.location.pathname) === routePaths.platformAdmin) {
+    return platformAdminFlag() ? <PlatformAdminDashboard /> : <NotFoundPage />;
+  }
+  if (isPlatformToken(token)) {
+    return (
+      <main className="studio-gate">
+        <section>
+          <h1>Không có quyền vận hành doanh nghiệp</h1>
+          <p>Mã quản trị hệ thống chỉ được dùng trong bảng theo dõi nội bộ.</p>
+        </section>
+      </main>
+    );
+  }
+  return <MerchantApp />;
+}
+
+function MerchantApp() {
   const [studioPhase, setStudioPhase] = useState<"loading" | "ready" | "setup" | "empty" | "error">(
     "loading",
   );

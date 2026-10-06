@@ -8,6 +8,7 @@ interface ImportMetaEnv {
   readonly VITE_LIVENTO_ENABLE_DEMO_DATA?: string;
   // P0-FB-021: truthful merchant outcomes. Default off; also needs backend merchant.outcomes.v1.
   readonly VITE_P0_MERCHANT_OUTCOMES_ENABLED?: string;
+  readonly VITE_P0_PLATFORM_ADMIN_ENABLED?: string;
   readonly VITE_LIVENTO_DOWNLOAD_WINDOWS_URL?: string;
   readonly VITE_LIVENTO_DOWNLOAD_IOS_URL?: string;
   readonly VITE_LIVENTO_DOWNLOAD_MACOS_URL?: string;

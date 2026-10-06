@@ -6,6 +6,7 @@ import { LiventoLoader } from "./components/LiventoLoader";
 import { SupportDock } from "./support/SupportDock";
 import { PWAStatusNotice } from "./pwa/PWAStatusNotice";
 import { WebAnalyticsConsent } from "./privacy/WebAnalyticsConsent";
+import { platformAdminFlag } from "../features/platform-admin/session";
 
 const DashboardApp = lazy(() => import("../App"));
 const RuntimeOperations = lazy(() =>
@@ -118,6 +119,9 @@ export function SiteRouter() {
     case routePaths.studio:
       page = <DashboardApp />;
       break;
+    case routePaths.platformAdmin:
+      page = platformAdminFlag() ? <DashboardApp /> : <NotFoundPage />;
+      break;
     case routePaths.runtimeOperations:
       page = <RuntimeOperations />;
       break;
@@ -129,8 +133,9 @@ export function SiteRouter() {
     <>
       <Suspense fallback={<LiventoLoader />}>{page}</Suspense>
       <PWAStatusNotice />
-      {currentPath() !== routePaths.runtimeOperations && <SupportDock />}
-      <WebAnalyticsConsent path={currentPath()} />
+      {currentPath() !== routePaths.runtimeOperations &&
+        currentPath() !== routePaths.platformAdmin && <SupportDock />}
+      {currentPath() !== routePaths.platformAdmin && <WebAnalyticsConsent path={currentPath()} />}
     </>
   );
 }
