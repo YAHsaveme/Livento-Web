@@ -179,3 +179,15 @@
     }
   }
 }
+
+.platform-admin__estimates {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px dashed currentColor;
+  border-radius: 8px;
+}
+.platform-admin__estimate em {
+  font-style: normal;
+  font-size: 0.75em;
+  opacity: 0.8;
+}

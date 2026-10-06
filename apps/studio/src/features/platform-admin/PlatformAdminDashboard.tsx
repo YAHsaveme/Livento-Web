@@ -1,7 +1,14 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { PlatformReadError, readDashboard } from "./client";
 import { hasPlatformClaim, platformSession, platformTokenExpiresAt } from "./session";
-import { metricValue, queryString, type Category, type Dashboard, type Metric } from "./contracts";
+import {
+  metricValue,
+  queryString,
+  type Category,
+  type CostInput,
+  type Dashboard,
+  type Metric,
+} from "./contracts";
 import "./platform-admin.scss";
 
 const categories: [Category, string][] = [
@@ -113,6 +120,12 @@ const measurementReasons: Record<string, string> = {
   no_complete_viewer_measurement: "Chưa có số đo người xem đầy đủ.",
   inbox_intake_is_not_complete_platform_comment_measurement:
     "Bình luận vào hộp thư chưa phải tổng bình luận trên nền tảng.",
+};
+const costLabels: Record<CostInput["provider"], string> = {
+  lemonslice_over_cap: "LemonSlice vượt hạn mức",
+  llm: "LLM",
+  gpu: "GPU",
+  livekit: "LiveKit",
 };
 const units: Record<Metric["unit"], string> = {
   count: "",
@@ -377,6 +390,52 @@ export function PlatformAdminDashboard() {
                           </div>
                         ))}
                     </dl>
+                    {category === "money" && (
+                      <section
+                        className="platform-admin__estimates"
+                        aria-labelledby="admin-cost-inputs"
+                      >
+                        <h3 id="admin-cost-inputs">
+                          Ước tính cấu hình (không phải chi phí thực tế)
+                        </h3>
+                        <p className="platform-admin__explanation">
+                          Do người vận hành nhập; không được cộng vào chi phí thực tế và không dùng
+                          để tính biên lợi nhuận.
+                        </p>
+                        <dl className="platform-admin__metrics">
+                          {visible.data.cost_inputs.map((item) => (
+                            <div
+                              key={item.provider}
+                              className="platform-admin__metric platform-admin__estimate"
+                              data-cost-input={item.provider}
+                            >
+                              <dt>
+                                {costLabels[item.provider]} <em>ước tính cấu hình</em>
+                              </dt>
+                              <dd>
+                                {item.availability === "available" ? (
+                                  <>
+                                    <strong>
+                                      {new Intl.NumberFormat("vi-VN", {
+                                        maximumFractionDigits: 6,
+                                      }).format(item.value!)}
+                                    </strong>
+                                    <span className="platform-admin__unit">USD/phút</span>
+                                  </>
+                                ) : (
+                                  <strong>Chưa có dữ liệu</strong>
+                                )}
+                              </dd>
+                              <p className="platform-admin__explanation">
+                                {item.availability === "available"
+                                  ? "Giá trị do người vận hành cấu hình, không phải chi tiêu đã quan sát."
+                                  : "Chưa cấu hình đầu vào chi phí này."}
+                              </p>
+                            </div>
+                          ))}
+                        </dl>
+                      </section>
+                    )}
                   </section>
                 ))}
                 <section className="platform-admin__section" aria-labelledby="admin-merchant-list">

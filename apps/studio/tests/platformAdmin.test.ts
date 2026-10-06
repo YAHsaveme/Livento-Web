@@ -9,6 +9,7 @@ import {
   metricValue,
   parseDashboard,
   queryString,
+  type CostInput,
   type Dashboard,
   type Metric,
 } from "../src/features/platform-admin/contracts";
@@ -39,11 +40,30 @@ const known: Metric = {
   unit: "count",
   reason: null,
 };
+const costInputs: CostInput[] = (
+  [
+    ["lemonslice_over_cap", 0],
+    ["llm", 0.02],
+    ["gpu", null],
+    ["livekit", null],
+  ] as const
+).map(([provider, value]) => ({
+  provider,
+  availability: value === null ? "unknown" : "available",
+  value,
+  unit: "USD/minute",
+  provenance: "configured_estimate",
+  reason:
+    value === null
+      ? "cost_input_not_configured"
+      : "operator_configured_estimate_not_observed_spend",
+}));
 const dashboard: Dashboard = {
   generated_at: query.to,
   measurement_scope: "local",
   window: query,
   metrics: [known],
+  cost_inputs: costInputs,
   merchants: { items: [], limit: 25, offset: 0, has_more: false },
 };
 beforeEach(() => {
@@ -192,4 +212,24 @@ test("misplaced platform token has no merchant read or write path", async () => 
     status: 403,
   });
   client.clearTokens();
+});
+test("cost inputs are exactly four configured estimates; zero is configured, unknown stays null", () => {
+  const parsed = parseDashboard(dashboard);
+  assert.equal(parsed.cost_inputs[0].value, 0);
+  assert.equal(parsed.cost_inputs[0].availability, "available");
+  assert.equal(parsed.cost_inputs[2].value, null);
+  const bad = (items: unknown[]) =>
+    assert.throws(() => parseDashboard({ ...dashboard, cost_inputs: items }));
+  bad(costInputs.slice(0, 3));
+  bad([...costInputs, costInputs[0]]);
+  bad([costInputs[0], costInputs[0], costInputs[1], costInputs[2]]);
+  bad([{ ...costInputs[0], value: -1 }, ...costInputs.slice(1)]);
+  bad([{ ...costInputs[0], value: Infinity }, ...costInputs.slice(1)]);
+  bad([{ ...costInputs[0], value: null }, ...costInputs.slice(1)]);
+  bad([{ ...costInputs[2], value: 0 }, ...costInputs.slice(0, 2), costInputs[3]]);
+  bad([{ ...costInputs[0], unit: "USD" }, ...costInputs.slice(1)]);
+  bad([{ ...costInputs[0], provenance: "observed" }, ...costInputs.slice(1)]);
+  bad([{ ...costInputs[0], reason: "cost_input_not_configured" }, ...costInputs.slice(1)]);
+  bad([{ ...costInputs[0], provider: "other" }, ...costInputs.slice(1)]);
+  assert.throws(() => parseDashboard({ ...dashboard, cost_inputs: undefined }));
 });

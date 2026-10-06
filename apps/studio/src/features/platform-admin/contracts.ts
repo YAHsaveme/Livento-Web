@@ -8,11 +8,21 @@ export interface Metric {
   reason: string | null;
   breakdown?: { reason: string; value: number }[];
 }
+export const costProviders = ["lemonslice_over_cap", "llm", "gpu", "livekit"] as const;
+export interface CostInput {
+  provider: (typeof costProviders)[number];
+  availability: "available" | "unknown";
+  value: number | null;
+  unit: "USD/minute";
+  provenance: "configured_estimate";
+  reason: "operator_configured_estimate_not_observed_spend" | "cost_input_not_configured";
+}
 export interface Dashboard {
   generated_at: string;
   measurement_scope: "local" | "dev" | "real";
   window: { from: string; to: string };
   metrics: Metric[];
+  cost_inputs: CostInput[];
   merchants: {
     items: { merchant_id: string; sessions: Metric; margin: Metric }[];
     limit: number;
@@ -80,6 +90,22 @@ function metric(value: unknown): value is Metric {
         )))
   );
 }
+function costInput(value: unknown): value is CostInput {
+  return (
+    record(value) &&
+    (costProviders as readonly unknown[]).includes(value.provider) &&
+    value.unit === "USD/minute" &&
+    value.provenance === "configured_estimate" &&
+    (value.availability === "available"
+      ? typeof value.value === "number" &&
+        Number.isFinite(value.value) &&
+        value.value >= 0 &&
+        value.reason === "operator_configured_estimate_not_observed_spend"
+      : value.availability === "unknown" &&
+        value.value === null &&
+        value.reason === "cost_input_not_configured")
+  );
+}
 export function parseDashboard(value: unknown): Dashboard {
   if (
     !record(value) ||
@@ -91,6 +117,11 @@ export function parseDashboard(value: unknown): Dashboard {
     typeof value.window.to !== "string" ||
     !Array.isArray(value.metrics) ||
     !value.metrics.every(metric) ||
+    !Array.isArray(value.cost_inputs) ||
+    value.cost_inputs.length !== costProviders.length ||
+    !value.cost_inputs.every(costInput) ||
+    new Set(value.cost_inputs.map((item) => (item as CostInput).provider)).size !==
+      costProviders.length ||
     !record(value.merchants) ||
     !Array.isArray(value.merchants.items) ||
     !value.merchants.items.every(

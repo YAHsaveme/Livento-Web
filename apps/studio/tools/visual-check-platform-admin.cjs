@@ -55,6 +55,22 @@ function response(url, count = 0, old = false) {
       metric("margin", "money", null, "unknown", "USD"),
       metric("viewers", "merchants", null, "unknown"),
     ],
+    cost_inputs: [
+      ["lemonslice_over_cap", 0],
+      ["llm", 0.0123],
+      ["gpu", null],
+      ["livekit", null],
+    ].map(([provider, value]) => ({
+      provider,
+      availability: value === null ? "unknown" : "available",
+      value,
+      unit: "USD/minute",
+      provenance: "configured_estimate",
+      reason:
+        value === null
+          ? "cost_input_not_configured"
+          : "operator_configured_estimate_not_observed_spend",
+    })),
     merchants: {
       limit: Number(params.get("limit")),
       offset: Number(params.get("offset")),
@@ -161,7 +177,7 @@ async function noOverflow(page) {
       );
       await ready.page.getByRole("heading", { name: "Quản trị hệ thống", exact: true }).waitFor();
       await ready.page.getByText("Dữ liệu đã cũ.", { exact: false }).waitFor();
-      assert.equal(await ready.page.getByText("Chưa có dữ liệu", { exact: true }).count(), 3);
+      assert.equal(await ready.page.getByText("Chưa có dữ liệu", { exact: true }).count(), 5); // 3 metrics + 2 unconfigured cost estimates
       assert.equal(await ready.page.getByText("Chưa được đo", { exact: true }).count(), 2);
       assert.equal(
         await ready.page
@@ -182,6 +198,15 @@ async function noOverflow(page) {
           .then((text) => text.includes("Local")),
         true,
       );
+      const estimates = ready.page.locator(".platform-admin__estimates");
+      assert.equal(await estimates.count(), 1);
+      assert.match(await estimates.textContent(), /Ước tính cấu hình/);
+      const estimate = (id) => estimates.locator(`[data-cost-input="${id}"]`).textContent();
+      assert.match(await estimate("lemonslice_over_cap"), /^LemonSlice vượt hạn mức.*0USD\/phút/);
+      assert.match(await estimate("llm"), /0,0123USD\/phút/);
+      assert.match(await estimate("gpu"), /Chưa có dữ liệu/);
+      assert.match(await estimate("livekit"), /Chưa có dữ liệu/);
+      assert.equal(await ready.page.locator(".platform-admin__estimate").count(), 4);
       await ready.page.getByRole("button", { name: "Trang sau", exact: true }).click();
       await ready.page.getByText("Trang 2", { exact: true }).waitFor();
       assert.ok(ready.requests.some((url) => url.includes("offset=25")));
@@ -269,6 +294,55 @@ async function noOverflow(page) {
       0,
     );
     await race.page.close();
+    // Delayed OLD-FILTER response (same identity): the 24h read is held, the filter moves to 7d,
+    // then the stale 24h response is released and must not replace the 7d data.
+    let oldFilter;
+    let oldCaptured;
+    const oldCapturedRequest = new Promise((done) => {
+      oldCaptured = done;
+    });
+    const filterToken = token("operator-filter");
+    const filter = await pageFor(
+      enabled,
+      390,
+      filterToken,
+      async (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        const hours = (Date.parse(params.get("to")) - Date.parse(params.get("from"))) / 3600000;
+        if (Math.round(hours) === 24) {
+          oldFilter = route;
+          oldCaptured();
+          return;
+        }
+        await fulfill(route, response(route.request().url(), 303));
+      },
+      true,
+    );
+    await oldCapturedRequest;
+    await filter.page.getByRole("combobox").first().selectOption("168");
+    await filter.page
+      .locator(".platform-admin__metric strong")
+      .filter({ hasText: /^303$/ })
+      .waitFor();
+    await fulfill(oldFilter, response(oldFilter.request().url(), 404));
+    await filter.page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    assert.equal(
+      await filter.page
+        .locator(".platform-admin__metric strong")
+        .filter({ hasText: /^404$/ })
+        .count(),
+      0,
+    );
+    assert.equal(
+      await filter.page
+        .locator(".platform-admin__metric strong")
+        .filter({ hasText: /^303$/ })
+        .count(),
+      1,
+    );
+    await filter.page.close();
     const expiry = await pageFor(
       enabled,
       390,
