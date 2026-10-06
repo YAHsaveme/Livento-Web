@@ -4,6 +4,7 @@ import { ApiError } from "./errors";
 import { clearPending } from "../features/merchant-outcomes/pendingCommands";
 import { shownExecutions } from "../features/studio-actions/executionOutcome";
 import { delay, isEnvelope, httpErrorMessage, typedErrorMessage } from "./helpers";
+import { isPlatformToken } from "../features/platform-admin/session";
 
 const tokenKey = "livento.access_token";
 const refreshTokenKey = "livento.refresh_token";
@@ -12,6 +13,14 @@ const demoAuthEnabled =
 const demoDataEnabled =
   import.meta.env.DEV && import.meta.env.VITE_LIVENTO_ENABLE_DEMO_DATA === "true";
 let accessTokenMemory = "";
+const tokenListeners = new Set<() => void>();
+export function subscribeAccessToken(listener: () => void): () => void {
+  tokenListeners.add(listener);
+  return () => tokenListeners.delete(listener);
+}
+export function readAccessToken(): string {
+  return accessTokenMemory;
+}
 
 export interface AIRuntimeScriptSetBindingResponse {
   ok: boolean;
@@ -55,6 +64,7 @@ export class ApiTransport {
     window.sessionStorage.removeItem(tokenKey);
     window.localStorage.removeItem(tokenKey);
     window.localStorage.removeItem(refreshTokenKey);
+    tokenListeners.forEach((listener) => listener());
   }
 
   clearTokens() {
@@ -64,6 +74,7 @@ export class ApiTransport {
     window.sessionStorage.removeItem(tokenKey);
     window.localStorage.removeItem(refreshTokenKey);
     window.localStorage.removeItem(tokenKey);
+    tokenListeners.forEach((listener) => listener());
   }
 
   getGoogleLoginURL() {
@@ -187,6 +198,13 @@ export class ApiTransport {
       signal?: AbortSignal;
     },
   ): Promise<T> {
+    if (isPlatformToken(this.token)) {
+      throw new ApiError(
+        "Mã quản trị hệ thống không được dùng cho thao tác doanh nghiệp.",
+        "PLATFORM_IDENTITY_ISOLATED",
+        403,
+      );
+    }
     const allowFallback =
       options.mock !== undefined &&
       (options.fallbackOnError === true || (options.fallbackOnError !== false && demoDataEnabled));
@@ -197,6 +215,13 @@ export class ApiTransport {
     try {
       const idempotencyKey = options.idempotencyKey || `web-${crypto.randomUUID()}`;
       const execute = () => {
+        if (isPlatformToken(this.token)) {
+          throw new ApiError(
+            "Mã quản trị hệ thống không được dùng cho thao tác doanh nghiệp.",
+            "PLATFORM_IDENTITY_ISOLATED",
+            403,
+          );
+        }
         const headers: Record<string, string> = {
           "Idempotency-Key": idempotencyKey,
           "X-Livento-Client": "web",

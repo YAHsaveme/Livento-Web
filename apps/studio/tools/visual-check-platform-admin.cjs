@@ -1,0 +1,314 @@
+// P0-FB-028: real SiteRouter -> App -> dashboard, isolated flag-on/off Vite servers.
+// API responses are test fixtures, not evidence of live-provider behavior.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+const studio = path.resolve(__dirname, "..");
+const output = path.resolve(studio, "../../output/playwright/028-platform-admin");
+const port = Number(process.env.LIVENTO_PLATFORM_ADMIN_TEST_PORT || 4188);
+const servers = [];
+let browser;
+const token = (
+  sub = "operator-a",
+  exp = Math.floor(Date.now() / 1000) + 600,
+  role = "platform_admin",
+) =>
+  "header." +
+  Buffer.from(
+    JSON.stringify({
+      sub,
+      user_id: sub,
+      exp,
+      role,
+      token_type: role === "platform_admin" ? "platform_admin" : "access",
+      iss: "livento-platform-admin",
+      aud: ["livento-platform-admin-api"],
+    }),
+  ).toString("base64url") +
+  ".signature";
+const metric = (id, category, value, availability = "available", unit = "count") => ({
+  id,
+  category,
+  value,
+  availability,
+  unit,
+  reason: availability === "available" ? null : "not_measured",
+});
+function response(url, count = 0, old = false) {
+  const params = new URL(url).searchParams;
+  return {
+    generated_at: new Date(Date.now() - (old ? 120000 : 0)).toISOString(),
+    measurement_scope: "local",
+    window: { from: params.get("from"), to: params.get("to") },
+    metrics: [
+      metric("live_sessions_now", "operations", count),
+      metric("terminal_ended", "operations", 0),
+      metric("ingest_health", "live_quality", null, "unsupported", "percent"),
+      metric("comment_to_speech_ms", "ai_quality", null, "unsupported", "ms"),
+      metric("live_credit_minutes_used", "money", -0.5, "available", "minutes"),
+      {
+        ...metric("live_credit_adjustments", "money", 2),
+        breakdown: [{ reason: "late_evidence_correction", value: 2 }],
+      },
+      metric("margin", "money", null, "unknown", "USD"),
+      metric("viewers", "merchants", null, "unknown"),
+    ],
+    merchants: {
+      limit: Number(params.get("limit")),
+      offset: Number(params.get("offset")),
+      has_more: params.get("offset") === "0",
+      items: [
+        {
+          merchant_id: "11111111-1111-4111-8111-111111111111",
+          sessions: metric("sessions", "merchants", 1),
+          margin: metric("margin", "money", null, "unknown", "USD"),
+        },
+      ],
+    },
+  };
+}
+async function start(flag, serverPort) {
+  const child = spawn(
+    process.execPath,
+    [
+      path.join(studio, "node_modules/vite/bin/vite.js"),
+      "--host",
+      "127.0.0.1",
+      "--port",
+      String(serverPort),
+      "--strictPort",
+    ],
+    {
+      cwd: studio,
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        VITE_P0_PLATFORM_ADMIN_ENABLED: flag ? "true" : "false",
+        VITE_LIVENTO_ENABLE_DEMO_DATA: "true",
+        VITE_LIVENTO_ENABLE_DEMO_AUTH: "true",
+      },
+    },
+  );
+  servers.push(child);
+  let log = "";
+  child.stdout.on("data", (chunk) => {
+    log += chunk;
+  });
+  child.stderr.on("data", (chunk) => {
+    log += chunk;
+  });
+  const base = `http://127.0.0.1:${serverPort}`;
+  for (let index = 0; index < 100; index++) {
+    if (child.exitCode !== null) throw new Error(`Vite failed: ${log}`);
+    try {
+      if ((await fetch(base)).ok) return base;
+    } catch {}
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  throw new Error(`Vite did not start: ${log}`);
+}
+async function pageFor(base, width, adminToken, handler, ignoreCancellation = false) {
+  const page = await browser.newPage({ viewport: { width, height: 1000 } });
+  const errors = [];
+  const requests = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(
+    ({ value, ignore }) => {
+      if (value) sessionStorage.setItem("livento.platform_admin.access_token", value);
+      if (ignore) {
+        const originalFetch = window.fetch.bind(window);
+        window.fetch = (input, init) =>
+          originalFetch(
+            input,
+            String(input).includes("/platform-admin/dashboard")
+              ? { ...init, signal: undefined }
+              : init,
+          );
+      }
+    },
+    { value: adminToken, ignore: ignoreCancellation },
+  );
+  await page.route("**/api/v1/**", async (route) => {
+    requests.push(route.request().method() + " " + route.request().url());
+    if (handler) return handler(route);
+    return route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: '{"error":{"code":"NOT_MOCKED"}}',
+    });
+  });
+  await page.goto(`${base}/quan-tri-he-thong`);
+  return { page, errors, requests };
+}
+const fulfill = (route, body, status = 200) =>
+  route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+async function noOverflow(page) {
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+}
+
+(async () => {
+  try {
+    const enabled = await start(true, port);
+    const disabled = await start(false, port + 1);
+    browser = await chromium.launch({ headless: true });
+    fs.mkdirSync(output, { recursive: true });
+    for (const width of [390, 1440]) {
+      const ready = await pageFor(enabled, width, token(), (route) =>
+        fulfill(route, response(route.request().url(), 0, true)),
+      );
+      await ready.page.getByRole("heading", { name: "Quản trị hệ thống", exact: true }).waitFor();
+      await ready.page.getByText("Dữ liệu đã cũ.", { exact: false }).waitFor();
+      assert.equal(await ready.page.getByText("Chưa có dữ liệu", { exact: true }).count(), 3);
+      assert.equal(await ready.page.getByText("Chưa được đo", { exact: true }).count(), 2);
+      assert.equal(
+        await ready.page
+          .locator(".platform-admin__metric")
+          .filter({ hasText: "Phiên có trạng thái kinh doanh đang live" })
+          .locator("strong")
+          .textContent(),
+        "0",
+      );
+      assert.equal(
+        await ready.page.getByText("Hiệu chỉnh bằng chứng đến muộn: 2", { exact: true }).count(),
+        1,
+      );
+      assert.equal(
+        await ready.page
+          .locator(".platform-admin__scope")
+          .textContent()
+          .then((text) => text.includes("Local")),
+        true,
+      );
+      await ready.page.getByRole("button", { name: "Trang sau", exact: true }).click();
+      await ready.page.getByText("Trang 2", { exact: true }).waitFor();
+      assert.ok(ready.requests.some((url) => url.includes("offset=25")));
+      await ready.page.getByRole("combobox").first().selectOption("744");
+      await ready.page.getByText("Trang 1", { exact: true }).waitFor();
+      assert.ok(
+        ready.requests.every(
+          (request) => request.startsWith("GET ") && request.includes("/platform-admin/dashboard"),
+        ),
+      );
+      await noOverflow(ready.page);
+      await ready.page.screenshot({
+        path: path.join(output, `ready-${width}.png`),
+        fullPage: true,
+      });
+      assert.deepEqual(ready.errors, []);
+      await ready.page.getByRole("button", { name: "Đăng xuất quản trị" }).click();
+      await ready.page.getByRole("heading", { name: "Đăng nhập quản trị hệ thống" }).waitFor();
+      assert.equal(await ready.page.locator(".platform-admin__metrics").count(), 0);
+      await ready.page.close();
+      const off = await pageFor(disabled, width, token());
+      await off.page.getByRole("heading", { name: "Trang này chưa lên sóng." }).waitFor();
+      assert.deepEqual(off.requests, []);
+      await off.page.close();
+      const merchant = await pageFor(enabled, width, token("owner", undefined, "owner"));
+      await merchant.page.getByRole("heading", { name: "Đăng nhập quản trị hệ thống" }).waitFor();
+      assert.deepEqual(merchant.requests, []);
+      await merchant.page.close();
+      for (const [status, text] of [
+        [401, "Không có quyền truy cập"],
+        [403, "Không có quyền truy cập"],
+        [404, "Bảng quản trị chưa được bật"],
+        [429, "Dữ liệu tạm thời không khả dụng"],
+        [503, "Dữ liệu tạm thời không khả dụng"],
+      ]) {
+        const failure = await pageFor(enabled, width, token(), (route) =>
+          fulfill(route, { error: { message: "secret backend detail" } }, status),
+        );
+        await failure.page.getByRole("heading", { name: text }).waitFor();
+        assert.equal(await failure.page.getByText("secret backend detail").count(), 0);
+        await noOverflow(failure.page);
+        await failure.page.close();
+      }
+    }
+    let delayed;
+    let captured;
+    const capturedRequest = new Promise((done) => {
+      captured = done;
+    });
+    const firstIdentity = token("operator-a");
+    const race = await pageFor(
+      enabled,
+      390,
+      firstIdentity,
+      async (route) => {
+        if (route.request().headers().authorization === `Bearer ${firstIdentity}`) {
+          delayed = route;
+          captured();
+          return;
+        }
+        await fulfill(route, response(route.request().url(), 202));
+      },
+      true,
+    );
+    await race.page.getByText("Đang tải dữ liệu hệ thống…").waitFor();
+    await capturedRequest;
+    assert.ok(delayed);
+    await race.page.evaluate(async (value) => {
+      const { platformSession } = await import("/src/features/platform-admin/session.ts");
+      platformSession.set(value);
+    }, token("operator-b"));
+    await race.page
+      .locator(".platform-admin__metric strong")
+      .filter({ hasText: /^202$/ })
+      .waitFor();
+    await fulfill(delayed, response(delayed.request().url(), 101));
+    await race.page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    assert.equal(
+      await race.page
+        .locator(".platform-admin__metric strong")
+        .filter({ hasText: /^101$/ })
+        .count(),
+      0,
+    );
+    await race.page.close();
+    const expiry = await pageFor(
+      enabled,
+      390,
+      token("short", Math.floor(Date.now() / 1000) + 3),
+      (route) => fulfill(route, response(route.request().url(), 99)),
+    );
+    await expiry.page.locator(".platform-admin__metrics").first().waitFor();
+    await expiry.page
+      .getByRole("heading", { name: "Đăng nhập quản trị hệ thống" })
+      .waitFor({ timeout: 6000 });
+    assert.equal(await expiry.page.locator(".platform-admin__metrics").count(), 0);
+    await expiry.page.close();
+    // The actual App wrapper also refuses a platform credential misplaced in the merchant session.
+    const misplaced = await browser.newPage();
+    const merchantCalls = [];
+    await misplaced.route("**/src/main.tsx", async (route) => {
+      const original = await route.fetch();
+      await route.fulfill({
+        response: original,
+        body: `const {api: isolatedApi}=await import('/src/api.ts');isolatedApi.setTokens(${JSON.stringify({ access_token: token(), refresh_token: "", expires_in: 600 })});\n${await original.text()}`,
+      });
+    });
+    await misplaced.route("**/api/v1/**", (route) => {
+      merchantCalls.push(route.request().url());
+      return route.abort();
+    });
+    await misplaced.goto(`${enabled}/studio`);
+    await misplaced
+      .getByRole("heading", { name: "Không có quyền vận hành doanh nghiệp" })
+      .waitFor();
+    assert.deepEqual(merchantCalls, []);
+    await misplaced.close();
+    console.log(
+      "PASS: platform admin real App route, flag/claim isolation, zero/unknown/unsupported, states, bounds, expiry, logout and identity races at 390/1440 px (fixture APIs).",
+    );
+  } finally {
+    if (browser) await browser.close();
+    for (const child of servers) child.kill();
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

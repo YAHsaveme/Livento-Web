@@ -12,6 +12,7 @@ try {
     "studioActions",
     "merchantOutcomes",
     "commandEntryPoints",
+    "platformAdmin",
   ];
   for (const suite of suites)
     await build({

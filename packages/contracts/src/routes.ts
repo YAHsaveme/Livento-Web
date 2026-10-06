@@ -17,6 +17,7 @@ export const routePaths = {
   platformOAuthCallback: "/platforms/oauth/callback",
   studio: "/studio",
   runtimeOperations: "/van-hanh-ai",
+  platformAdmin: "/quan-tri-he-thong",
 } as const;
 
 export type RouteId = keyof typeof routePaths;
@@ -43,6 +44,7 @@ export const shadowRouteStatus = {
   platformOAuthCallback: { status: "planned", scope: "integration-callback" },
   studio: { status: "partial", scope: "project-launcher-only" },
   runtimeOperations: { status: "planned", scope: "platform-operators" },
+  platformAdmin: { status: "planned", scope: "platform-admin-read-only" },
 } as const satisfies Record<RouteId, { status: ShadowRouteStatus; scope: string }>;
 
 export const frontendRuntimeContract = {
@@ -54,6 +56,12 @@ export const frontendRuntimeContract = {
 } as const;
 
 export const routeManifest = [
+  {
+    id: "platformAdmin",
+    path: routePaths.platformAdmin,
+    wave: "integration",
+    nextTarget: "app/(operations)/quan-tri-he-thong/page.tsx",
+  },
   {
     id: "runtimeOperations",
     path: routePaths.runtimeOperations,
