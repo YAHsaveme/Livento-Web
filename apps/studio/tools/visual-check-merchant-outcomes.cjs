@@ -66,7 +66,7 @@ const realActions=createRuntimeActions({outcomesFlag:true,
   runAction:createRunAction({setBusyAction:()=>{},setToast:(m)=>window.__toasts.push(m),addActivity:(t,d,s,tone)=>window.__acts.push(tone),setConnection:()=>{}}),
   upsertStream:()=>{},refreshProfessionalStudio:async()=>{},activeTenantID:TENANT,selectedStream:{id:SESSION,status:'live',platform:'facebook'},selectedAvatarID:'',
   setRuntimeSession:()=>{},setRuntimeCatalog:()=>{},setMerchantPreparation:()=>{},setMerchantPreparationBinding:()=>{},setRuntimeMediaSources:()=>{},liveAvatarHealth:null,setLiveAvatarSession:()=>{},setLiveAvatarMediaToken:()=>{}});
-if(cfg.binding) saveBinding(window.sessionStorage,{userID:'user-visual',tenantID:TENANT,sessionID:SESSION},{generation:'3'});
+if(cfg.binding) saveBinding(window.sessionStorage,{userID:'user-visual',tenantID:TENANT,sessionID:SESSION},{generation:cfg.bindingGeneration||'3'});
 const lateResponse=(command)=>({replayed:false,outcome:{tenant_id:TENANT,business_session_id:SESSION,runtime_session_id:'rt-0001',generation:'3',command_id:'cmd-late',command,actor_id:'a',requested_at:'2026-10-05T10:00:00Z',status:'applied',result_at:'2026-10-05T10:00:01Z',effect:'closing_started'}});
 const delayedCommand=(command,gen,onOutcome,onIssued)=>{onIssued('cmd-late');return new Promise((res)=>{window.__finishCmd=()=>{onOutcome(lateResponse(command));res(undefined);};});};
 function Wrapper(){
@@ -1103,6 +1103,46 @@ const cases = {
         "the binding stayed at generation 4",
       );
     },
+  },
+
+  "restored-binding-advances-watermark": {
+    // reload with a persisted generation-4 binding; a delayed generation-3 hot response must be
+    // rejected and must not persist generation 3
+    config: {
+      flag: true,
+      binding: true,
+      bindingGeneration: "4",
+      routes: {
+        [EXEC]: [200, exec({ held: false }, 50, "3"), 700],
+        [OUT]: ok(
+          JSON.parse(
+            JSON.stringify(fixtures.execution_available_hold)
+              .replace('"generation":"3"', '"generation":"4"')
+              .replace('"sequence":30', '"sequence":1'),
+          ),
+        ),
+      },
+    },
+    steps: async (page) => {
+      await waitText(page, /AI đang tạm giữ/); // from the generation-4 outcomes read
+      await page.waitForFunction(
+        () => window.__requests.filter((r) => r.endsWith("/execution")).length >= 1,
+      );
+      await page.waitForTimeout(1200); // the delayed generation-3 answer has landed
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await page.waitForFunction(
+        () => window.__requests.filter((r) => r.includes("/outcomes")).length >= 2,
+      );
+      await page.waitForTimeout(300);
+    },
+    check: (body) => assert.doesNotMatch(body, /AI không tạm giữ/),
+    after: (requests) =>
+      assert.ok(
+        requests
+          .filter((r) => r.includes("/outcomes"))
+          .every((r) => r.includes("expected_generation=4")),
+        "generation 3 never became the binding",
+      ),
   },
   "lc-ready": {
     component: "lc-ready",
