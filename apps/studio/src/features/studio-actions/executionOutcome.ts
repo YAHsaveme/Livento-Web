@@ -189,6 +189,15 @@ export function createShownExecutions() {
       else eligible.delete(ekey(tenantID, streamID));
       changed();
     },
+    // Any authoritative identity (409 current_generation, outcomes, discovery) advances the same
+    // watermark the older-generation gates use.
+    advanceGeneration: (streamID: string, generation: string) => {
+      if (generationIsOlder(generation, lastGeneration.get(streamID))) return;
+      if (lastGeneration.get(streamID) !== generation) {
+        lastGeneration.set(streamID, generation);
+        changed();
+      }
+    },
     confirmEligibility: (tenantID: string, streamID: string) => {
       if (!eligible.has(ekey(tenantID, streamID))) {
         eligible.add(ekey(tenantID, streamID));
@@ -213,6 +222,28 @@ export function createShownExecutions() {
 }
 
 export const shownExecutions = createShownExecutions();
+
+// ONE rule for every command entry point: a command targets exactly the generation the merchant
+// SAW at click time (the last confirmed generation for this session: it survives read outages,
+// unlike a store entry). Captured synchronously at the click; after any await it is only ever
+// COMPARED, never read as a value to send.
+export const NO_CONFIRMED_SESSION = "Chưa xác nhận phiên, thử lại";
+export function captureTargetGeneration(
+  store: { generationOf: (streamID: string) => string },
+  streamID: string,
+): string {
+  return store.generationOf(streamID);
+}
+export function resolveTargetGeneration(
+  store: { generationOf: (streamID: string) => string },
+  streamID: string,
+  captured: string,
+): string {
+  if (!captured) throw new Error(NO_CONFIRMED_SESSION); // nothing known at click: send nothing
+  if (store.generationOf(streamID) !== captured)
+    throw new Error(`stale_generation: ${REFRESH_PROMPT}`); // moved after discovery: no POST
+  return captured;
+}
 
 // Flag AND confirmed capability for this workspace+stream (D1). Survives read outages.
 export function outcomesLiveFor(

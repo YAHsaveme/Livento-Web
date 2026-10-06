@@ -81,6 +81,7 @@ export function RescueControls({
   const adoptBinding = useCallback(
     (generation: string) => {
       if (generationIsOlder(generation, shownExecutions.generationOf(stream.id))) return;
+      shownExecutions.advanceGeneration(stream.id, generation); // one shared watermark
       setBinding({ key: ctxKey, generation });
       saveBinding(
         window.sessionStorage,

@@ -20,8 +20,10 @@ import {
   EXECUTION_ALIVE_MESSAGE,
   isP0Execution,
   isRuntimeGone,
+  captureTargetGeneration,
   isUseExecutionCommand,
   outcomesLiveFor,
+  resolveTargetGeneration,
   routeP0Transition,
   shownExecutions,
 } from "./executionOutcome";
@@ -128,6 +130,9 @@ export function createProjectsActions(context: ProjectsContext) {
     // Context captured BEFORE the first await (execution discovery below): the action targets
     // THIS workspace+session even if the operator switches while discovery runs.
     const issuedScope = runAction.capture?.().scope;
+    // The generation the merchant SAW at the click (last confirmed, survives outages). After the
+    // discovery await it is only compared, never read as the value to send.
+    const issuedGeneration = captureTargetGeneration(shownExecutions, selectedStream.id);
     const p0 = isP0Execution(selectedStream.platform, runtimeSession?.metadata, preparationMode);
     const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
     const stopFlow = p0 && onAir && (action === "stop" || action === "emergency-stop");
@@ -178,9 +183,13 @@ export function createProjectsActions(context: ProjectsContext) {
         `stream-${action}`, // the Stop / Emergency button the operator pressed shows busy
         streamActionLabel(action),
         (fx) =>
-          sendExecutionCommand(activeTenantID, selectedStream.id, command, shown?.generation, {
-            flag: outcomesFlag,
-          }).catch(async (error) => {
+          sendExecutionCommand(
+            activeTenantID,
+            selectedStream.id,
+            command,
+            resolveTargetGeneration(shownExecutions, selectedStream.id, issuedGeneration),
+            { flag: outcomesFlag },
+          ).catch(async (error) => {
             // The Runtime cannot take the command (gone / failed phase): fall back
             // once to the business route; the server decides.
             if (!isRuntimeGone(error)) throw error;
@@ -197,7 +206,7 @@ export function createProjectsActions(context: ProjectsContext) {
           // overwrite the stream the operator is looking at now
           if (fresh && fx.current()) upsertStream(fresh);
         },
-        { ...fenceOpts, generation: shown?.generation },
+        { ...fenceOpts, generation: issuedGeneration || undefined },
       );
       return;
     }

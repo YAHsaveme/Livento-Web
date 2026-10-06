@@ -27,8 +27,9 @@ import {
   isUnknownSendFailure,
   outcomesLiveFor,
   requireAppliedCommand,
-  REFRESH_PROMPT,
+  captureTargetGeneration,
   requireShownGeneration,
+  resolveTargetGeneration,
   shownExecutions,
 } from "./executionOutcome";
 import { DIRECT_INPUT_DISABLED_NOTICE } from "./directInput";
@@ -266,16 +267,14 @@ export function createRuntimeActions(context: RuntimeContext) {
   const canSend = (command: ExecutionCommand) =>
     canRunCommand(shownExecutions.get(selectedStream.id)?.capabilities, command);
 
-  // The command's TARGET (workspace, session, generation) is captured ONCE, synchronously at the
-  // click, before any discovery await. The POST is pinned to it; if the live generation is no
-  // longer the captured one after discovery, nothing is sent.
-  const issueTarget = () => ({ generation: shownGeneration() });
-  const resolveTarget = (target: { generation: string | undefined }): string | undefined => {
-    const live = shownGeneration();
-    if (target.generation !== undefined && live !== target.generation)
-      throw new Error(`stale_generation: ${REFRESH_PROMPT}`);
-    return target.generation ?? live;
-  };
+  // The command's TARGET generation is the one the merchant SAW at the click (last confirmed for
+  // this session, surviving read outages), captured synchronously before any await. After
+  // discovery it is only compared (resolveTargetGeneration): moved => no POST; unknown => no POST.
+  const issueTarget = () => ({
+    generation: captureTargetGeneration(shownExecutions, selectedStream.id),
+  });
+  const resolveTarget = (target: { generation: string }): string =>
+    resolveTargetGeneration(shownExecutions, selectedStream.id, target.generation);
 
   async function stopAIRuntime() {
     const target = issueTarget();
@@ -305,7 +304,7 @@ export function createRuntimeActions(context: RuntimeContext) {
         setRuntimeSession(session);
         setRuntimeMediaSources([]);
       },
-      fenceFor(target.generation),
+      fenceFor(target.generation || undefined),
     );
   }
 
@@ -328,7 +327,7 @@ export function createRuntimeActions(context: RuntimeContext) {
         return api.interruptAIRuntime(activeTenantID, selectedStream.id);
       },
       undefined,
-      fenceFor(target.generation),
+      fenceFor(target.generation || undefined),
     );
   }
 

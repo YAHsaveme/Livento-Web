@@ -603,7 +603,7 @@ test("Stop from UNKNOWN eligibility: switch to B, discovery then confirms the ca
   currentScope = `${TENANT}|${OTHER_STREAM}`;
   discovery.release();
   await done;
-  assert.equal(posts.length, 1);
+  assert.equal(posts.length, 0, "no confirmed generation at the click: nothing is sent (rule)");
   assert.doesNotMatch(toasts.join("|"), /hoàn tất|thất bại|chờ xác nhận/);
   assert.deepEqual(activities, []);
 });
@@ -1135,4 +1135,180 @@ test("an action that only starts after the operator moved on does not take over 
   rel.release();
   await mine;
   assert.deepEqual(busy, ["B-action", null], "B still owns its busy clear");
+});
+
+// ---- round 9: ONE rule, the generation the merchant SAW at the click ------------------------------------
+const noPostAndStale = () => {
+  assert.deepEqual(posts, [], "no POST");
+  assert.match(lastToast(), /thất bại: stale_generation/);
+  assert.doesNotMatch(lastToast(), /hoàn tất/);
+};
+
+test("Studio Stop/Emergency: clicked at gen 3, discovery pauses, gen 4 becomes current -> NO POST", async () => {
+  for (const action of ["stop", "emergency-stop"]) {
+    toasts = [];
+    activities = [];
+    posts = [];
+    shownExecutions.reset();
+    observe(CAPS_WITH, "3");
+    currentGeneration = "3";
+    const discovery = deferred();
+    (api as unknown as Record<string, unknown>).getAIRuntimeExecution = async () => {
+      await discovery.gate;
+      return {
+        state: { tenant_id: TENANT, business_session_id: STREAM, generation: "4", sequence: 1 },
+        capabilities: CAPS_WITH,
+      };
+    };
+    respond("applied");
+    const done = projectsActions(true).transitionStream(action, "r");
+    await tick();
+    currentGeneration = "4";
+    discovery.release();
+    await done;
+    noPostAndStale();
+  }
+});
+
+test("Studio Stop with NO confirmed generation at the click: nothing is sent (Chưa xác nhận phiên, thử lại); the next deliberate click works", async () => {
+  shownExecutions.reset();
+  (api as unknown as Record<string, unknown>).getAIRuntimeExecution = async () => ({
+    state: { tenant_id: TENANT, business_session_id: STREAM, generation: "3", sequence: 1 },
+    capabilities: CAPS_WITH,
+  });
+  respond("applied");
+  await projectsActions(true).transitionStream("stop", "r");
+  assert.deepEqual(posts, []);
+  assert.match(lastToast(), /Chưa xác nhận phiên, thử lại/);
+  toasts = [];
+  await projectsActions(true).transitionStream("stop", "r"); // discovery has now confirmed gen 3
+  assert.equal(posts.length, 1);
+  assert.match(lastToast(), /hoàn tất/);
+});
+
+test("Runtime Stop/Interrupt during a read OUTAGE: the target is the last confirmed generation, never the live value", async () => {
+  for (const kind of ["stop", "interrupt"] as const) {
+    toasts = [];
+    activities = [];
+    posts = [];
+    shownExecutions.reset();
+    observe(CAPS_WITH, "3");
+    assert.equal(shownExecutions.generationOf(STREAM), "3");
+    const discovery = deferred();
+    (api as unknown as Record<string, unknown>).getAIRuntimeSession = async () => {
+      await discovery.gate;
+      return { id: "rt-1", metadata: { execution_contract: "p0.execution.v1" } };
+    };
+    currentGeneration = "3";
+    respond("applied");
+    const actions = runtimeActions(true);
+    const done = kind === "stop" ? actions.stopAIRuntime() : actions.interruptAIRuntime();
+    await tick();
+    // outage: the entry is deleted, then discovery confirms generation 4
+    shownExecutions.forget(STREAM);
+    assert.equal(
+      shownExecutions.generationOf(STREAM),
+      "3",
+      "the last confirmed generation survives the outage",
+    );
+    observe(CAPS_WITH, "4");
+    currentGeneration = "4";
+    discovery.release();
+    await done;
+    assert.deepEqual(posts, [], `${kind}: nothing sent to generation 4`);
+    assert.doesNotMatch(lastToast(), /hoàn tất/, kind);
+  }
+});
+
+test("the shared watermark advances on ANY authoritative identity (409 current_generation), so a later gen-3 read is rejected", () => {
+  shownExecutions.reset();
+  observe(CAPS_WITH, "3");
+  shownExecutions.advanceGeneration(STREAM, "4");
+  assert.equal(shownExecutions.generationOf(STREAM), "4");
+  assert.equal(generationIsOlder("3", shownExecutions.generationOf(STREAM)), true);
+  shownExecutions.advanceGeneration(STREAM, "3"); // never goes back
+  assert.equal(shownExecutions.generationOf(STREAM), "4");
+});
+
+test("inspection: no command path reads a generation to SEND after an await; every send is pinned to a click-time capture", () => {
+  const read = (p: string) => readFileSync(p, "utf8");
+  const region = (src: string, a: string, b: string) => src.slice(src.indexOf(a), src.indexOf(b));
+  const fourthArgs = (txt: string) => {
+    const out: string[] = [];
+    let i = txt.indexOf("sendExecutionCommand(");
+    while (i >= 0) {
+      let depth = 0;
+      let arg = "";
+      const args: string[] = [];
+      for (let j = txt.indexOf("(", i); j < txt.length; j++) {
+        const c = txt[j];
+        if (c === "(" || c === "{" || c === "[") {
+          if (depth++ === 0) continue;
+        } else if (c === ")" || c === "}" || c === "]") {
+          if (--depth === 0) {
+            args.push(arg.trim());
+            break;
+          }
+        } else if (c === "," && depth === 1) {
+          args.push(arg.trim());
+          arg = "";
+          continue;
+        }
+        arg += c;
+      }
+      out.push(args[3].replace(/\s+/g, ""));
+      i = txt.indexOf("sendExecutionCommand(", i + 1);
+    }
+    return out;
+  };
+  const LIVE_READS =
+    /shown\?\.generation|shownGeneration\(|generationOf\(|\.get\(selectedStream\.id\)/;
+  const projects = read("src/features/studio-actions/projects.ts");
+  const transition = region(
+    projects,
+    "async function transitionStream",
+    "async function createStream",
+  );
+  assert.deepEqual(fourthArgs(transition), [
+    "resolveTargetGeneration(shownExecutions,selectedStream.id,issuedGeneration)",
+  ]);
+  assert.doesNotMatch(transition, /shown\?\.generation|shownGeneration\(|generationOf\(/); // capabilities may still come from the store
+  assert.match(
+    transition.slice(0, transition.indexOf("await")),
+    /captureTargetGeneration\(/,
+    "captured before the first await",
+  );
+  const runtime = read("src/features/studio-actions/runtime.ts");
+  const commands = region(
+    runtime,
+    "async function stopAIRuntime",
+    "async function sayWithAIRuntime",
+  );
+  assert.deepEqual(fourthArgs(commands), [
+    "resolveTarget(target)",
+    "resolveTarget(target)",
+    "expectedGeneration",
+  ]);
+  assert.doesNotMatch(commands, LIVE_READS);
+  for (const fn of ["async function stopAIRuntime", "async function interruptAIRuntime"]) {
+    const body = commands.slice(commands.indexOf(fn));
+    assert.ok(
+      body.indexOf("issueTarget()") > 0 && body.indexOf("issueTarget()") < body.indexOf("await"),
+      fn,
+    );
+  }
+  // no fallback to a live value in the resolver helpers
+  assert.doesNotMatch(
+    runtime.slice(
+      runtime.indexOf("const issueTarget"),
+      runtime.indexOf("async function stopAIRuntime"),
+    ),
+    /\?\?|\|\| live/,
+  );
+  const outcome = read("src/features/studio-actions/executionOutcome.ts");
+  const resolver = outcome.slice(
+    outcome.indexOf("export function resolveTargetGeneration"),
+    outcome.indexOf("export function createShownExecutions"),
+  );
+  assert.doesNotMatch(resolver, /\?\?|\|\| live/);
 });
