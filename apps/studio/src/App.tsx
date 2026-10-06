@@ -1,5 +1,5 @@
 import { readStudioEntryIntent } from "@livento/web-contract";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   entitlementExhausted,
   liveCreditForTenant,
@@ -13,7 +13,15 @@ import { AssetsPanel } from "./components/AssetsPanel";
 import { AuditPanel } from "./components/AuditPanel";
 import { CommandCenter } from "./components/CommandCenter";
 import { RescueControls } from "./components/RescueControls";
-import { isP0Execution, shownExecutions } from "./features/studio-actions/executionOutcome";
+import {
+  merchantOutcomesFlag,
+  viewerCountForDisplay,
+} from "./features/merchant-outcomes/availability";
+import {
+  isP0Execution,
+  outcomesLiveFor,
+  shownExecutions,
+} from "./features/studio-actions/executionOutcome";
 import { ModuleHeader, Sidebar, TopBar } from "./components/layout";
 import { ModerationPanel } from "./components/ModerationPanel";
 import { PlatformPanel } from "./components/PlatformPanel";
@@ -33,6 +41,8 @@ import {
 import { createPlatformsActions } from "./features/studio-actions/platforms";
 import { createProjectsActions } from "./features/studio-actions/projects";
 import { createRuntimeActions } from "./features/studio-actions/runtime";
+import { createRunAction } from "./features/studio-actions/runAction";
+import { loadBinding } from "./features/merchant-outcomes/pendingCommands";
 import {
   catalogPreparationFromSession,
   readStoredVoiceProfileID,
@@ -136,6 +146,8 @@ function App() {
   const [approvalEvents, setApprovalEvents] = useState<Record<string, ModerationQueueEvent[]>>({});
   const [artifacts, setArtifacts] = useState<Artifact[]>(seedArtifacts);
   const [budgetSummary, setBudgetSummary] = useState<BudgetSummary>(seedBudgetSummary);
+  // P0-FB-021 D1: new behavior needs the Web flag AND the backend capability merchant.outcomes.v1
+  // seen on this stream's execution read. Anything else keeps the pre-021 behavior.
   const [liveCreditEntry, setLiveCreditEntry] = useState<LiveCreditEntry | null>(null);
   // Data read for another workspace reads as loading until this workspace answers.
   const liveCredit = liveCreditForTenant(liveCreditEntry, activeTenantID);
@@ -253,11 +265,20 @@ function App() {
   // on a workspace change; on the command module it is re-read every 20 s and when the tab
   // regains focus, because the stop notice is time-sensitive. It never throws: billing is off
   // by default and that is a quiet state.
+  // One shared discovery: the same store the command senders read (a second App-only fetch
+  // could diverge from RescueControls and flip the slice per component).
+  useSyncExternalStore(shownExecutions.subscribe, shownExecutions.version);
+  const outcomesLive = outcomesLiveFor(
+    merchantOutcomesFlag(),
+    shownExecutions,
+    activeTenantID,
+    selectedStream.id,
+  );
   useEffect(() => {
     if ((activeModule !== "usage" && activeModule !== "command") || !activeTenantID) return;
     const tenantID = activeTenantID;
     return startLiveCreditReads({
-      read: () => api.getLiveCreditSummary(tenantID),
+      read: () => api.getLiveCreditSummary(tenantID, outcomesLive),
       onState: (state) => setLiveCreditEntry({ tenantID, state }),
       intervalMs: activeModule === "command" ? 20_000 : undefined,
       listen: (refresh) => {
@@ -272,7 +293,7 @@ function App() {
         };
       },
     });
-  }, [activeModule, activeTenantID]);
+  }, [activeModule, activeTenantID, outcomesLive]);
 
   // P0-FB-015: read the audit trail of approved chat items so an approval that was
   // never delivered is shown truthfully. Re-read on each visit to the module.
@@ -531,30 +552,20 @@ function App() {
     ]);
   }
 
-  async function runAction<T>(
-    key: string,
-    label: string,
-    action: () => Promise<T>,
-    onSuccess?: (result: T) => void,
-  ): Promise<T | undefined> {
-    setBusyAction(key);
-    setToast(`${label}...`);
-    try {
-      const result = await action();
-      onSuccess?.(result);
-      setToast(`${label} hoàn tất.`);
-      addActivity(label, "LIVENTO đã xác nhận thao tác.", "frontend", "good");
-      return result;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Lỗi không xác định";
-      setToast(`${label} thất bại: ${message}`);
-      addActivity(label, message, "frontend", "danger");
-      return undefined;
-    } finally {
-      setBusyAction(null);
-      setConnection(api.mode);
-    }
-  }
+  // The context the operator is looking at now (workspace + session). Read live by fenced
+  // actions so a late completion for another session cannot write into this one.
+  const contextRef = useRef("");
+  contextRef.current = `${activeTenantID}|${selectedStream.id}`;
+  const streamRef = useRef("");
+  streamRef.current = selectedStream.id;
+  const runAction = createRunAction({
+    getContext: () => contextRef.current,
+    getGeneration: () => shownExecutions.generationOf(streamRef.current),
+    setBusyAction,
+    setToast,
+    addActivity,
+    setConnection: () => setConnection(api.mode),
+  });
 
   function upsertStream(updated: StreamSession) {
     setStreams((current) => current.map((stream) => (stream.id === updated.id ? updated : stream)));
@@ -744,6 +755,7 @@ function App() {
     stopLiveAvatar,
     openLiveAvatarPreview,
   } = createRuntimeActions({
+    outcomesFlag: merchantOutcomesFlag(),
     upsertStream,
     refreshProfessionalStudio,
     runAction,
@@ -855,15 +867,23 @@ function App() {
   useEffect(() => {
     if (!p0StreamID || !activeTenantID) return;
     shownExecutions.forget(p0StreamID); // runtime/stream change: never keep a stale entry
+    // Confirmed eligibility survives reloads and read outages (separate from command readiness).
+    if (
+      merchantOutcomesFlag() &&
+      loadBinding(window.sessionStorage, {
+        userID: api.userID,
+        tenantID: activeTenantID,
+        sessionID: p0StreamID,
+      })
+    )
+      shownExecutions.confirmEligibility(activeTenantID, p0StreamID);
     let current = true;
     api
       .getAIRuntimeExecution(activeTenantID, p0StreamID)
       .then((loaded) => {
-        if (current)
-          shownExecutions.remember(p0StreamID, {
-            generation: loaded.state.generation,
-            capabilities: loaded.capabilities,
-          });
+        if (current) {
+          shownExecutions.observe(activeTenantID, p0StreamID, loaded);
+        }
       })
       .catch(() => shownExecutions.forget(p0StreamID));
     return () => {
@@ -880,6 +900,7 @@ function App() {
     saveStudioProject,
     launchGuidedStream,
   } = createProjectsActions({
+    outcomesFlag: merchantOutcomesFlag(),
     runAction,
     setBusyAction,
     activeTenantID,
@@ -1117,6 +1138,7 @@ function App() {
           <UsagePanel
             summary={budgetSummary}
             liveCredit={liveCredit}
+            merchantOutcomes={outcomesLive}
             busyAction={busyAction}
             onReload={() => void reloadBudget()}
             onSave={(update) => void saveBudgetPolicy(update)}
@@ -1150,7 +1172,7 @@ function App() {
             activeHost={activeHost}
             activeConfig={activeConfig}
             readiness={liveReadiness}
-            viewerCount={analyticsViewers.summary?.latest_viewers || 0}
+            viewerCount={viewerCountForDisplay(outcomesLive, analyticsViewers, selectedStream.id)}
             activity={activity}
             connection={connection}
             busyAction={busyAction}
@@ -1161,6 +1183,7 @@ function App() {
             scriptText={scriptText}
             onScriptChange={setScriptText}
             entitlementExhausted={entitlementExhausted(liveCredit, selectedStream.id)}
+            merchantOutcomes={outcomesLive}
             rescueControls={
               // Server signals only: readiness.preparation_mode and the runtime
               // session's execution_contract. Buttons stay capability-driven.

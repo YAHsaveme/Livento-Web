@@ -1,4 +1,5 @@
 import type React from "react";
+import type { ActionFx, RunActionOptions } from "./runAction";
 import { api } from "../../api";
 import { streamActionLabel } from "../../labels";
 import type { StudioCanvasFormat } from "../../studio/studioComposition";
@@ -19,7 +20,11 @@ import {
   EXECUTION_ALIVE_MESSAGE,
   isP0Execution,
   isRuntimeGone,
+  captureTargetGeneration,
   isUseExecutionCommand,
+  outcomesLiveFor,
+  resolveCommandTarget,
+  resolveTargetGeneration,
   routeP0Transition,
   shownExecutions,
 } from "./executionOutcome";
@@ -28,16 +33,22 @@ import { maxStudioCastMembers, studioCastFromHosts, waitForActiveEgress } from "
 import { guidedCreateSignature, requireGuidedReady, withGuidedErrors } from "./guidedSession";
 
 interface ProjectsContext {
-  runAction: <T>(
+  runAction: (<T>(
     key: string,
     label: string,
-    action: () => Promise<T>,
-    onSuccess?: (result: T) => void,
-  ) => Promise<T | undefined>;
+    action: (fx: ActionFx) => Promise<T>,
+    onSuccess?: (result: T, fx: ActionFx) => void,
+    options?: RunActionOptions,
+  ) => Promise<T | undefined>) & {
+    capture?: () => { scope: string; generation: string };
+    begin?: (key: string) => number;
+  };
   activeTenantID: string;
   selectedStream: StreamSession;
   // Optional: marks the Stop button busy during the pre-command state refresh.
   setBusyAction?: (key: string | null) => void;
+  // P0-FB-021: flag AND backend capability merchant.outcomes.v1 (D1).
+  outcomesFlag: boolean;
   upsertStream: (updated: StreamSession) => void;
   setStreamEvents: React.Dispatch<React.SetStateAction<StatusEvent[]>>;
   activeHost: AIHost;
@@ -92,6 +103,7 @@ export function createProjectsActions(context: ProjectsContext) {
     selectedVoiceProfileID,
     setLiveKitEgress,
     setBusyAction,
+    outcomesFlag,
   } = context;
   // Bounded refresh of the shown execution state before an on-air stop. A failed
   // read invalidates the cache so a stale capability can never route a command.
@@ -106,10 +118,7 @@ export function createProjectsActions(context: ProjectsContext) {
             timer = setTimeout(() => reject(new Error("timeout")), 4000);
           }),
         ]).finally(() => clearTimeout(timer));
-        shownExecutions.remember(selectedStream.id, {
-          generation: loaded.state.generation,
-          capabilities: loaded.capabilities,
-        });
+        shownExecutions.observe(activeTenantID, selectedStream.id, loaded);
         return;
       } catch {
         shownExecutions.forget(selectedStream.id);
@@ -119,12 +128,26 @@ export function createProjectsActions(context: ProjectsContext) {
   }
 
   async function transitionStream(action: string, reason: string) {
+    // Context captured BEFORE the first await (execution discovery below): the action targets
+    // THIS workspace+session even if the operator switches while discovery runs.
+    const issuedScope = runAction.capture?.().scope;
+    // The generation the merchant SAW at the click (last confirmed, survives outages). After the
+    // discovery await it is only compared, never read as the value to send.
+    const issuedGeneration = captureTargetGeneration(shownExecutions, selectedStream.id);
     const p0 = isP0Execution(selectedStream.platform, runtimeSession?.metadata, preparationMode);
     const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
-    if (p0 && onAir && (action === "stop" || action === "emergency-stop")) {
-      setBusyAction?.(`stream-${action}`);
-      await refreshShownExecution();
+    const stopFlow = p0 && onAir && (action === "stop" || action === "emergency-stop");
+    // ONE issued-context token for the whole Stop/Emergency flow (every outcome of it: final
+    // toast, activity, fallback notice, onSuccess state, busy clear). It applies whenever the Web
+    // flag is on, because capability discovery may still be running when the operator clicks.
+    let busyToken: number | undefined;
+    if (stopFlow) {
+      // busy is taken at the click through the same token the final clear will use
+      if (runAction.begin) busyToken = runAction.begin(`stream-${action}`);
+      else setBusyAction?.(`stream-${action}`);
     }
+    const fenceOpts = { fence: outcomesFlag && stopFlow, scope: issuedScope, busy: busyToken };
+    if (stopFlow) await refreshShownExecution();
     // P0-FB-016 F2: on a P0 stream with rescue commands advertised, Stop and
     // Emergency run End / Emergency End; business pause/resume is refused. The
     // legacy transition stays for non-P0 streams and when the capability is off.
@@ -138,15 +161,32 @@ export function createProjectsActions(context: ProjectsContext) {
     );
     // Server-decided legacy route; a 409 use_execution_command means the
     // execution is alive, which is stated plainly instead of a refresh loop.
-    const legacyTransition = () =>
-      api.transitionStream(activeTenantID, selectedStream.id, action, reason).catch((error) => {
-        if (isUseExecutionCommand(error)) throw new Error(EXECUTION_ALIVE_MESSAGE);
-        throw error;
-      });
+    // The business Stop/Emergency fallback is an unpinned mutation: with the flag on it is guarded
+    // by the same captured-generation check as the command (moved => no POST, stale notice).
+    // Nothing known at the click (""): the server decides, as before.
+    const guardLegacy = () => {
+      if (outcomesFlag && stopFlow && issuedGeneration !== "")
+        resolveTargetGeneration(shownExecutions, selectedStream.id, issuedGeneration);
+    };
+    const legacyTransition = () => {
+      guardLegacy();
+      return api
+        .transitionStream(activeTenantID, selectedStream.id, action, reason)
+        .catch((error) => {
+          if (isUseExecutionCommand(error)) throw new Error(EXECUTION_ALIVE_MESSAGE);
+          throw error;
+        });
+    };
     if (route.kind === "blocked") {
-      await runAction(`stream-${action}`, streamActionLabel(action), async () => {
-        throw new Error(route.message);
-      });
+      await runAction(
+        `stream-${action}`,
+        streamActionLabel(action),
+        async () => {
+          throw new Error(route.message);
+        },
+        undefined,
+        fenceOpts,
+      );
       return;
     }
     if (route.kind === "command") {
@@ -154,23 +194,36 @@ export function createProjectsActions(context: ProjectsContext) {
       await runAction(
         `stream-${action}`, // the Stop / Emergency button the operator pressed shows busy
         streamActionLabel(action),
-        () =>
-          sendExecutionCommand(activeTenantID, selectedStream.id, command, shown?.generation).catch(
-            async (error) => {
-              // The Runtime cannot take the command (gone / failed phase): fall back
-              // once to the business route; the server decides.
-              if (!isRuntimeGone(error)) throw error;
-              shownExecutions.forget(selectedStream.id);
-              setToast("Runtime không phản hồi: đang kết thúc qua đường nghiệp vụ.");
-              return legacyTransition();
-            },
-          ),
-        async () => {
+        (fx) =>
+          sendExecutionCommand(
+            activeTenantID,
+            selectedStream.id,
+            command,
+            resolveCommandTarget(
+              outcomesFlag,
+              shownExecutions,
+              selectedStream.id,
+              issuedGeneration,
+            ),
+            { flag: outcomesFlag },
+          ).catch(async (error) => {
+            // The Runtime cannot take the command (gone / failed phase): fall back
+            // once to the business route; the server decides.
+            if (!isRuntimeGone(error)) throw error;
+            shownExecutions.forget(selectedStream.id);
+            // through the same issued-context token: never shown in another session
+            fx.toast("Runtime không phản hồi: đang kết thúc qua đường nghiệp vụ.");
+            return legacyTransition();
+          }),
+        async (_result, fx) => {
           const fresh = (await api.listStreams(activeTenantID)).find(
             (stream) => stream.id === selectedStream.id,
           );
-          if (fresh) upsertStream(fresh);
+          // re-check the issued context after the async gap: a gen-3 snapshot must never
+          // overwrite the stream the operator is looking at now
+          if (fresh && fx.current()) upsertStream(fresh);
         },
+        { ...fenceOpts, generation: issuedGeneration || undefined },
       );
       return;
     }
@@ -193,6 +246,7 @@ export function createProjectsActions(context: ProjectsContext) {
           ...current,
         ]);
       },
+      fenceOpts,
     );
   }
 

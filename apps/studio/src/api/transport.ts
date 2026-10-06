@@ -1,6 +1,8 @@
 import type { ApiEnvelope, ConnectionMode, TokenResponse, User } from "../types";
 import { accessTokenNeedsRefresh, redirectToLogin } from "../auth/session";
 import { ApiError } from "./errors";
+import { clearPending } from "../features/merchant-outcomes/pendingCommands";
+import { shownExecutions } from "../features/studio-actions/executionOutcome";
 import { delay, isEnvelope, httpErrorMessage, typedErrorMessage } from "./helpers";
 
 const tokenKey = "livento.access_token";
@@ -57,6 +59,8 @@ export class ApiTransport {
 
   clearTokens() {
     accessTokenMemory = "";
+    clearPending(window.sessionStorage); // P0-FB-021: pending command ids die with the login
+    shownExecutions.reset(); // ... and so does the confirmed eligibility
     window.sessionStorage.removeItem(tokenKey);
     window.localStorage.removeItem(refreshTokenKey);
     window.localStorage.removeItem(tokenKey);
@@ -180,6 +184,7 @@ export class ApiTransport {
       fallbackOnError?: boolean;
       idempotencyKey?: string;
       optional?: boolean;
+      signal?: AbortSignal;
     },
   ): Promise<T> {
     const allowFallback =
@@ -203,6 +208,7 @@ export class ApiTransport {
         return fetch(`${this.baseURL}${path}`, {
           method: options.method || "GET",
           credentials: "include",
+          signal: options.signal,
           headers,
           body:
             options.rawBody !== undefined
@@ -243,14 +249,18 @@ export class ApiTransport {
       if (!response.ok) {
         let message = httpErrorMessage(response.status);
         let code = "HTTP_ERROR";
+        let errorData: unknown;
         if (contentType.includes("application/json")) {
           const errorPayload = (await response.json()) as ApiEnvelope<unknown>;
           if (isEnvelope(errorPayload) && errorPayload.error) {
             code = errorPayload.error.code || code;
             message = typedErrorMessage(code) || errorPayload.error.message || message;
+            errorData = errorPayload.data;
           }
         }
-        throw new ApiError(message, code, response.status);
+        const failure = new ApiError(message, code, response.status);
+        failure.data = errorData;
+        throw failure;
       }
 
       if (response.status === 204) {

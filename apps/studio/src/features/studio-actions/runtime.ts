@@ -1,4 +1,5 @@
 import type React from "react";
+import type { ActionFx, RunActionOptions } from "./runAction";
 import { api, ApiError } from "../../api";
 import type {
   AIRuntimeCatalogPreparation,
@@ -15,12 +16,20 @@ import type {
 } from "../../types";
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
 import { catalogPreparationFromSession } from "./support";
+import { addPending } from "../merchant-outcomes/pendingCommands";
 import {
+  CommandUnconfirmed,
   canRunCommand,
+  correlates,
   createCommandIntents,
   isP0Execution,
+  isRuntimeGone,
+  isUnknownSendFailure,
+  outcomesLiveFor,
   requireAppliedCommand,
+  captureTargetGeneration,
   requireShownGeneration,
+  resolveCommandTarget,
   shownExecutions,
 } from "./executionOutcome";
 import { DIRECT_INPUT_DISABLED_NOTICE } from "./directInput";
@@ -32,31 +41,76 @@ const commandIntents = createCommandIntents();
 // Rescue command pinned to the generation the operator was shown (F3). Only
 // `applied` is success; a rejected reason_code (incl. stale_generation)
 // surfaces through runAction's error.
+// P0-FB-021, two separate gates (record this in the PR as a deviation for Anh):
+//  - COMPLETION TRUTH (flag only): a command is never reported as completed unless a
+//    correlated applied response arrived. accepted, an unknown/transport result, or a response
+//    for another command/workspace/session/generation is "unconfirmed", not success.
+//  - NEW BEHAVIOR (flag AND confirmed backend capability, D1): persisting the opaque pending
+//    pointer for reload recovery. Without the capability nothing is stored.
+export interface SendCommandOptions {
+  // The Web flag.
+  flag: boolean;
+  onOutcome?: (result: ExecutionCommandResponse) => void;
+  onIssued?: (commandID: string) => void;
+}
+
 export async function sendExecutionCommand(
   tenantID: string,
   streamID: string,
   command: ExecutionCommand,
   shownGeneration: string | undefined | null,
-  onOutcome?: (result: ExecutionCommandResponse) => void,
+  options: SendCommandOptions,
 ): Promise<ExecutionCommandResponse> {
   const generation = requireShownGeneration(shownGeneration);
-  const result = await commandIntents.send((commandID, requestedAt) =>
-    api.requestAIRuntimeCommand(tenantID, streamID, command, commandID, requestedAt, generation),
-  );
-  onOutcome?.(result);
+  const truth = options.flag;
+  const persist = outcomesLiveFor(options.flag, shownExecutions, tenantID, streamID);
+  let issued = "";
+  let result: ExecutionCommandResponse;
   try {
-    return requireAppliedCommand(result);
+    result = await commandIntents.send(
+      (commandID, requestedAt) =>
+        api.requestAIRuntimeCommand(
+          tenantID,
+          streamID,
+          command,
+          commandID,
+          requestedAt,
+          generation,
+        ),
+      (id) => {
+        issued = id;
+        if (persist && typeof window !== "undefined")
+          addPending(
+            window.sessionStorage,
+            { userID: api.userID, tenantID, sessionID: streamID, generation },
+            { command_id: id, command },
+          );
+        options.onIssued?.(id);
+      },
+    );
+  } catch (error) {
+    // No answer is UNKNOWN, not "failed". A dead Runtime keeps its own fallback path.
+    if (truth && issued && isUnknownSendFailure(error) && !isRuntimeGone(error))
+      throw new CommandUnconfirmed("unknown", issued);
+    throw error;
+  }
+  if (
+    truth &&
+    !correlates(result, { tenantID, sessionID: streamID, generation, command, commandID: issued })
+  )
+    throw new CommandUnconfirmed("uncorrelated", issued);
+  options.onOutcome?.(result);
+  try {
+    const applied = requireAppliedCommand(result);
+    if (truth && result.outcome.status === "accepted")
+      throw new CommandUnconfirmed("accepted", result.outcome.command_id);
+    return applied;
   } catch (error) {
     if (result.outcome.reason_code === "stale_generation") {
       // Reload what is shown; the operator retries deliberately, never retargeted.
       void api
         .getAIRuntimeExecution(tenantID, streamID)
-        .then((loaded) =>
-          shownExecutions.remember(streamID, {
-            generation: loaded.state.generation,
-            capabilities: loaded.capabilities,
-          }),
-        )
+        .then((loaded) => shownExecutions.observe(tenantID, streamID, loaded))
         .catch(() => undefined);
     }
     throw error;
@@ -66,15 +120,21 @@ export async function sendExecutionCommand(
 interface RuntimeContext {
   upsertStream: (stream: StreamSession) => void;
   refreshProfessionalStudio: () => Promise<void>;
-  runAction: <T>(
+  runAction: (<T>(
     key: string,
     label: string,
-    action: () => Promise<T>,
-    onSuccess?: (result: T) => void,
-  ) => Promise<T | undefined>;
+    action: (fx: ActionFx) => Promise<T>,
+    onSuccess?: (result: T, fx: ActionFx) => void,
+    options?: RunActionOptions,
+  ) => Promise<T | undefined>) & {
+    capture?: () => { scope: string; generation: string };
+    begin?: (key: string) => number;
+  };
   activeTenantID: string;
   selectedStream: StreamSession;
   selectedAvatarID: string;
+  // P0-FB-021: flag AND backend capability merchant.outcomes.v1 (D1).
+  outcomesFlag: boolean;
   setRuntimeSession: React.Dispatch<React.SetStateAction<AIRuntimeSession | null>>;
   setRuntimeCatalog: React.Dispatch<React.SetStateAction<AIRuntimeCatalogPreparation | null>>;
   setMerchantPreparation: React.Dispatch<React.SetStateAction<MerchantPreparation | null>>;
@@ -95,6 +155,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     activeTenantID,
     selectedStream,
     selectedAvatarID,
+    outcomesFlag,
     setRuntimeSession,
     setRuntimeCatalog,
     setMerchantPreparation,
@@ -181,6 +242,14 @@ export function createRuntimeActions(context: RuntimeContext) {
   }
 
   const shownGeneration = () => shownExecutions.get(selectedStream.id)?.generation;
+  // Execution commands are fenced to the context they were ISSUED in (workspace+session, and the
+  // generation they are pinned to) when the slice is live (flag AND confirmed capability).
+  // Evaluated synchronously at the click, before any await.
+  const fenceFor = (generation: string | undefined): RunActionOptions => ({
+    fence: outcomesFlag,
+    scope: `${activeTenantID}|${selectedStream.id}`,
+    generation,
+  });
 
   // Server signals only. No readiness request off Facebook; if readiness cannot be
   // read, fall back to the session marker (the API still refuses legacy calls on
@@ -198,7 +267,17 @@ export function createRuntimeActions(context: RuntimeContext) {
   const canSend = (command: ExecutionCommand) =>
     canRunCommand(shownExecutions.get(selectedStream.id)?.capabilities, command);
 
+  // The command's TARGET generation is the one the merchant SAW at the click (last confirmed for
+  // this session, surviving read outages), captured synchronously before any await. After
+  // discovery it is only compared (resolveTargetGeneration): moved => no POST; unknown => no POST.
+  const issueTarget = () => ({
+    generation: captureTargetGeneration(shownExecutions, selectedStream.id),
+  });
+  const resolveTarget = (target: { generation: string }): string | undefined =>
+    resolveCommandTarget(outcomesFlag, shownExecutions, selectedStream.id, target.generation);
+
   async function stopAIRuntime() {
+    const target = issueTarget();
     await runAction(
       "ai-runtime-stop",
       "Dừng KOL AI",
@@ -208,7 +287,15 @@ export function createRuntimeActions(context: RuntimeContext) {
         // Server signals only: readiness.preparation_mode and the runtime session marker.
         const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
         if (onAir && (await isP0(session.metadata)) && canSend("end")) {
-          await sendExecutionCommand(activeTenantID, selectedStream.id, "end", shownGeneration());
+          await sendExecutionCommand(
+            activeTenantID,
+            selectedStream.id,
+            "end",
+            resolveTarget(target),
+            {
+              flag: outcomesFlag,
+            },
+          );
           return api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         }
         return api.stopAIRuntime(activeTenantID, selectedStream.id);
@@ -217,22 +304,31 @@ export function createRuntimeActions(context: RuntimeContext) {
         setRuntimeSession(session);
         setRuntimeMediaSources([]);
       },
+      fenceFor(target.generation || undefined),
     );
   }
 
   async function interruptAIRuntime() {
-    await runAction("ai-runtime-interrupt", "Ngắt lời KOL AI", async () => {
-      const runtimeSession = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
-      if ((await isP0(runtimeSession.metadata)) && canSend("interrupt")) {
-        return sendExecutionCommand(
-          activeTenantID,
-          selectedStream.id,
-          "interrupt",
-          shownGeneration(),
-        );
-      }
-      return api.interruptAIRuntime(activeTenantID, selectedStream.id);
-    });
+    const target = issueTarget();
+    await runAction(
+      "ai-runtime-interrupt",
+      "Ngắt lời KOL AI",
+      async () => {
+        const runtimeSession = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
+        if ((await isP0(runtimeSession.metadata)) && canSend("interrupt")) {
+          return sendExecutionCommand(
+            activeTenantID,
+            selectedStream.id,
+            "interrupt",
+            resolveTarget(target),
+            { flag: outcomesFlag },
+          );
+        }
+        return api.interruptAIRuntime(activeTenantID, selectedStream.id);
+      },
+      undefined,
+      fenceFor(target.generation || undefined),
+    );
   }
 
   const rescueLabels: Record<ExecutionCommand, string> = {
@@ -248,15 +344,19 @@ export function createRuntimeActions(context: RuntimeContext) {
     command: ExecutionCommand,
     expectedGeneration: string | undefined,
     onOutcome?: (result: ExecutionCommandResponse) => void,
+    onIssued?: (commandID: string) => void,
   ) {
-    return runAction(`ai-runtime-${command}`, rescueLabels[command], () =>
-      sendExecutionCommand(
-        activeTenantID,
-        selectedStream.id,
-        command,
-        expectedGeneration,
-        onOutcome,
-      ),
+    return runAction(
+      `ai-runtime-${command}`,
+      rescueLabels[command],
+      () =>
+        sendExecutionCommand(activeTenantID, selectedStream.id, command, expectedGeneration, {
+          flag: outcomesFlag,
+          onOutcome,
+          onIssued,
+        }),
+      undefined,
+      fenceFor(expectedGeneration),
     );
   }
 

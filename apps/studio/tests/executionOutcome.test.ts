@@ -180,12 +180,12 @@ test("command pins the shown generation and never retargets after a change", asy
   });
   try {
     await assert.rejects(
-      sendExecutionCommand("t", "s-f3", "hold", "gen-A"),
+      sendExecutionCommand("t", "s-f3", "hold", "gen-A", { slice: false }),
       /stale_generation.*làm mới/,
     );
     assert.deepEqual(sent, ["gen-A"]);
     await assert.rejects(
-      sendExecutionCommand("t", "s-f3", "hold", undefined),
+      sendExecutionCommand("t", "s-f3", "hold", undefined, { slice: false }),
       /no_execution_state/,
     );
     assert.equal(sent.length, 1, "no state shown -> no request");
@@ -253,10 +253,14 @@ test("on-air Stop routes to End on P0 with the capability and to /stop otherwise
     runtimeSession: unknown = { metadata },
   ) =>
     createProjectsActions({
-      runAction: async (k: string, _l: string, action: () => Promise<unknown>) => {
+      runAction: async (
+        k: string,
+        _l: string,
+        action: (fx: { toast: (m: string) => void }) => Promise<unknown>,
+      ) => {
         keys.push(k);
         try {
-          return await action();
+          return await action({ toast: () => {} });
         } catch (error) {
           calls.push(`error:${(error as Error).message}`);
         }
@@ -318,7 +322,11 @@ test("AI-panel stop sends End only on air; READY uses the pre-live runtime stop"
   const noop = () => {};
   const stop = (status: string) =>
     createRuntimeActions({
-      runAction: async (_k: string, _l: string, action: () => Promise<unknown>) => action(),
+      runAction: async (
+        _k: string,
+        _l: string,
+        action: (fx: { toast: (m: string) => void }) => Promise<unknown>,
+      ) => action({ toast: () => {} }),
       activeTenantID: "t",
       selectedStream: { id: "s-f5", status, metadata: {}, platform: "facebook" },
       setRuntimeSession: noop,
@@ -370,9 +378,13 @@ test("on-air Stop never dead-ends: stale cache, no cache, failed read, server 40
   });
   const make = () =>
     createProjectsActions({
-      runAction: async (_k: string, _l: string, action: () => Promise<unknown>) => {
+      runAction: async (
+        _k: string,
+        _l: string,
+        action: (fx: { toast: (m: string) => void }) => Promise<unknown>,
+      ) => {
         try {
-          return await action();
+          return await action({ toast: (m: string) => toasts.push(m) });
         } catch (error) {
           errors.push((error as Error).message);
         }
@@ -451,7 +463,11 @@ test("AI-panel Stop/Interrupt: command only with capability on a P0 Facebook str
   });
   const actions = (id: string, platform = "facebook") =>
     createRuntimeActions({
-      runAction: async (_k: string, _l: string, action: () => Promise<unknown>) => action(),
+      runAction: async (
+        _k: string,
+        _l: string,
+        action: (fx: { toast: (m: string) => void }) => Promise<unknown>,
+      ) => action({ toast: () => {} }),
       activeTenantID: "t",
       selectedStream: { id, status: "live", metadata: {}, platform },
       setRuntimeSession: () => {},

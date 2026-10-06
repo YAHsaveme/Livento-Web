@@ -6,7 +6,13 @@ import { spawn } from "node:child_process";
 
 const output = await mkdtemp(join(tmpdir(), "livento-api-test-"));
 try {
-  const suites = ["apiClient", "executionOutcome", "studioActions"];
+  const suites = [
+    "apiClient",
+    "executionOutcome",
+    "studioActions",
+    "merchantOutcomes",
+    "commandEntryPoints",
+  ];
   for (const suite of suites)
     await build({
       configFile: false,

@@ -12,17 +12,19 @@ export function UsagePanel({
   busyAction,
   onReload,
   onSave,
+  merchantOutcomes,
 }: {
   summary: BudgetSummary;
   liveCredit: LiveCreditState;
   busyAction: string | null;
   onReload: () => void;
   onSave: (update: BudgetPolicyUpdate) => void;
+  merchantOutcomes?: boolean;
 }) {
   return (
     <div className="budget-layout">
       <BudgetOverview summary={summary} busy={busyAction === "budget-reload"} onReload={onReload} />
-      <LiveCreditBlock state={liveCredit} />
+      <LiveCreditBlock state={liveCredit} merchantOutcomes={merchantOutcomes} />
       <Panel title="Chính sách bảo vệ" icon={Gauge}>
         <BudgetPolicyForm
           policy={summary.policy}

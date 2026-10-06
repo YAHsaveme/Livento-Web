@@ -1,3 +1,4 @@
+import { hasOutcomesCapability } from "../merchant-outcomes/availability";
 import type {
   ExecutionCapabilities,
   ExecutionCommand,
@@ -18,6 +19,52 @@ export function requireAppliedCommand(result: ExecutionCommandResponse): Executi
     throw new Error(result.outcome.reason_code || "runtime_command_not_applied");
   }
   return result;
+}
+
+// P0-FB-021 (slice on only): the command is not confirmed applied. "accepted" = delivered, no
+// applied outcome yet; "unknown" = no answer. Never shown as success nor as a failure.
+export class CommandUnconfirmed extends Error {
+  kind: "accepted" | "unknown" | "uncorrelated";
+  commandID: string;
+  constructor(kind: "accepted" | "unknown" | "uncorrelated", commandID: string) {
+    super(
+      kind === "accepted"
+        ? "command_accepted_pending"
+        : kind === "uncorrelated"
+          ? "command_response_uncorrelated"
+          : "command_result_unknown",
+    );
+    this.kind = kind;
+    this.commandID = commandID;
+  }
+}
+
+// A response is success only if it is the answer to THIS request: same command id, command,
+// workspace, session and generation. (A stale_generation rejection legitimately carries the
+// current generation.) Anything else is "unconfirmed", never success.
+export interface CommandExpectation {
+  tenantID: string;
+  sessionID: string;
+  generation: string;
+  command: string;
+  commandID: string;
+}
+export function correlates(
+  result: ExecutionCommandResponse | undefined,
+  expected: CommandExpectation,
+): boolean {
+  const o = result?.outcome;
+  if (!o) return false;
+  if (
+    o.command_id !== expected.commandID ||
+    o.command !== expected.command ||
+    o.tenant_id !== expected.tenantID ||
+    o.business_session_id !== expected.sessionID
+  )
+    return false;
+  if (o.generation !== expected.generation)
+    return o.status === "rejected" && o.reason_code === "stale_generation";
+  return true;
 }
 
 // P0-FB-016: a rescue control is enabled only when the Runtime advertises it.
@@ -65,9 +112,13 @@ export function createCommandIntents(
   return {
     async send(
       request: (commandID: string, requestedAt: string) => Promise<ExecutionCommandResponse>,
+      // P0-FB-021: called once with the click's id BEFORE the first request, so the id can be
+      // remembered (opaque pointer) and looked up if the result never arrives.
+      onIssued?: (commandID: string) => void,
     ): Promise<ExecutionCommandResponse> {
       const commandID = newID();
       const requestedAt = new Date().toISOString();
+      onIssued?.(commandID);
       for (let attempt = 1; ; attempt++) {
         try {
           return await request(commandID, requestedAt);
@@ -84,17 +135,139 @@ export function createCommandIntents(
 // execution state), never one fetched at click time.
 export type ShownExecution = { generation: string; capabilities: ExecutionCapabilities };
 
+// Generations are monotonic per session. Numeric strings compare numerically; anything else is
+// treated as "not older" (cannot be ordered, so it is accepted and replaces).
+export function generationIsOlder(candidate: string, known: string | undefined): boolean {
+  if (!known || !/^\d+$/.test(candidate) || !/^\d+$/.test(known)) return false;
+  return BigInt(candidate) < BigInt(known);
+}
+
 export function createShownExecutions() {
   const shown = new Map<string, ShownExecution>();
+  // Last generation ever confirmed for a stream. Survives a failed read (it is the fence's
+  // notion of "which generation was the operator looking at").
+  const lastGeneration = new Map<string, string>();
+  // Confirmed feature eligibility (Web flag is separate; this is the backend capability
+  // merchant.outcomes.v1 CONFIRMED for a workspace+stream). Unlike command readiness above it
+  // survives outages: only a SUCCESSFUL read without the capability, or a reset, revokes it.
+  const eligible = new Set<string>();
+  const listeners = new Set<() => void>();
+  let version = 0;
+  const changed = () => {
+    version++;
+    for (const l of listeners) l();
+  };
+  const ekey = (tenantID: string, streamID: string) => `${tenantID}|${streamID}`;
   return {
-    remember: (streamID: string, execution: ShownExecution) => void shown.set(streamID, execution),
+    remember: (streamID: string, execution: ShownExecution) => {
+      // A late OLDER discovery (generation 3 after generation 4 was seen) is rejected here, in
+      // the store itself: it must not reopen the fence nor replace newer readiness.
+      if (generationIsOlder(execution.generation, lastGeneration.get(streamID))) return;
+      shown.set(streamID, execution);
+      lastGeneration.set(streamID, execution.generation);
+      changed();
+    },
     get: (streamID: string) => shown.get(streamID),
+    generationOf: (streamID: string) => lastGeneration.get(streamID) ?? "",
     // A failed or stale read must never leave old capabilities behind.
-    forget: (streamID: string) => void shown.delete(streamID),
+    forget: (streamID: string) => {
+      if (shown.delete(streamID)) changed();
+    },
+    // A SUCCESSFUL execution read: command readiness + feature eligibility in one place.
+    observe: (
+      tenantID: string,
+      streamID: string,
+      loaded: { state: { generation: string }; capabilities: ExecutionCapabilities },
+    ) => {
+      if (generationIsOlder(loaded.state.generation, lastGeneration.get(streamID))) return;
+      shown.set(streamID, {
+        generation: loaded.state.generation,
+        capabilities: loaded.capabilities,
+      });
+      lastGeneration.set(streamID, loaded.state.generation);
+      if (hasOutcomesCapability(loaded.capabilities)) eligible.add(ekey(tenantID, streamID));
+      else eligible.delete(ekey(tenantID, streamID));
+      changed();
+    },
+    // Any authoritative identity (409 current_generation, outcomes, discovery) advances the same
+    // watermark the older-generation gates use.
+    advanceGeneration: (streamID: string, generation: string) => {
+      if (generationIsOlder(generation, lastGeneration.get(streamID))) return;
+      if (lastGeneration.get(streamID) !== generation) {
+        lastGeneration.set(streamID, generation);
+        changed();
+      }
+    },
+    confirmEligibility: (tenantID: string, streamID: string) => {
+      if (!eligible.has(ekey(tenantID, streamID))) {
+        eligible.add(ekey(tenantID, streamID));
+        changed();
+      }
+    },
+    isEligible: (tenantID: string, streamID: string) => eligible.has(ekey(tenantID, streamID)),
+    // Logout / user change.
+    reset: () => {
+      shown.clear();
+      lastGeneration.clear();
+      eligible.clear();
+      changed();
+    },
+    // One shared discovery (P0-FB-021): App display and command senders read the SAME store.
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    version: () => version,
   };
 }
 
 export const shownExecutions = createShownExecutions();
+
+// ONE rule for every command entry point: a command targets exactly the generation the merchant
+// SAW at click time (the last confirmed generation for this session: it survives read outages,
+// unlike a store entry). Captured synchronously at the click; after any await it is only ever
+// COMPARED, never read as a value to send.
+type ShownStore = {
+  generationOf: (streamID: string) => string;
+  get: (streamID: string) => ShownExecution | undefined;
+};
+export const NO_CONFIRMED_SESSION = "Chưa xác nhận phiên, thử lại";
+export function captureTargetGeneration(store: ShownStore, streamID: string): string {
+  return store.generationOf(streamID);
+}
+// Flag ON: the click-time rule below. Flag OFF: exactly the pre-021 behavior (the generation the
+// store holds after discovery), D1.
+export function resolveCommandTarget(
+  flag: boolean,
+  store: ShownStore,
+  streamID: string,
+  captured: string,
+): string | undefined {
+  return flag
+    ? resolveTargetGeneration(store, streamID, captured)
+    : store.get(streamID)?.generation;
+}
+
+export function resolveTargetGeneration(
+  store: ShownStore,
+  streamID: string,
+  captured: string,
+): string {
+  if (!captured) throw new Error(NO_CONFIRMED_SESSION); // nothing known at click: send nothing
+  if (store.generationOf(streamID) !== captured)
+    throw new Error(`stale_generation: ${REFRESH_PROMPT}`); // moved after discovery: no POST
+  return captured;
+}
+
+// Flag AND confirmed capability for this workspace+stream (D1). Survives read outages.
+export function outcomesLiveFor(
+  flag: boolean,
+  store: { isEligible: (tenantID: string, streamID: string) => boolean },
+  tenantID: string,
+  streamID: string,
+): boolean {
+  return flag && store.isEligible(tenantID, streamID);
+}
 
 export function requireShownGeneration(generation: string | undefined | null): string {
   if (!generation) throw new Error(`no_execution_state: ${REFRESH_PROMPT}`);
