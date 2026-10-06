@@ -1273,8 +1273,9 @@ test("inspection: no command path reads a generation to SEND after an await; eve
     "resolveTargetGeneration(shownExecutions,selectedStream.id,issuedGeneration)",
   ]);
   assert.doesNotMatch(transition, /shown\?\.generation|shownGeneration\(|generationOf\(/); // capabilities may still come from the store
+  const code = transition.replace(/\/\/.*$/gm, "");
   assert.match(
-    transition.slice(0, transition.indexOf("await")),
+    code.slice(0, code.indexOf("await")),
     /captureTargetGeneration\(/,
     "captured before the first await",
   );
@@ -1291,7 +1292,7 @@ test("inspection: no command path reads a generation to SEND after an await; eve
   ]);
   assert.doesNotMatch(commands, LIVE_READS);
   for (const fn of ["async function stopAIRuntime", "async function interruptAIRuntime"]) {
-    const body = commands.slice(commands.indexOf(fn));
+    const body = commands.slice(commands.indexOf(fn)).replace(/\/\/.*$/gm, "");
     assert.ok(
       body.indexOf("issueTarget()") > 0 && body.indexOf("issueTarget()") < body.indexOf("await"),
       fn,

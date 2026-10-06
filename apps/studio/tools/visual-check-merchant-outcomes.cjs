@@ -1051,6 +1051,59 @@ const cases = {
         "the binding never went back to generation 3",
       ),
   },
+
+  "adopt-409-advances-watermark": {
+    // a durable 409 stale_generation adopts generation 4; a later hot read for generation 3 must NOT
+    // pull the binding back (single shared watermark)
+    config: {
+      flag: true,
+      routes: {
+        [EXEC]: { seq: [ok(exec({ held: true }, 1, "3")), ok(exec({ held: false }, 50, "3"))] },
+        [OUT]: {
+          seq: [
+            [
+              409,
+              {
+                success: false,
+                data: { current_generation: "4" },
+                error: { code: "stale_generation", message: "x" },
+              },
+            ],
+            ok(
+              JSON.parse(
+                JSON.stringify(fixtures.execution_available_hold)
+                  .replace('"generation":"3"', '"generation":"4"')
+                  .replace('"sequence":30', '"sequence":1'),
+              ),
+            ),
+          ],
+        },
+      },
+    },
+    steps: async (page) => {
+      await page.waitForFunction(
+        () => window.__requests.filter((r) => r.includes("/outcomes")).length >= 2,
+      );
+      await page.waitForFunction(
+        () => window.__requests.filter((r) => r.endsWith("/execution")).length >= 2,
+      );
+      await page.waitForTimeout(400);
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await page.waitForFunction(
+        () => window.__requests.filter((r) => r.includes("/outcomes")).length >= 3,
+      );
+      await page.waitForTimeout(300);
+    },
+    check: (body) => assert.doesNotMatch(body, /AI không tạm giữ/),
+    after: (requests) => {
+      const outcomes = requests.filter((r) => r.includes("/outcomes"));
+      assert.ok(outcomes[0].includes("expected_generation=3"));
+      assert.ok(
+        outcomes.slice(1).every((r) => r.includes("expected_generation=4")),
+        "the binding stayed at generation 4",
+      );
+    },
+  },
   "lc-ready": {
     component: "lc-ready",
     config: { routes: {} },
