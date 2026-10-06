@@ -39,6 +39,19 @@ const test = (name: string, fn: () => void | Promise<void>) =>
     }
   });
 
+// Inspection tests extract code regions; a wrong marker order or a missing marker must FAIL, not
+// silently produce an empty string that makes later assertions vacuous.
+function sliceOf(src: string, start: string, end: string): string {
+  const a = src.indexOf(start);
+  const b = src.indexOf(end);
+  assert.ok(a >= 0, `start marker not found: ${start}`);
+  assert.ok(b >= 0, `end marker not found: ${end}`);
+  assert.ok(a < b, `end marker precedes start marker: ${start} .. ${end}`);
+  const out = src.slice(a, b);
+  assert.ok(out.length > 40, `extracted region is empty: ${start} .. ${end}`);
+  return out;
+}
+
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const STREAM = "22222222-2222-4222-8222-222222222222";
 const OTHER_STREAM = "33333333-3333-4333-8333-333333333333";
@@ -92,6 +105,10 @@ const runAction = () =>
 const CAPS_WITH = {
   version: "p0.execution.v1" as const,
   available: ["command.end", "command.interrupt", "command.emergency_end", "merchant.outcomes.v1"],
+};
+const CAPS_WITHOUT_COMMANDS = {
+  version: "p0.execution.v1" as const,
+  available: [] as string[],
 };
 const CAPS_WITHOUT = {
   version: "p0.execution.v1" as const,
@@ -695,8 +712,7 @@ test("the shared store rejects an OLDER discovery itself: a late generation 3 ne
 
 test("sweep: nothing reachable from an issued command writes feedback outside the fenced token", () => {
   const read = (p: string) => readFileSync(p, "utf8");
-  const between = (src: string, from: string, to: string) =>
-    src.slice(src.indexOf(from), src.indexOf(to));
+  const between = (src: string, from: string, to: string) => sliceOf(src, from, to);
   const projects = read("src/features/studio-actions/projects.ts");
   const transition = between(
     projects,
@@ -1029,10 +1045,7 @@ test("the post-success stream refresh is re-checked against the issued context b
 
 test("RescueControls and the store share one older-generation gate (inspection)", () => {
   const rc = readFileSync("src/components/RescueControls.tsx", "utf8");
-  const refresh = rc.slice(
-    rc.indexOf("const refresh = useCallback"),
-    rc.indexOf("useEffect(refresh"),
-  );
+  const refresh = sliceOf(rc, "const refresh = useCallback", "useEffect(refresh");
   const gate = refresh.indexOf("generationIsOlder(");
   assert.ok(gate > 0);
   for (const w of [
@@ -1043,7 +1056,7 @@ test("RescueControls and the store share one older-generation gate (inspection)"
     "shownExecutions.observe(",
   ])
     assert.ok(refresh.indexOf(w) > gate, `${w} comes after the older-generation gate`);
-  const adopt = rc.slice(rc.indexOf("const adoptBinding"), rc.indexOf("// Flag on: responses"));
+  const adopt = sliceOf(rc, "const adoptBinding", "// Flag on: responses");
   assert.ok(adopt.indexOf("generationIsOlder(") > 0);
   assert.ok(adopt.indexOf("generationIsOlder(") < adopt.indexOf("setBinding("));
   assert.ok(adopt.indexOf("generationIsOlder(") < adopt.indexOf("saveBinding("));
@@ -1058,7 +1071,7 @@ test("inventory: EVERY state write reachable from an issued command is accounted
     return out;
   };
   const read = (p: string) => readFileSync(p, "utf8");
-  const region = (src: string, a: string, b: string) => src.slice(src.indexOf(a), src.indexOf(b));
+  const region = (src: string, a: string, b: string) => sliceOf(src, a, b);
   const projects = read("src/features/studio-actions/projects.ts");
   const transition = region(
     projects,
@@ -1232,7 +1245,7 @@ test("the shared watermark advances on ANY authoritative identity (409 current_g
 
 test("inspection: no command path reads a generation to SEND after an await; every send is pinned to a click-time capture", () => {
   const read = (p: string) => readFileSync(p, "utf8");
-  const region = (src: string, a: string, b: string) => src.slice(src.indexOf(a), src.indexOf(b));
+  const region = (src: string, a: string, b: string) => sliceOf(src, a, b);
   const fourthArgs = (txt: string) => {
     const out: string[] = [];
     let i = txt.indexOf("sendExecutionCommand(");
@@ -1256,7 +1269,7 @@ test("inspection: no command path reads a generation to SEND after an await; eve
         }
         arg += c;
       }
-      out.push(args[3].replace(/\s+/g, ""));
+      out.push(args[3].replace(/\s+/g, "").replace(/,\)$/, ")"));
       i = txt.indexOf("sendExecutionCommand(", i + 1);
     }
     return out;
@@ -1270,7 +1283,7 @@ test("inspection: no command path reads a generation to SEND after an await; eve
     "async function createStream",
   );
   assert.deepEqual(fourthArgs(transition), [
-    "resolveTargetGeneration(shownExecutions,selectedStream.id,issuedGeneration)",
+    "resolveCommandTarget(outcomesFlag,shownExecutions,selectedStream.id,issuedGeneration)",
   ]);
   assert.doesNotMatch(transition, /shown\?\.generation|shownGeneration\(|generationOf\(/); // capabilities may still come from the store
   const code = transition.replace(/\/\/.*$/gm, "");
@@ -1300,16 +1313,147 @@ test("inspection: no command path reads a generation to SEND after an await; eve
   }
   // no fallback to a live value in the resolver helpers
   assert.doesNotMatch(
-    runtime.slice(
-      runtime.indexOf("const issueTarget"),
-      runtime.indexOf("async function stopAIRuntime"),
-    ),
+    sliceOf(runtime, "const issueTarget", "async function stopAIRuntime"),
     /\?\?|\|\| live/,
   );
   const outcome = read("src/features/studio-actions/executionOutcome.ts");
-  const resolver = outcome.slice(
-    outcome.indexOf("export function resolveTargetGeneration"),
-    outcome.indexOf("export function createShownExecutions"),
+  const resolver = sliceOf(
+    outcome,
+    "export function resolveTargetGeneration",
+    "export function outcomesLiveFor",
   );
+  assert.match(resolver, /NO_CONFIRMED_SESSION/);
   assert.doesNotMatch(resolver, /\?\?|\|\| live/);
+});
+
+// ---- round 10 ---------------------------------------------------------------------------------------------
+test("legacy Stop/Emergency fallback is guarded by the captured generation (no unpinned POST after the session moved)", async () => {
+  for (const action of ["stop", "emergency-stop"]) {
+    for (const path of ["no-capability", "runtime-gone"] as const) {
+      toasts = [];
+      activities = [];
+      posts = [];
+      let legacyPosts = 0;
+      (api as unknown as Record<string, unknown>).transitionStream = async () => {
+        legacyPosts++;
+        return { id: STREAM, status: "stopped" };
+      };
+      shownExecutions.reset();
+      observe(CAPS_WITH, "3");
+      currentGeneration = "3";
+      const gate = deferred();
+      if (path === "no-capability") {
+        // discovery lacks the command capability (so the business route would be used) and ALSO
+        // reports generation 4 by the time it answers
+        (api as unknown as Record<string, unknown>).getAIRuntimeExecution = async () => {
+          await gate.gate;
+          return {
+            state: { tenant_id: TENANT, business_session_id: STREAM, generation: "4", sequence: 1 },
+            capabilities: CAPS_WITHOUT_COMMANDS,
+          };
+        };
+      } else {
+        (api as unknown as Record<string, unknown>).requestAIRuntimeCommand = async (
+          _t: string,
+          _s: string,
+          _c: ExecutionCommand,
+          id: string,
+        ) => {
+          posts.push(id);
+          await gate.gate;
+          throw new ApiError("gone", "HTTP_ERROR", 404); // Runtime gone: business fallback
+        };
+      }
+      const done = projectsActions(true).transitionStream(action, "r");
+      await tick();
+      observe(CAPS_WITH, "4"); // generation 4 becomes current while the click is in flight
+      currentGeneration = "4";
+      gate.release();
+      await done;
+      assert.equal(legacyPosts, 0, `${action}/${path}: no business POST to a moved session`);
+      assert.match(lastToast(), /thất bại: stale_generation/, `${action}/${path}`);
+    }
+  }
+});
+
+test("control: with an UNCHANGED generation the legacy fallback still runs", async () => {
+  let legacyPosts = 0;
+  (api as unknown as Record<string, unknown>).transitionStream = async () => {
+    legacyPosts++;
+    return { id: STREAM, status: "stopped" };
+  };
+  (api as unknown as Record<string, unknown>).requestAIRuntimeCommand = async () => {
+    throw new ApiError("gone", "HTTP_ERROR", 404);
+  };
+  await projectsActions(true).transitionStream("stop", "r");
+  assert.equal(legacyPosts, 1);
+  assert.match(toasts.join("|"), /Runtime không phản hồi/);
+});
+
+test("FLAG OFF restores the pre-021 behavior exactly: no confirmed generation at the click + successful discovery => Stop is sent", async () => {
+  shownExecutions.reset(); // nothing confirmed at the click
+  (api as unknown as Record<string, unknown>).getAIRuntimeExecution = async () => ({
+    state: { tenant_id: TENANT, business_session_id: STREAM, generation: "3", sequence: 1 },
+    capabilities: CAPS_WITH,
+  });
+  let sentGeneration = "";
+  (api as unknown as Record<string, unknown>).requestAIRuntimeCommand = async (
+    tenantID: string,
+    streamID: string,
+    command: ExecutionCommand,
+    id: string,
+    _r: string,
+    generation: string,
+  ) => {
+    sentGeneration = generation;
+    posts.push(id);
+    return {
+      replayed: false,
+      outcome: {
+        tenant_id: tenantID,
+        business_session_id: streamID,
+        runtime_session_id: "rt-1",
+        generation,
+        command_id: id,
+        command,
+        actor_id: "a",
+        requested_at: "x",
+        status: "applied",
+        result_at: "y",
+      },
+    } as ExecutionCommandResponse;
+  };
+  await projectsActions(false).transitionStream("stop", "r");
+  assert.equal(posts.length, 1, "Stop POST sent as before");
+  assert.equal(sentGeneration, "3", "pinned to what the successful discovery returned");
+  assert.match(lastToast(), /hoàn tất/);
+  // same for runtime Stop / Interrupt with the flag off: the discovery result is used
+  for (const run of [
+    () => runtimeActions(false).stopAIRuntime(),
+    () => runtimeActions(false).interruptAIRuntime(),
+  ]) {
+    posts = [];
+    shownExecutions.reset();
+    shownExecutions.remember(STREAM, { generation: "3", capabilities: CAPS_WITH });
+    (api as unknown as Record<string, unknown>).getAIRuntimeSession = async () => {
+      shownExecutions.remember(STREAM, { generation: "5", capabilities: CAPS_WITH }); // discovery moves it
+      return { id: "rt-1", metadata: { execution_contract: "p0.execution.v1" } };
+    };
+    await run();
+    assert.equal(sentGeneration, "5", "flag off: the pre-021 live read after discovery, unchanged");
+    assert.equal(posts.length, 1);
+  }
+});
+
+test("restoring a persisted binding advances the shared watermark (inspection)", () => {
+  const rc = readFileSync("src/components/RescueControls.tsx", "utf8");
+  const effect = sliceOf(rc, "const b = loadBinding(", "const adoptBinding");
+  assert.match(effect, /advanceGeneration\(/);
+  assert.ok(effect.indexOf("advanceGeneration(") > effect.indexOf("usable"));
+});
+
+test("every inspection extraction is guarded against a vacuous slice", () => {
+  assert.throws(() => sliceOf("abc def", "def", "abc"), /precedes/);
+  assert.throws(() => sliceOf("abc def", "zzz", "abc"), /not found/);
+  assert.throws(() => sliceOf("abc def", "abc", "def"), /empty/);
 });
