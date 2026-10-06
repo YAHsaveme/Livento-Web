@@ -191,3 +191,18 @@
   font-size: 0.75em;
   opacity: 0.8;
 }
+.platform-admin__top-merchants {
+  ol {
+    padding-left: 1.5rem;
+  }
+  li {
+    margin-block: 0.75rem;
+  }
+  code {
+    overflow-wrap: anywhere;
+    margin-right: 1rem;
+  }
+  strong {
+    display: inline-block;
+  }
+}

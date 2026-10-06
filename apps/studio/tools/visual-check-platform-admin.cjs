@@ -227,6 +227,80 @@ async function noOverflow(page) {
       await ready.page.getByRole("heading", { name: "Đăng nhập quản trị hệ thống" }).waitFor();
       assert.equal(await ready.page.locator(".platform-admin__metrics").count(), 0);
       await ready.page.close();
+      // Real-handler PostgreSQL business metrics, unchanged. Adapt only the
+      // transport window/page envelope to the browser request; these fixture
+      // routes do not prove backend filtering (covered by PostgreSQL tests).
+      const fixtureResponse = (route, fixture) => {
+        const params = new URL(route.request().url()).searchParams;
+        return fulfill(route, {
+          ...fixture,
+          window: { from: params.get("from"), to: params.get("to") },
+          merchants: {
+            ...fixture.merchants,
+            limit: Number(params.get("limit")),
+            offset: Number(params.get("offset")),
+          },
+        });
+      };
+      const businessFixture = JSON.parse(
+        fs.readFileSync(
+          path.join(studio, "tests/fixtures/platform-admin-business.golden.json"),
+          "utf8",
+        ),
+      );
+      const business = await pageFor(enabled, width, token(), (route) =>
+        fixtureResponse(route, businessFixture),
+      );
+      await business.page
+        .getByRole("heading", { name: "Chỉ số kinh doanh", exact: true })
+        .waitFor();
+      const businessMetric = (name) =>
+        business.page
+          .locator(".platform-admin__metric")
+          .filter({ has: business.page.locator("dt").filter({ hasText: name }) })
+          .locator("strong");
+      assert.equal(
+        await businessMetric("Ước tính cấu hình: chênh lệch doanh thu và chi phí").textContent(),
+        "186",
+      );
+      assert.equal(
+        await businessMetric("Tỷ lệ ví được cấp credit dưới ngưỡng").textContent(),
+        "50",
+      );
+      assert.equal(await businessMetric(/^Đơn hàng$/).textContent(), "Chưa được đo");
+      assert.equal(await business.page.locator(".platform-admin__top-merchants li").count(), 5);
+      assert.match(
+        await business.page.locator(".platform-admin__top-merchants li").first().textContent(),
+        /000000000006.*60 phút/,
+      );
+      assert.equal(await business.page.getByText("PRIVATE_", { exact: false }).count(), 0);
+      assert.deepEqual(business.errors, []);
+      await noOverflow(business.page);
+      await business.page.screenshot({
+        path: path.join(output, `business-${width}.png`),
+        fullPage: true,
+      });
+      await business.page.close();
+      const unknownFixture = JSON.parse(
+        fs.readFileSync(
+          path.join(studio, "tests/fixtures/platform-admin-dashboard.golden.json"),
+          "utf8",
+        ),
+      );
+      const unknownBusiness = await pageFor(enabled, width, token(), (route) =>
+        fixtureResponse(route, unknownFixture),
+      );
+      await unknownBusiness.page
+        .getByRole("heading", { name: "Chỉ số kinh doanh", exact: true })
+        .waitFor();
+      const missingEstimate = unknownBusiness.page
+        .locator(".platform-admin__metric")
+        .filter({ hasText: "Ước tính cấu hình: chênh lệch doanh thu và chi phí" });
+      assert.equal(await missingEstimate.locator("strong").textContent(), "Chưa có dữ liệu");
+      assert.match(await missingEstimate.textContent(), /Cần giá credit/);
+      assert.deepEqual(unknownBusiness.errors, []);
+      await noOverflow(unknownBusiness.page);
+      await unknownBusiness.page.close();
       const off = await pageFor(disabled, width, token());
       await off.page.getByRole("heading", { name: "Trang này chưa lên sóng." }).waitFor();
       assert.deepEqual(off.requests, []);

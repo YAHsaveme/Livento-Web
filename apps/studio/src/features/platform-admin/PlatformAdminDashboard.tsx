@@ -17,6 +17,7 @@ const categories: [Category, string][] = [
   ["ai_quality", "Chất lượng AI"],
   ["money", "Live Credit và chi phí"],
   ["merchants", "Doanh nghiệp"],
+  ["business", "Chỉ số kinh doanh"],
 ];
 const labels: Record<string, string> = {
   live_sessions_now: "Phiên có trạng thái kinh doanh đang live",
@@ -51,6 +52,33 @@ const labels: Record<string, string> = {
   onboarding_completion: "Hoàn tất thiết lập",
   viewers: "Người xem",
   comments: "Bình luận",
+  activation_workspaces: "Workspace được tạo trong cohort",
+  activation_facebook: "Workspace đã kết nối Facebook",
+  activation_sessions: "Workspace đã tạo phiên Facebook",
+  activation_first_live: "Workspace đã lên sóng lần đầu",
+  activation_repeat_live_7d: "Workspace live lần hai trong 7 ngày",
+  live_success_rate: "Tỷ lệ lượt thực thi kết thúc thành công",
+  successful_lives: "Lượt thực thi kết thúc thành công",
+  live_duration_median_ms: "Thời lượng lên sóng trung vị",
+  live_duration_p90_ms: "Thời lượng lên sóng p90",
+  credit_exhaustion_share: "Tỷ lệ lượt lên sóng kết thúc do hết credit",
+  credit_granted_minutes: "Phút credit được cấp",
+  credit_usage_minutes_gross: "Phút ghi nợ trước hiệu chỉnh",
+  credit_adjusted_minutes: "Phút hiệu chỉnh có dấu",
+  credit_utilization: "Phút dùng so với phút cấp trong kỳ",
+  low_balance_merchant_share: "Tỷ lệ ví được cấp credit dưới ngưỡng",
+  low_balance_threshold: "Ngưỡng số dư thấp đã cấu hình",
+  top_five_minutes_share: "Tỷ trọng phút dùng của 5 doanh nghiệp lớn nhất",
+  credit_minute_price: "Giá mỗi phút credit đã cấu hình",
+  estimated_cost_per_live_minute: "Ước tính cấu hình: chi phí mỗi phút live",
+  estimated_cost_per_successful_live: "Ước tính cấu hình: chi phí mỗi lượt thành công",
+  estimated_margin: "Ước tính cấu hình: chênh lệch doanh thu và chi phí",
+  incident_rate_per_100_lives: "Sự cố trên 100 lượt thực thi",
+  orders: "Đơn hàng",
+  gmv: "GMV",
+  comment_to_order_conversion: "Bình luận chuyển thành đơn hàng",
+  viewers_per_live: "Người xem mỗi live",
+  comment_answered_rate: "Tỷ lệ bình luận được trả lời",
 };
 const reasons: Record<string, string> = {
   late_evidence_correction: "Hiệu chỉnh bằng chứng đến muộn",
@@ -71,6 +99,9 @@ const reasons: Record<string, string> = {
   cleanup_failed: "Thu dọn lỗi",
   safety_failed: "Bảo vệ lỗi",
   control_lost: "Mất điều khiển",
+  successful_ended: "Kết thúc thành công",
+  failed: "Lỗi",
+  canceled: "Hủy trước lên sóng",
 };
 const explanations: Record<string, string> = {
   live_sessions_now: "Theo trạng thái kinh doanh; chưa chứng minh tín hiệu phát bên ngoài.",
@@ -120,6 +151,60 @@ const measurementReasons: Record<string, string> = {
   no_complete_viewer_measurement: "Chưa có số đo người xem đầy đủ.",
   inbox_intake_is_not_complete_platform_comment_measurement:
     "Bình luận vào hộp thư chưa phải tổng bình luận trên nền tảng.",
+  workspace_creation_cohort_recorded_stages_in_sequence:
+    "Cohort gồm workspace được tạo trong kỳ; đếm từng workspace theo thứ tự tạo → kết nối → tạo phiên → lên sóng trước cuối kỳ.",
+  cohort_first_broadcast_timestamp_coverage_incomplete:
+    "Có lượt đã lên sóng nhưng thiếu mốc bằng chứng phát; chưa thể xác nhận cohort đầy đủ.",
+  no_first_live_cohort: "Chưa có workspace lên sóng lần đầu để theo dõi lần hai.",
+  cohort_seven_day_followup_incomplete:
+    "Cohort chưa đủ 7 ngày theo dõi kể từ lần lên sóng đầu tiên.",
+  distinct_business_sessions_within_seven_days_of_first_live:
+    "Chỉ đếm phiên kinh doanh khác trong 7 ngày; khởi động lại cùng phiên không phải lần live thứ hai.",
+  no_recorded_terminal_denominator: "Chưa có kết quả thực thi cuối cùng để tính tỷ lệ.",
+  successful_ended_over_recorded_terminal_executions:
+    "Thành công gồm kết thúc bình thường, dừng khẩn cấp và hết credit; chia cho mọi lượt thực thi có kết quả cuối cùng.",
+  failed_or_supervisor_terminal_executions_counted_once:
+    "Lượt lỗi hoặc do bộ bảo vệ kết thúc; mỗi lượt được tính một lần.",
+  no_recorded_terminal_evidence: "Chưa có bằng chứng kết quả thực thi cuối cùng.",
+  recorded_successful_terminal_executions:
+    "Theo lượt thực thi thành công, có thể gồm nhiều lần của cùng một phiên.",
+  no_recorded_on_air_terminal_denominator: "Chưa có kết quả cuối cùng của lượt đã lên sóng.",
+  credit_exhausted_over_terminal_executions_that_reached_live:
+    "Chia cho các lượt có bằng chứng đã lên sóng và kết quả cuối cùng.",
+  exact_generation_first_broadcast_to_terminal_not_confirmed_external_stop:
+    "Từ bằng chứng phát đầu tiên đến kết quả cuối cùng của đúng lần thực thi; chưa xác nhận dừng phát bên ngoài.",
+  on_air_terminal_timestamp_coverage_incomplete:
+    "Thiếu mốc bằng chứng phát cho một số lượt; không thay bằng thời lượng 0.",
+  no_recorded_credit_evidence: "Chưa có bằng chứng sổ credit trước cuối kỳ.",
+  recorded_grants_not_paid_sales: "Credit được cấp chưa chứng minh khách hàng đã thanh toán.",
+  usage_debits_booked_in_window_before_adjustments:
+    "Ghi nợ được ghi trong kỳ, trước các hiệu chỉnh.",
+  signed_adjustment_credits_minus_debits_not_cash_refunds:
+    "Tín dụng hiệu chỉnh trừ ghi nợ hiệu chỉnh; có thể âm, không phải hoàn tiền.",
+  no_grant_denominator_in_window: "Không có credit được cấp trong kỳ để tính tỷ lệ.",
+  window_usage_debits_over_grants_can_exceed_100:
+    "Ghi nợ trong kỳ chia cho credit cấp trong kỳ; có thể vượt 100% khi dùng số dư kỳ trước.",
+  low_balance_threshold_not_configured:
+    "Chưa cấu hình ngưỡng số dư thấp; không tự chọn một ngưỡng.",
+  no_recorded_granted_merchant_denominator: "Chưa có ví được cấp credit để tính tỷ lệ.",
+  recorded_funded_wallets_at_window_end_below_configured_threshold:
+    "Số dư sổ credit tại cuối kỳ thấp hơn ngưỡng cấu hình; chỉ gồm ví đã được cấp credit.",
+  no_usage_minute_denominator_in_window: "Không có phút ghi nợ trong kỳ để tính tỷ trọng.",
+  top_five_merchants_share_of_booked_usage_debits:
+    "Theo phút ghi nợ của mọi doanh nghiệp trong kỳ, độc lập với phân trang.",
+  no_commerce_audience_or_per_comment_attribution_producer:
+    "Chưa có nguồn đo đơn hàng, người xem và liên kết từng bình luận với kết quả.",
+  operator_input_not_configured: "Chưa cấu hình đầu vào này.",
+  operator_configured_not_observed_revenue:
+    "Giá trị do người vận hành cấu hình; không chứng minh doanh thu đã thanh toán.",
+  all_four_cost_inputs_required:
+    "Cần đủ 4 đầu vào chi phí được cấu hình; thiếu một đầu vào thì chưa có ước tính.",
+  configured_costs_and_recorded_usage_and_success_denominator_required:
+    "Cần đủ chi phí cấu hình, phút ghi nợ và lượt thành công trong kỳ.",
+  configured_price_and_all_costs_and_recorded_credit_units_required:
+    "Cần giá credit, đủ 4 chi phí cấu hình và số phút sổ credit.",
+  configured_estimate_not_actual_spend_or_paid_margin:
+    "Ước tính theo cấu hình và đơn vị sổ credit trong kỳ; không phải chi tiêu thực tế hay lợi nhuận đã thu tiền.",
 };
 const costLabels: Record<CostInput["provider"], string> = {
   lemonslice_over_cap: "LemonSlice vượt hạn mức",
@@ -354,90 +439,126 @@ export function PlatformAdminDashboard() {
                     Dữ liệu đã cũ. Tải lại để xác minh trạng thái hiện tại.
                   </p>
                 )}
-                {categories.map(([category, title]) => (
-                  <section
-                    key={category}
-                    className="platform-admin__section"
-                    aria-labelledby={`admin-${category}`}
-                  >
-                    <h2 id={`admin-${category}`}>{title}</h2>
-                    <dl className="platform-admin__metrics">
-                      {visible.data.metrics
-                        .filter((item) => item.category === category && labels[item.id])
-                        .map((item) => (
-                          <div key={item.id} className="platform-admin__metric">
-                            <dt>{labels[item.id]}</dt>
-                            <dd>
-                              <MetricValue metric={item} />
-                            </dd>
-                            {(measurementReasons[item.reason || ""] || explanations[item.id]) && (
-                              <p className="platform-admin__explanation">
-                                {measurementReasons[item.reason || ""] || explanations[item.id]}
-                              </p>
-                            )}
-                            {item.breakdown &&
-                              item.breakdown.some((part) => reasons[part.reason]) && (
-                                <ul className="platform-admin__breakdown">
-                                  {item.breakdown
-                                    .filter((part) => reasons[part.reason])
-                                    .map((part) => (
-                                      <li key={part.reason}>
-                                        {reasons[part.reason]}: {part.value}
-                                      </li>
-                                    ))}
-                                </ul>
-                              )}
-                          </div>
-                        ))}
-                    </dl>
-                    {category === "money" && (
-                      <section
-                        className="platform-admin__estimates"
-                        aria-labelledby="admin-cost-inputs"
-                      >
-                        <h3 id="admin-cost-inputs">
-                          Ước tính cấu hình (không phải chi phí thực tế)
-                        </h3>
+                {categories
+                  .filter(([category]) =>
+                    visible.data.metrics.some(
+                      (item) => item.category === category && labels[item.id],
+                    ),
+                  )
+                  .map(([category, title]) => (
+                    <section
+                      key={category}
+                      className="platform-admin__section"
+                      aria-labelledby={`admin-${category}`}
+                    >
+                      <h2 id={`admin-${category}`}>{title}</h2>
+                      {category === "business" && (
                         <p className="platform-admin__explanation">
-                          Do người vận hành nhập; không được cộng vào chi phí thực tế và không dùng
-                          để tính biên lợi nhuận.
+                          Phút, kết quả thực thi và cohort có phạm vi đo riêng. Ước tính dùng giá và
+                          chi phí cấu hình; không xác nhận doanh thu đã thanh toán.
                         </p>
-                        <dl className="platform-admin__metrics">
-                          {visible.data.cost_inputs.map((item) => (
-                            <div
-                              key={item.provider}
-                              className="platform-admin__metric platform-admin__estimate"
-                              data-cost-input={item.provider}
-                            >
-                              <dt>
-                                {costLabels[item.provider]} <em>ước tính cấu hình</em>
-                              </dt>
+                      )}
+                      <dl className="platform-admin__metrics">
+                        {visible.data.metrics
+                          .filter((item) => item.category === category && labels[item.id])
+                          .map((item) => (
+                            <div key={item.id} className="platform-admin__metric">
+                              <dt>{labels[item.id]}</dt>
                               <dd>
-                                {item.availability === "available" ? (
-                                  <>
-                                    <strong>
-                                      {new Intl.NumberFormat("vi-VN", {
-                                        maximumFractionDigits: 6,
-                                      }).format(item.value!)}
-                                    </strong>
-                                    <span className="platform-admin__unit">USD/phút</span>
-                                  </>
-                                ) : (
-                                  <strong>Chưa có dữ liệu</strong>
-                                )}
+                                <MetricValue metric={item} />
                               </dd>
-                              <p className="platform-admin__explanation">
-                                {item.availability === "available"
-                                  ? "Giá trị do người vận hành cấu hình, không phải chi tiêu đã quan sát."
-                                  : "Chưa cấu hình đầu vào chi phí này."}
-                              </p>
+                              {(measurementReasons[item.reason || ""] || explanations[item.id]) && (
+                                <p className="platform-admin__explanation">
+                                  {measurementReasons[item.reason || ""] || explanations[item.id]}
+                                </p>
+                              )}
+                              {item.breakdown &&
+                                item.breakdown.some((part) => reasons[part.reason]) && (
+                                  <ul className="platform-admin__breakdown">
+                                    {item.breakdown
+                                      .filter((part) => reasons[part.reason])
+                                      .map((part) => (
+                                        <li key={part.reason}>
+                                          {reasons[part.reason]}: {part.value}
+                                        </li>
+                                      ))}
+                                  </ul>
+                                )}
                             </div>
                           ))}
-                        </dl>
-                      </section>
-                    )}
-                  </section>
-                ))}
+                      </dl>
+                      {category === "money" && (
+                        <section
+                          className="platform-admin__estimates"
+                          aria-labelledby="admin-cost-inputs"
+                        >
+                          <h3 id="admin-cost-inputs">
+                            Ước tính cấu hình (không phải chi phí thực tế)
+                          </h3>
+                          <p className="platform-admin__explanation">
+                            Do người vận hành nhập; chỉ dùng cho ước tính kinh doanh. Chi phí thực
+                            tế và biên lợi nhuận đã thanh toán cần nguồn đo riêng.
+                          </p>
+                          <dl className="platform-admin__metrics">
+                            {visible.data.cost_inputs.map((item) => (
+                              <div
+                                key={item.provider}
+                                className="platform-admin__metric platform-admin__estimate"
+                                data-cost-input={item.provider}
+                              >
+                                <dt>
+                                  {costLabels[item.provider]} <em>ước tính cấu hình</em>
+                                </dt>
+                                <dd>
+                                  {item.availability === "available" ? (
+                                    <>
+                                      <strong>
+                                        {new Intl.NumberFormat("vi-VN", {
+                                          maximumFractionDigits: 6,
+                                        }).format(item.value!)}
+                                      </strong>
+                                      <span className="platform-admin__unit">USD/phút</span>
+                                    </>
+                                  ) : (
+                                    <strong>Chưa có dữ liệu</strong>
+                                  )}
+                                </dd>
+                                <p className="platform-admin__explanation">
+                                  {item.availability === "available"
+                                    ? "Giá trị do người vận hành cấu hình, không phải chi tiêu đã quan sát."
+                                    : "Chưa cấu hình đầu vào chi phí này."}
+                                </p>
+                              </div>
+                            ))}
+                          </dl>
+                        </section>
+                      )}
+                      {category === "business" && !!visible.data.business_top_merchants?.length && (
+                        <section
+                          aria-labelledby="admin-top-merchants"
+                          className="platform-admin__top-merchants"
+                        >
+                          <h3 id="admin-top-merchants">5 doanh nghiệp dùng nhiều phút nhất</h3>
+                          <p className="platform-admin__explanation">
+                            Mã doanh nghiệp và phút ghi nợ trong kỳ, trước hiệu chỉnh.
+                          </p>
+                          <ol>
+                            {visible.data.business_top_merchants.map((merchant) => (
+                              <li key={merchant.merchant_id}>
+                                <code>{merchant.merchant_id}</code>
+                                <strong>
+                                  {new Intl.NumberFormat("vi-VN", {
+                                    maximumFractionDigits: 2,
+                                  }).format(merchant.minutes)}{" "}
+                                  phút
+                                </strong>
+                              </li>
+                            ))}
+                          </ol>
+                        </section>
+                      )}
+                    </section>
+                  ))}
                 <section className="platform-admin__section" aria-labelledby="admin-merchant-list">
                   <h2 id="admin-merchant-list">Phiên theo doanh nghiệp</h2>
                   {visible.data.merchants.items.length === 0 ? (

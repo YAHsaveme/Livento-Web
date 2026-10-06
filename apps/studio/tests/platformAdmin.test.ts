@@ -237,7 +237,7 @@ test("cost inputs are exactly four configured estimates; zero is configured, unk
   assert.throws(() => parseDashboard({ ...dashboard, cost_inputs: undefined }));
 });
 
-// Real API output (Livento-API p0-fb/028-api-platform-admin @ 5fd9b54, docs/testdata): never hand-edited.
+// Real authenticated API outputs, emitted by PostgreSQL tests in docs/testdata; never hand-edited.
 const golden = (name: string): unknown =>
   JSON.parse(
     readFileSync(`${process.cwd()}/tests/fixtures/platform-admin-${name}.golden.json`, "utf8"),
@@ -279,6 +279,55 @@ test("decoded real issuer claims are accepted by the presentation gate and nothi
     const bad = `h.${Buffer.from(JSON.stringify({ ...claims, ...change })).toString("base64url")}.s`;
     assert.equal(hasPlatformClaim(bad, claims.nbf * 1000 + 1000), false);
   }
+});
+
+test("business real-handler fixture preserves configuration estimates and all-merchant top five", () => {
+  const raw = golden("business") as Dashboard;
+  const parsed = parseDashboard(raw);
+  assert.deepEqual(parsed, raw);
+  assert.equal(parsed.metrics.find((item) => item.id === "estimated_margin")?.value, 186);
+  assert.equal(parsed.metrics.find((item) => item.id === "low_balance_merchant_share")?.value, 50);
+  assert.equal(parsed.metrics.find((item) => item.id === "orders")?.availability, "unsupported");
+  assert.equal(parsed.business_top_merchants?.length, 5);
+  assert.equal(parsed.business_top_merchants?.[0].minutes, 60);
+  assert.equal(parsed.business_top_merchants?.[4].minutes, 20);
+  for (const id of ["estimated_margin", "credit_adjusted_minutes"]) {
+    const negative = {
+      ...known,
+      id,
+      category: "business",
+      unit: id === "estimated_margin" ? "USD" : "minutes",
+      value: -2,
+    };
+    assert.equal(parseDashboard({ ...raw, metrics: [negative] }).metrics[0].value, -2);
+    assert.throws(() => parseDashboard({ ...raw, metrics: [{ ...negative, value: Infinity }] }));
+  }
+  const unset = {
+    ...known,
+    id: "estimated_margin",
+    category: "business",
+    unit: "USD",
+    availability: "unknown",
+    value: null,
+  };
+  assert.equal(
+    metricValue(parseDashboard({ ...raw, metrics: [unset] }).metrics[0]),
+    "Chưa có dữ liệu",
+  );
+  assert.throws(() => parseDashboard({ ...raw, metrics: [{ ...unset, value: 0 }] }));
+  const leaders = raw.business_top_merchants!;
+  for (const bad of [
+    null,
+    [...leaders, leaders[0]],
+    [leaders[0], leaders[0]],
+    [{ ...leaders[0], minutes: -1 }],
+    [{ ...leaders[0], minutes: Infinity }],
+    [{ ...leaders[0], merchant_id: "private-name" }],
+  ]) {
+    assert.throws(() => parseDashboard({ ...raw, business_top_merchants: bad }));
+  }
+  // Additive API field: an older payload without business metrics remains valid.
+  assert.deepEqual(parseDashboard(dashboard), dashboard);
 });
 
 test("platform credential misplaced via api.setTokens is never forwarded by any merchant fetch path", async () => {

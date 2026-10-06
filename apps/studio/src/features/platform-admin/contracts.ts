@@ -1,4 +1,5 @@
-export type Category = "operations" | "live_quality" | "ai_quality" | "money" | "merchants";
+export type Category =
+  "operations" | "live_quality" | "ai_quality" | "money" | "merchants" | "business";
 export interface Metric {
   id: string;
   category: Category;
@@ -23,6 +24,7 @@ export interface Dashboard {
   window: { from: string; to: string };
   metrics: Metric[];
   cost_inputs: CostInput[];
+  business_top_merchants?: { merchant_id: string; minutes: number }[];
   merchants: {
     items: { merchant_id: string; sessions: Metric; margin: Metric }[];
     limit: number;
@@ -66,7 +68,7 @@ function metric(value: unknown): value is Metric {
   return (
     record(value) &&
     typeof value.id === "string" &&
-    ["operations", "live_quality", "ai_quality", "money", "merchants"].includes(
+    ["operations", "live_quality", "ai_quality", "money", "merchants", "business"].includes(
       String(value.category),
     ) &&
     ["count", "ms", "minutes", "USD/minute", "USD", "percent"].includes(String(value.unit)) &&
@@ -74,7 +76,13 @@ function metric(value: unknown): value is Metric {
     (value.availability === "available"
       ? typeof value.value === "number" &&
         Number.isFinite(value.value) &&
-        (value.id === "live_credit_minutes_used" || value.id === "margin" || value.value >= 0) &&
+        ([
+          "live_credit_minutes_used",
+          "margin",
+          "credit_adjusted_minutes",
+          "estimated_margin",
+        ].includes(value.id) ||
+          value.value >= 0) &&
         (value.unit !== "count" || Number.isInteger(value.value))
       : ["unknown", "unsupported"].includes(String(value.availability)) && value.value === null) &&
     (value.breakdown === undefined ||
@@ -122,6 +130,23 @@ export function parseDashboard(value: unknown): Dashboard {
     !value.cost_inputs.every(costInput) ||
     new Set(value.cost_inputs.map((item) => (item as CostInput).provider)).size !==
       costProviders.length ||
+    (value.business_top_merchants !== undefined &&
+      (!Array.isArray(value.business_top_merchants) ||
+        value.business_top_merchants.length > 5 ||
+        !value.business_top_merchants.every(
+          (item) =>
+            record(item) &&
+            typeof item.merchant_id === "string" &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+              item.merchant_id,
+            ) &&
+            typeof item.minutes === "number" &&
+            Number.isFinite(item.minutes) &&
+            item.minutes > 0,
+        ) ||
+        new Set(
+          value.business_top_merchants.map((item) => (item as { merchant_id: string }).merchant_id),
+        ).size !== value.business_top_merchants.length)) ||
     !record(value.merchants) ||
     !Array.isArray(value.merchants.items) ||
     !value.merchants.items.every(
