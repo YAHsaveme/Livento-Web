@@ -77,6 +77,8 @@ export function RescueControls({
     const usable = b && !generationIsOlder(b.generation, shownExecutions.generationOf(stream.id));
     setBinding(usable && b ? { key: ctxKey, generation: b.generation } : null);
     if (b) shownExecutions.confirmEligibility(tenantID, stream.id);
+    // A restored (usable) binding is an authoritative identity too: advance the SHARED watermark.
+    if (usable && b) shownExecutions.advanceGeneration(stream.id, b.generation);
   }, [merchantOutcomes, ctxKey, tenantID, stream.id]);
   const adoptBinding = useCallback(
     (generation: string) => {

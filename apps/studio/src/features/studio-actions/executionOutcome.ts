@@ -227,15 +227,29 @@ export const shownExecutions = createShownExecutions();
 // SAW at click time (the last confirmed generation for this session: it survives read outages,
 // unlike a store entry). Captured synchronously at the click; after any await it is only ever
 // COMPARED, never read as a value to send.
+type ShownStore = {
+  generationOf: (streamID: string) => string;
+  get: (streamID: string) => ShownExecution | undefined;
+};
 export const NO_CONFIRMED_SESSION = "Chưa xác nhận phiên, thử lại";
-export function captureTargetGeneration(
-  store: { generationOf: (streamID: string) => string },
-  streamID: string,
-): string {
+export function captureTargetGeneration(store: ShownStore, streamID: string): string {
   return store.generationOf(streamID);
 }
+// Flag ON: the click-time rule below. Flag OFF: exactly the pre-021 behavior (the generation the
+// store holds after discovery), D1.
+export function resolveCommandTarget(
+  flag: boolean,
+  store: ShownStore,
+  streamID: string,
+  captured: string,
+): string | undefined {
+  return flag
+    ? resolveTargetGeneration(store, streamID, captured)
+    : store.get(streamID)?.generation;
+}
+
 export function resolveTargetGeneration(
-  store: { generationOf: (streamID: string) => string },
+  store: ShownStore,
   streamID: string,
   captured: string,
 ): string {

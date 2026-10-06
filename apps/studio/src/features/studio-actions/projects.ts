@@ -23,6 +23,7 @@ import {
   captureTargetGeneration,
   isUseExecutionCommand,
   outcomesLiveFor,
+  resolveCommandTarget,
   resolveTargetGeneration,
   routeP0Transition,
   shownExecutions,
@@ -160,11 +161,22 @@ export function createProjectsActions(context: ProjectsContext) {
     );
     // Server-decided legacy route; a 409 use_execution_command means the
     // execution is alive, which is stated plainly instead of a refresh loop.
-    const legacyTransition = () =>
-      api.transitionStream(activeTenantID, selectedStream.id, action, reason).catch((error) => {
-        if (isUseExecutionCommand(error)) throw new Error(EXECUTION_ALIVE_MESSAGE);
-        throw error;
-      });
+    // The business Stop/Emergency fallback is an unpinned mutation: with the flag on it is guarded
+    // by the same captured-generation check as the command (moved => no POST, stale notice).
+    // Nothing known at the click (""): the server decides, as before.
+    const guardLegacy = () => {
+      if (outcomesFlag && stopFlow && issuedGeneration !== "")
+        resolveTargetGeneration(shownExecutions, selectedStream.id, issuedGeneration);
+    };
+    const legacyTransition = () => {
+      guardLegacy();
+      return api
+        .transitionStream(activeTenantID, selectedStream.id, action, reason)
+        .catch((error) => {
+          if (isUseExecutionCommand(error)) throw new Error(EXECUTION_ALIVE_MESSAGE);
+          throw error;
+        });
+    };
     if (route.kind === "blocked") {
       await runAction(
         `stream-${action}`,
@@ -187,7 +199,12 @@ export function createProjectsActions(context: ProjectsContext) {
             activeTenantID,
             selectedStream.id,
             command,
-            resolveTargetGeneration(shownExecutions, selectedStream.id, issuedGeneration),
+            resolveCommandTarget(
+              outcomesFlag,
+              shownExecutions,
+              selectedStream.id,
+              issuedGeneration,
+            ),
             { flag: outcomesFlag },
           ).catch(async (error) => {
             // The Runtime cannot take the command (gone / failed phase): fall back

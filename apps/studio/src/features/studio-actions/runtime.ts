@@ -29,7 +29,7 @@ import {
   requireAppliedCommand,
   captureTargetGeneration,
   requireShownGeneration,
-  resolveTargetGeneration,
+  resolveCommandTarget,
   shownExecutions,
 } from "./executionOutcome";
 import { DIRECT_INPUT_DISABLED_NOTICE } from "./directInput";
@@ -273,8 +273,8 @@ export function createRuntimeActions(context: RuntimeContext) {
   const issueTarget = () => ({
     generation: captureTargetGeneration(shownExecutions, selectedStream.id),
   });
-  const resolveTarget = (target: { generation: string }): string =>
-    resolveTargetGeneration(shownExecutions, selectedStream.id, target.generation);
+  const resolveTarget = (target: { generation: string }): string | undefined =>
+    resolveCommandTarget(outcomesFlag, shownExecutions, selectedStream.id, target.generation);
 
   async function stopAIRuntime() {
     const target = issueTarget();
