@@ -237,7 +237,7 @@ test("cost inputs are exactly four configured estimates; zero is configured, unk
   assert.throws(() => parseDashboard({ ...dashboard, cost_inputs: undefined }));
 });
 
-// Real API output (Livento-API p0-fb/028-api-platform-admin @ 1e01ca6, docs/testdata): never hand-edited.
+// Real API output (Livento-API p0-fb/028-api-platform-admin @ 5fd9b54, docs/testdata): never hand-edited.
 const golden = (name: string): unknown =>
   JSON.parse(
     readFileSync(`${process.cwd()}/tests/fixtures/platform-admin-${name}.golden.json`, "utf8"),
