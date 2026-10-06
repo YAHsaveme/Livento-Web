@@ -3,7 +3,7 @@ name: Web Self-Hosted Exact-Head Verification
 on:
   push:
     branches:
-      - ci/p0-fb-021-web-self-hosted-exact-verification
+      - ci/web-source-map-js-self-hosted-exact-verification
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  CANDIDATE_SHA: a22a09becff27dfdb43ba1ab1127fb02125a2cb3
+  CANDIDATE_SHA: 2743a56a9a990529782278a2fd3afcbc6f0b25a3
 
 jobs:
   runner-preflight:
