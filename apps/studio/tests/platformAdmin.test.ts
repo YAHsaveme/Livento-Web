@@ -15,7 +15,9 @@ import {
 } from "../src/features/platform-admin/contracts";
 import { PlatformReadError, readDashboard } from "../src/features/platform-admin/client";
 import { readFileSync } from "node:fs";
-import { LiventoApi } from "../src/api";
+import { LiventoApi, api } from "../src/api";
+import { customerApi } from "../src/customer/api";
+import { executeRuntimeOperation } from "../src/features/runtime-operations/client";
 
 const originalWindow = globalThis.window;
 const originalFetch = globalThis.fetch;
@@ -277,4 +279,25 @@ test("decoded real issuer claims are accepted by the presentation gate and nothi
     const bad = `h.${Buffer.from(JSON.stringify({ ...claims, ...change })).toString("base64url")}.s`;
     assert.equal(hasPlatformClaim(bad, claims.nbf * 1000 + 1000), false);
   }
+});
+
+test("platform credential misplaced via api.setTokens is never forwarded by any merchant fetch path", async () => {
+  const token = jwt();
+  api.setTokens({ access_token: token, refresh_token: "", expires_in: 600 });
+  const seen: string[] = [];
+  globalThis.fetch = (async (url: unknown, options?: RequestInit) => {
+    seen.push(`${new Headers(options?.headers).get("Authorization") || ""}|${String(url)}`);
+    return Response.json({ error: { message: "x" } }, { status: 401 });
+  }) as typeof fetch;
+  assert.equal(api.token, "");
+  assert.equal(api.userID, "");
+  await customerApi.createCheckout("workspace-a", "plan").catch(() => undefined);
+  await executeRuntimeOperation({} as never, new AbortController().signal).catch(() => undefined);
+  await api.request("/tenants/workspaces", {}).catch(() => undefined);
+  assert.equal(
+    seen.some((entry) => entry.includes(token) || entry.startsWith("Bearer header.")),
+    false,
+    seen.join(" ; "),
+  );
+  api.clearTokens();
 });

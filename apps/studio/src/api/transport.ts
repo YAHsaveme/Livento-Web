@@ -40,8 +40,11 @@ export class ApiTransport {
     this.baseURL = baseURL.replace(/\/$/, "");
   }
 
+  // Every merchant fetch path (transport, CustomerApi, realtime, runtime operations) reads
+  // api.token, so a platform credential misplaced into the merchant session is never exposed.
+  // readAccessToken() still returns it so the App wrapper can show the isolation notice.
   get token() {
-    return accessTokenMemory;
+    return isPlatformToken(accessTokenMemory) ? "" : accessTokenMemory;
   }
 
   get userID() {
@@ -198,7 +201,7 @@ export class ApiTransport {
       signal?: AbortSignal;
     },
   ): Promise<T> {
-    if (isPlatformToken(this.token)) {
+    if (isPlatformToken(accessTokenMemory)) {
       throw new ApiError(
         "Mã quản trị hệ thống không được dùng cho thao tác doanh nghiệp.",
         "PLATFORM_IDENTITY_ISOLATED",
@@ -215,7 +218,7 @@ export class ApiTransport {
     try {
       const idempotencyKey = options.idempotencyKey || `web-${crypto.randomUUID()}`;
       const execute = () => {
-        if (isPlatformToken(this.token)) {
+        if (isPlatformToken(accessTokenMemory)) {
           throw new ApiError(
             "Mã quản trị hệ thống không được dùng cho thao tác doanh nghiệp.",
             "PLATFORM_IDENTITY_ISOLATED",
