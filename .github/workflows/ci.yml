@@ -67,6 +67,9 @@ jobs:
       - name: Test frontend contracts and Studio voice-command safety
         run: npm run test:unit
 
+      - name: Test shared return-path safety
+        run: node --test ../../packages/contracts/tests/*.test.ts
+
       - name: Audit runtime and build dependencies
         run: npm audit --audit-level=high
 
