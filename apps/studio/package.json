@@ -19,6 +19,7 @@
     "test:visual:platform-admin": "node tools/visual-check-platform-admin.cjs",
     "preview": "vite preview --host 0.0.0.0",
     "test:api": "node tools/test-api-client.mjs",
+    "test:auth:browser": "node tools/test-auth-return-path.cjs",
     "dev:operations-preview": "vite --config tools/vite.runtimeops-preview.ts",
     "typecheck": "tsc --noEmit"
   },

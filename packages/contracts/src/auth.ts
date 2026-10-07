@@ -21,9 +21,25 @@ export function readableAuthError(error: unknown) {
 }
 
 export function safeReturnPath(value: string | null, fallback = "/studio") {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || /[\r\n]/.test(value))
-    return fallback;
-  return value;
+  const origin = "https://livento.invalid";
+  const localPath = (path: string | null): string | null => {
+    if (
+      !path ||
+      !path.startsWith("/") ||
+      path.startsWith("//") ||
+      /[\\\u0000-\u001f\u007f]/.test(path)
+    )
+      return null;
+    try {
+      const destination = new URL(path, origin);
+      const normalized = destination.pathname + destination.search + destination.hash;
+      // Dot-segment normalization can expose a leading double slash in the returned path.
+      return destination.origin === origin && !normalized.startsWith("//") ? normalized : null;
+    } catch {
+      return null;
+    }
+  };
+  return localPath(value) ?? localPath(fallback) ?? "/studio";
 }
 
 export function workspaceSlug(value: string) {

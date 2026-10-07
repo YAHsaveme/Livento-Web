@@ -8,7 +8,7 @@
     "dev": "npm run dev --prefix apps/studio",
     "dev:site": "npm run dev --prefix apps/site",
     "build": "npm run build --prefix apps/studio && npm run build --prefix apps/site",
-    "test": "npm run test:unit --prefix apps/studio && npm test --prefix apps/site",
+    "test": "node --test packages/contracts/tests/*.test.ts && npm run test:unit --prefix apps/studio && npm test --prefix apps/site",
     "lint": "npm run lint --prefix apps/site",
     "test:pwa": "npm run test:pwa --prefix apps/studio",
     "audit": "npm audit --prefix apps/studio --audit-level=high && npm audit --prefix apps/site --audit-level=high",
