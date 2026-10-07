@@ -20,3 +20,25 @@ npm run test:visual:platform-admin --prefix apps/studio
 ```
 
 Browser check tự mở hai Vite server riêng tại 4188/4189, có thể đổi port gốc bằng `LIVENTO_PLATFORM_ADMIN_TEST_PORT`. Test đi qua SiteRouter và App thật với API fixture, đo 390/1440 px; ảnh nằm trong `output/playwright/028-platform-admin/` đã ignore. Đây không phải bằng chứng nghiệm thu với provider thật.
+
+# Additive business metrics (028b)
+
+The same read-only, default-off dashboard displays recorded activation cohorts, terminal
+execution success/incidents, exact-generation live duration, booked credit grants/usage/signed
+adjustments, configured low-balance thresholds and top-five usage concentration. Cohort repeat
+live counts stay unknown until the seven-day follow-up is complete. A restart of one business
+session is not a second live. Top-five opaque merchant IDs use the entire selected window,
+independent of merchant pagination.
+
+Price, four provider cost rates and low-balance threshold come from explicit API operator
+configuration. Missing inputs stay unknown; supplied zero is displayed as zero. Estimated cost
+and margin are labeled “Ước tính cấu hình”; they do not establish paid revenue, observed spend
+or cash refunds. Orders, GMV, conversion, viewers per live and answered-comment rates remain
+unsupported without attribution producers. Negative signed adjustments and estimated margin
+are valid; non-finite values and malformed top-five records fail parsing.
+
+`apps/studio/tests/fixtures/platform-admin-{dashboard,business}.golden.json` are exact copies
+of authenticated PostgreSQL handler outputs from API `docs/testdata`. Browser checks exercise
+available/unknown business states and top five at 390/1440 px. Only their window/page transport
+envelopes are adapted to browser requests; backend range semantics are verified by API tests.
+Existing claim/flag, GET-only, expiry, logout, identity/filter race and failure-state checks remain.
