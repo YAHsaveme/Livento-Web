@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { runFirstRunSetup, type FirstRunClient } from "../src/features/studio-actions/firstRun.ts";
+import type { AIHost, AIHostConfig, StreamSession } from "../src/types.ts";
+
+function server(
+  initial: { host?: AIHost; config?: AIHostConfig; streams?: number } = {},
+  createdConfigStatus: AIHostConfig["status"] = "draft",
+) {
+  const calls: string[] = [];
+  const bodies: Partial<StreamSession>[] = [];
+  const keys: (string | undefined)[] = [];
+  const hosts = initial.host ? [initial.host] : [];
+  const configs = initial.config ? [initial.config] : [];
+  let streams = initial.streams ?? 0;
+  const client: FirstRunClient = {
+    async listAIHosts() {
+      return hosts;
+    },
+    async listAIConfigs() {
+      return configs;
+    },
+    async listStreams() {
+      return Array.from({ length: streams }, () => ({}) as StreamSession);
+    },
+    async createAIHost(_t, name) {
+      calls.push("host");
+      const host = { id: "h1", name } as AIHost;
+      hosts.push(host);
+      return host;
+    },
+    async createAIConfig() {
+      calls.push("config");
+      const config = { id: "c1", ai_host_id: "h1", status: createdConfigStatus } as AIHostConfig;
+      configs.push(config);
+      return config;
+    },
+    async updateAIConfigStatus(_t, _h, configID, status) {
+      calls.push(`status:${status}`);
+      const config = configs.find((item) => item.id === configID);
+      if (config) config.status = status;
+    },
+    async createStream(_t, body, key) {
+      calls.push("stream");
+      bodies.push(body);
+      keys.push(key);
+      streams += 1;
+      return {} as StreamSession;
+    },
+  };
+  return { client, calls, bodies, keys };
+}
+
+const now = () => new Date("2026-10-08T10:00:00Z");
+const input = { name: "Trúc Ly", description: "d" };
+
+test("a brand-new workspace gets a host, an approved then active config and a placeholder draft session", async () => {
+  const s = server();
+  await runFirstRunSetup(s.client, "t1", input, now, () => "k1");
+  assert.deepEqual(s.calls, ["host", "config", "status:approved", "status:active", "stream"]);
+  const body = s.bodies[0];
+  assert.equal(body.platform, "tiktok");
+  assert.equal(body.platform_account_id, "pending-connection");
+  assert.equal(body.status, "draft");
+  assert.equal(body.auto_start, false);
+  assert.equal(body.scheduled_start_at, "2026-10-08T10:30:00.000Z");
+  assert.deepEqual(body.cast, [
+    { ai_host_id: "h1", ai_host_config_id: "c1", role: "primary", position: 0 },
+  ]);
+  assert.equal(s.keys[0], "studio-first-run-k1");
+});
+
+test("a retry reads what the server really has and only creates what is missing", async () => {
+  const host = { id: "h1" } as AIHost;
+  const approved = { id: "c1", ai_host_id: "h1", status: "approved" } as AIHostConfig;
+  const s = server({ host, config: approved });
+  await runFirstRunSetup(s.client, "t1", input, now, () => "k2");
+  assert.deepEqual(s.calls, ["status:active", "stream"]);
+  await runFirstRunSetup(s.client, "t1", input, now, () => "k3");
+  assert.deepEqual(s.calls, ["status:active", "stream"], "second run changes nothing");
+});
+
+test("running twice creates exactly one host, one config and one session", async () => {
+  const s = server();
+  await runFirstRunSetup(s.client, "t1", input, now, () => "k4");
+  await runFirstRunSetup(s.client, "t1", input, now, () => "k5");
+  assert.equal(s.calls.filter((c) => c === "host").length, 1);
+  assert.equal(s.calls.filter((c) => c === "config").length, 1);
+  assert.equal(s.calls.filter((c) => c === "stream").length, 1);
+});
+
+test("an archived config is never reused", async () => {
+  const host = { id: "h1" } as AIHost;
+  const archived = { id: "c0", ai_host_id: "h1", status: "archived" } as AIHostConfig;
+  const s = server({ host, config: archived, streams: 1 });
+  await runFirstRunSetup(s.client, "t1", input, now);
+  assert.deepEqual(s.calls, ["config", "status:approved", "status:active"]);
+});

@@ -104,3 +104,93 @@
     animation: none;
   }
 }
+
+/* First-run onboarding: a form screen, so a calmer heading and a visible step list. */
+.studio-gate-onboarding h1 {
+  font-size: clamp(28px, 4vw, 40px);
+}
+.studio-gate-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin: 0 0 22px;
+  padding: 0;
+  color: #8fa6c2;
+  font-size: 13px;
+  font-weight: 650;
+  list-style: none;
+}
+.studio-gate-steps li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.studio-gate-steps b {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 1px solid rgba(151, 195, 238, 0.35);
+  border-radius: 50%;
+  font-size: 12px;
+}
+.studio-gate-steps li[aria-current="step"] {
+  color: #f1f7ff;
+}
+.studio-gate-steps li[aria-current="step"] b {
+  color: #061326;
+  background: #5ce1e6;
+  border-color: #5ce1e6;
+}
+.studio-gate-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 26px;
+}
+.studio-gate-form label {
+  display: grid;
+  gap: 6px;
+  color: #a8bbd2;
+  font-size: 13px;
+  font-weight: 650;
+}
+.studio-gate-form input {
+  min-height: 44px;
+  padding: 0 14px;
+  color: #f1f7ff;
+  background: rgba(3, 12, 25, 0.6);
+  border: 1px solid rgba(151, 195, 238, 0.28);
+  border-radius: 8px;
+  font: inherit;
+}
+.studio-gate-form input:focus-visible {
+  border-color: #5ce1e6;
+  outline: 3px solid rgba(92, 225, 230, 0.25);
+}
+.studio-gate-form > div {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  margin-top: 6px;
+}
+.studio-gate-form .studio-gate-primary {
+  min-height: 44px;
+  border: 0;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.studio-gate-form .studio-gate-primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.studio-gate-error {
+  max-width: none;
+  padding: 10px 12px;
+  color: #ffb4b4;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(255, 154, 154, 0.4);
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}

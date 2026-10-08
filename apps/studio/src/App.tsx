@@ -55,6 +55,8 @@ import {
 } from "./features/studio-actions/support";
 import { createVoicesActions } from "./features/studio-actions/voices";
 import { createWorkspaceActions } from "./features/studio-actions/workspace";
+import { runFirstRunSetup } from "./features/studio-actions/firstRun";
+import { FirstRunSetup } from "./components/FirstRunSetup";
 import {
   defaultSessionID,
   defaultTenantID,
@@ -159,6 +161,8 @@ function MerchantApp() {
   const [workspaces, setWorkspaces] = useState(seedWorkspaces);
   const [members, setMembers] = useState(seedMembers);
   const [invitations, setInvitations] = useState<WorkspaceInvitation[]>([]);
+  const [canFirstRun, setCanFirstRun] = useState(false);
+  const [firstRunError, setFirstRunError] = useState("");
   const [hosts, setHosts] = useState(seedHosts);
   const [configs, setConfigs] = useState(seedConfigs);
   const [streams, setStreams] = useState(seedStreams);
@@ -391,6 +395,7 @@ function MerchantApp() {
         if (!firstHost || !firstStream || configList.length === 0) {
           setMembers(memberList);
           setInvitations(invitationList);
+          setCanFirstRun(currentRole === "owner" || currentRole === "admin");
           setActivity([]);
           setConnection(api.mode);
           setActiveModule("workspace");
@@ -950,6 +955,25 @@ function MerchantApp() {
     setLiveKitEgress,
   });
 
+  function startFirstRun(name: string, description: string) {
+    void runAction(
+      "first-run-setup",
+      "Thiết lập ban đầu",
+      async () => {
+        setFirstRunError("");
+        try {
+          await runFirstRunSetup(api, activeTenantID, { name, description });
+        } catch (error) {
+          setFirstRunError(
+            `${error instanceof Error ? error.message : "Không thể tạo KOL AI."} Bạn có thể bấm Tạo KOL AI để thử lại, phần đã tạo sẽ được giữ.`,
+          );
+          throw error;
+        }
+      },
+      () => window.location.reload(),
+    );
+  }
+
   function workspacePanel() {
     return (
       <WorkspacePanel
@@ -1229,32 +1253,13 @@ function MerchantApp() {
   }
 
   if (studioPhase === "setup") {
-    const workspaceModule = modules.find((item) => item.key === "workspace") || modules[0];
     return (
-      <div className="app-shell">
-        <Sidebar
-          activeModule="workspace"
-          onSelect={(module) =>
-            module === "workspace"
-              ? setActiveModule(module)
-              : setToast("Hãy hoàn tất dữ liệu vận hành trước khi mở mô-đun này.")
-          }
-          connection={connection}
-        />
-        <div className="app-main">
-          <TopBar
-            connection={connection}
-            toast={toast}
-            onRefresh={() => void api.checkGateway().then(setConnection)}
-          />
-          <main className="content-grid" aria-live="polite">
-            <section className="module-band">
-              <ModuleHeader module={workspaceModule} />
-              {workspacePanel()}
-            </section>
-          </main>
-        </div>
-      </div>
+      <FirstRunSetup
+        busy={busyAction === "first-run-setup"}
+        canCreate={canFirstRun}
+        error={firstRunError}
+        onStart={startFirstRun}
+      />
     );
   }
 
