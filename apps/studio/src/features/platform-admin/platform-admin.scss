@@ -237,7 +237,7 @@
   }
   &__header,
   &__filters,
-  &__jump,
+  &__tabs,
   &__body {
     max-width: 1280px;
     margin-inline: auto;
@@ -249,7 +249,7 @@
     gap: 12px 20px;
   }
   &__title {
-    flex: 1 1 220px;
+    flex: 1 1 140px;
     min-width: 0;
   }
   &__title p {
@@ -273,28 +273,44 @@
   &__filters .platform-admin__ghost {
     margin-left: auto;
   }
-  &__jump {
+  &__tabs {
     display: flex;
-    gap: 8px;
+    gap: 4px;
     margin-top: 12px;
     overflow-x: auto;
-    padding-bottom: 2px;
+    border-bottom: 1px solid var(--pa-line);
     scrollbar-width: thin;
     scrollbar-color: var(--pa-line-strong) transparent;
   }
-  &__jump button {
+  &__tabs button {
     flex: none;
-    min-height: 36px;
-    border-radius: 999px;
+    gap: 8px;
+    min-height: 44px;
+    margin-bottom: -1px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 6px 6px 0 0;
     padding: 0 14px;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--pa-muted);
     background: transparent;
-    border-color: var(--pa-line);
+    color: var(--pa-muted);
+    font-size: 0.875rem;
   }
-  &__jump button:hover {
+  &__tabs button:hover:not(:disabled) {
+    border-color: transparent;
     color: var(--pa-text);
+    background: rgba(92, 225, 230, 0.06);
+  }
+  &__tabs button[aria-selected="true"] {
+    color: var(--pa-text);
+    border-bottom-color: var(--pa-cyan);
+  }
+  &__tabs button span {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--pa-raised);
+    color: var(--pa-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
   }
 
   /* Body */
@@ -357,24 +373,30 @@
     font-size: 0.875rem;
   }
 
-  /* Sections: panels in a two-column grid, wide ones span both. */
-  &__grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+  /* One tab panel visible at a time. */
+  &__panels {
     margin-top: 16px;
   }
   &__section {
     display: grid;
     align-content: start;
     gap: 12px;
+    margin-top: 16px;
     padding: 18px;
     border: 1px solid var(--pa-line);
     border-radius: 12px;
     background: var(--pa-panel);
-    scroll-margin-top: 150px;
+  }
+  &__section[hidden] {
+    display: none;
+  }
+  &__panels > &__section:first-child {
+    margin-top: 0;
   }
   &__merchants {
+    margin-top: 16px;
+  }
+  &__panels + &__merchants {
     margin-top: 16px;
   }
   &__explanation {
@@ -563,6 +585,53 @@
   td .platform-admin__unit {
     font-weight: 500;
   }
+  &__perpage {
+    max-width: 240px;
+  }
+  &__perpage select {
+    width: 100%;
+  }
+  @media (max-width: 599px) {
+    &__header .platform-admin__ghost {
+      min-height: 40px;
+      padding: 0 12px;
+    }
+    table {
+      min-width: 0;
+    }
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    tbody tr {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 12px;
+      padding: 12px 14px;
+      border-top: 1px solid var(--pa-line);
+    }
+    tbody tr:first-child {
+      border-top: 0;
+    }
+    tbody th,
+    tbody td {
+      padding: 0;
+      border: 0;
+    }
+    tbody th {
+      grid-column: 1 / -1;
+    }
+    tbody td::before {
+      content: attr(data-label);
+      display: block;
+      color: var(--pa-muted);
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+  }
   &__empty {
     color: var(--pa-muted);
   }
@@ -593,26 +662,11 @@
     }
   }
   @media (min-width: 1100px) {
-    &__grid {
-      display: block;
-      columns: 2;
-      column-gap: 16px;
-    }
-    &__section {
-      break-inside: avoid;
-      margin-bottom: 16px;
-    }
-    &__section--money,
-    &__section--business {
-      column-span: all;
-    }
-    &__section--money .platform-admin__metrics,
-    &__section--business .platform-admin__metrics {
+    &__section .platform-admin__metrics {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: 40px;
     }
-    &__section--money .platform-admin__metric:nth-child(2),
-    &__section--business .platform-admin__metric:nth-child(2) {
+    &__section .platform-admin__metric:nth-child(2) {
       border-top: 0;
       padding-top: 4px;
     }

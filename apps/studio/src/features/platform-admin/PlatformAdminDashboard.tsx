@@ -266,10 +266,6 @@ function Metrics({ items }: { items: Metric[] }) {
     </dl>
   );
 }
-function jumpTo(id: string) {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  document.getElementById(id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
-}
 function datetime(value: string) {
   return new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 }
@@ -302,6 +298,7 @@ export function PlatformAdminDashboard() {
   const [hours, setHours] = useState(24);
   const [windowRange, setWindowRange] = useState(() => timeWindow(24));
   const [offset, setOffset] = useState(0);
+  const [tab, setTab] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [limit, setLimit] = useState(25);
@@ -381,6 +378,18 @@ export function PlatformAdminDashboard() {
     }))
     .filter((section) => section.shown.length > 0);
   const measured = showable.filter((item) => item.availability === "available").length;
+  const tabs = [
+    ...sections.map((section) => ({
+      id: section.category as string,
+      title: section.title,
+      total: section.shown.length,
+      measured: section.shown.filter((item) => item.availability === "available").length,
+    })),
+    ...(sections.length > 0
+      ? [{ id: "merchant-list", title: "Theo doanh nghiệp", total: 0, measured: null }]
+      : []),
+  ];
+  const active = tabs.some((item) => item.id === tab) ? tab : (tabs[0]?.id ?? "");
 
   if (!authorized) {
     return (
@@ -518,40 +527,51 @@ export function PlatformAdminDashboard() {
               <option value={744}>31 ngày qua</option>
             </select>
           </label>
-          <label>
-            Doanh nghiệp mỗi trang
-            <select
-              value={limit}
-              onChange={(event) => {
-                setLimit(Number(event.target.value));
-                setOffset(0);
-              }}
-            >
-              <option value={25}>25</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-            </select>
-          </label>
           <button type="button" className="platform-admin__ghost" onClick={refresh}>
             <RefreshCw aria-hidden="true" size={16} />
             Tải lại dữ liệu
           </button>
         </div>
         {sections.length > 0 && (
-          <nav className="platform-admin__jump" aria-label="Đi tới nhóm chỉ số">
-            {sections.map((section) => (
+          <div
+            className="platform-admin__tabs"
+            role="tablist"
+            aria-label="Nhóm chỉ số"
+            onKeyDown={(event) => {
+              const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+              if (!keys.includes(event.key)) return;
+              event.preventDefault();
+              const at = tabs.findIndex((item) => item.id === active);
+              const next =
+                event.key === "Home"
+                  ? 0
+                  : event.key === "End"
+                    ? tabs.length - 1
+                    : (at + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+              setTab(tabs[next].id);
+              document.getElementById(`admin-tab-${tabs[next].id}`)?.focus();
+            }}
+          >
+            {tabs.map((item) => (
               <button
-                key={section.category}
+                key={item.id}
+                id={`admin-tab-${item.id}`}
                 type="button"
-                onClick={() => jumpTo(`admin-${section.category}`)}
+                role="tab"
+                aria-selected={item.id === active}
+                aria-controls={`admin-${item.id}`}
+                tabIndex={item.id === active ? 0 : -1}
+                onClick={() => setTab(item.id)}
               >
-                {section.title}
+                {item.title}
+                {item.measured !== null && (
+                  <span aria-label={`đã đo ${item.measured} trên ${item.total}`}>
+                    {item.measured}/{item.total}
+                  </span>
+                )}
               </button>
             ))}
-            <button type="button" onClick={() => jumpTo("admin-merchant-list")}>
-              Theo doanh nghiệp
-            </button>
-          </nav>
+          </div>
         )}
       </div>
       <div aria-live="polite" className="platform-admin__body">
@@ -613,7 +633,7 @@ export function PlatformAdminDashboard() {
                 Dữ liệu đã cũ. Tải lại để xác minh trạng thái hiện tại.
               </p>
             )}
-            <div className="platform-admin__grid">
+            <div className="platform-admin__panels">
               {sections.map(({ category, title, shown }) => {
                 const known = shown.filter((item) => item.availability === "available");
                 const missing = shown.filter((item) => item.availability !== "available");
@@ -621,10 +641,12 @@ export function PlatformAdminDashboard() {
                   <section
                     key={category}
                     className={`platform-admin__section platform-admin__section--${category}`}
-                    aria-labelledby={`admin-${category}-title`}
+                    role="tabpanel"
+                    aria-labelledby={`admin-tab-${category}`}
                     id={`admin-${category}`}
+                    hidden={active !== category}
                   >
-                    <h2 id={`admin-${category}-title`}>{title}</h2>
+                    <h2>{title}</h2>
                     {category === "business" && (
                       <p className="platform-admin__explanation">
                         Phút, kết quả thực thi và cohort có phạm vi đo riêng. Ước tính dùng giá và
@@ -722,10 +744,26 @@ export function PlatformAdminDashboard() {
             </div>
             <section
               className="platform-admin__section platform-admin__merchants"
-              aria-labelledby="admin-merchant-list-title"
+              role="tabpanel"
+              aria-labelledby="admin-tab-merchant-list"
               id="admin-merchant-list"
+              hidden={active !== "merchant-list"}
             >
-              <h2 id="admin-merchant-list-title">Phiên theo doanh nghiệp</h2>
+              <h2>Phiên theo doanh nghiệp</h2>
+              <label className="platform-admin__perpage">
+                Doanh nghiệp mỗi trang
+                <select
+                  value={limit}
+                  onChange={(event) => {
+                    setLimit(Number(event.target.value));
+                    setOffset(0);
+                  }}
+                >
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                </select>
+              </label>
               {visible.data.merchants.items.length === 0 ? (
                 <p className="platform-admin__empty">
                   Không có doanh nghiệp trong trang dữ liệu này.
@@ -746,10 +784,13 @@ export function PlatformAdminDashboard() {
                           <th scope="row">
                             <code>{item.merchant_id}</code>
                           </th>
-                          <td data-availability={item.sessions.availability}>
+                          <td data-label="Số phiên" data-availability={item.sessions.availability}>
                             <MetricValue metric={item.sessions} />
                           </td>
-                          <td data-availability={item.margin.availability}>
+                          <td
+                            data-label="Biên lợi nhuận"
+                            data-availability={item.margin.availability}
+                          >
                             <MetricValue metric={item.margin} />
                           </td>
                         </tr>

@@ -207,6 +207,18 @@ async function noOverflow(page) {
       assert.match(await estimate("gpu"), /Chưa có dữ liệu/);
       assert.match(await estimate("livekit"), /Chưa có dữ liệu/);
       assert.equal(await ready.page.locator(".platform-admin__estimate").count(), 4);
+      // Tabs: one group at a time, first group open by default.
+      assert.equal(await ready.page.getByRole("tabpanel", { includeHidden: true }).count(), 6);
+      assert.equal(await ready.page.getByRole("tabpanel", { includeHidden: false }).count(), 1);
+      assert.equal(
+        await ready.page
+          .getByRole("tab", { selected: true })
+          .textContent()
+          .then((t) => t.startsWith("Vận hành")),
+        true,
+      );
+      await ready.page.getByRole("tab", { name: /^Theo doanh nghiệp/ }).click();
+      assert.equal(await ready.page.getByRole("tabpanel", { includeHidden: false }).count(), 1);
       await ready.page.getByRole("button", { name: "Trang sau", exact: true }).click();
       await ready.page.getByText("Trang 2", { exact: true }).waitFor();
       assert.ok(ready.requests.some((url) => url.includes("offset=25")));
@@ -251,6 +263,7 @@ async function noOverflow(page) {
       const business = await pageFor(enabled, width, token(), (route) =>
         fixtureResponse(route, businessFixture),
       );
+      await business.page.getByRole("tab", { name: /^Chỉ số kinh doanh/ }).click();
       await business.page
         .getByRole("heading", { name: "Chỉ số kinh doanh", exact: true })
         .waitFor();
@@ -290,6 +303,7 @@ async function noOverflow(page) {
       const unknownBusiness = await pageFor(enabled, width, token(), (route) =>
         fixtureResponse(route, unknownFixture),
       );
+      await unknownBusiness.page.getByRole("tab", { name: /^Chỉ số kinh doanh/ }).click();
       await unknownBusiness.page
         .getByRole("heading", { name: "Chỉ số kinh doanh", exact: true })
         .waitFor();
