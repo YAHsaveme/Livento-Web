@@ -55,6 +55,8 @@ import {
 } from "./features/studio-actions/support";
 import { createVoicesActions } from "./features/studio-actions/voices";
 import { createWorkspaceActions } from "./features/studio-actions/workspace";
+import { runFirstRunSetup, type FirstRunExisting } from "./features/studio-actions/firstRun";
+import { FirstRunSetup } from "./components/FirstRunSetup";
 import {
   defaultSessionID,
   defaultTenantID,
@@ -159,6 +161,7 @@ function MerchantApp() {
   const [workspaces, setWorkspaces] = useState(seedWorkspaces);
   const [members, setMembers] = useState(seedMembers);
   const [invitations, setInvitations] = useState<WorkspaceInvitation[]>([]);
+  const [firstRun, setFirstRun] = useState<FirstRunExisting>({ configs: [], hasStream: false });
   const [hosts, setHosts] = useState(seedHosts);
   const [configs, setConfigs] = useState(seedConfigs);
   const [streams, setStreams] = useState(seedStreams);
@@ -391,6 +394,7 @@ function MerchantApp() {
         if (!firstHost || !firstStream || configList.length === 0) {
           setMembers(memberList);
           setInvitations(invitationList);
+          setFirstRun({ host: firstHost, configs: configList, hasStream: streamList.length > 0 });
           setActivity([]);
           setConnection(api.mode);
           setActiveModule("workspace");
@@ -950,6 +954,15 @@ function MerchantApp() {
     setLiveKitEgress,
   });
 
+  function startFirstRun(name: string, description: string) {
+    void runAction(
+      "first-run-setup",
+      "Thiết lập ban đầu",
+      () => runFirstRunSetup(api, activeTenantID, { name, description }, firstRun),
+      () => window.location.reload(),
+    );
+  }
+
   function workspacePanel() {
     return (
       <WorkspacePanel
@@ -1250,6 +1263,7 @@ function MerchantApp() {
           <main className="content-grid" aria-live="polite">
             <section className="module-band">
               <ModuleHeader module={workspaceModule} />
+              <FirstRunSetup busy={busyAction === "first-run-setup"} onStart={startFirstRun} />
               {workspacePanel()}
             </section>
           </main>
