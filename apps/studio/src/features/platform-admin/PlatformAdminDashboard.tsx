@@ -1,4 +1,6 @@
+import { Eye, EyeOff, LogOut, RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import liventoLogo from "../../../assets/livento-logo.png";
 import { PlatformReadError, loginPlatformAdmin, readDashboard } from "./client";
 import { hasPlatformClaim, platformSession, platformTokenExpiresAt } from "./session";
 import {
@@ -234,6 +236,36 @@ function MetricValue({ metric }: { metric: Metric }) {
     </>
   );
 }
+function Metrics({ items }: { items: Metric[] }) {
+  return (
+    <dl className="platform-admin__metrics">
+      {items.map((item) => (
+        <div key={item.id} className="platform-admin__metric" data-availability={item.availability}>
+          <dt>{labels[item.id]}</dt>
+          <dd>
+            <MetricValue metric={item} />
+          </dd>
+          {(measurementReasons[item.reason || ""] || explanations[item.id]) && (
+            <p className="platform-admin__explanation">
+              {measurementReasons[item.reason || ""] || explanations[item.id]}
+            </p>
+          )}
+          {item.breakdown && item.breakdown.some((part) => reasons[part.reason]) && (
+            <ul className="platform-admin__breakdown">
+              {item.breakdown
+                .filter((part) => reasons[part.reason])
+                .map((part) => (
+                  <li key={part.reason}>
+                    {reasons[part.reason]}: {part.value}
+                  </li>
+                ))}
+            </ul>
+          )}
+        </div>
+      ))}
+    </dl>
+  );
+}
 function datetime(value: string) {
   return new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 }
@@ -266,6 +298,9 @@ export function PlatformAdminDashboard() {
   const [hours, setHours] = useState(24);
   const [windowRange, setWindowRange] = useState(() => timeWindow(24));
   const [offset, setOffset] = useState(0);
+  const [tab, setTab] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [limit, setLimit] = useState(25);
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<ReadState | null>(null);
@@ -333,37 +368,55 @@ export function PlatformAdminDashboard() {
     setRevision((value) => value + 1);
   }
 
-  return (
-    <main className="platform-admin">
-      <header className="platform-admin__header">
-        <div>
+  const showable =
+    visible?.kind === "ready" ? visible.data.metrics.filter((item) => labels[item.id]) : [];
+  const sections = categories
+    .map(([category, title]) => ({
+      category,
+      title,
+      shown: showable.filter((item) => item.category === category),
+    }))
+    .filter((section) => section.shown.length > 0);
+  const measured = showable.filter((item) => item.availability === "available").length;
+  const tabs = [
+    ...sections.map((section) => ({
+      id: section.category as string,
+      title: section.title,
+      total: section.shown.length,
+      measured: section.shown.filter((item) => item.availability === "available").length,
+    })),
+    ...(sections.length > 0
+      ? [{ id: "merchant-list", title: "Theo doanh nghiệp", total: 0, measured: null }]
+      : []),
+  ];
+  const active = tabs.some((item) => item.id === tab) ? tab : (tabs[0]?.id ?? "");
+
+  if (!authorized) {
+    return (
+      <main className="platform-admin platform-admin--login">
+        <section className="platform-admin__login" aria-labelledby="admin-login">
           <a href="/" className="platform-admin__brand">
-            LIVENTO
+            <img src={liventoLogo} alt="" width={36} height={36} />
+            <span>LIVENTO</span>
           </a>
-          <h1>Quản trị hệ thống</h1>
-          <p>Bảng theo dõi nội bộ · Chỉ đọc</p>
-        </div>
-        {token && (
-          <button
-            type="button"
-            onClick={() => {
-              creds.current = null;
-              platformSession.set("");
-            }}
-          >
-            Đăng xuất quản trị
-          </button>
-        )}
-      </header>
-      {!authorized ? (
-        <section className="platform-admin__notice" aria-labelledby="admin-login">
-          <h2 id="admin-login">Đăng nhập quản trị hệ thống</h2>
-          <p>Dùng tài khoản quản trị hệ thống. Quyền doanh nghiệp không mở được trang này.</p>
-          {token && <p role="alert">Phiên quản trị đã hết hạn hoặc không có quyền quản trị.</p>}
+          <h1 id="admin-login">Đăng nhập quản trị hệ thống</h1>
+          <p className="platform-admin__lede">
+            Bảng theo dõi nội bộ, chỉ đọc. Quyền doanh nghiệp không mở được trang này.
+          </p>
+          {token && (
+            <p className="platform-admin__alert" role="alert">
+              <TriangleAlert aria-hidden="true" size={16} />
+              Phiên quản trị đã hết hạn hoặc không có quyền quản trị.
+            </p>
+          )}
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              void signIn(email.trim(), password).then(() => setPassword(""));
+              setSubmitting(true);
+              void signIn(email.trim(), password).then(() => {
+                setPassword("");
+                setSubmitting(false);
+              });
             }}
           >
             <label htmlFor="admin-email">Email quản trị</label>
@@ -374,282 +427,401 @@ export function PlatformAdminDashboard() {
               maxLength={254}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
+              aria-describedby={loginError ? "admin-login-error" : undefined}
               required
             />
             <label htmlFor="admin-password">Mật khẩu</label>
-            <input
-              id="admin-password"
-              type="password"
-              autoComplete="current-password"
-              maxLength={72}
-              spellCheck={false}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              required
-            />
-            {loginError === "bad" && <p role="alert">Email hoặc mật khẩu không đúng.</p>}
-            {loginError === "limited" && (
-              <p role="alert">Đã thử sai quá nhiều lần. Vui lòng thử lại sau 1 phút.</p>
-            )}
-            {loginError === "down" && (
-              <p role="alert">Đăng nhập quản trị chưa khả dụng. Vui lòng thử lại sau.</p>
-            )}
-            <button type="submit">Mở bảng theo dõi</button>
+            <div className="platform-admin__password">
+              <input
+                id="admin-password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                maxLength={72}
+                spellCheck={false}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                aria-describedby={loginError ? "admin-login-error" : undefined}
+                required
+              />
+              <button
+                type="button"
+                className="platform-admin__icon-button"
+                aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((value) => !value)}
+              >
+                {showPassword ? (
+                  <EyeOff aria-hidden="true" size={18} />
+                ) : (
+                  <Eye aria-hidden="true" size={18} />
+                )}
+              </button>
+            </div>
+            <div id="admin-login-error" aria-live="polite">
+              {loginError === "bad" && (
+                <p className="platform-admin__alert" role="alert">
+                  <TriangleAlert aria-hidden="true" size={16} />
+                  Email hoặc mật khẩu không đúng.
+                </p>
+              )}
+              {loginError === "limited" && (
+                <p className="platform-admin__alert" role="alert">
+                  <TriangleAlert aria-hidden="true" size={16} />
+                  Đã thử sai quá nhiều lần. Vui lòng thử lại sau 1 phút.
+                </p>
+              )}
+              {loginError === "down" && (
+                <p className="platform-admin__alert" role="alert">
+                  <TriangleAlert aria-hidden="true" size={16} />
+                  Đăng nhập quản trị chưa khả dụng. Vui lòng thử lại sau.
+                </p>
+              )}
+            </div>
+            <button type="submit" className="platform-admin__primary" disabled={submitting}>
+              {submitting ? "Đang đăng nhập…" : "Mở bảng theo dõi"}
+            </button>
           </form>
         </section>
-      ) : (
-        <>
-          <div className="platform-admin__filters">
-            <label>
-              Khoảng thời gian
-              <select
-                value={hours}
-                onChange={(event) => {
-                  const value = Number(event.target.value);
-                  setHours(value);
-                  setWindowRange(timeWindow(value));
-                  setOffset(0);
-                }}
-              >
-                <option value={24}>24 giờ qua</option>
-                <option value={168}>7 ngày qua</option>
-                <option value={744}>31 ngày qua</option>
-              </select>
-            </label>
-            <label>
-              Doanh nghiệp mỗi trang
-              <select
-                value={limit}
-                onChange={(event) => {
-                  setLimit(Number(event.target.value));
-                  setOffset(0);
-                }}
-              >
-                <option value={25}>25</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-              </select>
-            </label>
-            <button type="button" onClick={refresh}>
-              Tải lại dữ liệu
-            </button>
+      </main>
+    );
+  }
+
+  return (
+    <main className="platform-admin">
+      <div className="platform-admin__bar">
+        <header className="platform-admin__header">
+          <a href="/" className="platform-admin__brand">
+            <img src={liventoLogo} alt="" width={32} height={32} />
+            <span>LIVENTO</span>
+          </a>
+          <div className="platform-admin__title">
+            <h1>Quản trị hệ thống</h1>
+            <p>Bảng theo dõi nội bộ · Chỉ đọc</p>
           </div>
-          <div aria-live="polite">
-            {!visible || visible.kind === "loading" ? (
-              <p className="platform-admin__notice" role="status">
-                Đang tải dữ liệu hệ thống…
-              </p>
-            ) : visible.kind !== "ready" ? (
-              <section className="platform-admin__notice" role="alert">
-                <h2>
-                  {visible.kind === "forbidden"
-                    ? "Không có quyền truy cập"
-                    : visible.kind === "disabled"
-                      ? "Bảng quản trị chưa được bật"
-                      : "Dữ liệu tạm thời không khả dụng"}
-                </h2>
-                <p>
-                  {visible.kind === "forbidden"
-                    ? "Mã truy cập chưa được phép đọc hệ thống. Hãy đăng xuất và xác thực lại."
-                    : visible.kind === "disabled"
-                      ? "Người vận hành cần bật dịch vụ quản trị hệ thống."
-                      : "Chưa thể xác minh số liệu. Hãy tải lại sau."}
-                </p>
-              </section>
-            ) : (
-              <>
-                <p className="platform-admin__scope">
-                  Phạm vi đo:{" "}
-                  <strong>
-                    {
-                      { local: "Local", dev: "Phát triển", real: "Dịch vụ thật" }[
-                        visible.data.measurement_scope
-                      ]
-                    }
-                  </strong>
-                  <br />
-                  {datetime(visible.data.window.from)} – {datetime(visible.data.window.to)} (giờ
-                  Việt Nam)
-                  <br />
-                  Cập nhật lúc {datetime(visible.data.generated_at)}
-                </p>
-                {clock - Date.parse(visible.data.generated_at) > 60000 && (
-                  <p className="platform-admin__stale" role="status">
-                    Dữ liệu đã cũ. Tải lại để xác minh trạng thái hiện tại.
-                  </p>
+          <button
+            type="button"
+            className="platform-admin__ghost"
+            onClick={() => {
+              creds.current = null;
+              platformSession.set("");
+            }}
+          >
+            <LogOut aria-hidden="true" size={16} />
+            Đăng xuất quản trị
+          </button>
+        </header>
+        <div className="platform-admin__filters">
+          <label>
+            Khoảng thời gian
+            <select
+              value={hours}
+              onChange={(event) => {
+                const value = Number(event.target.value);
+                setHours(value);
+                setWindowRange(timeWindow(value));
+                setOffset(0);
+              }}
+            >
+              <option value={24}>24 giờ qua</option>
+              <option value={168}>7 ngày qua</option>
+              <option value={744}>31 ngày qua</option>
+            </select>
+          </label>
+          <button type="button" className="platform-admin__ghost" onClick={refresh}>
+            <RefreshCw aria-hidden="true" size={16} />
+            Tải lại dữ liệu
+          </button>
+        </div>
+        {sections.length > 0 && (
+          <div
+            className="platform-admin__tabs"
+            role="tablist"
+            aria-label="Nhóm chỉ số"
+            onKeyDown={(event) => {
+              const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+              if (!keys.includes(event.key)) return;
+              event.preventDefault();
+              const at = tabs.findIndex((item) => item.id === active);
+              const next =
+                event.key === "Home"
+                  ? 0
+                  : event.key === "End"
+                    ? tabs.length - 1
+                    : (at + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+              setTab(tabs[next].id);
+              document.getElementById(`admin-tab-${tabs[next].id}`)?.focus();
+            }}
+          >
+            {tabs.map((item) => (
+              <button
+                key={item.id}
+                id={`admin-tab-${item.id}`}
+                type="button"
+                role="tab"
+                aria-selected={item.id === active}
+                aria-controls={`admin-${item.id}`}
+                tabIndex={item.id === active ? 0 : -1}
+                onClick={() => setTab(item.id)}
+              >
+                {item.title}
+                {item.measured !== null && (
+                  <span aria-label={`đã đo ${item.measured} trên ${item.total}`}>
+                    {item.measured}/{item.total}
+                  </span>
                 )}
-                {categories
-                  .filter(([category]) =>
-                    visible.data.metrics.some(
-                      (item) => item.category === category && labels[item.id],
-                    ),
-                  )
-                  .map(([category, title]) => (
-                    <section
-                      key={category}
-                      className="platform-admin__section"
-                      aria-labelledby={`admin-${category}`}
-                    >
-                      <h2 id={`admin-${category}`}>{title}</h2>
-                      {category === "business" && (
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div aria-live="polite" className="platform-admin__body">
+        {!visible || visible.kind === "loading" ? (
+          <>
+            <p className="platform-admin__notice" role="status">
+              Đang tải dữ liệu hệ thống…
+            </p>
+            <div className="platform-admin__skeleton" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+              <span />
+            </div>
+          </>
+        ) : visible.kind !== "ready" ? (
+          <section className="platform-admin__notice" role="alert">
+            <h2>
+              {visible.kind === "forbidden"
+                ? "Không có quyền truy cập"
+                : visible.kind === "disabled"
+                  ? "Bảng quản trị chưa được bật"
+                  : "Dữ liệu tạm thời không khả dụng"}
+            </h2>
+            <p>
+              {visible.kind === "forbidden"
+                ? "Mã truy cập chưa được phép đọc hệ thống. Hãy đăng xuất và xác thực lại."
+                : visible.kind === "disabled"
+                  ? "Người vận hành cần bật dịch vụ quản trị hệ thống."
+                  : "Chưa thể xác minh số liệu. Hãy tải lại sau."}
+            </p>
+          </section>
+        ) : (
+          <>
+            <div className="platform-admin__scope">
+              <p>
+                Phạm vi đo:{" "}
+                <strong>
+                  {
+                    { local: "Local", dev: "Phát triển", real: "Dịch vụ thật" }[
+                      visible.data.measurement_scope
+                    ]
+                  }
+                </strong>
+                <br />
+                {datetime(visible.data.window.from)} – {datetime(visible.data.window.to)} (giờ Việt
+                Nam)
+                <br />
+                Cập nhật lúc {datetime(visible.data.generated_at)}
+              </p>
+              <p className="platform-admin__coverage">
+                Đã đo được {measured} trên {showable.length} chỉ số. Chỉ số chưa có nguồn đo hiển
+                thị là chưa có dữ liệu, không phải bằng 0.
+              </p>
+            </div>
+            {clock - Date.parse(visible.data.generated_at) > 60000 && (
+              <p className="platform-admin__stale" role="status">
+                <TriangleAlert aria-hidden="true" size={16} />
+                Dữ liệu đã cũ. Tải lại để xác minh trạng thái hiện tại.
+              </p>
+            )}
+            <div className="platform-admin__panels">
+              {sections.map(({ category, title, shown }) => {
+                const known = shown.filter((item) => item.availability === "available");
+                const missing = shown.filter((item) => item.availability !== "available");
+                return (
+                  <section
+                    key={category}
+                    className={`platform-admin__section platform-admin__section--${category}`}
+                    role="tabpanel"
+                    aria-labelledby={`admin-tab-${category}`}
+                    id={`admin-${category}`}
+                    hidden={active !== category}
+                  >
+                    <h2>{title}</h2>
+                    {category === "business" && (
+                      <p className="platform-admin__explanation">
+                        Phút, kết quả thực thi và cohort có phạm vi đo riêng. Ước tính dùng giá và
+                        chi phí cấu hình; không xác nhận doanh thu đã thanh toán.
+                      </p>
+                    )}
+                    {known.length > 0 && <Metrics items={known} />}
+                    {missing.length > 0 && (
+                      <details
+                        className="platform-admin__missing"
+                        open={known.length === 0 || undefined}
+                      >
+                        <summary>
+                          {known.length === 0
+                            ? `${missing.length} chỉ số chưa có dữ liệu`
+                            : `Còn ${missing.length} chỉ số chưa có dữ liệu`}
+                        </summary>
+                        <Metrics items={missing} />
+                      </details>
+                    )}
+                    {category === "money" && (
+                      <section
+                        className="platform-admin__estimates"
+                        aria-labelledby="admin-cost-inputs"
+                      >
+                        <h3 id="admin-cost-inputs">
+                          Ước tính cấu hình (không phải chi phí thực tế)
+                        </h3>
                         <p className="platform-admin__explanation">
-                          Phút, kết quả thực thi và cohort có phạm vi đo riêng. Ước tính dùng giá và
-                          chi phí cấu hình; không xác nhận doanh thu đã thanh toán.
+                          Do người vận hành nhập; chỉ dùng cho ước tính kinh doanh. Chi phí thực tế
+                          và biên lợi nhuận đã thanh toán cần nguồn đo riêng.
                         </p>
-                      )}
-                      <dl className="platform-admin__metrics">
-                        {visible.data.metrics
-                          .filter((item) => item.category === category && labels[item.id])
-                          .map((item) => (
-                            <div key={item.id} className="platform-admin__metric">
-                              <dt>{labels[item.id]}</dt>
+                        <dl className="platform-admin__metrics">
+                          {visible.data.cost_inputs.map((item) => (
+                            <div
+                              key={item.provider}
+                              className="platform-admin__metric platform-admin__estimate"
+                              data-cost-input={item.provider}
+                              data-availability={item.availability}
+                            >
+                              <dt>
+                                {costLabels[item.provider]} <em>ước tính cấu hình</em>
+                              </dt>
                               <dd>
-                                <MetricValue metric={item} />
-                              </dd>
-                              {(measurementReasons[item.reason || ""] || explanations[item.id]) && (
-                                <p className="platform-admin__explanation">
-                                  {measurementReasons[item.reason || ""] || explanations[item.id]}
-                                </p>
-                              )}
-                              {item.breakdown &&
-                                item.breakdown.some((part) => reasons[part.reason]) && (
-                                  <ul className="platform-admin__breakdown">
-                                    {item.breakdown
-                                      .filter((part) => reasons[part.reason])
-                                      .map((part) => (
-                                        <li key={part.reason}>
-                                          {reasons[part.reason]}: {part.value}
-                                        </li>
-                                      ))}
-                                  </ul>
+                                {item.availability === "available" ? (
+                                  <>
+                                    <strong>
+                                      {new Intl.NumberFormat("vi-VN", {
+                                        maximumFractionDigits: 6,
+                                      }).format(item.value!)}
+                                    </strong>
+                                    <span className="platform-admin__unit">USD/phút</span>
+                                  </>
+                                ) : (
+                                  <strong>Chưa có dữ liệu</strong>
                                 )}
+                              </dd>
+                              <p className="platform-admin__explanation">
+                                {item.availability === "available"
+                                  ? "Giá trị do người vận hành cấu hình, không phải chi tiêu đã quan sát."
+                                  : "Chưa cấu hình đầu vào chi phí này."}
+                              </p>
                             </div>
                           ))}
-                      </dl>
-                      {category === "money" && (
-                        <section
-                          className="platform-admin__estimates"
-                          aria-labelledby="admin-cost-inputs"
-                        >
-                          <h3 id="admin-cost-inputs">
-                            Ước tính cấu hình (không phải chi phí thực tế)
-                          </h3>
-                          <p className="platform-admin__explanation">
-                            Do người vận hành nhập; chỉ dùng cho ước tính kinh doanh. Chi phí thực
-                            tế và biên lợi nhuận đã thanh toán cần nguồn đo riêng.
-                          </p>
-                          <dl className="platform-admin__metrics">
-                            {visible.data.cost_inputs.map((item) => (
-                              <div
-                                key={item.provider}
-                                className="platform-admin__metric platform-admin__estimate"
-                                data-cost-input={item.provider}
-                              >
-                                <dt>
-                                  {costLabels[item.provider]} <em>ước tính cấu hình</em>
-                                </dt>
-                                <dd>
-                                  {item.availability === "available" ? (
-                                    <>
-                                      <strong>
-                                        {new Intl.NumberFormat("vi-VN", {
-                                          maximumFractionDigits: 6,
-                                        }).format(item.value!)}
-                                      </strong>
-                                      <span className="platform-admin__unit">USD/phút</span>
-                                    </>
-                                  ) : (
-                                    <strong>Chưa có dữ liệu</strong>
-                                  )}
-                                </dd>
-                                <p className="platform-admin__explanation">
-                                  {item.availability === "available"
-                                    ? "Giá trị do người vận hành cấu hình, không phải chi tiêu đã quan sát."
-                                    : "Chưa cấu hình đầu vào chi phí này."}
-                                </p>
-                              </div>
-                            ))}
-                          </dl>
-                        </section>
-                      )}
-                      {category === "business" && !!visible.data.business_top_merchants?.length && (
-                        <section
-                          aria-labelledby="admin-top-merchants"
-                          className="platform-admin__top-merchants"
-                        >
-                          <h3 id="admin-top-merchants">5 doanh nghiệp dùng nhiều phút nhất</h3>
-                          <p className="platform-admin__explanation">
-                            Mã doanh nghiệp và phút ghi nợ trong kỳ, trước hiệu chỉnh.
-                          </p>
-                          <ol>
-                            {visible.data.business_top_merchants.map((merchant) => (
-                              <li key={merchant.merchant_id}>
-                                <code>{merchant.merchant_id}</code>
-                                <strong>
-                                  {new Intl.NumberFormat("vi-VN", {
-                                    maximumFractionDigits: 2,
-                                  }).format(merchant.minutes)}{" "}
-                                  phút
-                                </strong>
-                              </li>
-                            ))}
-                          </ol>
-                        </section>
-                      )}
-                    </section>
-                  ))}
-                <section className="platform-admin__section" aria-labelledby="admin-merchant-list">
-                  <h2 id="admin-merchant-list">Phiên theo doanh nghiệp</h2>
-                  {visible.data.merchants.items.length === 0 ? (
-                    <p>Không có doanh nghiệp trong trang dữ liệu này.</p>
-                  ) : (
-                    <div className="platform-admin__merchant-list">
+                        </dl>
+                      </section>
+                    )}
+                    {category === "business" && !!visible.data.business_top_merchants?.length && (
+                      <section
+                        aria-labelledby="admin-top-merchants"
+                        className="platform-admin__top-merchants"
+                      >
+                        <h3 id="admin-top-merchants">5 doanh nghiệp dùng nhiều phút nhất</h3>
+                        <p className="platform-admin__explanation">
+                          Mã doanh nghiệp và phút ghi nợ trong kỳ, trước hiệu chỉnh.
+                        </p>
+                        <ol>
+                          {visible.data.business_top_merchants.map((merchant) => (
+                            <li key={merchant.merchant_id}>
+                              <code>{merchant.merchant_id}</code>
+                              <strong>
+                                {new Intl.NumberFormat("vi-VN", {
+                                  maximumFractionDigits: 2,
+                                }).format(merchant.minutes)}{" "}
+                                phút
+                              </strong>
+                            </li>
+                          ))}
+                        </ol>
+                      </section>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+            <section
+              className="platform-admin__section platform-admin__merchants"
+              role="tabpanel"
+              aria-labelledby="admin-tab-merchant-list"
+              id="admin-merchant-list"
+              hidden={active !== "merchant-list"}
+            >
+              <h2>Phiên theo doanh nghiệp</h2>
+              <label className="platform-admin__perpage">
+                Doanh nghiệp mỗi trang
+                <select
+                  value={limit}
+                  onChange={(event) => {
+                    setLimit(Number(event.target.value));
+                    setOffset(0);
+                  }}
+                >
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                  <option value={100}>100</option>
+                </select>
+              </label>
+              {visible.data.merchants.items.length === 0 ? (
+                <p className="platform-admin__empty">
+                  Không có doanh nghiệp trong trang dữ liệu này.
+                </p>
+              ) : (
+                <div className="platform-admin__table-wrap" tabIndex={0}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Mã doanh nghiệp</th>
+                        <th scope="col">Số phiên</th>
+                        <th scope="col">Biên lợi nhuận</th>
+                      </tr>
+                    </thead>
+                    <tbody>
                       {visible.data.merchants.items.map((item) => (
-                        <article key={item.merchant_id} className="platform-admin__merchant">
-                          <h3>
-                            Mã doanh nghiệp <span>{item.merchant_id}</span>
-                          </h3>
-                          <dl>
-                            <div>
-                              <dt>Số phiên</dt>
-                              <dd>
-                                <MetricValue metric={item.sessions} />
-                              </dd>
-                            </div>
-                            <div>
-                              <dt>Biên lợi nhuận</dt>
-                              <dd>
-                                <MetricValue metric={item.margin} />
-                              </dd>
-                            </div>
-                          </dl>
-                        </article>
+                        <tr key={item.merchant_id}>
+                          <th scope="row">
+                            <code>{item.merchant_id}</code>
+                          </th>
+                          <td data-label="Số phiên" data-availability={item.sessions.availability}>
+                            <MetricValue metric={item.sessions} />
+                          </td>
+                          <td
+                            data-label="Biên lợi nhuận"
+                            data-availability={item.margin.availability}
+                          >
+                            <MetricValue metric={item.margin} />
+                          </td>
+                        </tr>
                       ))}
-                    </div>
-                  )}
-                  <nav className="platform-admin__pagination" aria-label="Trang doanh nghiệp">
-                    <button
-                      type="button"
-                      disabled={offset === 0}
-                      onClick={() => setOffset(Math.max(0, offset - limit))}
-                    >
-                      Trang trước
-                    </button>
-                    <span>Trang {Math.floor(offset / limit) + 1}</span>
-                    <button
-                      type="button"
-                      disabled={!visible.data.merchants.has_more || offset + limit > 10000}
-                      onClick={() => setOffset(offset + limit)}
-                    >
-                      Trang sau
-                    </button>
-                  </nav>
-                </section>
-              </>
-            )}
-          </div>
-        </>
-      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <nav className="platform-admin__pagination" aria-label="Trang doanh nghiệp">
+                <button
+                  type="button"
+                  className="platform-admin__ghost"
+                  disabled={offset === 0}
+                  onClick={() => setOffset(Math.max(0, offset - limit))}
+                >
+                  Trang trước
+                </button>
+                <span>Trang {Math.floor(offset / limit) + 1}</span>
+                <button
+                  type="button"
+                  className="platform-admin__ghost"
+                  disabled={!visible.data.merchants.has_more || offset + limit > 10000}
+                  onClick={() => setOffset(offset + limit)}
+                >
+                  Trang sau
+                </button>
+              </nav>
+            </section>
+          </>
+        )}
+      </div>
     </main>
   );
 }
