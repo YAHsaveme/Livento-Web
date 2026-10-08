@@ -53,7 +53,7 @@ export function StudioProjectLauncher({
           <Sparkles size={17} /> Studio LIVENTO
         </span>
         <h1 id="studio-project-launcher-title">Bạn muốn bắt đầu thế nào?</h1>
-        <p>Mở lại dự án đã lưu để giữ nguyên KOL và media, hoặc tạo một phiên hoàn toàn mới.</p>
+        <p>Mở lại phiên đã lưu để giữ nguyên KOL và media, hoặc tạo một phiên hoàn toàn mới.</p>
       </header>
 
       <div className="studio-launcher-actions">
@@ -66,13 +66,13 @@ export function StudioProjectLauncher({
           <span>
             <Plus size={24} />
           </span>
-          <strong>Dự án mới</strong>
+          <strong>Phiên mới</strong>
           <small>Chọn KOL AI trước, LIVENTO tự chuẩn bị phần còn lại.</small>
         </button>
         <div className="studio-launcher-promise">
           <Radio size={24} />
           <div>
-            <strong>Mọi thay đổi đều được lưu theo dự án</strong>
+            <strong>Mọi thay đổi đều được lưu theo phiên</strong>
             <small>Background, video, kịch bản và đội hình luôn có thể chỉnh lại.</small>
           </div>
         </div>
@@ -82,7 +82,7 @@ export function StudioProjectLauncher({
         <div>
           <FolderOpen size={18} />
           <span>
-            <strong>Dự án của bạn</strong>
+            <strong>Phiên của bạn</strong>
             <small>{projects.length} phiên đã lưu</small>
           </span>
         </div>
@@ -145,7 +145,7 @@ export function StudioProjectLauncher({
             disabled={!canOperate || Boolean(busyAction)}
           >
             <Plus size={22} />
-            <strong>Tạo dự án đầu tiên</strong>
+            <strong>Tạo phiên đầu tiên</strong>
             <small>
               Chọn KOL AI, sau đó thêm background, video và kịch bản trong một màn hình.
             </small>

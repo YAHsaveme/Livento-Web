@@ -61,7 +61,7 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
         await page.goto(base + "/tools/.012-preview.html?case=" + caseName);
         if (caseName.startsWith("journey")) {
           await page
-            .getByRole("button", { name: /^Dự án mới/ })
+            .getByRole("button", { name: /^Phiên mới/ })
             .first()
             .click();
           await page

@@ -68,7 +68,7 @@ const consultationTracks = [
   },
   {
     title: "Vận hành theo chiến dịch",
-    description: "Quản lý dự án, ghi hình, kiểm duyệt và theo dõi hiệu quả tại một nơi.",
+    description: "Quản lý phiên livestream, ghi hình, kiểm duyệt và theo dõi hiệu quả tại một nơi.",
   },
 ];
 

@@ -93,7 +93,7 @@ export function StudioVoiceCommand({
             ))}
           </div>
           <p className="studio-voice-command-privacy">
-            <ShieldCheck size={14} /> LIVENTO không lưu hoặc gửi transcript vào dự án. Trình duyệt
+            <ShieldCheck size={14} /> LIVENTO không lưu hoặc gửi transcript vào phiên. Trình duyệt
             có thể dùng nhà cung cấp nhận dạng riêng.
           </p>
         </section>

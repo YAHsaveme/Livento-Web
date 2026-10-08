@@ -81,7 +81,7 @@ export function createMediaActions(context: MediaContext) {
         ? "Đổi phông nền"
         : role === "audio_track"
           ? "Thêm âm thanh"
-          : "Thêm video vào dự án",
+          : "Thêm video vào phiên",
       () =>
         api.attachSessionAsset(activeTenantID, selectedStream.id, artifact, role, {
           autoplay: true,
@@ -113,7 +113,7 @@ export function createMediaActions(context: MediaContext) {
   async function detachStudioAsset(attachmentID: string): Promise<boolean> {
     const removed = await runAction(
       `studio-media-detach-${attachmentID}`,
-      "Gỡ media khỏi dự án",
+      "Gỡ media khỏi phiên",
       () => api.detachSessionAsset(activeTenantID, selectedStream.id, attachmentID),
       () => setStudioAssets((current) => current.filter((item) => item.id !== attachmentID)),
     );

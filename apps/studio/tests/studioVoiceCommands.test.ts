@@ -24,6 +24,15 @@ describe("studio voice commands", () => {
     assert.equal(resolveStudioVoiceCommand("dừng ghi hình").action, "stop_recording");
   });
 
+  it("understands both the old word (dự án) and the current word (phiên)", () => {
+    for (const phrase of ["mở dự án gần nhất", "mở phiên gần nhất"])
+      assert.equal(resolveStudioVoiceCommand(phrase).action, "open_latest_project", phrase);
+    for (const phrase of ["tạo dự án mới", "dự án mới", "tạo phiên mới", "phiên mới"])
+      assert.equal(resolveStudioVoiceCommand(phrase).action, "new_project", phrase);
+    for (const phrase of ["mở dự án", "mở danh sách phiên", "xem phiên", "danh sách phiên"])
+      assert.equal(resolveStudioVoiceCommand(phrase).action, "open_projects", phrase);
+  });
+
   it("routes consequential broadcast commands to guarded actions", () => {
     assert.equal(resolveStudioVoiceCommand("bắt đầu livestream").action, "guarded_launch");
     assert.equal(resolveStudioVoiceCommand("kết thúc phiên livestream").action, "guarded_end");

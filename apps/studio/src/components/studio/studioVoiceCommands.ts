@@ -58,11 +58,14 @@ const commandPatterns: CommandPattern[] = [
   },
   {
     action: "new_project",
-    patterns: [/\b(tao|bat dau|mo) (mot )?(du an|phien) moi\b/, /\bdu an moi\b/],
+    patterns: [/\b(tao|bat dau|mo) (mot )?(du an|phien) moi\b/, /\b(du an|phien) moi\b/],
   },
   {
     action: "open_projects",
-    patterns: [/\b(mo|xem|ve) (thu vien )?du an\b/, /\bdanh sach du an\b/],
+    patterns: [
+      /\b(mo|xem|ve) (thu vien |danh sach )?(du an|phien)\b/,
+      /\bdanh sach (du an|phien)\b/,
+    ],
   },
   {
     action: "go_to_kol",

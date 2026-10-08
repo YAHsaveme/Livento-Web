@@ -235,7 +235,7 @@ export function StudioProjectEditor({
           <h1 id="studio-editor-title">Dựng khung phát</h1>
         </div>
         <label className="studio-project-title">
-          <span>Tên dự án</span>
+          <span>Tên phiên</span>
           <input
             value={title}
             onChange={(event) => setTitle(event.target.value)}
@@ -308,7 +308,7 @@ export function StudioProjectEditor({
               >
                 <Upload size={20} />
                 <strong>Nhập media đầu tiên</strong>
-                <small>LIVENTO lưu một lần để bạn dùng lại trong nhiều dự án.</small>
+                <small>LIVENTO lưu một lần để bạn dùng lại trong nhiều phiên.</small>
               </button>
             )}
           </div>
@@ -354,7 +354,7 @@ export function StudioProjectEditor({
             hosts={previewHosts}
             title={title}
           />
-          <div className="studio-simple-timeline" aria-label="Timeline dự án">
+          <div className="studio-simple-timeline" aria-label="Timeline phiên">
             <div className="studio-timeline-ruler">
               <span>00:00</span>
               <span>TỰ ĐỘNG LẶP</span>
@@ -508,7 +508,7 @@ export function StudioProjectEditor({
                 onClick={() => void onDetach(selectedAttachment.id)}
                 disabled={!canOperate || busy}
               >
-                <Trash2 size={15} /> Gỡ khỏi dự án
+                <Trash2 size={15} /> Gỡ khỏi phiên
               </button>
             </div>
           ) : (
@@ -958,7 +958,7 @@ function artifactName(artifact?: Artifact) {
       ? "Hình ảnh"
       : artifact?.type === "audio"
         ? "Âm thanh"
-        : "Video dự án";
+        : "Video của phiên";
 }
 
 function mediaFilterLabel(filter: LibraryFilter) {
@@ -976,7 +976,7 @@ function assetRoleLabel(role: SessionAssetRole) {
   if (role === "audio_track") return "Âm thanh";
   if (role === "intro") return "Mở đầu";
   if (role === "outro") return "Kết thúc";
-  return "Video dự án";
+  return "Video của phiên";
 }
 
 function clampVolume(value?: number) {
