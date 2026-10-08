@@ -397,13 +397,14 @@ export function createRuntimeActions(context: RuntimeContext) {
 
   async function saveMerchantPreparationDrafts(
     drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
-  ) {
-    await runAction(
+  ): Promise<boolean> {
+    const saved = await runAction(
       "merchant-preparation-drafts",
       "Lưu bản thảo kịch bản để rà soát",
       () => api.saveMerchantPreparationDrafts(activeTenantID, selectedStream.id, drafts),
       applyMerchantPreparation,
     );
+    return saved !== undefined;
   }
 
   async function submitMerchantPreparation(productIDs: string[]) {

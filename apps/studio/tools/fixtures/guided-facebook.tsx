@@ -251,7 +251,6 @@ export function GuidedFacebookFixture() {
     "onUpdateMedia",
     "onDetachMedia",
     "onPrepareCatalog",
-    "onSaveMerchantPreparationDrafts",
     "onSelectVoiceProfile",
     "onRefreshVoiceProfiles",
     "onCreateVoiceProfile",
@@ -263,6 +262,7 @@ export function GuidedFacebookFixture() {
     "onOpenHosts",
   ])
     props[name] ??= noop;
+  props.onSaveMerchantPreparationDrafts ??= async () => true;
   return (
     <>
       <p role="status">Dữ liệu mô phỏng — kiểm thử Phase B</p>
