@@ -414,7 +414,7 @@ export function createProjectsActions(context: ProjectsContext) {
     };
     const updated = await runAction(
       "studio-project-save",
-      "Lưu dự án",
+      "Lưu phiên",
       async () => {
         try {
           return await api.updateStream(activeTenantID, selectedStream.id, {

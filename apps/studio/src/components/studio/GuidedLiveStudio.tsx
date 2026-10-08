@@ -164,13 +164,13 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
       if (project && intent === "duplicate") {
         if (!canOperate) {
           setVoiceFeedback(
-            "Bạn đang ở chế độ quan sát nên không thể tạo bản chỉnh sửa từ dự án này.",
+            "Bạn đang ở chế độ quan sát nên không thể tạo bản chỉnh sửa từ phiên này.",
           );
         } else {
           setVoiceFeedback(`Đang tạo bản chỉnh sửa từ ${project.title}.`);
           void duplicateAndOpen(project.id).then((duplicatedID) => {
             if (!duplicatedID)
-              setVoiceFeedback("Chưa thể tạo bản chỉnh sửa. Hãy thử lại từ thư viện dự án.");
+              setVoiceFeedback("Chưa thể tạo bản chỉnh sửa. Hãy thử lại từ danh sách phiên.");
           });
         }
       } else if (project && !terminalProjectStatuses.has(project.status)) {
@@ -179,7 +179,9 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         setEntryMode("studio");
         setStep(1);
       } else if (project) {
-        setVoiceFeedback("Dự án đã kết thúc cần được xác nhận tạo bản chỉnh sửa trong thư viện.");
+        setVoiceFeedback(
+          "Phiên đã kết thúc cần được xác nhận tạo bản chỉnh sửa trong danh sách phiên.",
+        );
       }
       handled = Boolean(project);
     }
@@ -251,31 +253,31 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
       case "new_project":
         if (mutationUnavailable) return explainMutationUnavailable();
         startNewJourney();
-        setVoiceFeedback("Đã mở quy trình tạo dự án mới tại bước chọn KOL AI.");
+        setVoiceFeedback("Đã mở quy trình tạo phiên mới tại bước chọn KOL AI.");
         return;
       case "open_latest_project": {
         const project = mostRecentProject(streams);
         if (!project) {
-          setVoiceFeedback("Bạn chưa có dự án đã lưu. Hãy nói “Dự án mới”.");
+          setVoiceFeedback("Bạn chưa có phiên đã lưu. Hãy nói “Phiên mới”.");
           return;
         }
         if (terminalProjectStatuses.has(project.status)) {
           if (mutationUnavailable) return explainMutationUnavailable();
-          setVoiceFeedback("Đang tạo bản chỉnh sửa từ dự án gần nhất.");
+          setVoiceFeedback("Đang tạo bản chỉnh sửa từ phiên gần nhất.");
           if (!(await duplicateAndOpen(project.id)))
-            setVoiceFeedback("Chưa thể tạo bản chỉnh sửa từ dự án gần nhất.");
+            setVoiceFeedback("Chưa thể tạo bản chỉnh sửa từ phiên gần nhất.");
           return;
         }
         setOpenedProjectID(project.id);
         setStep(1);
         props.onSelectStream(project.id);
         setEntryMode("studio");
-        setVoiceFeedback(`Đã mở dự án ${project.title}.`);
+        setVoiceFeedback(`Đã mở phiên ${project.title}.`);
         return;
       }
       case "open_projects":
         setEntryMode("launcher");
-        setVoiceFeedback("Đã mở thư viện dự án.");
+        setVoiceFeedback("Đã mở danh sách phiên.");
         return;
       case "refresh":
         if (busyAction) return explainMutationUnavailable();
@@ -385,7 +387,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         return;
       case "help":
         setVoiceFeedback(
-          "Bạn có thể chuyển bước, mở dự án, đồng bộ, xem trước, quản lý kênh, tạm dừng, tiếp tục hoặc ghi hình bằng giọng nói.",
+          "Bạn có thể chuyển bước, mở phiên, đồng bộ, xem trước, quản lý kênh, tạm dừng, tiếp tục hoặc ghi hình bằng giọng nói.",
         );
         return;
       default:
@@ -665,7 +667,7 @@ function StudioToolbar({
           onClick={onProjects}
           disabled={Boolean(busyAction)}
         >
-          <FolderOpen size={16} /> Dự án
+          <FolderOpen size={16} /> Danh sách phiên
         </button>
         <button
           type="button"
@@ -765,7 +767,7 @@ function voiceSuggestions(
   status: StreamSession["status"],
   step: StudioStepIndex,
 ) {
-  if (entryMode === "launcher") return ["Dự án mới", "Mở dự án gần nhất", "Trợ giúp"];
+  if (entryMode === "launcher") return ["Phiên mới", "Mở phiên gần nhất", "Trợ giúp"];
   if (isOnAir) {
     return status === "paused"
       ? ["Tiếp tục livestream", "Mở bình luận", "Ghi hình"]
@@ -778,5 +780,5 @@ function voiceSuggestions(
     "Bước sẵn sàng",
     "Mở xem trước",
   ][step];
-  return [nextStep, "Mở dự án", "Đồng bộ"];
+  return [nextStep, "Mở phiên", "Đồng bộ"];
 }

@@ -154,7 +154,7 @@ async function main() {
       baseURL: studioBaseURL,
       path: "/studio",
       selector: ".studio-project-launcher",
-      requiredText: ["Studio LIVENTO", "Dự án mới", "Dự án của bạn"],
+      requiredText: ["Studio LIVENTO", "Phiên mới", "Phiên của bạn"],
     },
     {
       name: "studio-project",
