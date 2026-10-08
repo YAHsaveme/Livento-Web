@@ -44,6 +44,13 @@ export function MerchantScriptReview({
   // Boxes the person already typed in are never overwritten by a refresh or a late answer.
   const touched = useRef(new Set<string>());
   const productKey = (preparation?.product_ids || []).join(",");
+  const scope = `${tenantID}:${preparation?.id || ""}`;
+
+  // A different preparation or workspace starts with clean boxes, never another one's text.
+  useEffect(() => {
+    touched.current = new Set();
+    setDrafts({});
+  }, [scope]);
 
   // Product names and approved claims, so the screen shows names (not ids) and can offer a first draft.
   useEffect(() => {
@@ -89,7 +96,7 @@ export function MerchantScriptReview({
       }
       return next;
     });
-  }, [preparation, facts]);
+  }, [preparation, facts, scope]);
 
   if (!preparation) {
     return (
@@ -124,6 +131,16 @@ export function MerchantScriptReview({
       spoken_text: drafts[product_id] || "",
     }));
   const allApproved = approved.length === productIDs.length;
+  const savedText = (id: string) => preparation.items[id]?.current_version?.display_text || "";
+  // Text the owner changed that is not saved yet: approving now would approve something else.
+  const dirty = productIDs.some(
+    (id) => preparation.items[id]?.state !== "APPROVED" && (drafts[id] || "") !== savedText(id),
+  );
+  const openIDs = productIDs.filter((id) => preparation.items[id]?.state !== "APPROVED");
+  const check = async () => {
+    await onSaveDrafts(draftBody().filter((d) => openIDs.includes(d.product_id)));
+    await onSubmit(openIDs);
+  };
 
   return (
     <section className="studio-content-summary merchant-script" aria-label="Soạn lời cho KOL AI">
@@ -131,7 +148,9 @@ export function MerchantScriptReview({
       <ol className="merchant-script-steps">
         <li>Đọc và sửa lời KOL AI sẽ nói về từng sản phẩm.</li>
         <li>
-          Bấm <b>Kiểm tra</b>: hệ thống đối chiếu lời với thông tin đã duyệt.
+          Bấm <b>Kiểm tra</b>: hệ thống lưu lời bạn vừa sửa và kiểm tra độ dài, lặp từ, câu mâu
+          thuẫn. Hệ thống không tự đối chiếu với thông tin sản phẩm, nên bạn là người xác nhận lời
+          đúng.
         </li>
         <li>
           Bấm <b>Duyệt</b> khi bạn đồng ý với lời đó.
@@ -155,7 +174,7 @@ export function MerchantScriptReview({
               <small className="merchant-script-facts">
                 Giá {money.format(fact.price_vnd)} đ
                 {fact.claims.length > 0
-                  ? ` · Được nói: ${fact.claims.join(" · ")}`
+                  ? ` · Thông tin đã duyệt: ${fact.claims.join(" · ")}`
                   : " · Chưa có thông tin nào được duyệt"}
               </small>
             )}
@@ -170,11 +189,21 @@ export function MerchantScriptReview({
                   touched.current.add(productID);
                   setDrafts((current) => ({ ...current, [productID]: event.target.value }));
                 }}
+                aria-invalid={state === "GATE_FAILED" || undefined}
+                aria-describedby={
+                  state === "GATE_FAILED" && violations.length > 0
+                    ? `violations-${productID}`
+                    : undefined
+                }
                 disabled={!canOperate || busy || state === "APPROVED"}
               />
             </label>
             {state === "GATE_FAILED" && violations.length > 0 && (
-              <ul className="merchant-script-violations" role="alert">
+              <ul
+                className="merchant-script-violations"
+                role="alert"
+                id={`violations-${productID}`}
+              >
                 {violations.map((violation, index) => (
                   <li key={index}>{violation.message}</li>
                 ))}
@@ -195,7 +224,7 @@ export function MerchantScriptReview({
         <button
           type="button"
           className="studio-secondary-button"
-          onClick={() => void onSubmit(productIDs)}
+          onClick={() => void check()}
           disabled={!canOperate || busy || allApproved}
         >
           Kiểm tra
@@ -204,7 +233,7 @@ export function MerchantScriptReview({
           type="button"
           className="studio-secondary-button"
           onClick={() => void onApprove(reviewable, versionIDs)}
-          disabled={!canOperate || busy || reviewable.length !== productIDs.length}
+          disabled={!canOperate || busy || reviewable.length !== productIDs.length || dirty}
         >
           Duyệt
         </button>
