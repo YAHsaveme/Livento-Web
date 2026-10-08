@@ -114,7 +114,7 @@ export function StudioProjectEditor({
   onCreateMerchantPreparation: () => Promise<void>;
   onSaveMerchantPreparationDrafts: (
     drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   onSubmitMerchantPreparation: (productIDs: string[]) => Promise<void>;
   onApproveMerchantPreparation: (
     productIDs: string[],

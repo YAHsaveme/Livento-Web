@@ -34,7 +34,7 @@ export function MerchantScriptReview({
   onCreate: () => Promise<void>;
   onSaveDrafts: (
     drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   onSubmit: (productIDs: string[]) => Promise<void>;
   onApprove: (productIDs: string[], versionIDs: Record<string, string>) => Promise<void>;
   onBind: () => Promise<void>;
@@ -138,8 +138,9 @@ export function MerchantScriptReview({
   );
   const openIDs = productIDs.filter((id) => preparation.items[id]?.state !== "APPROVED");
   const check = async () => {
-    await onSaveDrafts(draftBody().filter((d) => openIDs.includes(d.product_id)));
-    await onSubmit(openIDs);
+    // A failed save must not be followed by a check of the older saved text.
+    const saved = await onSaveDrafts(draftBody().filter((d) => openIDs.includes(d.product_id)));
+    if (saved) await onSubmit(openIDs);
   };
 
   return (
