@@ -1,6 +1,7 @@
 import { ApiTransport } from "./api/transport";
 import { createWorkspacesApi } from "./api/workspaces";
 import { createHostsApi } from "./api/hosts";
+import { createProductsApi } from "./api/products";
 import { createStreamsApi } from "./api/streams";
 import { createMediaApi } from "./api/media";
 import { createBroadcastApi } from "./api/broadcast";
@@ -21,6 +22,7 @@ export interface LiventoApi
   extends
     ReturnType<typeof createWorkspacesApi>,
     ReturnType<typeof createHostsApi>,
+    ReturnType<typeof createProductsApi>,
     ReturnType<typeof createStreamsApi>,
     ReturnType<typeof createMediaApi>,
     ReturnType<typeof createBroadcastApi>,
@@ -41,6 +43,7 @@ export class LiventoApi extends ApiTransport {
       this,
       createWorkspacesApi(this),
       createHostsApi(this),
+      createProductsApi(this),
       createStreamsApi(this),
       createMediaApi(this),
       createBroadcastApi(this),

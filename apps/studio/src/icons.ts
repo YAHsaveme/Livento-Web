@@ -1,4 +1,5 @@
 import {
+  Package,
   Activity,
   Archive,
   Bot,
@@ -20,6 +21,7 @@ export const moduleIcons: Record<BackendModuleKey, typeof LayoutDashboard> = {
   "live-studio": MonitorPlay,
   workspace: Users,
   "ai-host": Bot,
+  products: Package,
   stream: Radio,
   platform: Router,
   moderation: ShieldCheck,
