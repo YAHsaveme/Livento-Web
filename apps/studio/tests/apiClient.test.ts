@@ -3,7 +3,10 @@ import { afterEach, beforeEach, test } from "node:test";
 import { LiventoApi, ApiError } from "../src/api";
 import { defaultOperation, resolveSchema } from "../src/features/runtime-operations/contracts";
 import { readProgress } from "../src/features/runtime-operations/client";
-import { isMerchantPreparationReady } from "../src/features/studio-actions/merchantPreparationReadiness";
+import {
+  isMerchantPreparationReady,
+  receiptForSession,
+} from "../src/features/studio-actions/merchantPreparationReadiness";
 import type { MerchantPreparation } from "../src/types";
 import "./studioActions.test";
 import "./tiktokPosting.test";
@@ -401,4 +404,27 @@ test("TikTok video display keeps unknown counters, checks URLs and preserves gra
     "video.publish",
     "video.list",
   ]);
+});
+
+test("a runtime-named bind receipt becomes ready once stored under the session it was requested for", () => {
+  const preparation = {
+    id: "script-set-1",
+    product_ids: ["P001"],
+    items: { P001: { state: "APPROVED", approved_version_id: "version-1" } },
+  } as unknown as MerchantPreparation;
+  const receipt = {
+    ok: true,
+    session_id: "rt_runtime_own_id",
+    binding: {
+      script_set_id: "script-set-1",
+      products: [
+        { product_id: "P001", approved_version_id: "version-1", spoken_text: "Đã duyệt." },
+      ],
+    },
+  };
+  assert.equal(isMerchantPreparationReady(preparation, receipt, "session-a"), false);
+  assert.equal(
+    isMerchantPreparationReady(preparation, receiptForSession(receipt, "session-a"), "session-a"),
+    true,
+  );
 });

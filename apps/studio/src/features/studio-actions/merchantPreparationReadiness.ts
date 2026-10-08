@@ -28,3 +28,14 @@ export function isMerchantPreparationReady(
     );
   });
 }
+
+// The runtime names the receipt after its own session id (rt_...), while Studio works with the
+// business session id. The API only returns a receipt after checking it belongs to this session,
+// so the receipt is stored under the session it was requested for. Without this the receipt never
+// matches and Studio never lets the owner continue.
+export function receiptForSession(
+  receipt: AIRuntimeScriptSetBindingResponse,
+  sessionID: string,
+): AIRuntimeScriptSetBindingResponse {
+  return { ...receipt, session_id: sessionID };
+}

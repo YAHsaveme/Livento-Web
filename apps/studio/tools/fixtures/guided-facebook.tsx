@@ -127,7 +127,7 @@ api.bindMerchantPreparation = async () => {
   stream = { ...stream, status: "ready" };
   return {
     ok: true,
-    session_id: stream.id,
+    session_id: "rt_fixture_runtime", // the runtime's own id, as the real receipt carries
     binding: {
       script_set_id: preparation.id,
       products: [
