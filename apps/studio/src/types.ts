@@ -7,6 +7,7 @@ export type BackendModuleKey =
   | "live-studio"
   | "workspace"
   | "ai-host"
+  | "products"
   | "stream"
   | "platform"
   | "moderation"
@@ -1175,4 +1176,52 @@ export interface BackendModule {
   endpoints: string[];
   readiness: number;
   risk: "low" | "medium" | "high";
+}
+
+export type ProductStatus = "draft" | "active" | "out_of_stock" | "archived";
+export type ProductClaimStatus = "draft" | "approved" | "rejected" | "archived";
+
+export interface ProductClaim {
+  id: string;
+  product_id: string;
+  claim_type: string;
+  claim_text: string;
+  status: ProductClaimStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Product {
+  id: string;
+  tenant_id: string;
+  sku?: string;
+  name: string;
+  short_description: string;
+  description: string;
+  brand?: string;
+  category?: string;
+  status: ProductStatus;
+  price_vnd: number;
+  stock: number;
+  approved_claims: number;
+  pending_claims: number;
+  claims?: ProductClaim[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductInput {
+  name?: string;
+  sku?: string;
+  short_description?: string;
+  description?: string;
+  status?: ProductStatus;
+  price_vnd?: number;
+  stock?: number;
+}
+
+export interface SessionProducts {
+  session_id: string;
+  product_ids: string[];
+  locked: boolean;
 }

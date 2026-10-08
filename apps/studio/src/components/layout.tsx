@@ -9,6 +9,7 @@ import { StatusPill } from "./common";
 const primaryNavigation: Array<{ key: BackendModuleKey; label: string }> = [
   { key: "live-studio", label: "Studio" },
   { key: "ai-host", label: "KOL AI" },
+  { key: "products", label: "Sản phẩm" },
   { key: "analytics", label: "Kết quả" },
   { key: "workspace", label: "Cài đặt" },
 ];

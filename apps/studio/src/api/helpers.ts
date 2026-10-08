@@ -32,6 +32,15 @@ const typedErrorMessages: Record<string, string> = {
     "Chưa ghi nhận được quyết định duyệt vì kho lưu trữ chưa sẵn sàng. Hãy thử lại sau.",
   TENANT_ACCESS_DENIED: "Bạn không có quyền xem thời gian Live Credit của không gian làm việc này.",
   LIVE_CREDIT_INVALID: "Yêu cầu thời gian Live Credit không hợp lệ.",
+  PRODUCT_SKU_TAKEN: "Mã sản phẩm này đã được dùng trong workspace. Hãy chọn mã khác.",
+  PRODUCT_SESSION_LOCKED:
+    "Phiên này đã bắt đầu chuẩn bị nội dung nên chưa đổi được sản phẩm. Hãy chọn sản phẩm trước khi bắt đầu chuẩn bị, hoặc tạo phiên mới.",
+  PRODUCT_IN_USE:
+    "Sản phẩm này đang được dùng trong một phiên đã bắt đầu chuẩn bị nội dung nên chưa sửa được. Hãy kết thúc phiên đó hoặc tạo phiên mới.",
+  PRODUCT_CLAIM_STALE: "Nội dung vừa được thay đổi ở nơi khác. Hãy tải lại rồi đọc và duyệt lại.",
+  PRODUCT_INVALID: "Thông tin sản phẩm chưa hợp lệ. Hãy kiểm tra tên, giá và tồn kho.",
+  PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm hoặc phiên này.",
+  PRODUCT_FAILED: "Hệ thống chưa lưu được sản phẩm. Hãy thử lại sau.",
   LIVE_CREDIT_INTERNAL_ERROR: "Hệ thống chưa đọc được thời gian Live Credit. Hãy thử lại sau.",
 };
 

@@ -57,6 +57,7 @@ import { createVoicesActions } from "./features/studio-actions/voices";
 import { createWorkspaceActions } from "./features/studio-actions/workspace";
 import { runFirstRunSetup } from "./features/studio-actions/firstRun";
 import { FirstRunSetup } from "./components/FirstRunSetup";
+import { ProductsPanel } from "./components/ProductsPanel";
 import {
   defaultSessionID,
   defaultTenantID,
@@ -1085,6 +1086,14 @@ function MerchantApp() {
         );
       case "workspace":
         return workspacePanel();
+      case "products":
+        return (
+          <ProductsPanel
+            tenantID={activeTenantID}
+            session={streams.length > 0 ? selectedStream : undefined}
+            canManage={currentRole === "owner" || currentRole === "admin"}
+          />
+        );
       case "ai-host":
         return (
           <AIHostPanel

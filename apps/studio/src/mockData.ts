@@ -66,6 +66,15 @@ export const modules: BackendModule[] = [
     endpoints: ["/api/v1/workspaces/{tenantID}/ai-hosts/"],
   },
   {
+    key: "products",
+    label: "Sản phẩm",
+    description:
+      "Thêm sản phẩm, giá, tồn kho và các thông tin KOL AI được phép nói. AI chỉ dùng thông tin bạn đã duyệt.",
+    readiness: 80,
+    risk: "medium",
+    endpoints: ["/api/v1/workspaces/{tenantID}/products/"],
+  },
+  {
     key: "stream",
     label: "Điều khiển trực tiếp",
     description:

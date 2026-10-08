@@ -1,0 +1,175 @@
+/* Product catalog: list, per-session picker, claim review. Reuses the Studio panel look. */
+.products-layout {
+  display: grid;
+  gap: 18px;
+}
+.products-help {
+  max-width: 78ch;
+  margin: 0 0 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.products-help strong {
+  color: var(--soft);
+}
+.products-notice {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  line-height: 1.5;
+}
+.products-notice.good {
+  color: #b7f5cf;
+  background: rgba(34, 197, 94, 0.1);
+  border-color: rgba(34, 197, 94, 0.4);
+}
+.products-notice.danger {
+  color: #ffb4b4;
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(255, 154, 154, 0.4);
+}
+.products-notice.warn {
+  color: #fde1a6;
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.4);
+}
+.products-pick {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.products-pick label {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.products-pick label:hover {
+  border-color: var(--cyan);
+}
+.products-pick input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin-top: 2px;
+  padding: 0;
+  accent-color: var(--cyan);
+}
+.products-pick span {
+  display: grid;
+  gap: 2px;
+}
+.products-pick small {
+  color: var(--muted);
+}
+.products-table-wrap {
+  overflow-x: auto;
+}
+.products-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+}
+.products-table th,
+.products-table td {
+  padding: 12px 10px;
+  text-align: left;
+  border-top: 1px solid var(--line);
+  font-weight: 500;
+  vertical-align: middle;
+}
+.products-table thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+.products-table tbody th {
+  color: var(--paper);
+  font-weight: 650;
+}
+.products-link {
+  min-height: 36px;
+  padding: 0 6px;
+  color: var(--cyan);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.products-claims {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.products-claims h3 {
+  margin: 0 0 8px;
+}
+.products-claim-list {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.products-claim-list li {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.products-claim-list p {
+  margin: 0;
+  line-height: 1.55;
+}
+.products-claim-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.products-claim-head small {
+  color: var(--muted);
+}
+.products-claim-new {
+  display: grid;
+  gap: 12px;
+  max-width: 720px;
+}
+.products-claim-new label,
+.products-claim-list textarea {
+  display: grid;
+  gap: 6px;
+}
+.products-layout textarea {
+  width: 100%;
+  padding: 10px 12px;
+  color: var(--paper);
+  background: rgba(3, 12, 25, 0.5);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  font: inherit;
+  resize: vertical;
+}
+.products-layout textarea:focus-visible {
+  border-color: var(--cyan);
+  outline: 2px solid rgba(92, 225, 230, 0.3);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
