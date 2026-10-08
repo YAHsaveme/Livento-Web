@@ -139,10 +139,10 @@ export function MerchantScriptReview({
   const openIDs = productIDs.filter((id) => preparation.items[id]?.state !== "APPROVED");
   const nextStep = allApproved
     ? "Lời đã duyệt. Bấm “Dùng cho phiên phát” để KOL AI nói theo lời này."
-    : reviewable.length === productIDs.length
-      ? "Đã qua kiểm tra. Đọc lại rồi bấm “Duyệt”."
-      : dirty
-        ? "Bạn vừa sửa lời. Bấm “Kiểm tra” để lưu và kiểm tra lại."
+    : dirty
+      ? "Bạn vừa sửa lời. Bấm “Kiểm tra” để lưu và kiểm tra lại."
+      : reviewable.length === productIDs.length
+        ? "Đã qua kiểm tra. Đọc lại rồi bấm “Duyệt”."
         : "Đọc lời bên dưới, sửa nếu muốn, rồi bấm “Kiểm tra”.";
   const check = async () => {
     // A failed save must not be followed by a check of the older saved text.
@@ -257,6 +257,17 @@ export function MerchantScriptReview({
           Dùng cho phiên phát
         </button>
       </div>
+      <button
+        type="button"
+        className="studio-secondary-button merchant-script-restart"
+        onClick={() => {
+          if (window.confirm("Soạn lại từ đầu? Lời đã duyệt cho phiên này sẽ bị bỏ."))
+            void onCreate();
+        }}
+        disabled={!canOperate || busy}
+      >
+        Soạn lại từ đầu
+      </button>
       <details className="merchant-script-tech">
         <summary>Chi tiết kỹ thuật</summary>
         <small>

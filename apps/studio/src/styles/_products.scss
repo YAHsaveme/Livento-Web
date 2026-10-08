@@ -340,5 +340,9 @@
 .merchant-script .studio-primary-button:disabled,
 .studio-editor-footer .studio-primary-button:disabled {
   color: var(--soft);
-  opacity: 0.7;
+  background: rgba(92, 225, 230, 0.12);
+  border: 1px solid var(--line);
+}
+.merchant-script-restart {
+  margin-top: 12px;
 }
