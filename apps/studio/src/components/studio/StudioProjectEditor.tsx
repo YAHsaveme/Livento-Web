@@ -1,3 +1,4 @@
+import { SessionProductsSummary } from "./SessionProductsSummary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -79,7 +80,9 @@ export function StudioProjectEditor({
   onCreateVoiceProfile,
   onDeleteVoiceProfile,
   onContinue,
+  onManageProducts,
 }: {
+  onManageProducts: () => void;
   stream: StreamSession;
   hosts: AIHost[];
   hostID: string;
@@ -388,6 +391,7 @@ export function StudioProjectEditor({
         </main>
 
         <aside className="studio-editor-inspector">
+          <SessionProductsSummary stream={stream} onManage={onManageProducts} />
           <div className="studio-editor-panel-heading">
             <div>
               <strong>Điều chỉnh</strong>

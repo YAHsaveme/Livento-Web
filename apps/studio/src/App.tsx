@@ -1073,6 +1073,7 @@ function MerchantApp() {
               onOpenModeration={() => setActiveModule("moderation")}
               onOpenPlatforms={() => setActiveModule("platform")}
               onOpenHosts={() => setActiveModule("ai-host")}
+              onOpenProducts={() => setActiveModule("products")}
               onConnectPlatform={(platform) => void connectPlatform(platform)}
               onCreateDestination={(input) => void createBroadcastDestination(input)}
               onDeleteDestination={(id) => void deleteBroadcastDestination(id)}
@@ -1090,7 +1091,9 @@ function MerchantApp() {
         return (
           <ProductsPanel
             tenantID={activeTenantID}
-            session={streams.length > 0 ? selectedStream : undefined}
+            sessions={streams}
+            selectedSessionID={streams.length > 0 ? selectedStream.id : ""}
+            onSelectSession={setSelectedStreamID}
             canManage={currentRole === "owner" || currentRole === "admin"}
           />
         );

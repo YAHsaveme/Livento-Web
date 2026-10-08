@@ -518,6 +518,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         {step === 1 && (
           <StudioProjectEditor
             stream={selectedStream}
+            onManageProducts={props.onOpenProducts}
             hosts={props.hosts}
             hostID={activeHost.id}
             hostName={castDisplayName}

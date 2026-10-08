@@ -128,6 +128,7 @@ export type StudioExperienceProps = {
   onOpenModeration: () => void;
   onOpenPlatforms: () => void;
   onOpenHosts: () => void;
+  onOpenProducts: () => void;
   onConnectPlatform: (platform: Platform) => void;
   onCreateDestination: (input: CreateBroadcastDestinationInput) => void;
   onDeleteDestination: (id: string) => void;

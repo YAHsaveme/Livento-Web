@@ -195,3 +195,69 @@
   cursor: not-allowed;
   text-decoration: none;
 }
+
+.products-session-picker {
+  display: grid;
+  gap: 6px;
+  max-width: 560px;
+  margin: 0 0 14px;
+  color: var(--soft);
+  font-weight: 650;
+}
+.products-step {
+  margin: 0 0 12px;
+  color: var(--cyan);
+  font-size: 13px;
+  font-weight: 700;
+}
+.products-editor:focus {
+  outline: none;
+}
+.session-products-summary {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.session-products-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.session-products-head strong {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.session-products-link {
+  min-height: 32px;
+  padding: 0 6px;
+  color: var(--cyan);
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.session-products-summary ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--soft);
+}
+.session-products-summary small {
+  color: var(--muted);
+}
+.session-products-empty {
+  color: #fde1a6;
+}
+
+.products-notice.sticky {
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+  margin-bottom: 12px;
+  backdrop-filter: blur(6px);
+}
