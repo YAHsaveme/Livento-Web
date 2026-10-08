@@ -15,6 +15,7 @@ import type {
   StreamSession,
 } from "../../types";
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
+import { receiptForSession } from "./merchantPreparationReadiness";
 import { catalogPreparationFromSession } from "./support";
 import { addPending } from "../merchant-outcomes/pendingCommands";
 import {
@@ -436,7 +437,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       "merchant-preparation-bind",
       "Gắn đúng kịch bản đã phê duyệt vào phiên phát",
       () => api.bindMerchantPreparation(activeTenantID, selectedStream.id),
-      setMerchantPreparationBinding,
+      (receipt) => setMerchantPreparationBinding(receiptForSession(receipt, selectedStream.id)),
     );
   }
 
