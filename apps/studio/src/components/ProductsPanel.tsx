@@ -73,24 +73,41 @@ export function ProductsPanel({
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [loadError, setLoadError] = useState("");
+  // The catalog on screen may be older than the server after a refresh failed; say so, persistently.
+  const [stale, setStale] = useState(false);
   // One action at a time: a second click while one is running does nothing, so a submit cannot be
   // doubled and a slow "open" cannot replace the editor of a product opened later.
   const busyRef = useRef("");
   const openSeq = useRef(0);
   const sessionID = session?.id;
 
+  // Only the newest read of each kind may write state: a slower, older answer (a repeated effect, or a
+  // previous session's response) must not overwrite what the person has done since.
+  const productsSeq = useRef(0);
+  const sessionSeq = useRef(0);
   const loadProducts = useCallback(async () => {
-    setProducts(await api.listProducts(tenantID, true));
+    const seq = ++productsSeq.current;
+    const list = await api.listProducts(tenantID, true);
+    if (seq === productsSeq.current) {
+      setProducts(list);
+      setStale(false);
+    }
   }, [tenantID]);
   const loadSession = useCallback(async () => {
     if (!sessionID) return;
+    const seq = ++sessionSeq.current;
     const current = await api.getSessionProducts(tenantID, sessionID);
-    setSaved(current);
-    setPicked(current.product_ids);
+    if (seq === sessionSeq.current) {
+      setSaved(current);
+      setPicked(current.product_ids);
+    }
   }, [tenantID, sessionID]);
 
   useEffect(() => {
     let live = true;
+    // A different session starts from nothing, so the previous selection and lock never show for it.
+    setSaved(null);
+    setPicked([]);
     void (async () => {
       try {
         await loadProducts();
@@ -132,10 +149,7 @@ export function ProductsPanel({
     try {
       await loadProducts();
     } catch {
-      setNotice({
-        tone: "warn",
-        text: "Đã lưu, nhưng chưa làm mới được danh sách. Hãy tải lại trang để thấy số liệu mới.",
-      });
+      setStale(true);
     }
   }
 
@@ -178,6 +192,12 @@ export function ProductsPanel({
       {loadError && (
         <p className="products-notice danger" role="alert">
           {loadError}
+        </p>
+      )}
+      {stale && (
+        <p className="products-notice warn" role="status">
+          Đã lưu, nhưng chưa làm mới được danh sách nên số liệu bên dưới có thể cũ. Hãy tải lại
+          trang.
         </p>
       )}
 
@@ -559,7 +579,17 @@ function ClaimsEditor({
   const [type, setType] = useState("feature");
   const [editingID, setEditingID] = useState<string | null>(null);
   const [draftText, setDraftText] = useState("");
+  const draftRef = useRef("");
+  draftRef.current = draftText;
+  const textRef = useRef("");
+  textRef.current = text;
   const locked = busy !== "";
+
+  // When the product is loaded again (after a save, or opened afresh) the server's claims win over
+  // anything kept locally, so a change made elsewhere shows up instead of an old "Đã duyệt".
+  useEffect(() => {
+    setClaims((product.claims || []).filter((claim) => claim.status !== "archived"));
+  }, [product.claims]);
 
   // The screen shows what the server answered, not what it assumes: the response replaces the claim
   // at once, and the list refresh that follows can fail without leaving a wrong status on screen.
@@ -588,7 +618,12 @@ function ClaimsEditor({
           }
           throw error;
         }
-        setEditingID(null);
+        // Close the editor only if it is still showing what was sent.
+        if (body.claim_text !== undefined) {
+          if (draftRef.current.trim() === body.claim_text) setEditingID(null);
+        } else {
+          setEditingID((current) => (current === claim.id ? null : current));
+        }
         await onChanged();
       },
       success,
@@ -749,7 +784,8 @@ function ClaimsEditor({
                       claim_text: text.trim(),
                     });
                     setClaims((current) => [...current, created]);
-                    setText("");
+                    // Keep anything typed after the request started.
+                    if (textRef.current.trim() === created.claim_text) setText("");
                     await onChanged();
                   },
                   "Đã thêm. Hãy đọc lại và bấm Duyệt để KOL AI được dùng.",
