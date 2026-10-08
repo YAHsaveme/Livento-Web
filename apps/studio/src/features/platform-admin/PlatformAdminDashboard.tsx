@@ -1,5 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { PlatformReadError, readDashboard } from "./client";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { PlatformReadError, loginPlatformAdmin, readDashboard } from "./client";
 import { hasPlatformClaim, platformSession, platformTokenExpiresAt } from "./session";
 import {
   metricValue,
@@ -246,8 +246,23 @@ export function PlatformAdminDashboard() {
   const token = useSyncExternalStore(platformSession.subscribe, platformSession.read);
   const [clock, setClock] = useState(Date.now());
   const authorized = hasPlatformClaim(token, clock);
-  const [credential, setCredential] = useState("");
-  const [loginError, setLoginError] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loginError, setLoginError] = useState<"" | "bad" | "limited" | "down">("");
+  // Kept in memory only (never stored) so the 15-minute operator token can be renewed while the page is open.
+  const creds = useRef<{ email: string; password: string } | null>(null);
+  async function signIn(e: string, pw: string) {
+    try {
+      platformSession.set(await loginPlatformAdmin(e, pw));
+      creds.current = { email: e, password: pw };
+      setLoginError("");
+      setOffset(0);
+    } catch (error) {
+      creds.current = null;
+      const status = error instanceof PlatformReadError ? error.status : 503;
+      setLoginError(status === 401 ? "bad" : status === 429 ? "limited" : "down");
+    }
+  }
   const [hours, setHours] = useState(24);
   const [windowRange, setWindowRange] = useState(() => timeWindow(24));
   const [offset, setOffset] = useState(0);
@@ -267,6 +282,17 @@ export function PlatformAdminDashboard() {
     const timer = window.setTimeout(
       () => setClock(Date.now()),
       Math.min(2147483647, Math.max(0, platformTokenExpiresAt(token) - Date.now())),
+    );
+    return () => window.clearTimeout(timer);
+  }, [token]);
+  useEffect(() => {
+    if (!token || !hasPlatformClaim(token) || !creds.current) return;
+    const timer = window.setTimeout(
+      () => {
+        const saved = creds.current;
+        if (saved) void signIn(saved.email, saved.password);
+      },
+      Math.min(2147483647, Math.max(0, platformTokenExpiresAt(token) - Date.now() - 60000)),
     );
     return () => window.clearTimeout(timer);
   }, [token]);
@@ -318,7 +344,13 @@ export function PlatformAdminDashboard() {
           <p>Bảng theo dõi nội bộ · Chỉ đọc</p>
         </div>
         {token && (
-          <button type="button" onClick={() => platformSession.set("")}>
+          <button
+            type="button"
+            onClick={() => {
+              creds.current = null;
+              platformSession.set("");
+            }}
+          >
             Đăng xuất quản trị
           </button>
         )}
@@ -326,35 +358,42 @@ export function PlatformAdminDashboard() {
       {!authorized ? (
         <section className="platform-admin__notice" aria-labelledby="admin-login">
           <h2 id="admin-login">Đăng nhập quản trị hệ thống</h2>
-          <p>
-            Sử dụng mã truy cập do người vận hành cấp. Quyền doanh nghiệp không mở được trang này.
-          </p>
-          {token && <p role="alert">Không có quyền quản trị hoặc mã truy cập đã hết hạn.</p>}
+          <p>Dùng tài khoản quản trị hệ thống. Quyền doanh nghiệp không mở được trang này.</p>
+          {token && <p role="alert">Phiên quản trị đã hết hạn hoặc không có quyền quản trị.</p>}
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              if (!hasPlatformClaim(credential.trim())) {
-                setLoginError(true);
-                return;
-              }
-              setLoginError(false);
-              platformSession.set(credential);
-              setCredential("");
-              setOffset(0);
+              void signIn(email.trim(), password).then(() => setPassword(""));
             }}
           >
-            <label htmlFor="admin-credential">Mã truy cập quản trị</label>
+            <label htmlFor="admin-email">Email quản trị</label>
             <input
-              id="admin-credential"
-              type="password"
-              autoComplete="off"
-              maxLength={8192}
-              spellCheck={false}
-              value={credential}
-              onChange={(event) => setCredential(event.target.value)}
+              id="admin-email"
+              type="email"
+              autoComplete="username"
+              maxLength={254}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
               required
             />
-            {loginError && <p role="alert">Mã truy cập không có quyền quản trị hoặc đã hết hạn.</p>}
+            <label htmlFor="admin-password">Mật khẩu</label>
+            <input
+              id="admin-password"
+              type="password"
+              autoComplete="current-password"
+              maxLength={72}
+              spellCheck={false}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              required
+            />
+            {loginError === "bad" && <p role="alert">Email hoặc mật khẩu không đúng.</p>}
+            {loginError === "limited" && (
+              <p role="alert">Đã thử sai quá nhiều lần. Vui lòng thử lại sau 1 phút.</p>
+            )}
+            {loginError === "down" && (
+              <p role="alert">Đăng nhập quản trị chưa khả dụng. Vui lòng thử lại sau.</p>
+            )}
             <button type="submit">Mở bảng theo dõi</button>
           </form>
         </section>

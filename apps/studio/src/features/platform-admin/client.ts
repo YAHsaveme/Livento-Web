@@ -35,3 +35,21 @@ export async function readDashboard(
     throw new Error("MISMATCHED_RESPONSE_SCOPE");
   return data;
 }
+
+// Operator email/password exchange. Same isolation as readDashboard: no cookies, no merchant transport.
+export async function loginPlatformAdmin(email: string, password: string): Promise<string> {
+  const base = (import.meta.env.VITE_LIVENTO_API_BASE_URL || "/api/v1").replace(/\/$/, "");
+  const response = await fetch(`${base}/platform-admin/login`, {
+    method: "POST",
+    credentials: "omit",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json", "X-Livento-Client": "web" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!response.ok) throw new PlatformReadError(response.status);
+  const body: unknown = await response.json();
+  const token =
+    body && typeof body === "object" ? (body as { access_token?: unknown }).access_token : "";
+  if (typeof token !== "string" || !hasPlatformClaim(token)) throw new PlatformReadError(502);
+  return token;
+}
