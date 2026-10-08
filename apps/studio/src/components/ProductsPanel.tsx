@@ -93,6 +93,8 @@ export function ProductsPanel({
   const busyRef = useRef("");
   const openSeq = useRef(0);
   const sessionID = session?.id;
+  const sessionIDRef = useRef(sessionID);
+  sessionIDRef.current = sessionID;
 
   // Only the newest read of each kind may write state: a slower, older answer (a repeated effect, or a
   // previous session's response) must not overwrite what the person has done since.
@@ -110,7 +112,8 @@ export function ProductsPanel({
     if (!sessionID) return;
     const seq = ++sessionSeq.current;
     const current = await api.getSessionProducts(tenantID, sessionID);
-    if (seq === sessionSeq.current) {
+    // The answer must be for the session that is selected now, and the newest request for it.
+    if (seq === sessionSeq.current && sessionIDRef.current === sessionID) {
       setSaved(current);
       setPicked(current.product_ids);
     }
@@ -118,12 +121,14 @@ export function ProductsPanel({
 
   useEffect(() => {
     let live = true;
-    // A different session starts from nothing, so the previous selection and lock never show for it.
+    // A different session starts from nothing, so the previous selection, lock and message never show for it.
     setSaved(null);
     setPicked([]);
+    setNotice(null);
     void (async () => {
       try {
         await loadProducts();
+        if (!live) return;
         await loadSession();
         if (live) setLoadError("");
       } catch (error) {
@@ -171,6 +176,9 @@ export function ProductsPanel({
   const locked = busy !== "";
   const all = products || [];
   const byID = new Map(all.map((product) => [product.id, product]));
+  // Choosing is possible only once the products of THIS session are loaded: before that, a checkbox
+  // would edit a selection that belongs to the previously selected session.
+  const ready = Boolean(sessionID) && saved?.session_id === sessionID;
   const sessionLocked = Boolean(saved?.locked);
   // Products already chosen stay visible and can always be removed, even if archived since.
   const pickable = all.filter(
@@ -246,7 +254,7 @@ export function ProductsPanel({
         )}
         {sessionLocked && (
           <p className="products-notice warn" role="status">
-            Phiên này đã sẵn sàng hoặc đã phát nên không đổi được sản phẩm.
+            Phiên này không còn cho phép đổi sản phẩm.
           </p>
         )}
         {unusablePicked.length > 0 && (
@@ -254,6 +262,9 @@ export function ProductsPanel({
             {unusablePicked.map((product) => product.name).join(", ")}: đã lưu trữ hoặc ở trạng thái
             nháp nên AI không dùng. Hãy bỏ chọn rồi lưu.
           </p>
+        )}
+        {session && !ready && !loadError && (
+          <p className="products-help">Đang tải sản phẩm của phiên…</p>
         )}
         {session && products && pickable.length === 0 && (
           <p className="products-help">Chưa có sản phẩm nào. Thêm sản phẩm ở khung bên dưới.</p>
@@ -269,7 +280,11 @@ export function ProductsPanel({
                       type="checkbox"
                       checked={isPicked}
                       disabled={
-                        !canManage || sessionLocked || locked || (!usable(product) && !isPicked)
+                        !canManage ||
+                        !ready ||
+                        sessionLocked ||
+                        locked ||
+                        (!usable(product) && !isPicked)
                       }
                       onChange={() => togglePick(product.id)}
                     />
@@ -296,7 +311,7 @@ export function ProductsPanel({
               icon={ShieldCheck}
               label={`Lưu lựa chọn (${picked.length} sản phẩm)`}
               busy={busy === "session"}
-              disabled={!changed || sessionLocked || locked}
+              disabled={!ready || !changed || sessionLocked || locked}
               onClick={() =>
                 void run(
                   "session",
@@ -323,7 +338,10 @@ export function ProductsPanel({
               label="Thêm sản phẩm"
               compact
               disabled={locked}
-              onClick={() => setEditing("new")}
+              onClick={() => {
+                setNotice(null);
+                setEditing("new");
+              }}
             />
           ) : undefined
         }
@@ -427,7 +445,10 @@ export function ProductsPanel({
             await refreshProducts();
           }}
           onClaimsChanged={refreshProducts}
-          onClose={() => setEditing(null)}
+          onClose={() => {
+            setNotice(null);
+            setEditing(null);
+          }}
         />
       )}
     </div>
