@@ -55,7 +55,7 @@ import {
 } from "./features/studio-actions/support";
 import { createVoicesActions } from "./features/studio-actions/voices";
 import { createWorkspaceActions } from "./features/studio-actions/workspace";
-import { runFirstRunSetup, type FirstRunExisting } from "./features/studio-actions/firstRun";
+import { runFirstRunSetup } from "./features/studio-actions/firstRun";
 import { FirstRunSetup } from "./components/FirstRunSetup";
 import {
   defaultSessionID,
@@ -161,7 +161,7 @@ function MerchantApp() {
   const [workspaces, setWorkspaces] = useState(seedWorkspaces);
   const [members, setMembers] = useState(seedMembers);
   const [invitations, setInvitations] = useState<WorkspaceInvitation[]>([]);
-  const [firstRun, setFirstRun] = useState<FirstRunExisting>({ configs: [], hasStream: false });
+  const [canFirstRun, setCanFirstRun] = useState(false);
   const [hosts, setHosts] = useState(seedHosts);
   const [configs, setConfigs] = useState(seedConfigs);
   const [streams, setStreams] = useState(seedStreams);
@@ -394,7 +394,7 @@ function MerchantApp() {
         if (!firstHost || !firstStream || configList.length === 0) {
           setMembers(memberList);
           setInvitations(invitationList);
-          setFirstRun({ host: firstHost, configs: configList, hasStream: streamList.length > 0 });
+          setCanFirstRun(currentRole === "owner" || currentRole === "admin");
           setActivity([]);
           setConnection(api.mode);
           setActiveModule("workspace");
@@ -958,7 +958,7 @@ function MerchantApp() {
     void runAction(
       "first-run-setup",
       "Thiết lập ban đầu",
-      () => runFirstRunSetup(api, activeTenantID, { name, description }, firstRun),
+      () => runFirstRunSetup(api, activeTenantID, { name, description }),
       () => window.location.reload(),
     );
   }
@@ -1242,33 +1242,12 @@ function MerchantApp() {
   }
 
   if (studioPhase === "setup") {
-    const workspaceModule = modules.find((item) => item.key === "workspace") || modules[0];
     return (
-      <div className="app-shell">
-        <Sidebar
-          activeModule="workspace"
-          onSelect={(module) =>
-            module === "workspace"
-              ? setActiveModule(module)
-              : setToast("Hãy hoàn tất dữ liệu vận hành trước khi mở mô-đun này.")
-          }
-          connection={connection}
-        />
-        <div className="app-main">
-          <TopBar
-            connection={connection}
-            toast={toast}
-            onRefresh={() => void api.checkGateway().then(setConnection)}
-          />
-          <main className="content-grid" aria-live="polite">
-            <section className="module-band">
-              <ModuleHeader module={workspaceModule} />
-              <FirstRunSetup busy={busyAction === "first-run-setup"} onStart={startFirstRun} />
-              {workspacePanel()}
-            </section>
-          </main>
-        </div>
-      </div>
+      <FirstRunSetup
+        busy={busyAction === "first-run-setup"}
+        canCreate={canFirstRun}
+        onStart={startFirstRun}
+      />
     );
   }
 

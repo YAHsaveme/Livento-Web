@@ -1,9 +1,13 @@
 import type { AIHost, AIHostConfig, StreamSession } from "../../types";
 
 // First run of a brand-new workspace: Studio stays locked until a KOL AI, an active configuration and a
-// session exist, and the screens that create them are the locked ones. This creates all three in order
-// and can be repeated after a partial failure: it reuses what already exists.
+// session exist, and the screens that create them are the locked ones. This creates all three in order.
+// It reads what the server really has before every run, so a retry after a partial failure (or a lost
+// response) reuses it instead of creating duplicates.
 export interface FirstRunClient {
+  listAIHosts(tenantID: string): Promise<AIHost[]>;
+  listAIConfigs(tenantID: string, hostID: string): Promise<AIHostConfig[]>;
+  listStreams(tenantID: string): Promise<StreamSession[]>;
   createAIHost(tenantID: string, name: string, description: string): Promise<AIHost>;
   createAIConfig(
     tenantID: string,
@@ -21,12 +25,6 @@ export interface FirstRunClient {
     body: Partial<StreamSession>,
     idempotencyKey?: string,
   ): Promise<StreamSession>;
-}
-
-export interface FirstRunExisting {
-  host?: AIHost;
-  configs: AIHostConfig[];
-  hasStream: boolean;
 }
 
 export const defaultKolConfig: Partial<AIHostConfig> = {
@@ -50,13 +48,14 @@ export async function runFirstRunSetup(
   client: FirstRunClient,
   tenantID: string,
   input: { name: string; description: string },
-  existing: FirstRunExisting,
   now: () => Date = () => new Date(),
+  newKey: () => string = () => crypto.randomUUID(),
 ): Promise<void> {
   const host =
-    existing.host ?? (await client.createAIHost(tenantID, input.name, input.description));
-  let config = existing.configs.find(
-    (item) => item.ai_host_id === host.id && item.status !== "archived",
+    (await client.listAIHosts(tenantID))[0] ??
+    (await client.createAIHost(tenantID, input.name, input.description));
+  let config = (await client.listAIConfigs(tenantID, host.id)).find(
+    (item) => item.status !== "archived",
   );
   if (!config) config = await client.createAIConfig(tenantID, host.id, defaultKolConfig);
   if (config.status === "draft") {
@@ -65,24 +64,27 @@ export async function runFirstRunSetup(
   if (config.status !== "active") {
     await client.updateAIConfigStatus(tenantID, host.id, config.id, "active");
   }
-  if (!existing.hasStream) {
-    // The Facebook account is bound later in the guided flow; start is refused while it is the placeholder.
+  if ((await client.listStreams(tenantID)).length === 0) {
+    // A placeholder draft: Facebook sessions need a verified connection and Page, which only exist after
+    // the channel step, so the first session starts without a channel. The guided flow creates the real
+    // Facebook session; start is refused while the account is the placeholder.
     await client.createStream(
       tenantID,
       {
         ai_host_id: host.id,
         ai_host_config_id: config.id,
-        title: "Phiên livestream đầu tiên",
-        description: "Phiên được tạo khi thiết lập workspace.",
-        platform: "facebook",
+        title: "Phiên livestream đầu tiên (chưa chọn kênh)",
+        description: "Phiên nháp tạo khi thiết lập workspace. Chọn kênh phát ở bước kết nối.",
+        platform: "tiktok",
         platform_account_id: "pending-connection",
         status: "draft",
         priority: 78,
         auto_start: false,
         scheduled_start_at: new Date(now().getTime() + 30 * 60_000).toISOString(),
+        cast: [{ ai_host_id: host.id, ai_host_config_id: config.id, role: "primary", position: 0 }],
         metadata: { ai_host_ids: [host.id], studio_setup_version: 1 },
       } as Partial<StreamSession>,
-      `studio-first-run-${tenantID}`,
+      `studio-first-run-${newKey()}`,
     );
   }
 }
