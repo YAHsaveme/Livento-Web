@@ -710,8 +710,8 @@ function ClaimsEditor({
     <section className="products-claims" aria-labelledby="claims-title">
       <h3 id="claims-title">KOL AI được nói gì về &ldquo;{product.name}&rdquo;</h3>
       <p className="products-help">
-        Mỗi dòng là một điều KOL AI có thể nói khi giới thiệu <strong>sản phẩm này</strong>, nên
-        không cần ghi tên sản phẩm. KOL AI chỉ nói những dòng đã được <strong>Duyệt</strong>.
+        Mỗi dòng là một điều KOL AI có thể nói khi giới thiệu <strong>sản phẩm này</strong>. KOL AI
+        chỉ nói những dòng đã được <strong>Duyệt</strong>.
       </p>
       {claims.length === 0 && (
         <p className="products-help">Chưa có dòng nào. Thêm dòng đầu tiên ở bên dưới.</p>
