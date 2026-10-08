@@ -1,3 +1,4 @@
+import { MerchantScriptReview } from "./MerchantScriptReview";
 import { SessionProductsSummary } from "./SessionProductsSummary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -548,7 +549,8 @@ export function StudioProjectEditor({
               disabled={!canOperate || busy || !projectEditable}
             />
           </label>
-          <MerchantPreparationReview
+          <MerchantScriptReview
+            tenantID={stream.tenant_id}
             preparation={merchantPreparation}
             canOperate={canOperate}
             busy={busy}
@@ -584,132 +586,6 @@ export function StudioProjectEditor({
               : "Chuẩn bị để rà soát"}
         </button>
       </footer>
-    </section>
-  );
-}
-
-function MerchantPreparationReview({
-  preparation,
-  canOperate,
-  busy,
-  onCreate,
-  onSaveDrafts,
-  onSubmit,
-  onApprove,
-  onBind,
-}: {
-  preparation: MerchantPreparation | null;
-  canOperate: boolean;
-  busy: boolean;
-  onCreate: () => Promise<void>;
-  onSaveDrafts: (
-    drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
-  ) => Promise<void>;
-  onSubmit: (productIDs: string[]) => Promise<void>;
-  onApprove: (productIDs: string[], versionIDs: Record<string, string>) => Promise<void>;
-  onBind: () => Promise<void>;
-}) {
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  useEffect(() => {
-    setDrafts(
-      Object.fromEntries(
-        (preparation?.product_ids || []).map((productID) => [
-          productID,
-          preparation?.items[productID]?.current_version?.display_text || "",
-        ]),
-      ),
-    );
-  }, [preparation]);
-  if (!preparation) {
-    return (
-      <section className="studio-content-summary" aria-label="Chuẩn bị và rà soát kịch bản">
-        <strong>Rà soát kịch bản theo dữ kiện đã duyệt</strong>
-        <p>Không có nội dung nào được tự phê duyệt hoặc tự nói trong bước này.</p>
-        <button
-          type="button"
-          className="studio-secondary-button"
-          onClick={() => void onCreate()}
-          disabled={!canOperate || busy}
-        >
-          Chuẩn bị để rà soát
-        </button>
-      </section>
-    );
-  }
-  const productIDs = preparation.product_ids;
-  const reviewable = productIDs.filter((id) => preparation.items[id]?.state === "REVIEWABLE");
-  const approved = productIDs.filter((id) => preparation.items[id]?.state === "APPROVED");
-  const versionIDs = Object.fromEntries(
-    reviewable.map((id) => [id, preparation.items[id]?.current_version_id || ""]),
-  );
-  return (
-    <section className="studio-content-summary" aria-label="Rà soát kịch bản sản phẩm">
-      <strong>Rà soát và phê duyệt thủ công</strong>
-      <p>
-        {preparation.merchant_scope.fact_source} · phiên dữ kiện{" "}
-        {preparation.merchant_scope.product_facts_version}
-      </p>
-      {productIDs.map((productID) => {
-        const item = preparation.items[productID];
-        return (
-          <label className="studio-script-field" key={productID}>
-            <span>
-              <strong>{productID}</strong>
-              <small>Trạng thái: {item?.state || "EMPTY"}</small>
-            </span>
-            <textarea
-              value={drafts[productID] || ""}
-              rows={3}
-              onChange={(event) =>
-                setDrafts((current) => ({ ...current, [productID]: event.target.value }))
-              }
-              disabled={!canOperate || busy || item?.state === "APPROVED"}
-            />
-          </label>
-        );
-      })}
-      <div className="studio-step-footer">
-        <button
-          type="button"
-          className="studio-secondary-button"
-          onClick={() =>
-            void onSaveDrafts(
-              productIDs.map((product_id) => ({
-                product_id,
-                display_text: drafts[product_id] || "",
-                spoken_text: drafts[product_id] || "",
-              })),
-            )
-          }
-          disabled={!canOperate || busy}
-        >
-          Lưu bản thảo
-        </button>
-        <button
-          type="button"
-          className="studio-secondary-button"
-          onClick={() => void onSubmit(productIDs)}
-          disabled={!canOperate || busy}
-        >
-          Kiểm tra
-        </button>
-        <button
-          type="button"
-          className="studio-secondary-button"
-          onClick={() => void onApprove(reviewable, versionIDs)}
-          disabled={!canOperate || busy || reviewable.length !== productIDs.length}
-        >
-          Phê duyệt đã kiểm tra
-        </button>
-        <button
-          type="button"
-          className="studio-primary-button"
-          onClick={() => void onBind()}
-          disabled={!canOperate || busy || approved.length !== productIDs.length}
-        >
-          Gắn vào phiên phát
-        </button>
-      </div>
     </section>
   );
 }

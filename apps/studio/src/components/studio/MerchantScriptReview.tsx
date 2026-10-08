@@ -1,0 +1,229 @@
+import { useEffect, useRef, useState } from "react";
+import { api } from "../../api";
+import {
+  scriptStateLabels,
+  scriptStateTones,
+  starterDraft,
+} from "../../features/studio-actions/merchantScriptDraft";
+import type { MerchantPreparation } from "../../types";
+import { StatusPill } from "../common";
+
+interface Fact {
+  name: string;
+  price_vnd: number;
+  claims: string[];
+}
+const money = new Intl.NumberFormat("vi-VN");
+
+// Where the shop owner writes, checks and approves what KOL AI will say about each product.
+export function MerchantScriptReview({
+  tenantID,
+  preparation,
+  canOperate,
+  busy,
+  onCreate,
+  onSaveDrafts,
+  onSubmit,
+  onApprove,
+  onBind,
+}: {
+  tenantID: string;
+  preparation: MerchantPreparation | null;
+  canOperate: boolean;
+  busy: boolean;
+  onCreate: () => Promise<void>;
+  onSaveDrafts: (
+    drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
+  ) => Promise<void>;
+  onSubmit: (productIDs: string[]) => Promise<void>;
+  onApprove: (productIDs: string[], versionIDs: Record<string, string>) => Promise<void>;
+  onBind: () => Promise<void>;
+}) {
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [facts, setFacts] = useState<Record<string, Fact>>({});
+  // Boxes the person already typed in are never overwritten by a refresh or a late answer.
+  const touched = useRef(new Set<string>());
+  const productKey = (preparation?.product_ids || []).join(",");
+
+  // Product names and approved claims, so the screen shows names (not ids) and can offer a first draft.
+  useEffect(() => {
+    let live = true;
+    const ids = productKey ? productKey.split(",") : [];
+    void (async () => {
+      const loaded: Record<string, Fact> = {};
+      await Promise.all(
+        ids.map(async (id) => {
+          try {
+            const product = await api.getProduct(tenantID, id);
+            loaded[id] = {
+              name: product.name,
+              price_vnd: product.price_vnd,
+              claims: (product.claims || [])
+                .filter((claim) => claim.status === "approved")
+                .map((claim) => claim.claim_text),
+            };
+          } catch {
+            // keep going: the box still works, it just shows a generic name
+          }
+        }),
+      );
+      if (live) setFacts(loaded);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [tenantID, productKey]);
+
+  useEffect(() => {
+    if (!preparation) return;
+    setDrafts((current) => {
+      const next: Record<string, string> = {};
+      for (const id of preparation.product_ids) {
+        const item = preparation.items[id];
+        const saved = item?.current_version?.display_text || "";
+        if (touched.current.has(id) && current[id] !== undefined) next[id] = current[id];
+        else if (saved) next[id] = saved;
+        else if (item?.state === "EMPTY" && facts[id])
+          next[id] = starterDraft(facts[id].name, facts[id].claims);
+        else next[id] = "";
+      }
+      return next;
+    });
+  }, [preparation, facts]);
+
+  if (!preparation) {
+    return (
+      <section className="studio-content-summary merchant-script" aria-label="Soạn lời cho KOL AI">
+        <strong>Soạn lời cho KOL AI</strong>
+        <p>
+          KOL AI chỉ nói những lời bạn đã duyệt, dựa trên thông tin sản phẩm bạn đã duyệt. Hệ thống
+          không tự nói điều gì chưa được duyệt.
+        </p>
+        <button
+          type="button"
+          className="studio-secondary-button"
+          onClick={() => void onCreate()}
+          disabled={!canOperate || busy}
+        >
+          Chuẩn bị để rà soát
+        </button>
+      </section>
+    );
+  }
+
+  const productIDs = preparation.product_ids;
+  const reviewable = productIDs.filter((id) => preparation.items[id]?.state === "REVIEWABLE");
+  const approved = productIDs.filter((id) => preparation.items[id]?.state === "APPROVED");
+  const versionIDs = Object.fromEntries(
+    reviewable.map((id) => [id, preparation.items[id]?.current_version_id || ""]),
+  );
+  const draftBody = () =>
+    productIDs.map((product_id) => ({
+      product_id,
+      display_text: drafts[product_id] || "",
+      spoken_text: drafts[product_id] || "",
+    }));
+  const allApproved = approved.length === productIDs.length;
+
+  return (
+    <section className="studio-content-summary merchant-script" aria-label="Soạn lời cho KOL AI">
+      <strong>Soạn lời cho KOL AI</strong>
+      <ol className="merchant-script-steps">
+        <li>Đọc và sửa lời KOL AI sẽ nói về từng sản phẩm.</li>
+        <li>
+          Bấm <b>Kiểm tra</b>: hệ thống đối chiếu lời với thông tin đã duyệt.
+        </li>
+        <li>
+          Bấm <b>Duyệt</b> khi bạn đồng ý với lời đó.
+        </li>
+        <li>
+          Bấm <b>Dùng cho phiên phát</b> để KOL AI nói theo lời đã duyệt.
+        </li>
+      </ol>
+      {productIDs.map((productID) => {
+        const item = preparation.items[productID];
+        const state = item?.state || "EMPTY";
+        const fact = facts[productID];
+        const violations = item?.gate?.violations || [];
+        return (
+          <div className="merchant-script-item" key={productID}>
+            <div className="merchant-script-head">
+              <strong>{fact ? fact.name : "Sản phẩm"}</strong>
+              <StatusPill label={scriptStateLabels[state]} tone={scriptStateTones[state]} />
+            </div>
+            {fact && (
+              <small className="merchant-script-facts">
+                Giá {money.format(fact.price_vnd)} đ
+                {fact.claims.length > 0
+                  ? ` · Được nói: ${fact.claims.join(" · ")}`
+                  : " · Chưa có thông tin nào được duyệt"}
+              </small>
+            )}
+            <label className="studio-script-field">
+              <span>
+                <strong>Lời KOL AI nói về {fact ? fact.name : "sản phẩm này"}</strong>
+              </span>
+              <textarea
+                value={drafts[productID] || ""}
+                rows={3}
+                onChange={(event) => {
+                  touched.current.add(productID);
+                  setDrafts((current) => ({ ...current, [productID]: event.target.value }));
+                }}
+                disabled={!canOperate || busy || state === "APPROVED"}
+              />
+            </label>
+            {state === "GATE_FAILED" && violations.length > 0 && (
+              <ul className="merchant-script-violations" role="alert">
+                {violations.map((violation, index) => (
+                  <li key={index}>{violation.message}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+      <div className="studio-step-footer">
+        <button
+          type="button"
+          className="studio-secondary-button"
+          onClick={() => void onSaveDrafts(draftBody())}
+          disabled={!canOperate || busy || allApproved}
+        >
+          Lưu bản nháp
+        </button>
+        <button
+          type="button"
+          className="studio-secondary-button"
+          onClick={() => void onSubmit(productIDs)}
+          disabled={!canOperate || busy || allApproved}
+        >
+          Kiểm tra
+        </button>
+        <button
+          type="button"
+          className="studio-secondary-button"
+          onClick={() => void onApprove(reviewable, versionIDs)}
+          disabled={!canOperate || busy || reviewable.length !== productIDs.length}
+        >
+          Duyệt
+        </button>
+        <button
+          type="button"
+          className="studio-primary-button"
+          onClick={() => void onBind()}
+          disabled={!canOperate || busy || !allApproved}
+        >
+          Dùng cho phiên phát
+        </button>
+      </div>
+      <details className="merchant-script-tech">
+        <summary>Chi tiết kỹ thuật</summary>
+        <small>
+          {preparation.merchant_scope.fact_source} · phiên dữ kiện{" "}
+          {preparation.merchant_scope.product_facts_version}
+        </small>
+      </details>
+    </section>
+  );
+}

@@ -86,15 +86,15 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
             .first()
             .click();
           await page
-            .getByRole("region", { name: "Rà soát kịch bản sản phẩm" })
+            .getByRole("region", { name: "Soạn lời cho KOL AI" })
             .getByRole("button", { name: "Kiểm tra", exact: true })
             .click();
-          await page.getByRole("button", { name: "Phê duyệt đã kiểm tra", exact: true }).click();
+          await page.getByRole("button", { name: "Duyệt", exact: true }).click();
           assert.equal(
             await page.getByRole("button", { name: "Tiếp tục chọn kênh", exact: true }).count(),
             0,
           );
-          await page.getByRole("button", { name: "Gắn vào phiên phát", exact: true }).click();
+          await page.getByRole("button", { name: "Dùng cho phiên phát", exact: true }).click();
           await page.getByRole("button", { name: "Tiếp tục chọn kênh", exact: true }).click();
           await page
             .getByRole("heading", { name: "Phiên đã sẵn sàng — chưa phát tới người xem" })

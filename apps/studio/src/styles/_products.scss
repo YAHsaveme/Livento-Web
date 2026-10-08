@@ -265,3 +265,46 @@
 .session-products-note {
   color: #fde1a6;
 }
+
+.merchant-script-steps {
+  margin: 0 0 14px;
+  padding-left: 20px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.merchant-script-steps b {
+  color: var(--soft);
+}
+.merchant-script-item {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.merchant-script-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.merchant-script-facts {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.merchant-script-violations {
+  margin: 0;
+  padding: 10px 12px 10px 28px;
+  color: #ffb4b4;
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(255, 154, 154, 0.4);
+  border-radius: 8px;
+}
+.merchant-script-tech {
+  margin-top: 12px;
+  color: var(--muted);
+}
+.merchant-script-tech summary {
+  cursor: pointer;
+}
