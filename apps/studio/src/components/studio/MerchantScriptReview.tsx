@@ -264,8 +264,7 @@ export function MerchantScriptReview({
           type="button"
           className="studio-secondary-button merchant-script-restart"
           onClick={() => {
-            if (window.confirm("Soạn lại từ đầu? Lời đang soạn sẽ bị bỏ."))
-              void onCreate();
+            if (window.confirm("Soạn lại từ đầu? Lời đang soạn sẽ bị bỏ.")) void onCreate();
           }}
           disabled={!canOperate || busy}
         >
