@@ -549,19 +549,20 @@ export function StudioProjectEditor({
               disabled={!canOperate || busy || !projectEditable}
             />
           </label>
-          <MerchantScriptReview
-            tenantID={stream.tenant_id}
-            preparation={merchantPreparation}
-            canOperate={canOperate}
-            busy={busy}
-            onCreate={onCreateMerchantPreparation}
-            onSaveDrafts={onSaveMerchantPreparationDrafts}
-            onSubmit={onSubmitMerchantPreparation}
-            onApprove={onApproveMerchantPreparation}
-            onBind={onBindMerchantPreparation}
-          />
         </aside>
       </div>
+
+      <MerchantScriptReview
+        tenantID={stream.tenant_id}
+        preparation={merchantPreparation}
+        canOperate={canOperate}
+        busy={busy}
+        onCreate={onCreateMerchantPreparation}
+        onSaveDrafts={onSaveMerchantPreparationDrafts}
+        onSubmit={onSubmitMerchantPreparation}
+        onApprove={onApproveMerchantPreparation}
+        onBind={onBindMerchantPreparation}
+      />
 
       <footer className="studio-editor-footer">
         <div className="studio-editor-readiness">
@@ -576,14 +577,23 @@ export function StudioProjectEditor({
           type="button"
           className="studio-primary-button"
           onClick={() => void saveAndContinue()}
-          disabled={!canOperate || busy || !runtimeHealth?.ok || !title.trim()}
+          disabled={
+            !canOperate ||
+            busy ||
+            !runtimeHealth?.ok ||
+            !title.trim() ||
+            // With a script already being reviewed, this button would start it over and lose the approval.
+            Boolean(merchantPreparation && runtimeActive && !ready)
+          }
         >
           {busy ? <LoaderCircle className="studio-spin" size={17} /> : <Sparkles size={17} />}
           {ready
             ? "Tiếp tục chọn kênh"
             : !runtimeActive
               ? "Bắt đầu chuẩn bị"
-              : "Chuẩn bị để rà soát"}
+              : merchantPreparation
+                ? "Hoàn tất phần “Soạn lời cho KOL AI” ở trên"
+                : "Chuẩn bị để rà soát"}
         </button>
       </footer>
     </section>

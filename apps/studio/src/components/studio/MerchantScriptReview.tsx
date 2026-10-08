@@ -137,6 +137,13 @@ export function MerchantScriptReview({
     (id) => preparation.items[id]?.state !== "APPROVED" && (drafts[id] || "") !== savedText(id),
   );
   const openIDs = productIDs.filter((id) => preparation.items[id]?.state !== "APPROVED");
+  const nextStep = allApproved
+    ? "Lời đã duyệt. Bấm “Dùng cho phiên phát” để KOL AI nói theo lời này."
+    : dirty
+      ? "Bạn vừa sửa lời. Bấm “Kiểm tra” để lưu và kiểm tra lại."
+      : reviewable.length === productIDs.length
+        ? "Đã qua kiểm tra. Đọc lại rồi bấm “Duyệt”."
+        : "Đọc lời bên dưới, sửa nếu muốn, rồi bấm “Kiểm tra”.";
   const check = async () => {
     // A failed save must not be followed by a check of the older saved text.
     const saved = await onSaveDrafts(draftBody().filter((d) => openIDs.includes(d.product_id)));
@@ -146,6 +153,9 @@ export function MerchantScriptReview({
   return (
     <section className="studio-content-summary merchant-script" aria-label="Soạn lời cho KOL AI">
       <strong>Soạn lời cho KOL AI</strong>
+      <p className="merchant-script-next" role="status">
+        <b>Bước tiếp theo:</b> {nextStep}
+      </p>
       <ol className="merchant-script-steps">
         <li>Đọc và sửa lời KOL AI sẽ nói về từng sản phẩm.</li>
         <li>
@@ -247,6 +257,20 @@ export function MerchantScriptReview({
           Dùng cho phiên phát
         </button>
       </div>
+      {/* Once anything is approved it may already be bound to the runtime; starting over would leave
+          that binding in place, so restart is only offered while nothing is approved. */}
+      {approved.length === 0 && (
+        <button
+          type="button"
+          className="studio-secondary-button merchant-script-restart"
+          onClick={() => {
+            if (window.confirm("Soạn lại từ đầu? Lời đang soạn sẽ bị bỏ.")) void onCreate();
+          }}
+          disabled={!canOperate || busy}
+        >
+          Soạn lại từ đầu
+        </button>
+      )}
       <details className="merchant-script-tech">
         <summary>Chi tiết kỹ thuật</summary>
         <small>
