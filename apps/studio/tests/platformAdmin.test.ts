@@ -13,7 +13,11 @@ import {
   type Dashboard,
   type Metric,
 } from "../src/features/platform-admin/contracts";
-import { PlatformReadError, readDashboard } from "../src/features/platform-admin/client";
+import {
+  PlatformReadError,
+  loginPlatformAdmin,
+  readDashboard,
+} from "../src/features/platform-admin/client";
 import { readFileSync } from "node:fs";
 import { LiventoApi, api } from "../src/api";
 import { customerApi } from "../src/customer/api";
@@ -349,4 +353,26 @@ test("platform credential misplaced via api.setTokens is never forwarded by any 
     seen.join(" ; "),
   );
   api.clearTokens();
+});
+
+test("operator login posts email/password without cookies and only accepts an operator token", async () => {
+  const token = jwt();
+  globalThis.fetch = async (url, options) => {
+    assert.equal(String(url), "/api/v1/platform-admin/login");
+    assert.equal(options?.method, "POST");
+    assert.equal(options?.credentials, "omit");
+    assert.deepEqual(JSON.parse(String(options?.body)), { email: "a@b.c", password: "pw" });
+    return Response.json({ access_token: token });
+  };
+  assert.equal(await loginPlatformAdmin("a@b.c", "pw"), token);
+  globalThis.fetch = async () => Response.json({ access_token: jwt({ role: "owner" }) });
+  await assert.rejects(
+    loginPlatformAdmin("a@b.c", "pw"),
+    (e) => e instanceof PlatformReadError && e.status === 502,
+  );
+  globalThis.fetch = async () => Response.json({ error: {} }, { status: 401 });
+  await assert.rejects(
+    loginPlatformAdmin("a@b.c", "bad"),
+    (e) => e instanceof PlatformReadError && e.status === 401,
+  );
 });
