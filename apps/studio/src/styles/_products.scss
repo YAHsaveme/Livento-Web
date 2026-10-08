@@ -173,3 +173,25 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.products-toggle {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.products-toggle input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--cyan);
+}
+.products-link:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+  text-decoration: none;
+}

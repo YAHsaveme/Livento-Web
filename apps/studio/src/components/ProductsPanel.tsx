@@ -1,6 +1,7 @@
 import { CircleCheck, Package, Plus, ShieldCheck } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { ApiError } from "../api/errors";
 import type {
   Product,
   ProductClaim,
@@ -38,16 +39,22 @@ const claimTypes: Array<[string, string]> = [
   ["faq", "Hỏi đáp"],
 ];
 const money = new Intl.NumberFormat("vi-VN");
+const maxPrice = 100_000_000_000;
+const maxStock = 1_000_000;
 
 interface Notice {
-  tone: "good" | "danger";
+  tone: "good" | "danger" | "warn";
   text: string;
 }
+type Run = (key: string, action: () => Promise<void>, success?: string) => Promise<void>;
 
 function toInt(value: string): number | null {
   if (!/^\d+$/.test(value.trim())) return null;
   return Number(value.trim());
 }
+const usable = (product: Product) =>
+  product.status === "active" || product.status === "out_of_stock";
+const snippet = (text: string) => (text.length > 40 ? `${text.slice(0, 40)}…` : text);
 
 export function ProductsPanel({
   tenantID,
@@ -62,31 +69,48 @@ export function ProductsPanel({
   const [saved, setSaved] = useState<SessionProducts | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [editing, setEditing] = useState<Product | "new" | null>(null);
+  const [showArchived, setShowArchived] = useState(false);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
   const [loadError, setLoadError] = useState("");
+  // One action at a time: a second click while one is running does nothing, so a submit cannot be
+  // doubled and a slow "open" cannot replace the editor of a product opened later.
+  const busyRef = useRef("");
+  const openSeq = useRef(0);
   const sessionID = session?.id;
 
-  const load = useCallback(async () => {
-    try {
-      const list = await api.listProducts(tenantID);
-      setProducts(list);
-      if (sessionID) {
-        const current = await api.getSessionProducts(tenantID, sessionID);
-        setSaved(current);
-        setPicked(current.product_ids);
-      }
-      setLoadError("");
-    } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Không tải được danh sách sản phẩm.");
-    }
+  const loadProducts = useCallback(async () => {
+    setProducts(await api.listProducts(tenantID, true));
+  }, [tenantID]);
+  const loadSession = useCallback(async () => {
+    if (!sessionID) return;
+    const current = await api.getSessionProducts(tenantID, sessionID);
+    setSaved(current);
+    setPicked(current.product_ids);
   }, [tenantID, sessionID]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let live = true;
+    void (async () => {
+      try {
+        await loadProducts();
+        await loadSession();
+        if (live) setLoadError("");
+      } catch (error) {
+        if (live)
+          setLoadError(
+            error instanceof Error ? error.message : "Không tải được danh sách sản phẩm.",
+          );
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [loadProducts, loadSession]);
 
-  async function run(key: string, action: () => Promise<void>, success?: string) {
+  const run: Run = async (key, action, success) => {
+    if (busyRef.current) return;
+    busyRef.current = key;
     setBusy(key);
     setNotice(null);
     try {
@@ -98,18 +122,46 @@ export function ProductsPanel({
         text: error instanceof Error ? error.message : "Chưa thực hiện được. Hãy thử lại.",
       });
     } finally {
+      busyRef.current = "";
       setBusy("");
+    }
+  };
+
+  // Refreshing the catalog never touches the selection the person is still choosing.
+  async function refreshProducts() {
+    try {
+      await loadProducts();
+    } catch {
+      setNotice({
+        tone: "warn",
+        text: "Đã lưu, nhưng chưa làm mới được danh sách. Hãy tải lại trang để thấy số liệu mới.",
+      });
     }
   }
 
+  const locked = busy !== "";
+  const all = products || [];
+  const byID = new Map(all.map((product) => [product.id, product]));
+  const sessionLocked = Boolean(saved?.locked);
+  // Products already chosen stay visible and can always be removed, even if archived since.
+  const pickable = all.filter(
+    (product) =>
+      product.status !== "archived" ||
+      picked.includes(product.id) ||
+      saved?.product_ids.includes(product.id),
+  );
+  const unusablePicked = picked
+    .map((id) => byID.get(id))
+    .filter((product): product is Product => Boolean(product) && !usable(product as Product));
   const changed =
     saved !== null &&
     (picked.length !== saved.product_ids.length ||
-      picked.some((id, i) => id !== saved.product_ids[i]));
+      picked.some((id, index) => id !== saved.product_ids[index]));
+  const listed = showArchived ? all : all.filter((product) => product.status !== "archived");
 
   function togglePick(id: string) {
     setPicked((current) =>
-      current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
+      current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
     );
   }
 
@@ -136,41 +188,49 @@ export function ProductsPanel({
             lưu. Hãy chọn <strong>trước khi bắt đầu chuẩn bị nội dung</strong>; sau đó danh sách sản
             phẩm của phiên được giữ nguyên để nội dung đã duyệt luôn khớp.
           </p>
-          {saved?.locked && (
+          {sessionLocked && (
             <p className="products-notice warn" role="status">
               Phiên này đã sẵn sàng hoặc đã phát nên không đổi được sản phẩm.
             </p>
           )}
-          {products && products.length === 0 && (
+          {unusablePicked.length > 0 && (
+            <p className="products-notice warn" role="status">
+              {unusablePicked.map((product) => product.name).join(", ")}: đã lưu trữ hoặc ở trạng
+              thái nháp nên AI không dùng. Hãy bỏ chọn rồi lưu.
+            </p>
+          )}
+          {products && pickable.length === 0 && (
             <p className="products-help">Chưa có sản phẩm nào. Thêm sản phẩm ở khung bên dưới.</p>
           )}
           <ul className="products-pick" aria-label="Chọn sản phẩm cho phiên">
-            {(products || [])
-              .filter((product) => product.status !== "archived")
-              .map((product) => {
-                const usable = product.status === "active" || product.status === "out_of_stock";
-                return (
-                  <li key={product.id}>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={picked.includes(product.id)}
-                        disabled={!canManage || saved?.locked || !usable}
-                        onChange={() => togglePick(product.id)}
-                      />
-                      <span>
-                        <strong>{product.name}</strong>
-                        <small>
-                          {money.format(product.price_vnd)} đ ·{" "}
-                          {usable
-                            ? `${product.approved_claims} thông tin đã duyệt`
+            {pickable.map((product) => {
+              const isPicked = picked.includes(product.id);
+              return (
+                <li key={product.id}>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={isPicked}
+                      disabled={
+                        !canManage || sessionLocked || locked || (!usable(product) && !isPicked)
+                      }
+                      onChange={() => togglePick(product.id)}
+                    />
+                    <span>
+                      <strong>{product.name}</strong>
+                      <small>
+                        {money.format(product.price_vnd)} đ ·{" "}
+                        {usable(product)
+                          ? `${product.approved_claims} thông tin đã duyệt`
+                          : product.status === "archived"
+                            ? "Đã lưu trữ"
                             : "Đặt trạng thái Đang bán để chọn"}
-                        </small>
-                      </span>
-                    </label>
-                  </li>
-                );
-              })}
+                      </small>
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
           </ul>
           {canManage && (
             <div className="button-row">
@@ -178,7 +238,7 @@ export function ProductsPanel({
                 icon={ShieldCheck}
                 label={`Lưu lựa chọn (${picked.length} sản phẩm)`}
                 busy={busy === "session"}
-                disabled={!changed || saved?.locked}
+                disabled={!changed || sessionLocked || locked}
                 onClick={() =>
                   void run(
                     "session",
@@ -205,6 +265,7 @@ export function ProductsPanel({
               icon={Plus}
               label="Thêm sản phẩm"
               compact
+              disabled={locked}
               onClick={() => setEditing("new")}
             />
           ) : undefined
@@ -216,13 +277,23 @@ export function ProductsPanel({
           </p>
         )}
         {products === null && !loadError && <p className="products-help">Đang tải sản phẩm…</p>}
-        {products && products.length === 0 && (
+        {products && listed.length === 0 && (
           <div className="empty-state">
             <strong>Chưa có sản phẩm</strong>
             <span>Thêm sản phẩm đầu tiên để KOL AI có gì để giới thiệu.</span>
           </div>
         )}
-        {products && products.length > 0 && (
+        {products && all.some((product) => product.status === "archived") && (
+          <label className="products-toggle">
+            <input
+              type="checkbox"
+              checked={showArchived}
+              onChange={(event) => setShowArchived(event.target.checked)}
+            />
+            Hiện cả sản phẩm đã lưu trữ
+          </label>
+        )}
+        {listed.length > 0 && (
           <div className="products-table-wrap">
             <table className="products-table">
               <thead>
@@ -238,7 +309,7 @@ export function ProductsPanel({
                 </tr>
               </thead>
               <tbody>
-                {products.map((product) => (
+                {listed.map((product) => (
                   <tr key={product.id}>
                     <th scope="row">{product.name}</th>
                     <td>{money.format(product.price_vnd)} đ</td>
@@ -263,11 +334,15 @@ export function ProductsPanel({
                       <button
                         type="button"
                         className="products-link"
-                        onClick={() =>
-                          void run("open", async () =>
-                            setEditing(await api.getProduct(tenantID, product.id)),
-                          )
-                        }
+                        disabled={locked}
+                        aria-label={`${canManage ? "Sửa" : "Xem"} sản phẩm ${product.name}`}
+                        onClick={() => {
+                          const seq = ++openSeq.current;
+                          void run("open", async () => {
+                            const full = await api.getProduct(tenantID, product.id);
+                            if (seq === openSeq.current) setEditing(full);
+                          });
+                        }}
                       >
                         {canManage ? "Sửa" : "Xem"}
                       </button>
@@ -290,8 +365,9 @@ export function ProductsPanel({
           run={run}
           onSaved={async (product) => {
             setEditing(product);
-            await load();
+            await refreshProducts();
           }}
+          onClaimsChanged={refreshProducts}
           onClose={() => setEditing(null)}
         />
       )}
@@ -306,14 +382,16 @@ function ProductEditor({
   busy,
   run,
   onSaved,
+  onClaimsChanged,
   onClose,
 }: {
   tenantID: string;
   product: Product | null;
   canManage: boolean;
   busy: string;
-  run: (key: string, action: () => Promise<void>, success?: string) => Promise<void>;
+  run: Run;
   onSaved: (product: Product) => Promise<void>;
+  onClaimsChanged: () => Promise<void>;
   onClose: () => void;
 }) {
   const [name, setName] = useState(product?.name || "");
@@ -323,13 +401,16 @@ function ProductEditor({
   const [status, setStatus] = useState<ProductStatus>(product?.status || "active");
   const [sku, setSku] = useState(product?.sku || "");
   const [formError, setFormError] = useState("");
+  const locked = busy !== "";
 
   function save() {
     const priceValue = toInt(price);
     const stockValue = toInt(stock);
     if (name.trim().length < 2) return setFormError("Tên sản phẩm cần ít nhất 2 ký tự.");
-    if (priceValue === null) return setFormError("Giá bán là số nguyên không âm, tính bằng đồng.");
-    if (stockValue === null) return setFormError("Tồn kho là số nguyên không âm.");
+    if (priceValue === null || priceValue > maxPrice)
+      return setFormError("Giá bán là số nguyên không âm, tối đa 100 tỷ đồng.");
+    if (stockValue === null || stockValue > maxStock)
+      return setFormError("Tồn kho là số nguyên không âm, tối đa 1.000.000.");
     setFormError("");
     const input = {
       name: name.trim(),
@@ -345,8 +426,7 @@ function ProductEditor({
         const saved = product
           ? await api.updateProduct(tenantID, product.id, input)
           : await api.createProduct(tenantID, input);
-        const full = await api.getProduct(tenantID, saved.id);
-        await onSaved(full);
+        await onSaved(await api.getProduct(tenantID, saved.id));
       },
       product ? "Đã lưu sản phẩm." : "Đã thêm sản phẩm. Hãy thêm thông tin cho AI và duyệt chúng.",
     );
@@ -357,7 +437,7 @@ function ProductEditor({
       title={product ? `Sản phẩm: ${product.name}` : "Thêm sản phẩm"}
       icon={Package}
       action={
-        <button type="button" className="products-link" onClick={onClose}>
+        <button type="button" className="products-link" onClick={onClose} disabled={locked}>
           Đóng
         </button>
       }
@@ -433,18 +513,20 @@ function ProductEditor({
             icon={ShieldCheck}
             label={product ? "Lưu sản phẩm" : "Thêm sản phẩm"}
             busy={busy === "product"}
+            disabled={locked}
             onClick={save}
           />
         </div>
       )}
       {product ? (
         <ClaimsEditor
+          key={product.id}
           tenantID={tenantID}
           product={product}
           canManage={canManage}
           busy={busy}
           run={run}
-          onChanged={async () => onSaved(await api.getProduct(tenantID, product.id))}
+          onChanged={onClaimsChanged}
         />
       ) : (
         <p className="products-help">
@@ -467,14 +549,26 @@ function ClaimsEditor({
   product: Product;
   canManage: boolean;
   busy: string;
-  run: (key: string, action: () => Promise<void>, success?: string) => Promise<void>;
+  run: Run;
   onChanged: () => Promise<void>;
 }) {
+  const [claims, setClaims] = useState<ProductClaim[]>(
+    (product.claims || []).filter((claim) => claim.status !== "archived"),
+  );
   const [text, setText] = useState("");
   const [type, setType] = useState("feature");
   const [editingID, setEditingID] = useState<string | null>(null);
   const [draftText, setDraftText] = useState("");
-  const claims = product.claims || [];
+  const locked = busy !== "";
+
+  // The screen shows what the server answered, not what it assumes: the response replaces the claim
+  // at once, and the list refresh that follows can fail without leaving a wrong status on screen.
+  const apply = (claim: ProductClaim) =>
+    setClaims((current) =>
+      claim.status === "archived"
+        ? current.filter((item) => item.id !== claim.id)
+        : current.map((item) => (item.id === claim.id ? claim : item)),
+    );
 
   const update = (
     claim: ProductClaim,
@@ -484,7 +578,16 @@ function ClaimsEditor({
     run(
       `claim-${claim.id}`,
       async () => {
-        await api.updateProductClaim(tenantID, product.id, claim.id, body);
+        try {
+          apply(await api.updateProductClaim(tenantID, product.id, claim.id, body));
+        } catch (error) {
+          if (error instanceof ApiError && error.code === "PRODUCT_CLAIM_STALE") {
+            // Someone changed the wording: show the current text so the next approval is an informed one.
+            const fresh = await api.getProduct(tenantID, product.id).catch(() => null);
+            if (fresh?.claims) setClaims(fresh.claims.filter((item) => item.status !== "archived"));
+          }
+          throw error;
+        }
         setEditingID(null);
         await onChanged();
       },
@@ -526,10 +629,11 @@ function ClaimsEditor({
                     label="Lưu nội dung (cần duyệt lại)"
                     compact
                     busy={busy === `claim-${claim.id}`}
+                    disabled={locked || draftText.trim().length < 5}
                     onClick={() =>
                       void update(
                         claim,
-                        { claim_text: draftText },
+                        { claim_text: draftText.trim() },
                         "Đã lưu. Thông tin quay lại trạng thái chờ duyệt.",
                       )
                     }
@@ -537,6 +641,7 @@ function ClaimsEditor({
                   <button
                     type="button"
                     className="products-link"
+                    disabled={locked}
                     onClick={() => setEditingID(null)}
                   >
                     Hủy
@@ -554,6 +659,7 @@ function ClaimsEditor({
                     label="Duyệt"
                     compact
                     busy={busy === `claim-${claim.id}`}
+                    disabled={locked}
                     onClick={() =>
                       void update(
                         claim,
@@ -570,6 +676,7 @@ function ClaimsEditor({
                     compact
                     variant="secondary"
                     busy={busy === `claim-${claim.id}`}
+                    disabled={locked}
                     onClick={() =>
                       void update(
                         claim,
@@ -582,6 +689,8 @@ function ClaimsEditor({
                 <button
                   type="button"
                   className="products-link"
+                  disabled={locked}
+                  aria-label={`Sửa thông tin: ${snippet(claim.claim_text)}`}
                   onClick={() => {
                     setEditingID(claim.id);
                     setDraftText(claim.claim_text);
@@ -592,6 +701,8 @@ function ClaimsEditor({
                 <button
                   type="button"
                   className="products-link"
+                  disabled={locked}
+                  aria-label={`Xóa thông tin: ${snippet(claim.claim_text)}`}
                   onClick={() => void update(claim, { status: "archived" }, "Đã xóa thông tin.")}
                 >
                   Xóa
@@ -628,15 +739,16 @@ function ClaimsEditor({
               icon={Plus}
               label="Thêm thông tin"
               busy={busy === "claim-new"}
-              disabled={text.trim().length < 5}
+              disabled={locked || text.trim().length < 5}
               onClick={() =>
                 void run(
                   "claim-new",
                   async () => {
-                    await api.createProductClaim(tenantID, product.id, {
+                    const created = await api.createProductClaim(tenantID, product.id, {
                       claim_type: type,
                       claim_text: text.trim(),
                     });
+                    setClaims((current) => [...current, created]);
                     setText("");
                     await onChanged();
                   },
