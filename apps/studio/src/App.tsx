@@ -162,6 +162,7 @@ function MerchantApp() {
   const [members, setMembers] = useState(seedMembers);
   const [invitations, setInvitations] = useState<WorkspaceInvitation[]>([]);
   const [canFirstRun, setCanFirstRun] = useState(false);
+  const [firstRunError, setFirstRunError] = useState("");
   const [hosts, setHosts] = useState(seedHosts);
   const [configs, setConfigs] = useState(seedConfigs);
   const [streams, setStreams] = useState(seedStreams);
@@ -958,7 +959,17 @@ function MerchantApp() {
     void runAction(
       "first-run-setup",
       "Thiết lập ban đầu",
-      () => runFirstRunSetup(api, activeTenantID, { name, description }),
+      async () => {
+        setFirstRunError("");
+        try {
+          await runFirstRunSetup(api, activeTenantID, { name, description });
+        } catch (error) {
+          setFirstRunError(
+            `${error instanceof Error ? error.message : "Không thể tạo KOL AI."} Bạn có thể bấm Tạo KOL AI để thử lại, phần đã tạo sẽ được giữ.`,
+          );
+          throw error;
+        }
+      },
       () => window.location.reload(),
     );
   }
@@ -1246,6 +1257,7 @@ function MerchantApp() {
       <FirstRunSetup
         busy={busyAction === "first-run-setup"}
         canCreate={canFirstRun}
+        error={firstRunError}
         onStart={startFirstRun}
       />
     );

@@ -7,10 +7,12 @@ const steps = ["Tạo KOL AI", "Kết nối kênh bán", "Tạo phiên livestrea
 export function FirstRunSetup({
   busy,
   canCreate,
+  error,
   onStart,
 }: {
   busy: boolean;
   canCreate: boolean;
+  error: string;
   onStart: (name: string, description: string) => void;
 }) {
   const [name, setName] = useState("Trúc Ly");
@@ -61,6 +63,11 @@ export function FirstRunSetup({
                   maxLength={500}
                 />
               </label>
+              {error && (
+                <p className="studio-gate-error" role="alert">
+                  {error}
+                </p>
+              )}
               <div>
                 <button
                   type="submit"
