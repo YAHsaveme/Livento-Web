@@ -308,3 +308,37 @@
 .merchant-script-tech summary {
   cursor: pointer;
 }
+
+.merchant-script {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.merchant-script textarea {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+}
+.merchant-script-head {
+  flex-wrap: wrap;
+}
+.merchant-script .studio-step-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.merchant-script .studio-step-footer button {
+  flex: 1 1 auto;
+  white-space: normal;
+}
+.merchant-script-next {
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--soft);
+}
+.merchant-script .studio-primary-button:disabled,
+.studio-editor-footer .studio-primary-button:disabled {
+  color: var(--soft);
+  opacity: 0.7;
+}
