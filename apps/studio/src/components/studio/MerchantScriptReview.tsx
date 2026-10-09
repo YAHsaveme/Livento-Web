@@ -225,8 +225,8 @@ export function MerchantScriptReview({
   const draftBody = () =>
     productIDs.map((product_id) => ({
       product_id,
+      // No spoken_text: the Runtime derives how it is read aloud (prices in words, sizes, units).
       display_text: textOf(product_id),
-      spoken_text: textOf(product_id),
     }));
   const allApproved = approved.length === productIDs.length;
   const savedText = (id: string) =>
