@@ -47,12 +47,11 @@ export function FacebookPreparationStatus({
     const timer = window.setTimeout(() => setConfirmLive(false), 6000);
     return () => window.clearTimeout(timer);
   }, [confirmLive]);
-  // Only the server's own verdict unlocks go-live: session ready and media verified.
+  // Only the server's own verdict unlocks go-live (ready session and verified media). The status
+  // held in the page can lag behind the server, so it is not consulted here; the launch itself
+  // re-reads the session and refuses anything the server does not call ready.
   const canGoLive = Boolean(
-    onLaunch &&
-    stream.status === "ready" &&
-    snapshot?.readiness.dependency_ready &&
-    snapshot.readiness.media_ready,
+    onLaunch && snapshot?.readiness.dependency_ready && snapshot.readiness.media_ready,
   );
   async function continueLaunch() {
     if (!onLaunch) return;
