@@ -6,10 +6,12 @@ import { applyStudioAnalyticsPreference } from "../analytics/productUsage";
 export function StudioAnalyticsConsent({
   preference,
   onPreferenceChange,
+  apiBaseURL,
   mode = "prompt",
 }: {
   preference: WebAnalyticsPreference;
   onPreferenceChange(): void;
+  apiBaseURL: string;
   mode?: "prompt" | "settings";
 }) {
   const [saving, setSaving] = useState(false);
@@ -20,7 +22,7 @@ export function StudioAnalyticsConsent({
 
   const choose = async (value: "granted" | "denied") => {
     setSaving(true);
-    const pending = applyStudioAnalyticsPreference(value);
+    const pending = applyStudioAnalyticsPreference(value, apiBaseURL);
     if (value === "denied") onPreferenceChange();
     await pending;
     setSaving(false);
@@ -36,7 +38,7 @@ export function StudioAnalyticsConsent({
           <strong id="studio-analytics-settings-title">Đo lường trải nghiệm Studio</strong>
           <p>
             {granted
-              ? "Đang cho phép đo thời gian sử dụng đang hoạt động, màn hình, tính năng và khu vực gần đúng ở cấp quốc gia/tỉnh."
+              ? "Đang cho phép đo thời gian sử dụng đang hoạt động, màn hình, tính năng và khu vực gần đúng ở cấp quốc gia/tỉnh. LIVENTO không thu thập nội dung biểu mẫu hay nội dung khách hàng."
               : denied
                 ? "Đo lường Studio đang tắt. LIVENTO không gửi dữ liệu sử dụng sản phẩm."
                 : "Chưa có lựa chọn đo lường Studio."}

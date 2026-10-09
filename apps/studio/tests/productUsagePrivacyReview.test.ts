@@ -60,3 +60,35 @@ test("Studio consent endpoint is proxied to analytics-service in local developme
   const source = await readFile(new URL("../vite.config.ts", import.meta.url), "utf8");
   assert.match(source, /"\/api\/v1\/analytics\/product-usage":\s*\{\s*target:\s*"http:\/\/127\.0\.0\.1:8009"\s*\}/);
 });
+
+test("Studio consent uses the configured API base and failed grant stays unset", async () => {
+  const crossOrigin = browser(false);
+  assert.equal(
+    await applyStudioAnalyticsPreference("granted", "https://api.livento.test/api/v1"),
+    "granted",
+  );
+  assert.deepEqual(crossOrigin.requests, ["https://api.livento.test/api/v1/analytics/product-usage/consent"]);
+
+  const failed = browser(false);
+  Object.defineProperty(globalThis, "fetch", {
+    configurable: true,
+    value: (url: string) => {
+      failed.requests.push(url);
+      return Promise.resolve(new Response(null, { status: 503 }));
+    },
+  });
+  assert.equal(
+    await applyStudioAnalyticsPreference("granted", "https://api.livento.test/api/v1"),
+    "unset",
+  );
+  assert.equal(failed.localStorage.getItem("livento.studio.analytics.preference"), null);
+  assert.equal(failed.localStorage.getItem("livento.studio.analytics.preference.version"), null);
+});
+
+test("MerchantApp passes its API base into both Studio consent surfaces", async () => {
+  const component = await readFile(new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url), "utf8");
+  const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+  assert.match(component, /apiBaseURL:\s*string/);
+  assert.match(component, /applyStudioAnalyticsPreference\(value,\s*apiBaseURL\)/);
+  assert.equal((app.match(/apiBaseURL=\{api\.baseURL\}/g) ?? []).length, 2);
+});

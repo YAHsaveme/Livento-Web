@@ -1086,6 +1086,7 @@ function MerchantApp() {
         <StudioAnalyticsConsent
           mode="settings"
           preference={analyticsPreference}
+          apiBaseURL={api.baseURL}
           onPreferenceChange={() => setAnalyticsPreference(readStudioAnalyticsPreference())}
         />
       </>
@@ -1444,6 +1445,7 @@ function MerchantApp() {
         <StudioAnalyticsConsent
           mode="prompt"
           preference={analyticsPreference}
+          apiBaseURL={api.baseURL}
           onPreferenceChange={() => setAnalyticsPreference(readStudioAnalyticsPreference())}
         />
         <TopBar

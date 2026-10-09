@@ -43,30 +43,47 @@ function storeStudioAnalyticsPreference(value: "granted" | "denied") {
   if (typeof window !== "undefined") window.dispatchEvent?.(new Event(preferenceChanged));
 }
 
-const studioConsentEndpoint = "/api/v1/analytics/product-usage/consent";
+function studioConsentEndpoint(apiBaseURL = "/api/v1") {
+  return `${apiBaseURL.replace(/\/$/, "")}/analytics/product-usage/consent`;
+}
 
-async function syncStudioAnalyticsPreference(status: "granted" | "denied") {
+function clearStudioAnalyticsPreference() {
   try {
-    await fetch(studioConsentEndpoint, {
+    window.localStorage.removeItem(preferenceKey);
+    window.localStorage.removeItem(versionKey);
+  } catch {
+    // Unavailable storage already fails closed.
+  }
+  if (typeof window !== "undefined") window.dispatchEvent?.(new Event(preferenceChanged));
+}
+
+async function syncStudioAnalyticsPreference(status: "granted" | "denied", apiBaseURL?: string) {
+  try {
+    const response = await fetch(studioConsentEndpoint(apiBaseURL), {
       method: "POST",
       credentials: "include",
       keepalive: true,
       headers: { "Content-Type": "application/json", "X-Livento-Client": "studio-analytics" },
       body: JSON.stringify({ status }),
     });
+    return response.ok;
   } catch {
     // Analytics is optional. Server-side cookie enforcement remains authoritative.
+    return false;
   }
 }
 
-export async function applyStudioAnalyticsPreference(requested: "granted" | "denied") {
+export async function applyStudioAnalyticsPreference(requested: "granted" | "denied", apiBaseURL?: string): Promise<WebAnalyticsPreference> {
   const effective = browserRequestsPrivacy() ? "denied" : requested;
   if (effective === "denied") {
     storeStudioAnalyticsPreference("denied");
-    await syncStudioAnalyticsPreference("denied");
+    await syncStudioAnalyticsPreference("denied", apiBaseURL);
     return "denied";
   }
-  await syncStudioAnalyticsPreference("granted");
+  if (!(await syncStudioAnalyticsPreference("granted", apiBaseURL))) {
+    clearStudioAnalyticsPreference();
+    return "unset";
+  }
   storeStudioAnalyticsPreference("granted");
   return "granted";
 }
