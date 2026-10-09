@@ -19,8 +19,26 @@ export function TrendChart({ title, points, valueLabel = "Giá trị", format = 
       <svg viewBox="0 0 100 40" role="img" aria-labelledby={`${id}-title`} focusable="false">
         {segments.map((segment, index) => {
           const original = segment.map((item) => points.find((point) => point.label === item.label && point.value === item.value) ?? item);
-          if (original.length === 1) return <circle key={index} cx={x(original[0])} cy={y(original[0].value!)} r="1.5" />;
-          return <polyline key={index} fill="none" points={original.map((point) => `${x(point)},${y(point.value!)}`).join(" ")} />;
+          if (original.length === 1)
+            return (
+              <circle
+                key={index}
+                cx={x(original[0])}
+                cy={y(original[0].value!)}
+                r="1.5"
+                fill="var(--pa-brand-primary)"
+              />
+            );
+          return (
+            <polyline
+              key={index}
+              fill="none"
+              stroke="var(--pa-brand-primary)"
+              strokeWidth="1.5"
+              vectorEffect="non-scaling-stroke"
+              points={original.map((point) => `${x(point)},${y(point.value!)}`).join(" ")}
+            />
+          );
         })}
       </svg>
       <details className="platform-admin__chart-data">

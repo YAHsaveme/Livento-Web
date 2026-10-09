@@ -97,7 +97,7 @@ test("dashboard wires Overview from independent A/B/C reads before legacy operat
     assert.ok(dashboard.includes(read), `missing independent ${read}`);
   assert.ok((dashboard.match(/useAdminQuery/g) || []).length >= 6);
   const overviewAt = dashboard.indexOf("<OverviewView");
-  const legacyFallbackAt = dashboard.indexOf("!visible || visible.kind === \"loading\"");
+  const legacyFallbackAt = dashboard.indexOf('<section className="platform-admin__legacy-detail"');
   assert.ok(overviewAt >= 0 && legacyFallbackAt > overviewAt, "Overview must render before legacy dashboard fallback");
 });
 
@@ -182,4 +182,14 @@ test("legacy operational detail uses a correct heading hierarchy and accessible 
   assert.doesNotMatch(legacy, /<span aria-label={`đã đo/);
   assert.match(legacy, /platform-admin__sr-only/);
   assert.match(legacy, /aria-hidden="true"/);
+});
+
+
+test("legacy livestream adapter preserves loading and forbidden before Overview", () => {
+  const dashboard = readFileSync(new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url), "utf8");
+  const start = dashboard.indexOf("const livestreamNow");
+  const end = dashboard.indexOf("if (!authorized)", start);
+  const adapter = dashboard.slice(start, end);
+  assert.match(adapter, /visible\.kind === "loading"[\s\S]*availability: "loading"/);
+  assert.match(adapter, /visible\.kind === "forbidden"[\s\S]*availability: "forbidden"/);
 });

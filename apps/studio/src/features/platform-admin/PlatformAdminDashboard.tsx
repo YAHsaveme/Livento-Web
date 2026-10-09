@@ -26,11 +26,11 @@ import {
   type Category,
   type CostInput,
   type Dashboard,
-  type MeasuredValue,
   type Metric,
 } from "./contracts";
 import { useAdminQuery } from "./useAdminQuery";
 import { OverviewView } from "./views/OverviewView";
+import type { OverviewSources } from "./views/overviewModel";
 import "./platform-admin.scss";
 
 const categories: [Category, string][] = [
@@ -471,13 +471,15 @@ export function PlatformAdminDashboard() {
   const liveMetric = visible?.kind === "ready"
     ? visible.data.metrics.find((item) => item.id === "live_sessions_now")
     : undefined;
-  const livestreamNow: MeasuredValue = liveMetric
+  const livestreamNow: OverviewSources["livestreamNow"] = liveMetric
     ? { availability: liveMetric.availability, value: liveMetric.value, reason: liveMetric.reason ?? undefined }
-    : visible?.kind === "disabled"
-      ? { availability: "unsupported", value: null, reason: "not_available" }
-      : visible && visible.kind !== "loading"
-        ? { availability: "unavailable", value: null, reason: "temporarily_unavailable" }
-        : { availability: "unknown", value: null, reason: "not_measured_yet" };
+    : !visible || visible.kind === "loading"
+      ? { availability: "loading", value: null, reason: "loading" }
+      : visible.kind === "forbidden"
+        ? { availability: "forbidden", value: null, reason: "forbidden" }
+        : visible.kind === "disabled"
+          ? { availability: "unsupported", value: null, reason: "not_available" }
+          : { availability: "unavailable", value: null, reason: "temporarily_unavailable" };
 
   if (!authorized) {
     return (
