@@ -12,6 +12,14 @@ import {
 } from "../../features/products/productFields";
 import type { Product, ProductStatus } from "../../types";
 import { ActionButton, Panel } from "../common";
+import type { ProductClaim } from "../../types";
+
+// True when the stored statements (of the form's types) differ from what this form was showing.
+function hasOtherChanges(before: ProductClaim[] | undefined, now: ProductClaim[] | undefined) {
+  const key = (claims: ProductClaim[] | undefined) =>
+    JSON.stringify(Object.entries(valuesFromClaims(claims)).map(([type, text]) => [type, text]));
+  return key(before) !== key(now);
+}
 
 const maxPrice = 100_000_000_000;
 const maxStock = 1_000_000;
@@ -60,6 +68,11 @@ export function ProductGuidedEditor({
   );
   const [extra, setExtra] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  // The claims as this form last showed them. Saving compares the server against them, so a change
+  // made by someone else in the meantime is reported instead of silently overwritten.
+  const baseline = useRef(product?.claims);
+  // A product created by an earlier, half-finished save: a retry continues on it, never creates twin.
+  const createdID = useRef("");
   const [formError, setFormError] = useState("");
   const locked = busy !== "";
   const frame = useRef<HTMLDivElement>(null);
@@ -98,37 +111,57 @@ export function ProductGuidedEditor({
     void run(
       "product",
       async () => {
-        const saved = product
-          ? await api.updateProduct(tenantID, product.id, input)
+        const existingID = product?.id || createdID.current;
+        const saved = existingID
+          ? await api.updateProduct(tenantID, existingID, input)
           : await api.createProduct(tenantID, input);
+        createdID.current = saved.id;
         const current = await api.getProduct(tenantID, saved.id);
-        for (const field of allProductFields) {
-          const typed =
-            field.type === "feature"
-              ? `${values[field.type] || ""}\n${extra}`
-              : values[field.type] || "";
-          const plan = planClaimChanges(current.claims || [], field.type, parseLines(typed));
-          for (const claim of plan.archive)
-            await api.updateProductClaim(tenantID, saved.id, claim.id, { status: "archived" });
-          for (const claim of plan.approve)
-            await api.updateProductClaim(tenantID, saved.id, claim.id, {
-              status: "approved",
-              expected_text: claim.claim_text,
-            });
-          for (const text of plan.create) {
-            const created = await api.createProductClaim(tenantID, saved.id, {
-              claim_type: field.type,
-              claim_text: text,
-            });
-            await api.updateProductClaim(tenantID, saved.id, created.id, {
-              status: "approved",
-              expected_text: created.claim_text,
-            });
-          }
+        if (hasOtherChanges(baseline.current, current.claims)) {
+          // Show what is stored now and keep nothing half-applied.
+          baseline.current = current.claims;
+          setValues(valuesFromClaims(current.claims));
+          await onSaved(current);
+          throw new Error(
+            "Thông tin sản phẩm vừa được thay đổi ở nơi khác. Mình đã tải lại bản mới nhất; hãy xem lại rồi bấm Lưu một lần nữa.",
+          );
         }
-        setExtra("");
+        try {
+          for (const field of allProductFields) {
+            const typed =
+              field.type === "feature"
+                ? `${values[field.type] || ""}\n${extra}`
+                : values[field.type] || "";
+            const plan = planClaimChanges(current.claims || [], field.type, parseLines(typed));
+            for (const claim of plan.archive)
+              await api.updateProductClaim(tenantID, saved.id, claim.id, { status: "archived" });
+            for (const claim of plan.approve)
+              await api.updateProductClaim(tenantID, saved.id, claim.id, {
+                status: "approved",
+                expected_text: claim.claim_text,
+              });
+            for (const text of plan.create) {
+              const created = await api.createProductClaim(tenantID, saved.id, {
+                claim_type: field.type,
+                claim_text: text,
+              });
+              await api.updateProductClaim(tenantID, saved.id, created.id, {
+                status: "approved",
+                expected_text: created.claim_text,
+              });
+            }
+          }
+        } catch (error) {
+          // Part of the lines may already be saved: take the stored state as the new starting point,
+          // keep what the person typed, and let them press Lưu again to finish.
+          const partial = await api.getProduct(tenantID, saved.id).catch(() => null);
+          if (partial) baseline.current = partial.claims;
+          throw error;
+        }
         const fresh = await api.getProduct(tenantID, saved.id);
+        baseline.current = fresh.claims;
         setValues(valuesFromClaims(fresh.claims));
+        setExtra("");
         await onSaved(fresh);
       },
       "Đã lưu sản phẩm và thông tin cho KOL AI.",
@@ -152,7 +185,7 @@ export function ProductGuidedEditor({
           trống. Mỗi dòng là một thông tin riêng.
         </p>
 
-        <fieldset className="products-group" disabled={!canManage}>
+        <fieldset className="products-group" disabled={!canManage || locked}>
           <legend>Thông tin cơ bản</legend>
           <div className="form-grid">
             <label>
@@ -201,7 +234,7 @@ export function ProductGuidedEditor({
         </fieldset>
 
         {productFieldGroups.map((group) => (
-          <fieldset className="products-group" key={group.title} disabled={!canManage}>
+          <fieldset className="products-group" key={group.title} disabled={!canManage || locked}>
             <legend>{group.title}</legend>
             {group.fields.map((field) => (
               <label className="products-field" key={field.type}>
@@ -220,7 +253,7 @@ export function ProductGuidedEditor({
           </fieldset>
         ))}
 
-        <fieldset className="products-group" disabled={!canManage}>
+        <fieldset className="products-group" disabled={!canManage || locked}>
           <legend>Điều khác muốn KOL AI nói</legend>
           <label className="products-field">
             <strong>Thông tin khác (không bắt buộc)</strong>
@@ -237,7 +270,7 @@ export function ProductGuidedEditor({
           </label>
         </fieldset>
 
-        <fieldset className="products-group" disabled={!canManage}>
+        <fieldset className="products-group" disabled={!canManage || locked}>
           <legend>Xác nhận</legend>
           <p className="products-help" role="status">
             Độ đầy đủ: {progress.filled}/{progress.total} mục quan trọng đã có thông tin
@@ -253,8 +286,8 @@ export function ProductGuidedEditor({
               onChange={(e) => setConfirmed(e.target.checked)}
             />
             <span>
-              Tôi xác nhận các thông tin trên là đúng sự thật. KOL AI sẽ chỉ nói theo đúng những
-              điều này. Không ghi cam kết về sức khỏe, thu nhập hay “rẻ nhất”.
+              Tôi xác nhận các thông tin trên là đúng sự thật. KOL AI sẽ dùng những điều này khi
+              giới thiệu và trả lời. Không ghi cam kết về sức khỏe, thu nhập hay “rẻ nhất”.
             </span>
           </label>
         </fieldset>
