@@ -175,6 +175,27 @@ export async function requireFacebookMediaReady(
   return stream;
 }
 
+// The owner's "start speaking" for a live Facebook P0 session. The server only accepts it against
+// the exact execution identity it is currently running, so the identity is read just before.
+export async function sendOpeningStart(
+  client: Pick<LiventoApi, "getAIRuntimeExecution" | "startAIRuntimeOpening">,
+  tenantID: string,
+  sessionID: string,
+) {
+  const loaded = await client.getAIRuntimeExecution(tenantID, sessionID);
+  const response = await client.startAIRuntimeOpening(tenantID, sessionID, {
+    tenant_id: loaded.state.tenant_id,
+    business_session_id: loaded.state.business_session_id,
+    runtime_session_id: loaded.state.runtime_session_id,
+    generation: loaded.state.generation,
+  });
+  if (response.outcome.status === "rejected")
+    throw new Error(
+      `Máy chủ chưa cho KOL AI mở lời (${response.outcome.reason_code || "bị từ chối"}).`,
+    );
+  return response.outcome.status;
+}
+
 export async function requireGuidedReady(
   client: Pick<LiventoApi, "getStream" | "getStreamReadiness">,
   tenantID: string,

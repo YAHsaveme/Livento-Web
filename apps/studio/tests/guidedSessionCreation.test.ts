@@ -10,6 +10,7 @@ import {
   startGuidedPreparation,
   requireFacebookMediaReady,
   requireGuidedReady,
+  sendOpeningStart,
 } from "../src/features/studio-actions/guidedSession.ts";
 import type {
   FacebookLiveBinding,
@@ -298,5 +299,28 @@ test("Facebook go-live needs the server's ready session and verified media, noth
   await assert.rejects(
     requireFacebookMediaReady({ ...client, getStream: async () => tiktok }, "tenant", "session"),
     /Facebook/,
+  );
+});
+
+test("the opening start is pinned to the execution identity just read and surfaces a rejection", async () => {
+  let sent: unknown = null;
+  const identity = {
+    tenant_id: "tenant",
+    business_session_id: "session",
+    runtime_session_id: "rt_1",
+    generation: "gen-7",
+  };
+  const client = (status: "applied" | "rejected") => ({
+    getAIRuntimeExecution: async () => ({ state: { ...identity, phase: "ready" } }) as never,
+    startAIRuntimeOpening: async (_t: string, _s: string, id: unknown) => {
+      sent = id;
+      return { outcome: { status, reason_code: "stale_generation" } } as never;
+    },
+  });
+  assert.equal(await sendOpeningStart(client("applied"), "tenant", "session"), "applied");
+  assert.deepEqual(sent, identity);
+  await assert.rejects(
+    sendOpeningStart(client("rejected"), "tenant", "session"),
+    /stale_generation/,
   );
 });
