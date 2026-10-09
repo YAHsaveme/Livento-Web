@@ -312,14 +312,6 @@ export function createRuntimeActions(context: RuntimeContext) {
     resolveCommandTarget(outcomesFlag, shownExecutions, selectedStream.id, target.generation);
 
   async function stopAIRuntime() {
-    // Stopping the KOL while live ends the whole session, so it asks first, like "Kết thúc".
-    if (
-      (selectedStream.status === "live" || selectedStream.status === "paused") &&
-      !window.confirm(
-        "Dừng KOL AI sẽ kết thúc phiên đang phát theo quy trình đóng phiên. Bạn chắc chắn muốn dừng?",
-      )
-    )
-      return;
     const target = issueTarget();
     await runAction(
       "ai-runtime-stop",
