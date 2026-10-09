@@ -495,12 +495,24 @@ export function createProjectsActions(context: ProjectsContext) {
       () =>
         withGuidedErrors(async () => {
           const current = await requireFacebookMediaReady(api, activeTenantID, selectedStream.id);
-          return api.transitionStream(
-            activeTenantID,
-            current.id,
-            "go-live",
-            "Chủ sở hữu xác nhận phát trực tiếp Facebook từ Studio",
-          );
+          try {
+            return await api.transitionStream(
+              activeTenantID,
+              current.id,
+              "go-live",
+              "Chủ sở hữu xác nhận phát trực tiếp Facebook từ Studio",
+            );
+          } catch (error) {
+            // The server publishes the Live before it finishes the transition, so a lost or failed
+            // response may still have gone live: show the server's state, never guess.
+            await api
+              .getStream(activeTenantID, current.id)
+              .then((latest) => {
+                if (latest.status !== selectedStream.status) upsertStream(latest);
+              })
+              .catch(() => {});
+            throw error;
+          }
         }),
       upsertStream,
     );
