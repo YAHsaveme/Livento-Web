@@ -312,6 +312,14 @@ export function createRuntimeActions(context: RuntimeContext) {
     resolveCommandTarget(outcomesFlag, shownExecutions, selectedStream.id, target.generation);
 
   async function stopAIRuntime() {
+    // Stopping the KOL while live ends the whole session, so it asks first, like "Kết thúc".
+    if (
+      (selectedStream.status === "live" || selectedStream.status === "paused") &&
+      !window.confirm(
+        "Dừng KOL AI sẽ kết thúc phiên đang phát theo quy trình đóng phiên. Bạn chắc chắn muốn dừng?",
+      )
+    )
+      return;
     const target = issueTarget();
     await runAction(
       "ai-runtime-stop",
@@ -491,9 +499,43 @@ export function createRuntimeActions(context: RuntimeContext) {
     return saved !== undefined;
   }
 
+  // Follows a running generation until it ends, then loads the finished parts into the screen (only
+  // if the person is still on the same workspace and session) and reports how it ended.
+  async function followGeneration(
+    tenantID: string,
+    sessionID: string,
+    first: ScriptGeneration,
+    onProgress: (generation: ScriptGeneration) => void,
+    fx: ActionFx,
+  ): Promise<ScriptGeneration> {
+    let generation = first;
+    onProgress(generation);
+    for (let attempt = 0; generation.status === "running"; attempt += 1) {
+      if (attempt >= SCRIPT_POLL_ATTEMPTS)
+        throw new Error(
+          "AI soạn kịch bản lâu hơn bình thường. Bạn đợi thêm một lúc rồi tải lại trang để xem kết quả, hoặc tự viết kịch bản.",
+        );
+      await new Promise((resolve) => window.setTimeout(resolve, SCRIPT_POLL_MS));
+      generation = await api.getMerchantScriptGeneration(tenantID, sessionID);
+      onProgress(generation);
+    }
+    const preparation = await api.getMerchantPreparation(tenantID, sessionID);
+    if (fx.current()) applyMerchantPreparation(preparation);
+    if (scriptCancelRequested)
+      throw new Error("bạn đã dừng việc soạn. Phần nào đã soạn xong vẫn nằm trong kịch bản.");
+    if (generation.status !== "succeeded") {
+      const failed = generation.products.filter((item) => item.state === "failed");
+      throw new Error(
+        failed.length > 0
+          ? `AI chưa soạn được ${failed.length} sản phẩm${failed[0].message ? `: ${failed[0].message}` : ""}. Bạn sửa tay các phần có dấu < >, hoặc bấm “AI soạn kịch bản” để soạn lại toàn bộ.`
+          : "AI chưa soạn xong kịch bản. Bạn bấm “AI soạn kịch bản” lại hoặc tự viết.",
+      );
+    }
+    return generation;
+  }
+
   // "AI soạn kịch bản": makes sure the preparation exists, starts generation and follows it until it
-  // ends. Progress is reported to the caller; the finished parts are loaded into the screen only if
-  // the person is still on the same workspace and session.
+  // ends. Progress is reported to the caller.
   async function generateMerchantScript(
     hasPreparation: boolean,
     onProgress: (generation: ScriptGeneration) => void,
@@ -505,38 +547,41 @@ export function createRuntimeActions(context: RuntimeContext) {
       "merchant-script-generate",
       "AI soạn kịch bản",
       async (fx) => {
-        const show = (preparation: MerchantPreparation) => {
-          if (fx.current()) applyMerchantPreparation(preparation);
-        };
-        if (!hasPreparation) show(await api.createMerchantPreparation(tenantID, sessionID));
-        let generation = await api.startMerchantScriptGeneration(tenantID, sessionID);
-        onProgress(generation);
-        for (let attempt = 0; generation.status === "running"; attempt += 1) {
-          if (attempt >= SCRIPT_POLL_ATTEMPTS)
-            throw new Error(
-              "AI soạn kịch bản lâu hơn bình thường. Bạn đợi thêm một lúc rồi tải lại trang để xem kết quả, hoặc tự viết kịch bản.",
-            );
-          await new Promise((resolve) => window.setTimeout(resolve, SCRIPT_POLL_MS));
-          generation = await api.getMerchantScriptGeneration(tenantID, sessionID);
-          onProgress(generation);
+        if (!hasPreparation) {
+          const created = await api.createMerchantPreparation(tenantID, sessionID);
+          if (fx.current()) applyMerchantPreparation(created);
         }
-        show(await api.getMerchantPreparation(tenantID, sessionID));
-        if (scriptCancelRequested)
-          throw new Error("bạn đã dừng việc soạn. Phần nào đã soạn xong vẫn nằm trong kịch bản.");
-        if (generation.status !== "succeeded") {
-          const failed = generation.products.filter((item) => item.state === "failed");
-          throw new Error(
-            failed.length > 0
-              ? `AI chưa soạn được ${failed.length} sản phẩm${failed[0].message ? `: ${failed[0].message}` : ""}. Bạn sửa tay các phần có dấu < >, hoặc bấm “AI soạn kịch bản” để soạn lại toàn bộ.`
-              : "AI chưa soạn xong kịch bản. Bạn bấm “AI soạn kịch bản” lại hoặc tự viết.",
-          );
-        }
-        return generation;
+        const started = await api.startMerchantScriptGeneration(tenantID, sessionID);
+        return followGeneration(tenantID, sessionID, started, onProgress, fx);
       },
       undefined,
       { fence: true, scope: runAction.capture?.().scope },
     );
     return done !== undefined;
+  }
+
+  // After a reload the screen asks whether a generation is still running and, if so, keeps following
+  // it (progress and the stop button come back). Quiet when nothing is running.
+  async function resumeMerchantScriptGeneration(
+    onProgress: (generation: ScriptGeneration) => void,
+  ): Promise<void> {
+    const tenantID = activeTenantID;
+    const sessionID = selectedStream.id;
+    let running: ScriptGeneration;
+    try {
+      running = await api.getMerchantScriptGeneration(tenantID, sessionID);
+    } catch {
+      return;
+    }
+    if (running.status !== "running") return;
+    scriptCancelRequested = false;
+    await runAction(
+      "merchant-script-generate",
+      "AI soạn kịch bản",
+      (fx) => followGeneration(tenantID, sessionID, running, onProgress, fx),
+      undefined,
+      { fence: true, scope: runAction.capture?.().scope },
+    );
   }
 
   // Not a runAction: it must not take over the busy state of the generation it is stopping.
@@ -639,6 +684,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     prepareAIRuntimeCatalog,
     createMerchantPreparation,
     generateMerchantScript,
+    resumeMerchantScriptGeneration,
     cancelMerchantScriptGeneration,
     saveMerchantPreparationDrafts,
     submitMerchantPreparation,

@@ -216,6 +216,8 @@ function MerchantApp() {
   const [liveCreditEntry, setLiveCreditEntry] = useState<LiveCreditEntry | null>(null);
   // Data read for another workspace reads as loading until this workspace answers.
   const liveCredit = liveCreditForTenant(liveCreditEntry, activeTenantID);
+  // True when the reports could not be read, so demo numbers are never shown as the shop's own.
+  const [analyticsMissing, setAnalyticsMissing] = useState(false);
   const [analyticsOverview, setAnalyticsOverview] =
     useState<AnalyticsOverview>(seedAnalyticsOverview);
   const [analyticsSeries, setAnalyticsSeries] =
@@ -474,6 +476,10 @@ function MerchantApp() {
             soft(api.getAnalyticsWebTraffic(tenantID)),
           ]);
         if (!mounted) return;
+        setAnalyticsMissing(
+          api.mode !== "mock" &&
+            [overview, series, usage, platforms, viewers, latency, cost].some((report) => !report),
+        );
         if (events) setStreamEvents(events);
         if (overview) setAnalyticsOverview(overview);
         if (series) setAnalyticsSeries(series);
@@ -823,6 +829,7 @@ function MerchantApp() {
     prepareAIRuntimeCatalog,
     createMerchantPreparation,
     generateMerchantScript,
+    resumeMerchantScriptGeneration,
     cancelMerchantScriptGeneration,
     saveMerchantPreparationDrafts,
     submitMerchantPreparation,
@@ -910,6 +917,7 @@ function MerchantApp() {
       setAnalyticsCost,
       setAnalyticsWebTraffic,
       setAnalyticsMetric,
+      markAnalyticsLoaded: () => setAnalyticsMissing(false),
     });
   // P0-FB-016 F3: remember the execution state shown to the operator so on-air
   // controls pin that generation; reload when the stream or runtime changes.
@@ -1109,6 +1117,7 @@ function MerchantApp() {
               merchantPreparationBinding={merchantPreparationBinding}
               onCreateMerchantPreparation={createMerchantPreparation}
               onGenerateMerchantScript={generateMerchantScript}
+              onResumeMerchantScript={resumeMerchantScriptGeneration}
               onCancelMerchantScript={cancelMerchantScriptGeneration}
               onSaveMerchantPreparationDrafts={saveMerchantPreparationDrafts}
               onSubmitMerchantPreparation={submitMerchantPreparation}
@@ -1259,6 +1268,24 @@ function MerchantApp() {
           />
         );
       case "analytics":
+        if (analyticsMissing)
+          return (
+            <section className="studio-content-summary">
+              <strong>Chưa tải được số liệu thống kê</strong>
+              <p>
+                Số liệu có thể đang bận hoặc tạm thời chưa đọc được. Phần phát live vẫn dùng bình
+                thường. Bấm “Thử lại” để tải lại.
+              </p>
+              <button
+                type="button"
+                className="studio-secondary-button"
+                onClick={() => void reloadAnalytics()}
+                disabled={busyAction === "analytics-reload"}
+              >
+                Thử lại
+              </button>
+            </section>
+          );
         return (
           <AnalyticsPanel
             overview={analyticsOverview}

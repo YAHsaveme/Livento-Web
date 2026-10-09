@@ -267,6 +267,7 @@ export function GuidedFacebookFixture() {
     onCreateMerchantPreparation: actions.createMerchantPreparation,
     onGenerateMerchantScript: actions.generateMerchantScript,
     onCancelMerchantScript: actions.cancelMerchantScriptGeneration,
+    onResumeMerchantScript: actions.resumeMerchantScriptGeneration,
     onSubmitMerchantPreparation: actions.submitMerchantPreparation,
     onApproveMerchantPreparation: actions.approveMerchantPreparation,
     onBindMerchantPreparation: actions.bindMerchantPreparation,

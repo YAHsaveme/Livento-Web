@@ -23,8 +23,8 @@ api.setSessionProducts=async(_t,_s,ids)=>{chosen=ids;return {session_id:'s1',pro
 const prep=(texts)=>({id:'set1',product_ids:['p1','p2'],items:{p1:{state:texts?'DRAFT':'EMPTY',current_version:texts?{id:'v1',display_text:texts[0],spoken_text:texts[0]}:null},p2:{state:texts?'DRAFT':'EMPTY',current_version:texts?{id:'v2',display_text:texts[1],spoken_text:texts[1]}:null}},merchant_scope:{tenant_id:'t',business_session_id:'s1',fact_source:'catalog',product_facts_version:'sha256:abc'}});
 const texts=['Chào cả nhà, mình là KOL AI, hôm nay có hai món rất đáng xem.\\n\\nĐầu tiên là quần kaki, giá 199.000 đồng.\\n\\nQuần hơi chật với người đùi to, bạn nào đùi to nên lấy lớn một size.','Tiếp theo, mình sang áo thun cotton nhé.\\n\\nChất cotton thoáng mát, giá 129.000 đồng.\\n\\nCảm ơn cả nhà đã xem, hẹn gặp lại!'];
 const noop=async()=>{};
-const review=(preparation,runtimeActive)=>React.createElement(MerchantScriptReview,{tenantID:'t',sessionID:'s1',preparation,runtimeActive,canOperate:true,busy:false,onCreate:noop,onGenerate:async()=>true,onCancelGenerate:noop,onSaveDrafts:async()=>true,onSubmit:noop,onApprove:noop,onBind:noop});
-const picker=React.createElement(SessionProductsSummary,{stream:{id:'s1',tenant_id:'t'},canEdit:true,preparing:false,onManage:()=>{},onState:()=>{}});
+const review=(preparation,runtimeActive)=>React.createElement(MerchantScriptReview,{tenantID:'t',sessionID:'s1',preparation,runtimeActive,canOperate:true,busy:false,onCreate:noop,onGenerate:async()=>true,onCancelGenerate:noop,onResume:async()=>{},onSaveDrafts:async()=>true,onSubmit:noop,onApprove:noop,onBind:noop});
+const picker=React.createElement(SessionProductsSummary,{stream:{id:'s1',tenant_id:'t'},canEdit:true,preparing:false,busy:false,onManage:()=>{},onState:()=>{}});
 const el=caseName==='review-waiting'?review(null,false):caseName==='review-start'?review(null,true):caseName==='review-parts'?review(prep(texts),true):picker;
 createRoot(document.getElementById('fixture')).render(el);
 </script></body></html>`;
@@ -52,6 +52,7 @@ createRoot(document.getElementById('fixture')).render(el);
           if (m.type() === "error") console.error("console:", m.text());
         });
         await page.goto(`${base}/tools/.script-parts-preview.html?case=${caseName}`);
+        await page.locator("#fixture > *").first().waitFor({ timeout: 60000 });
         await page.waitForTimeout(1200);
         const text = await page.locator("#fixture").innerText();
         if (caseName === "picker") {

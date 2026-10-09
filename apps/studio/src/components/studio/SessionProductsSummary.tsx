@@ -14,6 +14,7 @@ export function SessionProductsSummary({
   stream,
   canEdit,
   preparing,
+  busy: editorBusy,
   onManage,
   onState,
 }: {
@@ -21,9 +22,16 @@ export function SessionProductsSummary({
   canEdit: boolean;
   // Once preparation has started the list is locked, even if it was loaded before that.
   preparing: boolean;
+  // The editor is saving or starting something: the list must not change under it.
+  busy: boolean;
   onManage: () => void;
   // Tells the editor whether the saved list is what is on screen, so it can hold "Bắt đầu chuẩn bị".
-  onState: (state: { unsaved: boolean; savedCount: number; loaded: boolean }) => void;
+  onState: (state: {
+    unsaved: boolean;
+    savedCount: number;
+    loaded: boolean;
+    failed: boolean;
+  }) => void;
 }) {
   const [products, setProducts] = useState<Product[] | null>(null);
   const [saved, setSaved] = useState<string[] | null>(null);
@@ -46,7 +54,25 @@ export function SessionProductsSummary({
         if (!live) return;
         setProducts(list);
         setSaved(chosen.product_ids);
-        setPicked(chosen.product_ids);
+        let restored: string[] | null = null;
+        try {
+          const raw = window.sessionStorage.getItem(`livento.studio.picks:${stream.id}`);
+          const parsed: unknown = raw ? JSON.parse(raw) : null;
+          if (
+            Array.isArray(parsed) &&
+            parsed.every((id) => typeof id === "string") &&
+            !chosen.locked
+          )
+            restored = parsed as string[];
+        } catch {
+          restored = null;
+        }
+        setPicked(restored ?? chosen.product_ids);
+        if (restored)
+          setMessage({
+            tone: "good",
+            text: "Mình giữ lại phần bạn đã chọn nhưng chưa lưu. Bấm “Lưu danh sách sản phẩm” để áp dụng.",
+          });
         setLocked(Boolean(chosen.locked));
         setState("ready");
       } catch {
@@ -63,10 +89,28 @@ export function SessionProductsSummary({
     saved !== null &&
     (picked.length !== saved.length || picked.some((id, index) => id !== saved[index]));
   const isLocked = locked || preparing;
-  const editable = canEdit && !isLocked && !busy;
+  const editable = canEdit && !isLocked && !busy && !editorBusy;
   useEffect(() => {
-    onState({ unsaved: changed, savedCount: saved ? saved.length : 0, loaded: state === "ready" });
+    onState({
+      unsaved: changed,
+      savedCount: saved ? saved.length : 0,
+      loaded: state === "ready",
+      failed: state === "failed",
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [changed, saved, state]);
+
+  // Unsaved picks survive leaving Studio (sidebar, Back) and coming back to this session.
+  const picksKey = `livento.studio.picks:${stream.id}`;
+  useEffect(() => {
+    if (state !== "ready" || saved === null) return;
+    try {
+      if (changed) window.sessionStorage.setItem(picksKey, JSON.stringify(picked));
+      else window.sessionStorage.removeItem(picksKey);
+    } catch {
+      // storage blocked: the picks just do not survive leaving the screen
+    }
+  }, [changed, picked, state, saved, picksKey]);
   const choices = (products || []).filter(
     (product) => !picked.includes(product.id) && usable(product),
   );

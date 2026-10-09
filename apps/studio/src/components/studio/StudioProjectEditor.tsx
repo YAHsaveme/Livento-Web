@@ -77,6 +77,7 @@ export function StudioProjectEditor({
   onCreateMerchantPreparation,
   onGenerateMerchantScript,
   onCancelMerchantScript,
+  onResumeMerchantScript,
   onSaveMerchantPreparationDrafts,
   onSubmitMerchantPreparation,
   onApproveMerchantPreparation,
@@ -123,6 +124,7 @@ export function StudioProjectEditor({
     onProgress: (generation: ScriptGeneration) => void,
   ) => Promise<boolean>;
   onCancelMerchantScript: () => Promise<void>;
+  onResumeMerchantScript: (onProgress: (generation: ScriptGeneration) => void) => Promise<void>;
   onSaveMerchantPreparationDrafts: (
     drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
   ) => Promise<boolean>;
@@ -227,13 +229,18 @@ export function StudioProjectEditor({
     unsaved: false,
     savedCount: 0,
     loaded: false,
+    failed: false,
   });
   const productsBlock = !runtimeActive
     ? productsState.unsaved
       ? "Bấm “Lưu danh sách sản phẩm” trước khi bắt đầu chuẩn bị"
-      : productsState.loaded && productsState.savedCount === 0
-        ? "Chọn ít nhất một sản phẩm để bắt đầu chuẩn bị"
-        : ""
+      : productsState.failed
+        ? "Chưa tải được danh sách sản phẩm; hãy tải lại trang"
+        : !productsState.loaded
+          ? "Đang tải danh sách sản phẩm…"
+          : productsState.savedCount === 0
+            ? "Chọn ít nhất một sản phẩm để bắt đầu chuẩn bị"
+            : ""
     : "";
 
   function saveProject() {
@@ -420,6 +427,7 @@ export function StudioProjectEditor({
             stream={stream}
             canEdit={canOperate && projectEditable}
             preparing={runtimeActive}
+            busy={busy}
             onManage={onManageProducts}
             onState={setProductsState}
           />
@@ -592,6 +600,7 @@ export function StudioProjectEditor({
         onCreate={onCreateMerchantPreparation}
         onGenerate={onGenerateMerchantScript}
         onCancelGenerate={onCancelMerchantScript}
+        onResume={onResumeMerchantScript}
         onSaveDrafts={onSaveMerchantPreparationDrafts}
         onSubmit={onSubmitMerchantPreparation}
         onApprove={onApproveMerchantPreparation}

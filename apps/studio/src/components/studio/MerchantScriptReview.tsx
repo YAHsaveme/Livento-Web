@@ -35,6 +35,7 @@ export function MerchantScriptReview({
   onCreate,
   onGenerate,
   onCancelGenerate,
+  onResume,
   onSaveDrafts,
   onSubmit,
   onApprove,
@@ -52,6 +53,7 @@ export function MerchantScriptReview({
     onProgress: (generation: ScriptGeneration) => void,
   ) => Promise<boolean>;
   onCancelGenerate: () => Promise<void>;
+  onResume: (onProgress: (generation: ScriptGeneration) => void) => Promise<void>;
   onSaveDrafts: (
     drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
   ) => Promise<boolean>;
@@ -71,11 +73,23 @@ export function MerchantScriptReview({
 
   useEffect(() => {
     touched.current = new Set<string>();
-    backup.current = null;
     setParts({});
     setFacts({});
     setProgress(null);
   }, [scope]);
+
+  // The backup belongs to the session, not to one preparation: restarting the script replaces the
+  // preparation but must not lose the text the person had.
+  useEffect(() => {
+    backup.current = null;
+  }, [tenantID, sessionID]);
+
+  // After a reload, pick up a generation that is still running (progress and stop come back).
+  useEffect(() => {
+    if (!runtimeActive) return;
+    void onResume(setProgress);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenantID, sessionID, runtimeActive]);
 
   useEffect(() => {
     if (!productKey) return;

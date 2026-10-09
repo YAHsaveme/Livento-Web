@@ -605,6 +605,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             onCreateMerchantPreparation={props.onCreateMerchantPreparation}
             onGenerateMerchantScript={props.onGenerateMerchantScript}
             onCancelMerchantScript={props.onCancelMerchantScript}
+            onResumeMerchantScript={props.onResumeMerchantScript}
             onSaveMerchantPreparationDrafts={props.onSaveMerchantPreparationDrafts}
             onSubmitMerchantPreparation={props.onSubmitMerchantPreparation}
             onApproveMerchantPreparation={props.onApproveMerchantPreparation}
