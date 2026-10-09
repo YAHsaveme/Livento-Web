@@ -12,10 +12,18 @@ import {
 export function FacebookPreparationStatus({
   stream,
   onContinue,
+  onLaunch,
+  canOperate = true,
+  busyAction = null,
 }: {
   stream: StreamSession;
   onContinue?: () => void;
+  onLaunch?: () => Promise<boolean>;
+  canOperate?: boolean;
+  busyAction?: string | null;
 }) {
+  const [confirmLive, setConfirmLive] = useState(false);
+  const [launching, setLaunching] = useState(false);
   const [snapshot, setSnapshot] = useState<FacebookPreparationSnapshot | null>(null);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -34,6 +42,29 @@ export function FacebookPreparationStatus({
       canceled = true;
     };
   }, [stream.tenant_id, stream.id, stream.status, stream.platform_connection_id, refresh]);
+  useEffect(() => {
+    if (!confirmLive) return;
+    const timer = window.setTimeout(() => setConfirmLive(false), 6000);
+    return () => window.clearTimeout(timer);
+  }, [confirmLive]);
+  // Only the server's own verdict unlocks go-live: session ready and media verified.
+  const canGoLive = Boolean(
+    onLaunch &&
+    stream.status === "ready" &&
+    snapshot?.readiness.dependency_ready &&
+    snapshot.readiness.media_ready,
+  );
+  async function continueLaunch() {
+    if (!onLaunch) return;
+    if (!confirmLive) {
+      setConfirmLive(true);
+      return;
+    }
+    setConfirmLive(false);
+    setLaunching(true);
+    await onLaunch();
+    setLaunching(false);
+  }
   return (
     <section className="studio-step-surface" aria-labelledby="facebook-preparation-title">
       <h1 id="facebook-preparation-title">
@@ -60,10 +91,20 @@ export function FacebookPreparationStatus({
       )}
       {error && <p role="alert">{error}</p>}
       {!snapshot && !error && <p role="status">Đang kiểm tra trạng thái trên máy chủ…</p>}
-      <p>
-        Liên kết Live và nội dung đã duyệt chưa xác nhận có hình ảnh cho người xem. Chức năng phát
-        hình Facebook chưa khả dụng.
-      </p>
+      {onLaunch ? (
+        <p>
+          {canGoLive
+            ? confirmLive
+              ? "Nhấn thêm một lần để xác nhận phát trực tiếp lên Page."
+              : "Hình ảnh đã tới Facebook. LIVENTO không tự phát nếu chưa có xác nhận của bạn."
+            : "Chưa thể phát: máy chủ chưa xác nhận phiên sẵn sàng và hình ảnh đã tới Facebook. Bấm Kiểm tra lại."}
+        </p>
+      ) : (
+        <p>
+          Liên kết Live và nội dung đã duyệt chưa xác nhận có hình ảnh cho người xem. Chức năng phát
+          hình Facebook chưa khả dụng.
+        </p>
+      )}
       <button
         type="button"
         className="studio-secondary-button"
@@ -71,6 +112,20 @@ export function FacebookPreparationStatus({
       >
         Kiểm tra lại
       </button>
+      {onLaunch && (
+        <button
+          type="button"
+          className={`studio-primary-button${confirmLive ? " is-confirming" : ""}`}
+          onClick={() => void continueLaunch()}
+          disabled={!canOperate || !canGoLive || launching || Boolean(busyAction)}
+        >
+          {launching || busyAction === "studio-go-live"
+            ? "Đang đưa lên sóng..."
+            : confirmLive
+              ? "Xác nhận phát trực tiếp"
+              : "Phát trực tiếp"}
+        </button>
+      )}
       {onContinue && (
         <button
           type="button"

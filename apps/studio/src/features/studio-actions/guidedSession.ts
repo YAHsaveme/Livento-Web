@@ -158,6 +158,23 @@ export async function startGuidedPreparation(
   return stream;
 }
 
+// Facebook P0: the server publishes the Live and the media join owns the egress, so Studio only
+// asks for go-live once the server says the session is ready AND media is verified.
+export async function requireFacebookMediaReady(
+  client: Pick<LiventoApi, "getStream" | "getStreamReadiness">,
+  tenantID: string,
+  sessionID: string,
+): Promise<StreamSession> {
+  const stream = await client.getStream(tenantID, sessionID);
+  const readiness = await client.getStreamReadiness(tenantID, sessionID);
+  if (stream.platform !== "facebook") throw new Error("Phiên này không phải phiên Facebook.");
+  if (stream.status !== "ready" || !readiness.dependency_ready)
+    throw new Error(readinessMessage(readiness) || "Máy chủ chưa xác nhận phiên sẵn sàng.");
+  if (!readiness.media_ready)
+    throw new Error("Máy chủ chưa xác nhận hình ảnh đã tới Facebook. Hãy bấm Kiểm tra lại.");
+  return stream;
+}
+
 export async function requireGuidedReady(
   client: Pick<LiventoApi, "getStream" | "getStreamReadiness">,
   tenantID: string,

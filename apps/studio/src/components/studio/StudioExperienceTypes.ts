@@ -90,6 +90,7 @@ export type StudioExperienceProps = {
   onDetachMedia: (attachmentID: string) => Promise<boolean>;
   onSaveCast: (hostIDs: string[]) => Promise<boolean>;
   onLaunchGuided: (destinationIDs: string[]) => Promise<boolean>;
+  onLaunchFacebook: () => Promise<boolean>;
   onStartRuntime: () => Promise<void>;
   onStopRuntime: () => void;
   onInterruptRuntime: () => void;
