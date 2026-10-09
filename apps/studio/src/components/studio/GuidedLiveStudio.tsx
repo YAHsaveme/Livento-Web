@@ -584,6 +584,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             sessionAssets={props.sessionAssets}
             runtimeHealth={runtimeHealth}
             runtimeActive={runtimeActive}
+            runtimeStartedAt={runtimeSession?.started_at || runtimeSession?.created_at}
             catalog={runtimeCatalog}
             voiceProfiles={props.voiceProfiles}
             voiceProfilesState={props.voiceProfilesState}

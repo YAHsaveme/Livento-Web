@@ -1,4 +1,5 @@
 import { MerchantScriptReview } from "./MerchantScriptReview";
+import { PreparationWindowNotice } from "./PreparationWindowNotice";
 import { SessionProductsSummary } from "./SessionProductsSummary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -57,6 +58,7 @@ export function StudioProjectEditor({
   sessionAssets,
   runtimeHealth,
   runtimeActive,
+  runtimeStartedAt,
   catalog,
   voiceProfiles,
   voiceProfilesState,
@@ -95,6 +97,7 @@ export function StudioProjectEditor({
   sessionAssets: SessionAssetAttachment[];
   runtimeHealth: AIRuntimeHealth | null;
   runtimeActive: boolean;
+  runtimeStartedAt?: string;
   catalog: AIRuntimeCatalogPreparation | null;
   voiceProfiles: TTSVoiceProfile[];
   voiceProfilesState: "idle" | "loading" | "ready" | "error";
@@ -603,6 +606,9 @@ export function StudioProjectEditor({
           <Readiness label="KOL AI" ready={runtimeActive} />
           <Readiness label="Nội dung đã phê duyệt" ready={merchantReady} />
         </div>
+        {runtimeActive && runtimeStartedAt && (
+          <PreparationWindowNotice startedAt={runtimeStartedAt} />
+        )}
         {busyAction === "ai-runtime-start" && (
           <p className="merchant-script-next" role="status">
             Đang chuẩn bị KOL AI, thường mất 1–2 phút. Bạn đừng đóng trang.
