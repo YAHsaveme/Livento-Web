@@ -890,3 +890,66 @@
 .platform-admin__feedback-message {
   white-space: pre-wrap;
 }
+
+
+.platform-admin__navigation {
+  max-width: 1280px;
+  margin: 12px auto 0;
+}
+
+.platform-admin__navigation-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.platform-admin__navigation-tabs button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  background: transparent;
+  color: var(--pa-text-muted);
+}
+
+.platform-admin__navigation-tabs button[aria-current="page"] {
+  border-color: var(--pa-brand-primary);
+  background: var(--pa-surface-raised);
+  color: var(--pa-text);
+}
+
+.platform-admin__navigation-compact {
+  display: none;
+}
+
+.platform-admin__survey-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0 12px;
+}
+
+.platform-admin__survey-controls label {
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+
+.platform-admin__survey-controls select {
+  width: 100%;
+}
+
+@media (max-width: 767px) {
+  .platform-admin__navigation-tabs {
+    display: none;
+  }
+
+  .platform-admin__navigation-compact {
+    display: grid;
+    gap: 6px;
+  }
+
+  .platform-admin__navigation-compact select,
+  .platform-admin__survey-controls label {
+    width: 100%;
+    max-width: none;
+  }
+}

@@ -15,19 +15,23 @@ export const adminNavigationItems = [
   ["audit-security", "Nhật ký & bảo mật"],
 ] as const;
 
-export type AdminViewID = (typeof adminNavigationItems)[number][0];
+export type AdminNavigationItem = (typeof adminNavigationItems)[number];
+export type AdminViewID = AdminNavigationItem[0];
+export const businessNavigationItems = adminNavigationItems.slice(0, 5) as readonly AdminNavigationItem[];
 
 export function AdminNavigation({
   active,
   onChange,
+  items = adminNavigationItems,
 }: {
   active: AdminViewID;
   onChange: (view: AdminViewID) => void;
+  items?: readonly AdminNavigationItem[];
 }) {
   return (
     <nav className="platform-admin__navigation" aria-label="Khu vực quản trị">
       <div className="platform-admin__navigation-tabs">
-        {adminNavigationItems.map(([id, label]) => (
+        {items.map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -41,7 +45,7 @@ export function AdminNavigation({
       <label className="platform-admin__navigation-compact">
         Khu vực quản trị
         <select value={active} onChange={(event) => onChange(event.target.value as AdminViewID)}>
-          {adminNavigationItems.map(([id, label]) => (
+          {items.map(([id, label]) => (
             <option key={id} value={id}>
               {label}
             </option>

@@ -63,3 +63,28 @@ test("all tabular business views provide accessible captions through DataTable",
   for (const name of ["UsersView", "MerchantsView", "FeedbackView", "SurveyContactsPanel"])
     assert.match(view(name), /<DataTable[\s\S]*caption=/, `${name} needs a table caption`);
 });
+
+
+test("dashboard makes all completed business views reachable through bounded navigation", () => {
+  const dashboard = readFileSync(new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url), "utf8");
+  const navigation = readFileSync(new URL("../src/features/platform-admin/AdminNavigation.tsx", import.meta.url), "utf8");
+  for (const name of ["RevenueView", "UsersView", "MerchantsView", "FeedbackView", "SurveyContactsPanel"])
+    assert.ok(dashboard.includes(name), `dashboard must render ${name}`);
+  for (const reader of ["readAdminUsers", "readAdminMerchants", "readFeedbackPage", "readSurveyContacts"])
+    assert.ok(dashboard.includes(reader), `dashboard must load ${reader}`);
+  assert.match(dashboard, /activeView/);
+  for (const id of ["overview", "revenue", "users", "merchants", "feedback"])
+    assert.match(dashboard, new RegExp(`activeView === ["']${id}["']`));
+  assert.match(navigation, /items\s*=\s*adminNavigationItems/);
+  assert.match(dashboard, /businessNavigationItems/);
+});
+
+test("customer search and feedback pagination own separate resettable state", () => {
+  const dashboard = readFileSync(new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url), "utf8");
+  assert.match(dashboard, /userSearch/);
+  assert.match(dashboard, /userOffset/);
+  assert.match(dashboard, /setUserOffset\(0\)/);
+  assert.match(dashboard, /feedbackOffset/);
+  assert.match(dashboard, /surveyChannel/);
+  assert.match(dashboard, /surveyCohort/);
+});

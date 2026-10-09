@@ -5,9 +5,10 @@ import { MetricCard } from "../components/MetricCard";
 import { DataTable } from "../components/DataTable";
 
 const categories: Record<string, string> = { product: "Sản phẩm", livestream: "Phát trực tiếp", ai_quality: "Chất lượng trợ lý", billing: "Thanh toán", usability: "Dễ sử dụng", support: "Hỗ trợ", other: "Khác" };
-export function FeedbackView({ summary, page }: {
+export function FeedbackView({ summary, page, onPageChange }: {
   summary: AdminQueryState<FeedbackSummaryV2>;
   page: AdminQueryState<FeedbackPageV2>;
+  onPageChange?: (offset: number) => void;
 }) {
   return <section aria-labelledby="admin-feedback-title" style={{ overflowWrap: "anywhere", minWidth: 0 }}>
     <h2 id="admin-feedback-title">Ý kiến khách hàng</h2>
@@ -34,7 +35,25 @@ export function FeedbackView({ summary, page }: {
           { key: "plans", label: "Gói dịch vụ", render: row => row.plan_summary.length ? row.plan_summary.map(plan => plan.plan_name).join(", ") : "Chưa có gói dịch vụ" },
         ]} />
         {!page.data.items.length ? <p>Không có ý kiến trong danh sách này.</p> : null}
-        {page.data.has_more ? <p>Còn ý kiến ngoài trang đang hiển thị.</p> : null}
+        {onPageChange ? (
+          <nav className="platform-admin__pagination" aria-label="Phân trang ý kiến khách hàng">
+            <button
+              type="button"
+              disabled={page.data.offset === 0}
+              onClick={() => onPageChange(Math.max(0, page.data.offset - page.data.limit))}
+            >
+              Trang trước
+            </button>
+            <span>Trang {Math.floor(page.data.offset / page.data.limit) + 1}</span>
+            <button
+              type="button"
+              disabled={!page.data.has_more || page.data.offset + page.data.limit > 10000}
+              onClick={() => onPageChange(page.data.offset + page.data.limit)}
+            >
+              Trang sau
+            </button>
+          </nav>
+        ) : page.data.has_more ? <p>Còn ý kiến ngoài trang đang hiển thị.</p> : null}
       </>}
     </section>
   </section>;
