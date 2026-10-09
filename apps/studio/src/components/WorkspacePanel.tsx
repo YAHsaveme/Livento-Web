@@ -6,6 +6,7 @@ import type {
 } from "../types";
 import { MemberManagement } from "./workspace/MemberManagement";
 import { WorkspaceSummary } from "./workspace/WorkspaceSummary";
+import { CustomerContactSettings } from "./CustomerContactSettings";
 
 export function WorkspacePanel({
   workspaces,
@@ -53,6 +54,7 @@ export function WorkspacePanel({
         onTransfer={onTransfer}
         onRevoke={onRevoke}
       />
+      <CustomerContactSettings />
     </div>
   );
 }
