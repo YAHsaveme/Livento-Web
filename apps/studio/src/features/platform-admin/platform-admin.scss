@@ -14,6 +14,7 @@
   background: var(--pa-canvas);
   color: var(--pa-text);
   font-family:
+    "Open Sans",
     Inter,
     ui-sans-serif,
     system-ui,
@@ -111,8 +112,8 @@
     padding-right: 10px;
   }
   :focus-visible {
-    outline: 2px solid var(--pa-cyan);
-    outline-offset: 2px;
+    outline: 3px solid var(--pa-focus);
+    outline-offset: 3px;
   }
   label {
     display: grid;
@@ -122,9 +123,9 @@
     color: var(--pa-muted);
   }
   .platform-admin__primary {
-    background: var(--pa-cyan);
-    border-color: var(--pa-cyan);
-    color: #04101f;
+    background: var(--pa-action-bg);
+    border-color: var(--pa-action-bg);
+    color: var(--pa-action-fg);
     font-weight: 700;
   }
   .platform-admin__primary:hover:not(:disabled) {
@@ -141,6 +142,25 @@
     border-color: transparent;
     background: transparent;
     color: var(--pa-muted);
+  }
+
+  &__skip-link {
+    position: fixed;
+    inset-block-start: 10px;
+    inset-inline-start: 10px;
+    z-index: 100;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 2px solid var(--pa-line-strong);
+    border-radius: 8px;
+    background: var(--pa-action-bg);
+    color: var(--pa-action-fg);
+    font-weight: 700;
+    text-decoration: none;
+    transform: translateY(-160%);
+  }
+  &__skip-link:focus-visible {
+    transform: translateY(0);
   }
 
   /* Brand */
@@ -229,7 +249,7 @@
   /* Sticky bar: identity, filters, section jump. */
   &__bar {
     border-bottom: 1px solid var(--pa-line);
-    background: rgba(5, 11, 23, 0.94);
+    background: color-mix(in srgb, var(--pa-canvas) 94%, transparent);
     padding: 12px 16px 10px;
   }
   &__header,
@@ -668,6 +688,21 @@
       padding-top: 4px;
     }
   }
+  @media (max-width: 390px) {
+    &--login { padding: 16px 10px; }
+    &__login { padding: 24px 18px; }
+    &__filters,
+    &__filters label,
+    &__navigation-compact,
+    &__navigation-compact select { width: 100%; max-width: none; }
+    &__filters .platform-admin__ghost { margin-left: 0; width: 100%; }
+    &__metric-grid,
+    &__overview-grid,
+    &__quality-grid,
+    &__geography-grid { grid-template-columns: minmax(0, 1fr); }
+    &__body { padding-inline: 12px; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     &__skeleton span {
       animation: none;
@@ -952,4 +987,31 @@
     width: 100%;
     max-width: none;
   }
+}
+
+
+@media (forced-colors: active) {
+  .platform-admin {
+    --pa-canvas: Canvas;
+    --pa-surface: Canvas;
+    --pa-surface-raised: Canvas;
+    --pa-text: CanvasText;
+    --pa-text-muted: CanvasText;
+    --pa-line: CanvasText;
+    --pa-line-strong: CanvasText;
+    --pa-focus: Highlight;
+    --pa-action-bg: Highlight;
+    --pa-action-fg: HighlightText;
+  }
+  .platform-admin button,
+  .platform-admin input,
+  .platform-admin select,
+  .platform-admin__metric-card,
+  .platform-admin__section,
+  .platform-admin__table-scroll {
+    border-color: CanvasText;
+  }
+  .platform-admin :focus-visible { outline: 3px solid Highlight; }
+  .platform-admin__primary,
+  .platform-admin__skip-link { background: Highlight; color: HighlightText; }
 }

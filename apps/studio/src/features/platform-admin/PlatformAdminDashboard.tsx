@@ -36,6 +36,7 @@ import {
   type Metric,
 } from "./contracts";
 import { useAdminQuery } from "./useAdminQuery";
+import { rangeQuery, type AdminRangePreset } from "./query";
 import {
   AdminNavigation,
   fullNavigationItems,
@@ -317,9 +318,8 @@ function Metrics({ items }: { items: Metric[] }) {
 function datetime(value: string) {
   return new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 }
-function timeWindow(hours: number) {
-  const now = Date.now();
-  return { from: new Date(now - hours * 3600000).toISOString(), to: new Date(now).toISOString() };
+function operationalView(view: AdminViewID): boolean {
+  return view === "livestream" || view === "ai-quality" || view === "credit-costs";
 }
 
 export function PlatformAdminDashboard() {
@@ -354,8 +354,12 @@ export function PlatformAdminDashboard() {
       setLoginError(status === 401 ? "bad" : status === 429 ? "limited" : "down");
     }
   }
-  const [hours, setHours] = useState(24);
-  const [windowRange, setWindowRange] = useState(() => timeWindow(24));
+  const [rangePreset, setRangePreset] = useState<AdminRangePreset>("day");
+  const [windowRange, setWindowRange] = useState(() => {
+    const initial = rangeQuery("day");
+    return { from: initial.from, to: initial.to };
+  });
+  const [v2Range, setV2Range] = useState(() => rangeQuery("day"));
   const [offset, setOffset] = useState(0);
   const [tab, setTab] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -374,6 +378,24 @@ export function PlatformAdminDashboard() {
   const [surveyCohort, setSurveyCohort] = useState<
     "feedback_followup" | "low_rating" | "active_studio" | "new_customer" | "paying_customer"
   >("feedback_followup");
+  function resetScopedOffsets() {
+    setOffset(0);
+    setUserOffset(0);
+    setMerchantOffset(0);
+    setFeedbackOffset(0);
+    setSurveyOffset(0);
+    setAuditOffset(0);
+  }
+  function applyRangePreset(preset: AdminRangePreset) {
+    const now = new Date();
+    const nextV2 = rangeQuery(preset, now);
+    const operationalPreset: AdminRangePreset = preset === "12m" ? "31d" : preset;
+    const nextOperational = rangeQuery(operationalPreset, now);
+    setRangePreset(preset);
+    setV2Range(nextV2);
+    setWindowRange({ from: nextOperational.from, to: nextOperational.to });
+    resetScopedOffsets();
+  }
   const query = { ...windowRange, limit, offset };
   const key = `${token}|${queryString(query)}|${revision}`;
   const visible = authorized && state?.key === key ? state : null;
@@ -382,7 +404,6 @@ export function PlatformAdminDashboard() {
     : visible.kind === "ready"
       ? { kind: "ready", data: visible.data }
       : { kind: visible.kind };
-  const v2Range = { ...windowRange, bucket: "day" as const };
   const v2Paged = { ...v2Range, limit: 25, offset: 0 };
   const v2Key = `${v2Range.from}|${v2Range.to}|${revision}`;
   const overviewState = useAdminQuery({
@@ -540,7 +561,12 @@ export function PlatformAdminDashboard() {
   }, [key, authorized]);
 
   function refresh() {
-    setWindowRange(timeWindow(hours));
+    const now = new Date();
+    const nextV2 = rangeQuery(rangePreset, now);
+    const operationalPreset: AdminRangePreset = rangePreset === "12m" ? "31d" : rangePreset;
+    const nextOperational = rangeQuery(operationalPreset, now);
+    setV2Range(nextV2);
+    setWindowRange({ from: nextOperational.from, to: nextOperational.to });
     setRevision((value) => value + 1);
   }
 
@@ -710,23 +736,13 @@ export function PlatformAdminDashboard() {
           <label>
             Khoảng thời gian
             <select
-              value={hours}
-              onChange={(event) => {
-                const value = Number(event.target.value);
-                setHours(value);
-                setWindowRange(timeWindow(value));
-                setOffset(0);
-                setUserOffset(0);
-                setMerchantOffset(0);
-                setFeedbackOffset(0);
-                setSurveyOffset(0);
-            setAuditOffset(0);
-                setAuditOffset(0);
-              }}
+              value={rangePreset}
+              onChange={(event) => applyRangePreset(event.target.value as AdminRangePreset)}
             >
-              <option value={24}>24 giờ qua</option>
-              <option value={168}>7 ngày qua</option>
-              <option value={744}>31 ngày qua</option>
+              <option value="day">24 giờ qua</option>
+              <option value="7d">7 ngày qua</option>
+              <option value="31d">31 ngày qua</option>
+              <option value="12m" disabled={operationalView(activeView)}>12 tháng qua</option>
             </select>
           </label>
           <button type="button" className="platform-admin__ghost" onClick={refresh}>
@@ -739,11 +755,8 @@ export function PlatformAdminDashboard() {
           items={fullNavigationItems}
           onChange={(view) => {
             setActiveView(view);
-            setUserOffset(0);
-            setMerchantOffset(0);
-            setFeedbackOffset(0);
-            setSurveyOffset(0);
-            setAuditOffset(0);
+            if (operationalView(view) && rangePreset === "12m") applyRangePreset("31d");
+            else resetScopedOffsets();
           }}
         />
       </div>
@@ -759,11 +772,12 @@ export function PlatformAdminDashboard() {
             feedback: feedbackState,
             livestreamNow,
           }}
-          range={windowRange}
+          range={v2Range}
           clockMs={clock}
         />
         <section className="platform-admin__legacy-detail" aria-labelledby="admin-legacy-title">
           <h2 id="admin-legacy-title">Chi tiết vận hành</h2>
+          {rangePreset === "12m" ? <p className="platform-admin__explanation">Chi tiết vận hành bên dưới dùng 31 ngày gần nhất để giữ đúng giới hạn nguồn dữ liệu vận hành.</p> : null}
           {sections.length > 0 && (
             <div
               className="platform-admin__tabs"
