@@ -353,7 +353,9 @@ export function PlatformAdminDashboard() {
   const [activeView, setActiveView] = useState<AdminViewID>("overview");
   const [userSearch, setUserSearch] = useState("");
   const [userOffset, setUserOffset] = useState(0);
+  const [merchantOffset, setMerchantOffset] = useState(0);
   const [feedbackOffset, setFeedbackOffset] = useState(0);
+  const [surveyOffset, setSurveyOffset] = useState(0);
   const [surveyChannel, setSurveyChannel] = useState<"email" | "phone">("email");
   const [surveyCohort, setSurveyCohort] = useState<
     "feedback_followup" | "low_rating" | "active_studio" | "new_customer" | "paying_customer"
@@ -407,11 +409,12 @@ export function PlatformAdminDashboard() {
     enabled: authorized && activeView === "users",
     load: (signal) => readAdminUsers(token, usersQuery, signal),
   });
+  const merchantsQuery = { ...v2Range, limit: 25, offset: merchantOffset };
   const merchantsState = useAdminQuery({
     token,
-    key: `merchants|${v2Key}`,
+    key: `merchants|${v2Key}|${merchantOffset}`,
     enabled: authorized && activeView === "merchants",
-    load: (signal) => readAdminMerchants(token, v2Paged, signal),
+    load: (signal) => readAdminMerchants(token, merchantsQuery, signal),
   });
   const feedbackPageQuery = { from: v2Range.from, to: v2Range.to, limit: 25, offset: feedbackOffset };
   const feedbackPageState = useAdminQuery({
@@ -424,13 +427,13 @@ export function PlatformAdminDashboard() {
     from: v2Range.from,
     to: v2Range.to,
     limit: 25,
-    offset: 0,
+    offset: surveyOffset,
     channel: surveyChannel,
     cohort: surveyCohort,
   };
   const surveyState = useAdminQuery({
     token,
-    key: `survey|${v2Key}|${surveyChannel}|${surveyCohort}`,
+    key: `survey|${v2Key}|${surveyChannel}|${surveyCohort}|${surveyOffset}`,
     enabled: authorized && activeView === "feedback",
     load: (signal) => readSurveyContacts(token, surveyQuery, signal),
   });
@@ -675,6 +678,10 @@ export function PlatformAdminDashboard() {
                 setHours(value);
                 setWindowRange(timeWindow(value));
                 setOffset(0);
+                setUserOffset(0);
+                setMerchantOffset(0);
+                setFeedbackOffset(0);
+                setSurveyOffset(0);
               }}
             >
               <option value={24}>24 giờ qua</option>
@@ -693,7 +700,9 @@ export function PlatformAdminDashboard() {
           onChange={(view) => {
             setActiveView(view);
             setUserOffset(0);
+            setMerchantOffset(0);
             setFeedbackOffset(0);
+            setSurveyOffset(0);
           }}
         />
       </div>
@@ -1018,7 +1027,7 @@ export function PlatformAdminDashboard() {
             onPageChange={setUserOffset}
           />
         ) : null}
-        {activeView === "merchants" ? <MerchantsView state={merchantsState} /> : null}
+        {activeView === "merchants" ? <MerchantsView state={merchantsState} onPageChange={setMerchantOffset} /> : null}
         {activeView === "feedback" ? (
           <>
             <FeedbackView
@@ -1029,14 +1038,14 @@ export function PlatformAdminDashboard() {
             <div className="platform-admin__survey-controls">
               <label>
                 Kênh liên hệ khảo sát
-                <select value={surveyChannel} onChange={(event) => setSurveyChannel(event.target.value as "email" | "phone")}>
+                <select value={surveyChannel} onChange={(event) => { setSurveyChannel(event.target.value as "email" | "phone"); setSurveyOffset(0); }}>
                   <option value="email">Email</option>
                   <option value="phone">Điện thoại</option>
                 </select>
               </label>
               <label>
                 Nhóm khách hàng
-                <select value={surveyCohort} onChange={(event) => setSurveyCohort(event.target.value as typeof surveyCohort)}>
+                <select value={surveyCohort} onChange={(event) => { setSurveyCohort(event.target.value as typeof surveyCohort); setSurveyOffset(0); }}>
                   <option value="feedback_followup">Đồng ý liên hệ lại sau góp ý</option>
                   <option value="low_rating">Đánh giá thấp</option>
                   <option value="active_studio">Đang sử dụng Studio</option>
@@ -1046,7 +1055,7 @@ export function PlatformAdminDashboard() {
               </label>
             </div>
             {surveyState.kind === "ready" ? (
-              <SurveyContactsPanel data={surveyState.data} />
+              <SurveyContactsPanel data={surveyState.data} onPageChange={setSurveyOffset} />
             ) : (
               <AdminState kind={surveyState.kind === "idle" ? "loading" : surveyState.kind} />
             )}

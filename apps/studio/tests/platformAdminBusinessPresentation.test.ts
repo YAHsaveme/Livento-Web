@@ -56,7 +56,7 @@ test("survey contacts enforce channel minimization and provide no send or export
   assert.match(source, /row\.phone \?\? "Chưa có số điện thoại"/);
   assert.match(source, /evaluated_candidates/);
   assert.match(source, /has_more_candidates/);
-  assert.doesNotMatch(source, /<button|download=|>\s*Xuất|gửi khảo sát|copy-all/i);
+  assert.doesNotMatch(source, /download=|>\s*Xuất|gửi khảo sát|copy-all|>\s*Gửi\b/i);
 });
 
 test("all tabular business views provide accessible captions through DataTable", () => {
@@ -87,4 +87,20 @@ test("customer search and feedback pagination own separate resettable state", ()
   assert.match(dashboard, /feedbackOffset/);
   assert.match(dashboard, /surveyChannel/);
   assert.match(dashboard, /surveyCohort/);
+});
+
+
+test("merchant, feedback and survey pagination are independently reachable and reset with scope changes", () => {
+  const dashboard = readFileSync(new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url), "utf8");
+  const merchants = view("MerchantsView");
+  const survey = view("SurveyContactsPanel");
+  for (const state of ["merchantOffset", "feedbackOffset", "surveyOffset"])
+    assert.ok(dashboard.includes(state), `missing ${state}`);
+  assert.match(merchants, /onPageChange/);
+  assert.match(survey, /onPageChange/);
+  assert.match(dashboard, /setMerchantOffset\(0\)/);
+  assert.match(dashboard, /setFeedbackOffset\(0\)/);
+  assert.match(dashboard, /setSurveyOffset\(0\)/);
+  assert.match(dashboard, /offset:\s*merchantOffset/);
+  assert.match(dashboard, /offset:\s*surveyOffset/);
 });

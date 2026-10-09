@@ -1,7 +1,10 @@
 import type { SurveyContactsV2 } from "../contracts";
 import { DataTable } from "../components/DataTable";
 
-export function SurveyContactsPanel({ data }: { data: SurveyContactsV2 }) {
+export function SurveyContactsPanel({ data, onPageChange }: {
+  data: SurveyContactsV2;
+  onPageChange?: (offset: number) => void;
+}) {
   return <section aria-labelledby="admin-survey-contacts-title" style={{ overflowWrap: "anywhere", minWidth: 0 }}>
     <h2 id="admin-survey-contacts-title">Khách hàng đủ điều kiện liên hệ khảo sát</h2>
     <p>Đây là danh sách liên hệ đủ điều kiện theo sự đồng ý của khách hàng để tham khảo.</p>
@@ -17,6 +20,13 @@ export function SurveyContactsPanel({ data }: { data: SurveyContactsV2 }) {
           : { key: "phone", label: "Số điện thoại", render: row => <span className="platform-admin__wrap-text">{row.phone ?? "Chưa có số điện thoại"}</span> },
       ]} />
       {!data.items.length ? <p>Không có khách hàng đủ điều kiện trong danh sách này.</p> : null}
+      {onPageChange ? (
+        <nav className="platform-admin__pagination" aria-label="Phân trang khách hàng đủ điều kiện khảo sát">
+          <button type="button" disabled={data.offset === 0} onClick={() => onPageChange(Math.max(0, data.offset - data.limit))}>Trang trước</button>
+          <span>Trang {Math.floor(data.offset / data.limit) + 1}</span>
+          <button type="button" disabled={!data.has_more_candidates || data.offset + data.limit > 10000} onClick={() => onPageChange(data.offset + data.limit)}>Trang sau</button>
+        </nav>
+      ) : null}
     </>}
   </section>;
 }

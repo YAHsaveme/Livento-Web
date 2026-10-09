@@ -3,7 +3,10 @@ import type { AdminQueryState } from "../useAdminQuery";
 import { AdminState } from "../components/AdminState";
 import { DataTable } from "../components/DataTable";
 
-export function MerchantsView({ state }: { state: AdminQueryState<AdminMerchantsV2> }) {
+export function MerchantsView({ state, onPageChange }: {
+  state: AdminQueryState<AdminMerchantsV2>;
+  onPageChange?: (offset: number) => void;
+}) {
   return <section aria-labelledby="admin-merchants-title" style={{ overflowWrap: "anywhere", minWidth: 0 }}>
     <h2 id="admin-merchants-title">Cửa hàng</h2>
     {state.kind !== "ready" ? <AdminState kind={state.kind === "idle" ? "loading" : state.kind} /> : <>
@@ -15,6 +18,13 @@ export function MerchantsView({ state }: { state: AdminQueryState<AdminMerchants
         { key: "customers", label: "Khách hàng", render: row => row.customers },
       ]} />
       {!state.data.items.length ? <p>Không có cửa hàng trong danh sách này.</p> : null}
+      {onPageChange ? (
+        <nav className="platform-admin__pagination" aria-label="Phân trang cửa hàng">
+          <button type="button" disabled={state.data.offset === 0} onClick={() => onPageChange(Math.max(0, state.data.offset - state.data.limit))}>Trang trước</button>
+          <span>Trang {Math.floor(state.data.offset / state.data.limit) + 1}</span>
+          <button type="button" disabled={state.data.offset + state.data.limit >= state.data.total || state.data.offset + state.data.limit > 10000} onClick={() => onPageChange(state.data.offset + state.data.limit)}>Trang sau</button>
+        </nav>
+      ) : null}
     </>}
   </section>;
 }
