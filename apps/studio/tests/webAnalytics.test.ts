@@ -50,6 +50,14 @@ describe("first-party web analytics privacy contract", () => {
     assert.equal(browserRequestsPrivacy({ doNotTrack: "0" } as Navigator), false);
   });
 
+
+  it("discloses active-use timing and only coarse geography without fingerprinting", () => {
+    const consent = readFileSync("../site/components/WebAnalyticsConsent.tsx", "utf8");
+    assert.match(consent, /thời gian sử dụng đang hoạt động/);
+    assert.match(consent, /tỉnh\/thành ở mức khái quát/);
+    assert.match(consent, /Không fingerprint, không lưu nội dung biểu mẫu/);
+    assert.doesNotMatch(consent, /GPS chính xác|vị trí chính xác|địa chỉ chính xác/);
+  });
   it("routes public consent and event ingestion to analytics-service during local development", () => {
     const viteConfig = readFileSync("vite.config.ts", "utf8");
     assert.match(

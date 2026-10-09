@@ -67,8 +67,8 @@ export function WebAnalyticsConsent() {
       <div>
         <strong id="analytics-consent-title">Đo lường để cải thiện trải nghiệm</strong>
         <p>
-          LIVENTO chỉ ghi lượt xem trang và thao tác chính sau khi bạn đồng ý. Không fingerprint,
-          không lưu nội dung biểu mẫu.
+          LIVENTO chỉ đo lượt xem, thao tác chính, thời gian sử dụng đang hoạt động và khu vực
+          tỉnh/thành ở mức khái quát khi có dữ liệu. Không fingerprint, không lưu nội dung biểu mẫu.
         </p>
         <a href="/quyen-rieng-tu">Xem cách bảo vệ dữ liệu</a>
       </div>
