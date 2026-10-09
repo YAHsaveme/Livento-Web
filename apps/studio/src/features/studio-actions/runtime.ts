@@ -21,12 +21,14 @@ import { catalogPreparationFromSession } from "./support";
 import { addPending } from "../merchant-outcomes/pendingCommands";
 import {
   CommandUnconfirmed,
+  EXECUTION_ALIVE_MESSAGE,
   canRunCommand,
   correlates,
   createCommandIntents,
   isP0Execution,
   isRuntimeGone,
   isUnknownSendFailure,
+  isUseExecutionCommand,
   outcomesLiveFor,
   requireAppliedCommand,
   captureTargetGeneration,
@@ -36,6 +38,29 @@ import {
 } from "./executionOutcome";
 import { DIRECT_INPUT_DISABLED_NOTICE } from "./directInput";
 import { startGuidedPreparation, withGuidedErrors } from "./guidedSession";
+
+// Bounded refresh of the shown execution state before an on-air stop. A failed read invalidates the
+// cache so a stale capability can never route a command. Every on-air stop button (Kết thúc and
+// Dừng KOL AI) goes through it, so both choose the controlled End command the same way.
+export async function refreshExecutionState(tenantID: string, streamID: string): Promise<void> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      // A hung Runtime must not hold Stop for the full API timeout: 4s per try.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const loaded = await Promise.race([
+        api.getAIRuntimeExecution(tenantID, streamID),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("timeout")), 4000);
+        }),
+      ]).finally(() => clearTimeout(timer));
+      shownExecutions.observe(tenantID, streamID, loaded);
+      return;
+    } catch {
+      shownExecutions.forget(streamID);
+      if (attempt < 1) await new Promise((done) => setTimeout(done, 250));
+    }
+  }
+}
 
 // P0-FB-016: a fresh command_id per click; same-click retries replay it.
 const commandIntents = createCommandIntents();
@@ -296,7 +321,11 @@ export function createRuntimeActions(context: RuntimeContext) {
         // End is valid only once on air; before live use the pre-live runtime stop.
         // Server signals only: readiness.preparation_mode and the runtime session marker.
         const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
-        if (onAir && (await isP0(session.metadata)) && canSend("end")) {
+        const p0OnAir = onAir && (await isP0(session.metadata));
+        // Same discovery as "Kết thúc": without it the capability may not be loaded yet and the
+        // click would fall to the pre-live stop, which the server refuses while the AI is live.
+        if (p0OnAir) await refreshExecutionState(activeTenantID, selectedStream.id);
+        if (p0OnAir && canSend("end")) {
           await sendExecutionCommand(
             activeTenantID,
             selectedStream.id,
@@ -308,7 +337,10 @@ export function createRuntimeActions(context: RuntimeContext) {
           );
           return api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         }
-        return api.stopAIRuntime(activeTenantID, selectedStream.id);
+        return api.stopAIRuntime(activeTenantID, selectedStream.id).catch((error) => {
+          if (isUseExecutionCommand(error)) throw new Error(EXECUTION_ALIVE_MESSAGE);
+          throw error;
+        });
       },
       (session) => {
         setRuntimeSession(session);
