@@ -64,6 +64,8 @@ export function MerchantScriptReview({
   const [parts, setParts] = useState<Record<string, string[]>>({});
   const [facts, setFacts] = useState<Record<string, Fact>>({});
   const [progress, setProgress] = useState<ScriptGeneration | null>(null);
+  // Bumped to re-read the parts from the preparation after a successful generation.
+  const [syncTick, setSyncTick] = useState(0);
   // Parts the person already typed in are never overwritten by a refresh or a late answer.
   const touched = useRef(new Set<string>());
   // Text the person had before "AI soạn lại" restarted the script: if the AI fails, it comes back.
@@ -135,7 +137,7 @@ export function MerchantScriptReview({
       }
       return next;
     });
-  }, [preparation, scope]);
+  }, [preparation, scope, syncTick]);
 
   // The Runtime only writes parts for products that have no text yet. To replace existing text the
   // preparation is started over, so the new script is written for every product.
@@ -144,7 +146,12 @@ export function MerchantScriptReview({
     setProgress(null);
     touched.current = new Set<string>();
     backup.current = hasText ? parts : null;
-    if (await onGenerate(Boolean(preparation) && !hasText, setProgress)) backup.current = null;
+    if (await onGenerate(Boolean(preparation) && !hasText, setProgress)) {
+      // It worked: the new script replaces what was kept as a backup, also on screen.
+      backup.current = null;
+      touched.current = new Set<string>();
+      setSyncTick((tick) => tick + 1);
+    }
   };
   const generating = busy && progress?.status === "running";
   const progressLine = progress

@@ -567,6 +567,9 @@ export function createRuntimeActions(context: RuntimeContext) {
   ): Promise<void> {
     const tenantID = activeTenantID;
     const sessionID = selectedStream.id;
+    // The scope is taken before the first await: if the person switches session while this read is
+    // pending, the result must not be written into the other session's screen.
+    const issuedScope = runAction.capture?.().scope;
     let running: ScriptGeneration;
     try {
       running = await api.getMerchantScriptGeneration(tenantID, sessionID);
@@ -580,7 +583,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       "AI soạn kịch bản",
       (fx) => followGeneration(tenantID, sessionID, running, onProgress, fx),
       undefined,
-      { fence: true, scope: runAction.capture?.().scope },
+      { fence: true, scope: issuedScope },
     );
   }
 
