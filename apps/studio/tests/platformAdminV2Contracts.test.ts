@@ -4,6 +4,9 @@ import {
   parseAdminOverview,
   parseAdminRevenue,
   parseFeedbackSummary,
+  parseGeography,
+  parseDataQuality,
+  parseStudioAnalytics,
   parseSurveyContacts,
   parseWebAnalytics,
 } from "../src/features/platform-admin/contracts.ts";
@@ -78,7 +81,7 @@ const revenue = {
 const webAnalytics = {
   bucket: "day",
   summary: {
-    surface: "web",
+    surface: "website",
     from,
     to,
     now: to,
@@ -92,7 +95,7 @@ const webAnalytics = {
     wau: available(8),
     mau: missing,
     top_routes: { availability: "available", items: [{ key: "/", events: 10 }] },
-    top_features: { availability: "unsupported", items: [], reason: "not_applicable" },
+    top_features: { availability: "unsupported", items: null, reason: "not_applicable" },
     retention_d7: {
       availability: "unknown",
       cohort_users: null,
@@ -155,8 +158,42 @@ test("B analytics parser keeps unknown distinct from zero and validates surface/
   const parsed = parseWebAnalytics(webAnalytics);
   assert.equal(parsed.summary.users.value, 8);
   assert.equal(parsed.summary.mau.value, null);
+  assert.deepEqual(parsed.summary.top_features.items, []);
   assert.throws(() => parseWebAnalytics({ ...webAnalytics, summary: { ...webAnalytics.summary, surface: "studio" } }));
   assert.throws(() => parseWebAnalytics({ ...webAnalytics, summary: { ...webAnalytics.summary, users: { availability: "unknown", value: 0 } } }));
+});
+
+test("analytics parsers accept backend website discriminator, nil rankings, empty retention and website geo/quality", () => {
+  const emptyRetentionStudio = {
+    ...webAnalytics,
+    summary: {
+      ...webAnalytics.summary,
+      surface: "studio",
+      top_features: { availability: "unknown", items: null, reason: "producer_unavailable" },
+      retention_d7: {
+        availability: "available",
+        cohort_users: 0,
+        returning_users: 0,
+        rate: null,
+        reason: "empty_cohort",
+      },
+    },
+  };
+  const studio = parseStudioAnalytics(emptyRetentionStudio);
+  assert.deepEqual(studio.summary.top_features.items, []);
+  assert.equal(studio.summary.retention_d7.rate, null);
+
+  const metric = { availability: "available", value: 50, reason: "" };
+  const geo = parseGeography({
+    website: { surface: "website", from, to, availability: "available", coverage_scope: "coarse_region", history_availability: "available", total_events: 10, covered_events: 5, unknown_events: 5, region_coverage_percent: metric, regions: [] },
+    studio: { surface: "studio", from, to, availability: "available", coverage_scope: "coarse_region", history_availability: "available", total_events: 10, covered_events: 5, unknown_events: 5, region_coverage_percent: metric, regions: [] },
+  });
+  assert.equal(geo.website.surface, "website");
+
+  const timestamp = { availability: "available", value: to };
+  const qualitySurface = (surface) => ({ surface, from, to, coverage_scope: "bounded", latest_ingested_event_at: timestamp, latest_occurred_event_at: timestamp, source_freshness_seconds: metric, average_ingestion_lag_seconds: metric, heartbeat_producer_available: metric, region_coverage_percent: metric, consented_event_coverage: metric, duplicate_events: metric, rejected_events: metric });
+  const quality = parseDataQuality({ website: qualitySurface("website"), studio: qualitySurface("studio") });
+  assert.equal(quality.website.surface, "website");
 });
 
 test("survey contacts remain channel-minimized and reject opposite-channel PII", () => {

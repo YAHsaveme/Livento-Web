@@ -380,7 +380,7 @@ export interface AnalyticsRetentionV2 {
 export interface AnalyticsSurfaceReportV2 {
   bucket: "day" | "week" | "month" | "year";
   summary: {
-    surface: "web" | "studio";
+    surface: "website" | "studio";
     from: string;
     to: string;
     now: string;
@@ -415,7 +415,7 @@ export interface AnalyticsGeographyV2 {
   studio: AnalyticsGeographySurfaceV2;
 }
 export interface AnalyticsGeographySurfaceV2 {
-  surface: "web" | "studio";
+  surface: "website" | "studio";
   from: string;
   to: string;
   availability: AnalyticsAvailability;
@@ -428,7 +428,7 @@ export interface AnalyticsGeographySurfaceV2 {
   regions: { country_code: string; region_code: string; region_name?: string; accuracy_class: string; events: number }[];
 }
 export interface AnalyticsQualitySurfaceV2 {
-  surface: "web" | "studio";
+  surface: "website" | "studio";
   from: string;
   to: string;
   coverage_scope: string;
@@ -444,60 +444,87 @@ export interface AnalyticsQualitySurfaceV2 {
 }
 export interface AnalyticsDataQualityV2 { website: AnalyticsQualitySurfaceV2; studio: AnalyticsQualitySurfaceV2 }
 
-function analyticsRanking(value: unknown): value is AnalyticsRankingV2 {
-  return record(value) && ["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability)) &&
-    (value.reason === undefined || typeof value.reason === "string") && Array.isArray(value.items) && value.items.length <= 100 &&
-    value.items.every((item) => record(item) && typeof item.key === "string" && item.key.length <= 160 && nonNegativeInteger(item.events)) &&
-    (value.availability === "available" || value.items.length === 0);
+function parseAnalyticsRanking(value: unknown): AnalyticsRankingV2 | null {
+  if (!record(value) || !["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability)) ||
+      (value.reason !== undefined && typeof value.reason !== "string")) return null;
+  const rawItems = value.items === null ? [] : value.items;
+  if (!Array.isArray(rawItems) || rawItems.length > 100 ||
+      !rawItems.every((item) => record(item) && typeof item.key === "string" && item.key.length > 0 && item.key.length <= 256 && nonNegativeInteger(item.events)) ||
+      (value.availability !== "available" && rawItems.length > 0)) return null;
+  return { availability: value.availability as AnalyticsAvailability, items: rawItems as AnalyticsBreakdownV2[], ...(typeof value.reason === "string" ? { reason: value.reason } : {}) };
 }
-function analyticsRetention(value: unknown): value is AnalyticsRetentionV2 {
-  if (!record(value) || !["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability)) || (value.reason !== undefined && typeof value.reason !== "string")) return false;
-  if (value.availability !== "available") return value.cohort_users === null && value.returning_users === null && value.rate === null;
-  return nonNegativeInteger(value.cohort_users) && nonNegativeInteger(value.returning_users) && nonNegativeNumber(value.rate) && Number(value.rate) <= 1;
+function parseAnalyticsRetention(value: unknown): AnalyticsRetentionV2 | null {
+  if (!record(value) || !["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability)) ||
+      (value.reason !== undefined && typeof value.reason !== "string")) return null;
+  if (value.availability !== "available") {
+    if (value.cohort_users !== null || value.returning_users !== null || value.rate !== null) return null;
+  } else {
+    if (!nonNegativeInteger(value.cohort_users) || !nonNegativeInteger(value.returning_users) || Number(value.returning_users) > Number(value.cohort_users)) return null;
+    if (Number(value.cohort_users) === 0) {
+      if (Number(value.returning_users) !== 0 || value.rate !== null) return null;
+    } else if (!nonNegativeNumber(value.rate) || Number(value.rate) > 1) return null;
+  }
+  return value as unknown as AnalyticsRetentionV2;
 }
-function analyticsSurface(value: unknown, expected: "web" | "studio"): value is AnalyticsSurfaceReportV2 {
-  if (!record(value) || !["day", "week", "month", "year"].includes(String(value.bucket)) || !record(value.summary) || !record(value.series)) return false;
+function parseAnalyticsSurface(value: unknown, expected: "website" | "studio"): AnalyticsSurfaceReportV2 | null {
+  if (!record(value) || !["day", "week", "month", "year"].includes(String(value.bucket)) || !record(value.summary) || !record(value.series)) return null;
   const summary = value.summary;
-  if (summary.surface !== expected || !validDate(summary.from) || !validDate(summary.to) || !validDate(summary.now) || Date.parse(String(summary.to)) <= Date.parse(String(summary.from))) return false;
+  if (summary.surface !== expected || !validDate(summary.from) || !validDate(summary.to) || !validDate(summary.now) || Date.parse(String(summary.to)) <= Date.parse(String(summary.from))) return null;
   for (const key of ["users", "sessions", "sessions_per_user", "average_engaged_seconds", "active_now", "active_30m", "dau", "wau", "mau"])
-    if (!measuredValue(summary[key])) return false;
-  if (!analyticsRanking(summary.top_routes) || !analyticsRanking(summary.top_features) || !analyticsRetention(summary.retention_d7)) return false;
+    if (!measuredValue(summary[key])) return null;
+  const topRoutes = parseAnalyticsRanking(summary.top_routes);
+  const topFeatures = parseAnalyticsRanking(summary.top_features);
+  const retention = parseAnalyticsRetention(summary.retention_d7);
+  if (!topRoutes || !topFeatures || !retention) return null;
+  const rawPoints = value.series.points === null ? [] : value.series.points;
   if (!["available", "unknown", "unsupported", "unavailable"].includes(String(value.series.availability)) || value.series.bucket !== value.bucket ||
-      (value.series.reason !== undefined && typeof value.series.reason !== "string") || !Array.isArray(value.series.points) || value.series.points.length > 400 ||
-      !value.series.points.every((point) => record(point) && validDate(point.timestamp) && nonNegativeInteger(point.users) && nonNegativeInteger(point.sessions) && nonNegativeInteger(point.events)) ||
-      (value.series.availability !== "available" && value.series.points.length !== 0)) return false;
-  return true;
+      (value.series.reason !== undefined && typeof value.series.reason !== "string") || !Array.isArray(rawPoints) || rawPoints.length > 367 ||
+      !rawPoints.every((point) => record(point) && validDate(point.timestamp) && nonNegativeInteger(point.users) && nonNegativeInteger(point.sessions) && nonNegativeInteger(point.events)) ||
+      (value.series.availability !== "available" && rawPoints.length !== 0)) return null;
+  return {
+    ...value,
+    summary: { ...summary, top_routes: topRoutes, top_features: topFeatures, retention_d7: retention },
+    series: { ...value.series, points: rawPoints },
+  } as unknown as AnalyticsSurfaceReportV2;
 }
 export function parseWebAnalytics(value: unknown): AnalyticsSurfaceReportV2 {
-  if (!analyticsSurface(value, "web")) throw new Error("INVALID_RESPONSE");
-  return value;
+  const parsed = parseAnalyticsSurface(value, "website");
+  if (!parsed) throw new Error("INVALID_RESPONSE");
+  return parsed;
 }
 export function parseStudioAnalytics(value: unknown): AnalyticsSurfaceReportV2 {
-  if (!analyticsSurface(value, "studio")) throw new Error("INVALID_RESPONSE");
-  return value;
+  const parsed = parseAnalyticsSurface(value, "studio");
+  if (!parsed) throw new Error("INVALID_RESPONSE");
+  return parsed;
 }
 export function parseRealtime(value: unknown): AnalyticsRealtimeV2 {
   if (!record(value) || !validDate(value.now) || !measuredValue(value.website_active_5m) || !measuredValue(value.website_active_30m) || !measuredValue(value.studio_online_2m)) throw new Error("INVALID_RESPONSE");
   return value as unknown as AnalyticsRealtimeV2;
 }
-function geoSurface(value: unknown, expected: "web" | "studio"): value is AnalyticsGeographySurfaceV2 {
+function parseGeoSurface(value: unknown, expected: "website" | "studio"): AnalyticsGeographySurfaceV2 | null {
   const nullableCount = (v: unknown) => v === null || nonNegativeInteger(v);
-  return record(value) && value.surface === expected && validDate(value.from) && validDate(value.to) && Date.parse(String(value.to)) > Date.parse(String(value.from)) &&
-    ["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability)) && typeof value.coverage_scope === "string" && typeof value.history_availability === "string" &&
-    nullableCount(value.total_events) && nullableCount(value.covered_events) && nullableCount(value.unknown_events) && measuredValue(value.region_coverage_percent) &&
-    Array.isArray(value.regions) && value.regions.length <= 100 && value.regions.every((region) => record(region) && typeof region.country_code === "string" && region.country_code.length <= 8 && typeof region.region_code === "string" && region.region_code.length <= 32 && (region.region_name === undefined || typeof region.region_name === "string") && typeof region.accuracy_class === "string" && nonNegativeInteger(region.events)) &&
-    (value.availability === "available" || value.regions.length === 0);
+  if (!record(value)) return null;
+  const regions = value.regions === null ? [] : value.regions;
+  if (value.surface !== expected || !validDate(value.from) || !validDate(value.to) || Date.parse(String(value.to)) <= Date.parse(String(value.from)) ||
+      !["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability)) || !["available", "unknown", "unsupported", "unavailable"].includes(String(value.history_availability)) ||
+      typeof value.coverage_scope !== "string" || !nullableCount(value.total_events) || !nullableCount(value.covered_events) || !nullableCount(value.unknown_events) || !measuredValue(value.region_coverage_percent) ||
+      !Array.isArray(regions) || regions.length > 20 || !regions.every((region) => record(region) && typeof region.country_code === "string" && region.country_code.length <= 7 && typeof region.region_code === "string" && region.region_code.length <= 16 && (region.region_name === undefined || (typeof region.region_name === "string" && region.region_name.length <= 120)) && typeof region.accuracy_class === "string" && region.accuracy_class.length <= 16 && nonNegativeInteger(region.events))) return null;
+  if (value.total_events !== null && value.covered_events !== null && Number(value.covered_events) > Number(value.total_events)) return null;
+  return { ...value, regions } as unknown as AnalyticsGeographySurfaceV2;
 }
 export function parseGeography(value: unknown): AnalyticsGeographyV2 {
-  if (!record(value) || !geoSurface(value.website, "web") || !geoSurface(value.studio, "studio")) throw new Error("INVALID_RESPONSE");
-  return value as unknown as AnalyticsGeographyV2;
+  if (!record(value)) throw new Error("INVALID_RESPONSE");
+  const website = parseGeoSurface(value.website, "website");
+  const studio = parseGeoSurface(value.studio, "studio");
+  if (!website || !studio) throw new Error("INVALID_RESPONSE");
+  return { website, studio };
 }
-function qualitySurface(value: unknown, expected: "web" | "studio"): value is AnalyticsQualitySurfaceV2 {
+function qualitySurface(value: unknown, expected: "website" | "studio"): value is AnalyticsQualitySurfaceV2 {
   if (!record(value) || value.surface !== expected || !validDate(value.from) || !validDate(value.to) || Date.parse(String(value.to)) <= Date.parse(String(value.from)) || typeof value.coverage_scope !== "string" || !timestampValue(value.latest_ingested_event_at) || !timestampValue(value.latest_occurred_event_at)) return false;
   return ["source_freshness_seconds", "average_ingestion_lag_seconds", "heartbeat_producer_available", "region_coverage_percent", "consented_event_coverage", "duplicate_events", "rejected_events"].every((key) => measuredValue(value[key]));
 }
 export function parseDataQuality(value: unknown): AnalyticsDataQualityV2 {
-  if (!record(value) || !qualitySurface(value.website, "web") || !qualitySurface(value.studio, "studio")) throw new Error("INVALID_RESPONSE");
+  if (!record(value) || !qualitySurface(value.website, "website") || !qualitySurface(value.studio, "studio")) throw new Error("INVALID_RESPONSE");
   return value as unknown as AnalyticsDataQualityV2;
 }
 
