@@ -18,6 +18,8 @@ import { StudioVoiceCommand } from "./StudioVoiceCommand";
 import type { StudioVoiceAction } from "./studioVoiceCommands";
 import { isMerchantPreparationReady } from "../../features/studio-actions/merchantPreparationReadiness";
 
+import { forgetOpenSession, readOpenSession, rememberOpenSession } from "../../studio/openSession";
+
 const terminalProjectStatuses = new Set(["ended", "canceled", "failed"]);
 const completedEgressStatuses = new Set(["EGRESS_COMPLETE", "EGRESS_FAILED", "EGRESS_ABORTED"]);
 
@@ -59,7 +61,35 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   const activeMedia = mediaSources.length > 0 ? mediaSources : liveAvatarMediaToken;
   const [creatingNew, setCreatingNew] = useState(false);
   const [creationIdentity, setCreationIdentity] = useState<GuidedSessionIdentity | null>(null);
-  const [entryMode, setEntryMode] = useState<"launcher" | "studio">("launcher");
+  // The open session survives leaving this screen (Products tab, F5, Back) so the person returns to
+  // the session they were preparing instead of the project list.
+  const [entryMode, setEntryMode] = useState<"launcher" | "studio">(() =>
+    readOpenSession() === selectedStream.id && !terminalProjectStatuses.has(selectedStream.status)
+      ? "studio"
+      : "launcher",
+  );
+  // When a live session ends, say so and go back to the project list instead of leaving a dead room.
+  const [endedNotice, setEndedNotice] = useState("");
+  const previousStatus = useRef({ id: selectedStream.id, status: selectedStream.status });
+  useEffect(() => {
+    const before = previousStatus.current;
+    previousStatus.current = { id: selectedStream.id, status: selectedStream.status };
+    if (
+      before.id === selectedStream.id &&
+      ["live", "paused", "ending"].includes(before.status) &&
+      terminalProjectStatuses.has(selectedStream.status)
+    ) {
+      setEndedNotice(
+        `Phiên “${selectedStream.title}” đã kết thúc. Bạn có thể xem lại thông tin trong danh sách, hoặc tạo bản chỉnh sửa từ phiên này để phát lại.`,
+      );
+      forgetOpenSession();
+      setEntryMode("launcher");
+    }
+  }, [selectedStream.id, selectedStream.status, selectedStream.title]);
+  const showLauncher = () => {
+    forgetOpenSession();
+    setEntryMode("launcher");
+  };
   const [openedProjectID, setOpenedProjectID] = useState("");
   const [createdSessionID, setCreatedSessionID] = useState("");
   const [selectedDestinationIDs, setSelectedDestinationIDs] = useState<string[]>(() =>
@@ -85,6 +115,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     (item) => Boolean(item.recording_artifact_id) && !completedEgressStatuses.has(item.status),
   );
   const observedStreamID = useRef(selectedStream.id);
+  const restoredOpenSession = useRef(false);
   const destinationHydratedStreamID = useRef("");
   const shadowBridgeHandled = useRef(false);
 
@@ -143,6 +174,20 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     );
     setSelectedDestinationIDs((current) => current.filter((id) => activeIDs.has(id)));
   }, [destinations]);
+
+  useEffect(() => {
+    if (entryMode === "studio" && !creatingNew) rememberOpenSession(selectedStream.id);
+  }, [entryMode, creatingNew, selectedStream.id]);
+
+  useEffect(() => {
+    if (restoredOpenSession.current || !snapshotReady) return;
+    restoredOpenSession.current = true;
+    if (
+      readOpenSession() === selectedStream.id &&
+      !terminalProjectStatuses.has(selectedStream.status)
+    )
+      setEntryMode("studio");
+  }, [snapshotReady, selectedStream.id, selectedStream.status]);
 
   useEffect(() => {
     if (shadowBridgeHandled.current) return;
@@ -276,7 +321,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         return;
       }
       case "open_projects":
-        setEntryMode("launcher");
+        showLauncher();
         setVoiceFeedback("Đã mở danh sách phiên.");
         return;
       case "refresh":
@@ -409,6 +454,18 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     return (
       <div className="guided-studio is-project-launcher">
         {!canOperate && <PermissionBanner />}
+        {endedNotice && (
+          <p className="merchant-script-next" role="status">
+            {endedNotice}{" "}
+            <button
+              type="button"
+              className="session-products-link"
+              onClick={() => setEndedNotice("")}
+            >
+              Đã hiểu
+            </button>
+          </p>
+        )}
         <StudioProjectLauncher
           streams={streams}
           hosts={props.hosts}
@@ -434,7 +491,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         <StudioToolbar
           {...props}
           onNewJourney={startNewJourney}
-          onProjects={() => setEntryMode("launcher")}
+          onProjects={() => showLauncher()}
           voiceControl={voiceControl}
         />
         {!canOperate && <PermissionBanner />}
@@ -483,7 +540,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
       <StudioToolbar
         {...props}
         onNewJourney={startNewJourney}
-        onProjects={() => setEntryMode("launcher")}
+        onProjects={() => showLauncher()}
         creatingNew={creatingNew}
         voiceControl={voiceControl}
       />
@@ -529,6 +586,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             sessionAssets={props.sessionAssets}
             runtimeHealth={runtimeHealth}
             runtimeActive={runtimeActive}
+            runtimeStartedAt={runtimeSession?.started_at || runtimeSession?.created_at}
             catalog={runtimeCatalog}
             voiceProfiles={props.voiceProfiles}
             voiceProfilesState={props.voiceProfilesState}
@@ -545,6 +603,9 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             merchantPreparation={props.merchantPreparation}
             merchantPreparationBinding={props.merchantPreparationBinding}
             onCreateMerchantPreparation={props.onCreateMerchantPreparation}
+            onGenerateMerchantScript={props.onGenerateMerchantScript}
+            onCancelMerchantScript={props.onCancelMerchantScript}
+            onResumeMerchantScript={props.onResumeMerchantScript}
             onSaveMerchantPreparationDrafts={props.onSaveMerchantPreparationDrafts}
             onSubmitMerchantPreparation={props.onSubmitMerchantPreparation}
             onApproveMerchantPreparation={props.onApproveMerchantPreparation}

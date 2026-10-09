@@ -296,3 +296,19 @@
   max-width: 72ch;
   padding: 30px 32px 24px;
 }
+
+// A button that cannot be pressed yet must still be readable: the person needs to see what it is and
+// that it is waiting for something, not mistake it for an empty space.
+.studio-primary-button:disabled {
+  color: #c9d7e8;
+  background: #243a57;
+  border: 1px dashed rgba(201, 215, 232, 0.55);
+  opacity: 1;
+}
+
+.studio-secondary-button:disabled,
+.studio-icon-button:disabled {
+  color: #9fb2c8;
+  border-style: dashed;
+  opacity: 0.85;
+}

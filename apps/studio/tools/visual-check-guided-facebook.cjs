@@ -81,12 +81,21 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
             () => document.querySelector(".studio-script-field textarea")?.disabled,
           );
           assert.equal(await page.getByRole("radio").first().isDisabled(), true);
+          // One clear next action: the old "Chuẩn bị để rà soát" button must not exist any more.
+          assert.equal(
+            await page.getByRole("button", { name: "Chuẩn bị để rà soát", exact: true }).count(),
+            0,
+          );
+          const aiPath = caseName === "journey";
           await page
-            .getByRole("button", { name: "Chuẩn bị để rà soát", exact: true })
+            .getByRole("button", {
+              name: aiPath ? "AI soạn kịch bản" : "Tôi tự viết kịch bản",
+              exact: true,
+            })
             .first()
             .click();
           await page
-            .getByRole("region", { name: "Soạn lời cho KOL AI" })
+            .getByRole("region", { name: "Soạn kịch bản cho KOL AI" })
             .getByRole("button", { name: "Kiểm tra", exact: true })
             .click();
           await page.getByRole("button", { name: "Duyệt", exact: true }).click();
@@ -117,6 +126,7 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
             "binding",
             "start",
             "prepare-content",
+            ...(aiPath ? ["generate"] : []),
             "review",
             "approve",
             "bind-content",

@@ -310,6 +310,11 @@ test("AI-panel stop sends End only on air; READY uses the pre-live runtime stop"
   const restore = stubApi({
     getAIRuntimeSession: async () => ({ metadata: p0 }),
     getStreamReadiness: async () => ({ preparation_mode: "legacy" }),
+    // The on-air stop reads the execution state first, like "Kết thúc".
+    getAIRuntimeExecution: async () => ({
+      state: { generation: "gen-A" },
+      capabilities: rescueCaps,
+    }),
     requestAIRuntimeCommand: async (_t: string, _s: string, command: string) => {
       calls.push(`command:${command}`);
       return { replayed: false, outcome: { ...response.outcome, command, status: "applied" } };
@@ -448,8 +453,14 @@ test("on-air Stop never dead-ends: stale cache, no cache, failed read, server 40
 test("AI-panel Stop/Interrupt: command only with capability on a P0 Facebook stream", async () => {
   const calls: string[] = [];
   let readiness: () => Promise<unknown> = async () => ({ preparation_mode: "merchant_prep" });
+  let executionCaps: unknown = null;
   const restore = stubApi({
     getAIRuntimeSession: async () => ({ metadata: {} }),
+    // The on-air stop reads the execution state first (no capability => nothing cached).
+    getAIRuntimeExecution: async () => {
+      if (!executionCaps) throw new ApiError("no execution", "NOT_FOUND", 404);
+      return { state: { generation: "g" }, capabilities: executionCaps };
+    },
     getStreamReadiness: async () => {
       calls.push("readiness");
       return readiness();
@@ -489,6 +500,7 @@ test("AI-panel Stop/Interrupt: command only with capability on a P0 Facebook str
       "runtime-interrupt",
     ]);
     // P0 with the capability: commands.
+    executionCaps = rescueCaps;
     shownExecutions.remember("s-r1", { generation: "g", capabilities: rescueCaps });
     assert.deepEqual(await both("s-r1"), [
       "readiness",

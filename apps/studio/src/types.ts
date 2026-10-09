@@ -463,6 +463,19 @@ export interface MerchantPreparationItem {
   gate?: { state: "passed" | "gate_failed"; violations?: Array<{ message: string }> } | null;
 }
 
+export interface ScriptGenerationProduct {
+  product_id: string;
+  state: "pending" | "running" | "done" | "failed";
+  message?: string;
+}
+
+export interface ScriptGeneration {
+  status: "idle" | "running" | "succeeded" | "partial" | "failed";
+  total: number;
+  done: number;
+  products: ScriptGenerationProduct[];
+}
+
 export interface MerchantPreparation {
   id: string;
   product_ids: string[];

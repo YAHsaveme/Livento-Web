@@ -75,6 +75,7 @@ export class ApiTransport {
     clearPending(window.sessionStorage); // P0-FB-021: pending command ids die with the login
     shownExecutions.reset(); // ... and so does the confirmed eligibility
     window.sessionStorage.removeItem(tokenKey);
+    window.sessionStorage.removeItem("livento.studio.open-session"); // the open Studio session ends with the login
     window.localStorage.removeItem(refreshTokenKey);
     window.localStorage.removeItem(tokenKey);
     tokenListeners.forEach((listener) => listener());

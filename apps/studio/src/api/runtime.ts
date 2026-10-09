@@ -6,6 +6,7 @@ import type {
   AIRuntimeMediaToken,
   AIRuntimeMediaSourcesResponse,
   MerchantPreparation,
+  ScriptGeneration,
   AIRuntimeSession,
   AIRuntimeSessionStart,
   ExecutionCapabilities,
@@ -277,6 +278,36 @@ export function createRuntimeApi(transport: ApiTransport) {
           body: { product_ids: productIDs, version_ids: versionIDs },
           fallbackOnError: false,
         },
+      );
+    },
+
+    async startMerchantScriptGeneration(
+      tenantID: string,
+      streamSessionID: string,
+    ): Promise<ScriptGeneration> {
+      return transport.request<ScriptGeneration>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/merchant-preparation/generate`,
+        { method: "POST", fallbackOnError: false },
+      );
+    },
+
+    async getMerchantScriptGeneration(
+      tenantID: string,
+      streamSessionID: string,
+    ): Promise<ScriptGeneration> {
+      return transport.request<ScriptGeneration>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/merchant-preparation/generation`,
+        { fallbackOnError: false },
+      );
+    },
+
+    async cancelMerchantScriptGeneration(
+      tenantID: string,
+      streamSessionID: string,
+    ): Promise<ScriptGeneration> {
+      return transport.request<ScriptGeneration>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/merchant-preparation/generation/cancel`,
+        { method: "POST", fallbackOnError: false },
       );
     },
 

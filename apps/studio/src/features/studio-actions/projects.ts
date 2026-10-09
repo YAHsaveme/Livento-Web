@@ -28,7 +28,7 @@ import {
   routeP0Transition,
   shownExecutions,
 } from "./executionOutcome";
-import { sendExecutionCommand } from "./runtime";
+import { refreshExecutionState, sendExecutionCommand } from "./runtime";
 import { maxStudioCastMembers, studioCastFromHosts, waitForActiveEgress } from "./support";
 import {
   guidedCreateSignature,
@@ -111,27 +111,7 @@ export function createProjectsActions(context: ProjectsContext) {
     setBusyAction,
     outcomesFlag,
   } = context;
-  // Bounded refresh of the shown execution state before an on-air stop. A failed
-  // read invalidates the cache so a stale capability can never route a command.
-  async function refreshShownExecution(): Promise<void> {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        // A hung Runtime must not hold Stop for the full API timeout: 4s per try.
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        const loaded = await Promise.race([
-          api.getAIRuntimeExecution(activeTenantID, selectedStream.id),
-          new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error("timeout")), 4000);
-          }),
-        ]).finally(() => clearTimeout(timer));
-        shownExecutions.observe(activeTenantID, selectedStream.id, loaded);
-        return;
-      } catch {
-        shownExecutions.forget(selectedStream.id);
-        if (attempt < 1) await new Promise((done) => setTimeout(done, 250));
-      }
-    }
-  }
+  const refreshShownExecution = () => refreshExecutionState(activeTenantID, selectedStream.id);
 
   async function transitionStream(action: string, reason: string) {
     // Context captured BEFORE the first await (execution discovery below): the action targets

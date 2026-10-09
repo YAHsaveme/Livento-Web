@@ -33,6 +33,8 @@ interface AnalyticsContext {
   setAnalyticsCost: React.Dispatch<React.SetStateAction<AnalyticsCostReport>>;
   setAnalyticsWebTraffic: React.Dispatch<React.SetStateAction<WebTrafficReport | null>>;
   setAnalyticsMetric: React.Dispatch<React.SetStateAction<AnalyticsMetric>>;
+  // Reports loaded: the screen may show them (until then it shows an explanation, not demo numbers).
+  markAnalyticsLoaded?: () => void;
 }
 
 export function createAnalyticsActions(context: AnalyticsContext) {
@@ -51,6 +53,7 @@ export function createAnalyticsActions(context: AnalyticsContext) {
     setAnalyticsCost,
     setAnalyticsWebTraffic,
     setAnalyticsMetric,
+    markAnalyticsLoaded,
   } = context;
   async function reloadBudget() {
     await runAction(
@@ -99,6 +102,7 @@ export function createAnalyticsActions(context: AnalyticsContext) {
         setAnalyticsLatency(result.latency);
         setAnalyticsCost(result.cost);
         setAnalyticsWebTraffic(result.webTraffic);
+        markAnalyticsLoaded?.();
       },
     );
   }

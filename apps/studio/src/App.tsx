@@ -3,7 +3,16 @@ import { readAccessToken, subscribeAccessToken } from "./api/transport";
 import { isPlatformToken, platformAdminFlag } from "./features/platform-admin/session";
 import { PlatformAdminDashboard } from "./features/platform-admin/PlatformAdminDashboard";
 import { NotFoundPage } from "./site/pages/NotFoundPage";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   entitlementExhausted,
   liveCreditForTenant,
@@ -33,6 +42,7 @@ import { RealtimePanel } from "./components/RealtimePanel";
 import { StreamPanel } from "./components/StreamPanel";
 import { UsagePanel } from "./components/UsagePanel";
 import { WorkspacePanel } from "./components/WorkspacePanel";
+import { readOpenSession } from "./studio/openSession";
 import { createAnalyticsActions } from "./features/studio-actions/analytics";
 import { createBroadcastActions } from "./features/studio-actions/broadcast";
 import { createHostsActions } from "./features/studio-actions/hosts";
@@ -157,7 +167,35 @@ function MerchantApp() {
   );
   const [studioError, setStudioError] = useState("");
   const [activeTenantID, setActiveTenantID] = useState(defaultTenantID);
-  const [activeModule, setActiveModule] = useState<BackendModuleKey>("live-studio");
+  // The open tab lives in the browser history, so Back returns to the previous tab (not to the login
+  // page) and a reload stays on the same tab.
+  const [activeModule, setActiveModuleState] = useState<BackendModuleKey>(() => {
+    const saved = (window.history.state as { livento_module?: string } | null)?.livento_module;
+    return modules.find((item) => item.key === saved)?.key ?? "live-studio";
+  });
+  const moduleRef = useRef(activeModule);
+  const setActiveModule = useCallback((next: BackendModuleKey, replace = false) => {
+    if (moduleRef.current !== next) {
+      // A redirect the app makes by itself must not add a step the person has to Back out of.
+      if (replace) window.history.replaceState({ livento_module: next }, "");
+      else window.history.pushState({ livento_module: next }, "");
+    }
+    moduleRef.current = next;
+    setActiveModuleState(next);
+  }, []);
+  useEffect(() => {
+    window.history.replaceState({ livento_module: activeModule }, "");
+    const onPopState = (event: PopStateEvent) => {
+      const saved = (event.state as { livento_module?: string } | null)?.livento_module;
+      const key = modules.find((item) => item.key === saved)?.key;
+      if (!key) return;
+      moduleRef.current = key;
+      setActiveModuleState(key);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [connection, setConnection] = useState<ConnectionMode>("checking");
   const [workspaces, setWorkspaces] = useState(seedWorkspaces);
   const [members, setMembers] = useState(seedMembers);
@@ -178,6 +216,8 @@ function MerchantApp() {
   const [liveCreditEntry, setLiveCreditEntry] = useState<LiveCreditEntry | null>(null);
   // Data read for another workspace reads as loading until this workspace answers.
   const liveCredit = liveCreditForTenant(liveCreditEntry, activeTenantID);
+  // True when the reports could not be read, so demo numbers are never shown as the shop's own.
+  const [analyticsMissing, setAnalyticsMissing] = useState(false);
   const [analyticsOverview, setAnalyticsOverview] =
     useState<AnalyticsOverview>(seedAnalyticsOverview);
   const [analyticsSeries, setAnalyticsSeries] =
@@ -382,8 +422,15 @@ function MerchantApp() {
             api.listPlatformIntegrations(tenantID),
           ]);
         const firstHost = hostList[0];
+        const rememberedID = readOpenSession();
         const firstStream =
-          streamList.find((stream) => stream.id === entryContext.projectID) || streamList[0];
+          streamList.find((stream) => stream.id === entryContext.projectID) ||
+          streamList.find(
+            (stream) =>
+              stream.id === rememberedID &&
+              !["ended", "canceled", "failed"].includes(stream.status),
+          ) ||
+          streamList[0];
         const configList = (
           await Promise.all(hostList.map((host) => api.listAIConfigs(tenantID, host.id)))
         ).flat();
@@ -399,7 +446,7 @@ function MerchantApp() {
           setCanFirstRun(currentRole === "owner" || currentRole === "admin");
           setActivity([]);
           setConnection(api.mode);
-          setActiveModule("workspace");
+          setActiveModule("workspace", true);
           setStudioPhase("setup");
           return;
         }
@@ -413,27 +460,34 @@ function MerchantApp() {
         setArtifacts([]);
         setBudgetSummary(budget);
         setPlatformIntegrations(integrationCatalog.items);
+        // Reports are secondary: when analytics cannot be read the studio still opens, with the
+        // reports left empty, instead of failing the whole screen.
+        const soft = <T,>(request: Promise<T>) => request.catch(() => null);
         const [events, overview, series, usage, platforms, viewers, latency, cost, webTraffic] =
           await Promise.all([
-            api.listStreamEvents(tenantID, firstStream.id),
-            api.getAnalyticsOverview(tenantID),
-            api.getAnalyticsTimeSeries(tenantID, "engagements"),
-            api.getAnalyticsUsage(tenantID),
-            api.getAnalyticsPlatforms(tenantID),
-            api.getAnalyticsViewers(tenantID, firstStream.id),
-            api.getAnalyticsLatency(tenantID, firstStream.id),
-            api.getAnalyticsCost(tenantID, firstStream.id),
-            api.getAnalyticsWebTraffic(tenantID).catch(() => null),
+            soft(api.listStreamEvents(tenantID, firstStream.id)),
+            soft(api.getAnalyticsOverview(tenantID)),
+            soft(api.getAnalyticsTimeSeries(tenantID, "engagements")),
+            soft(api.getAnalyticsUsage(tenantID)),
+            soft(api.getAnalyticsPlatforms(tenantID)),
+            soft(api.getAnalyticsViewers(tenantID, firstStream.id)),
+            soft(api.getAnalyticsLatency(tenantID, firstStream.id)),
+            soft(api.getAnalyticsCost(tenantID, firstStream.id)),
+            soft(api.getAnalyticsWebTraffic(tenantID)),
           ]);
         if (!mounted) return;
-        setStreamEvents(events);
-        setAnalyticsOverview(overview);
-        setAnalyticsSeries(series);
-        setAnalyticsUsage(usage);
-        setAnalyticsPlatforms(platforms);
-        setAnalyticsViewers(viewers);
-        setAnalyticsLatency(latency);
-        setAnalyticsCost(cost);
+        setAnalyticsMissing(
+          api.mode !== "mock" &&
+            [overview, series, usage, platforms, viewers, latency, cost].some((report) => !report),
+        );
+        if (events) setStreamEvents(events);
+        if (overview) setAnalyticsOverview(overview);
+        if (series) setAnalyticsSeries(series);
+        if (usage) setAnalyticsUsage(usage);
+        if (platforms) setAnalyticsPlatforms(platforms);
+        if (viewers) setAnalyticsViewers(viewers);
+        if (latency) setAnalyticsLatency(latency);
+        if (cost) setAnalyticsCost(cost);
         setAnalyticsWebTraffic(webTraffic);
         setActivity([]);
         setConnection(api.mode);
@@ -774,6 +828,9 @@ function MerchantApp() {
     sayWithAIRuntime,
     prepareAIRuntimeCatalog,
     createMerchantPreparation,
+    generateMerchantScript,
+    resumeMerchantScriptGeneration,
+    cancelMerchantScriptGeneration,
     saveMerchantPreparationDrafts,
     submitMerchantPreparation,
     approveMerchantPreparation,
@@ -860,6 +917,7 @@ function MerchantApp() {
       setAnalyticsCost,
       setAnalyticsWebTraffic,
       setAnalyticsMetric,
+      markAnalyticsLoaded: () => setAnalyticsMissing(false),
     });
   // P0-FB-016 F3: remember the execution state shown to the operator so on-air
   // controls pin that generation; reload when the stream or runtime changes.
@@ -1058,6 +1116,9 @@ function MerchantApp() {
               merchantPreparation={merchantPreparation}
               merchantPreparationBinding={merchantPreparationBinding}
               onCreateMerchantPreparation={createMerchantPreparation}
+              onGenerateMerchantScript={generateMerchantScript}
+              onResumeMerchantScript={resumeMerchantScriptGeneration}
+              onCancelMerchantScript={cancelMerchantScriptGeneration}
               onSaveMerchantPreparationDrafts={saveMerchantPreparationDrafts}
               onSubmitMerchantPreparation={submitMerchantPreparation}
               onApproveMerchantPreparation={approveMerchantPreparation}
@@ -1207,6 +1268,24 @@ function MerchantApp() {
           />
         );
       case "analytics":
+        if (analyticsMissing)
+          return (
+            <section className="studio-content-summary">
+              <strong>Chưa tải được số liệu thống kê</strong>
+              <p>
+                Số liệu có thể đang bận hoặc tạm thời chưa đọc được. Phần phát live vẫn dùng bình
+                thường. Bấm “Thử lại” để tải lại.
+              </p>
+              <button
+                type="button"
+                className="studio-secondary-button"
+                onClick={() => void reloadAnalytics()}
+                disabled={busyAction === "analytics-reload"}
+              >
+                Thử lại
+              </button>
+            </section>
+          );
         return (
           <AnalyticsPanel
             overview={analyticsOverview}

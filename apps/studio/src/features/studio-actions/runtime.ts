@@ -12,6 +12,7 @@ import type {
   LiveAvatarMediaToken,
   LiveAvatarSession,
   MerchantPreparation,
+  ScriptGeneration,
   StreamSession,
 } from "../../types";
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
@@ -20,12 +21,14 @@ import { catalogPreparationFromSession } from "./support";
 import { addPending } from "../merchant-outcomes/pendingCommands";
 import {
   CommandUnconfirmed,
+  EXECUTION_ALIVE_MESSAGE,
   canRunCommand,
   correlates,
   createCommandIntents,
   isP0Execution,
   isRuntimeGone,
   isUnknownSendFailure,
+  isUseExecutionCommand,
   outcomesLiveFor,
   requireAppliedCommand,
   captureTargetGeneration,
@@ -35,6 +38,29 @@ import {
 } from "./executionOutcome";
 import { DIRECT_INPUT_DISABLED_NOTICE } from "./directInput";
 import { startGuidedPreparation, withGuidedErrors } from "./guidedSession";
+
+// Bounded refresh of the shown execution state before an on-air stop. A failed read invalidates the
+// cache so a stale capability can never route a command. Every on-air stop button (Kết thúc and
+// Dừng KOL AI) goes through it, so both choose the controlled End command the same way.
+export async function refreshExecutionState(tenantID: string, streamID: string): Promise<void> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      // A hung Runtime must not hold Stop for the full API timeout: 4s per try.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const loaded = await Promise.race([
+        api.getAIRuntimeExecution(tenantID, streamID),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("timeout")), 4000);
+        }),
+      ]).finally(() => clearTimeout(timer));
+      shownExecutions.observe(tenantID, streamID, loaded);
+      return;
+    } catch {
+      shownExecutions.forget(streamID);
+      if (attempt < 1) await new Promise((done) => setTimeout(done, 250));
+    }
+  }
+}
 
 // P0-FB-016: a fresh command_id per click; same-click retries replay it.
 const commandIntents = createCommandIntents();
@@ -148,6 +174,15 @@ interface RuntimeContext {
   setLiveAvatarMediaToken: React.Dispatch<React.SetStateAction<LiveAvatarMediaToken | null>>;
 }
 
+// Module level: the actions are rebuilt on every render, the stop request must outlive that.
+// Per session: stopping one session's generation must not affect another's.
+const scriptCancelRequested = new Set<string>();
+const scriptKey = (tenantID: string, sessionID: string) => `${tenantID}:${sessionID}`;
+const SCRIPT_POLL_MS = 2000;
+const SCRIPT_POLL_ATTEMPTS = 150; // up to 5 minutes
+const PREPARATION_POLL_MS = 2000;
+const PREPARATION_POLL_ATTEMPTS = 120; // up to 4 minutes
+
 export function createRuntimeActions(context: RuntimeContext) {
   const {
     upsertStream,
@@ -193,7 +228,8 @@ export function createRuntimeActions(context: RuntimeContext) {
           if (readiness.preparation_mode !== "legacy") {
             // FIND-1 owns start/adoption for P0. Retrying the UI only polls the
             // existing generation and cannot create a second Runtime session.
-            for (let attempt = 0; attempt < 16; attempt += 1) {
+            // Preparing the KOL AI (avatar session, voice, media) takes a minute or two, not seconds.
+            for (let attempt = 0; attempt < PREPARATION_POLL_ATTEMPTS; attempt += 1) {
               try {
                 const session = await api.getAIRuntimeSession(activeTenantID, current.id);
                 if (session.status === "active") return { session, media_sources: [] };
@@ -202,10 +238,10 @@ export function createRuntimeActions(context: RuntimeContext) {
               } catch (error) {
                 if (!(error instanceof ApiError && error.status === 404)) throw error;
               }
-              await new Promise((resolve) => window.setTimeout(resolve, 750));
+              await new Promise((resolve) => window.setTimeout(resolve, PREPARATION_POLL_MS));
             }
             throw new Error(
-              "Phiên đang chuẩn bị; máy chủ chưa xác nhận KOL hoạt động. Hãy đồng bộ lại.",
+              "KOL AI vẫn đang được chuẩn bị, lâu hơn bình thường. Bạn chưa phải làm lại từ đầu: hãy đợi thêm ít phút rồi bấm “Bắt đầu chuẩn bị” một lần nữa để xem tiến độ.",
             );
           }
           const result = await api.startAIRuntimeSession(activeTenantID, selectedStream.id, {
@@ -287,7 +323,11 @@ export function createRuntimeActions(context: RuntimeContext) {
         // End is valid only once on air; before live use the pre-live runtime stop.
         // Server signals only: readiness.preparation_mode and the runtime session marker.
         const onAir = selectedStream.status === "live" || selectedStream.status === "paused";
-        if (onAir && (await isP0(session.metadata)) && canSend("end")) {
+        const p0OnAir = onAir && (await isP0(session.metadata));
+        // Same discovery as "Kết thúc": without it the capability may not be loaded yet and the
+        // click would fall to the pre-live stop, which the server refuses while the AI is live.
+        if (p0OnAir) await refreshExecutionState(activeTenantID, selectedStream.id);
+        if (p0OnAir && canSend("end")) {
           await sendExecutionCommand(
             activeTenantID,
             selectedStream.id,
@@ -299,7 +339,10 @@ export function createRuntimeActions(context: RuntimeContext) {
           );
           return api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         }
-        return api.stopAIRuntime(activeTenantID, selectedStream.id);
+        return api.stopAIRuntime(activeTenantID, selectedStream.id).catch((error) => {
+          if (isUseExecutionCommand(error)) throw new Error(EXECUTION_ALIVE_MESSAGE);
+          throw error;
+        });
       },
       (session) => {
         setRuntimeSession(session);
@@ -450,6 +493,105 @@ export function createRuntimeActions(context: RuntimeContext) {
     return saved !== undefined;
   }
 
+  // Follows a running generation until it ends, then loads the finished parts into the screen (only
+  // if the person is still on the same workspace and session) and reports how it ended.
+  async function followGeneration(
+    tenantID: string,
+    sessionID: string,
+    first: ScriptGeneration,
+    onProgress: (generation: ScriptGeneration) => void,
+    fx: ActionFx,
+  ): Promise<ScriptGeneration> {
+    let generation = first;
+    onProgress(generation);
+    for (let attempt = 0; generation.status === "running"; attempt += 1) {
+      if (attempt >= SCRIPT_POLL_ATTEMPTS)
+        throw new Error(
+          "AI soạn kịch bản lâu hơn bình thường. Bạn đợi thêm một lúc rồi tải lại trang để xem kết quả, hoặc tự viết kịch bản.",
+        );
+      await new Promise((resolve) => window.setTimeout(resolve, SCRIPT_POLL_MS));
+      generation = await api.getMerchantScriptGeneration(tenantID, sessionID);
+      onProgress(generation);
+    }
+    const preparation = await api.getMerchantPreparation(tenantID, sessionID);
+    if (fx.current()) applyMerchantPreparation(preparation);
+    if (scriptCancelRequested.has(scriptKey(tenantID, sessionID)))
+      throw new Error("bạn đã dừng việc soạn. Phần nào đã soạn xong vẫn nằm trong kịch bản.");
+    if (generation.status !== "succeeded") {
+      const failed = generation.products.filter((item) => item.state === "failed");
+      throw new Error(
+        failed.length > 0
+          ? `AI chưa soạn được ${failed.length} sản phẩm${failed[0].message ? `: ${failed[0].message}` : ""}. Bạn sửa tay các phần có dấu < >, hoặc bấm “AI soạn kịch bản” để soạn lại toàn bộ.`
+          : "AI chưa soạn xong kịch bản. Bạn bấm “AI soạn kịch bản” lại hoặc tự viết.",
+      );
+    }
+    return generation;
+  }
+
+  // "AI soạn kịch bản": makes sure the preparation exists, starts generation and follows it until it
+  // ends. Progress is reported to the caller.
+  async function generateMerchantScript(
+    hasPreparation: boolean,
+    onProgress: (generation: ScriptGeneration) => void,
+  ): Promise<boolean> {
+    const tenantID = activeTenantID;
+    const sessionID = selectedStream.id;
+    scriptCancelRequested.delete(scriptKey(tenantID, sessionID));
+    const done = await runAction(
+      "merchant-script-generate",
+      "AI soạn kịch bản",
+      async (fx) => {
+        if (!hasPreparation) {
+          const created = await api.createMerchantPreparation(tenantID, sessionID);
+          if (fx.current()) applyMerchantPreparation(created);
+        }
+        const started = await api.startMerchantScriptGeneration(tenantID, sessionID);
+        return followGeneration(tenantID, sessionID, started, onProgress, fx);
+      },
+      undefined,
+      { fence: true, scope: runAction.capture?.().scope },
+    );
+    return done !== undefined;
+  }
+
+  // After a reload the screen asks whether a generation is still running and, if so, keeps following
+  // it (progress and the stop button come back). Quiet when nothing is running.
+  async function resumeMerchantScriptGeneration(
+    onProgress: (generation: ScriptGeneration) => void,
+  ): Promise<void> {
+    const tenantID = activeTenantID;
+    const sessionID = selectedStream.id;
+    // The scope is taken before the first await: if the person switches session while this read is
+    // pending, the result must not be written into the other session's screen.
+    const issuedScope = runAction.capture?.().scope;
+    let running: ScriptGeneration;
+    try {
+      running = await api.getMerchantScriptGeneration(tenantID, sessionID);
+    } catch {
+      return;
+    }
+    if (running.status !== "running") return;
+    scriptCancelRequested.delete(scriptKey(tenantID, sessionID));
+    await runAction(
+      "merchant-script-generate",
+      "AI soạn kịch bản",
+      (fx) => followGeneration(tenantID, sessionID, running, onProgress, fx),
+      undefined,
+      { fence: true, scope: issuedScope },
+    );
+  }
+
+  // Not a runAction: it must not take over the busy state of the generation it is stopping.
+  async function cancelMerchantScriptGeneration() {
+    const key = scriptKey(activeTenantID, selectedStream.id);
+    scriptCancelRequested.add(key);
+    try {
+      await api.cancelMerchantScriptGeneration(activeTenantID, selectedStream.id);
+    } catch {
+      scriptCancelRequested.delete(key);
+    }
+  }
+
   async function submitMerchantPreparation(productIDs: string[]) {
     await runAction(
       "merchant-preparation-review",
@@ -539,6 +681,9 @@ export function createRuntimeActions(context: RuntimeContext) {
     sayWithAIRuntime,
     prepareAIRuntimeCatalog,
     createMerchantPreparation,
+    generateMerchantScript,
+    resumeMerchantScriptGeneration,
+    cancelMerchantScriptGeneration,
     saveMerchantPreparationDrafts,
     submitMerchantPreparation,
     approveMerchantPreparation,

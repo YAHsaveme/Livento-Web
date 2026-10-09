@@ -1,4 +1,5 @@
 import { MerchantScriptReview } from "./MerchantScriptReview";
+import { PreparationWindowNotice } from "./PreparationWindowNotice";
 import { SessionProductsSummary } from "./SessionProductsSummary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -34,6 +35,7 @@ import type {
   AIRuntimeHealth,
   Artifact,
   MerchantPreparation,
+  ScriptGeneration,
   PlaybackConfig,
   SessionAssetAttachment,
   SessionAssetRole,
@@ -56,6 +58,7 @@ export function StudioProjectEditor({
   sessionAssets,
   runtimeHealth,
   runtimeActive,
+  runtimeStartedAt,
   catalog,
   voiceProfiles,
   voiceProfilesState,
@@ -72,6 +75,9 @@ export function StudioProjectEditor({
   merchantPreparation,
   merchantPreparationBinding,
   onCreateMerchantPreparation,
+  onGenerateMerchantScript,
+  onCancelMerchantScript,
+  onResumeMerchantScript,
   onSaveMerchantPreparationDrafts,
   onSubmitMerchantPreparation,
   onApproveMerchantPreparation,
@@ -92,6 +98,7 @@ export function StudioProjectEditor({
   sessionAssets: SessionAssetAttachment[];
   runtimeHealth: AIRuntimeHealth | null;
   runtimeActive: boolean;
+  runtimeStartedAt?: string;
   catalog: AIRuntimeCatalogPreparation | null;
   voiceProfiles: TTSVoiceProfile[];
   voiceProfilesState: "idle" | "loading" | "ready" | "error";
@@ -112,6 +119,12 @@ export function StudioProjectEditor({
   merchantPreparation: MerchantPreparation | null;
   merchantPreparationBinding: AIRuntimeScriptSetBindingResponse | null;
   onCreateMerchantPreparation: () => Promise<void>;
+  onGenerateMerchantScript: (
+    hasPreparation: boolean,
+    onProgress: (generation: ScriptGeneration) => void,
+  ) => Promise<boolean>;
+  onCancelMerchantScript: () => Promise<void>;
+  onResumeMerchantScript: (onProgress: (generation: ScriptGeneration) => void) => Promise<void>;
   onSaveMerchantPreparationDrafts: (
     drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
   ) => Promise<boolean>;
@@ -211,6 +224,24 @@ export function StudioProjectEditor({
           : "primary_video";
     await onAttach(artifact, role);
   }
+
+  const [productsState, setProductsState] = useState({
+    unsaved: false,
+    savedCount: 0,
+    loaded: false,
+    failed: false,
+  });
+  const productsBlock = !runtimeActive
+    ? productsState.unsaved
+      ? "Bấm “Lưu danh sách sản phẩm” trước khi bắt đầu chuẩn bị"
+      : productsState.failed
+        ? "Chưa tải được danh sách sản phẩm; hãy tải lại trang"
+        : !productsState.loaded
+          ? "Đang tải danh sách sản phẩm…"
+          : productsState.savedCount === 0
+            ? "Chọn ít nhất một sản phẩm để bắt đầu chuẩn bị"
+            : ""
+    : "";
 
   function saveProject() {
     return onSave({ title: title.trim(), script, canvasFormat });
@@ -392,7 +423,14 @@ export function StudioProjectEditor({
         </main>
 
         <aside className="studio-editor-inspector">
-          <SessionProductsSummary stream={stream} onManage={onManageProducts} />
+          <SessionProductsSummary
+            stream={stream}
+            canEdit={canOperate && projectEditable}
+            preparing={runtimeActive}
+            busy={busy}
+            onManage={onManageProducts}
+            onState={setProductsState}
+          />
           <div className="studio-editor-panel-heading">
             <div>
               <strong>Điều chỉnh</strong>
@@ -555,9 +593,14 @@ export function StudioProjectEditor({
       <MerchantScriptReview
         tenantID={stream.tenant_id}
         preparation={merchantPreparation}
+        runtimeActive={runtimeActive}
         canOperate={canOperate}
         busy={busy}
+        sessionID={stream.id}
         onCreate={onCreateMerchantPreparation}
+        onGenerate={onGenerateMerchantScript}
+        onCancelGenerate={onCancelMerchantScript}
+        onResume={onResumeMerchantScript}
         onSaveDrafts={onSaveMerchantPreparationDrafts}
         onSubmit={onSubmitMerchantPreparation}
         onApprove={onApproveMerchantPreparation}
@@ -573,6 +616,14 @@ export function StudioProjectEditor({
           <Readiness label="KOL AI" ready={runtimeActive} />
           <Readiness label="Nội dung đã phê duyệt" ready={merchantReady} />
         </div>
+        {runtimeActive && runtimeStartedAt && (
+          <PreparationWindowNotice startedAt={runtimeStartedAt} />
+        )}
+        {busyAction === "ai-runtime-start" && (
+          <p className="merchant-script-next" role="status">
+            Đang chuẩn bị KOL AI, thường mất 1–2 phút. Bạn đừng đóng trang.
+          </p>
+        )}
         <button
           type="button"
           className="studio-primary-button"
@@ -582,18 +633,18 @@ export function StudioProjectEditor({
             busy ||
             !runtimeHealth?.ok ||
             !title.trim() ||
-            // With a script already being reviewed, this button would start it over and lose the approval.
-            Boolean(merchantPreparation && runtimeActive && !ready)
+            // Starting preparation locks the product list, so it must be chosen and saved first.
+            Boolean(productsBlock) ||
+            // Once preparation is running, the next action lives in the "Soạn lời cho KOL AI" box above.
+            Boolean(runtimeActive && !ready)
           }
         >
           {busy ? <LoaderCircle className="studio-spin" size={17} /> : <Sparkles size={17} />}
           {ready
             ? "Tiếp tục chọn kênh"
             : !runtimeActive
-              ? "Bắt đầu chuẩn bị"
-              : merchantPreparation
-                ? "Hoàn tất phần “Soạn lời cho KOL AI” ở trên"
-                : "Chuẩn bị để rà soát"}
+              ? productsBlock || "Bắt đầu chuẩn bị"
+              : "Hoàn tất phần “Soạn lời cho KOL AI” ở trên"}
         </button>
       </footer>
     </section>

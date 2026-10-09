@@ -104,6 +104,34 @@ api.createMerchantPreparation = async () => {
   };
   return preparation;
 };
+api.listProducts = async () =>
+  [
+    {
+      id: "PRODUCT",
+      name: "Sản phẩm thử",
+      price_vnd: 100000,
+      status: "active",
+      approved_claims: 1,
+      claims: [],
+    },
+  ] as any;
+api.getSessionProducts = async (_tenant: string, sessionID: string) => ({
+  session_id: sessionID,
+  product_ids: ["PRODUCT"],
+  locked: false,
+});
+api.startMerchantScriptGeneration = async () => {
+  calls.push("generate");
+  return { status: "running", total: 1, done: 0, products: [] } as any;
+};
+api.getMerchantScriptGeneration = async () =>
+  ({
+    status: "succeeded",
+    total: 1,
+    done: 1,
+    products: [{ product_id: "PRODUCT", state: "done" }],
+  }) as any;
+api.getMerchantPreparation = async () => preparation;
 api.submitMerchantPreparation = async () => {
   calls.push("review");
   preparation = {
@@ -148,12 +176,12 @@ export function GuidedFacebookFixture() {
   async function runAction(
     _key: string,
     _label: string,
-    action: () => Promise<any>,
+    action: (fx: { toast: (m: string) => void; current: () => boolean }) => Promise<any>,
     onSuccess?: (value: any) => void,
   ) {
     setBusy(_key);
     try {
-      const result = await action();
+      const result = await action({ toast: setMessage, current: () => true });
       onSuccess?.(result);
       setMessage("");
       return result;
@@ -237,6 +265,9 @@ export function GuidedFacebookFixture() {
     onLaunchGuided: projects.launchGuidedStream,
     onStartRuntime: actions.startAIRuntime,
     onCreateMerchantPreparation: actions.createMerchantPreparation,
+    onGenerateMerchantScript: actions.generateMerchantScript,
+    onCancelMerchantScript: actions.cancelMerchantScriptGeneration,
+    onResumeMerchantScript: actions.resumeMerchantScriptGeneration,
     onSubmitMerchantPreparation: actions.submitMerchantPreparation,
     onApproveMerchantPreparation: actions.approveMerchantPreparation,
     onBindMerchantPreparation: actions.bindMerchantPreparation,

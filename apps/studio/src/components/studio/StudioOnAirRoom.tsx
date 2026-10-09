@@ -404,7 +404,15 @@ export function StudioOnAirRoom({
             icon={Bot}
             label="Dừng KOL AI"
             busy={busyAction === "ai-runtime-stop"}
-            onClick={onStopRuntime}
+            onClick={() => {
+              // While live this ends the whole session, so it asks first, like "Kết thúc".
+              if (
+                window.confirm(
+                  "Dừng KOL AI sẽ kết thúc phiên đang phát theo quy trình đóng phiên. Bạn chắc chắn muốn dừng?",
+                )
+              )
+                onStopRuntime();
+            }}
             disabled={!canOperate}
             variant="danger"
             compact
