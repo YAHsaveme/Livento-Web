@@ -1068,20 +1068,26 @@ function MerchantApp() {
 
   function workspacePanel() {
     return (
-      <WorkspacePanel
-        workspaces={workspaces}
-        activeTenantID={activeTenantID}
-        members={members}
-        invitations={invitations}
-        currentUserID={api.userID}
-        busyAction={busyAction}
-        onCreateWorkspace={createWorkspace}
-        onInvite={inviteWorkspaceMember}
-        onRole={updateWorkspaceMemberRole}
-        onRemove={removeWorkspaceMember}
-        onTransfer={transferWorkspaceOwnership}
-        onRevoke={revokeWorkspaceInvitation}
-      />
+      <>
+        <WorkspacePanel
+          workspaces={workspaces}
+          activeTenantID={activeTenantID}
+          members={members}
+          invitations={invitations}
+          currentUserID={api.userID}
+          busyAction={busyAction}
+          onCreateWorkspace={createWorkspace}
+          onInvite={inviteWorkspaceMember}
+          onRole={updateWorkspaceMemberRole}
+          onRemove={removeWorkspaceMember}
+          onTransfer={transferWorkspaceOwnership}
+          onRevoke={revokeWorkspaceInvitation}
+        />
+        <StudioAnalyticsConsent
+          mode="settings"
+          onPreferenceChange={() => setAnalyticsPreference(readStudioAnalyticsPreference())}
+        />
+      </>
     );
   }
 
@@ -1434,7 +1440,10 @@ function MerchantApp() {
     <div className={activeModule === "live-studio" ? "app-shell app-shell-studio" : "app-shell"}>
       <Sidebar activeModule={activeModule} onSelect={setActiveModule} connection={connection} />
       <div className="app-main">
-        <StudioAnalyticsConsent onPreferenceChange={() => setAnalyticsPreference(readStudioAnalyticsPreference())} />
+        <StudioAnalyticsConsent
+          mode="prompt"
+          onPreferenceChange={() => setAnalyticsPreference(readStudioAnalyticsPreference())}
+        />
         <TopBar
           connection={connection}
           toast={toast}

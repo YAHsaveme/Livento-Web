@@ -33,17 +33,26 @@ export function readStudioAnalyticsPreference(): WebAnalyticsPreference {
   }
 }
 
-export async function applyStudioAnalyticsPreference(requested: "granted" | "denied") {
-  const effective = browserRequestsPrivacy() ? "denied" : requested;
-  await applyWebAnalyticsPreference(effective);
+function storeStudioAnalyticsPreference(value: "granted" | "denied") {
   try {
-    window.localStorage.setItem(preferenceKey, effective);
+    window.localStorage.setItem(preferenceKey, value);
     window.localStorage.setItem(versionKey, "1");
   } catch {
     // Unavailable storage fails closed for Studio collection.
   }
   if (typeof window !== "undefined") window.dispatchEvent?.(new Event(preferenceChanged));
-  return effective;
+}
+
+export async function applyStudioAnalyticsPreference(requested: "granted" | "denied") {
+  const effective = browserRequestsPrivacy() ? "denied" : requested;
+  if (effective === "denied") {
+    storeStudioAnalyticsPreference("denied");
+    await applyWebAnalyticsPreference("denied");
+    return "denied";
+  }
+  await applyWebAnalyticsPreference("granted");
+  storeStudioAnalyticsPreference("granted");
+  return "granted";
 }
 
 export interface ProductUsageCollectorOptions {

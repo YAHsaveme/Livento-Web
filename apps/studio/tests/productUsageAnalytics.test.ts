@@ -170,6 +170,7 @@ function installBrowser({
     matchMedia() { return { matches: false }; },
     addEventListener(type: string, listener: Listener) { on(windowListeners, type, listener); },
     removeEventListener(type: string, listener: Listener) { off(windowListeners, type, listener); },
+    dispatchEvent(event: Event) { for (const listener of Array.from(windowListeners.get(event.type) ?? [])) listener(); return true; },
     setTimeout(callback: () => void, delay = 0) {
       const id = nextTimer++;
       timeouts.set(id, { callback, delay });
@@ -249,6 +250,23 @@ test("Studio grant stays unset until server consent sync resolves", async () => 
   await pending;
   assert.equal(browser.localStorage.getItem(studioPreferenceKey), "granted");
   assert.equal(readStudioAnalyticsPreference(), "granted");
+});
+test("Studio denial stops collection locally before server sync resolves", async () => {
+  const browser = installBrowser({ studioPreference: "granted" });
+  let resolveConsent: ((response: Response) => void) | undefined;
+  replaceGlobal("fetch", () => new Promise<Response>((resolve) => { resolveConsent = resolve; }));
+  const collector = createProductUsageCollector({
+    initialRouteKey: "live-studio",
+    send: () => undefined,
+  });
+  assert.equal(browser.intervals.size, 1);
+  const pending = applyStudioAnalyticsPreference("denied");
+  assert.equal(browser.localStorage.getItem(studioPreferenceKey), "denied");
+  assert.equal(readStudioAnalyticsPreference(), "denied");
+  assert.equal(browser.intervals.size, 0, "withdrawal must stop heartbeat before network completion");
+  resolveConsent?.(new Response(null, { status: 204 }));
+  await pending;
+  collector.destroy();
 });
 test("granted visible Studio starts one session and one default 30s active heartbeat", async () => {
   const browser = installBrowser({ studioPreference: "granted" });
@@ -361,6 +379,16 @@ test("MerchantApp wires the bounded project-create and live-prepare feature even
   assert.match(source, /trackFeature\("project_create",\s*"stream"\)/);
   assert.match(source, /trackFeature\("project_create",\s*"live-studio"\)/);
   assert.match(source, /trackFeature\("live_prepare",\s*"live-studio"\)/);
+});
+test("Studio consent UI keeps an accessible change control after grant or denial", async () => {
+  const source = await readFile(new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /if \(preference !== "unset"\) return null/);
+  assert.match(source, /preference === "granted"/);
+  assert.match(source, /preference === "denied"/);
+  assert.match(source, /Tắt đo lường Studio/i);
+  assert.match(source, /Cho phép đo lường Studio/i);
+  const appSource = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+  assert.match(appSource, /mode="settings"/);
 });
 test("Studio consent UI states product timing and feature measurement without content capture", async () => {
   const source = await readFile(new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url), "utf8");
