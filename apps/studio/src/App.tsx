@@ -446,27 +446,30 @@ function MerchantApp() {
         setArtifacts([]);
         setBudgetSummary(budget);
         setPlatformIntegrations(integrationCatalog.items);
+        // Reports are secondary: when analytics cannot be read the studio still opens, with the
+        // reports left empty, instead of failing the whole screen.
+        const soft = <T,>(request: Promise<T>) => request.catch(() => null);
         const [events, overview, series, usage, platforms, viewers, latency, cost, webTraffic] =
           await Promise.all([
-            api.listStreamEvents(tenantID, firstStream.id),
-            api.getAnalyticsOverview(tenantID),
-            api.getAnalyticsTimeSeries(tenantID, "engagements"),
-            api.getAnalyticsUsage(tenantID),
-            api.getAnalyticsPlatforms(tenantID),
-            api.getAnalyticsViewers(tenantID, firstStream.id),
-            api.getAnalyticsLatency(tenantID, firstStream.id),
-            api.getAnalyticsCost(tenantID, firstStream.id),
-            api.getAnalyticsWebTraffic(tenantID).catch(() => null),
+            soft(api.listStreamEvents(tenantID, firstStream.id)),
+            soft(api.getAnalyticsOverview(tenantID)),
+            soft(api.getAnalyticsTimeSeries(tenantID, "engagements")),
+            soft(api.getAnalyticsUsage(tenantID)),
+            soft(api.getAnalyticsPlatforms(tenantID)),
+            soft(api.getAnalyticsViewers(tenantID, firstStream.id)),
+            soft(api.getAnalyticsLatency(tenantID, firstStream.id)),
+            soft(api.getAnalyticsCost(tenantID, firstStream.id)),
+            soft(api.getAnalyticsWebTraffic(tenantID)),
           ]);
         if (!mounted) return;
-        setStreamEvents(events);
-        setAnalyticsOverview(overview);
-        setAnalyticsSeries(series);
-        setAnalyticsUsage(usage);
-        setAnalyticsPlatforms(platforms);
-        setAnalyticsViewers(viewers);
-        setAnalyticsLatency(latency);
-        setAnalyticsCost(cost);
+        if (events) setStreamEvents(events);
+        if (overview) setAnalyticsOverview(overview);
+        if (series) setAnalyticsSeries(series);
+        if (usage) setAnalyticsUsage(usage);
+        if (platforms) setAnalyticsPlatforms(platforms);
+        if (viewers) setAnalyticsViewers(viewers);
+        if (latency) setAnalyticsLatency(latency);
+        if (cost) setAnalyticsCost(cost);
         setAnalyticsWebTraffic(webTraffic);
         setActivity([]);
         setConnection(api.mode);
