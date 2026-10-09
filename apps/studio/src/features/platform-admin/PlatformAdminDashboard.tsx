@@ -327,12 +327,13 @@ export function PlatformAdminDashboard() {
   const visible = authorized && state?.key === key ? state : null;
 
   useEffect(() => {
+    if (themePreference !== "system") return;
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const update = (event: MediaQueryListEvent) => setSystemDark(event.matches);
     setSystemDark(media.matches);
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
-  }, []);
+  }, [themePreference]);
   useEffect(() => {
     const interval = window.setInterval(() => setClock(Date.now()), 10000);
     return () => window.clearInterval(interval);

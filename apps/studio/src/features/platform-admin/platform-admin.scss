@@ -1,16 +1,14 @@
+@use "./styles/tokens";
+
 // Operator surface: dense, scannable, calm. Brand tokens come from DESIGN.md (night/navy/cyan);
 // cyan marks the primary action and focus, green/amber/red keep their status meaning.
 .platform-admin {
-  --pa-canvas: #050b17;
-  --pa-panel: #08162b;
-  --pa-raised: #0c2040;
-  --pa-text: #f8fbff;
-  --pa-muted: #9eb0c9;
-  --pa-line: rgba(197, 216, 241, 0.16);
-  --pa-line-strong: rgba(197, 216, 241, 0.34);
-  --pa-cyan: #5ce1e6;
-  --pa-amber: #f5bd59;
-  --pa-danger: #ff9a9a;
+  // Compatibility aliases while Task 5 moves legacy selectors to semantic names.
+  --pa-panel: var(--pa-surface);
+  --pa-raised: var(--pa-surface-raised);
+  --pa-muted: var(--pa-text-muted);
+  --pa-cyan: var(--pa-brand-primary);
+  --pa-amber: var(--pa-warning);
 
   min-height: 100vh;
   background: var(--pa-canvas);
@@ -26,7 +24,6 @@
   line-height: 1.55;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
-  color-scheme: dark;
 
   *,
   *::before,
