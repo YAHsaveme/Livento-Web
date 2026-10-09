@@ -16,6 +16,7 @@ import { createLiveCreditsApi } from "./api/liveCredits";
 import { createMerchantOutcomesApi } from "./api/merchantOutcomes";
 import { createAnalyticsApi } from "./api/analytics";
 import { createCustomerProfileApi } from "./api/customerProfile";
+import { createCustomerFeedbackApi } from "./api/customerFeedback";
 export { ApiError } from "./api/errors";
 export type { AIRuntimeScriptSetBindingResponse } from "./api/transport";
 
@@ -37,7 +38,8 @@ export interface LiventoApi
     ReturnType<typeof createLiveCreditsApi>,
     ReturnType<typeof createMerchantOutcomesApi>,
     ReturnType<typeof createAnalyticsApi>,
-    ReturnType<typeof createCustomerProfileApi> {}
+    ReturnType<typeof createCustomerProfileApi>,
+    ReturnType<typeof createCustomerFeedbackApi> {}
 export class LiventoApi extends ApiTransport {
   constructor(baseURL?: string) {
     super(baseURL);
@@ -60,6 +62,7 @@ export class LiventoApi extends ApiTransport {
       createMerchantOutcomesApi(this),
       createAnalyticsApi(this),
       createCustomerProfileApi(this),
+      createCustomerFeedbackApi(this),
     );
   }
 }

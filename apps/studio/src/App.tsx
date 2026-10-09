@@ -68,6 +68,7 @@ import { createWorkspaceActions } from "./features/studio-actions/workspace";
 import { runFirstRunSetup } from "./features/studio-actions/firstRun";
 import { FirstRunSetup } from "./components/FirstRunSetup";
 import { StudioAnalyticsConsent } from "./components/StudioAnalyticsConsent";
+import { CustomerFeedbackDialog } from "./components/CustomerFeedbackDialog";
 import { createProductUsageCollector, readStudioAnalyticsPreference } from "./analytics/productUsage";
 import { ProductsPanel } from "./components/ProductsPanel";
 import {
@@ -199,6 +200,7 @@ function MerchantApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [analyticsPreference, setAnalyticsPreference] = useState(readStudioAnalyticsPreference);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const productUsageRef = useRef<ReturnType<typeof createProductUsageCollector> | null>(null);
   const analyticsRouteRef = useRef(activeModule);
   analyticsRouteRef.current = activeModule;
@@ -1451,7 +1453,13 @@ function MerchantApp() {
         <TopBar
           connection={connection}
           toast={toast}
+          onFeedback={() => setFeedbackOpen(true)}
           onRefresh={() => void api.checkGateway().then(setConnection)}
+        />
+        <CustomerFeedbackDialog
+          open={feedbackOpen}
+          tenantID={activeTenantID}
+          onClose={() => setFeedbackOpen(false)}
         />
         <main className="content-grid" aria-live="polite">
           <section

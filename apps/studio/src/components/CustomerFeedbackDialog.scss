@@ -1,0 +1,226 @@
+.feedback-topbar-action,
+.feedback-primary-button,
+.feedback-secondary-button {
+  min-height: 40px;
+  border-radius: 10px;
+  font-weight: 800;
+}
+
+.feedback-topbar-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 13px;
+  color: var(--paper);
+  background: rgba(92, 225, 230, 0.08);
+  border: 1px solid rgba(92, 225, 230, 0.24);
+}
+
+.feedback-topbar-action:hover,
+.feedback-topbar-action:focus-visible {
+  border-color: rgba(92, 225, 230, 0.58);
+  background: rgba(92, 225, 230, 0.14);
+  outline: none;
+}
+
+.feedback-dialog-overlay {
+  position: fixed;
+  z-index: 120;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: rgba(2, 8, 22, 0.76);
+  backdrop-filter: blur(10px);
+}
+
+.feedback-dialog {
+  position: relative;
+  width: min(620px, 100%);
+  max-height: min(820px, calc(100vh - 44px));
+  overflow: auto;
+  padding: 28px;
+  border: 1px solid rgba(92, 225, 230, 0.22);
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 100% 0, rgba(92, 225, 230, 0.1), transparent 34%),
+    rgba(7, 20, 47, 0.98);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.46);
+}
+
+.feedback-dialog-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.feedback-dialog-heading,
+.feedback-dialog-success {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.feedback-dialog-heading {
+  padding-right: 42px;
+  margin-bottom: 24px;
+}
+
+.feedback-dialog-heading h2,
+.feedback-dialog-success h2 {
+  margin: 2px 0 7px;
+  font-size: clamp(22px, 3vw, 29px);
+  line-height: 1.15;
+}
+
+.feedback-dialog-heading p,
+.feedback-dialog-success p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.feedback-dialog-eyebrow {
+  color: var(--cyan) !important;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.11em;
+}
+
+.feedback-dialog-icon {
+  display: grid;
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  color: var(--cyan);
+  background: rgba(92, 225, 230, 0.11);
+  border: 1px solid rgba(92, 225, 230, 0.22);
+  border-radius: 12px;
+}
+
+.feedback-dialog-form {
+  display: grid;
+  gap: 16px;
+}
+
+.feedback-dialog-form label:not(.feedback-follow-up) {
+  display: grid;
+  gap: 7px;
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.feedback-dialog-form label small {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.feedback-message-field > small {
+  justify-self: end;
+}
+
+.feedback-follow-up {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.feedback-follow-up input {
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--cyan);
+}
+
+.feedback-dialog-error,
+.is-error {
+  color: #ffb4b4 !important;
+}
+
+.feedback-dialog-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(239, 68, 68, 0.09);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.feedback-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.feedback-primary-button,
+.feedback-secondary-button {
+  padding: 0 17px;
+}
+
+.feedback-primary-button {
+  color: #051329;
+  background: var(--cyan);
+}
+
+.feedback-secondary-button {
+  color: var(--paper);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+}
+
+.feedback-dialog-success {
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 20px 4px 2px;
+}
+
+.feedback-dialog-success p {
+  flex-basis: calc(100% - 60px);
+}
+
+.feedback-dialog-success .feedback-primary-button {
+  margin: 12px 0 0 56px;
+}
+
+@media (max-width: 640px) {
+  .feedback-topbar-action span {
+    display: none;
+  }
+
+  .feedback-topbar-action {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .feedback-dialog-overlay {
+    padding: 12px;
+    align-items: end;
+  }
+
+  .feedback-dialog {
+    max-height: calc(100vh - 24px);
+    padding: 22px 18px;
+    border-radius: 18px;
+  }
+
+  .feedback-dialog-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
