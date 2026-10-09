@@ -268,6 +268,27 @@ test("Studio denial stops collection locally before server sync resolves", async
   await pending;
   collector.destroy();
 });
+
+test("newer Studio denial wins when an older grant response resolves later", async () => {
+  const browser = installBrowser();
+  let resolveGrant: ((response: Response) => void) | undefined;
+  replaceGlobal("fetch", (_url: string, init?: RequestInit) => {
+    const status = JSON.parse(String(init?.body ?? "{}"))?.status;
+    if (status === "granted") return new Promise<Response>((resolve) => { resolveGrant = resolve; });
+    return Promise.resolve(new Response(null, { status: 204 }));
+  });
+
+  const olderGrant = applyStudioAnalyticsPreference("granted");
+  await Promise.resolve();
+  const newerDenial = applyStudioAnalyticsPreference("denied");
+  await newerDenial;
+  assert.equal(readStudioAnalyticsPreference(), "denied");
+
+  resolveGrant?.(new Response(null, { status: 204 }));
+  await olderGrant;
+  assert.equal(browser.localStorage.getItem(studioPreferenceKey), "denied");
+  assert.equal(readStudioAnalyticsPreference(), "denied");
+});
 test("granted visible Studio starts one session and one default 30s active heartbeat", async () => {
   const browser = installBrowser({ studioPreference: "granted" });
   const batches: ProductUsageEvent[][] = [];

@@ -4,6 +4,7 @@ import type { BackendModuleKey } from "../types.ts";
 const preferenceKey = "livento.studio.analytics.preference";
 const versionKey = "livento.studio.analytics.preference.version";
 const preferenceChanged = "livento:studio-analytics-preference";
+let preferenceMutationSequence = 0;
 const routes = new Set<BackendModuleKey>([
   "command", "live-studio", "workspace", "ai-host", "products", "stream", "platform",
   "moderation", "assets", "realtime", "usage", "analytics", "audit",
@@ -74,13 +75,16 @@ async function syncStudioAnalyticsPreference(status: "granted" | "denied", apiBa
 }
 
 export async function applyStudioAnalyticsPreference(requested: "granted" | "denied", apiBaseURL?: string): Promise<WebAnalyticsPreference> {
+  const operation = ++preferenceMutationSequence;
   const effective = browserRequestsPrivacy() ? "denied" : requested;
   if (effective === "denied") {
     storeStudioAnalyticsPreference("denied");
     await syncStudioAnalyticsPreference("denied", apiBaseURL);
-    return "denied";
+    return operation === preferenceMutationSequence ? "denied" : readStudioAnalyticsPreference();
   }
-  if (!(await syncStudioAnalyticsPreference("granted", apiBaseURL))) {
+  const synced = await syncStudioAnalyticsPreference("granted", apiBaseURL);
+  if (operation !== preferenceMutationSequence) return readStudioAnalyticsPreference();
+  if (!synced) {
     clearStudioAnalyticsPreference();
     return "unset";
   }
