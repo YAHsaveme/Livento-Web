@@ -1,5 +1,5 @@
 import { CheckCircle2, MessageSquareText, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
 import {
   isCustomerFeedbackInputValid,
@@ -34,6 +34,12 @@ export function CustomerFeedbackDialog({
   const [saving, setSaving] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  const savingRef = useRef(saving);
+  onCloseRef.current = onClose;
+  savingRef.current = saving;
 
   const input = useMemo<CustomerFeedbackInput>(
     () => ({ category, rating, message, allow_follow_up: allowFollowUp }),
@@ -51,12 +57,49 @@ export function CustomerFeedbackDialog({
     setSaving(false);
     setSubmitted(false);
     setError("");
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusableSelector =
+      'button:not([disabled]), select:not([disabled]), textarea:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+    const focusFrame = window.requestAnimationFrame(() => {
+      const dialog = dialogRef.current;
+      const first = dialog?.querySelector<HTMLElement>(focusableSelector);
+      (first ?? dialog)?.focus();
+    });
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      const dialog = dialogRef.current;
+      if (event.key === "Escape") {
+        if (savingRef.current) return;
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab" || !dialog) return;
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector))
+        .filter((element) => !element.hasAttribute("disabled"));
+      if (!focusable.length) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !dialog.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.removeEventListener("keydown", onKeyDown);
+      previousFocusRef.current?.focus();
+      previousFocusRef.current = null;
+    };
+  }, [open]);
 
   if (!open) return null;
 
@@ -77,10 +120,12 @@ export function CustomerFeedbackDialog({
   return (
     <div className="feedback-dialog-overlay" role="presentation">
       <section
+        ref={dialogRef}
         className="feedback-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="customer-feedback-title"
+        tabIndex={-1}
       >
         <button className="feedback-dialog-close" type="button" onClick={onClose} aria-label="Đóng">
           <X size={19} />

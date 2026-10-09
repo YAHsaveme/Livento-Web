@@ -12,6 +12,8 @@ const webPreferenceKey = "livento.analytics.preference";
 const webPreferenceVersionKey = "livento.analytics.preference.version";
 const studioPreferenceKey = "livento.studio.analytics.preference";
 const studioPreferenceVersionKey = "livento.studio.analytics.preference.version";
+const studioPreferenceMutationKey = "livento.studio.analytics.preference.mutation";
+const studioPreferenceIntentKey = "livento.studio.analytics.preference.intent";
 
 type Listener = () => void;
 type TimerRecord = { callback: () => void; delay: number };
@@ -288,6 +290,38 @@ test("newer Studio denial wins when an older grant response resolves later", asy
   await olderGrant;
   assert.equal(browser.localStorage.getItem(studioPreferenceKey), "denied");
   assert.equal(readStudioAnalyticsPreference(), "denied");
+});
+test("cross-tab Studio denial wins over an older grant response and reasserts denial server-side", async () => {
+  const browser = installBrowser();
+  const statuses: string[] = [];
+  let resolveGrant: ((response: Response) => void) | undefined;
+  replaceGlobal("fetch", (_url: string, init?: RequestInit) => {
+    const status = String(JSON.parse(String(init?.body ?? "{}"))?.status ?? "");
+    statuses.push(status);
+    if (status === "granted") return new Promise<Response>((resolve) => { resolveGrant = resolve; });
+    return Promise.resolve(new Response(null, { status: 204 }));
+  });
+
+  const pendingGrant = applyStudioAnalyticsPreference("granted");
+  await Promise.resolve();
+  browser.localStorage.setItem(studioPreferenceMutationKey, "other-tab-denial");
+  browser.localStorage.setItem(studioPreferenceIntentKey, "denied");
+  browser.localStorage.setItem(studioPreferenceKey, "denied");
+  browser.localStorage.setItem(studioPreferenceVersionKey, "1");
+  browser.dispatchWindow("storage");
+
+  resolveGrant?.(new Response(null, { status: 204 }));
+  await pendingGrant;
+  assert.equal(readStudioAnalyticsPreference(), "denied");
+  assert.deepEqual(statuses, ["granted", "denied"]);
+});
+
+test("failed Studio grant preserves an earlier denial instead of clearing it", async () => {
+  const browser = installBrowser({ studioPreference: "denied" });
+  replaceGlobal("fetch", () => Promise.resolve(new Response(null, { status: 503 })));
+  assert.equal(await applyStudioAnalyticsPreference("granted"), "denied");
+  assert.equal(browser.localStorage.getItem(studioPreferenceKey), "denied");
+  assert.equal(browser.localStorage.getItem(studioPreferenceVersionKey), "1");
 });
 test("granted visible Studio starts one session and one default 30s active heartbeat", async () => {
   const browser = installBrowser({ studioPreference: "granted" });

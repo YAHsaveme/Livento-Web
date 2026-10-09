@@ -4,6 +4,8 @@ import type { BackendModuleKey } from "../types.ts";
 const preferenceKey = "livento.studio.analytics.preference";
 const versionKey = "livento.studio.analytics.preference.version";
 const preferenceChanged = "livento:studio-analytics-preference";
+const preferenceMutationKey = "livento.studio.analytics.preference.mutation";
+const preferenceIntentKey = "livento.studio.analytics.preference.intent";
 let preferenceMutationSequence = 0;
 const routes = new Set<BackendModuleKey>([
   "command", "live-studio", "workspace", "ai-host", "products", "stream", "platform",
@@ -58,6 +60,46 @@ function clearStudioAnalyticsPreference() {
   if (typeof window !== "undefined") window.dispatchEvent?.(new Event(preferenceChanged));
 }
 
+function beginPreferenceMutation(intent: "granted" | "denied") {
+  const token = crypto.randomUUID();
+  try {
+    window.localStorage.setItem(preferenceMutationKey, token);
+    window.localStorage.setItem(preferenceIntentKey, intent);
+  } catch {
+    // Same-tab sequencing still protects the preference when storage is unavailable.
+  }
+  return token;
+}
+
+function preferenceMutationIsCurrent(operation: number, token: string) {
+  if (operation !== preferenceMutationSequence) return false;
+  try {
+    const stored = window.localStorage.getItem(preferenceMutationKey);
+    return stored === null || stored === token;
+  } catch {
+    return true;
+  }
+}
+
+function currentPreferenceIntent(): "granted" | "denied" | null {
+  try {
+    const value = window.localStorage.getItem(preferenceIntentKey);
+    return value === "granted" || value === "denied" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function alignPreferenceIntentWithStoredChoice() {
+  try {
+    const current = readStudioAnalyticsPreference();
+    if (current === "granted" || current === "denied") window.localStorage.setItem(preferenceIntentKey, current);
+    else window.localStorage.removeItem(preferenceIntentKey);
+  } catch {
+    // Storage failure already leaves analytics collection closed unless a grant is readable.
+  }
+}
+
 async function syncStudioAnalyticsPreference(status: "granted" | "denied", apiBaseURL?: string) {
   try {
     const response = await fetch(studioConsentEndpoint(apiBaseURL), {
@@ -77,16 +119,20 @@ async function syncStudioAnalyticsPreference(status: "granted" | "denied", apiBa
 export async function applyStudioAnalyticsPreference(requested: "granted" | "denied", apiBaseURL?: string): Promise<WebAnalyticsPreference> {
   const operation = ++preferenceMutationSequence;
   const effective = browserRequestsPrivacy() ? "denied" : requested;
+  const mutationToken = beginPreferenceMutation(effective);
   if (effective === "denied") {
     storeStudioAnalyticsPreference("denied");
     await syncStudioAnalyticsPreference("denied", apiBaseURL);
-    return operation === preferenceMutationSequence ? "denied" : readStudioAnalyticsPreference();
+    return preferenceMutationIsCurrent(operation, mutationToken) ? "denied" : readStudioAnalyticsPreference();
   }
   const synced = await syncStudioAnalyticsPreference("granted", apiBaseURL);
-  if (operation !== preferenceMutationSequence) return readStudioAnalyticsPreference();
+  if (!preferenceMutationIsCurrent(operation, mutationToken)) {
+    if (currentPreferenceIntent() === "denied") await syncStudioAnalyticsPreference("denied", apiBaseURL);
+    return readStudioAnalyticsPreference();
+  }
   if (!synced) {
-    clearStudioAnalyticsPreference();
-    return "unset";
+    alignPreferenceIntentWithStoredChoice();
+    return readStudioAnalyticsPreference();
   }
   storeStudioAnalyticsPreference("granted");
   return "granted";

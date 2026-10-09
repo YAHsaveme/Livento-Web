@@ -111,7 +111,7 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
     { id: "paid_transactions", label: "Giao dịch đã thanh toán", ...paidTransactions, helper: "Số giao dịch đã thanh toán thành công." },
     { id: "total_users", label: "Khách hàng", ...totalUsers, helper: "Tổng số tài khoản khách hàng đã đăng ký." },
     { id: "new_users", label: "Khách hàng mới", ...newUsers, helper: "Tài khoản mới trong khoảng thời gian đã chọn." },
-    { id: "studio_active_users", label: "Khách hàng dùng Studio", ...studioUsers, helper: "Khách hàng có hoạt động Studio trong khoảng thời gian đã chọn." },
+    { id: "studio_active_users", label: "Khách hàng dùng Studio", ...studioUsers, helper: "Chỉ gồm khách hàng đã đồng ý đo lường Studio và có hoạt động trong khoảng thời gian đã chọn." },
     { id: "website_visitors", label: "Khách truy cập website", ...websiteVisitors, helper: "Khách truy cập đã đồng ý đo lường." },
     { id: "studio_online", label: "Đang dùng Studio", ...studioOnline, helper: "Khách hàng hoạt động trong 2 phút gần nhất." },
     {

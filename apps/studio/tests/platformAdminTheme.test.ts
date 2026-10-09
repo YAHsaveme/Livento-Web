@@ -92,6 +92,7 @@ test("declared LIVENTO semantic token pairs meet WCAG contrast floors in both th
     const muted = token(block, "pa-text-muted");
     const focus = token(block, "pa-focus");
     const actionBg = token(block, "pa-action-bg");
+    const actionHoverBg = token(block, "pa-action-hover-bg");
     const actionFg = token(block, "pa-action-fg");
     const lineStrong = token(block, "pa-line-strong");
     assert.ok(contrast(text, canvas) >= 4.5, `${theme} primary text`);
@@ -100,6 +101,7 @@ test("declared LIVENTO semantic token pairs meet WCAG contrast floors in both th
     assert.ok(contrast(focus, canvas) >= 3, `${theme} focus on canvas`);
     assert.ok(contrast(lineStrong, surface) >= 3, `${theme} strong boundary`);
     assert.ok(contrast(actionFg, actionBg) >= 4.5, `${theme} primary action text`);
+    assert.ok(contrast(actionFg, actionHoverBg) >= 4.5, `${theme} primary action hover text`);
   }
 });
 
@@ -117,4 +119,20 @@ test("both themes declare the semantic card shadow token used by commercial surf
   );
   assert.match(themeBlock(source, "light"), /--pa-shadow:/);
   assert.match(themeBlock(source, "dark"), /--pa-shadow:/);
+});
+test("primary action hover uses the semantic hover token", () => {
+  const source = readFileSync(
+    new URL("../src/features/platform-admin/platform-admin.scss", import.meta.url),
+    "utf8",
+  );
+  assert.match(source, /platform-admin__primary:hover[\s\S]*background:\s*var\(--pa-action-hover-bg\)/);
+  assert.doesNotMatch(source, /platform-admin__primary:hover[\s\S]{0,180}#8aefef/i);
+});
+test("login backdrop uses a theme semantic glow instead of a fixed dark overlay", () => {
+  const tokens = readFileSync(new URL("../src/features/platform-admin/styles/_tokens.scss", import.meta.url), "utf8");
+  const styles = readFileSync(new URL("../src/features/platform-admin/platform-admin.scss", import.meta.url), "utf8");
+  assert.match(themeBlock(tokens, "light"), /--pa-login-glow:/);
+  assert.match(themeBlock(tokens, "dark"), /--pa-login-glow:/);
+  assert.match(styles, /radial-gradient\([^\n]*var\(--pa-login-glow\)/);
+  assert.doesNotMatch(styles, /radial-gradient\([^\n]*rgba\(12,\s*53,\s*108,\s*0\.55\)/);
 });

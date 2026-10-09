@@ -99,3 +99,23 @@ test("MerchantApp wires a top-bar feedback trigger to the active workspace", asy
   assert.match(app, /tenantID=\{activeTenantID\}/);
   assert.match(app, /<CustomerFeedbackDialog/);
 });
+test("feedback dialog reset lifecycle ignores callback identity while open", async () => {
+  const source = await readFile(new URL("../src/components/CustomerFeedbackDialog.tsx", import.meta.url), "utf8");
+  assert.match(source, /const onCloseRef = useRef\(onClose\)/);
+  assert.match(source, /onCloseRef\.current = onClose/);
+  assert.match(source, /\}, \[open\]\);/);
+  assert.doesNotMatch(source, /\}, \[open, onClose\]\);/);
+});
+
+test("feedback modal moves, traps and restores keyboard focus", async () => {
+  const source = await readFile(new URL("../src/components/CustomerFeedbackDialog.tsx", import.meta.url), "utf8");
+  assert.match(source, /const dialogRef = useRef<HTMLElement \| null>\(null\)/);
+  assert.match(source, /const previousFocusRef = useRef<HTMLElement \| null>\(null\)/);
+  assert.match(source, /previousFocusRef\.current = document\.activeElement instanceof HTMLElement/);
+  assert.match(source, /event\.key (?:===|!==) "Tab"/);
+  assert.match(source, /event\.shiftKey/);
+  assert.match(source, /querySelectorAll<HTMLElement>/);
+  assert.match(source, /previousFocusRef\.current\?\.focus\(\)/);
+  assert.match(source, /ref=\{dialogRef\}/);
+  assert.match(source, /tabIndex=\{-1\}/);
+});

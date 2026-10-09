@@ -83,3 +83,11 @@ test("only merchant pagination remains for business detail rows", () => {
   assert.match(dashboard, /offset:\s*merchantOffset/);
   assert.doesNotMatch(dashboard, /feedbackOffset|surveyOffset|setFeedbackOffset|setSurveyOffset/);
 });
+test("admin client exposes no individual PII reader call surface", () => {
+  const client = readFileSync(new URL("../src/features/platform-admin/client.ts", import.meta.url), "utf8");
+  for (const reader of ["readAdminUsers", "readFeedbackPage", "readSurveyContacts"])
+    assert.doesNotMatch(client, new RegExp(`export (?:async )?function ${reader}\\b`), reader);
+  assert.doesNotMatch(client, /adminRead\(token,\s*"users"/);
+  assert.doesNotMatch(client, /adminRead\(token,\s*"feedback"/);
+  assert.doesNotMatch(client, /adminRead\(token,\s*"survey-contacts"/);
+});

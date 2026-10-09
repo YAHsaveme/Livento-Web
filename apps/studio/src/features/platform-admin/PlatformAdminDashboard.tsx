@@ -339,6 +339,7 @@ export function PlatformAdminDashboard() {
   const [loginError, setLoginError] = useState<"" | "bad" | "limited" | "down">("");
   // Kept in memory only (never stored) so the 15-minute operator token can be renewed while the page is open.
   const creds = useRef<{ email: string; password: string } | null>(null);
+  const adminContentRef = useRef<HTMLDivElement | null>(null);
   async function signIn(e: string, pw: string) {
     try {
       platformSession.set(await loginPlatformAdmin(e, pw));
@@ -365,6 +366,7 @@ export function PlatformAdminDashboard() {
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<ReadState | null>(null);
   const [activeView, setActiveView] = useState<AdminViewID>("overview");
+  const activeNavigationLabel = fullNavigationItems.find(([id]) => id === activeView)?.[1] ?? "Tổng quan";
   const [merchantOffset, setMerchantOffset] = useState(0);
   const [auditOffset, setAuditOffset] = useState(0);
   function resetScopedOffsets() {
@@ -381,6 +383,11 @@ export function PlatformAdminDashboard() {
     setV2Range(nextV2);
     setWindowRange({ from: nextOperational.from, to: nextOperational.to });
     resetScopedOffsets();
+  }  function changeAdminView(view: AdminViewID) {
+    setActiveView(view);
+    if (operationalView(view) && rangePreset === "12m") applyRangePreset("31d");
+    else resetScopedOffsets();
+    window.requestAnimationFrame(() => adminContentRef.current?.focus());
   }
   const query = { ...windowRange, limit, offset };
   const key = `${token}|${queryString(query)}|${revision}`;
@@ -711,14 +718,12 @@ export function PlatformAdminDashboard() {
         <AdminNavigation
           active={activeView}
           items={fullNavigationItems}
-          onChange={(view) => {
-            setActiveView(view);
-            if (operationalView(view) && rangePreset === "12m") applyRangePreset("31d");
-            else resetScopedOffsets();
-          }}
+          onChange={changeAdminView}
+
         />
       </div>
-      <div id="admin-content" tabIndex={-1} className="platform-admin__body">
+      <div ref={adminContentRef} id="admin-content" tabIndex={-1} className="platform-admin__body">
+        <p className="platform-admin__sr-only" role="status" aria-live="polite">Khu vực quản trị: {activeNavigationLabel}</p>
         {activeView === "overview" ? <>
         <OverviewView
           sources={{

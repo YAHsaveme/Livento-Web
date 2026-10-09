@@ -13,8 +13,10 @@
   --pa-warning: #92400e;
   --pa-danger: #b91c1c;
   --pa-action-bg: #406bb2;
+  --pa-action-hover-bg: #355a96;
   --pa-action-fg: #ffffff;
   --pa-shadow: rgba(23, 35, 77, 0.12);
+  --pa-login-glow: rgba(64, 107, 178, 0.14);
 }
 
 .platform-admin[data-theme="dark"] {
@@ -32,6 +34,8 @@
   --pa-warning: #fcd34d;
   --pa-danger: #fca5a5;
   --pa-action-bg: #49aade;
+  --pa-action-hover-bg: #66bee9;
   --pa-action-fg: #17234d;
   --pa-shadow: rgba(0, 0, 0, 0.32);
+  --pa-login-glow: rgba(12, 53, 108, 0.55);
 }

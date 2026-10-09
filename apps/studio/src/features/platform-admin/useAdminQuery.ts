@@ -50,6 +50,16 @@ export function createAdminRequestCoordinator<T>(sink: StateSink<T>) {
   };
 }
 
+export function visibleAdminQueryState<T>(
+  state: AdminQueryState<T>,
+  identityKey: string,
+  enabled: boolean,
+  token: string,
+): AdminQueryState<T> {
+  if (!enabled || !token) return { key: identityKey, kind: "idle" };
+  return state.key === identityKey ? state : { key: identityKey, kind: "loading" };
+}
+
 export function useAdminQuery<T>({
   token,
   key,

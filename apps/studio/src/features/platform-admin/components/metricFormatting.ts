@@ -44,3 +44,23 @@ export function buildTrendSegments(points: TrendPoint[]): { label: string; value
   if (current.length) segments.push(current);
   return segments;
 }
+export interface IndexedTrendPoint {
+  index: number;
+  label: string;
+  value: number;
+}
+export function buildIndexedTrendSegments(points: TrendPoint[]): IndexedTrendPoint[][] {
+  const segments: IndexedTrendPoint[][] = [];
+  let current: IndexedTrendPoint[] = [];
+  points.forEach((point, index) => {
+    if (point.value === null) {
+      if (current.length) segments.push(current);
+      current = [];
+      return;
+    }
+    if (!Number.isFinite(point.value)) throw new Error("INVALID_TREND_POINT");
+    current.push({ index, label: point.label, value: point.value });
+  });
+  if (current.length) segments.push(current);
+  return segments;
+}

@@ -129,8 +129,8 @@
     font-weight: 700;
   }
   .platform-admin__primary:hover:not(:disabled) {
-    background: #8aefef;
-    border-color: #8aefef;
+    background: var(--pa-action-hover-bg);
+    border-color: var(--pa-action-hover-bg);
   }
   .platform-admin__ghost {
     background: transparent;
@@ -184,7 +184,7 @@
     place-items: center;
     padding: 24px 16px;
     background:
-      radial-gradient(900px 480px at 50% -10%, rgba(12, 53, 108, 0.55), transparent 70%),
+      radial-gradient(900px 480px at 50% -10%, var(--pa-login-glow), transparent 70%),
       var(--pa-canvas);
   }
   &__login {
@@ -722,27 +722,7 @@
   }
 }
 
-/* Accessibility shell controls are deliberately simple until the semantic-token refactor. */
-.platform-admin__skip-link {
-  position: absolute;
-  top: 8px;
-  left: 16px;
-  z-index: 100;
-  transform: translateY(-160%);
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 14px;
-  border: 2px solid var(--pa-cyan);
-  border-radius: 8px;
-  background: var(--pa-panel);
-  color: var(--pa-text);
-  font-weight: 700;
-  text-decoration: none;
-}
-.platform-admin__skip-link:focus-visible {
-  transform: translateY(0);
-}
+
 .platform-admin__theme-control {
   margin: 0;
   padding: 0;

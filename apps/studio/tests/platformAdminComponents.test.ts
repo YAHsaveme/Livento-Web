@@ -75,7 +75,7 @@ test("trend and breakdown charts provide a text table/list alternative and never
   assert.match(trend, /<figure/);
   assert.match(trend, /<figcaption/);
   assert.match(trend, /<table/);
-  assert.match(trend, /buildTrendSegments/);
+  assert.match(trend, /buildIndexedTrendSegments/);
   assert.match(breakdown, /<figure/);
   assert.match(breakdown, /<ul/);
   assert.match(breakdown, /aria-label=/);
@@ -109,4 +109,10 @@ test("trend polylines have a visible theme-aware stroke", () => {
   assert.match(chart, /<polyline/);
   assert.match(chart, /stroke="var\(--pa-brand-primary\)"/);
   assert.match(chart, /strokeWidth="1\.5"/);
+});
+test("trend chart uses stable point indexes when labels or values repeat", () => {
+  const chart = source("TrendChart.tsx");
+  assert.doesNotMatch(chart, /points\.indexOf\(|points\.find\(/);
+  assert.match(chart, /buildIndexedTrendSegments/);
+  assert.match(chart, /key=\{`\$\{point\.label\}-\$\{index\}`\}/);
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { createAdminRequestCoordinator } from "../src/features/platform-admin/useAdminQuery.ts";
+import { createAdminRequestCoordinator, visibleAdminQueryState } from "../src/features/platform-admin/useAdminQuery.ts";
 
 const dashboard = readFileSync(
   new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url),
@@ -129,4 +129,32 @@ test("request coordinator maps auth/disabled/outage failures without exposing ba
     assert.equal(states.at(-1)?.kind, expected);
     assert.equal(JSON.stringify(states).includes("private_detail"), false);
   }
+});
+test("admin query masks a ready result from a previous identity before effects run", () => {
+  const old = { key: "token-a|overview|7d", kind: "ready" as const, data: "old" };
+  assert.deepEqual(
+    visibleAdminQueryState(old, "token-b|overview|31d", true, "token-b"),
+    { key: "token-b|overview|31d", kind: "loading" },
+  );
+  assert.equal(visibleAdminQueryState(old, old.key, true, "token-a"), old);
+  assert.deepEqual(
+    visibleAdminQueryState(old, "|overview|31d", true, ""),
+    { key: "|overview|31d", kind: "idle" },
+  );
+  assert.deepEqual(
+    visibleAdminQueryState(old, "token-b|overview|31d", false, "token-b"),
+    { key: "token-b|overview|31d", kind: "idle" },
+  );
+});
+test("admin view switch moves focus to main content and announces the selected area", () => {
+  assert.match(dashboard, /const adminContentRef = useRef<HTMLDivElement \| null>\(null\)/);
+  assert.match(dashboard, /adminContentRef\.current\?\.focus\(\)/);
+  assert.match(dashboard, /ref=\{adminContentRef\}/);
+  assert.match(dashboard, /role="status"[\s\S]{0,200}aria-live="polite"/);
+  assert.match(dashboard, /Khu vực quản trị:/);
+});
+test("admin skip link has one base styling authority", () => {
+  const baseStyles = adminStyles.split("@media (forced-colors: active)")[0];
+  const definitions = baseStyles.match(/(?:&__skip-link|\.platform-admin__skip-link)\s*\{/g) ?? [];
+  assert.equal(definitions.length, 1);
 });
