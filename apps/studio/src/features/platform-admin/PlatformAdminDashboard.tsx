@@ -628,49 +628,8 @@ export function PlatformAdminDashboard() {
             Tải lại dữ liệu
           </button>
         </div>
-        {sections.length > 0 && (
-          <div
-            className="platform-admin__tabs"
-            role="tablist"
-            aria-label="Nhóm chỉ số"
-            onKeyDown={(event) => {
-              const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
-              if (!keys.includes(event.key)) return;
-              event.preventDefault();
-              const at = tabs.findIndex((item) => item.id === active);
-              const next =
-                event.key === "Home"
-                  ? 0
-                  : event.key === "End"
-                    ? tabs.length - 1
-                    : (at + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-              setTab(tabs[next].id);
-              document.getElementById(`admin-tab-${tabs[next].id}`)?.focus();
-            }}
-          >
-            {tabs.map((item) => (
-              <button
-                key={item.id}
-                id={`admin-tab-${item.id}`}
-                type="button"
-                role="tab"
-                aria-selected={item.id === active}
-                aria-controls={`admin-${item.id}`}
-                tabIndex={item.id === active ? 0 : -1}
-                onClick={() => setTab(item.id)}
-              >
-                {item.title}
-                {item.measured !== null && (
-                  <span aria-label={`đã đo ${item.measured} trên ${item.total}`}>
-                    {item.measured}/{item.total}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        )}
       </div>
-      <div id="admin-content" tabIndex={-1} aria-live="polite" className="platform-admin__body">
+      <div id="admin-content" tabIndex={-1} className="platform-admin__body">
         <OverviewView
           sources={{
             revenue: revenueState,
@@ -681,8 +640,52 @@ export function PlatformAdminDashboard() {
             feedback: feedbackState,
             livestreamNow,
           }}
+          range={windowRange}
+          clockMs={clock}
         />
-        <div className="platform-admin__legacy-detail" aria-label="Chi tiết vận hành">
+        <section className="platform-admin__legacy-detail" aria-labelledby="admin-legacy-title">
+          <h2 id="admin-legacy-title">Chi tiết vận hành</h2>
+          {sections.length > 0 && (
+            <div
+              className="platform-admin__tabs"
+              role="tablist"
+              aria-label="Nhóm chỉ số vận hành"
+              onKeyDown={(event) => {
+                const keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+                if (!keys.includes(event.key)) return;
+                event.preventDefault();
+                const at = tabs.findIndex((item) => item.id === active);
+                const next =
+                  event.key === "Home"
+                    ? 0
+                    : event.key === "End"
+                      ? tabs.length - 1
+                      : (at + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+                setTab(tabs[next].id);
+                document.getElementById(`admin-tab-${tabs[next].id}`)?.focus();
+              }}
+            >
+              {tabs.map((item) => (
+                <button
+                  key={item.id}
+                  id={`admin-tab-${item.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={item.id === active}
+                  aria-controls={`admin-${item.id}`}
+                  tabIndex={item.id === active ? 0 : -1}
+                  onClick={() => setTab(item.id)}
+                >
+                  {item.title}
+                  {item.measured !== null && (
+                    <span aria-label={`đã đo ${item.measured} trên ${item.total}`}>
+                      {item.measured}/{item.total}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
         {!visible || visible.kind === "loading" ? (
           <>
             <p className="platform-admin__notice" role="status">
@@ -929,7 +932,7 @@ export function PlatformAdminDashboard() {
             </section>
           </>
         )}
-        </div>
+        </section>
       </div>
     </main>
   );

@@ -14,6 +14,7 @@
   --pa-danger: #b91c1c;
   --pa-action-bg: #406bb2;
   --pa-action-fg: #ffffff;
+  --pa-shadow: rgba(23, 35, 77, 0.12);
 }
 
 .platform-admin[data-theme="dark"] {
@@ -32,4 +33,5 @@
   --pa-danger: #fca5a5;
   --pa-action-bg: #49aade;
   --pa-action-fg: #17234d;
+  --pa-shadow: rgba(0, 0, 0, 0.32);
 }

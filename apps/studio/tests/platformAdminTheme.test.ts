@@ -108,3 +108,13 @@ test("logo cyan is explicitly an accent, not normal light-theme text", () => {
   assert.ok(contrast("#406BB2", "#FFFFFF") >= 4.5);
   assert.ok(contrast("#49AADE", "#17234D") >= 4.5);
 });
+
+
+test("both themes declare the semantic card shadow token used by commercial surfaces", () => {
+  const source = readFileSync(
+    new URL("../src/features/platform-admin/styles/_tokens.scss", import.meta.url),
+    "utf8",
+  );
+  assert.match(themeBlock(source, "light"), /--pa-shadow:/);
+  assert.match(themeBlock(source, "dark"), /--pa-shadow:/);
+});

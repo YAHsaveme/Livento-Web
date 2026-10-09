@@ -111,3 +111,37 @@ test("commercial overview styling uses semantic theme tokens and responsive read
   assert.match(css, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /@media\s*\(max-width:\s*767px\)/);
 });
+
+
+test("loading and permission failures stay distinct and never produce a false all-clear", () => {
+  const loadingRevenue = buildOverviewModel(sources({ revenue: { key: "k", kind: "loading" as const } }));
+  assert.equal(loadingRevenue.cards.find((card) => card.id === "paid_revenue")?.availability, "loading");
+  assert.ok(loadingRevenue.notices.some((notice) => notice.includes("Đang cập nhật")));
+  assert.equal(loadingRevenue.notices.some((notice) => notice.includes("Không có vấn đề nổi bật")), false);
+
+  const forbiddenCustomers = buildOverviewModel(sources({ overview: { key: "k", kind: "forbidden" as const } }));
+  assert.equal(forbiddenCustomers.cards.find((card) => card.id === "total_users")?.availability, "forbidden");
+  assert.ok(forbiddenCustomers.notices.some((notice) => notice.includes("Không có quyền xem số liệu khách hàng")));
+
+  const failedRevenue = buildOverviewModel(sources({ revenue: failed }));
+  assert.ok(failedRevenue.notices.some((notice) => notice.includes("chưa thể xác minh doanh thu")));
+});
+
+test("livestream card states exactly what is measured instead of claiming confirmed external broadcast", () => {
+  const card = buildOverviewModel(sources()).cards.find((item) => item.id === "livestream_live");
+  assert.equal(card?.label, "Phiên đang ở trạng thái live");
+  assert.match(card?.helper || "", /chưa xác nhận tín hiệu phát ra nền tảng/i);
+});
+
+test("overview uses one concise live status and keeps legacy navigation inside a semantic detail section", () => {
+  const dashboard = readFileSync(new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url), "utf8");
+  const view = readFileSync(new URL("../src/features/platform-admin/views/OverviewView.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(dashboard, /id="admin-content"[^>]*aria-live=/);
+  assert.match(view, /aria-busy=/);
+  assert.equal((view.match(/role="status"/g) || []).length, 1);
+  assert.match(view, /Khoảng thời gian/);
+  assert.match(view, /Trạng thái gần thời gian thực/);
+  assert.match(dashboard, /<section className="platform-admin__legacy-detail"/);
+  assert.match(dashboard, /id="admin-legacy-title"/);
+  assert.ok(dashboard.indexOf('role="tablist"') > dashboard.indexOf('id="admin-legacy-title"'));
+});

@@ -27,6 +27,7 @@ export interface OverviewCardModel {
   availability: AdminUIAvailability;
   helper: string;
   format?: "vnd";
+  sourceReason?: string;
 }
 
 export interface OverviewSources {
@@ -48,18 +49,23 @@ export interface OverviewModel {
 
 function queryAvailability<T>(state: AdminQueryState<T>): AdminUIAvailability {
   if (state.kind === "ready") return "available";
+  if (state.kind === "loading" || state.kind === "idle") return "loading";
+  if (state.kind === "forbidden") return "forbidden";
   if (state.kind === "disabled") return "unsupported";
-  if (state.kind === "forbidden" || state.kind === "unavailable") return "unavailable";
-  return "unknown";
+  return "unavailable";
 }
 
-function measured(value: MeasuredValue): Pick<OverviewCardModel, "availability" | "value"> {
-  return { availability: value.availability, value: value.value };
+function measured(value: MeasuredValue): Pick<OverviewCardModel, "availability" | "value" | "sourceReason"> {
+  return {
+    availability: value.availability,
+    value: value.value,
+    ...(value.reason ? { sourceReason: value.reason } : {}),
+  };
 }
 
 function fromQuery<T>(
   state: AdminQueryState<T>,
-  select: (data: T) => Pick<OverviewCardModel, "availability" | "value">,
+  select: (data: T) => Pick<OverviewCardModel, "availability" | "value" | "sourceReason">,
 ) {
   return state.kind === "ready"
     ? select(state.data)
@@ -68,6 +74,13 @@ function fromQuery<T>(
 
 function count(value: number): Pick<OverviewCardModel, "availability" | "value"> {
   return { availability: "available", value };
+}
+
+function sourceNotice<T>(state: AdminQueryState<T>, label: string): string | null {
+  if (state.kind === "forbidden") return `Không có quyền xem ${label}.`;
+  if (state.kind === "unavailable") return `Tạm thời chưa thể xác minh ${label}.`;
+  if (state.kind === "disabled") return `${label.charAt(0).toUpperCase()}${label.slice(1)} chưa được bật.`;
+  return null;
 }
 
 export function buildOverviewModel(sources: OverviewSources): OverviewModel {
@@ -91,18 +104,40 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
     { id: "studio_active_users", label: "Khách hàng dùng Studio", ...studioUsers, helper: "Khách hàng có hoạt động Studio trong khoảng thời gian đã chọn." },
     { id: "website_visitors", label: "Khách truy cập website", ...websiteVisitors, helper: "Khách truy cập đã đồng ý đo lường." },
     { id: "studio_online", label: "Đang dùng Studio", ...studioOnline, helper: "Khách hàng hoạt động trong 2 phút gần nhất." },
-    { id: "livestream_live", label: "Livestream đang phát", ...measured(sources.livestreamNow), helper: "Phiên livestream đang hoạt động tại thời điểm gần nhất." },
+    {
+      id: "livestream_live",
+      label: "Phiên đang ở trạng thái live",
+      ...measured(sources.livestreamNow),
+      helper: "Theo trạng thái kinh doanh; chưa xác nhận tín hiệu phát ra nền tảng.",
+    },
     { id: "feedback_count", label: "Góp ý nhận được", ...feedbackCount, helper: "Góp ý khách hàng gửi trong khoảng thời gian đã chọn." },
   ];
 
+  const primarySources = [sources.revenue, sources.overview, sources.web, sources.studio, sources.realtime, sources.feedback];
   const notices: string[] = [];
-  if (websiteVisitors.availability === "unavailable") notices.push("Tạm thời chưa thể xác minh lượt truy cập website.");
-  if (studioUsers.availability === "unavailable" || studioOnline.availability === "unavailable") notices.push("Tạm thời chưa thể xác minh mức sử dụng Studio.");
+  if (primarySources.some((state) => state.kind === "idle" || state.kind === "loading"))
+    notices.push("Đang cập nhật một số số liệu. Kết luận có thể thay đổi sau khi tải xong.");
+
+  for (const notice of [
+    sourceNotice(sources.revenue, "doanh thu"),
+    sourceNotice(sources.overview, "số liệu khách hàng"),
+    sourceNotice(sources.web, "lượt truy cập website"),
+    sourceNotice(sources.studio, "mức sử dụng Studio"),
+    sourceNotice(sources.realtime, "trạng thái đang dùng Studio"),
+    sourceNotice(sources.feedback, "góp ý khách hàng"),
+  ]) if (notice) notices.push(notice);
+
   if (sources.revenue.kind === "ready" && sources.revenue.data.failed > 0)
     notices.push(`${sources.revenue.data.failed} giao dịch thanh toán thất bại trong khoảng thời gian đã chọn.`);
   if (sources.feedback.kind === "ready" && sources.feedback.data.availability === "available" && (sources.feedback.data.new_unresolved ?? 0) > 0)
     notices.push(`${sources.feedback.data.new_unresolved} góp ý mới cần được xem xét.`);
-  if (notices.length === 0) notices.push("Không có vấn đề nổi bật trong phạm vi dữ liệu hiện có.");
+
+  const allSourcesReady = primarySources.every((state) => state.kind === "ready");
+  const allCardsMeasured = cards.every((card) => card.availability === "available");
+  if (allSourcesReady && !allCardsMeasured && notices.length === 0)
+    notices.push("Một số chỉ số chưa có đủ dữ liệu để kết luận.");
+  if (allSourcesReady && allCardsMeasured && notices.length === 0)
+    notices.push("Không có vấn đề nổi bật trong phạm vi dữ liệu hiện có.");
 
   return { title: "Tổng quan kinh doanh", attentionTitle: "Cần chú ý", cards, notices };
 }

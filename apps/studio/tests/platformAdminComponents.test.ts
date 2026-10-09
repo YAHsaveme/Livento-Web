@@ -51,17 +51,20 @@ test("trend segments keep null samples as real gaps instead of numeric zero", ()
 
 test("metric state labels are explicit text and never color-only", () => {
   assert.equal(metricStateLabel("available"), "Đã đo");
+  assert.equal(metricStateLabel("loading"), "Đang tải…");
+  assert.equal(metricStateLabel("forbidden"), "Không có quyền xem");
   assert.equal(metricStateLabel("unknown"), "Chưa có dữ liệu");
   assert.equal(metricStateLabel("unsupported"), "Chưa được đo");
   assert.equal(metricStateLabel("unavailable"), "Tạm thời không khả dụng");
 });
 
-test("metric and state components expose status text, helper copy and no HTML injection hook", () => {
+test("metric cards announce their state once instead of stacking repeated live-status text", () => {
   const metric = source("MetricCard.tsx");
   const state = source("MetricState.tsx");
   assert.match(metric, /<article/);
-  assert.match(metric, /aria-label=/);
-  assert.match(metric, /metricStateLabel/);
+  assert.match(metric, /<h3/);
+  assert.doesNotMatch(metric, /aria-label=/);
+  assert.doesNotMatch(metric, /<MetricState/);
   assert.match(state, /role="status"/);
   assert.doesNotMatch(metric + state, /dangerouslySetInnerHTML/);
 });

@@ -1,8 +1,21 @@
-export type AdminUIAvailability = "available" | "unknown" | "unsupported" | "unavailable";
+export type AdminUIAvailability =
+  | "available"
+  | "loading"
+  | "forbidden"
+  | "unknown"
+  | "unsupported"
+  | "unavailable";
 export interface TrendPoint { label: string; value: number | null }
 
 export function metricStateLabel(availability: AdminUIAvailability): string {
-  return ({ available: "Đã đo", unknown: "Chưa có dữ liệu", unsupported: "Chưa được đo", unavailable: "Tạm thời không khả dụng" } as const)[availability];
+  return ({
+    available: "Đã đo",
+    loading: "Đang tải…",
+    forbidden: "Không có quyền xem",
+    unknown: "Chưa có dữ liệu",
+    unsupported: "Chưa được đo",
+    unavailable: "Tạm thời không khả dụng",
+  } as const)[availability];
 }
 export function formatAdminMetric(availability: AdminUIAvailability, value: number | null, maximumFractionDigits = 2): string {
   if (availability !== "available") {
