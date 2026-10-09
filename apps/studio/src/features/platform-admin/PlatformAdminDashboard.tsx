@@ -3,6 +3,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import liventoLogo from "../../../assets/livento-logo.png";
 import { PlatformReadError, loginPlatformAdmin, readDashboard } from "./client";
 import { hasPlatformClaim, platformSession, platformTokenExpiresAt } from "./session";
+import { AdminThemeControl } from "./AdminThemeControl";
+import {
+  readAdminThemePreference,
+  resolveAdminTheme,
+  setAdminThemePreference,
+  type AdminThemePreference,
+} from "./theme";
 import {
   metricValue,
   queryString,
@@ -278,6 +285,17 @@ export function PlatformAdminDashboard() {
   const token = useSyncExternalStore(platformSession.subscribe, platformSession.read);
   const [clock, setClock] = useState(Date.now());
   const authorized = hasPlatformClaim(token, clock);
+  const [themePreference, setThemePreferenceState] = useState<AdminThemePreference>(() =>
+    readAdminThemePreference(),
+  );
+  const [systemDark, setSystemDark] = useState(() =>
+    window.matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+  const resolvedTheme = resolveAdminTheme(themePreference, systemDark);
+  function changeTheme(value: AdminThemePreference) {
+    setThemePreferenceState(value);
+    setAdminThemePreference(value);
+  }
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState<"" | "bad" | "limited" | "down">("");
@@ -308,6 +326,13 @@ export function PlatformAdminDashboard() {
   const key = `${token}|${queryString(query)}|${revision}`;
   const visible = authorized && state?.key === key ? state : null;
 
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = (event: MediaQueryListEvent) => setSystemDark(event.matches);
+    setSystemDark(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   useEffect(() => {
     const interval = window.setInterval(() => setClock(Date.now()), 10000);
     return () => window.clearInterval(interval);
@@ -393,12 +418,16 @@ export function PlatformAdminDashboard() {
 
   if (!authorized) {
     return (
-      <main className="platform-admin platform-admin--login">
-        <section className="platform-admin__login" aria-labelledby="admin-login">
+      <main className="platform-admin platform-admin--login" data-theme={resolvedTheme}>
+        <a className="platform-admin__skip-link" href="#admin-content">
+          {"Chuy\u1EC3n \u0111\u1EBFn n\u1ED9i dung ch\u00EDnh"}
+        </a>
+        <section id="admin-content" tabIndex={-1} className="platform-admin__login" aria-labelledby="admin-login">
           <a href="/" className="platform-admin__brand">
             <img src={liventoLogo} alt="" width={36} height={36} />
             <span>LIVENTO</span>
           </a>
+          <AdminThemeControl preference={themePreference} onChange={changeTheme} />
           <h1 id="admin-login">Đăng nhập quản trị hệ thống</h1>
           <p className="platform-admin__lede">
             Bảng theo dõi nội bộ, chỉ đọc. Quyền doanh nghiệp không mở được trang này.
@@ -487,7 +516,10 @@ export function PlatformAdminDashboard() {
   }
 
   return (
-    <main className="platform-admin">
+    <main className="platform-admin" data-theme={resolvedTheme}>
+      <a className="platform-admin__skip-link" href="#admin-content">
+        {"Chuy\u1EC3n \u0111\u1EBFn n\u1ED9i dung ch\u00EDnh"}
+      </a>
       <div className="platform-admin__bar">
         <header className="platform-admin__header">
           <a href="/" className="platform-admin__brand">
@@ -498,6 +530,7 @@ export function PlatformAdminDashboard() {
             <h1>Quản trị hệ thống</h1>
             <p>Bảng theo dõi nội bộ · Chỉ đọc</p>
           </div>
+          <AdminThemeControl preference={themePreference} onChange={changeTheme} />
           <button
             type="button"
             className="platform-admin__ghost"
@@ -574,7 +607,7 @@ export function PlatformAdminDashboard() {
           </div>
         )}
       </div>
-      <div aria-live="polite" className="platform-admin__body">
+      <div id="admin-content" tabIndex={-1} aria-live="polite" className="platform-admin__body">
         {!visible || visible.kind === "loading" ? (
           <>
             <p className="platform-admin__notice" role="status">

@@ -686,3 +686,53 @@
     background-position: -200% 0;
   }
 }
+
+/* Accessibility shell controls are deliberately simple until the semantic-token refactor. */
+.platform-admin__skip-link {
+  position: absolute;
+  top: 8px;
+  left: 16px;
+  z-index: 100;
+  transform: translateY(-160%);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  border: 2px solid var(--pa-cyan);
+  border-radius: 8px;
+  background: var(--pa-panel);
+  color: var(--pa-text);
+  font-weight: 700;
+  text-decoration: none;
+}
+.platform-admin__skip-link:focus-visible {
+  transform: translateY(0);
+}
+.platform-admin__theme-control {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 4px;
+  min-width: max-content;
+}
+.platform-admin__theme-control legend {
+  padding: 0;
+  color: var(--pa-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.platform-admin__theme-options {
+  display: inline-flex;
+  gap: 4px;
+}
+.platform-admin__theme-options button {
+  min-height: 44px;
+  padding-inline: 10px;
+  background: transparent;
+}
+.platform-admin__theme-options button[aria-pressed="true"] {
+  border-color: var(--pa-cyan);
+  background: var(--pa-raised);
+  color: var(--pa-text);
+}
