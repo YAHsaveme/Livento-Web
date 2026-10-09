@@ -63,3 +63,8 @@ test("growth views are reachable from bounded navigation and use independent rea
     assert.match(dashboard, new RegExp(`activeView === ["']${id}["']`));
   assert.match(navigation, /fullNavigationItems/);
 });
+test("empty Studio retention cohort is missing, never an available null metric", () => {
+  const studio = view("ProductUsageView");
+  assert.match(studio, /retention\.availability === "available" && retention\.rate === null\s*\? "unknown"\s*:\s*retention\.availability/);
+  assert.match(studio, /value:\s*retention\.rate === null \? null : retention\.rate \* 100/);
+});

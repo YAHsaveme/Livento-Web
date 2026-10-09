@@ -1,4 +1,4 @@
-import type { AnalyticsSurfaceReportV2 } from "../contracts";
+import type { AnalyticsRetentionV2, AnalyticsSurfaceReportV2 } from "../contracts";
 import type { AdminQueryState } from "../useAdminQuery";
 import { AdminState } from "../components/AdminState";
 import { DataTable } from "../components/DataTable";
@@ -6,6 +6,12 @@ import { MetricCard } from "../components/MetricCard";
 import { TrendChart } from "../components/TrendChart";
 
 const label = (value: string) => new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit" });
+function retentionMetric(retention: AnalyticsRetentionV2) {
+  return {
+    availability: retention.availability === "available" && retention.rate === null ? "unknown" : retention.availability,
+    value: retention.rate === null ? null : retention.rate * 100,
+  };
+}
 export function ProductUsageView({ state }: { state: AdminQueryState<AnalyticsSurfaceReportV2> }) {
   return <section aria-labelledby="admin-studio-usage-title">
     <h2 id="admin-studio-usage-title">Mức sử dụng Studio</h2>
@@ -19,12 +25,7 @@ export function ProductUsageView({ state }: { state: AdminQueryState<AnalyticsSu
         <MetricCard label="DAU Studio" {...state.data.summary.dau} />
         <MetricCard label="WAU Studio" {...state.data.summary.wau} />
         <MetricCard label="MAU Studio" {...state.data.summary.mau} />
-        <MetricCard
-          label="Giữ chân sau 7 ngày"
-          availability={state.data.summary.retention_d7.availability}
-          value={state.data.summary.retention_d7.rate === null ? null : state.data.summary.retention_d7.rate * 100}
-          unit="%"
-        />
+        <MetricCard label="Giữ chân sau 7 ngày" {...retentionMetric(state.data.summary.retention_d7)} unit="%" />
       </div>
       {state.data.series.availability === "available" ? <TrendChart
         title="Xu hướng người dùng Studio"
