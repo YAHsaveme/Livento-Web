@@ -178,6 +178,34 @@ test("merchant binding client preserves the successful receipt", async () => {
   );
 });
 
+test("the owner's start command carries the exact execution identity the server pins", async () => {
+  let body: Record<string, unknown> = {};
+  let requested = "";
+  globalThis.fetch = async (url, options) => {
+    requested = String(url);
+    body = JSON.parse(String(options?.body));
+    return Response.json({
+      success: true,
+      data: { outcome: { status: "applied" }, replayed: false },
+    });
+  };
+  await client.startAIRuntimeOpening("tenant-a", "session-a", {
+    tenant_id: "tenant-a",
+    business_session_id: "session-a",
+    runtime_session_id: "rt_1",
+    generation: "gen-1",
+  });
+  assert.equal(
+    requested,
+    "http://livento.test/api/v1/workspaces/tenant-a/ai-runtime/sessions/session-a/execution/commands",
+  );
+  assert.equal(body.command, "start");
+  assert.equal(body.runtime_session_id, "rt_1");
+  assert.equal(body.generation, "gen-1");
+  assert.equal(body.business_session_id, "session-a");
+  assert.equal(body.tenant_id, "tenant-a");
+});
+
 test("media upload signs, uploads without Livento credentials, completes, then reads its signed URL", async () => {
   const requests: string[] = [];
   globalThis.fetch = async (url, options) => {

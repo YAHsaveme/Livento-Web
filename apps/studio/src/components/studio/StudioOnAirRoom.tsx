@@ -66,6 +66,7 @@ export function StudioOnAirRoom({
   onOpenPlatforms,
   onOpenPreview,
   onStopRuntime,
+  onStartOpening,
   onStopEgress,
   onStartRecording,
   onCopyOBSBrowserSource,
@@ -101,6 +102,8 @@ export function StudioOnAirRoom({
   onOpenPlatforms: () => void;
   onOpenPreview: () => void;
   onStopRuntime: () => void;
+  // Facebook P0 only: sends the owner's start command if the opening did not begin by itself.
+  onStartOpening?: () => void;
   onStopEgress: (id: string) => void;
   onStartRecording: () => void;
   onCopyOBSBrowserSource: () => void;
@@ -386,6 +389,17 @@ export function StudioOnAirRoom({
             variant="secondary"
             compact
           />
+          {onStartOpening && (
+            <ActionButton
+              icon={Bot}
+              label="Bắt đầu nói"
+              busy={busyAction === "ai-runtime-start-opening"}
+              onClick={onStartOpening}
+              disabled={!canOperate || Boolean(busyAction)}
+              variant="secondary"
+              compact
+            />
+          )}
           <ActionButton
             icon={Bot}
             label="Dừng KOL AI"

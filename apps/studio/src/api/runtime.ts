@@ -10,6 +10,7 @@ import type {
   AIRuntimeSessionStart,
   ExecutionCapabilities,
   ExecutionCommand,
+  ExecutionIdentity,
   ExecutionCommandResponse,
   ExecutionState,
 } from "../types";
@@ -106,6 +107,31 @@ export function createRuntimeApi(transport: ApiTransport) {
             command,
             requested_at: requestedAt,
             expected_generation: expectedGeneration,
+          },
+          fallbackOnError: false,
+        },
+      );
+    },
+
+    // The owner's "start speaking" for a P0 session: the server derives the command id and only
+    // accepts it against the exact execution identity the owner is looking at.
+    async startAIRuntimeOpening(
+      tenantID: string,
+      streamSessionID: string,
+      identity: ExecutionIdentity,
+    ): Promise<ExecutionCommandResponse> {
+      return transport.request<ExecutionCommandResponse>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/execution/commands`,
+        {
+          method: "POST",
+          body: {
+            command: "start",
+            command_id: "start",
+            requested_at: new Date().toISOString(),
+            tenant_id: identity.tenant_id,
+            business_session_id: identity.business_session_id,
+            runtime_session_id: identity.runtime_session_id,
+            generation: identity.generation,
           },
           fallbackOnError: false,
         },

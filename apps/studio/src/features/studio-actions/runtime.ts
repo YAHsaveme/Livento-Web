@@ -361,6 +361,30 @@ export function createRuntimeActions(context: RuntimeContext) {
     );
   }
 
+  // Tells the AI to open the live with the approved script. Facebook P0 never speaks on its own:
+  // the server waits for this owner command, pinned to the execution Studio is showing.
+  async function startAIRuntimeOpening(): Promise<boolean> {
+    const result = await runAction(
+      "ai-runtime-start-opening",
+      "Bắt đầu nói (KOL AI mở lời)",
+      async () => {
+        const loaded = await api.getAIRuntimeExecution(activeTenantID, selectedStream.id);
+        const response = await api.startAIRuntimeOpening(activeTenantID, selectedStream.id, {
+          tenant_id: loaded.state.tenant_id,
+          business_session_id: loaded.state.business_session_id,
+          runtime_session_id: loaded.state.runtime_session_id,
+          generation: loaded.state.generation,
+        });
+        if (response.outcome.status === "rejected")
+          throw new Error(
+            `Máy chủ chưa cho KOL AI mở lời (${response.outcome.reason_code || "bị từ chối"}).`,
+          );
+        return response;
+      },
+    );
+    return result !== undefined;
+  }
+
   async function sayWithAIRuntime(text: string) {
     // P0 is selected from server data only; no say request is sent for it.
     // A failed session read falls back to readiness alone; the API refuses P0 say anyway.
@@ -503,6 +527,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     bindMerchantPreparation,
     openAIRuntimePreview,
     startLiveAvatar,
+    startAIRuntimeOpening,
     stopLiveAvatar,
     openLiveAvatarPreview,
   };
