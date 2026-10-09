@@ -15,6 +15,9 @@ interface Fact {
 }
 const money = new Intl.NumberFormat("vi-VN");
 
+// The Runtime leaves "<Phần này chưa soạn được: …>" where a part could not be written.
+const isPlaceholder = (text: string) => /^\s*<Phần này chưa soạn được/.test(text);
+
 const swap = (items: string[], a: number, b: number) => {
   const next = [...items];
   [next[a], next[b]] = [next[b], next[a]];
@@ -316,6 +319,12 @@ export function MerchantScriptReview({
                     disabled={locked}
                   />
                 </label>
+                {isPlaceholder(text) && (
+                  <small className="session-products-empty" role="alert">
+                    AI chưa soạn được phần này. Hãy xóa nội dung trong dấu &lt; &gt; và tự viết lời
+                    cho phần này, hoặc bấm “AI soạn kịch bản” để thử lại.
+                  </small>
+                )}
                 {!locked && (
                   <span className="merchant-script-part-actions">
                     <button
