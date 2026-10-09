@@ -18,6 +18,8 @@ import { StudioVoiceCommand } from "./StudioVoiceCommand";
 import type { StudioVoiceAction } from "./studioVoiceCommands";
 import { isMerchantPreparationReady } from "../../features/studio-actions/merchantPreparationReadiness";
 
+import { forgetOpenSession, readOpenSession, rememberOpenSession } from "../../studio/openSession";
+
 const terminalProjectStatuses = new Set(["ended", "canceled", "failed"]);
 const completedEgressStatuses = new Set(["EGRESS_COMPLETE", "EGRESS_FAILED", "EGRESS_ABORTED"]);
 
@@ -765,29 +767,6 @@ function PermissionBanner() {
       </span>
     </div>
   );
-}
-
-const openSessionKey = "livento.studio.open-session";
-function readOpenSession() {
-  try {
-    return window.sessionStorage.getItem(openSessionKey) || "";
-  } catch {
-    return "";
-  }
-}
-function rememberOpenSession(id: string) {
-  try {
-    window.sessionStorage.setItem(openSessionKey, id);
-  } catch {
-    // storage blocked: the person just lands on the project list after a reload
-  }
-}
-function forgetOpenSession() {
-  try {
-    window.sessionStorage.removeItem(openSessionKey);
-  } catch {
-    // nothing to forget
-  }
 }
 
 function initialStep(

@@ -473,7 +473,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       for (let attempt = 0; generation.status === "running"; attempt += 1) {
         if (attempt >= SCRIPT_POLL_ATTEMPTS)
           throw new Error(
-            "AI soạn kịch bản lâu hơn bình thường. Các phần đã soạn xong vẫn được giữ lại; bạn có thể bấm “AI soạn kịch bản” lại để soạn tiếp hoặc tự viết phần còn thiếu.",
+            "AI soạn kịch bản lâu hơn bình thường. Bạn đợi thêm một lúc rồi tải lại trang để xem kết quả, hoặc tự viết kịch bản.",
           );
         await new Promise((resolve) => window.setTimeout(resolve, SCRIPT_POLL_MS));
         generation = await api.getMerchantScriptGeneration(activeTenantID, selectedStream.id);
@@ -484,7 +484,7 @@ export function createRuntimeActions(context: RuntimeContext) {
         const failed = generation.products.filter((item) => item.state === "failed");
         throw new Error(
           failed.length > 0
-            ? `AI chưa soạn được ${failed.length} sản phẩm${failed[0].message ? `: ${failed[0].message}` : ""}. Các phần đã soạn xong vẫn được giữ lại: bạn bấm “AI soạn kịch bản” lại để soạn tiếp, hoặc tự viết.`
+            ? `AI chưa soạn được ${failed.length} sản phẩm${failed[0].message ? `: ${failed[0].message}` : ""}. Bạn sửa tay các phần có dấu < >, hoặc bấm “AI soạn kịch bản” để soạn lại toàn bộ.`
             : "AI chưa soạn xong kịch bản. Bạn bấm “AI soạn kịch bản” lại hoặc tự viết.",
         );
       }

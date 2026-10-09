@@ -116,11 +116,13 @@ export function MerchantScriptReview({
     });
   }, [preparation, scope]);
 
+  // The Runtime only writes parts for products that have no text yet. To replace existing text the
+  // preparation is started over, so the new script is written for every product.
+  const hasText = Object.values(parts).some((list) => joinParts(list) !== "");
   const generate = async () => {
     setProgress(null);
-    // A new generation replaces the parts, so edits typed so far are not kept on screen.
     touched.current = new Set<string>();
-    await onGenerate(Boolean(preparation), setProgress);
+    await onGenerate(Boolean(preparation) && !hasText, setProgress);
   };
   const generating = busy && progress?.status === "running";
   const progressLine = progress

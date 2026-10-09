@@ -42,6 +42,7 @@ import { RealtimePanel } from "./components/RealtimePanel";
 import { StreamPanel } from "./components/StreamPanel";
 import { UsagePanel } from "./components/UsagePanel";
 import { WorkspacePanel } from "./components/WorkspacePanel";
+import { readOpenSession } from "./studio/openSession";
 import { createAnalyticsActions } from "./features/studio-actions/analytics";
 import { createBroadcastActions } from "./features/studio-actions/broadcast";
 import { createHostsActions } from "./features/studio-actions/hosts";
@@ -415,8 +416,15 @@ function MerchantApp() {
             api.listPlatformIntegrations(tenantID),
           ]);
         const firstHost = hostList[0];
+        const rememberedID = readOpenSession();
         const firstStream =
-          streamList.find((stream) => stream.id === entryContext.projectID) || streamList[0];
+          streamList.find((stream) => stream.id === entryContext.projectID) ||
+          streamList.find(
+            (stream) =>
+              stream.id === rememberedID &&
+              !["ended", "canceled", "failed"].includes(stream.status),
+          ) ||
+          streamList[0];
         const configList = (
           await Promise.all(hostList.map((host) => api.listAIConfigs(tenantID, host.id)))
         ).flat();
