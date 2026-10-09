@@ -181,8 +181,12 @@ export async function sendOpeningStart(
   client: Pick<LiventoApi, "getAIRuntimeExecution" | "startAIRuntimeOpening">,
   tenantID: string,
   sessionID: string,
+  shownGeneration = "",
 ) {
   const loaded = await client.getAIRuntimeExecution(tenantID, sessionID);
+  // Never start an execution the owner has not seen: if the one on screen was replaced, stop.
+  if (shownGeneration && shownGeneration !== loaded.state.generation)
+    throw new Error("Phiên KOL AI đã đổi so với màn hình đang xem.");
   const response = await client.startAIRuntimeOpening(tenantID, sessionID, {
     tenant_id: loaded.state.tenant_id,
     business_session_id: loaded.state.business_session_id,
