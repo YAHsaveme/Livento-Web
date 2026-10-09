@@ -230,6 +230,13 @@ async function noOverflow(page) {
           (request) => request.startsWith("GET ") && request.includes("/api/v1/platform-admin/"),
         ),
       );
+      assert.equal(
+        ready.requests.some((request) =>
+          /\/api\/v1\/platform-admin\/(?:users|feedback|survey-contacts)(?:\?|$)/.test(request),
+        ),
+        false,
+        "Admin browser must not request individual customer, raw feedback, or survey-contact PII endpoints",
+      );
       await noOverflow(ready.page);
       await ready.page.screenshot({
         path: path.join(output, `ready-${width}.png`),

@@ -7,16 +7,13 @@ import {
   readAdminMerchants,
   readAdminOverview,
   readAdminRevenue,
-  readAdminUsers,
   readAuditSecurity,
   readDashboard,
   readDataQuality,
-  readFeedbackPage,
   readFeedbackSummary,
   readGeography,
   readRealtime,
   readStudioAnalytics,
-  readSurveyContacts,
   readWebAnalytics,
 } from "./client";
 import { hasPlatformClaim, platformSession, platformTokenExpiresAt } from "./session";
@@ -368,22 +365,11 @@ export function PlatformAdminDashboard() {
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<ReadState | null>(null);
   const [activeView, setActiveView] = useState<AdminViewID>("overview");
-  const [userSearch, setUserSearch] = useState("");
-  const [userOffset, setUserOffset] = useState(0);
   const [merchantOffset, setMerchantOffset] = useState(0);
-  const [feedbackOffset, setFeedbackOffset] = useState(0);
-  const [surveyOffset, setSurveyOffset] = useState(0);
   const [auditOffset, setAuditOffset] = useState(0);
-  const [surveyChannel, setSurveyChannel] = useState<"email" | "phone">("email");
-  const [surveyCohort, setSurveyCohort] = useState<
-    "feedback_followup" | "low_rating" | "active_studio" | "new_customer" | "paying_customer"
-  >("feedback_followup");
   function resetScopedOffsets() {
     setOffset(0);
-    setUserOffset(0);
     setMerchantOffset(0);
-    setFeedbackOffset(0);
-    setSurveyOffset(0);
     setAuditOffset(0);
   }
   function applyRangePreset(preset: AdminRangePreset) {
@@ -409,7 +395,7 @@ export function PlatformAdminDashboard() {
   const overviewState = useAdminQuery({
     token,
     key: `overview|${v2Key}`,
-    enabled: authorized && activeView === "overview",
+    enabled: authorized && ["overview", "users", "feedback"].includes(activeView),
     load: (signal) => readAdminOverview(token, v2Paged, signal),
   });
   const revenueState = useAdminQuery({
@@ -461,40 +447,12 @@ export function PlatformAdminDashboard() {
     enabled: authorized && (activeView === "overview" || activeView === "feedback"),
     load: (signal) => readFeedbackSummary(token, v2Range, signal),
   });
-  const usersQuery = { ...v2Range, limit: 25, offset: userOffset, search: userSearch };
-  const usersState = useAdminQuery({
-    token,
-    key: `users|${v2Key}|${userOffset}|${userSearch}`,
-    enabled: authorized && activeView === "users",
-    load: (signal) => readAdminUsers(token, usersQuery, signal),
-  });
   const merchantsQuery = { ...v2Range, limit: 25, offset: merchantOffset };
   const merchantsState = useAdminQuery({
     token,
     key: `merchants|${v2Key}|${merchantOffset}`,
     enabled: authorized && activeView === "merchants",
     load: (signal) => readAdminMerchants(token, merchantsQuery, signal),
-  });
-  const feedbackPageQuery = { from: v2Range.from, to: v2Range.to, limit: 25, offset: feedbackOffset };
-  const feedbackPageState = useAdminQuery({
-    token,
-    key: `feedback-list|${v2Key}|${feedbackOffset}`,
-    enabled: authorized && activeView === "feedback",
-    load: (signal) => readFeedbackPage(token, feedbackPageQuery, signal),
-  });
-  const surveyQuery = {
-    from: v2Range.from,
-    to: v2Range.to,
-    limit: 25,
-    offset: surveyOffset,
-    channel: surveyChannel,
-    cohort: surveyCohort,
-  };
-  const surveyState = useAdminQuery({
-    token,
-    key: `survey|${v2Key}|${surveyChannel}|${surveyCohort}|${surveyOffset}`,
-    enabled: authorized && activeView === "feedback",
-    load: (signal) => readSurveyContacts(token, surveyQuery, signal),
   });
 
   useEffect(() => {
@@ -1071,17 +1029,7 @@ export function PlatformAdminDashboard() {
         </section>
         </> : null}
         {activeView === "revenue" ? <RevenueView state={revenueState} /> : null}
-        {activeView === "users" ? (
-          <UsersView
-            state={usersState}
-            search={userSearch}
-            onSearchChange={(value) => {
-              setUserSearch(value);
-              setUserOffset(0);
-            }}
-            onPageChange={setUserOffset}
-          />
-        ) : null}
+        {activeView === "users" ? <UsersView state={overviewState} /> : null}
         {activeView === "merchants" ? <MerchantsView state={merchantsState} onPageChange={setMerchantOffset} /> : null}
         {activeView === "web-analytics" ? <WebAnalyticsView state={webState} /> : null}
         {activeView === "studio-usage" ? <ProductUsageView state={studioState} /> : null}
@@ -1094,35 +1042,8 @@ export function PlatformAdminDashboard() {
         {activeView === "audit-security" ? <AuditSecurityView state={auditState} onPageChange={setAuditOffset} /> : null}
         {activeView === "feedback" ? (
           <>
-            <FeedbackView
-              summary={feedbackState}
-              page={feedbackPageState}
-              onPageChange={setFeedbackOffset}
-            />
-            <div className="platform-admin__survey-controls">
-              <label>
-                Kênh liên hệ khảo sát
-                <select value={surveyChannel} onChange={(event) => { setSurveyChannel(event.target.value as "email" | "phone"); setSurveyOffset(0); }}>
-                  <option value="email">Email</option>
-                  <option value="phone">Điện thoại</option>
-                </select>
-              </label>
-              <label>
-                Nhóm khách hàng
-                <select value={surveyCohort} onChange={(event) => { setSurveyCohort(event.target.value as typeof surveyCohort); setSurveyOffset(0); }}>
-                  <option value="feedback_followup">Đồng ý liên hệ lại sau góp ý</option>
-                  <option value="low_rating">Đánh giá thấp</option>
-                  <option value="active_studio">Đang sử dụng Studio</option>
-                  <option value="new_customer">Khách hàng mới</option>
-                  <option value="paying_customer">Đã thanh toán</option>
-                </select>
-              </label>
-            </div>
-            {surveyState.kind === "ready" ? (
-              <SurveyContactsPanel data={surveyState.data} onPageChange={setSurveyOffset} />
-            ) : (
-              <AdminState kind={surveyState.kind === "idle" ? "loading" : surveyState.kind} />
-            )}
+            <FeedbackView summary={feedbackState} />
+            <SurveyContactsPanel state={overviewState} />
           </>
         ) : null}
       </div>

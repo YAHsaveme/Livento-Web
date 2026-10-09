@@ -25,82 +25,61 @@ test("revenue view preserves paid evidence and missing recurring metrics", () =>
   assert.doesNotMatch(source, /\bmrr\b[^\n]*\?\?\s*0|\barr\b[^\n]*\?\?\s*0|\brefunds\b[^\n]*\?\?\s*0/);
 });
 
-test("customer directory exposes approved contact data but no credential fields", () => {
+test("customer view is aggregate-only and PII-free", () => {
   const source = view("UsersView");
-  assert.match(source, /row\.email/);
-  assert.match(source, /row\.phone \?\? "Chưa có số điện thoại"/);
-  assert.match(source, /row\.workspaces/);
-  assert.match(source, /row\.last_activity/);
-  assert.match(source, /row\.email_consent/);
-  assert.match(source, /row\.phone_consent/);
-  assert.doesNotMatch(source, /row\.(?:password|password_hash|token|refresh_token|auth_provider)/);
-  assert.match(source, /platform-admin__wrap-text/);
+  for (const field of ["registered_users", "new_users", "active_users", "inactive_users", "customers_with_workspace"])
+    assert.ok(source.includes(field), `missing aggregate customer field ${field}`);
+  assert.doesNotMatch(source, /<DataTable|row\.|type=["']search["']|onSearchChange|Tìm khách hàng/i);
+  assert.doesNotMatch(source, /readAdminUsers|email_verified|phone_verified|password|token/i);
 });
 
-test("feedback summary and list remain independent and message is plain React text", () => {
+test("feedback keeps aggregate evidence but never renders raw comment or customer PII", () => {
   const source = view("FeedbackView");
   assert.match(source, /summary\.kind !== "ready"/);
-  assert.match(source, /page\.kind !== "ready"/);
-  assert.match(source, /\{row\.message\}/);
-  assert.doesNotMatch(source, /dangerouslySetInnerHTML/);
-  for (const field of ["submissions", "unique_customers", "average_rating", "follow_up_allowed", "new_unresolved"])
+  for (const field of ["submissions", "unique_customers", "average_rating", "follow_up_allowed", "new_unresolved", "category_distribution", "rating_distribution"])
     assert.ok(source.includes(field), `missing feedback summary ${field}`);
-  assert.match(source, /row\.email/);
-  assert.match(source, /row\.phone \?\? "Chưa có số điện thoại"/);
+  assert.match(source, /BreakdownChart/);
+  assert.doesNotMatch(source, /FeedbackPageV2|page\.|row\.|message|customer_name|dangerouslySetInnerHTML/);
 });
 
-test("survey contacts enforce channel minimization and provide no send or export action", () => {
+test("survey eligibility is aggregate-only and never exposes contact PII or send/export actions", () => {
   const source = view("SurveyContactsPanel");
-  assert.match(source, /data\.channel === "email"/);
-  assert.match(source, /row\.email \?\? "Chưa có email"/);
-  assert.match(source, /row\.phone \?\? "Chưa có số điện thoại"/);
-  assert.match(source, /evaluated_candidates/);
-  assert.match(source, /has_more_candidates/);
+  assert.match(source, /survey_email_eligible/);
+  assert.match(source, /survey_phone_eligible/);
+  assert.doesNotMatch(source, /SurveyContactsV2|<DataTable|row\.|evaluated_candidates|has_more_candidates/);
   assert.doesNotMatch(source, /download=|>\s*Xuất|gửi khảo sát|copy-all|>\s*Gửi\b/i);
 });
 
-test("all tabular business views provide accessible captions through DataTable", () => {
-  for (const name of ["UsersView", "MerchantsView", "FeedbackView", "SurveyContactsPanel"])
-    assert.match(view(name), /<DataTable[\s\S]*caption=/, `${name} needs a table caption`);
+test("remaining tabular non-PII merchant view provides an accessible caption", () => {
+  assert.match(view("MerchantsView"), /<DataTable[\s\S]*caption=/);
 });
 
-
-test("dashboard makes all completed business views reachable through bounded navigation", () => {
+test("dashboard reaches aggregate business views without PII readers", () => {
   const dashboard = readFileSync(new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url), "utf8");
   const navigation = readFileSync(new URL("../src/features/platform-admin/AdminNavigation.tsx", import.meta.url), "utf8");
   for (const name of ["RevenueView", "UsersView", "MerchantsView", "FeedbackView", "SurveyContactsPanel"])
     assert.ok(dashboard.includes(name), `dashboard must render ${name}`);
-  for (const reader of ["readAdminUsers", "readAdminMerchants", "readFeedbackPage", "readSurveyContacts"])
+  for (const reader of ["readAdminOverview", "readAdminMerchants", "readFeedbackSummary"])
     assert.ok(dashboard.includes(reader), `dashboard must load ${reader}`);
-  assert.match(dashboard, /activeView/);
+  assert.doesNotMatch(dashboard, /readAdminUsers|readFeedbackPage|readSurveyContacts/);
   for (const id of ["overview", "revenue", "users", "merchants", "feedback"])
     assert.match(dashboard, new RegExp(`activeView === ["']${id}["']`));
   assert.match(navigation, /items\s*=\s*adminNavigationItems/);
   assert.match(dashboard, /fullNavigationItems/);
 });
 
-test("customer search and feedback pagination own separate resettable state", () => {
+test("customer aggregate view never sends free-text identity search or individual pagination", () => {
   const dashboard = readFileSync(new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url), "utf8");
-  assert.match(dashboard, /userSearch/);
-  assert.match(dashboard, /userOffset/);
-  assert.match(dashboard, /setUserOffset\(0\)/);
-  assert.match(dashboard, /feedbackOffset/);
-  assert.match(dashboard, /surveyChannel/);
-  assert.match(dashboard, /surveyCohort/);
+  assert.doesNotMatch(dashboard, /userSearch|setUserSearch|userOffset|readAdminUsers/);
+  assert.match(dashboard, /<UsersView state=\{overviewState\}/);
 });
 
-
-test("merchant, feedback and survey pagination are independently reachable and reset with scope changes", () => {
+test("only merchant pagination remains for business detail rows", () => {
   const dashboard = readFileSync(new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url), "utf8");
   const merchants = view("MerchantsView");
-  const survey = view("SurveyContactsPanel");
-  for (const state of ["merchantOffset", "feedbackOffset", "surveyOffset"])
-    assert.ok(dashboard.includes(state), `missing ${state}`);
+  assert.match(dashboard, /merchantOffset/);
   assert.match(merchants, /onPageChange/);
-  assert.match(survey, /onPageChange/);
   assert.match(dashboard, /setMerchantOffset\(0\)/);
-  assert.match(dashboard, /setFeedbackOffset\(0\)/);
-  assert.match(dashboard, /setSurveyOffset\(0\)/);
   assert.match(dashboard, /offset:\s*merchantOffset/);
-  assert.match(dashboard, /offset:\s*surveyOffset/);
+  assert.doesNotMatch(dashboard, /feedbackOffset|surveyOffset|setFeedbackOffset|setSurveyOffset/);
 });
