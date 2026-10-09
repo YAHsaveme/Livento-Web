@@ -234,7 +234,7 @@ test("explicit Studio consent syncs the server consent contract and remains host
   assert.equal(browser.localStorage.getItem(studioPreferenceKey), "granted");
   assert.equal(browser.localStorage.getItem(studioPreferenceVersionKey), "1");
   assert.equal(browser.consentRequests.length, 1);
-  assert.match(browser.consentRequests[0]!.url, /\/api\/v1\/analytics\/web-traffic\/consent$/);
+  assert.match(browser.consentRequests[0]!.url, /\/api\/v1\/analytics\/product-usage\/consent$/);
   assert.deepEqual(JSON.parse(browser.consentRequests[0]!.body), { status: "granted" });
 });
 

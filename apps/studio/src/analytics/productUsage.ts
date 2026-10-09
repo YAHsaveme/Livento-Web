@@ -1,4 +1,4 @@
-import { applyWebAnalyticsPreference, browserRequestsPrivacy, type WebAnalyticsPreference } from "../../../../packages/contracts/src/analytics.ts";
+import { browserRequestsPrivacy, type WebAnalyticsPreference } from "../../../../packages/contracts/src/analytics.ts";
 import type { BackendModuleKey } from "../types.ts";
 
 const preferenceKey = "livento.studio.analytics.preference";
@@ -43,14 +43,30 @@ function storeStudioAnalyticsPreference(value: "granted" | "denied") {
   if (typeof window !== "undefined") window.dispatchEvent?.(new Event(preferenceChanged));
 }
 
+const studioConsentEndpoint = "/api/v1/analytics/product-usage/consent";
+
+async function syncStudioAnalyticsPreference(status: "granted" | "denied") {
+  try {
+    await fetch(studioConsentEndpoint, {
+      method: "POST",
+      credentials: "include",
+      keepalive: true,
+      headers: { "Content-Type": "application/json", "X-Livento-Client": "studio-analytics" },
+      body: JSON.stringify({ status }),
+    });
+  } catch {
+    // Analytics is optional. Server-side cookie enforcement remains authoritative.
+  }
+}
+
 export async function applyStudioAnalyticsPreference(requested: "granted" | "denied") {
   const effective = browserRequestsPrivacy() ? "denied" : requested;
   if (effective === "denied") {
     storeStudioAnalyticsPreference("denied");
-    await applyWebAnalyticsPreference("denied");
+    await syncStudioAnalyticsPreference("denied");
     return "denied";
   }
-  await applyWebAnalyticsPreference("granted");
+  await syncStudioAnalyticsPreference("granted");
   storeStudioAnalyticsPreference("granted");
   return "granted";
 }

@@ -36,7 +36,7 @@ export function StudioAnalyticsConsent({
           <strong id="studio-analytics-settings-title">Đo lường trải nghiệm Studio</strong>
           <p>
             {granted
-              ? "Đang cho phép đo thời gian sử dụng đang hoạt động, màn hình và tính năng."
+              ? "Đang cho phép đo thời gian sử dụng đang hoạt động, màn hình, tính năng và khu vực gần đúng ở cấp quốc gia/tỉnh."
               : denied
                 ? "Đo lường Studio đang tắt. LIVENTO không gửi dữ liệu sử dụng sản phẩm."
                 : "Chưa có lựa chọn đo lường Studio."}
@@ -62,7 +62,7 @@ export function StudioAnalyticsConsent({
       <div>
         <strong id="studio-analytics-consent-title">Đo lường để cải thiện Studio</strong>
         <p>
-          Khi bạn đồng ý, LIVENTO có thể đo thời gian sử dụng đang hoạt động, màn hình và tính năng trong Studio. Chúng tôi không thu thập nội dung biểu mẫu hay nội dung khách hàng.
+          Khi bạn đồng ý, LIVENTO có thể đo thời gian sử dụng đang hoạt động, màn hình, tính năng và khu vực gần đúng ở cấp quốc gia/tỉnh trong Studio. Chúng tôi không thu thập nội dung biểu mẫu hay nội dung khách hàng.
         </p>
       </div>
       <div className="analytics-consent-actions">
