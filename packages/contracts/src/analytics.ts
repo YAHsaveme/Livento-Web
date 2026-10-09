@@ -1,3 +1,5 @@
+import { normalizeRoutePath, routePaths } from "./routes.ts";
+
 export type WebAnalyticsPreference = "granted" | "denied" | "unset" | "blocked";
 export type WebAnalyticsDeviceClass = "mobile" | "tablet" | "desktop";
 
@@ -26,6 +28,9 @@ export interface WebAnalyticsCollectorOptions {
 }
 
 const preferenceStorageKey = "livento.analytics.preference";
+const preferenceVersionStorageKey = "livento.analytics.preference.version";
+const analyticsConsentVersion = "2";
+const heartbeatActiveWindowMs = 60_000;
 const sessionStorageKey = "livento.analytics.session";
 const consentEndpoint = "/api/v1/analytics/web-traffic/consent";
 const eventsEndpoint = "/api/v1/analytics/web-traffic/events";
@@ -54,13 +59,22 @@ export function browserRequestsPrivacy(navigatorValue?: PrivacyNavigator): boole
 
 export function readWebAnalyticsPreference(): WebAnalyticsPreference {
   if (browserRequestsPrivacy()) return "blocked";
-  const value = safeStorage("localStorage")?.getItem(preferenceStorageKey);
-  return value === "granted" || value === "denied" ? value : "unset";
+  const storage = safeStorage("localStorage");
+  const value = storage?.getItem(preferenceStorageKey);
+  if (value === "denied") return "denied";
+  if (value === "granted") {
+    return storage?.getItem(preferenceVersionStorageKey) === analyticsConsentVersion
+      ? "granted"
+      : "unset";
+  }
+  return "unset";
 }
 
 function storeWebAnalyticsPreference(value: "granted" | "denied") {
   try {
-    safeStorage("localStorage")?.setItem(preferenceStorageKey, value);
+    const storage = safeStorage("localStorage");
+    storage?.setItem(preferenceStorageKey, value);
+    storage?.setItem(preferenceVersionStorageKey, analyticsConsentVersion);
   } catch {
     // Consent still applies to the current page through the backend cookie.
   }
@@ -95,6 +109,15 @@ export function normalizeAnalyticsPath(value: string): string {
   } catch {
     return "/";
   }
+}
+
+export function shouldCollectWebsiteAnalytics(value: string): boolean {
+  const path = normalizeRoutePath(normalizeAnalyticsPath(value));
+  return (
+    path !== routePaths.studio &&
+    path !== routePaths.runtimeOperations &&
+    path !== routePaths.platformAdmin
+  );
 }
 
 export function analyticsLinkTargetKey(href: string, currentOrigin: string): string | null {
@@ -187,12 +210,17 @@ export function createWebAnalyticsCollector(
   const endpoint = options.endpoint ?? eventsEndpoint;
   const sessionTimeoutMs = options.sessionTimeoutMs ?? 30 * 60 * 1000;
   const flushDelayMs = options.flushDelayMs ?? 750;
-  const heartbeatIntervalMs = options.heartbeatIntervalMs ?? 30_000;
+  const requestedHeartbeatIntervalMs = options.heartbeatIntervalMs ?? 30_000;
+  const heartbeatIntervalMs =
+    Number.isFinite(requestedHeartbeatIntervalMs) && requestedHeartbeatIntervalMs >= 5_000
+      ? requestedHeartbeatIntervalMs
+      : 30_000;
   let queue: WebAnalyticsEvent[] = [];
   let flushTimer: number | undefined;
   let heartbeatTimer: number | undefined;
   let lastPagePath = "";
   let lastPageAt = 0;
+  let lastInteractionAt = Date.now();
   let destroyed = false;
   let consentWasGranted = readWebAnalyticsPreference() === "granted";
   let consentRevoked = false;
@@ -288,6 +316,10 @@ export function createWebAnalyticsCollector(
   };
 
   const trackPageView = (path = window.location.pathname) => {
+    if (!shouldCollectWebsiteAnalytics(path)) {
+      stopHeartbeat();
+      return;
+    }
     const normalizedPath = normalizeAnalyticsPath(path);
     const now = Date.now();
     if (normalizedPath === lastPagePath && now - lastPageAt < 1000) return;
@@ -302,11 +334,16 @@ export function createWebAnalyticsCollector(
   };
 
   const emitHeartbeat = () => {
-    if (destroyed || document.visibilityState !== "visible") {
-      if (document.visibilityState !== "visible") stopHeartbeat();
+    if (destroyed || !shouldCollectWebsiteAnalytics(window.location.pathname)) {
+      stopHeartbeat();
+      return;
+    }
+    if (document.visibilityState !== "visible") {
+      stopHeartbeat();
       return;
     }
     if (!hasActiveConsent()) return;
+    if (Date.now() - lastInteractionAt > heartbeatActiveWindowMs) return;
     const referral = referrerHost();
     enqueue({
       event_type: "activity_heartbeat",
@@ -321,10 +358,16 @@ export function createWebAnalyticsCollector(
       consentRevoked ||
       heartbeatTimer !== undefined ||
       document.visibilityState !== "visible" ||
+      !shouldCollectWebsiteAnalytics(window.location.pathname) ||
       !hasActiveConsent()
     )
       return;
     heartbeatTimer = window.setInterval(emitHeartbeat, heartbeatIntervalMs);
+  };
+
+  const markActivity = () => {
+    lastInteractionAt = Date.now();
+    startHeartbeat();
   };
 
   const clickListener = (event: MouseEvent) => {
@@ -356,7 +399,12 @@ export function createWebAnalyticsCollector(
   };
 
   document.addEventListener("click", clickListener, { capture: true });
+  document.addEventListener("pointerdown", markActivity, { capture: true, passive: true });
+  document.addEventListener("keydown", markActivity, { capture: true });
+  document.addEventListener("scroll", markActivity, { passive: true });
+  document.addEventListener("touchstart", markActivity, { passive: true });
   document.addEventListener("visibilitychange", visibilityListener);
+  window.addEventListener("focus", markActivity);
   window.addEventListener("pagehide", pageHideListener);
   startHeartbeat();
 
@@ -370,7 +418,12 @@ export function createWebAnalyticsCollector(
       destroyed = true;
       clearFlushTimer();
       document.removeEventListener("click", clickListener, { capture: true });
+      document.removeEventListener("pointerdown", markActivity, { capture: true });
+      document.removeEventListener("keydown", markActivity, { capture: true });
+      document.removeEventListener("scroll", markActivity);
+      document.removeEventListener("touchstart", markActivity);
       document.removeEventListener("visibilitychange", visibilityListener);
+      window.removeEventListener("focus", markActivity);
       window.removeEventListener("pagehide", pageHideListener);
     },
   };
