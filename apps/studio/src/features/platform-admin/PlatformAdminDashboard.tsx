@@ -8,7 +8,9 @@ import {
   readAdminOverview,
   readAdminRevenue,
   readAdminUsers,
+  readAuditSecurity,
   readDashboard,
+  readDataQuality,
   readFeedbackPage,
   readFeedbackSummary,
   readGeography,
@@ -36,13 +38,19 @@ import {
 import { useAdminQuery } from "./useAdminQuery";
 import {
   AdminNavigation,
-  growthNavigationItems,
+  fullNavigationItems,
   type AdminViewID,
 } from "./AdminNavigation";
 import { AdminState } from "./components/AdminState";
+import { AIQualityView } from "./views/AIQualityView";
+import { AuditSecurityView } from "./views/AuditSecurityView";
+import { CreditCostsView } from "./views/CreditCostsView";
+import { DataQualityView } from "./views/DataQualityView";
 import { FeedbackView } from "./views/FeedbackView";
 import { GeographyView } from "./views/GeographyView";
 import { MerchantsView } from "./views/MerchantsView";
+import { LivestreamOperationsView } from "./views/LivestreamOperationsView";
+import type { LegacyDashboardViewState } from "./views/LegacyOperationalMetricGrid";
 import { OverviewView } from "./views/OverviewView";
 import { ProductUsageView } from "./views/ProductUsageView";
 import { RealtimeView } from "./views/RealtimeView";
@@ -368,6 +376,11 @@ export function PlatformAdminDashboard() {
   const query = { ...windowRange, limit, offset };
   const key = `${token}|${queryString(query)}|${revision}`;
   const visible = authorized && state?.key === key ? state : null;
+  const legacyOperationalState: LegacyDashboardViewState = !visible
+    ? { kind: "loading" }
+    : visible.kind === "ready"
+      ? { kind: "ready", data: visible.data }
+      : { kind: visible.kind };
   const v2Range = { ...windowRange, bucket: "day" as const };
   const v2Paged = { ...v2Range, limit: 25, offset: 0 };
   const v2Key = `${v2Range.from}|${v2Range.to}|${revision}`;
@@ -406,6 +419,18 @@ export function PlatformAdminDashboard() {
     key: `geography|${v2Key}`,
     enabled: authorized && activeView === "geography",
     load: (signal) => readGeography(token, v2Range, signal),
+  });
+  const dataQualityState = useAdminQuery({
+    token,
+    key: `data-quality|${v2Key}`,
+    enabled: authorized && activeView === "data-quality",
+    load: (signal) => readDataQuality(token, v2Range, signal),
+  });
+  const auditState = useAdminQuery({
+    token,
+    key: `audit|${v2Key}`,
+    enabled: authorized && activeView === "audit-security",
+    load: (signal) => readAuditSecurity(token, v2Paged, signal),
   });
   const feedbackState = useAdminQuery({
     token,
@@ -707,7 +732,7 @@ export function PlatformAdminDashboard() {
         </div>
         <AdminNavigation
           active={activeView}
-          items={growthNavigationItems}
+          items={fullNavigationItems}
           onChange={(view) => {
             setActiveView(view);
             setUserOffset(0);
@@ -1043,6 +1068,11 @@ export function PlatformAdminDashboard() {
         {activeView === "studio-usage" ? <ProductUsageView state={studioState} /> : null}
         {activeView === "realtime" ? <RealtimeView state={realtimeState} livestreamNow={livestreamNow} /> : null}
         {activeView === "geography" ? <GeographyView state={geographyState} /> : null}
+        {activeView === "livestream" ? <LivestreamOperationsView state={legacyOperationalState} /> : null}
+        {activeView === "ai-quality" ? <AIQualityView state={legacyOperationalState} /> : null}
+        {activeView === "credit-costs" ? <CreditCostsView state={legacyOperationalState} /> : null}
+        {activeView === "data-quality" ? <DataQualityView state={dataQualityState} /> : null}
+        {activeView === "audit-security" ? <AuditSecurityView state={auditState} /> : null}
         {activeView === "feedback" ? (
           <>
             <FeedbackView

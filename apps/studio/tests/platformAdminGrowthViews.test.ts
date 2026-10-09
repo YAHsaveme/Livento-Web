@@ -61,5 +61,5 @@ test("growth views are reachable from bounded navigation and use independent rea
     assert.ok(dashboard.includes(reader), `dashboard must use ${reader}`);
   for (const id of ["web-analytics", "studio-usage", "realtime", "geography"])
     assert.match(dashboard, new RegExp(`activeView === ["']${id}["']`));
-  assert.match(navigation, /growthNavigationItems/);
+  assert.match(navigation, /fullNavigationItems/);
 });
