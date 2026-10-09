@@ -1,7 +1,17 @@
 import { Eye, EyeOff, LogOut, RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import liventoLogo from "../../../assets/livento-logo.png";
-import { PlatformReadError, loginPlatformAdmin, readDashboard } from "./client";
+import {
+  PlatformReadError,
+  loginPlatformAdmin,
+  readAdminOverview,
+  readAdminRevenue,
+  readDashboard,
+  readFeedbackSummary,
+  readRealtime,
+  readStudioAnalytics,
+  readWebAnalytics,
+} from "./client";
 import { hasPlatformClaim, platformSession, platformTokenExpiresAt } from "./session";
 import { AdminThemeControl } from "./AdminThemeControl";
 import {
@@ -16,8 +26,11 @@ import {
   type Category,
   type CostInput,
   type Dashboard,
+  type MeasuredValue,
   type Metric,
 } from "./contracts";
+import { useAdminQuery } from "./useAdminQuery";
+import { OverviewView } from "./views/OverviewView";
 import "./platform-admin.scss";
 
 const categories: [Category, string][] = [
@@ -325,6 +338,45 @@ export function PlatformAdminDashboard() {
   const query = { ...windowRange, limit, offset };
   const key = `${token}|${queryString(query)}|${revision}`;
   const visible = authorized && state?.key === key ? state : null;
+  const v2Range = { ...windowRange, bucket: "day" as const };
+  const v2Paged = { ...v2Range, limit: 25, offset: 0 };
+  const v2Key = `${v2Range.from}|${v2Range.to}|${revision}`;
+  const overviewState = useAdminQuery({
+    token,
+    key: `overview|${v2Key}`,
+    enabled: authorized,
+    load: (signal) => readAdminOverview(token, v2Paged, signal),
+  });
+  const revenueState = useAdminQuery({
+    token,
+    key: `revenue|${v2Key}`,
+    enabled: authorized,
+    load: (signal) => readAdminRevenue(token, v2Paged, signal),
+  });
+  const webState = useAdminQuery({
+    token,
+    key: `web|${v2Key}`,
+    enabled: authorized,
+    load: (signal) => readWebAnalytics(token, v2Range, signal),
+  });
+  const studioState = useAdminQuery({
+    token,
+    key: `studio|${v2Key}`,
+    enabled: authorized,
+    load: (signal) => readStudioAnalytics(token, v2Range, signal),
+  });
+  const realtimeState = useAdminQuery({
+    token,
+    key: `realtime|${revision}`,
+    enabled: authorized,
+    load: (signal) => readRealtime(token, signal),
+  });
+  const feedbackState = useAdminQuery({
+    token,
+    key: `feedback|${v2Key}`,
+    enabled: authorized,
+    load: (signal) => readFeedbackSummary(token, v2Range, signal),
+  });
 
   useEffect(() => {
     if (themePreference !== "system") return;
@@ -416,6 +468,16 @@ export function PlatformAdminDashboard() {
       : []),
   ];
   const active = tabs.some((item) => item.id === tab) ? tab : (tabs[0]?.id ?? "");
+  const liveMetric = visible?.kind === "ready"
+    ? visible.data.metrics.find((item) => item.id === "live_sessions_now")
+    : undefined;
+  const livestreamNow: MeasuredValue = liveMetric
+    ? { availability: liveMetric.availability, value: liveMetric.value, reason: liveMetric.reason ?? undefined }
+    : visible?.kind === "disabled"
+      ? { availability: "unsupported", value: null, reason: "not_available" }
+      : visible && visible.kind !== "loading"
+        ? { availability: "unavailable", value: null, reason: "temporarily_unavailable" }
+        : { availability: "unknown", value: null, reason: "not_measured_yet" };
 
   if (!authorized) {
     return (
@@ -609,6 +671,18 @@ export function PlatformAdminDashboard() {
         )}
       </div>
       <div id="admin-content" tabIndex={-1} aria-live="polite" className="platform-admin__body">
+        <OverviewView
+          sources={{
+            revenue: revenueState,
+            overview: overviewState,
+            web: webState,
+            studio: studioState,
+            realtime: realtimeState,
+            feedback: feedbackState,
+            livestreamNow,
+          }}
+        />
+        <div className="platform-admin__legacy-detail" aria-label="Chi tiết vận hành">
         {!visible || visible.kind === "loading" ? (
           <>
             <p className="platform-admin__notice" role="status">
@@ -855,6 +929,7 @@ export function PlatformAdminDashboard() {
             </section>
           </>
         )}
+        </div>
       </div>
     </main>
   );

@@ -1,0 +1,108 @@
+import type {
+  AdminOverviewV2,
+  AdminRevenueV2,
+  AnalyticsRealtimeV2,
+  AnalyticsSurfaceReportV2,
+  FeedbackSummaryV2,
+  MeasuredValue,
+} from "../contracts.ts";
+import type { AdminQueryState } from "../useAdminQuery.ts";
+import type { AdminUIAvailability } from "../components/metricFormatting.ts";
+
+export type OverviewCardID =
+  | "paid_revenue"
+  | "paid_transactions"
+  | "total_users"
+  | "new_users"
+  | "studio_active_users"
+  | "website_visitors"
+  | "studio_online"
+  | "livestream_live"
+  | "feedback_count";
+
+export interface OverviewCardModel {
+  id: OverviewCardID;
+  label: string;
+  value: number | null;
+  availability: AdminUIAvailability;
+  helper: string;
+  format?: "vnd";
+}
+
+export interface OverviewSources {
+  revenue: AdminQueryState<AdminRevenueV2>;
+  overview: AdminQueryState<AdminOverviewV2>;
+  web: AdminQueryState<AnalyticsSurfaceReportV2>;
+  studio: AdminQueryState<AnalyticsSurfaceReportV2>;
+  realtime: AdminQueryState<AnalyticsRealtimeV2>;
+  feedback: AdminQueryState<FeedbackSummaryV2>;
+  livestreamNow: MeasuredValue;
+}
+
+export interface OverviewModel {
+  title: "Tổng quan kinh doanh";
+  attentionTitle: "Cần chú ý";
+  cards: OverviewCardModel[];
+  notices: string[];
+}
+
+function queryAvailability<T>(state: AdminQueryState<T>): AdminUIAvailability {
+  if (state.kind === "ready") return "available";
+  if (state.kind === "disabled") return "unsupported";
+  if (state.kind === "forbidden" || state.kind === "unavailable") return "unavailable";
+  return "unknown";
+}
+
+function measured(value: MeasuredValue): Pick<OverviewCardModel, "availability" | "value"> {
+  return { availability: value.availability, value: value.value };
+}
+
+function fromQuery<T>(
+  state: AdminQueryState<T>,
+  select: (data: T) => Pick<OverviewCardModel, "availability" | "value">,
+) {
+  return state.kind === "ready"
+    ? select(state.data)
+    : { availability: queryAvailability(state), value: null };
+}
+
+function count(value: number): Pick<OverviewCardModel, "availability" | "value"> {
+  return { availability: "available", value };
+}
+
+export function buildOverviewModel(sources: OverviewSources): OverviewModel {
+  const revenue = fromQuery(sources.revenue, (data) => measured(data.paid_revenue_vnd));
+  const paidTransactions = fromQuery(sources.revenue, (data) => count(data.paid_count));
+  const totalUsers = fromQuery(sources.overview, (data) => count(data.registered_users));
+  const newUsers = fromQuery(sources.overview, (data) => count(data.new_users));
+  const studioUsers = fromQuery(sources.studio, (data) => measured(data.summary.users));
+  const websiteVisitors = fromQuery(sources.web, (data) => measured(data.summary.users));
+  const studioOnline = fromQuery(sources.realtime, (data) => measured(data.studio_online_2m));
+  const feedbackCount = fromQuery(sources.feedback, (data) => ({
+    availability: data.availability === "available" ? "available" : "unknown",
+    value: data.availability === "available" ? data.submissions : null,
+  }));
+
+  const cards: OverviewCardModel[] = [
+    { id: "paid_revenue", label: "Doanh thu đã thanh toán", ...revenue, format: "vnd", helper: "Tiền đã được xác nhận thanh toán trong khoảng thời gian đã chọn." },
+    { id: "paid_transactions", label: "Giao dịch đã thanh toán", ...paidTransactions, helper: "Số giao dịch đã thanh toán thành công." },
+    { id: "total_users", label: "Khách hàng", ...totalUsers, helper: "Tổng số tài khoản khách hàng đã đăng ký." },
+    { id: "new_users", label: "Khách hàng mới", ...newUsers, helper: "Tài khoản mới trong khoảng thời gian đã chọn." },
+    { id: "studio_active_users", label: "Khách hàng dùng Studio", ...studioUsers, helper: "Khách hàng có hoạt động Studio trong khoảng thời gian đã chọn." },
+    { id: "website_visitors", label: "Khách truy cập website", ...websiteVisitors, helper: "Khách truy cập đã đồng ý đo lường." },
+    { id: "studio_online", label: "Đang dùng Studio", ...studioOnline, helper: "Khách hàng hoạt động trong 2 phút gần nhất." },
+    { id: "livestream_live", label: "Livestream đang phát", ...measured(sources.livestreamNow), helper: "Phiên livestream đang hoạt động tại thời điểm gần nhất." },
+    { id: "feedback_count", label: "Góp ý nhận được", ...feedbackCount, helper: "Góp ý khách hàng gửi trong khoảng thời gian đã chọn." },
+  ];
+
+  const notices: string[] = [];
+  if (websiteVisitors.availability === "unavailable") notices.push("Tạm thời chưa thể xác minh lượt truy cập website.");
+  if (studioUsers.availability === "unavailable" || studioOnline.availability === "unavailable") notices.push("Tạm thời chưa thể xác minh mức sử dụng Studio.");
+  if (sources.revenue.kind === "ready" && sources.revenue.data.failed > 0)
+    notices.push(`${sources.revenue.data.failed} giao dịch thanh toán thất bại trong khoảng thời gian đã chọn.`);
+  if (sources.feedback.kind === "ready" && sources.feedback.data.availability === "available" && (sources.feedback.data.new_unresolved ?? 0) > 0)
+    notices.push(`${sources.feedback.data.new_unresolved} góp ý mới cần được xem xét.`);
+  if (notices.length === 0) notices.push("Không có vấn đề nổi bật trong phạm vi dữ liệu hiện có.");
+
+  return { title: "Tổng quan kinh doanh", attentionTitle: "Cần chú ý", cards, notices };
+}
