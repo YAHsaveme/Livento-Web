@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { createAdminRequestCoordinator } from "../src/features/platform-admin/useAdminQuery.ts";
 
 const dashboard = readFileSync(
   new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url),
@@ -12,6 +13,14 @@ const themeControl = readFileSync(
 );
 const theme = readFileSync(
   new URL("../src/features/platform-admin/theme.ts", import.meta.url),
+  "utf8",
+);
+const adminStyles = readFileSync(
+  new URL("../src/features/platform-admin/platform-admin.scss", import.meta.url),
+  "utf8",
+);
+const navigation = readFileSync(
+  new URL("../src/features/platform-admin/AdminNavigation.tsx", import.meta.url),
   "utf8",
 );
 
@@ -50,15 +59,74 @@ test("theme preference is independent from dashboard query identity and platform
   assert.doesNotMatch(theme, /access_token/);
 });
 
-const adminStyles = readFileSync(
-  new URL("../src/features/platform-admin/platform-admin.scss", import.meta.url),
-  "utf8",
-);
-
 test("admin shell consumes semantic theme tokens instead of forcing the legacy dark palette", () => {
   assert.match(adminStyles, /@use "\.\/styles\/tokens";/);
   assert.match(adminStyles, /--pa-panel:\s*var\(--pa-surface\)/);
   assert.match(adminStyles, /--pa-cyan:\s*var\(--pa-brand-primary\)/);
   assert.doesNotMatch(adminStyles, /color-scheme:\s*dark;/);
   assert.doesNotMatch(adminStyles, /--pa-canvas:\s*#050b17/);
+});
+
+test("navigation uses stable business-readable ids, aria-current and a native compact selector", () => {
+  for (const id of [
+    "overview", "revenue", "users", "merchants", "feedback", "web-analytics", "studio-usage",
+    "realtime", "geography", "livestream", "ai-quality", "credit-costs", "data-quality", "audit-security",
+  ]) assert.ok(navigation.includes(`\"${id}\"`), `missing nav id ${id}`);
+  assert.match(navigation, /aria-current=\{active === id \? "page" : undefined\}/);
+  assert.match(navigation, /<select value=\{active\}/);
+  assert.match(navigation, /aria-label="Khu vực quản trị"/);
+});
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+async function settle() {
+  await Promise.resolve();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+}
+
+test("request coordinator aborts stale identity/filter/view loads and only newest response can render", async () => {
+  const states: { key: string; kind: string; data?: string }[] = [];
+  const coordinator = createAdminRequestCoordinator<string>((state) => states.push(state));
+  const oldIdentity = deferred<string>();
+  const oldFilter = deferred<string>();
+  const newestView = deferred<string>();
+  let firstSignal: AbortSignal | undefined;
+  let secondSignal: AbortSignal | undefined;
+  coordinator.run("token-a|overview|7d", (signal) => {
+    firstSignal = signal;
+    return oldIdentity.promise;
+  });
+  coordinator.run("token-b|overview|31d", (signal) => {
+    secondSignal = signal;
+    return oldFilter.promise;
+  });
+  coordinator.run("token-b|revenue|31d", () => newestView.promise);
+  assert.equal(firstSignal?.aborted, true);
+  assert.equal(secondSignal?.aborted, true);
+  oldIdentity.resolve("old identity");
+  oldFilter.resolve("old filter");
+  newestView.resolve("newest view");
+  await settle();
+  const ready = states.filter((state) => state.kind === "ready");
+  assert.deepEqual(ready, [{ key: "token-b|revenue|31d", kind: "ready", data: "newest view" }]);
+});
+
+test("request coordinator maps auth/disabled/outage failures without exposing backend detail", async () => {
+  const states: { key: string; kind: string }[] = [];
+  const coordinator = createAdminRequestCoordinator<never>((state) => states.push(state));
+  for (const [status, expected] of [[403, "forbidden"], [404, "disabled"], [503, "unavailable"]] as const) {
+    coordinator.run(String(status), async () => {
+      throw { status, private_detail: "must never render" };
+    });
+    await settle();
+    assert.equal(states.at(-1)?.kind, expected);
+    assert.equal(JSON.stringify(states).includes("private_detail"), false);
+  }
 });
