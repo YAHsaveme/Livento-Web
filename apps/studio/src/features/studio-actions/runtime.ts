@@ -368,7 +368,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       "ai-runtime-start-opening",
       "Bắt đầu nói (KOL AI mở lời)",
       async () => {
-        const seen = shownGeneration(); // what the owner is looking at, captured before any await
+        const seen = captureTargetGeneration(shownExecutions, selectedStream.id); // what the owner sees, captured at the click
         const loaded = await api.getAIRuntimeExecution(activeTenantID, selectedStream.id);
         if (seen && seen !== loaded.state.generation) {
           shownExecutions.observe(activeTenantID, selectedStream.id, loaded);
