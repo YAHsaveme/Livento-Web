@@ -66,6 +66,24 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
       ? "studio"
       : "launcher",
   );
+  // When a live session ends, say so and go back to the project list instead of leaving a dead room.
+  const [endedNotice, setEndedNotice] = useState("");
+  const previousStatus = useRef({ id: selectedStream.id, status: selectedStream.status });
+  useEffect(() => {
+    const before = previousStatus.current;
+    previousStatus.current = { id: selectedStream.id, status: selectedStream.status };
+    if (
+      before.id === selectedStream.id &&
+      ["live", "paused", "ending"].includes(before.status) &&
+      terminalProjectStatuses.has(selectedStream.status)
+    ) {
+      setEndedNotice(
+        `Phiên “${selectedStream.title}” đã kết thúc. Bạn có thể xem lại thông tin trong danh sách, hoặc tạo bản chỉnh sửa từ phiên này để phát lại.`,
+      );
+      forgetOpenSession();
+      setEntryMode("launcher");
+    }
+  }, [selectedStream.id, selectedStream.status, selectedStream.title]);
   const showLauncher = () => {
     forgetOpenSession();
     setEntryMode("launcher");
@@ -434,6 +452,18 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     return (
       <div className="guided-studio is-project-launcher">
         {!canOperate && <PermissionBanner />}
+        {endedNotice && (
+          <p className="merchant-script-next" role="status">
+            {endedNotice}{" "}
+            <button
+              type="button"
+              className="session-products-link"
+              onClick={() => setEndedNotice("")}
+            >
+              Đã hiểu
+            </button>
+          </p>
+        )}
         <StudioProjectLauncher
           streams={streams}
           hosts={props.hosts}
