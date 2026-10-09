@@ -1,18 +1,17 @@
+import type { WebAnalyticsPreference } from "@livento/web-contract/analytics";
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import {
-  applyStudioAnalyticsPreference,
-  readStudioAnalyticsPreference,
-} from "../analytics/productUsage";
+import { applyStudioAnalyticsPreference } from "../analytics/productUsage";
 
 export function StudioAnalyticsConsent({
+  preference,
   onPreferenceChange,
   mode = "prompt",
 }: {
+  preference: WebAnalyticsPreference;
   onPreferenceChange(): void;
   mode?: "prompt" | "settings";
 }) {
-  const [preference, setPreference] = useState(readStudioAnalyticsPreference);
   const [saving, setSaving] = useState(false);
 
   if (preference === "blocked") return null;
@@ -22,12 +21,8 @@ export function StudioAnalyticsConsent({
   const choose = async (value: "granted" | "denied") => {
     setSaving(true);
     const pending = applyStudioAnalyticsPreference(value);
-    if (value === "denied") {
-      setPreference(readStudioAnalyticsPreference());
-      onPreferenceChange();
-    }
+    if (value === "denied") onPreferenceChange();
     await pending;
-    setPreference(readStudioAnalyticsPreference());
     setSaving(false);
     onPreferenceChange();
   };

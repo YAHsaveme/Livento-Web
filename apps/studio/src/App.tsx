@@ -1085,6 +1085,7 @@ function MerchantApp() {
         />
         <StudioAnalyticsConsent
           mode="settings"
+          preference={analyticsPreference}
           onPreferenceChange={() => setAnalyticsPreference(readStudioAnalyticsPreference())}
         />
       </>
@@ -1442,6 +1443,7 @@ function MerchantApp() {
       <div className="app-main">
         <StudioAnalyticsConsent
           mode="prompt"
+          preference={analyticsPreference}
           onPreferenceChange={() => setAnalyticsPreference(readStudioAnalyticsPreference())}
         />
         <TopBar

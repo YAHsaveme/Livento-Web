@@ -390,11 +390,18 @@ test("Studio consent UI keeps an accessible change control after grant or denial
   const appSource = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
   assert.match(appSource, /mode="settings"/);
 });
+test("prompt and settings share MerchantApp consent state instead of separate local snapshots", async () => {
+  const source = await readFile(new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url), "utf8");
+  const appSource = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /useState\(readStudioAnalyticsPreference/);
+  assert.match(source, /preference:\s*WebAnalyticsPreference/);
+  assert.equal((appSource.match(/preference=\{analyticsPreference\}/g) ?? []).length, 2);
+});
 test("Studio consent UI states product timing and feature measurement without content capture", async () => {
   const source = await readFile(new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url), "utf8");
   assert.match(source, /thời gian sử dụng đang hoạt động/i);
   assert.match(source, /màn hình|tính năng/i);
   assert.match(source, /không.*nội dung/i);
-  assert.match(source, /readStudioAnalyticsPreference/);
+  assert.match(source, /preference:\s*WebAnalyticsPreference/);
   assert.match(source, /applyStudioAnalyticsPreference/);
 });
