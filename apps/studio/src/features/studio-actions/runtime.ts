@@ -149,6 +149,8 @@ interface RuntimeContext {
   setLiveAvatarMediaToken: React.Dispatch<React.SetStateAction<LiveAvatarMediaToken | null>>;
 }
 
+// Module level: the actions are rebuilt on every render, the stop request must outlive that.
+let scriptCancelRequested = false;
 const SCRIPT_POLL_MS = 2000;
 const SCRIPT_POLL_ATTEMPTS = 150; // up to 5 minutes
 const PREPARATION_POLL_MS = 2000;
@@ -458,45 +460,61 @@ export function createRuntimeActions(context: RuntimeContext) {
   }
 
   // "AI soạn kịch bản": makes sure the preparation exists, starts generation and follows it until it
-  // ends. Progress is reported to the caller; the finished parts are loaded into the screen.
+  // ends. Progress is reported to the caller; the finished parts are loaded into the screen only if
+  // the person is still on the same workspace and session.
   async function generateMerchantScript(
     hasPreparation: boolean,
     onProgress: (generation: ScriptGeneration) => void,
   ): Promise<boolean> {
-    const done = await runAction("merchant-script-generate", "AI soạn kịch bản", async () => {
-      if (!hasPreparation)
-        applyMerchantPreparation(
-          await api.createMerchantPreparation(activeTenantID, selectedStream.id),
-        );
-      let generation = await api.startMerchantScriptGeneration(activeTenantID, selectedStream.id);
-      onProgress(generation);
-      for (let attempt = 0; generation.status === "running"; attempt += 1) {
-        if (attempt >= SCRIPT_POLL_ATTEMPTS)
-          throw new Error(
-            "AI soạn kịch bản lâu hơn bình thường. Bạn đợi thêm một lúc rồi tải lại trang để xem kết quả, hoặc tự viết kịch bản.",
-          );
-        await new Promise((resolve) => window.setTimeout(resolve, SCRIPT_POLL_MS));
-        generation = await api.getMerchantScriptGeneration(activeTenantID, selectedStream.id);
+    const tenantID = activeTenantID;
+    const sessionID = selectedStream.id;
+    scriptCancelRequested = false;
+    const done = await runAction(
+      "merchant-script-generate",
+      "AI soạn kịch bản",
+      async (fx) => {
+        const show = (preparation: MerchantPreparation) => {
+          if (fx.current()) applyMerchantPreparation(preparation);
+        };
+        if (!hasPreparation) show(await api.createMerchantPreparation(tenantID, sessionID));
+        let generation = await api.startMerchantScriptGeneration(tenantID, sessionID);
         onProgress(generation);
-      }
-      applyMerchantPreparation(await api.getMerchantPreparation(activeTenantID, selectedStream.id));
-      if (generation.status !== "succeeded") {
-        const failed = generation.products.filter((item) => item.state === "failed");
-        throw new Error(
-          failed.length > 0
-            ? `AI chưa soạn được ${failed.length} sản phẩm${failed[0].message ? `: ${failed[0].message}` : ""}. Bạn sửa tay các phần có dấu < >, hoặc bấm “AI soạn kịch bản” để soạn lại toàn bộ.`
-            : "AI chưa soạn xong kịch bản. Bạn bấm “AI soạn kịch bản” lại hoặc tự viết.",
-        );
-      }
-      return generation;
-    });
+        for (let attempt = 0; generation.status === "running"; attempt += 1) {
+          if (attempt >= SCRIPT_POLL_ATTEMPTS)
+            throw new Error(
+              "AI soạn kịch bản lâu hơn bình thường. Bạn đợi thêm một lúc rồi tải lại trang để xem kết quả, hoặc tự viết kịch bản.",
+            );
+          await new Promise((resolve) => window.setTimeout(resolve, SCRIPT_POLL_MS));
+          generation = await api.getMerchantScriptGeneration(tenantID, sessionID);
+          onProgress(generation);
+        }
+        show(await api.getMerchantPreparation(tenantID, sessionID));
+        if (scriptCancelRequested)
+          throw new Error("bạn đã dừng việc soạn. Phần nào đã soạn xong vẫn nằm trong kịch bản.");
+        if (generation.status !== "succeeded") {
+          const failed = generation.products.filter((item) => item.state === "failed");
+          throw new Error(
+            failed.length > 0
+              ? `AI chưa soạn được ${failed.length} sản phẩm${failed[0].message ? `: ${failed[0].message}` : ""}. Bạn sửa tay các phần có dấu < >, hoặc bấm “AI soạn kịch bản” để soạn lại toàn bộ.`
+              : "AI chưa soạn xong kịch bản. Bạn bấm “AI soạn kịch bản” lại hoặc tự viết.",
+          );
+        }
+        return generation;
+      },
+      undefined,
+      { fence: true, scope: runAction.capture?.().scope },
+    );
     return done !== undefined;
   }
 
+  // Not a runAction: it must not take over the busy state of the generation it is stopping.
   async function cancelMerchantScriptGeneration() {
-    await runAction("merchant-script-cancel", "Dừng soạn kịch bản", () =>
-      api.cancelMerchantScriptGeneration(activeTenantID, selectedStream.id),
-    );
+    scriptCancelRequested = true;
+    try {
+      await api.cancelMerchantScriptGeneration(activeTenantID, selectedStream.id);
+    } catch {
+      scriptCancelRequested = false;
+    }
   }
 
   async function submitMerchantPreparation(productIDs: string[]) {

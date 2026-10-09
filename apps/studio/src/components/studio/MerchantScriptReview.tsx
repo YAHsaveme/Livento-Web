@@ -64,11 +64,14 @@ export function MerchantScriptReview({
   const [progress, setProgress] = useState<ScriptGeneration | null>(null);
   // Parts the person already typed in are never overwritten by a refresh or a late answer.
   const touched = useRef(new Set<string>());
+  // Text the person had before "AI soạn lại" restarted the script: if the AI fails, it comes back.
+  const backup = useRef<Record<string, string[]> | null>(null);
   const scope = `${tenantID}:${sessionID}:${preparation?.id || ""}`;
   const productKey = preparation ? preparation.product_ids.join(",") : "";
 
   useEffect(() => {
     touched.current = new Set<string>();
+    backup.current = null;
     setParts({});
     setFacts({});
     setProgress(null);
@@ -109,8 +112,12 @@ export function MerchantScriptReview({
       const next: Record<string, string[]> = {};
       for (const id of preparation.product_ids) {
         const saved = preparation.items[id]?.current_version?.display_text || "";
-        next[id] =
-          touched.current.has(id) && current[id] !== undefined ? current[id] : splitParts(saved);
+        const kept = backup.current?.[id];
+        if (touched.current.has(id) && current[id] !== undefined) next[id] = current[id];
+        else if (kept?.length && splitParts(saved).length === 0) {
+          next[id] = kept;
+          touched.current.add(id);
+        } else next[id] = splitParts(saved);
       }
       return next;
     });
@@ -122,11 +129,12 @@ export function MerchantScriptReview({
   const generate = async () => {
     setProgress(null);
     touched.current = new Set<string>();
-    await onGenerate(Boolean(preparation) && !hasText, setProgress);
+    backup.current = hasText ? parts : null;
+    if (await onGenerate(Boolean(preparation) && !hasText, setProgress)) backup.current = null;
   };
   const generating = busy && progress?.status === "running";
   const progressLine = progress
-    ? `Đang soạn kịch bản: ${progress.done}/${progress.total} sản phẩm xong…`
+    ? `Đang soạn kịch bản: ${progress.done ?? 0}/${progress.total ?? 0} sản phẩm xong…`
     : "Đang soạn kịch bản…";
 
   if (!preparation) {
@@ -137,8 +145,8 @@ export function MerchantScriptReview({
       >
         <strong>Kịch bản cho KOL AI</strong>
         <p>
-          KOL AI chỉ nói những lời bạn đã duyệt, dựa trên thông tin sản phẩm bạn đã duyệt. Hệ thống
-          không tự nói điều gì chưa được duyệt.
+          KOL AI nói theo kịch bản bạn đã duyệt. Khi trả lời bình luận, KOL AI chỉ dùng các câu
+          thông tin sản phẩm bạn đã duyệt.
         </p>
         {runtimeActive ? (
           <>
@@ -148,6 +156,15 @@ export function MerchantScriptReview({
               ý mình rồi duyệt.
             </p>
             {busy && <p role="status">{progressLine}</p>}
+            {generating && (
+              <button
+                type="button"
+                className="studio-secondary-button"
+                onClick={() => void onCancelGenerate()}
+              >
+                Dừng soạn
+              </button>
+            )}
             <div className="studio-step-footer">
               <button
                 type="button"
@@ -234,8 +251,9 @@ export function MerchantScriptReview({
         </li>
         <li>
           Bấm <b>Kiểm tra</b>: hệ thống lưu lại và kiểm tra độ dài, lặp từ, câu mâu thuẫn, cũng như
-          giá và thông tin có khớp dữ liệu sản phẩm đã duyệt hay không. Bạn vẫn là người đọc lại và
-          chốt.
+          giá, giảm giá và thông tin so với dữ liệu sản phẩm đã duyệt. Kiểm tra tự động có thể sót,
+          nên bạn vẫn cần đọc lại và chốt. Tên từng phần (mở đầu, giới thiệu, lời kết…) chỉ là gợi ý
+          theo vị trí.
         </li>
         <li>
           Bấm <b>Duyệt</b> khi đồng ý, rồi <b>Dùng cho phiên phát</b>.
@@ -250,7 +268,7 @@ export function MerchantScriptReview({
               if (
                 productIDs.every((id) => !textOf(id)) ||
                 window.confirm(
-                  "AI soạn lại sẽ thay các phần đang có, kể cả phần bạn đã sửa. Tiếp tục?",
+                  "AI sẽ viết lại toàn bộ kịch bản và thay các phần đang có, kể cả phần bạn đã sửa. Nếu AI không soạn được, lời hiện tại vẫn được giữ trên màn hình để bạn lưu lại. Tiếp tục?",
                 )
               )
                 void generate();

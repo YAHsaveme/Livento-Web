@@ -24,7 +24,7 @@ const prep=(texts)=>({id:'set1',product_ids:['p1','p2'],items:{p1:{state:texts?'
 const texts=['Chào cả nhà, mình là KOL AI, hôm nay có hai món rất đáng xem.\\n\\nĐầu tiên là quần kaki, giá 199.000 đồng.\\n\\nQuần hơi chật với người đùi to, bạn nào đùi to nên lấy lớn một size.','Tiếp theo, mình sang áo thun cotton nhé.\\n\\nChất cotton thoáng mát, giá 129.000 đồng.\\n\\nCảm ơn cả nhà đã xem, hẹn gặp lại!'];
 const noop=async()=>{};
 const review=(preparation,runtimeActive)=>React.createElement(MerchantScriptReview,{tenantID:'t',sessionID:'s1',preparation,runtimeActive,canOperate:true,busy:false,onCreate:noop,onGenerate:async()=>true,onCancelGenerate:noop,onSaveDrafts:async()=>true,onSubmit:noop,onApprove:noop,onBind:noop});
-const picker=React.createElement(SessionProductsSummary,{stream:{id:'s1',tenant_id:'t'},canEdit:true,onManage:()=>{},onState:()=>{}});
+const picker=React.createElement(SessionProductsSummary,{stream:{id:'s1',tenant_id:'t'},canEdit:true,preparing:false,onManage:()=>{},onState:()=>{}});
 const el=caseName==='review-waiting'?review(null,false):caseName==='review-start'?review(null,true):caseName==='review-parts'?review(prep(texts),true):picker;
 createRoot(document.getElementById('fixture')).render(el);
 </script></body></html>`;

@@ -174,8 +174,12 @@ function MerchantApp() {
     return modules.find((item) => item.key === saved)?.key ?? "live-studio";
   });
   const moduleRef = useRef(activeModule);
-  const setActiveModule = useCallback((next: BackendModuleKey) => {
-    if (moduleRef.current !== next) window.history.pushState({ livento_module: next }, "");
+  const setActiveModule = useCallback((next: BackendModuleKey, replace = false) => {
+    if (moduleRef.current !== next) {
+      // A redirect the app makes by itself must not add a step the person has to Back out of.
+      if (replace) window.history.replaceState({ livento_module: next }, "");
+      else window.history.pushState({ livento_module: next }, "");
+    }
     moduleRef.current = next;
     setActiveModuleState(next);
   }, []);
@@ -440,7 +444,7 @@ function MerchantApp() {
           setCanFirstRun(currentRole === "owner" || currentRole === "admin");
           setActivity([]);
           setConnection(api.mode);
-          setActiveModule("workspace");
+          setActiveModule("workspace", true);
           setStudioPhase("setup");
           return;
         }

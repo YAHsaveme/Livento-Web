@@ -17,8 +17,8 @@ export function PreparationWindowNotice({ startedAt }: { startedAt?: string }) {
   return (
     <p className="merchant-script-next" role="status">
       {left > 0
-        ? `KOL AI đã sẵn sàng. Bạn còn khoảng ${minutes} phút để duyệt kịch bản và bấm “Phát trực tiếp”; quá thời gian này phải bấm “Bắt đầu chuẩn bị” lại.`
-        : "Đã quá thời gian giữ KOL AI sẵn sàng. Nếu không phát được, hãy dừng KOL AI rồi bấm “Bắt đầu chuẩn bị” lại."}
+        ? `Phiên chuẩn bị đang chạy. Bạn còn khoảng ${minutes} phút để duyệt kịch bản và bấm “Phát trực tiếp”; quá thời gian này phiên có thể không phát được.`
+        : "Đã quá thời gian giữ phiên chuẩn bị. Nếu không phát được, hãy tạo bản chỉnh sửa của phiên này (trong danh sách phiên) và chuẩn bị lại."}
     </p>
   );
 }

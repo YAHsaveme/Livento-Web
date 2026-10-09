@@ -13,11 +13,14 @@ const usable = (product: Product) =>
 export function SessionProductsSummary({
   stream,
   canEdit,
+  preparing,
   onManage,
   onState,
 }: {
   stream: Pick<StreamSession, "id" | "tenant_id">;
   canEdit: boolean;
+  // Once preparation has started the list is locked, even if it was loaded before that.
+  preparing: boolean;
   onManage: () => void;
   // Tells the editor whether the saved list is what is on screen, so it can hold "Bắt đầu chuẩn bị".
   onState: (state: { unsaved: boolean; savedCount: number; loaded: boolean }) => void;
@@ -59,7 +62,8 @@ export function SessionProductsSummary({
   const changed =
     saved !== null &&
     (picked.length !== saved.length || picked.some((id, index) => id !== saved[index]));
-  const editable = canEdit && !locked && !busy;
+  const isLocked = locked || preparing;
+  const editable = canEdit && !isLocked && !busy;
   useEffect(() => {
     onState({ unsaved: changed, savedCount: saved ? saved.length : 0, loaded: state === "ready" });
   }, [changed, saved, state]);
@@ -112,7 +116,7 @@ export function SessionProductsSummary({
       {state === "ready" && (
         <>
           <small>
-            {locked
+            {isLocked
               ? "Danh sách đã khóa vì phiên đã bắt đầu chuẩn bị, để nội dung đã duyệt luôn khớp."
               : "Chọn sản phẩm và sắp xếp thứ tự giới thiệu. Hãy lưu trước khi bấm “Bắt đầu chuẩn bị”; sau đó danh sách sẽ bị khóa."}
           </small>
@@ -156,7 +160,11 @@ export function SessionProductsSummary({
                         >
                           <ArrowDown size={14} />
                         </button>
-                        <button type="button" onClick={() => toggle(id)}>
+                        <button
+                          type="button"
+                          aria-label={`Bỏ ${product?.name || "sản phẩm"} khỏi phiên`}
+                          onClick={() => toggle(id)}
+                        >
                           Bỏ
                         </button>
                       </span>
@@ -181,7 +189,7 @@ export function SessionProductsSummary({
               ))}
             </div>
           )}
-          {!locked && (products || []).filter(usable).length === 0 && (
+          {!isLocked && (products || []).filter(usable).length === 0 && (
             <small className="session-products-empty">
               Bạn chưa có sản phẩm nào đang bán. Hãy thêm sản phẩm trong mục “Sản phẩm”, rồi quay
               lại đây: Studio giữ nguyên phiên bạn đang chuẩn bị.
@@ -197,7 +205,19 @@ export function SessionProductsSummary({
               >
                 {changed ? "Lưu danh sách sản phẩm" : "Đã lưu"}
               </button>
-              <button type="button" className="session-products-link" onClick={onManage}>
+              <button
+                type="button"
+                className="session-products-link"
+                onClick={() => {
+                  if (
+                    !changed ||
+                    window.confirm(
+                      "Bạn chưa lưu danh sách sản phẩm. Rời đi sẽ bỏ phần vừa chọn. Tiếp tục?",
+                    )
+                  )
+                    onManage();
+                }}
+              >
                 Thêm hoặc sửa thông tin sản phẩm
               </button>
             </div>

@@ -419,6 +419,7 @@ export function StudioProjectEditor({
           <SessionProductsSummary
             stream={stream}
             canEdit={canOperate && projectEditable}
+            preparing={runtimeActive}
             onManage={onManageProducts}
             onState={setProductsState}
           />
