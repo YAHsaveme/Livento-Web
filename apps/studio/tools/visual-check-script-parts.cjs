@@ -35,10 +35,22 @@ createRoot(document.getElementById('fixture')).render(el);
   fs.writeFileSync(preview, html);
   try {
     for (const width of [1440, 390])
-      for (const caseName of ["picker", "empty", "locked", "review-waiting", "review-start", "review-parts"]) {
-        const page = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 1000 } });
+      for (const caseName of [
+        "picker",
+        "empty",
+        "locked",
+        "review-waiting",
+        "review-start",
+        "review-parts",
+      ]) {
+        const page = await browser.newPage({
+          viewport: { width, height: width === 390 ? 844 : 1000 },
+        });
         const errors = [];
-        page.on("pageerror", (error) => errors.push(error.message)); page.on("console", (m) => { if (m.type() === "error") console.error("console:", m.text()); });
+        page.on("pageerror", (error) => errors.push(error.message));
+        page.on("console", (m) => {
+          if (m.type() === "error") console.error("console:", m.text());
+        });
         await page.goto(`${base}/tools/.script-parts-preview.html?case=${caseName}`);
         await page.waitForTimeout(1200);
         const text = await page.locator("#fixture").innerText();
@@ -59,7 +71,10 @@ createRoot(document.getElementById('fixture')).render(el);
           assert.match(text, /Chuyển sang sản phẩm này/);
         }
         assert.equal(errors.length, 0, errors.join("\n"));
-        await page.screenshot({ path: path.join(output, `${caseName}-${width}.png`), fullPage: true });
+        await page.screenshot({
+          path: path.join(output, `${caseName}-${width}.png`),
+          fullPage: true,
+        });
         await page.close();
       }
     console.log("script parts visual check ok");
