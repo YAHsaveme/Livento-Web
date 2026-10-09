@@ -59,7 +59,17 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   const activeMedia = mediaSources.length > 0 ? mediaSources : liveAvatarMediaToken;
   const [creatingNew, setCreatingNew] = useState(false);
   const [creationIdentity, setCreationIdentity] = useState<GuidedSessionIdentity | null>(null);
-  const [entryMode, setEntryMode] = useState<"launcher" | "studio">("launcher");
+  // The open session survives leaving this screen (Products tab, F5, Back) so the person returns to
+  // the session they were preparing instead of the project list.
+  const [entryMode, setEntryMode] = useState<"launcher" | "studio">(() =>
+    readOpenSession() === selectedStream.id && !terminalProjectStatuses.has(selectedStream.status)
+      ? "studio"
+      : "launcher",
+  );
+  const showLauncher = () => {
+    forgetOpenSession();
+    setEntryMode("launcher");
+  };
   const [openedProjectID, setOpenedProjectID] = useState("");
   const [createdSessionID, setCreatedSessionID] = useState("");
   const [selectedDestinationIDs, setSelectedDestinationIDs] = useState<string[]>(() =>
@@ -85,6 +95,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     (item) => Boolean(item.recording_artifact_id) && !completedEgressStatuses.has(item.status),
   );
   const observedStreamID = useRef(selectedStream.id);
+  const restoredOpenSession = useRef(false);
   const destinationHydratedStreamID = useRef("");
   const shadowBridgeHandled = useRef(false);
 
@@ -143,6 +154,20 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     );
     setSelectedDestinationIDs((current) => current.filter((id) => activeIDs.has(id)));
   }, [destinations]);
+
+  useEffect(() => {
+    if (entryMode === "studio" && !creatingNew) rememberOpenSession(selectedStream.id);
+  }, [entryMode, creatingNew, selectedStream.id]);
+
+  useEffect(() => {
+    if (restoredOpenSession.current || !snapshotReady) return;
+    restoredOpenSession.current = true;
+    if (
+      readOpenSession() === selectedStream.id &&
+      !terminalProjectStatuses.has(selectedStream.status)
+    )
+      setEntryMode("studio");
+  }, [snapshotReady, selectedStream.id, selectedStream.status]);
 
   useEffect(() => {
     if (shadowBridgeHandled.current) return;
@@ -276,7 +301,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         return;
       }
       case "open_projects":
-        setEntryMode("launcher");
+        showLauncher();
         setVoiceFeedback("Đã mở danh sách phiên.");
         return;
       case "refresh":
@@ -434,7 +459,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         <StudioToolbar
           {...props}
           onNewJourney={startNewJourney}
-          onProjects={() => setEntryMode("launcher")}
+          onProjects={() => showLauncher()}
           voiceControl={voiceControl}
         />
         {!canOperate && <PermissionBanner />}
@@ -483,7 +508,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
       <StudioToolbar
         {...props}
         onNewJourney={startNewJourney}
-        onProjects={() => setEntryMode("launcher")}
+        onProjects={() => showLauncher()}
         creatingNew={creatingNew}
         voiceControl={voiceControl}
       />
@@ -545,6 +570,8 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             merchantPreparation={props.merchantPreparation}
             merchantPreparationBinding={props.merchantPreparationBinding}
             onCreateMerchantPreparation={props.onCreateMerchantPreparation}
+            onGenerateMerchantScript={props.onGenerateMerchantScript}
+            onCancelMerchantScript={props.onCancelMerchantScript}
             onSaveMerchantPreparationDrafts={props.onSaveMerchantPreparationDrafts}
             onSubmitMerchantPreparation={props.onSubmitMerchantPreparation}
             onApproveMerchantPreparation={props.onApproveMerchantPreparation}
@@ -707,6 +734,29 @@ function PermissionBanner() {
       </span>
     </div>
   );
+}
+
+const openSessionKey = "livento.studio.open-session";
+function readOpenSession() {
+  try {
+    return window.sessionStorage.getItem(openSessionKey) || "";
+  } catch {
+    return "";
+  }
+}
+function rememberOpenSession(id: string) {
+  try {
+    window.sessionStorage.setItem(openSessionKey, id);
+  } catch {
+    // storage blocked: the person just lands on the project list after a reload
+  }
+}
+function forgetOpenSession() {
+  try {
+    window.sessionStorage.removeItem(openSessionKey);
+  } catch {
+    // nothing to forget
+  }
 }
 
 function initialStep(

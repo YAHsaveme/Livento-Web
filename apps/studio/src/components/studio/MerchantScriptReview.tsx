@@ -3,9 +3,9 @@ import { api } from "../../api";
 import {
   scriptStateLabels,
   scriptStateTones,
-  starterDraft,
 } from "../../features/studio-actions/merchantScriptDraft";
-import type { MerchantPreparation } from "../../types";
+import { joinParts, partLabel, splitParts } from "../../features/studio-actions/scriptParts";
+import type { MerchantPreparation, ScriptGeneration } from "../../types";
 import { StatusPill } from "../common";
 
 interface Fact {
@@ -15,23 +15,40 @@ interface Fact {
 }
 const money = new Intl.NumberFormat("vi-VN");
 
-// Where the shop owner writes, checks and approves what KOL AI will say about each product.
+const swap = (items: string[], a: number, b: number) => {
+  const next = [...items];
+  [next[a], next[b]] = [next[b], next[a]];
+  return next;
+};
+
+// Where the shop owner reads, edits and approves what KOL AI will say, part by part and in order.
 export function MerchantScriptReview({
   tenantID,
+  sessionID,
   preparation,
+  runtimeActive,
   canOperate,
   busy,
   onCreate,
+  onGenerate,
+  onCancelGenerate,
   onSaveDrafts,
   onSubmit,
   onApprove,
   onBind,
 }: {
   tenantID: string;
+  sessionID: string;
   preparation: MerchantPreparation | null;
+  runtimeActive: boolean;
   canOperate: boolean;
   busy: boolean;
   onCreate: () => Promise<void>;
+  onGenerate: (
+    hasPreparation: boolean,
+    onProgress: (generation: ScriptGeneration) => void,
+  ) => Promise<boolean>;
+  onCancelGenerate: () => Promise<void>;
   onSaveDrafts: (
     drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
   ) => Promise<boolean>;
@@ -39,23 +56,25 @@ export function MerchantScriptReview({
   onApprove: (productIDs: string[], versionIDs: Record<string, string>) => Promise<void>;
   onBind: () => Promise<void>;
 }) {
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [parts, setParts] = useState<Record<string, string[]>>({});
   const [facts, setFacts] = useState<Record<string, Fact>>({});
-  // Boxes the person already typed in are never overwritten by a refresh or a late answer.
+  const [progress, setProgress] = useState<ScriptGeneration | null>(null);
+  // Parts the person already typed in are never overwritten by a refresh or a late answer.
   const touched = useRef(new Set<string>());
-  const productKey = (preparation?.product_ids || []).join(",");
-  const scope = `${tenantID}:${preparation?.id || ""}`;
+  const scope = `${tenantID}:${sessionID}:${preparation?.id || ""}`;
+  const productKey = preparation ? preparation.product_ids.join(",") : "";
 
-  // A different preparation or workspace starts with clean boxes, never another one's text.
   useEffect(() => {
-    touched.current = new Set();
-    setDrafts({});
+    touched.current = new Set<string>();
+    setParts({});
+    setFacts({});
+    setProgress(null);
   }, [scope]);
 
-  // Product names and approved claims, so the screen shows names (not ids) and can offer a first draft.
   useEffect(() => {
+    if (!productKey) return;
     let live = true;
-    const ids = productKey ? productKey.split(",") : [];
+    const ids = productKey.split(",");
     void (async () => {
       const loaded: Record<string, Fact> = {};
       await Promise.all(
@@ -70,7 +89,7 @@ export function MerchantScriptReview({
                 .map((claim) => claim.claim_text),
             };
           } catch {
-            // keep going: the box still works, it just shows a generic name
+            // keep going: the boxes still work, they just show a generic name
           }
         }),
       );
@@ -83,37 +102,72 @@ export function MerchantScriptReview({
 
   useEffect(() => {
     if (!preparation) return;
-    setDrafts((current) => {
-      const next: Record<string, string> = {};
+    setParts((current) => {
+      const next: Record<string, string[]> = {};
       for (const id of preparation.product_ids) {
-        const item = preparation.items[id];
-        const saved = item?.current_version?.display_text || "";
-        if (touched.current.has(id) && current[id] !== undefined) next[id] = current[id];
-        else if (saved) next[id] = saved;
-        else if (item?.state === "EMPTY" && facts[id])
-          next[id] = starterDraft(facts[id].name, facts[id].claims);
-        else next[id] = "";
+        const saved = preparation.items[id]?.current_version?.display_text || "";
+        next[id] =
+          touched.current.has(id) && current[id] !== undefined ? current[id] : splitParts(saved);
       }
       return next;
     });
-  }, [preparation, facts, scope]);
+  }, [preparation, scope]);
+
+  const generate = async () => {
+    setProgress(null);
+    // A new generation replaces the parts, so edits typed so far are not kept on screen.
+    touched.current = new Set<string>();
+    await onGenerate(Boolean(preparation), setProgress);
+  };
+  const generating = busy && progress?.status === "running";
+  const progressLine = progress
+    ? `Đang soạn kịch bản: ${progress.done}/${progress.total} sản phẩm xong…`
+    : "Đang soạn kịch bản…";
 
   if (!preparation) {
     return (
-      <section className="studio-content-summary merchant-script" aria-label="Soạn lời cho KOL AI">
-        <strong>Soạn lời cho KOL AI</strong>
+      <section
+        className="studio-content-summary merchant-script"
+        aria-label="Soạn kịch bản cho KOL AI"
+      >
+        <strong>Kịch bản cho KOL AI</strong>
         <p>
           KOL AI chỉ nói những lời bạn đã duyệt, dựa trên thông tin sản phẩm bạn đã duyệt. Hệ thống
           không tự nói điều gì chưa được duyệt.
         </p>
-        <button
-          type="button"
-          className="studio-secondary-button"
-          onClick={() => void onCreate()}
-          disabled={!canOperate || busy}
-        >
-          Chuẩn bị để rà soát
-        </button>
+        {runtimeActive ? (
+          <>
+            <p className="merchant-script-next" role="status">
+              <b>Bước tiếp theo:</b> bấm “AI soạn kịch bản”. AI sẽ viết sẵn cả buổi live theo từng
+              phần: mở đầu, giới thiệu từng sản phẩm, chuyển tiếp và lời kết. Bạn đọc lại, sửa theo
+              ý mình rồi duyệt.
+            </p>
+            {busy && <p role="status">{progressLine}</p>}
+            <div className="studio-step-footer">
+              <button
+                type="button"
+                className="studio-primary-button"
+                onClick={() => void generate()}
+                disabled={!canOperate || busy}
+              >
+                AI soạn kịch bản
+              </button>
+              <button
+                type="button"
+                className="studio-secondary-button"
+                onClick={() => void onCreate()}
+                disabled={!canOperate || busy}
+              >
+                Tôi tự viết kịch bản
+              </button>
+            </div>
+          </>
+        ) : (
+          <p className="merchant-script-next" role="status">
+            <b>Bước tiếp theo:</b> chọn sản phẩm của phiên, rồi bấm “Bắt đầu chuẩn bị” ở cuối trang.
+            Sau đó bạn sẽ soạn kịch bản ngay tại khung này.
+          </p>
+        )}
       </section>
     );
   }
@@ -124,61 +178,107 @@ export function MerchantScriptReview({
   const versionIDs = Object.fromEntries(
     reviewable.map((id) => [id, preparation.items[id]?.current_version_id || ""]),
   );
+  const textOf = (id: string) => joinParts(parts[id] || []);
   const draftBody = () =>
     productIDs.map((product_id) => ({
       product_id,
-      display_text: drafts[product_id] || "",
-      spoken_text: drafts[product_id] || "",
+      display_text: textOf(product_id),
+      spoken_text: textOf(product_id),
     }));
   const allApproved = approved.length === productIDs.length;
-  const savedText = (id: string) => preparation.items[id]?.current_version?.display_text || "";
+  const savedText = (id: string) =>
+    joinParts(splitParts(preparation.items[id]?.current_version?.display_text || ""));
   // Text the owner changed that is not saved yet: approving now would approve something else.
   const dirty = productIDs.some(
-    (id) => preparation.items[id]?.state !== "APPROVED" && (drafts[id] || "") !== savedText(id),
+    (id) => preparation.items[id]?.state !== "APPROVED" && textOf(id) !== savedText(id),
   );
+  const empty = productIDs.filter((id) => !textOf(id));
   const openIDs = productIDs.filter((id) => preparation.items[id]?.state !== "APPROVED");
   const nextStep = allApproved
-    ? "Lời đã duyệt. Bấm “Dùng cho phiên phát” để KOL AI nói theo lời này."
-    : dirty
-      ? "Bạn vừa sửa lời. Bấm “Kiểm tra” để lưu và kiểm tra lại."
-      : reviewable.length === productIDs.length
-        ? "Đã qua kiểm tra. Đọc lại rồi bấm “Duyệt”."
-        : "Đọc lời bên dưới, sửa nếu muốn, rồi bấm “Kiểm tra”.";
+    ? "Kịch bản đã duyệt. Bấm “Dùng cho phiên phát” để KOL AI nói theo kịch bản này."
+    : empty.length > 0
+      ? "Có sản phẩm chưa có lời. Bấm “AI soạn kịch bản” hoặc tự viết vào ô bên dưới."
+      : dirty
+        ? "Bạn vừa sửa. Bấm “Kiểm tra” để lưu và kiểm tra lại."
+        : reviewable.length === productIDs.length
+          ? "Đã qua kiểm tra. Đọc lại một lượt rồi bấm “Duyệt”."
+          : "Đọc từng phần bên dưới, sửa nếu muốn, rồi bấm “Kiểm tra”.";
   const check = async () => {
     // A failed save must not be followed by a check of the older saved text.
     const saved = await onSaveDrafts(draftBody().filter((d) => openIDs.includes(d.product_id)));
     if (saved) await onSubmit(openIDs);
   };
+  const edit = (id: string, change: (current: string[]) => string[]) => {
+    touched.current.add(id);
+    setParts((current) => ({ ...current, [id]: change(current[id]?.length ? current[id] : [""]) }));
+  };
 
   return (
-    <section className="studio-content-summary merchant-script" aria-label="Soạn lời cho KOL AI">
-      <strong>Soạn lời cho KOL AI</strong>
+    <section
+      className="studio-content-summary merchant-script"
+      aria-label="Soạn kịch bản cho KOL AI"
+    >
+      <strong>Kịch bản cho KOL AI</strong>
       <p className="merchant-script-next" role="status">
         <b>Bước tiếp theo:</b> {nextStep}
       </p>
       <ol className="merchant-script-steps">
-        <li>Đọc và sửa lời KOL AI sẽ nói về từng sản phẩm.</li>
         <li>
-          Bấm <b>Kiểm tra</b>: hệ thống lưu lời bạn vừa sửa và kiểm tra độ dài, lặp từ, câu mâu
-          thuẫn. Hệ thống không tự đối chiếu với thông tin sản phẩm, nên bạn là người xác nhận lời
-          đúng.
+          Kịch bản gồm nhiều phần, KOL AI nói lần lượt từ trên xuống: mở đầu, từng sản phẩm, lời
+          kết. Bạn sửa, thêm, xóa hoặc đổi thứ tự các phần.
         </li>
         <li>
-          Bấm <b>Duyệt</b> khi bạn đồng ý với lời đó.
+          Bấm <b>Kiểm tra</b>: hệ thống lưu lại và kiểm tra độ dài, lặp từ, câu mâu thuẫn, cũng như
+          giá và thông tin có khớp dữ liệu sản phẩm đã duyệt hay không. Bạn vẫn là người đọc lại và
+          chốt.
         </li>
         <li>
-          Bấm <b>Dùng cho phiên phát</b> để KOL AI nói theo lời đã duyệt.
+          Bấm <b>Duyệt</b> khi đồng ý, rồi <b>Dùng cho phiên phát</b>.
         </li>
       </ol>
-      {productIDs.map((productID) => {
+      {approved.length === 0 && (
+        <div className="studio-step-footer">
+          <button
+            type="button"
+            className="studio-secondary-button"
+            onClick={() => {
+              if (
+                productIDs.every((id) => !textOf(id)) ||
+                window.confirm(
+                  "AI soạn lại sẽ thay các phần đang có, kể cả phần bạn đã sửa. Tiếp tục?",
+                )
+              )
+                void generate();
+            }}
+            disabled={!canOperate || busy}
+          >
+            AI soạn kịch bản
+          </button>
+          {generating && (
+            <button
+              type="button"
+              className="studio-secondary-button"
+              onClick={() => void onCancelGenerate()}
+            >
+              Dừng soạn
+            </button>
+          )}
+        </div>
+      )}
+      {generating && <p role="status">{progressLine}</p>}
+      {productIDs.map((productID, productIndex) => {
         const item = preparation.items[productID];
         const state = item?.state || "EMPTY";
         const fact = facts[productID];
         const violations = item?.gate?.violations || [];
+        const list = parts[productID]?.length ? parts[productID] : [""];
+        const locked = !canOperate || busy || state === "APPROVED";
         return (
           <div className="merchant-script-item" key={productID}>
             <div className="merchant-script-head">
-              <strong>{fact ? fact.name : "Sản phẩm"}</strong>
+              <strong>
+                {productIndex + 1}. {fact ? fact.name : "Sản phẩm"}
+              </strong>
               <StatusPill label={scriptStateLabels[state]} tone={scriptStateTones[state]} />
             </div>
             {fact && (
@@ -189,26 +289,79 @@ export function MerchantScriptReview({
                   : " · Chưa có thông tin nào được duyệt"}
               </small>
             )}
-            <label className="studio-script-field">
-              <span>
-                <strong>Lời KOL AI nói về {fact ? fact.name : "sản phẩm này"}</strong>
-              </span>
-              <textarea
-                value={drafts[productID] || ""}
-                rows={3}
-                onChange={(event) => {
-                  touched.current.add(productID);
-                  setDrafts((current) => ({ ...current, [productID]: event.target.value }));
-                }}
-                aria-invalid={state === "GATE_FAILED" || undefined}
-                aria-describedby={
-                  state === "GATE_FAILED" && violations.length > 0
-                    ? `violations-${productID}`
-                    : undefined
-                }
-                disabled={!canOperate || busy || state === "APPROVED"}
-              />
-            </label>
+            {list.map((text, partIndex) => (
+              <div className="merchant-script-part" key={partIndex}>
+                <label className="studio-script-field">
+                  <span>
+                    <strong>
+                      {partLabel(productIndex, productIDs.length, partIndex, list.length)}
+                    </strong>
+                  </span>
+                  <textarea
+                    value={text}
+                    rows={3}
+                    onChange={(event) =>
+                      edit(productID, (current) => {
+                        const next = [...current];
+                        next[partIndex] = event.target.value;
+                        return next;
+                      })
+                    }
+                    aria-invalid={state === "GATE_FAILED" || undefined}
+                    aria-describedby={
+                      state === "GATE_FAILED" && violations.length > 0
+                        ? `violations-${productID}`
+                        : undefined
+                    }
+                    disabled={locked}
+                  />
+                </label>
+                {!locked && (
+                  <span className="merchant-script-part-actions">
+                    <button
+                      type="button"
+                      disabled={partIndex === 0}
+                      aria-label="Đưa phần này lên trên"
+                      onClick={() =>
+                        edit(productID, (current) => swap(current, partIndex, partIndex - 1))
+                      }
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      disabled={partIndex === list.length - 1}
+                      aria-label="Đưa phần này xuống dưới"
+                      onClick={() =>
+                        edit(productID, (current) => swap(current, partIndex, partIndex + 1))
+                      }
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      disabled={list.length === 1 && !text}
+                      onClick={() =>
+                        edit(productID, (current) =>
+                          current.filter((_, index) => index !== partIndex),
+                        )
+                      }
+                    >
+                      Xóa phần
+                    </button>
+                  </span>
+                )}
+              </div>
+            ))}
+            {!locked && (
+              <button
+                type="button"
+                className="studio-secondary-button"
+                onClick={() => edit(productID, (current) => [...current, ""])}
+              >
+                Thêm phần
+              </button>
+            )}
             {state === "GATE_FAILED" && violations.length > 0 && (
               <ul
                 className="merchant-script-violations"
@@ -228,7 +381,7 @@ export function MerchantScriptReview({
           type="button"
           className="studio-secondary-button"
           onClick={() => void onSaveDrafts(draftBody())}
-          disabled={!canOperate || busy || allApproved}
+          disabled={!canOperate || busy || allApproved || empty.length > 0}
         >
           Lưu bản nháp
         </button>
@@ -236,7 +389,7 @@ export function MerchantScriptReview({
           type="button"
           className="studio-secondary-button"
           onClick={() => void check()}
-          disabled={!canOperate || busy || allApproved}
+          disabled={!canOperate || busy || allApproved || empty.length > 0}
         >
           Kiểm tra
         </button>
@@ -264,11 +417,11 @@ export function MerchantScriptReview({
           type="button"
           className="studio-secondary-button merchant-script-restart"
           onClick={() => {
-            if (window.confirm("Soạn lại từ đầu? Lời đang soạn sẽ bị bỏ.")) void onCreate();
+            if (window.confirm("Làm lại từ đầu? Kịch bản đang soạn sẽ bị bỏ.")) void onCreate();
           }}
           disabled={!canOperate || busy}
         >
-          Soạn lại từ đầu
+          Làm lại từ đầu
         </button>
       )}
       <details className="merchant-script-tech">

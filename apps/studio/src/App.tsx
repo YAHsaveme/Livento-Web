@@ -3,7 +3,16 @@ import { readAccessToken, subscribeAccessToken } from "./api/transport";
 import { isPlatformToken, platformAdminFlag } from "./features/platform-admin/session";
 import { PlatformAdminDashboard } from "./features/platform-admin/PlatformAdminDashboard";
 import { NotFoundPage } from "./site/pages/NotFoundPage";
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   entitlementExhausted,
   liveCreditForTenant,
@@ -157,7 +166,31 @@ function MerchantApp() {
   );
   const [studioError, setStudioError] = useState("");
   const [activeTenantID, setActiveTenantID] = useState(defaultTenantID);
-  const [activeModule, setActiveModule] = useState<BackendModuleKey>("live-studio");
+  // The open tab lives in the browser history, so Back returns to the previous tab (not to the login
+  // page) and a reload stays on the same tab.
+  const [activeModule, setActiveModuleState] = useState<BackendModuleKey>(() => {
+    const saved = (window.history.state as { livento_module?: string } | null)?.livento_module;
+    return modules.find((item) => item.key === saved)?.key ?? "live-studio";
+  });
+  const moduleRef = useRef(activeModule);
+  const setActiveModule = useCallback((next: BackendModuleKey) => {
+    if (moduleRef.current !== next) window.history.pushState({ livento_module: next }, "");
+    moduleRef.current = next;
+    setActiveModuleState(next);
+  }, []);
+  useEffect(() => {
+    window.history.replaceState({ livento_module: activeModule }, "");
+    const onPopState = (event: PopStateEvent) => {
+      const saved = (event.state as { livento_module?: string } | null)?.livento_module;
+      const key = modules.find((item) => item.key === saved)?.key;
+      if (!key) return;
+      moduleRef.current = key;
+      setActiveModuleState(key);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [connection, setConnection] = useState<ConnectionMode>("checking");
   const [workspaces, setWorkspaces] = useState(seedWorkspaces);
   const [members, setMembers] = useState(seedMembers);
@@ -774,6 +807,8 @@ function MerchantApp() {
     sayWithAIRuntime,
     prepareAIRuntimeCatalog,
     createMerchantPreparation,
+    generateMerchantScript,
+    cancelMerchantScriptGeneration,
     saveMerchantPreparationDrafts,
     submitMerchantPreparation,
     approveMerchantPreparation,
@@ -1058,6 +1093,8 @@ function MerchantApp() {
               merchantPreparation={merchantPreparation}
               merchantPreparationBinding={merchantPreparationBinding}
               onCreateMerchantPreparation={createMerchantPreparation}
+              onGenerateMerchantScript={generateMerchantScript}
+              onCancelMerchantScript={cancelMerchantScriptGeneration}
               onSaveMerchantPreparationDrafts={saveMerchantPreparationDrafts}
               onSubmitMerchantPreparation={submitMerchantPreparation}
               onApproveMerchantPreparation={approveMerchantPreparation}

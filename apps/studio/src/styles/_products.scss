@@ -337,12 +337,73 @@
   border-radius: 8px;
   color: var(--soft);
 }
-.merchant-script .studio-primary-button:disabled,
-.studio-editor-footer .studio-primary-button:disabled {
-  color: var(--soft);
-  background: rgba(92, 225, 230, 0.12);
-  border: 1px solid var(--line);
-}
+
 .merchant-script-restart {
   margin-top: 12px;
+}
+
+.session-products-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 22px;
+  color: var(--soft);
+}
+.session-products-list li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.session-products-actions {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+.session-products-actions button,
+.session-products-chip {
+  min-height: 32px;
+  padding: 0 10px;
+  color: var(--soft);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.session-products-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.session-products-add,
+.session-products-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.session-products-message.good {
+  color: #9be7b0;
+}
+.session-products-message.danger {
+  color: #ffb4b4;
+}
+
+.merchant-script-part {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.merchant-script-part-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+.merchant-script-part-actions button {
+  min-height: 32px;
+  padding: 0 10px;
+  color: var(--soft);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
 }

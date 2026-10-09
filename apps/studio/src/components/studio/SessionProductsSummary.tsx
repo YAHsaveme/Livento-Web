@@ -1,47 +1,53 @@
-import { Package } from "lucide-react";
+import { ArrowDown, ArrowUp, Package } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../api";
-import type { StreamSession } from "../../types";
+import type { Product, StreamSession } from "../../types";
 
-// Shown in the Studio project editor so the person sees, where they prepare the session, which products
-// KOL AI will talk about, and can jump to the Products tab to change them.
+const money = new Intl.NumberFormat("vi-VN");
+const usable = (product: Product) =>
+  product.status === "active" || product.status === "out_of_stock";
+
+// Choose and order the products of THIS session without leaving Studio. The order chosen here is the
+// order KOL AI presents them in. Once preparation starts the list is locked, so the approved script
+// always matches it.
 export function SessionProductsSummary({
   stream,
+  canEdit,
   onManage,
+  onState,
 }: {
   stream: Pick<StreamSession, "id" | "tenant_id">;
+  canEdit: boolean;
   onManage: () => void;
+  // Tells the editor whether the saved list is what is on screen, so it can hold "Bắt đầu chuẩn bị".
+  onState: (state: { unsaved: boolean; savedCount: number; loaded: boolean }) => void;
 }) {
-  const [items, setItems] = useState<Array<{ id: string; name: string; note: string }> | null>(
-    null,
-  );
-  const [failed, setFailed] = useState(false);
+  const [products, setProducts] = useState<Product[] | null>(null);
+  const [saved, setSaved] = useState<string[] | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [locked, setLocked] = useState(false);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ tone: "good" | "danger"; text: string } | null>(null);
 
   useEffect(() => {
     let live = true;
-    setItems(null);
-    setFailed(false);
+    setState("loading");
+    setMessage(null);
     void (async () => {
       try {
-        const [products, chosen] = await Promise.all([
+        const [list, chosen] = await Promise.all([
           api.listProducts(stream.tenant_id, true),
           api.getSessionProducts(stream.tenant_id, stream.id),
         ]);
-        const byID = new Map(products.map((product) => [product.id, product]));
-        const rows = chosen.product_ids.map((id) => {
-          const product = byID.get(id);
-          if (!product) return { id, name: "Sản phẩm đã xóa", note: "AI không dùng" };
-          const usable = product.status === "active" || product.status === "out_of_stock";
-          const note = !usable
-            ? "AI chưa dùng (nháp hoặc đã lưu trữ)"
-            : product.approved_claims === 0
-              ? "chưa có điều nào được duyệt"
-              : "";
-          return { id, name: product.name, note };
-        });
-        if (live) setItems(rows);
+        if (!live) return;
+        setProducts(list);
+        setSaved(chosen.product_ids);
+        setPicked(chosen.product_ids);
+        setLocked(Boolean(chosen.locked));
+        setState("ready");
       } catch {
-        if (live) setFailed(true);
+        if (live) setState("failed");
       }
     })();
     return () => {
@@ -49,33 +55,159 @@ export function SessionProductsSummary({
     };
   }, [stream.id, stream.tenant_id]);
 
+  const byID = new Map((products || []).map((product) => [product.id, product]));
+  const changed =
+    saved !== null &&
+    (picked.length !== saved.length || picked.some((id, index) => id !== saved[index]));
+  const editable = canEdit && !locked && !busy;
+  useEffect(() => {
+    onState({ unsaved: changed, savedCount: saved ? saved.length : 0, loaded: state === "ready" });
+  }, [changed, saved, state]);
+  const choices = (products || []).filter(
+    (product) => !picked.includes(product.id) && usable(product),
+  );
+
+  const toggle = (id: string) =>
+    setPicked((current) =>
+      current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
+    );
+  const move = (index: number, by: -1 | 1) =>
+    setPicked((current) => {
+      const next = [...current];
+      const target = index + by;
+      if (target < 0 || target >= next.length) return current;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+
+  async function save() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const result = await api.setSessionProducts(stream.tenant_id, stream.id, picked);
+      setSaved(result.product_ids);
+      setPicked(result.product_ids);
+      setLocked(Boolean(result.locked));
+      setMessage({ tone: "good", text: "Đã lưu danh sách sản phẩm của phiên." });
+    } catch (error) {
+      setMessage({
+        tone: "danger",
+        text: error instanceof Error ? error.message : "Chưa lưu được. Hãy thử lại.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="session-products-summary" aria-label="Sản phẩm của phiên">
       <div className="session-products-head">
         <strong>
-          <Package size={15} aria-hidden="true" /> Sản phẩm của phiên
-          {items ? ` (${items.length})` : ""}
+          <Package size={15} aria-hidden="true" /> Sản phẩm KOL AI sẽ giới thiệu
+          {state === "ready" ? ` (${picked.length})` : ""}
         </strong>
-        <button type="button" className="session-products-link" onClick={onManage}>
-          {items && items.length > 0 ? "Đổi sản phẩm" : "Chọn sản phẩm"}
-        </button>
       </div>
-      {failed && <small>Chưa tải được danh sách sản phẩm của phiên.</small>}
-      {items === null && !failed && <small>Đang tải…</small>}
-      {items && items.length === 0 && (
-        <small className="session-products-empty">
-          Chưa chọn sản phẩm nào. KOL AI chưa có gì để giới thiệu trong phiên này.
-        </small>
-      )}
-      {items && items.length > 0 && (
-        <ul>
-          {items.map((item) => (
-            <li key={item.id}>
-              {item.name}
-              {item.note && <small className="session-products-note"> · {item.note}</small>}
-            </li>
-          ))}
-        </ul>
+      {state === "loading" && <small>Đang tải…</small>}
+      {state === "failed" && <small>Chưa tải được danh sách sản phẩm của phiên.</small>}
+      {state === "ready" && (
+        <>
+          <small>
+            {locked
+              ? "Danh sách đã khóa vì phiên đã bắt đầu chuẩn bị, để nội dung đã duyệt luôn khớp."
+              : "Chọn sản phẩm và sắp xếp thứ tự giới thiệu. Hãy lưu trước khi bấm “Bắt đầu chuẩn bị”; sau đó danh sách sẽ bị khóa."}
+          </small>
+          {picked.length === 0 && (
+            <small className="session-products-empty">
+              Chưa chọn sản phẩm nào. KOL AI chưa có gì để giới thiệu trong phiên này.
+            </small>
+          )}
+          {picked.length > 0 && (
+            <ol className="session-products-list" aria-label="Thứ tự giới thiệu">
+              {picked.map((id, index) => {
+                const product = byID.get(id);
+                const note = !product
+                  ? "Sản phẩm đã xóa, AI không dùng"
+                  : !usable(product)
+                    ? "AI chưa dùng (nháp hoặc đã lưu trữ)"
+                    : product.approved_claims === 0
+                      ? "chưa có thông tin nào được duyệt"
+                      : `${money.format(product.price_vnd)} đ · ${product.approved_claims} điều đã duyệt`;
+                return (
+                  <li key={id}>
+                    <span>
+                      <strong>{product ? product.name : "Sản phẩm"}</strong>
+                      <small className="session-products-note"> · {note}</small>
+                    </span>
+                    {editable && (
+                      <span className="session-products-actions">
+                        <button
+                          type="button"
+                          aria-label={`Đưa ${product?.name || "sản phẩm"} lên trước`}
+                          disabled={index === 0}
+                          onClick={() => move(index, -1)}
+                        >
+                          <ArrowUp size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Đưa ${product?.name || "sản phẩm"} xuống sau`}
+                          disabled={index === picked.length - 1}
+                          onClick={() => move(index, 1)}
+                        >
+                          <ArrowDown size={14} />
+                        </button>
+                        <button type="button" onClick={() => toggle(id)}>
+                          Bỏ
+                        </button>
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+          {editable && choices.length > 0 && (
+            <div className="session-products-add">
+              <small>Thêm vào phiên:</small>
+              {choices.map((product) => (
+                <button
+                  type="button"
+                  key={product.id}
+                  className="session-products-chip"
+                  onClick={() => toggle(product.id)}
+                >
+                  + {product.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {!locked && (products || []).filter(usable).length === 0 && (
+            <small className="session-products-empty">
+              Bạn chưa có sản phẩm nào đang bán. Hãy thêm sản phẩm trong mục “Sản phẩm”, rồi quay
+              lại đây: Studio giữ nguyên phiên bạn đang chuẩn bị.
+            </small>
+          )}
+          {editable && (
+            <div className="session-products-footer">
+              <button
+                type="button"
+                className="studio-secondary-button"
+                disabled={!changed}
+                onClick={() => void save()}
+              >
+                {changed ? "Lưu danh sách sản phẩm" : "Đã lưu"}
+              </button>
+              <button type="button" className="session-products-link" onClick={onManage}>
+                Thêm hoặc sửa thông tin sản phẩm
+              </button>
+            </div>
+          )}
+          {message && (
+            <small className={`session-products-message ${message.tone}`} role="status">
+              {message.text}
+            </small>
+          )}
+        </>
       )}
     </section>
   );

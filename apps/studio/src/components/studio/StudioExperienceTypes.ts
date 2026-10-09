@@ -16,6 +16,7 @@ import type {
   LiveAvatarMediaToken,
   LiveAvatarSession,
   MerchantPreparation,
+  ScriptGeneration,
   ModerationQueueItem,
   Platform,
   PlatformIntegrationStatus,
@@ -100,6 +101,11 @@ export type StudioExperienceProps = {
   merchantPreparation: MerchantPreparation | null;
   merchantPreparationBinding: AIRuntimeScriptSetBindingResponse | null;
   onCreateMerchantPreparation: () => Promise<void>;
+  onGenerateMerchantScript: (
+    hasPreparation: boolean,
+    onProgress: (generation: ScriptGeneration) => void,
+  ) => Promise<boolean>;
+  onCancelMerchantScript: () => Promise<void>;
   onSaveMerchantPreparationDrafts: (
     drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
   ) => Promise<boolean>;

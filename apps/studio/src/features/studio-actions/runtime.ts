@@ -12,6 +12,7 @@ import type {
   LiveAvatarMediaToken,
   LiveAvatarSession,
   MerchantPreparation,
+  ScriptGeneration,
   StreamSession,
 } from "../../types";
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
@@ -148,6 +149,11 @@ interface RuntimeContext {
   setLiveAvatarMediaToken: React.Dispatch<React.SetStateAction<LiveAvatarMediaToken | null>>;
 }
 
+const SCRIPT_POLL_MS = 2000;
+const SCRIPT_POLL_ATTEMPTS = 150; // up to 5 minutes
+const PREPARATION_POLL_MS = 2000;
+const PREPARATION_POLL_ATTEMPTS = 120; // up to 4 minutes
+
 export function createRuntimeActions(context: RuntimeContext) {
   const {
     upsertStream,
@@ -193,7 +199,8 @@ export function createRuntimeActions(context: RuntimeContext) {
           if (readiness.preparation_mode !== "legacy") {
             // FIND-1 owns start/adoption for P0. Retrying the UI only polls the
             // existing generation and cannot create a second Runtime session.
-            for (let attempt = 0; attempt < 16; attempt += 1) {
+            // Preparing the KOL AI (avatar session, voice, media) takes a minute or two, not seconds.
+            for (let attempt = 0; attempt < PREPARATION_POLL_ATTEMPTS; attempt += 1) {
               try {
                 const session = await api.getAIRuntimeSession(activeTenantID, current.id);
                 if (session.status === "active") return { session, media_sources: [] };
@@ -202,10 +209,10 @@ export function createRuntimeActions(context: RuntimeContext) {
               } catch (error) {
                 if (!(error instanceof ApiError && error.status === 404)) throw error;
               }
-              await new Promise((resolve) => window.setTimeout(resolve, 750));
+              await new Promise((resolve) => window.setTimeout(resolve, PREPARATION_POLL_MS));
             }
             throw new Error(
-              "Phiên đang chuẩn bị; máy chủ chưa xác nhận KOL hoạt động. Hãy đồng bộ lại.",
+              "KOL AI vẫn đang được chuẩn bị, lâu hơn bình thường. Bạn chưa phải làm lại từ đầu: hãy đợi thêm ít phút rồi bấm “Bắt đầu chuẩn bị” một lần nữa để xem tiến độ.",
             );
           }
           const result = await api.startAIRuntimeSession(activeTenantID, selectedStream.id, {
@@ -450,6 +457,48 @@ export function createRuntimeActions(context: RuntimeContext) {
     return saved !== undefined;
   }
 
+  // "AI soạn kịch bản": makes sure the preparation exists, starts generation and follows it until it
+  // ends. Progress is reported to the caller; the finished parts are loaded into the screen.
+  async function generateMerchantScript(
+    hasPreparation: boolean,
+    onProgress: (generation: ScriptGeneration) => void,
+  ): Promise<boolean> {
+    const done = await runAction("merchant-script-generate", "AI soạn kịch bản", async () => {
+      if (!hasPreparation)
+        applyMerchantPreparation(
+          await api.createMerchantPreparation(activeTenantID, selectedStream.id),
+        );
+      let generation = await api.startMerchantScriptGeneration(activeTenantID, selectedStream.id);
+      onProgress(generation);
+      for (let attempt = 0; generation.status === "running"; attempt += 1) {
+        if (attempt >= SCRIPT_POLL_ATTEMPTS)
+          throw new Error(
+            "AI soạn kịch bản lâu hơn bình thường. Các phần đã soạn xong vẫn được giữ lại; bạn có thể bấm “AI soạn kịch bản” lại để soạn tiếp hoặc tự viết phần còn thiếu.",
+          );
+        await new Promise((resolve) => window.setTimeout(resolve, SCRIPT_POLL_MS));
+        generation = await api.getMerchantScriptGeneration(activeTenantID, selectedStream.id);
+        onProgress(generation);
+      }
+      applyMerchantPreparation(await api.getMerchantPreparation(activeTenantID, selectedStream.id));
+      if (generation.status !== "succeeded") {
+        const failed = generation.products.filter((item) => item.state === "failed");
+        throw new Error(
+          failed.length > 0
+            ? `AI chưa soạn được ${failed.length} sản phẩm${failed[0].message ? `: ${failed[0].message}` : ""}. Các phần đã soạn xong vẫn được giữ lại: bạn bấm “AI soạn kịch bản” lại để soạn tiếp, hoặc tự viết.`
+            : "AI chưa soạn xong kịch bản. Bạn bấm “AI soạn kịch bản” lại hoặc tự viết.",
+        );
+      }
+      return generation;
+    });
+    return done !== undefined;
+  }
+
+  async function cancelMerchantScriptGeneration() {
+    await runAction("merchant-script-cancel", "Dừng soạn kịch bản", () =>
+      api.cancelMerchantScriptGeneration(activeTenantID, selectedStream.id),
+    );
+  }
+
   async function submitMerchantPreparation(productIDs: string[]) {
     await runAction(
       "merchant-preparation-review",
@@ -539,6 +588,8 @@ export function createRuntimeActions(context: RuntimeContext) {
     sayWithAIRuntime,
     prepareAIRuntimeCatalog,
     createMerchantPreparation,
+    generateMerchantScript,
+    cancelMerchantScriptGeneration,
     saveMerchantPreparationDrafts,
     submitMerchantPreparation,
     approveMerchantPreparation,

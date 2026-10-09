@@ -19,17 +19,3 @@ export const scriptStateTones: Record<
   REVIEWABLE: "warn",
   APPROVED: "good",
 };
-
-const endsLikeASentence = /[.!?…]$/;
-
-// A first draft built only from what the shop already approved for the product, so the person starts
-// from correct wording and edits it, instead of facing an empty box. It adds no claim of its own.
-export function starterDraft(name: string, approvedClaims: string[]): string {
-  const title = name.trim();
-  const facts = approvedClaims
-    .map((claim) => claim.trim())
-    .filter(Boolean)
-    .map((claim) => (endsLikeASentence.test(claim) ? claim : `${claim}.`));
-  if (facts.length === 0) return title;
-  return `${title}. ${facts.join(" ")}`;
-}
