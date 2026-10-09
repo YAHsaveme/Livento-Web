@@ -467,6 +467,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
           onOpenPlatforms={props.onOpenPlatforms}
           onOpenPreview={props.onOpenPreview}
           onStopRuntime={props.onStopRuntime}
+          onStartOpening={props.p0Execution ? props.onStartOpening : undefined}
           onStopEgress={props.onStopEgress}
           onStartRecording={props.onStartRecording}
           onCopyOBSBrowserSource={props.onCopyOBSBrowserSource}

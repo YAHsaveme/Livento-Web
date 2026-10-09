@@ -361,6 +361,48 @@ export function createRuntimeActions(context: RuntimeContext) {
     );
   }
 
+  // Tells the AI to open the live with the approved script. Facebook P0 never speaks on its own:
+  // the server waits for this owner command, pinned to the execution Studio is showing.
+  async function startAIRuntimeOpening(): Promise<boolean> {
+    const result = await runAction(
+      "ai-runtime-start-opening",
+      "Bắt đầu nói (KOL AI mở lời)",
+      async () => {
+        const seen = captureTargetGeneration(shownExecutions, selectedStream.id); // what the owner sees, captured at the click
+        const loaded = await api.getAIRuntimeExecution(activeTenantID, selectedStream.id);
+        if (seen && seen !== loaded.state.generation) {
+          shownExecutions.observe(activeTenantID, selectedStream.id, loaded);
+          throw new Error(
+            "Phiên KOL AI đã đổi so với màn hình đang xem. Hãy kiểm tra lại rồi thử lần nữa.",
+          );
+        }
+        let response;
+        try {
+          response = await api.startAIRuntimeOpening(activeTenantID, selectedStream.id, {
+            tenant_id: loaded.state.tenant_id,
+            business_session_id: loaded.state.business_session_id,
+            runtime_session_id: loaded.state.runtime_session_id,
+            generation: loaded.state.generation,
+          });
+        } catch (error) {
+          // No answer is UNKNOWN, not "failed": the start may have been committed.
+          if (isUnknownSendFailure(error) && !isRuntimeGone(error))
+            throw new CommandUnconfirmed("unknown", "");
+          throw error;
+        }
+        if (response.outcome.status === "rejected")
+          throw new Error(
+            `Máy chủ chưa cho KOL AI mở lời (${response.outcome.reason_code || "bị từ chối"}).`,
+          );
+        // "accepted" means queued, not yet speaking: never reported as done.
+        if (response.outcome.status !== "applied")
+          throw new CommandUnconfirmed("accepted", response.outcome.command_id);
+        return response;
+      },
+    );
+    return result !== undefined;
+  }
+
   async function sayWithAIRuntime(text: string) {
     // P0 is selected from server data only; no say request is sent for it.
     // A failed session read falls back to readiness alone; the API refuses P0 say anyway.
@@ -503,6 +545,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     bindMerchantPreparation,
     openAIRuntimePreview,
     startLiveAvatar,
+    startAIRuntimeOpening,
     stopLiveAvatar,
     openLiveAvatarPreview,
   };

@@ -780,6 +780,7 @@ function MerchantApp() {
     bindMerchantPreparation,
     openAIRuntimePreview,
     startLiveAvatar,
+    startAIRuntimeOpening,
     stopLiveAvatar,
     openLiveAvatarPreview,
   } = createRuntimeActions({
@@ -1047,7 +1048,13 @@ function MerchantApp() {
               onDetachMedia={detachStudioAsset}
               onSaveCast={saveStudioCast}
               onLaunchGuided={launchGuidedStream}
-              onLaunchFacebook={launchFacebookStream}
+              onLaunchFacebook={async () => {
+                const live = await launchFacebookStream();
+                // Going live is the owner's consent: the AI opens right after, no second click.
+                if (live) await startAIRuntimeOpening();
+                return live;
+              }}
+              onStartOpening={() => void startAIRuntimeOpening()}
               onStartRuntime={startAIRuntime}
               onStopRuntime={() => void stopAIRuntime()}
               onInterruptRuntime={() => void interruptAIRuntime()}
