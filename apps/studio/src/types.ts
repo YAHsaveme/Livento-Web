@@ -1228,6 +1228,8 @@ export interface ProductInput {
   sku?: string;
   short_description?: string;
   description?: string;
+  brand?: string;
+  category?: string;
   status?: ProductStatus;
   price_vnd?: number;
   stock?: number;
