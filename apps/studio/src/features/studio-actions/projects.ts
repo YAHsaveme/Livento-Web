@@ -34,6 +34,7 @@ import {
   guidedCreateSignature,
   requireFacebookMediaReady,
   requireGuidedReady,
+  sendOpeningStart,
   withGuidedErrors,
 } from "./guidedSession";
 
@@ -489,14 +490,16 @@ export function createProjectsActions(context: ProjectsContext) {
     return launched?.stream.status === "live";
   }
   async function launchFacebookStream(): Promise<boolean> {
+    const seenGeneration = captureTargetGeneration(shownExecutions, selectedStream.id);
     const launched = await runAction(
       "studio-go-live",
       "Phát trực tiếp",
       () =>
         withGuidedErrors(async () => {
           const current = await requireFacebookMediaReady(api, activeTenantID, selectedStream.id);
+          let stream: StreamSession;
           try {
-            return await api.transitionStream(
+            stream = await api.transitionStream(
               activeTenantID,
               current.id,
               "go-live",
@@ -513,6 +516,20 @@ export function createProjectsActions(context: ProjectsContext) {
               .catch(() => {});
             throw error;
           }
+          // Going live is the owner's consent for the AI to open. Done here, in the same action,
+          // so it cannot be lost between two chained clicks; a failure never undoes the go-live.
+          try {
+            await sendOpeningStart(api, activeTenantID, current.id, seenGeneration);
+          } catch (error) {
+            // The Live is already on air: show it, then report the failure (a thrown error is what
+            // the owner is actually shown; a success toast would replace any warning).
+            upsertStream(stream);
+            const why = error instanceof Error ? error.message : "lỗi không xác định";
+            throw new Error(
+              `Đã phát trực tiếp nhưng chưa gửi được lệnh mở lời (${why}). Bấm "Bắt đầu nói" trong phòng phát.`,
+            );
+          }
+          return stream;
         }),
       upsertStream,
     );
