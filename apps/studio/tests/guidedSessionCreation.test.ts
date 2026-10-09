@@ -8,6 +8,7 @@ import {
   guidedErrorMessages,
   loadFacebookPreparationSnapshot,
   startGuidedPreparation,
+  requireFacebookMediaReady,
   requireGuidedReady,
 } from "../src/features/studio-actions/guidedSession.ts";
 import type {
@@ -268,4 +269,34 @@ test("binding 404 rejection preserves server readiness and maps bindingError", a
   // A plain 404 has no code, so the mapped message is the error's own message.
   assert.equal(snapshot.bindingError, "not found");
   assert.equal(snapshot.development, true);
+});
+
+test("Facebook go-live needs the server's ready session and verified media, nothing the client claims", async () => {
+  const ready = { ...stream, status: "ready" as const };
+  const ok = { ...readiness, dependency_ready: true, media_ready: true };
+  const client = { getStream: async () => ready, getStreamReadiness: async () => ok };
+  assert.equal(await requireFacebookMediaReady(client, "tenant", "session"), ready);
+  await assert.rejects(
+    requireFacebookMediaReady(
+      { ...client, getStreamReadiness: async () => ({ ...ok, media_ready: false }) },
+      "tenant",
+      "session",
+    ),
+    /hình ảnh/,
+  );
+  await assert.rejects(
+    requireFacebookMediaReady(
+      { ...client, getStreamReadiness: async () => ({ ...ok, dependency_ready: false }) },
+      "tenant",
+      "session",
+    ),
+  );
+  await assert.rejects(
+    requireFacebookMediaReady({ ...client, getStream: async () => stream }, "tenant", "session"),
+  );
+  const tiktok = { ...ready, platform: "tiktok" as const };
+  await assert.rejects(
+    requireFacebookMediaReady({ ...client, getStream: async () => tiktok }, "tenant", "session"),
+    /Facebook/,
+  );
 });

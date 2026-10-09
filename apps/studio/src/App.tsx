@@ -927,6 +927,7 @@ function MerchantApp() {
     duplicateStudioProject,
     saveStudioProject,
     launchGuidedStream,
+    launchFacebookStream,
   } = createProjectsActions({
     outcomesFlag: merchantOutcomesFlag(),
     runAction,
@@ -1046,6 +1047,7 @@ function MerchantApp() {
               onDetachMedia={detachStudioAsset}
               onSaveCast={saveStudioCast}
               onLaunchGuided={launchGuidedStream}
+              onLaunchFacebook={launchFacebookStream}
               onStartRuntime={startAIRuntime}
               onStopRuntime={() => void stopAIRuntime()}
               onInterruptRuntime={() => void interruptAIRuntime()}

@@ -30,7 +30,12 @@ import {
 } from "./executionOutcome";
 import { sendExecutionCommand } from "./runtime";
 import { maxStudioCastMembers, studioCastFromHosts, waitForActiveEgress } from "./support";
-import { guidedCreateSignature, requireGuidedReady, withGuidedErrors } from "./guidedSession";
+import {
+  guidedCreateSignature,
+  requireFacebookMediaReady,
+  requireGuidedReady,
+  withGuidedErrors,
+} from "./guidedSession";
 
 interface ProjectsContext {
   runAction: (<T>(
@@ -483,6 +488,24 @@ export function createProjectsActions(context: ProjectsContext) {
     );
     return launched?.stream.status === "live";
   }
+  async function launchFacebookStream(): Promise<boolean> {
+    const launched = await runAction(
+      "studio-go-live",
+      "Phát trực tiếp",
+      () =>
+        withGuidedErrors(async () => {
+          const current = await requireFacebookMediaReady(api, activeTenantID, selectedStream.id);
+          return api.transitionStream(
+            activeTenantID,
+            current.id,
+            "go-live",
+            "Chủ sở hữu xác nhận phát trực tiếp Facebook từ Studio",
+          );
+        }),
+      upsertStream,
+    );
+    return launched?.status === "live";
+  }
   return {
     transitionStream,
     createStream,
@@ -491,5 +514,6 @@ export function createProjectsActions(context: ProjectsContext) {
     duplicateStudioProject,
     saveStudioProject,
     launchGuidedStream,
+    launchFacebookStream,
   };
 }
