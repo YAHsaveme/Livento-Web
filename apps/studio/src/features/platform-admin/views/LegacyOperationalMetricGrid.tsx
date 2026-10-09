@@ -1,5 +1,6 @@
 import type { Dashboard, Metric } from "../contracts";
 import { AdminState } from "../components/AdminState";
+import { FreshnessBadge } from "../components/FreshnessBadge";
 import { MetricCard } from "../components/MetricCard";
 
 export type LegacyDashboardViewState =
@@ -27,11 +28,19 @@ export function LegacyOperationalMetricGrid({ state, items }: {
 }) {
   if (state.kind !== "ready") return <AdminState kind={state.kind} />;
   const byID = new Map(state.data.metrics.map((metric) => [metric.id, metric]));
-  return <div className="platform-admin__metric-grid">
-    {items.map((item) => {
-      const metric = byID.get(item.id);
-      if (!metric) return <MetricCard key={item.id} label={item.label} availability="unknown" value={null} helper={item.helper} />;
-      return <MetricCard key={item.id} label={item.label} availability={metric.availability} value={metric.value} unit={units[metric.unit] || undefined} helper={item.helper} />;
-    })}
-  </div>;
+  const generatedAt = Date.parse(state.data.generated_at);
+  const stale = !Number.isFinite(generatedAt) || Date.now() - generatedAt > 60_000;
+  const generatedLabel = Number.isFinite(generatedAt)
+    ? new Date(generatedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })
+    : undefined;
+  return <>
+    <FreshnessBadge stale={stale} generatedAt={generatedLabel} />
+    <div className="platform-admin__metric-grid">
+      {items.map((item) => {
+        const metric = byID.get(item.id);
+        if (!metric) return <MetricCard key={item.id} label={item.label} availability="unknown" value={null} helper={item.helper} />;
+        return <MetricCard key={item.id} label={item.label} availability={metric.availability} value={metric.value} unit={units[metric.unit] || undefined} helper={item.helper} />;
+      })}
+    </div>
+  </>;
 }

@@ -369,6 +369,7 @@ export function PlatformAdminDashboard() {
   const [merchantOffset, setMerchantOffset] = useState(0);
   const [feedbackOffset, setFeedbackOffset] = useState(0);
   const [surveyOffset, setSurveyOffset] = useState(0);
+  const [auditOffset, setAuditOffset] = useState(0);
   const [surveyChannel, setSurveyChannel] = useState<"email" | "phone">("email");
   const [surveyCohort, setSurveyCohort] = useState<
     "feedback_followup" | "low_rating" | "active_studio" | "new_customer" | "paying_customer"
@@ -426,11 +427,12 @@ export function PlatformAdminDashboard() {
     enabled: authorized && activeView === "data-quality",
     load: (signal) => readDataQuality(token, v2Range, signal),
   });
+  const auditQuery = { ...v2Range, limit: 25, offset: auditOffset };
   const auditState = useAdminQuery({
     token,
-    key: `audit|${v2Key}`,
+    key: `audit|${v2Key}|${auditOffset}`,
     enabled: authorized && activeView === "audit-security",
-    load: (signal) => readAuditSecurity(token, v2Paged, signal),
+    load: (signal) => readAuditSecurity(token, auditQuery, signal),
   });
   const feedbackState = useAdminQuery({
     token,
@@ -718,6 +720,8 @@ export function PlatformAdminDashboard() {
                 setMerchantOffset(0);
                 setFeedbackOffset(0);
                 setSurveyOffset(0);
+            setAuditOffset(0);
+                setAuditOffset(0);
               }}
             >
               <option value={24}>24 giờ qua</option>
@@ -739,6 +743,7 @@ export function PlatformAdminDashboard() {
             setMerchantOffset(0);
             setFeedbackOffset(0);
             setSurveyOffset(0);
+            setAuditOffset(0);
           }}
         />
       </div>
@@ -1072,7 +1077,7 @@ export function PlatformAdminDashboard() {
         {activeView === "ai-quality" ? <AIQualityView state={legacyOperationalState} /> : null}
         {activeView === "credit-costs" ? <CreditCostsView state={legacyOperationalState} /> : null}
         {activeView === "data-quality" ? <DataQualityView state={dataQualityState} /> : null}
-        {activeView === "audit-security" ? <AuditSecurityView state={auditState} /> : null}
+        {activeView === "audit-security" ? <AuditSecurityView state={auditState} onPageChange={setAuditOffset} /> : null}
         {activeView === "feedback" ? (
           <>
             <FeedbackView

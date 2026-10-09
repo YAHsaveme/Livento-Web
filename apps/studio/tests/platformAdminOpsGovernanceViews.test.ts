@@ -52,3 +52,17 @@ test("all fourteen admin destinations are reachable without exposing a 12-month 
   assert.match(navigation, /fullNavigationItems/);
   assert.doesNotMatch(dashboard, /<option value=\{?8760\}?|<option value=["']8760["']/);
 });
+
+
+test("operational detail exposes freshness and audit aggregates are fully pageable", () => {
+  const legacy = view("LegacyOperationalMetricGrid");
+  const audit = view("AuditSecurityView");
+  const dashboard = readFileSync(new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url), "utf8");
+  assert.match(legacy, /FreshnessBadge/);
+  assert.match(legacy, /generated_at/);
+  assert.match(dashboard, /auditOffset/);
+  assert.match(dashboard, /offset:\s*auditOffset/);
+  assert.match(audit, /onPageChange/);
+  assert.match(audit, /Trang trước/);
+  assert.match(audit, /Trang sau/);
+});
