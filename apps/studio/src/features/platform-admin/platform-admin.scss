@@ -877,3 +877,16 @@
   margin-top: 0;
   margin-bottom: 16px;
 }
+
+
+.platform-admin__wrap-text {
+  display: inline-block;
+  max-width: min(34rem, 70vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.platform-admin__feedback-message {
+  white-space: pre-wrap;
+}
