@@ -67,6 +67,8 @@ import { createVoicesActions } from "./features/studio-actions/voices";
 import { createWorkspaceActions } from "./features/studio-actions/workspace";
 import { runFirstRunSetup } from "./features/studio-actions/firstRun";
 import { FirstRunSetup } from "./components/FirstRunSetup";
+import { StudioAnalyticsConsent } from "./components/StudioAnalyticsConsent";
+import { createProductUsageCollector, readStudioAnalyticsPreference } from "./analytics/productUsage";
 import { ProductsPanel } from "./components/ProductsPanel";
 import {
   defaultSessionID,
@@ -196,7 +198,36 @@ function MerchantApp() {
     return () => window.removeEventListener("popstate", onPopState);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [connection, setConnection] = useState<ConnectionMode>("checking");
+  const [analyticsPreference, setAnalyticsPreference] = useState(readStudioAnalyticsPreference);
+  const productUsageRef = useRef<ReturnType<typeof createProductUsageCollector> | null>(null);
+  const analyticsRouteRef = useRef(activeModule);
+  analyticsRouteRef.current = activeModule;
+  useEffect(() => {
+    const update = () => setAnalyticsPreference(readStudioAnalyticsPreference());
+    window.addEventListener("storage", update);
+    window.addEventListener("livento:studio-analytics-preference", update);
+    return () => {
+      window.removeEventListener("storage", update);
+      window.removeEventListener("livento:studio-analytics-preference", update);
+    };
+  }, []);
+  useEffect(() => {
+    if (studioPhase !== "ready" || !activeTenantID || analyticsPreference !== "granted") return;
+    const collector = createProductUsageCollector({
+      initialRouteKey: analyticsRouteRef.current,
+      send: (events) => api.request(`/workspaces/${activeTenantID}/analytics/product-usage/events`, {
+        method: "POST", body: { events },
+      }),
+    });
+    productUsageRef.current = collector;
+    return () => {
+      collector.destroy();
+      productUsageRef.current = null;
+    };
+  }, [studioPhase, activeTenantID, analyticsPreference]);
+  useEffect(() => {
+    productUsageRef.current?.trackScreen(activeModule);
+  }, [activeModule, studioPhase, activeTenantID, analyticsPreference]);  const [connection, setConnection] = useState<ConnectionMode>("checking");
   const [workspaces, setWorkspaces] = useState(seedWorkspaces);
   const [members, setMembers] = useState(seedMembers);
   const [invitations, setInvitations] = useState<WorkspaceInvitation[]>([]);
@@ -1097,7 +1128,10 @@ function MerchantApp() {
               onSelectStream={setSelectedStreamID}
               onSelectAvatar={setSelectedAvatarID}
               onRefresh={() => void refreshProfessionalStudio()}
-              onCreateGuidedSession={createGuidedSession}
+              onCreateGuidedSession={(hostIDs, identity) => {
+                productUsageRef.current?.trackFeature("project_create", "live-studio");
+                return createGuidedSession(hostIDs, identity);
+              }}
               onDuplicateProject={duplicateStudioProject}
               onSaveProject={saveStudioProject}
               onUploadMedia={uploadStudioMedia}
@@ -1112,7 +1146,10 @@ function MerchantApp() {
               onStopRuntime={() => void stopAIRuntime()}
               onInterruptRuntime={() => void interruptAIRuntime()}
               onSay={(text) => void sayWithAIRuntime(text)}
-              onPrepareCatalog={prepareAIRuntimeCatalog}
+              onPrepareCatalog={() => {
+                productUsageRef.current?.trackFeature("live_prepare", "live-studio");
+                return prepareAIRuntimeCatalog();
+              }}
               merchantPreparation={merchantPreparation}
               merchantPreparationBinding={merchantPreparationBinding}
               onCreateMerchantPreparation={createMerchantPreparation}
@@ -1189,9 +1226,10 @@ function MerchantApp() {
             busyAction={busyAction}
             onSelect={setSelectedStreamID}
             onTransition={transitionStream}
-            onCreateStream={(title, platform, accountID) =>
-              void createStream(title, platform, accountID)
-            }
+            onCreateStream={(title, platform, accountID) => {
+              productUsageRef.current?.trackFeature("project_create", "stream");
+              void createStream(title, platform, accountID);
+            }}
             onEnsureRoom={() =>
               runAction("livekit-room", "Đảm bảo phòng LiveKit", () =>
                 api.ensureLiveKitRoom(activeTenantID, selectedStream.id),
@@ -1396,6 +1434,7 @@ function MerchantApp() {
     <div className={activeModule === "live-studio" ? "app-shell app-shell-studio" : "app-shell"}>
       <Sidebar activeModule={activeModule} onSelect={setActiveModule} connection={connection} />
       <div className="app-main">
+        <StudioAnalyticsConsent onPreferenceChange={() => setAnalyticsPreference(readStudioAnalyticsPreference())} />
         <TopBar
           connection={connection}
           toast={toast}
