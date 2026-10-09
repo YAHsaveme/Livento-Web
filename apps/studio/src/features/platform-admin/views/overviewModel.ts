@@ -27,7 +27,6 @@ export interface OverviewCardModel {
   availability: AdminUIAvailability;
   helper: string;
   format?: "vnd";
-  sourceReason?: string;
 }
 
 export interface OverviewSources {
@@ -37,7 +36,11 @@ export interface OverviewSources {
   studio: AdminQueryState<AnalyticsSurfaceReportV2>;
   realtime: AdminQueryState<AnalyticsRealtimeV2>;
   feedback: AdminQueryState<FeedbackSummaryV2>;
-  livestreamNow: MeasuredValue;
+  livestreamNow: {
+    availability: AdminUIAvailability;
+    value: number | null;
+    reason?: string;
+  };
 }
 
 export interface OverviewModel {
@@ -55,17 +58,24 @@ function queryAvailability<T>(state: AdminQueryState<T>): AdminUIAvailability {
   return "unavailable";
 }
 
-function measured(value: MeasuredValue): Pick<OverviewCardModel, "availability" | "value" | "sourceReason"> {
-  return {
-    availability: value.availability,
-    value: value.value,
-    ...(value.reason ? { sourceReason: value.reason } : {}),
-  };
+export function realtimeContextLabel(state: AdminQueryState<AnalyticsRealtimeV2>): string {
+  if (state.kind === "ready") {
+    const shown = new Date(state.data.now).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+    return `cập nhật lúc ${shown}`;
+  }
+  if (state.kind === "loading" || state.kind === "idle") return "đang cập nhật";
+  if (state.kind === "forbidden") return "không có quyền xem";
+  if (state.kind === "disabled") return "chưa được bật";
+  return "tạm thời không khả dụng";
+}
+
+function measured(value: MeasuredValue): Pick<OverviewCardModel, "availability" | "value"> {
+  return { availability: value.availability, value: value.value };
 }
 
 function fromQuery<T>(
   state: AdminQueryState<T>,
-  select: (data: T) => Pick<OverviewCardModel, "availability" | "value" | "sourceReason">,
+  select: (data: T) => Pick<OverviewCardModel, "availability" | "value">,
 ) {
   return state.kind === "ready"
     ? select(state.data)
@@ -107,7 +117,8 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
     {
       id: "livestream_live",
       label: "Phiên đang ở trạng thái live",
-      ...measured(sources.livestreamNow),
+      availability: sources.livestreamNow.availability,
+      value: sources.livestreamNow.value,
       helper: "Theo trạng thái kinh doanh; chưa xác nhận tín hiệu phát ra nền tảng.",
     },
     { id: "feedback_count", label: "Góp ý nhận được", ...feedbackCount, helper: "Góp ý khách hàng gửi trong khoảng thời gian đã chọn." },
@@ -126,6 +137,15 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
     sourceNotice(sources.realtime, "trạng thái đang dùng Studio"),
     sourceNotice(sources.feedback, "góp ý khách hàng"),
   ]) if (notice) notices.push(notice);
+
+  if (sources.livestreamNow.availability === "loading")
+    notices.push("Đang cập nhật trạng thái live.");
+  if (sources.livestreamNow.availability === "forbidden")
+    notices.push("Không có quyền xem trạng thái live.");
+  if (sources.livestreamNow.availability === "unavailable")
+    notices.push("Tạm thời chưa thể xác minh trạng thái live.");
+  if (sources.livestreamNow.availability === "unsupported")
+    notices.push("Trạng thái live chưa được bật.");
 
   if (sources.revenue.kind === "ready" && sources.revenue.data.failed > 0)
     notices.push(`${sources.revenue.data.failed} giao dịch thanh toán thất bại trong khoảng thời gian đã chọn.`);

@@ -1,6 +1,10 @@
 import { MetricCard } from "../components/MetricCard";
 import { vnd } from "../components/metricFormatting";
-import { buildOverviewModel, type OverviewSources } from "./overviewModel";
+import {
+  buildOverviewModel,
+  realtimeContextLabel,
+  type OverviewSources,
+} from "./overviewModel";
 
 function datetime(value: string) {
   return new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -17,8 +21,10 @@ export function OverviewView({
 }) {
   const model = buildOverviewModel(sources);
   const loading = model.cards.some((card) => card.availability === "loading");
+  const settled = !loading;
   const measured = model.cards.filter((card) => card.availability === "available").length;
   const realtimeAt = sources.realtime.kind === "ready" ? sources.realtime.data.now : null;
+  const realtimeContext = realtimeContextLabel(sources.realtime);
   const realtimeStale = realtimeAt ? clockMs - Date.parse(realtimeAt) > 60_000 : false;
 
   return (
@@ -33,15 +39,20 @@ export function OverviewView({
           </p>
           <p>
             Trạng thái gần thời gian thực:{" "}
-            <strong>{realtimeAt ? `cập nhật lúc ${datetime(realtimeAt)}` : "đang cập nhật"}</strong>
+            <strong>
+              {realtimeContext}
+              {sources.realtime.kind === "ready" ? " (giờ Việt Nam)" : ""}
+            </strong>
           </p>
           {realtimeStale ? <p className="platform-admin__overview-stale">Dữ liệu gần thời gian thực đã cũ. Hãy tải lại để xác minh.</p> : null}
         </div>
       </header>
 
-      <p className="platform-admin__sr-only" role="status">
-        {measured} trên {model.cards.length} chỉ số đã cập nhật{loading ? ", đang tiếp tục tải." : "."}
-      </p>
+      {settled ? (
+        <p className="platform-admin__sr-only" role="status">
+          Đã tải xong. {measured} trên {model.cards.length} chỉ số đã cập nhật.
+        </p>
+      ) : null}
       <div className="platform-admin__metric-grid" aria-busy={loading}>
         {model.cards.map((card) => (
           <MetricCard

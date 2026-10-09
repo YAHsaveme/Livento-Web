@@ -678,9 +678,12 @@ export function PlatformAdminDashboard() {
                 >
                   {item.title}
                   {item.measured !== null && (
-                    <span aria-label={`đã đo ${item.measured} trên ${item.total}`}>
-                      {item.measured}/{item.total}
-                    </span>
+                    <>
+                      <span aria-hidden="true">{item.measured}/{item.total}</span>
+                      <span className="platform-admin__sr-only">
+                        đã đo {item.measured} trên {item.total}
+                      </span>
+                    </>
                   )}
                 </button>
               ))}
@@ -757,7 +760,7 @@ export function PlatformAdminDashboard() {
                     id={`admin-${category}`}
                     hidden={active !== category}
                   >
-                    <h2>{title}</h2>
+                    <h3>{title}</h3>
                     {category === "business" && (
                       <p className="platform-admin__explanation">
                         Phút, kết quả thực thi và cohort có phạm vi đo riêng. Ước tính dùng giá và

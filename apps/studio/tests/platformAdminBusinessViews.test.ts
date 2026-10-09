@@ -145,3 +145,41 @@ test("overview uses one concise live status and keeps legacy navigation inside a
   assert.match(dashboard, /id="admin-legacy-title"/);
   assert.ok(dashboard.indexOf('role="tablist"') > dashboard.indexOf('id="admin-legacy-title"'));
 });
+
+
+test("realtime context text matches the actual query state instead of claiming endless loading", async () => {
+  const { realtimeContextLabel } = await import("../src/features/platform-admin/views/overviewModel.ts");
+  assert.equal(realtimeContextLabel({ key: "k", kind: "loading" }), "đang cập nhật");
+  assert.equal(realtimeContextLabel({ key: "k", kind: "forbidden" }), "không có quyền xem");
+  assert.equal(realtimeContextLabel({ key: "k", kind: "disabled" }), "chưa được bật");
+  assert.equal(realtimeContextLabel({ key: "k", kind: "unavailable" }), "tạm thời không khả dụng");
+  assert.match(realtimeContextLabel(ready(realtime)), /^cập nhật lúc /);
+});
+
+test("legacy livestream source preserves loading and forbidden semantics in the overview", () => {
+  const loading = buildOverviewModel(sources({ livestreamNow: { availability: "loading", value: null } }));
+  assert.equal(loading.cards.find((card) => card.id === "livestream_live")?.availability, "loading");
+  const forbidden = buildOverviewModel(sources({ livestreamNow: { availability: "forbidden", value: null } }));
+  assert.equal(forbidden.cards.find((card) => card.id === "livestream_live")?.availability, "forbidden");
+  assert.ok(forbidden.notices.some((notice) => notice.includes("trạng thái live")));
+});
+
+test("overview announces only the settled summary and uses a truthful Vietnamese time context", () => {
+  const view = readFileSync(new URL("../src/features/platform-admin/views/OverviewView.tsx", import.meta.url), "utf8");
+  assert.match(view, /settled/);
+  assert.match(view, /settled\s*\?\s*\(/);
+  assert.match(view, /Đã tải xong/);
+  assert.match(view, /giờ Việt Nam/);
+  assert.doesNotMatch(view, /realtimeAt \? `cập nhật lúc/);
+});
+
+test("legacy operational detail uses a correct heading hierarchy and accessible tab counters", () => {
+  const dashboard = readFileSync(new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url), "utf8");
+  const legacyAt = dashboard.indexOf('id="admin-legacy-title"');
+  assert.ok(legacyAt >= 0);
+  const legacy = dashboard.slice(legacyAt);
+  assert.match(legacy, /<h3>/);
+  assert.doesNotMatch(legacy, /<span aria-label={`đã đo/);
+  assert.match(legacy, /platform-admin__sr-only/);
+  assert.match(legacy, /aria-hidden="true"/);
+});
