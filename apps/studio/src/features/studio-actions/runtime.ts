@@ -175,7 +175,9 @@ interface RuntimeContext {
 }
 
 // Module level: the actions are rebuilt on every render, the stop request must outlive that.
-let scriptCancelRequested = false;
+// Per session: stopping one session's generation must not affect another's.
+const scriptCancelRequested = new Set<string>();
+const scriptKey = (tenantID: string, sessionID: string) => `${tenantID}:${sessionID}`;
 const SCRIPT_POLL_MS = 2000;
 const SCRIPT_POLL_ATTEMPTS = 150; // up to 5 minutes
 const PREPARATION_POLL_MS = 2000;
@@ -513,7 +515,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     }
     const preparation = await api.getMerchantPreparation(tenantID, sessionID);
     if (fx.current()) applyMerchantPreparation(preparation);
-    if (scriptCancelRequested)
+    if (scriptCancelRequested.has(scriptKey(tenantID, sessionID)))
       throw new Error("bạn đã dừng việc soạn. Phần nào đã soạn xong vẫn nằm trong kịch bản.");
     if (generation.status !== "succeeded") {
       const failed = generation.products.filter((item) => item.state === "failed");
@@ -534,7 +536,7 @@ export function createRuntimeActions(context: RuntimeContext) {
   ): Promise<boolean> {
     const tenantID = activeTenantID;
     const sessionID = selectedStream.id;
-    scriptCancelRequested = false;
+    scriptCancelRequested.delete(scriptKey(tenantID, sessionID));
     const done = await runAction(
       "merchant-script-generate",
       "AI soạn kịch bản",
@@ -569,7 +571,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       return;
     }
     if (running.status !== "running") return;
-    scriptCancelRequested = false;
+    scriptCancelRequested.delete(scriptKey(tenantID, sessionID));
     await runAction(
       "merchant-script-generate",
       "AI soạn kịch bản",
@@ -581,11 +583,12 @@ export function createRuntimeActions(context: RuntimeContext) {
 
   // Not a runAction: it must not take over the busy state of the generation it is stopping.
   async function cancelMerchantScriptGeneration() {
-    scriptCancelRequested = true;
+    const key = scriptKey(activeTenantID, selectedStream.id);
+    scriptCancelRequested.add(key);
     try {
       await api.cancelMerchantScriptGeneration(activeTenantID, selectedStream.id);
     } catch {
-      scriptCancelRequested = false;
+      scriptCancelRequested.delete(key);
     }
   }
 
