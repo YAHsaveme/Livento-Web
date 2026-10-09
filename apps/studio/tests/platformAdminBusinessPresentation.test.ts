@@ -76,7 +76,7 @@ test("dashboard makes all completed business views reachable through bounded nav
   for (const id of ["overview", "revenue", "users", "merchants", "feedback"])
     assert.match(dashboard, new RegExp(`activeView === ["']${id}["']`));
   assert.match(navigation, /items\s*=\s*adminNavigationItems/);
-  assert.match(dashboard, /businessNavigationItems/);
+  assert.match(dashboard, /growthNavigationItems/);
 });
 
 test("customer search and feedback pagination own separate resettable state", () => {

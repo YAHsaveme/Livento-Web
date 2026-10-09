@@ -11,6 +11,7 @@ import {
   readDashboard,
   readFeedbackPage,
   readFeedbackSummary,
+  readGeography,
   readRealtime,
   readStudioAnalytics,
   readSurveyContacts,
@@ -35,17 +36,21 @@ import {
 import { useAdminQuery } from "./useAdminQuery";
 import {
   AdminNavigation,
-  businessNavigationItems,
+  growthNavigationItems,
   type AdminViewID,
 } from "./AdminNavigation";
 import { AdminState } from "./components/AdminState";
 import { FeedbackView } from "./views/FeedbackView";
+import { GeographyView } from "./views/GeographyView";
 import { MerchantsView } from "./views/MerchantsView";
 import { OverviewView } from "./views/OverviewView";
+import { ProductUsageView } from "./views/ProductUsageView";
+import { RealtimeView } from "./views/RealtimeView";
 import type { OverviewSources } from "./views/overviewModel";
 import { RevenueView } from "./views/RevenueView";
 import { SurveyContactsPanel } from "./views/SurveyContactsPanel";
 import { UsersView } from "./views/UsersView";
+import { WebAnalyticsView } from "./views/WebAnalyticsView";
 import "./platform-admin.scss";
 
 const categories: [Category, string][] = [
@@ -381,20 +386,26 @@ export function PlatformAdminDashboard() {
   const webState = useAdminQuery({
     token,
     key: `web|${v2Key}`,
-    enabled: authorized && activeView === "overview",
+    enabled: authorized && (activeView === "overview" || activeView === "web-analytics"),
     load: (signal) => readWebAnalytics(token, v2Range, signal),
   });
   const studioState = useAdminQuery({
     token,
     key: `studio|${v2Key}`,
-    enabled: authorized && activeView === "overview",
+    enabled: authorized && (activeView === "overview" || activeView === "studio-usage"),
     load: (signal) => readStudioAnalytics(token, v2Range, signal),
   });
   const realtimeState = useAdminQuery({
     token,
     key: `realtime|${revision}`,
-    enabled: authorized && activeView === "overview",
+    enabled: authorized && (activeView === "overview" || activeView === "realtime"),
     load: (signal) => readRealtime(token, signal),
+  });
+  const geographyState = useAdminQuery({
+    token,
+    key: `geography|${v2Key}`,
+    enabled: authorized && activeView === "geography",
+    load: (signal) => readGeography(token, v2Range, signal),
   });
   const feedbackState = useAdminQuery({
     token,
@@ -696,7 +707,7 @@ export function PlatformAdminDashboard() {
         </div>
         <AdminNavigation
           active={activeView}
-          items={businessNavigationItems}
+          items={growthNavigationItems}
           onChange={(view) => {
             setActiveView(view);
             setUserOffset(0);
@@ -1028,6 +1039,10 @@ export function PlatformAdminDashboard() {
           />
         ) : null}
         {activeView === "merchants" ? <MerchantsView state={merchantsState} onPageChange={setMerchantOffset} /> : null}
+        {activeView === "web-analytics" ? <WebAnalyticsView state={webState} /> : null}
+        {activeView === "studio-usage" ? <ProductUsageView state={studioState} /> : null}
+        {activeView === "realtime" ? <RealtimeView state={realtimeState} livestreamNow={livestreamNow} /> : null}
+        {activeView === "geography" ? <GeographyView state={geographyState} /> : null}
         {activeView === "feedback" ? (
           <>
             <FeedbackView

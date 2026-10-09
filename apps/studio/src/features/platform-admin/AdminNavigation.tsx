@@ -18,6 +18,7 @@ export const adminNavigationItems = [
 export type AdminNavigationItem = (typeof adminNavigationItems)[number];
 export type AdminViewID = AdminNavigationItem[0];
 export const businessNavigationItems = adminNavigationItems.slice(0, 5) as readonly AdminNavigationItem[];
+export const growthNavigationItems = adminNavigationItems.slice(0, 9) as readonly AdminNavigationItem[];
 
 export function AdminNavigation({
   active,
