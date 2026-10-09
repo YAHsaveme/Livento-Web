@@ -76,8 +76,8 @@ export function MerchantScriptReview({
   useEffect(() => {
     touched.current = new Set<string>();
     setParts({});
-    setFacts({});
     setProgress(null);
+    // Product facts belong to the products, not to one preparation: they stay across a restart.
   }, [scope]);
 
   // The backup belongs to the session, not to one preparation: restarting the script replaces the
