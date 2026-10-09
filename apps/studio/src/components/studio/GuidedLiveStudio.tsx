@@ -609,7 +609,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             stream={selectedStream}
             canOperate={canOperate}
             busyAction={busyAction}
-            onLaunch={props.p0Execution ? props.onLaunchFacebook : undefined}
+            onLaunch={props.onLaunchFacebook}
           />
         )}
         {step === 4 && selectedStream.platform !== "facebook" && (
