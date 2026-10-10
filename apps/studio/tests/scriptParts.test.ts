@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { joinParts, partLabel, splitParts } from "../src/features/studio-actions/scriptParts.ts";
+import {
+  estimateSpokenMinutes,
+  joinParts,
+  partLabel,
+  splitParts,
+} from "../src/features/studio-actions/scriptParts.ts";
 
 test("parts round-trip through the saved text", () => {
   const text = "Chào cả nhà.\n\nQuần kaki giá 199.000 đ.\n\nHẹn gặp lại.";
@@ -21,4 +26,10 @@ test("labels follow position across products", () => {
   assert.equal(partLabel(1, 2, 3, 4), "Lời kết buổi live");
   assert.equal(partLabel(0, 2, 3, 4), "Phần 4");
   assert.equal(partLabel(0, 1, 0, 1), "Lời KOL AI nói về sản phẩm này");
+});
+
+test("spoken length is estimated from the text and ignores extra whitespace", () => {
+  assert.equal(estimateSpokenMinutes([]), 0);
+  assert.equal(estimateSpokenMinutes(["a".repeat(9 * 60 * 20)]), 20);
+  assert.equal(estimateSpokenMinutes(["a".repeat(9 * 60 * 10), "   "]), 10);
 });

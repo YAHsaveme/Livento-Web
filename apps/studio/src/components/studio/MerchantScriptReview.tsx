@@ -4,7 +4,14 @@ import {
   scriptStateLabels,
   scriptStateTones,
 } from "../../features/studio-actions/merchantScriptDraft";
-import { joinParts, partLabel, splitParts } from "../../features/studio-actions/scriptParts";
+import {
+  AVATAR_SESSION_LIMIT_MINUTES,
+  SPOKEN_WARNING_MINUTES,
+  estimateSpokenMinutes,
+  joinParts,
+  partLabel,
+  splitParts,
+} from "../../features/studio-actions/scriptParts";
 import type { MerchantPreparation, ScriptGeneration } from "../../types";
 import { StatusPill } from "../common";
 
@@ -229,6 +236,7 @@ export function MerchantScriptReview({
       display_text: textOf(product_id),
     }));
   const allApproved = approved.length === productIDs.length;
+  const spokenMinutes = estimateSpokenMinutes(productIDs.map((id) => textOf(id)));
   const savedText = (id: string) =>
     joinParts(splitParts(preparation.items[id]?.current_version?.display_text || ""));
   // Text the owner changed that is not saved yet: approving now would approve something else.
@@ -265,6 +273,17 @@ export function MerchantScriptReview({
       <p className="merchant-script-next" role="status">
         <b>Bước tiếp theo:</b> {nextStep}
       </p>
+      {spokenMinutes > 0 ? (
+        <p
+          className="merchant-script-length"
+          role={spokenMinutes >= SPOKEN_WARNING_MINUTES ? "alert" : "status"}
+        >
+          Ước tính KOL AI nói khoảng <b>{spokenMinutes} phút</b>.
+          {spokenMinutes >= SPOKEN_WARNING_MINUTES
+            ? ` KOL AI chỉ phát được tối đa khoảng ${AVATAR_SESSION_LIMIT_MINUTES} phút kể từ lúc bấm “Bắt đầu chuẩn bị”, nên kịch bản này có thể bị ngắt giữa chừng. Hãy rút bớt sản phẩm hoặc câu chữ, và duyệt xong kịch bản rồi mới bấm bắt đầu chuẩn bị.`
+            : ""}
+        </p>
+      ) : null}
       <ol className="merchant-script-steps">
         <li>
           Kịch bản gồm nhiều phần, KOL AI nói lần lượt từ trên xuống: mở đầu, từng sản phẩm, lời
