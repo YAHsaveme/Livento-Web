@@ -1,16 +1,10 @@
 import { CircleCheck, Package, Plus, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { ApiError } from "../api/errors";
 import { streamStatusLabel } from "../labels";
-import type {
-  Product,
-  ProductClaim,
-  ProductStatus,
-  SessionProducts,
-  StreamSession,
-} from "../types";
+import type { Product, ProductStatus, SessionProducts, StreamSession } from "../types";
 import { ActionButton, Panel, StatusPill } from "./common";
+import { ProductGuidedEditor } from "./products/ProductGuidedEditor";
 
 const statusLabels: Record<ProductStatus, string> = {
   active: "Đang bán",
@@ -18,21 +12,7 @@ const statusLabels: Record<ProductStatus, string> = {
   draft: "Nháp",
   archived: "Đã lưu trữ",
 };
-const claimStatusLabels: Record<ProductClaim["status"], string> = {
-  draft: "Chờ duyệt",
-  approved: "Đã duyệt",
-  rejected: "Không dùng",
-  archived: "Đã xóa",
-};
-const claimTones: Record<ProductClaim["status"], "good" | "warn" | "danger" | "info"> = {
-  draft: "warn",
-  approved: "good",
-  rejected: "danger",
-  archived: "info",
-};
 const money = new Intl.NumberFormat("vi-VN");
-const maxPrice = 100_000_000_000;
-const maxStock = 1_000_000;
 
 type Scope = "picker" | "catalog" | "editor";
 interface Notice {
@@ -43,13 +23,8 @@ interface Notice {
 type Run = (key: string, action: () => Promise<void>, success?: string) => Promise<void>;
 type SessionOption = Pick<StreamSession, "id" | "title" | "status">;
 
-function toInt(value: string): number | null {
-  if (!/^\d+$/.test(value.trim())) return null;
-  return Number(value.trim());
-}
 const usable = (product: Product) =>
   product.status === "active" || product.status === "out_of_stock";
-const snippet = (text: string) => (text.length > 40 ? `${text.slice(0, 40)}…` : text);
 
 // A message stays next to the thing the person just did (and follows them while they scroll).
 function Message({ notice, scope }: { notice: Notice | null; scope: Scope }) {
@@ -432,19 +407,18 @@ export function ProductsPanel({
       </Panel>
 
       {editing && (
-        <ProductEditor
+        <ProductGuidedEditor
           key={editing === "new" ? "new" : editing.id}
           tenantID={tenantID}
           product={editing === "new" ? null : editing}
           canManage={canManage}
           busy={busy}
-          notice={notice}
+          messageNode={<Message notice={notice} scope="editor" />}
           run={run}
           onSaved={async (product) => {
             setEditing(product);
             await refreshProducts();
           }}
-          onClaimsChanged={refreshProducts}
           onClose={() => {
             setNotice(null);
             setEditing(null);
@@ -452,416 +426,5 @@ export function ProductsPanel({
         />
       )}
     </div>
-  );
-}
-
-function ProductEditor({
-  tenantID,
-  product,
-  canManage,
-  busy,
-  notice,
-  run,
-  onSaved,
-  onClaimsChanged,
-  onClose,
-}: {
-  tenantID: string;
-  product: Product | null;
-  canManage: boolean;
-  busy: string;
-  notice: Notice | null;
-  run: Run;
-  onSaved: (product: Product) => Promise<void>;
-  onClaimsChanged: () => Promise<void>;
-  onClose: () => void;
-}) {
-  const [name, setName] = useState(product?.name || "");
-  const [shortDescription, setShortDescription] = useState(product?.short_description || "");
-  const [price, setPrice] = useState(product ? String(product.price_vnd) : "");
-  const [stock, setStock] = useState(product ? String(product.stock) : "0");
-  const [status, setStatus] = useState<ProductStatus>(product?.status || "active");
-  const [sku, setSku] = useState(product?.sku || "");
-  const [formError, setFormError] = useState("");
-  const locked = busy !== "";
-  const frame = useRef<HTMLDivElement>(null);
-
-  // The editor opens below the list, out of sight. Bring it into view and move keyboard focus into it,
-  // so the person is never left looking at the list wondering where the form went.
-  useEffect(() => {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    frame.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    frame.current?.focus({ preventScroll: true });
-  }, []);
-
-  function save() {
-    const priceValue = toInt(price);
-    const stockValue = toInt(stock);
-    if (name.trim().length < 2) return setFormError("Tên sản phẩm cần ít nhất 2 ký tự.");
-    if (priceValue === null || priceValue > maxPrice)
-      return setFormError("Giá bán là số nguyên không âm, tối đa 100 tỷ đồng.");
-    if (stockValue === null || stockValue > maxStock)
-      return setFormError("Tồn kho là số nguyên không âm, tối đa 1.000.000.");
-    setFormError("");
-    const input = {
-      name: name.trim(),
-      sku: sku.trim(),
-      short_description: shortDescription.trim(),
-      price_vnd: priceValue,
-      stock: stockValue,
-      status,
-    };
-    void run(
-      "product",
-      async () => {
-        const saved = product
-          ? await api.updateProduct(tenantID, product.id, input)
-          : await api.createProduct(tenantID, input);
-        await onSaved(await api.getProduct(tenantID, saved.id));
-      },
-      product
-        ? "Đã lưu sản phẩm."
-        : "Đã lưu sản phẩm. Bây giờ hãy thêm những điều KOL AI được nói về sản phẩm này.",
-    );
-  }
-
-  return (
-    <div ref={frame} tabIndex={-1} className="products-editor" aria-label="Chi tiết sản phẩm">
-      <Panel
-        title={product ? `Sản phẩm: ${product.name}` : "Thêm sản phẩm mới"}
-        icon={Package}
-        action={
-          <button type="button" className="products-link" onClick={onClose} disabled={locked}>
-            Đóng
-          </button>
-        }
-      >
-        <Message notice={notice} scope="editor" />
-        {!product && (
-          <p className="products-step">
-            Bước 1: nhập thông tin rồi bấm Lưu sản phẩm. Bước 2: thêm những điều KOL AI được nói về
-            sản phẩm (hiện ra sau khi lưu).
-          </p>
-        )}
-        <div className="form-grid">
-          <label>
-            Tên sản phẩm
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={255}
-              disabled={!canManage}
-            />
-          </label>
-          <label>
-            Mô tả ngắn
-            <input
-              value={shortDescription}
-              onChange={(e) => setShortDescription(e.target.value)}
-              maxLength={500}
-              disabled={!canManage}
-            />
-          </label>
-          <label>
-            Giá bán (đồng)
-            <input
-              inputMode="numeric"
-              value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              disabled={!canManage}
-            />
-          </label>
-          <label>
-            Tồn kho
-            <input
-              inputMode="numeric"
-              value={stock}
-              onChange={(e) => setStock(e.target.value)}
-              disabled={!canManage}
-            />
-          </label>
-          <label>
-            Trạng thái
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as ProductStatus)}
-              disabled={!canManage}
-            >
-              <option value="active">Đang bán</option>
-              <option value="out_of_stock">Hết hàng</option>
-              <option value="draft">Nháp (AI chưa dùng)</option>
-              <option value="archived">Lưu trữ</option>
-            </select>
-          </label>
-          <label>
-            Mã sản phẩm (không bắt buộc)
-            <input
-              value={sku}
-              onChange={(e) => setSku(e.target.value)}
-              maxLength={128}
-              disabled={!canManage}
-            />
-          </label>
-        </div>
-        {formError && (
-          <p className="products-notice danger" role="alert">
-            {formError}
-          </p>
-        )}
-        {canManage && (
-          <div className="button-row">
-            <ActionButton
-              icon={ShieldCheck}
-              label="Lưu sản phẩm"
-              busy={busy === "product"}
-              disabled={locked}
-              onClick={save}
-            />
-          </div>
-        )}
-        {product ? (
-          <ClaimsEditor
-            key={product.id}
-            tenantID={tenantID}
-            product={product}
-            canManage={canManage}
-            busy={busy}
-            run={run}
-            onChanged={onClaimsChanged}
-          />
-        ) : null}
-      </Panel>
-    </div>
-  );
-}
-
-function ClaimsEditor({
-  tenantID,
-  product,
-  canManage,
-  busy,
-  run,
-  onChanged,
-}: {
-  tenantID: string;
-  product: Product;
-  canManage: boolean;
-  busy: string;
-  run: Run;
-  onChanged: () => Promise<void>;
-}) {
-  const [claims, setClaims] = useState<ProductClaim[]>(
-    (product.claims || []).filter((claim) => claim.status !== "archived"),
-  );
-  const [text, setText] = useState("");
-  const [editingID, setEditingID] = useState<string | null>(null);
-  const [draftText, setDraftText] = useState("");
-  const draftRef = useRef("");
-  draftRef.current = draftText;
-  const textRef = useRef("");
-  textRef.current = text;
-  const locked = busy !== "";
-
-  // When the product is loaded again (after a save, or opened afresh) the server's claims win over
-  // anything kept locally, so a change made elsewhere shows up instead of an old "Đã duyệt".
-  useEffect(() => {
-    setClaims((product.claims || []).filter((claim) => claim.status !== "archived"));
-  }, [product.claims]);
-
-  // The screen shows what the server answered, not what it assumes: the response replaces the claim
-  // at once, and the list refresh that follows can fail without leaving a wrong status on screen.
-  const apply = (claim: ProductClaim) =>
-    setClaims((current) =>
-      claim.status === "archived"
-        ? current.filter((item) => item.id !== claim.id)
-        : current.map((item) => (item.id === claim.id ? claim : item)),
-    );
-
-  const update = (
-    claim: ProductClaim,
-    body: Parameters<typeof api.updateProductClaim>[3],
-    success: string,
-  ) =>
-    run(
-      `claim-${claim.id}`,
-      async () => {
-        try {
-          apply(await api.updateProductClaim(tenantID, product.id, claim.id, body));
-        } catch (error) {
-          if (error instanceof ApiError && error.code === "PRODUCT_CLAIM_STALE") {
-            // Someone changed the wording: show the current text so the next approval is an informed one.
-            const fresh = await api.getProduct(tenantID, product.id).catch(() => null);
-            if (fresh?.claims) setClaims(fresh.claims.filter((item) => item.status !== "archived"));
-          }
-          throw error;
-        }
-        // Close the editor only if it is still showing what was sent.
-        if (body.claim_text !== undefined) {
-          if (draftRef.current.trim() === body.claim_text) setEditingID(null);
-        } else {
-          setEditingID((current) => (current === claim.id ? null : current));
-        }
-        await onChanged();
-      },
-      success,
-    );
-
-  return (
-    <section className="products-claims" aria-labelledby="claims-title">
-      <h3 id="claims-title">KOL AI được nói gì về &ldquo;{product.name}&rdquo;</h3>
-      <p className="products-help">
-        Mỗi dòng là một điều KOL AI có thể nói khi giới thiệu <strong>sản phẩm này</strong>. KOL AI
-        chỉ nói những dòng đã được <strong>Duyệt</strong>.
-      </p>
-      {claims.length === 0 && (
-        <p className="products-help">Chưa có dòng nào. Thêm dòng đầu tiên ở bên dưới.</p>
-      )}
-      <ul className="products-claim-list">
-        {claims.map((claim) => (
-          <li key={claim.id}>
-            <div className="products-claim-head">
-              <StatusPill label={claimStatusLabels[claim.status]} tone={claimTones[claim.status]} />
-            </div>
-            {editingID === claim.id ? (
-              <>
-                <textarea
-                  value={draftText}
-                  onChange={(e) => setDraftText(e.target.value)}
-                  rows={3}
-                  maxLength={500}
-                  aria-label="Nội dung"
-                />
-                <div className="button-row">
-                  <ActionButton
-                    icon={ShieldCheck}
-                    label="Lưu nội dung (cần duyệt lại)"
-                    compact
-                    busy={busy === `claim-${claim.id}`}
-                    disabled={locked || draftText.trim().length < 5}
-                    onClick={() =>
-                      void update(
-                        claim,
-                        { claim_text: draftText.trim() },
-                        "Đã lưu. Dòng này quay lại trạng thái chờ duyệt.",
-                      )
-                    }
-                  />
-                  <button
-                    type="button"
-                    className="products-link"
-                    disabled={locked}
-                    onClick={() => setEditingID(null)}
-                  >
-                    Hủy
-                  </button>
-                </div>
-              </>
-            ) : (
-              <p>{claim.claim_text}</p>
-            )}
-            {canManage && editingID !== claim.id && (
-              <div className="button-row wrap">
-                {claim.status !== "approved" && (
-                  <ActionButton
-                    icon={CircleCheck}
-                    label="Duyệt"
-                    compact
-                    busy={busy === `claim-${claim.id}`}
-                    disabled={locked}
-                    onClick={() =>
-                      void update(
-                        claim,
-                        { status: "approved", expected_text: claim.claim_text },
-                        "Đã duyệt. KOL AI có thể nói điều này.",
-                      )
-                    }
-                  />
-                )}
-                {claim.status === "approved" && (
-                  <ActionButton
-                    icon={CircleCheck}
-                    label="Ngừng dùng"
-                    compact
-                    variant="secondary"
-                    busy={busy === `claim-${claim.id}`}
-                    disabled={locked}
-                    onClick={() =>
-                      void update(
-                        claim,
-                        { status: "rejected" },
-                        "KOL AI sẽ không nói điều này nữa.",
-                      )
-                    }
-                  />
-                )}
-                <button
-                  type="button"
-                  className="products-link"
-                  disabled={locked}
-                  aria-label={`Sửa: ${snippet(claim.claim_text)}`}
-                  onClick={() => {
-                    setEditingID(claim.id);
-                    setDraftText(claim.claim_text);
-                  }}
-                >
-                  Sửa
-                </button>
-                <button
-                  type="button"
-                  className="products-link"
-                  disabled={locked}
-                  aria-label={`Xóa: ${snippet(claim.claim_text)}`}
-                  onClick={() => void update(claim, { status: "archived" }, "Đã xóa dòng này.")}
-                >
-                  Xóa
-                </button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-      {canManage && (
-        <div className="products-claim-new">
-          <label>
-            Thêm một điều KOL AI được nói (5 đến 500 ký tự)
-            <textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              rows={3}
-              maxLength={500}
-              placeholder="Ví dụ: Có size S, M, L. Đổi size trong 7 ngày."
-            />
-          </label>
-          <small className="products-help">
-            Chỉ ghi sự thật về sản phẩm. Không cam kết về sức khỏe, thu nhập hay &ldquo;rẻ
-            nhất&rdquo;.
-          </small>
-          <div className="button-row">
-            <ActionButton
-              icon={Plus}
-              label="Thêm dòng này"
-              busy={busy === "claim-new"}
-              disabled={locked || text.trim().length < 5}
-              onClick={() =>
-                void run(
-                  "claim-new",
-                  async () => {
-                    const created = await api.createProductClaim(tenantID, product.id, {
-                      claim_type: "feature",
-                      claim_text: text.trim(),
-                    });
-                    setClaims((current) => [...current, created]);
-                    // Keep anything typed after the request started.
-                    if (textRef.current.trim() === created.claim_text) setText("");
-                    await onChanged();
-                  },
-                  "Đã thêm. Hãy đọc lại và bấm Duyệt để KOL AI được nói điều này.",
-                )
-              }
-            />
-          </div>
-        </div>
-      )}
-    </section>
   );
 }
