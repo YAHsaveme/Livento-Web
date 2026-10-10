@@ -586,6 +586,32 @@ function MerchantApp() {
     };
   }, [studioPhase, activeTenantID, selectedStreamID]);
 
+  // The shown session follows the server: a live session that ends or fails (e.g. the speech
+  // service dropped) must turn the screen into its ended state instead of keeping live controls.
+  useEffect(() => {
+    if (studioPhase !== "ready" || connection === "mock" || !activeTenantID || !selectedStreamID) {
+      return;
+    }
+    let active = true;
+    const timer = window.setInterval(() => {
+      void api
+        .getStream(activeTenantID, selectedStreamID)
+        .then((fresh) => {
+          if (!active) return;
+          setStreams((current) =>
+            current.map((item) =>
+              item.id === fresh.id && item.status !== fresh.status ? fresh : item,
+            ),
+          );
+        })
+        .catch(() => undefined);
+    }, 10_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [studioPhase, connection, activeTenantID, selectedStreamID]);
+
   useEffect(() => {
     if (studioPhase !== "ready" || connection === "mock" || !activeTenantID || !selectedStreamID) {
       setRealtimeState(connection === "mock" ? "idle" : "closed");
