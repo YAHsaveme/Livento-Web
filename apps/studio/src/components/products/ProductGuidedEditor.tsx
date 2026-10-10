@@ -12,14 +12,6 @@ import {
 } from "../../features/products/productFields";
 import type { Product, ProductStatus } from "../../types";
 import { ActionButton, Panel } from "../common";
-import type { ProductClaim } from "../../types";
-
-// True when the stored statements (of the form's types) differ from what this form was showing.
-function hasOtherChanges(before: ProductClaim[] | undefined, now: ProductClaim[] | undefined) {
-  const key = (claims: ProductClaim[] | undefined) =>
-    JSON.stringify(Object.entries(valuesFromClaims(claims)).map(([type, text]) => [type, text]));
-  return key(before) !== key(now);
-}
 
 const maxPrice = 100_000_000_000;
 const maxStock = 1_000_000;
@@ -68,9 +60,9 @@ export function ProductGuidedEditor({
   );
   const [extra, setExtra] = useState("");
   const [confirmed, setConfirmed] = useState(false);
-  // The claims as this form last showed them. Saving compares the server against them, so a change
-  // made by someone else in the meantime is reported instead of silently overwritten.
-  const baseline = useRef(product?.claims);
+  // Ids of the statements this form has shown or written. Only these may be archived on save, so
+  // a statement added by someone else in the meantime is kept (and shows up after the save).
+  const shown = useRef(new Set((product?.claims || []).map((claim) => claim.id)));
   // A product created by an earlier, half-finished save: a retry continues on it, never creates twin.
   const createdID = useRef("");
   const [formError, setFormError] = useState("");
@@ -117,22 +109,18 @@ export function ProductGuidedEditor({
           : await api.createProduct(tenantID, input);
         createdID.current = saved.id;
         const current = await api.getProduct(tenantID, saved.id);
-        if (hasOtherChanges(baseline.current, current.claims)) {
-          // Show what is stored now and keep nothing half-applied.
-          baseline.current = current.claims;
-          setValues(valuesFromClaims(current.claims));
-          await onSaved(current);
-          throw new Error(
-            "Thông tin sản phẩm vừa được thay đổi ở nơi khác. Mình đã tải lại bản mới nhất; hãy xem lại rồi bấm Lưu một lần nữa.",
-          );
-        }
         try {
           for (const field of allProductFields) {
             const typed =
               field.type === "feature"
                 ? `${values[field.type] || ""}\n${extra}`
                 : values[field.type] || "";
-            const plan = planClaimChanges(current.claims || [], field.type, parseLines(typed));
+            const plan = planClaimChanges(
+              current.claims || [],
+              field.type,
+              parseLines(typed),
+              shown.current,
+            );
             for (const claim of plan.archive)
               await api.updateProductClaim(tenantID, saved.id, claim.id, { status: "archived" });
             for (const claim of plan.approve)
@@ -145,6 +133,7 @@ export function ProductGuidedEditor({
                 claim_type: field.type,
                 claim_text: text,
               });
+              shown.current.add(created.id);
               await api.updateProductClaim(tenantID, saved.id, created.id, {
                 status: "approved",
                 expected_text: created.claim_text,
@@ -152,14 +141,12 @@ export function ProductGuidedEditor({
             }
           }
         } catch (error) {
-          // Part of the lines may already be saved: take the stored state as the new starting point,
-          // keep what the person typed, and let them press Lưu again to finish.
-          const partial = await api.getProduct(tenantID, saved.id).catch(() => null);
-          if (partial) baseline.current = partial.claims;
+          // Part of the lines may already be saved. What the person typed stays on screen; pressing
+          // Lưu again continues on the same product without repeating finished steps.
           throw error;
         }
         const fresh = await api.getProduct(tenantID, saved.id);
-        baseline.current = fresh.claims;
+        shown.current = new Set(fresh.claims?.map((claim) => claim.id));
         setValues(valuesFromClaims(fresh.claims));
         setExtra("");
         await onSaved(fresh);
@@ -305,7 +292,7 @@ export function ProductGuidedEditor({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as ProductStatus)}
-                disabled={!canManage}
+                disabled={!canManage || locked}
               >
                 <option value="active">Đang bán</option>
                 <option value="out_of_stock">Hết hàng</option>
@@ -319,7 +306,7 @@ export function ProductGuidedEditor({
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
                 maxLength={128}
-                disabled={!canManage}
+                disabled={!canManage || locked}
               />
             </label>
           </div>

@@ -72,6 +72,18 @@ test("saving keeps what matches, approves pending lines, archives removed ones a
   });
 });
 
+test("a statement the form never showed is not archived", () => {
+  const existing = [
+    claim("1", "feature", "Dòng người khác vừa thêm", "approved"),
+    claim("2", "feature", "Dòng đã hiện trên form", "approved"),
+  ];
+  const plan = planClaimChanges(existing, "feature", [], new Set(["2"]));
+  assert.deepEqual(
+    plan.archive.map((c) => c.id),
+    ["2"],
+  );
+});
+
 test("a repeated stored line is archived once, not kept twice", () => {
   const plan = planClaimChanges(
     [
