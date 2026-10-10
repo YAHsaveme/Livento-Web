@@ -222,12 +222,20 @@ async function noOverflow(page) {
       await ready.page.getByRole("button", { name: "Trang sau", exact: true }).click();
       await ready.page.getByText("Trang 2", { exact: true }).waitFor();
       assert.ok(ready.requests.some((url) => url.includes("offset=25")));
-      await ready.page.getByRole("combobox").first().selectOption("744");
+      await ready.page.getByRole("combobox").first().selectOption("31d");
       await ready.page.getByText("Trang 1", { exact: true }).waitFor();
+      assert.ok(ready.requests.some((request) => request.includes("/platform-admin/dashboard")));
       assert.ok(
         ready.requests.every(
-          (request) => request.startsWith("GET ") && request.includes("/platform-admin/dashboard"),
+          (request) => request.startsWith("GET ") && request.includes("/api/v1/platform-admin/"),
         ),
+      );
+      assert.equal(
+        ready.requests.some((request) =>
+          /\/api\/v1\/platform-admin\/(?:users|feedback|survey-contacts)(?:\?|$)/.test(request),
+        ),
+        false,
+        "Admin browser must not request individual customer, raw feedback, or survey-contact PII endpoints",
       );
       await noOverflow(ready.page);
       await ready.page.screenshot({
@@ -407,7 +415,7 @@ async function noOverflow(page) {
       true,
     );
     await oldCapturedRequest;
-    await filter.page.getByRole("combobox").first().selectOption("168");
+    await filter.page.getByRole("combobox").first().selectOption("7d");
     await filter.page
       .locator(".platform-admin__metric strong")
       .filter({ hasText: /^303$/ })

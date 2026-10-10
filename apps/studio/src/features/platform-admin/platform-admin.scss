@@ -1,21 +1,20 @@
+@use "./styles/tokens";
+
 // Operator surface: dense, scannable, calm. Brand tokens come from DESIGN.md (night/navy/cyan);
 // cyan marks the primary action and focus, green/amber/red keep their status meaning.
 .platform-admin {
-  --pa-canvas: #050b17;
-  --pa-panel: #08162b;
-  --pa-raised: #0c2040;
-  --pa-text: #f8fbff;
-  --pa-muted: #9eb0c9;
-  --pa-line: rgba(197, 216, 241, 0.16);
-  --pa-line-strong: rgba(197, 216, 241, 0.34);
-  --pa-cyan: #5ce1e6;
-  --pa-amber: #f5bd59;
-  --pa-danger: #ff9a9a;
+  // Compatibility aliases while Task 5 moves legacy selectors to semantic names.
+  --pa-panel: var(--pa-surface);
+  --pa-raised: var(--pa-surface-raised);
+  --pa-muted: var(--pa-text-muted);
+  --pa-cyan: var(--pa-brand-primary);
+  --pa-amber: var(--pa-warning);
 
   min-height: 100vh;
   background: var(--pa-canvas);
   color: var(--pa-text);
   font-family:
+    "Open Sans",
     Inter,
     ui-sans-serif,
     system-ui,
@@ -26,7 +25,6 @@
   line-height: 1.55;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
-  color-scheme: dark;
 
   *,
   *::before,
@@ -114,8 +112,8 @@
     padding-right: 10px;
   }
   :focus-visible {
-    outline: 2px solid var(--pa-cyan);
-    outline-offset: 2px;
+    outline: 3px solid var(--pa-focus);
+    outline-offset: 3px;
   }
   label {
     display: grid;
@@ -125,14 +123,14 @@
     color: var(--pa-muted);
   }
   .platform-admin__primary {
-    background: var(--pa-cyan);
-    border-color: var(--pa-cyan);
-    color: #04101f;
+    background: var(--pa-action-bg);
+    border-color: var(--pa-action-bg);
+    color: var(--pa-action-fg);
     font-weight: 700;
   }
   .platform-admin__primary:hover:not(:disabled) {
-    background: #8aefef;
-    border-color: #8aefef;
+    background: var(--pa-action-hover-bg);
+    border-color: var(--pa-action-hover-bg);
   }
   .platform-admin__ghost {
     background: transparent;
@@ -144,6 +142,25 @@
     border-color: transparent;
     background: transparent;
     color: var(--pa-muted);
+  }
+
+  &__skip-link {
+    position: fixed;
+    inset-block-start: 10px;
+    inset-inline-start: 10px;
+    z-index: 100;
+    min-height: 44px;
+    padding: 10px 14px;
+    border: 2px solid var(--pa-line-strong);
+    border-radius: 8px;
+    background: var(--pa-action-bg);
+    color: var(--pa-action-fg);
+    font-weight: 700;
+    text-decoration: none;
+    transform: translateY(-160%);
+  }
+  &__skip-link:focus-visible {
+    transform: translateY(0);
   }
 
   /* Brand */
@@ -167,7 +184,7 @@
     place-items: center;
     padding: 24px 16px;
     background:
-      radial-gradient(900px 480px at 50% -10%, rgba(12, 53, 108, 0.55), transparent 70%),
+      radial-gradient(900px 480px at 50% -10%, var(--pa-login-glow), transparent 70%),
       var(--pa-canvas);
   }
   &__login {
@@ -232,7 +249,7 @@
   /* Sticky bar: identity, filters, section jump. */
   &__bar {
     border-bottom: 1px solid var(--pa-line);
-    background: rgba(5, 11, 23, 0.94);
+    background: color-mix(in srgb, var(--pa-canvas) 94%, transparent);
     padding: 12px 16px 10px;
   }
   &__header,
@@ -276,8 +293,11 @@
   &__tabs {
     display: flex;
     gap: 4px;
+    min-width: 0;
+    max-width: 100%;
     margin-top: 12px;
     overflow-x: auto;
+    overflow-y: hidden;
     border-bottom: 1px solid var(--pa-line);
     scrollbar-width: thin;
     scrollbar-color: var(--pa-line-strong) transparent;
@@ -671,6 +691,21 @@
       padding-top: 4px;
     }
   }
+  @media (max-width: 390px) {
+    &--login { padding: 16px 10px; }
+    &__login { padding: 24px 18px; }
+    &__filters,
+    &__filters label,
+    &__navigation-compact,
+    &__navigation-compact select { width: 100%; max-width: none; }
+    &__filters .platform-admin__ghost { margin-left: 0; width: 100%; }
+    &__metric-grid,
+    &__overview-grid,
+    &__quality-grid,
+    &__geography-grid { grid-template-columns: minmax(0, 1fr); }
+    &__body { padding-inline: 12px; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     &__skeleton span {
       animation: none;
@@ -685,4 +720,286 @@
   to {
     background-position: -200% 0;
   }
+}
+
+
+.platform-admin__theme-control {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 4px;
+  min-width: max-content;
+}
+.platform-admin__theme-control legend {
+  padding: 0;
+  color: var(--pa-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.platform-admin__theme-options {
+  display: inline-flex;
+  gap: 4px;
+}
+.platform-admin__theme-options button {
+  min-height: 44px;
+  padding-inline: 10px;
+  background: transparent;
+}
+.platform-admin__theme-options button[aria-pressed="true"] {
+  border-color: var(--pa-cyan);
+  background: var(--pa-raised);
+  color: var(--pa-text);
+}
+
+
+/* Admin V2 commercial overview: business-first, theme-safe, readable without color. */
+.platform-admin__overview {
+  display: grid;
+  gap: 20px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--pa-line);
+}
+.platform-admin__overview-heading {
+  display: grid;
+  gap: 6px;
+  max-width: 72ch;
+}
+.platform-admin__overview-heading > p:last-child {
+  color: var(--pa-text-muted);
+}
+.platform-admin__eyebrow {
+  color: var(--pa-brand-primary);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.platform-admin__metric-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.platform-admin__metric-card {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 168px;
+  padding: 18px;
+  border: 1px solid var(--pa-line);
+  border-radius: 16px;
+  background: var(--pa-surface);
+  color: var(--pa-text);
+  box-shadow: 0 10px 28px var(--pa-shadow);
+}
+.platform-admin__metric-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.platform-admin__metric-card-head h3 {
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.platform-admin__metric-card-state {
+  flex: none;
+  color: var(--pa-text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.platform-admin__metric-card-value {
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+.platform-admin__metric-card-helper,
+.platform-admin__metric-state {
+  color: var(--pa-text-muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.platform-admin__attention {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--pa-line);
+  border-left: 4px solid var(--pa-warning);
+  border-radius: 12px;
+  background: var(--pa-surface);
+  color: var(--pa-text);
+}
+.platform-admin__attention ul {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+  color: var(--pa-text-muted);
+}
+.platform-admin__legacy-detail {
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 28px;
+}
+@media (max-width: 1023px) {
+  .platform-admin__metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .platform-admin__metric-grid {
+    grid-template-columns: 1fr;
+  }
+  .platform-admin__metric-card {
+    min-height: 0;
+    padding: 16px;
+  }
+  .platform-admin__metric-card-head {
+    align-items: baseline;
+  }
+}
+
+
+.platform-admin__sr-only {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.platform-admin__overview-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 4px;
+  color: var(--pa-text-muted);
+  font-size: 0.8rem;
+}
+.platform-admin__overview-context strong {
+  color: var(--pa-text);
+  font-weight: 650;
+}
+.platform-admin__overview-stale {
+  flex-basis: 100%;
+  color: var(--pa-warning);
+  font-weight: 700;
+}
+.platform-admin__legacy-detail > h2 {
+  margin-bottom: 10px;
+}
+.platform-admin__legacy-detail > .platform-admin__tabs {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+
+.platform-admin__wrap-text {
+  display: inline-block;
+  max-width: min(34rem, 70vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.platform-admin__feedback-message {
+  white-space: pre-wrap;
+}
+
+
+.platform-admin__navigation {
+  max-width: 1280px;
+  margin: 12px auto 0;
+}
+
+.platform-admin__navigation-tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.platform-admin__navigation-tabs button {
+  flex: 0 0 auto;
+  min-height: 44px;
+  background: transparent;
+  color: var(--pa-text-muted);
+}
+
+.platform-admin__navigation-tabs button[aria-current="page"] {
+  border-color: var(--pa-brand-primary);
+  background: var(--pa-surface-raised);
+  color: var(--pa-text);
+}
+
+.platform-admin__navigation-compact {
+  display: none;
+}
+
+.platform-admin__survey-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0 12px;
+}
+
+.platform-admin__survey-controls label {
+  flex: 1 1 220px;
+  max-width: 360px;
+}
+
+.platform-admin__survey-controls select {
+  width: 100%;
+}
+
+@media (max-width: 767px) {
+  .platform-admin__navigation-tabs {
+    display: none;
+  }
+
+  .platform-admin__navigation-compact {
+    display: grid;
+    gap: 6px;
+  }
+
+  .platform-admin__navigation-compact select,
+  .platform-admin__survey-controls label {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+
+@media (forced-colors: active) {
+  .platform-admin {
+    --pa-canvas: Canvas;
+    --pa-surface: Canvas;
+    --pa-surface-raised: Canvas;
+    --pa-text: CanvasText;
+    --pa-text-muted: CanvasText;
+    --pa-line: CanvasText;
+    --pa-line-strong: CanvasText;
+    --pa-focus: Highlight;
+    --pa-action-bg: Highlight;
+    --pa-action-fg: HighlightText;
+  }
+  .platform-admin button,
+  .platform-admin input,
+  .platform-admin select,
+  .platform-admin__metric-card,
+  .platform-admin__section,
+  .platform-admin__table-scroll {
+    border-color: CanvasText;
+  }
+  .platform-admin :focus-visible { outline: 3px solid Highlight; }
+  .platform-admin__primary,
+  .platform-admin__skip-link { background: Highlight; color: HighlightText; }
 }
