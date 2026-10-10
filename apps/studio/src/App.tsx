@@ -598,9 +598,13 @@ function MerchantApp() {
         .getStream(activeTenantID, selectedStreamID)
         .then((fresh) => {
           if (!active) return;
+          // Only an end state is taken from a poll: a slow answer that still says "live" must
+          // never reopen the controls after the person stopped the session.
+          const ended = ["ended", "failed", "canceled"];
+          if (!ended.includes(fresh.status)) return;
           setStreams((current) =>
             current.map((item) =>
-              item.id === fresh.id && item.status !== fresh.status ? fresh : item,
+              item.id === fresh.id && !ended.includes(item.status) ? fresh : item,
             ),
           );
         })
