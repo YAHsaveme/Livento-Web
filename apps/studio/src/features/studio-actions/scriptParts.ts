@@ -30,3 +30,19 @@ export function partLabel(
   if (partIndex === 1) return "Giới thiệu sản phẩm";
   return `Phần ${partIndex + 1}`;
 }
+
+// How long KOL AI needs to read a script aloud. Measured on the real voice: about 10 characters a
+// second at normal speed; the slower reading pace and numbers spoken in words bring it near 9.
+const SPOKEN_CHARS_PER_SECOND = 9;
+// The avatar session lasts at most about 25 minutes from the moment preparation starts.
+export const AVATAR_SESSION_LIMIT_MINUTES = 25;
+// Above this the script leaves too little room for the preparation time before going live.
+export const SPOKEN_WARNING_MINUTES = 18;
+
+export function estimateSpokenMinutes(texts: string[]): number {
+  const characters = texts.reduce(
+    (total, text) => total + text.replace(/\s+/g, " ").trim().length,
+    0,
+  );
+  return Math.round(characters / SPOKEN_CHARS_PER_SECOND / 60);
+}
