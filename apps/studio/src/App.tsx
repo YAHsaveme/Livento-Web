@@ -586,6 +586,36 @@ function MerchantApp() {
     };
   }, [studioPhase, activeTenantID, selectedStreamID]);
 
+  // The shown session follows the server: a live session that ends or fails (e.g. the speech
+  // service dropped) must turn the screen into its ended state instead of keeping live controls.
+  useEffect(() => {
+    if (studioPhase !== "ready" || connection === "mock" || !activeTenantID || !selectedStreamID) {
+      return;
+    }
+    let active = true;
+    const timer = window.setInterval(() => {
+      void api
+        .getStream(activeTenantID, selectedStreamID)
+        .then((fresh) => {
+          if (!active) return;
+          // Only an end state is taken from a poll: a slow answer that still says "live" must
+          // never reopen the controls after the person stopped the session.
+          const ended = ["ended", "failed", "canceled"];
+          if (!ended.includes(fresh.status)) return;
+          setStreams((current) =>
+            current.map((item) =>
+              item.id === fresh.id && !ended.includes(item.status) ? fresh : item,
+            ),
+          );
+        })
+        .catch(() => undefined);
+    }, 10_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [studioPhase, connection, activeTenantID, selectedStreamID]);
+
   useEffect(() => {
     if (studioPhase !== "ready" || connection === "mock" || !activeTenantID || !selectedStreamID) {
       setRealtimeState(connection === "mock" ? "idle" : "closed");
