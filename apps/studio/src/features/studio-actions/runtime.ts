@@ -179,7 +179,7 @@ interface RuntimeContext {
 const scriptCancelRequested = new Set<string>();
 const scriptKey = (tenantID: string, sessionID: string) => `${tenantID}:${sessionID}`;
 const SCRIPT_POLL_MS = 2000;
-const SCRIPT_POLL_ATTEMPTS = 150; // up to 5 minutes
+const SCRIPT_POLL_ATTEMPTS = 450; // up to 15 minutes
 const PREPARATION_POLL_MS = 2000;
 const PREPARATION_POLL_ATTEMPTS = 120; // up to 4 minutes
 
