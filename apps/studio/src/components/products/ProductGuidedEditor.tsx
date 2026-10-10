@@ -62,7 +62,9 @@ export function ProductGuidedEditor({
   const [confirmed, setConfirmed] = useState(false);
   // Ids of the statements this form has shown or written. Only these may be archived on save, so
   // a statement added by someone else in the meantime is kept (and shows up after the save).
-  const shown = useRef(new Set((product?.claims || []).map((claim) => claim.id)));
+  const shown = useRef(
+    new Map((product?.claims || []).map((claim) => [claim.id, claim.claim_text] as const)),
+  );
   // A product created by an earlier, half-finished save: a retry continues on it, never creates twin.
   const createdID = useRef("");
   const [formError, setFormError] = useState("");
@@ -133,7 +135,7 @@ export function ProductGuidedEditor({
                 claim_type: field.type,
                 claim_text: text,
               });
-              shown.current.add(created.id);
+              shown.current.set(created.id, created.claim_text);
               await api.updateProductClaim(tenantID, saved.id, created.id, {
                 status: "approved",
                 expected_text: created.claim_text,
@@ -146,7 +148,9 @@ export function ProductGuidedEditor({
           throw error;
         }
         const fresh = await api.getProduct(tenantID, saved.id);
-        shown.current = new Set(fresh.claims?.map((claim) => claim.id));
+        shown.current = new Map(
+          (fresh.claims || []).map((claim) => [claim.id, claim.claim_text] as const),
+        );
         setValues(valuesFromClaims(fresh.claims));
         setExtra("");
         await onSaved(fresh);

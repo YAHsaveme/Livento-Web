@@ -169,13 +169,14 @@ export interface ClaimPlan {
 }
 
 // What to do on the server so that the claims of one type become exactly the typed lines, all approved.
-// `shown` limits what may be archived to the statements this form actually displayed: a statement
-// somebody else added meanwhile is never removed just because it is not in the typed lines.
+// `shown` (id -> wording) limits what may be archived to statements exactly as this form displayed
+// them: a statement somebody else added or reworded meanwhile is never removed just because it is not
+// in the typed lines.
 export function planClaimChanges(
   existing: ProductClaim[],
   type: string,
   desired: string[],
-  shown?: ReadonlySet<string>,
+  shown?: ReadonlyMap<string, string>,
 ): ClaimPlan {
   const plan: ClaimPlan = { approve: [], archive: [], create: [] };
   const kept = new Set<string>();
@@ -185,7 +186,7 @@ export function planClaimChanges(
     if (desired.includes(claim.claim_text) && !kept.has(claim.claim_text)) {
       kept.add(claim.claim_text);
       if (claim.status === "draft") plan.approve.push(claim);
-    } else if (!shown || shown.has(claim.id)) {
+    } else if (!shown || shown.get(claim.id) === claim.claim_text) {
       plan.archive.push(claim);
     }
   }

@@ -77,11 +77,22 @@ test("a statement the form never showed is not archived", () => {
     claim("1", "feature", "Dòng người khác vừa thêm", "approved"),
     claim("2", "feature", "Dòng đã hiện trên form", "approved"),
   ];
-  const plan = planClaimChanges(existing, "feature", [], new Set(["2"]));
+  const plan = planClaimChanges(
+    existing,
+    "feature",
+    [],
+    new Map([["2", "Dòng đã hiện trên form"]]),
+  );
   assert.deepEqual(
     plan.archive.map((c) => c.id),
     ["2"],
   );
+});
+
+test("a statement reworded by someone else since the form showed it is not archived", () => {
+  const existing = [claim("1", "feature", "Bản người khác vừa sửa", "approved")];
+  const plan = planClaimChanges(existing, "feature", [], new Map([["1", "Bản cũ trên form"]]));
+  assert.deepEqual(plan.archive, []);
 });
 
 test("a repeated stored line is archived once, not kept twice", () => {
