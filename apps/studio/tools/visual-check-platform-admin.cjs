@@ -188,6 +188,18 @@ async function noOverflow(page) {
       const banner = preview.page.getByRole("note", { name: "Dữ liệu mẫu local preview" });
       await banner.waitFor();
       assert.match(await banner.textContent(), /DỮ LIỆU MẪU — LOCAL PREVIEW/);
+      assert.equal(await preview.page.locator('.platform-admin__skip-link').evaluate(el => Boolean(el.compareDocumentPosition(document.querySelector('.platform-admin__mock-banner')) & Node.DOCUMENT_POSITION_FOLLOWING)), true);
+      assert.ok((await banner.boundingBox()).height <= 64, 'Collapsed preview indicator must remain compact');
+      if (width === 1440) {
+        const sidebar = await preview.page.locator('.platform-admin__sidebar').boundingBox();
+        const previewBounds = await banner.boundingBox();
+        assert.ok(previewBounds.x >= sidebar.x + sidebar.width, 'Preview must not cover the sticky sidebar');
+      }
+      await banner.locator('summary').click();
+      assert.match(await banner.textContent(), /Nguồn đo thực tế chưa được xác minh/);
+      assert.doesNotMatch(await banner.textContent(), /2[.,]840/);
+      await noOverflow(preview.page);
+      await banner.locator('summary').click();
       assert.equal(await preview.page.locator('input[type="password"]').count(), 0);
       assert.equal(await preview.page.getByRole('button', { name: 'Đăng xuất', exact: true }).count(), 0);
       const range = preview.page.locator('.platform-admin__filters select');
@@ -207,7 +219,21 @@ async function noOverflow(page) {
             const label = await navigation.locator(`option[value="${view}"]`).textContent();
             await preview.page.locator('.platform-admin__navigation-tabs').getByRole('button', { name: label, exact: true }).click();
           }
-          await preview.page.waitForTimeout(80);
+          if (view === "overview") {
+            const hero = preview.page.locator('.platform-admin__overview-heading');
+            await hero.waitFor({ state: 'visible' });
+            await preview.page.evaluate(() => scrollTo(0, 0));
+            const bounds = await hero.boundingBox();
+            assert.ok(bounds && bounds.y >= 0 && bounds.y < (width === 1440 ? 400 : 700), 'Overview hero must appear without a blank top gap');
+          }
+          await preview.page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+          const values = await preview.page.locator('.platform-admin__metric-card[data-availability="available"] .platform-admin__metric-card-value').evaluateAll(nodes => nodes.map(el => {
+            const number = el.querySelector('.platform-admin__metric-number');
+            const range = document.createRange(); range.selectNodeContents(number);
+            return { fits: el.scrollWidth <= el.clientWidth, lines: range.getClientRects().length };
+          }));
+          assert.ok(values.every(value => value.fits && value.lines === 1), 'Available KPI values must fit without splitting numbers');
+          assert.equal(await preview.page.locator('.platform-admin__stale, .platform-admin__overview-stale').count(), 0);
           await noOverflow(preview.page);
           assert.equal(await banner.isVisible(), true);
           await preview.page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
@@ -219,6 +245,12 @@ async function noOverflow(page) {
           await preview.page.screenshot({ path: path.join(output, `mock-${view}-${theme}-${width}.png`), fullPage: true });
         }
       }
+      if (width === 390) await navigation.selectOption('overview');
+      else await preview.page.locator('.platform-admin__navigation-tabs').getByRole('button', { name: 'Tổng quan', exact: true }).click();
+      await preview.page.locator('.platform-admin__overview-heading').waitFor({ state: 'visible' });
+      await preview.page.clock.install();
+      await preview.page.clock.fastForward(65_000);
+      assert.equal(await preview.page.locator('.platform-admin__stale, .platform-admin__overview-stale').count(), 0, 'Mock data must not become stale after 60 seconds');
       await preview.page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
       assert.equal(await preview.page.locator('.platform-admin__ocean-backdrop').evaluate(el => getComputedStyle(el).display), "none");
       await preview.page.locator('.platform-admin__skip-link').focus();

@@ -2582,7 +2582,7 @@
   }
 }
 
-.platform-admin > .platform-admin__mock-banner {
+.platform-admin__mock-banner {
   position: sticky;
   top: 0;
   z-index: 50;
@@ -2590,14 +2590,25 @@
   gap: .25rem;
   padding: .75rem 1rem;
   color: var(--pa-text);
-  background: var(--pa-surface);
-  border: 2px solid currentColor;
+  background: color-mix(in srgb, var(--pa-warning) 8%, var(--pa-surface));
+  border: 1px solid var(--pa-line);
+  border-radius: 12px;
   font-size: .875rem;
 }
 
 @media (forced-colors: active) {
-  .platform-admin > .platform-admin__mock-banner {
+  .platform-admin__mock-banner {
     color: CanvasText;
     background: Canvas;
   }
 }
+
+.platform-admin__mock-banner summary { cursor: pointer; }
+.platform-admin__mock-banner p { margin-top: .5rem; }
+.platform-admin__main-column:has(.platform-admin__mock-banner) .platform-admin__bar { position: static; }
+.platform-admin__metric-card { container-type: inline-size; }
+.platform-admin__metric-card[data-availability="available"] .platform-admin__metric-card-value {
+  font-size: clamp(1rem, 8cqi, 2.25rem);
+  overflow-wrap: normal;
+}
+.platform-admin__metric-number { white-space: nowrap; }

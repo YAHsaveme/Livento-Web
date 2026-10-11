@@ -67,10 +67,7 @@ test("all mock readers provide rich scoped aggregates without fetching or login"
       assert.ok((await mock.readAuditSecurity("", q)).items.length > 0);
       assert.ok((await mock.readDashboard("", q)).metrics.length > 15);
     }
-    assert.notEqual(
-      (await mock.readRealtime()).website_active_5m.value,
-      mock.mockConcurrentViewers,
-    );
+    assert.equal("mockConcurrentViewers" in mock, false);
     assert.equal("loginPlatformAdmin" in mock, false);
   } finally {
     globalThis.fetch = original;

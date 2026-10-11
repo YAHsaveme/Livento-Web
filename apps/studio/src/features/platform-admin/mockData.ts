@@ -20,7 +20,6 @@ const points = (q: Q) =>
     ).toISOString(),
     n: 120 + i * 23 + [12, 45, 8, 32][i % 4],
   }));
-export const mockConcurrentViewers = 2840;
 export async function readAdminOverview(_t: string, q: P): Promise<C.AdminOverviewV2> {
   return {
     window: win(q),

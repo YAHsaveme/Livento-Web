@@ -17,7 +17,7 @@ export function MetricCard({ label, value, availability, unit, helper, format }:
         <h3>{label}</h3>
       </div>
       <p className="platform-admin__metric-card-value">
-        {shown}
+        <span className="platform-admin__metric-number">{shown}</span>
         {availability === "available" && unit ? <span> {unit}</span> : null}
       </p>
       {helper ? <p className="platform-admin__metric-card-helper">{helper}</p> : null}

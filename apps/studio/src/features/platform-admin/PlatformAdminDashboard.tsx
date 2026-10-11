@@ -711,13 +711,6 @@ export function PlatformAdminDashboard() {
 
   return (
     <main className="platform-admin tw:relative tw:isolate tw:min-h-dvh tw:overflow-x-clip" data-theme={resolvedTheme} onPointerMove={trackOceanPointer}>
-      {mock ? (
-        <aside className="platform-admin__mock-banner" role="note" aria-label="Dữ liệu mẫu local preview">
-          <strong>DỮ LIỆU MẪU — LOCAL PREVIEW</strong>
-          <span>Chỉ xem giao diện · Không kết nối API · Không xác nhận năng lực backend · Doanh thu Livento tách biệt GMV doanh nghiệp.</span>
-          <span>Người xem livestream đồng thời (mẫu): {mockData.mockConcurrentViewers.toLocaleString("vi-VN")} · Khác với người online website và số phiên live.</span>
-        </aside>
-      ) : null}
       <AdminOceanBackdrop />
       <a className="platform-admin__skip-link" href="#admin-content">
         {"Chuy\u1EC3n \u0111\u1EBFn n\u1ED9i dung ch\u00EDnh"}
@@ -739,6 +732,15 @@ export function PlatformAdminDashboard() {
           />
         </aside>
         <div className="platform-admin__main-column">
+          {mock ? (
+            <aside className="platform-admin__mock-banner" role="note" aria-label="Dữ liệu mẫu local preview">
+              <details>
+                <summary><strong>DỮ LIỆU MẪU — LOCAL PREVIEW</strong></summary>
+                <p>Chỉ xem giao diện · Không kết nối API · Không xác nhận năng lực backend · Doanh thu Livento khác GMV doanh nghiệp.</p>
+                <p>Người xem livestream khác người online website. Nguồn đo thực tế chưa được xác minh.</p>
+              </details>
+            </aside>
+          ) : null}
           <div className="platform-admin__bar tw:relative tw:z-40 tw:backdrop-blur-xl tw:lg:sticky tw:lg:top-3">
             <header className="platform-admin__header tw:flex tw:flex-wrap tw:items-center tw:gap-3">
               <div className="platform-admin__title">
@@ -792,7 +794,7 @@ export function PlatformAdminDashboard() {
           }}
           range={v2Range}
           periodLabel={rangeLabels[rangePreset]}
-          clockMs={clock}
+          clockMs={mock && realtimeState.kind === "ready" ? Date.parse(realtimeState.data.now) : clock}
         />
         <section className="platform-admin__legacy-detail" aria-labelledby="admin-legacy-title">
           <h2 id="admin-legacy-title">Chi tiết vận hành</h2>
@@ -893,7 +895,7 @@ export function PlatformAdminDashboard() {
                 thị là chưa có dữ liệu, không phải bằng 0.
               </p>
             </div>
-            {clock - Date.parse(visible.data.generated_at) > 60000 && (
+            {!mock && clock - Date.parse(visible.data.generated_at) > 60000 && (
               <p className="platform-admin__stale" role="status">
                 <TriangleAlert aria-hidden="true" size={16} />
                 Dữ liệu đã cũ. Tải lại để xác minh trạng thái hiện tại.
