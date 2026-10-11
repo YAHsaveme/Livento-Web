@@ -31,23 +31,25 @@ test("admin shell provides a skip link and a stable content target in login and 
   assert.ok((dashboard.match(/tabIndex=\{-1\}/g) || []).length >= 2);
 });
 
-test("theme control exposes clear Vietnamese System Light Dark pressed-state controls", () => {
-  for (const label of ["Hệ thống", "Sáng", "Tối"])
-    assert.ok(themeControl.includes(label), `missing visible theme choice ${label}`);
+test("theme control uses accessible sun and moon icon buttons instead of visible mode text", () => {
+  assert.match(themeControl, /import \{ Moon, Sun/);
+  assert.match(themeControl, /icon: Sun/);
+  assert.match(themeControl, /icon: Moon/);
   assert.match(themeControl, /aria-pressed=\{preference === value\}/);
+  assert.match(themeControl, /aria-label=\{`\$\{label\}: \$\{description\}`\}/);
+  assert.match(themeControl, /<Icon[^>]*aria-hidden="true"/);
+  assert.doesNotMatch(themeControl, />\s*\{label\}\s*</);
+  assert.equal(themeControl.includes("Hệ thống"), false);
   assert.match(themeControl, /<legend>Giao diện<\/legend>/);
-  assert.doesNotMatch(themeControl, /�/);
   assert.ok((dashboard.match(/data-theme=\{resolvedTheme\}/g) || []).length >= 2);
   assert.ok((dashboard.match(/<AdminThemeControl/g) || []).length >= 2);
 });
 
-test("system theme follows OS changes only while preference is system and unregisters its listener", () => {
-  assert.match(dashboard, /matchMedia\("\(prefers-color-scheme: dark\)"\)/);
-  assert.match(dashboard, /if \(themePreference !== "system"\) return/);
-  assert.match(dashboard, /addEventListener\("change"/);
-  assert.match(dashboard, /removeEventListener\("change"/);
-  assert.match(dashboard, /\}, \[themePreference\]\);/);
-  assert.match(dashboard, /resolveAdminTheme\(themePreference, systemDark\)/);
+test("admin shell keeps theme choice explicit and does not follow OS color scheme", () => {
+  assert.doesNotMatch(dashboard, /prefers-color-scheme/);
+  assert.doesNotMatch(dashboard, /systemDark/);
+  assert.doesNotMatch(dashboard, /themePreference !== "system"/);
+  assert.match(dashboard, /resolveAdminTheme\(themePreference\)/);
 });
 
 test("theme preference is independent from dashboard query identity and platform token", () => {
@@ -77,6 +79,17 @@ test("navigation uses stable business-readable ids, aria-current and a native co
   assert.match(navigation, /aria-label="Khu vực quản trị"/);
 });
 
+test("desktop admin shell uses a grouped production sidebar with a compact mobile fallback", () => {
+  assert.match(dashboard, /platform-admin__workspace/);
+  assert.match(dashboard, /platform-admin__sidebar/);
+  assert.match(dashboard, /platform-admin__main-column/);
+  for (const group of ["Kinh doanh", "Phân tích", "Vận hành", "Hệ thống"])
+    assert.ok(navigation.includes(group), `missing navigation group ${group}`);
+  assert.match(navigation, /platform-admin__navigation-groups/);
+  assert.match(navigation, /platform-admin__navigation-compact/);
+  assert.match(adminStyles, /grid-template-columns:\s*248px\s+minmax\(0,\s*1fr\)/);
+  assert.match(adminStyles, /@media\s*\(max-width:\s*1023px\)/);
+});
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (error: unknown) => void;

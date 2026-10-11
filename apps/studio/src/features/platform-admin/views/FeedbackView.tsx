@@ -28,7 +28,7 @@ export function FeedbackView({ summary }: { summary: AdminQueryState<FeedbackSum
         <p>Chưa có dữ liệu</p>
       ) : (
         <>
-          <div className="platform-admin__metric-grid">
+          <div className="platform-admin__metric-grid tw:grid tw:gap-4 tw:md:grid-cols-2 tw:xl:grid-cols-4">
             {([
               ["Số ý kiến", summary.data.submissions],
               ["Khách hàng góp ý", summary.data.unique_customers],

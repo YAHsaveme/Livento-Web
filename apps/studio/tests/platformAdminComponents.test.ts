@@ -116,3 +116,11 @@ test("trend chart uses stable point indexes when labels or values repeat", () =>
   assert.match(chart, /buildIndexedTrendSegments/);
   assert.match(chart, /key=\{`\$\{point\.label\}-\$\{index\}`\}/);
 });
+
+
+test("trend gradient never starts from the low-contrast deep brand tone", () => {
+  const chart = source("TrendChart.tsx");
+  assert.doesNotMatch(chart, /stopColor="var\(--pa-brand-deep\)"/);
+  assert.match(chart, /stopColor="var\(--pa-brand-primary\)"/);
+  assert.match(chart, /stopColor="var\(--pa-brand-accent\)"/);
+});

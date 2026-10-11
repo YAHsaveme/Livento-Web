@@ -175,9 +175,9 @@ async function noOverflow(page) {
       const ready = await pageFor(enabled, width, token(), (route) =>
         fulfill(route, response(route.request().url(), 0, true)),
       );
-      await ready.page.getByRole("heading", { name: "Quản trị hệ thống", exact: true }).waitFor();
+      await ready.page.getByRole("heading", { name: "Tổng quan", exact: true }).waitFor();
       await ready.page.getByText("Dữ liệu đã cũ.", { exact: false }).waitFor();
-      assert.equal(await ready.page.getByText("Chưa có dữ liệu", { exact: true }).count(), 5); // 3 metrics + 2 unconfigured cost estimates
+      assert.equal(await ready.page.getByText("Chưa có dữ liệu", { exact: true }).count(), 6); // 3 metrics + 2 unconfigured cost estimates + overview transaction statuses (revenue V2 not served by this fixture)
       assert.equal(await ready.page.getByText("Chưa được đo", { exact: true }).count(), 2);
       assert.equal(
         await ready.page
@@ -222,7 +222,7 @@ async function noOverflow(page) {
       await ready.page.getByRole("button", { name: "Trang sau", exact: true }).click();
       await ready.page.getByText("Trang 2", { exact: true }).waitFor();
       assert.ok(ready.requests.some((url) => url.includes("offset=25")));
-      await ready.page.getByRole("combobox").first().selectOption("31d");
+      await ready.page.getByLabel("Khoảng thời gian").selectOption("31d");
       await ready.page.getByText("Trang 1", { exact: true }).waitFor();
       assert.ok(ready.requests.some((request) => request.includes("/platform-admin/dashboard")));
       assert.ok(
@@ -243,7 +243,7 @@ async function noOverflow(page) {
         fullPage: true,
       });
       assert.deepEqual(ready.errors, []);
-      await ready.page.getByRole("button", { name: "Đăng xuất quản trị" }).click();
+      await ready.page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
       await ready.page.getByRole("heading", { name: "Đăng nhập quản trị hệ thống" }).waitFor();
       assert.equal(await ready.page.locator(".platform-admin__metrics").count(), 0);
       await ready.page.close();
@@ -415,7 +415,7 @@ async function noOverflow(page) {
       true,
     );
     await oldCapturedRequest;
-    await filter.page.getByRole("combobox").first().selectOption("7d");
+    await filter.page.getByLabel("Khoảng thời gian").selectOption("7d");
     await filter.page
       .locator(".platform-admin__metric strong")
       .filter({ hasText: /^303$/ })

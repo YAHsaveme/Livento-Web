@@ -1,6 +1,6 @@
 import { Eye, EyeOff, LogOut, RefreshCw, TriangleAlert } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import liventoLogo from "../../../assets/livento-logo.png";
+import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
+import liventoLogo from "./livento-admin-brand";
 import {
   PlatformReadError,
   loginPlatformAdmin,
@@ -40,6 +40,7 @@ import {
   type AdminViewID,
 } from "./AdminNavigation";
 import { AdminState } from "./components/AdminState";
+import { AdminOceanBackdrop } from "./components/AdminOceanBackdrop";
 import { AIQualityView } from "./views/AIQualityView";
 import { AuditSecurityView } from "./views/AuditSecurityView";
 import { CreditCostsView } from "./views/CreditCostsView";
@@ -58,6 +59,7 @@ import { SurveyContactsPanel } from "./views/SurveyContactsPanel";
 import { UsersView } from "./views/UsersView";
 import { WebAnalyticsView } from "./views/WebAnalyticsView";
 import "./platform-admin.scss";
+import "./platform-admin.tailwind.css";
 
 const rangeLabels: Record<AdminRangePreset, string> = {
   day: "Ngày · 24 giờ qua",
@@ -325,6 +327,24 @@ function datetime(value: string) {
 function operationalView(view: AdminViewID): boolean {
   return view === "livestream" || view === "ai-quality" || view === "credit-costs";
 }
+let oceanPointerFrame = 0;
+let pendingOceanPointer: { light: HTMLElement; x: number; y: number } | null = null;
+function trackOceanPointer(event: ReactPointerEvent<HTMLElement>) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const light = event.currentTarget.querySelector<HTMLElement>(".platform-admin__ocean-light");
+  if (!light) return;
+  pendingOceanPointer = { light, x: event.clientX, y: event.clientY };
+  if (oceanPointerFrame) return;
+  oceanPointerFrame = window.requestAnimationFrame(() => {
+    const next = pendingOceanPointer;
+    if (next) {
+      next.light.style.setProperty("--pa-pointer-x", `${next.x}px`);
+      next.light.style.setProperty("--pa-pointer-y", `${next.y}px`);
+    }
+    pendingOceanPointer = null;
+    oceanPointerFrame = 0;
+  });
+}
 
 export function PlatformAdminDashboard() {
   const token = useSyncExternalStore(platformSession.subscribe, platformSession.read);
@@ -333,10 +353,7 @@ export function PlatformAdminDashboard() {
   const [themePreference, setThemePreferenceState] = useState<AdminThemePreference>(() =>
     readAdminThemePreference(),
   );
-  const [systemDark, setSystemDark] = useState(() =>
-    window.matchMedia("(prefers-color-scheme: dark)").matches,
-  );
-  const resolvedTheme = resolveAdminTheme(themePreference, systemDark);
+  const resolvedTheme = resolveAdminTheme(themePreference);
   function changeTheme(value: AdminThemePreference) {
     setThemePreferenceState(value);
     setAdminThemePreference(value);
@@ -469,14 +486,8 @@ export function PlatformAdminDashboard() {
     load: (signal) => readAdminMerchants(token, merchantsQuery, signal),
   });
 
-  useEffect(() => {
-    if (themePreference !== "system") return;
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const update = (event: MediaQueryListEvent) => setSystemDark(event.matches);
-    setSystemDark(media.matches);
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, [themePreference]);
+
+
   useEffect(() => {
     const interval = window.setInterval(() => setClock(Date.now()), 10000);
     return () => window.clearInterval(interval);
@@ -579,7 +590,8 @@ export function PlatformAdminDashboard() {
 
   if (!authorized) {
     return (
-      <main className="platform-admin platform-admin--login" data-theme={resolvedTheme}>
+      <main className="platform-admin platform-admin--login tw:relative tw:isolate tw:min-h-dvh tw:overflow-x-clip" data-theme={resolvedTheme} onPointerMove={trackOceanPointer}>
+        <AdminOceanBackdrop />
         <a className="platform-admin__skip-link" href="#admin-content">
           {"Chuy\u1EC3n \u0111\u1EBFn n\u1ED9i dung ch\u00EDnh"}
         </a>
@@ -677,59 +689,67 @@ export function PlatformAdminDashboard() {
   }
 
   return (
-    <main className="platform-admin" data-theme={resolvedTheme}>
+    <main className="platform-admin tw:relative tw:isolate tw:min-h-dvh tw:overflow-x-clip" data-theme={resolvedTheme} onPointerMove={trackOceanPointer}>
+      <AdminOceanBackdrop />
       <a className="platform-admin__skip-link" href="#admin-content">
         {"Chuy\u1EC3n \u0111\u1EBFn n\u1ED9i dung ch\u00EDnh"}
       </a>
-      <div className="platform-admin__bar">
-        <header className="platform-admin__header">
-          <a href="/" className="platform-admin__brand">
-            <img src={liventoLogo} alt="" width={32} height={32} />
+      <div className="platform-admin__workspace">
+        <aside className="platform-admin__sidebar tw:relative tw:z-30" aria-label="Điều hướng quản trị">
+          <a href="/" className="platform-admin__brand platform-admin__brand--sidebar">
+            <img src={liventoLogo} alt="" width={42} height={42} />
             <span>LIVENTO</span>
           </a>
-          <div className="platform-admin__title">
-            <h1>Quản trị hệ thống</h1>
-            <p>Bảng theo dõi nội bộ · Chỉ đọc</p>
+          <div className="platform-admin__sidebar-copy">
+            <strong>Quản trị hệ thống</strong>
+            <span>Không gian quản trị chỉ đọc</span>
           </div>
-          <AdminThemeControl preference={themePreference} onChange={changeTheme} />
-          <button
-            type="button"
-            className="platform-admin__ghost"
-            onClick={() => {
-              creds.current = null;
-              platformSession.set("");
-            }}
-          >
-            <LogOut aria-hidden="true" size={16} />
-            Đăng xuất quản trị
-          </button>
-        </header>
-        <div className="platform-admin__filters">
-          <label>
-            Khoảng thời gian
-            <select
-              value={rangePreset}
-              onChange={(event) => applyRangePreset(event.target.value as AdminRangePreset)}
-            >
-              <option value="day">{rangeLabels.day}</option>
-              <option value="7d">{rangeLabels["7d"]}</option>
-              <option value="31d">{rangeLabels["31d"]}</option>
-              <option value="12m" disabled={operationalView(activeView)}>{rangeLabels["12m"]}</option>
-            </select>
-          </label>
-          <button type="button" className="platform-admin__ghost" onClick={refresh}>
-            <RefreshCw aria-hidden="true" size={16} />
-            Tải lại dữ liệu
-          </button>
-        </div>
-        <AdminNavigation
-          active={activeView}
-          items={fullNavigationItems}
-          onChange={changeAdminView}
-
-        />
-      </div>
-      <div ref={adminContentRef} id="admin-content" tabIndex={-1} className="platform-admin__body">
+          <AdminNavigation
+            active={activeView}
+            items={fullNavigationItems}
+            onChange={changeAdminView}
+          />
+        </aside>
+        <div className="platform-admin__main-column">
+          <div className="platform-admin__bar tw:relative tw:z-40 tw:backdrop-blur-xl tw:lg:sticky tw:lg:top-3">
+            <header className="platform-admin__header tw:flex tw:flex-wrap tw:items-center tw:gap-3">
+              <div className="platform-admin__title">
+                <h1>{activeNavigationLabel}</h1>
+                <p>Quản trị hệ thống LIVENTO · Chỉ đọc</p>
+              </div>
+              <AdminThemeControl preference={themePreference} onChange={changeTheme} />
+              <button
+                type="button"
+                className="platform-admin__ghost"
+                onClick={() => {
+                  creds.current = null;
+                  platformSession.set("");
+                }}
+              >
+                <LogOut aria-hidden="true" size={16} />
+                Đăng xuất
+              </button>
+            </header>
+            <div className="platform-admin__filters tw:flex tw:flex-wrap tw:items-end tw:gap-3">
+              <label>
+                Khoảng thời gian
+                <select
+                  value={rangePreset}
+                  onChange={(event) => applyRangePreset(event.target.value as AdminRangePreset)}
+                >
+                  <option value="day">{rangeLabels.day}</option>
+                  <option value="7d">{rangeLabels["7d"]}</option>
+                  <option value="31d">{rangeLabels["31d"]}</option>
+                  <option value="12m" disabled={operationalView(activeView)}>{rangeLabels["12m"]}</option>
+                </select>
+              </label>
+              <button type="button" className="platform-admin__ghost" onClick={refresh}>
+                <RefreshCw aria-hidden="true" size={16} />
+                Tải lại dữ liệu
+              </button>
+            </div>
+          </div>
+          <div ref={adminContentRef} id="admin-content" tabIndex={-1} className="platform-admin__body tw:relative tw:z-10">
         <p className="platform-admin__sr-only" role="status" aria-live="polite">Khu vực quản trị: {activeNavigationLabel}</p>
         {activeView === "overview" ? <>
         <OverviewView
@@ -743,6 +763,7 @@ export function PlatformAdminDashboard() {
             livestreamNow,
           }}
           range={v2Range}
+          periodLabel={rangeLabels[rangePreset]}
           clockMs={clock}
         />
         <section className="platform-admin__legacy-detail" aria-labelledby="admin-legacy-title">
@@ -1058,6 +1079,8 @@ export function PlatformAdminDashboard() {
             <SurveyContactsPanel state={overviewState} />
           </>
         ) : null}
+          </div>
+        </div>
       </div>
     </main>
   );

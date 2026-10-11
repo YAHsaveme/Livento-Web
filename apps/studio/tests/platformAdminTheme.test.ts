@@ -58,25 +58,25 @@ function themeBlock(source: string, theme: "light" | "dark") {
   return match[1];
 }
 
-test("admin theme preference is isolated from platform-admin credentials and invalid values fail to system", () => {
+test("admin theme preference is isolated from credentials and unsupported values fall back to light", () => {
   withStorage({
-    "livento.platform_admin.theme": "unexpected",
+    "livento.platform_admin.theme": "system",
     "livento.platform_admin.access_token": "secret-token",
   }, (values) => {
-    assert.equal(readAdminThemePreference(), "system");
-    setAdminThemePreference("light");
-    assert.equal(values.get("livento.platform_admin.theme"), "light");
-    assert.equal(values.get("livento.platform_admin.access_token"), "secret-token");
+    assert.equal(readAdminThemePreference(), "light");
     setAdminThemePreference("dark");
-    assert.equal(readAdminThemePreference(), "dark");
+    assert.equal(values.get("livento.platform_admin.theme"), "dark");
+    assert.equal(values.get("livento.platform_admin.access_token"), "secret-token");
+    setAdminThemePreference("light");
+    assert.equal(readAdminThemePreference(), "light");
   });
 });
 
-test("theme resolution follows system only when preference is system", () => {
-  assert.equal(resolveAdminTheme("system", false), "light");
-  assert.equal(resolveAdminTheme("system", true), "dark");
-  assert.equal(resolveAdminTheme("light", true), "light");
-  assert.equal(resolveAdminTheme("dark", false), "dark");
+test("theme preference and resolution support only explicit light and dark modes", () => {
+  const source = readFileSync(new URL("../src/features/platform-admin/theme.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /"system"/);
+  assert.equal(resolveAdminTheme("light"), "light");
+  assert.equal(resolveAdminTheme("dark"), "dark");
 });
 
 test("declared LIVENTO semantic token pairs meet WCAG contrast floors in both themes", () => {

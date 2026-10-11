@@ -9,7 +9,7 @@ export function DataTable<T>({ caption, label, columns, rows, rowKey }: {
   rowKey: (row: T) => string;
 }) {
   return (
-    <div className="platform-admin__table-scroll" tabIndex={0} aria-label={label} role="region">
+    <div className="platform-admin__table-scroll tw:relative tw:overflow-auto" tabIndex={0} aria-label={label} role="region">
       <table>
         <caption>{caption}</caption>
         <thead><tr>{columns.map((column) => <th key={column.key} scope="col">{column.label}</th>)}</tr></thead>

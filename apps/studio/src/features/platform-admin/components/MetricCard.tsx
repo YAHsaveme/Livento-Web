@@ -12,7 +12,7 @@ export function MetricCard({ label, value, availability, unit, helper, format }:
     ? format(value)
     : formatAdminMetric(availability, value);
   return (
-    <article className="platform-admin__metric-card" data-availability={availability}>
+    <article className="platform-admin__metric-card tw:relative tw:min-w-0 tw:overflow-hidden" data-availability={availability}>
       <div className="platform-admin__metric-card-head">
         <h3>{label}</h3>
       </div>

@@ -51,21 +51,21 @@ function sources(overrides = {}) {
 test("overview leads with commercial KPIs in the agreed five-second scan order", () => {
   const model = buildOverviewModel(sources());
   assert.deepEqual(model.cards.map((card) => card.id), [
-    "paid_revenue", "paid_transactions", "total_users", "new_users", "studio_active_users",
-    "website_visitors", "studio_online", "livestream_live", "feedback_count",
+    "paid_revenue", "transactions", "total_users", "new_users", "feedback_count",
   ]);
   assert.equal(model.cards[0].value, 0);
   assert.equal(model.cards[0].availability, "available");
+  assert.equal(model.cards[1].value, 12);
   assert.equal(model.cards.at(-1)?.value, 5);
 });
 
 test("one failed data family stays isolated and never blanks measured business results", () => {
   const model = buildOverviewModel(sources({ web: failed }));
-  assert.equal(model.cards.find((card) => card.id === "website_visitors")?.availability, "unavailable");
-  assert.equal(model.cards.find((card) => card.id === "paid_transactions")?.value, 8);
+  assert.equal(model.cards.find((card) => card.id === "transactions")?.value, 12);
   assert.equal(model.cards.find((card) => card.id === "total_users")?.value, 120);
+  assert.equal(model.cards.find((card) => card.id === "new_users")?.value, 9);
   assert.equal(model.cards.find((card) => card.id === "feedback_count")?.value, 5);
-  assert.ok(model.notices.some((notice) => notice.includes("lượt truy cập website")));
+  assert.equal(model.cards.some((card) => card.id === "website_visitors"), false);
 });
 
 test("missing producer evidence remains missing instead of becoming zero", () => {
@@ -82,7 +82,7 @@ test("primary overview language is commercial Vietnamese, not developer terminol
   const model = buildOverviewModel(sources());
   const text = JSON.stringify(model);
   assert.doesNotMatch(text, /API|JWT|ClickHouse|endpoint|producer|telemetry/i);
-  for (const expected of ["Doanh thu đã thanh toán", "Giao dịch đã thanh toán", "Khách hàng", "Cần chú ý"])
+  for (const expected of ["Doanh thu đã thanh toán", "Tổng giao dịch", "Tổng người dùng", "Phản hồi người dùng", "Cần chú ý"])
     assert.ok(text.includes(expected), `missing ${expected}`);
   const component = readFileSync(new URL("../src/features/platform-admin/views/OverviewView.tsx", import.meta.url), "utf8");
   assert.match(component, /Tổng quan kinh doanh/);
@@ -102,13 +102,23 @@ test("dashboard wires Overview from independent A/B/C reads before legacy operat
 });
 
 
+test("overview puts real revenue trend directly below the core KPI row for the selected period", () => {
+  const view = readFileSync(new URL("../src/features/platform-admin/views/OverviewView.tsx", import.meta.url), "utf8");
+  const dashboard = readFileSync(new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url), "utf8");
+  assert.match(view, /import \{ TrendChart \}/);
+  assert.match(view, /sources\.revenue\.kind === "ready"/);
+  assert.match(view, /Xu hướng doanh thu/);
+  assert.match(view, /periodLabel/);
+  assert.match(view, /Chưa có dữ liệu xu hướng doanh thu/);
+  assert.match(dashboard, /periodLabel=\{rangeLabels\[rangePreset\]\}/);
+});
 test("commercial overview styling uses semantic theme tokens and responsive readable grids", () => {
   const css = readFileSync(new URL("../src/features/platform-admin/platform-admin.scss", import.meta.url), "utf8");
   for (const selector of ["platform-admin__overview", "platform-admin__metric-grid", "platform-admin__metric-card", "platform-admin__attention"])
     assert.ok(css.includes(selector), `missing ${selector}`);
   for (const token of ["var(--pa-surface)", "var(--pa-text)", "var(--pa-text-muted)", "var(--pa-line)"])
     assert.ok(css.includes(token), `missing semantic token ${token}`);
-  assert.match(css, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(css, /grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(css, /@media\s*\(max-width:\s*767px\)/);
 });
 
@@ -121,16 +131,16 @@ test("loading and permission failures stay distinct and never produce a false al
 
   const forbiddenCustomers = buildOverviewModel(sources({ overview: { key: "k", kind: "forbidden" as const } }));
   assert.equal(forbiddenCustomers.cards.find((card) => card.id === "total_users")?.availability, "forbidden");
-  assert.ok(forbiddenCustomers.notices.some((notice) => notice.includes("Không có quyền xem số liệu khách hàng")));
+  assert.ok(forbiddenCustomers.notices.some((notice) => notice.includes("Không có quyền xem số liệu người dùng")));
 
   const failedRevenue = buildOverviewModel(sources({ revenue: failed }));
   assert.ok(failedRevenue.notices.some((notice) => notice.includes("chưa thể xác minh doanh thu")));
 });
 
-test("livestream card states exactly what is measured instead of claiming confirmed external broadcast", () => {
-  const card = buildOverviewModel(sources()).cards.find((item) => item.id === "livestream_live");
-  assert.equal(card?.label, "Phiên đang ở trạng thái live");
-  assert.match(card?.helper || "", /chưa xác nhận tín hiệu phát ra nền tảng/i);
+test("executive overview keeps operational livestream metrics out of the core KPI row", () => {
+  const model = buildOverviewModel(sources());
+  assert.equal(model.cards.some((item) => item.id === "livestream_live"), false);
+  assert.equal(model.cards.length, 5);
 });
 
 test("overview uses one concise live status and keeps legacy navigation inside a semantic detail section", () => {
@@ -140,7 +150,7 @@ test("overview uses one concise live status and keeps legacy navigation inside a
   assert.match(view, /aria-busy=/);
   assert.equal((view.match(/role="status"/g) || []).length, 1);
   assert.match(view, /Khoảng thời gian/);
-  assert.match(view, /Trạng thái gần thời gian thực/);
+  assert.match(view, /Trạng thái dữ liệu/);
   assert.match(dashboard, /<section className="platform-admin__legacy-detail"/);
   assert.match(dashboard, /id="admin-legacy-title"/);
   assert.ok(dashboard.indexOf('role="tablist"') > dashboard.indexOf('id="admin-legacy-title"'));
@@ -156,12 +166,12 @@ test("realtime context text matches the actual query state instead of claiming e
   assert.match(realtimeContextLabel(ready(realtime)), /^cập nhật lúc /);
 });
 
-test("legacy livestream source preserves loading and forbidden semantics in the overview", () => {
+test("operational livestream state does not clutter the executive overview", () => {
   const loading = buildOverviewModel(sources({ livestreamNow: { availability: "loading", value: null } }));
-  assert.equal(loading.cards.find((card) => card.id === "livestream_live")?.availability, "loading");
   const forbidden = buildOverviewModel(sources({ livestreamNow: { availability: "forbidden", value: null } }));
-  assert.equal(forbidden.cards.find((card) => card.id === "livestream_live")?.availability, "forbidden");
-  assert.ok(forbidden.notices.some((notice) => notice.includes("trạng thái live")));
+  assert.equal(loading.cards.some((card) => card.id === "livestream_live"), false);
+  assert.equal(forbidden.cards.some((card) => card.id === "livestream_live"), false);
+  assert.equal(forbidden.notices.some((notice) => notice.includes("trạng thái live")), false);
 });
 
 test("overview announces only the settled summary and uses a truthful Vietnamese time context", () => {
@@ -192,4 +202,12 @@ test("legacy livestream adapter preserves loading and forbidden before Overview"
   const adapter = dashboard.slice(start, end);
   assert.match(adapter, /visible\.kind === "loading"[\s\S]*availability: "loading"/);
   assert.match(adapter, /visible\.kind === "forbidden"[\s\S]*availability: "forbidden"/);
+});
+
+test("overview transaction statuses come only from the revenue contract and stay missing, never zero, when unavailable", () => {
+  const view = readFileSync(new URL("../src/features/platform-admin/views/OverviewView.tsx", import.meta.url), "utf8");
+  for (const key of ["paid_count", "pending", "failed", "cancelled", "expired"])
+    assert.ok(view.includes(`["${key}", "`), key);
+  assert.match(view, /revenueData \? \(/);
+  assert.match(view, /platform-admin__empty-inline">Chưa có dữ liệu</);
 });
