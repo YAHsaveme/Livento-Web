@@ -17,7 +17,7 @@ export function ProductUsageView({ state }: { state: AdminQueryState<AnalyticsSu
     <h2 id="admin-studio-usage-title">Mức sử dụng Studio</h2>
     <p>Chỉ gồm người dùng đã đồng ý đo lường Studio, đã đăng nhập và có hoạt động; không trộn với khách truy cập website.</p>
     {state.kind !== "ready" ? <AdminState kind={state.kind === "idle" ? "loading" : state.kind} /> : <>
-      <div className="platform-admin__metric-grid tw:grid tw:gap-4 tw:md:grid-cols-2 tw:xl:grid-cols-4">
+      <div className="platform-admin__metric-grid tw:grid tw:gap-4">
         <MetricCard label="Người dùng Studio" {...state.data.summary.users} />
         <MetricCard label="Phiên sử dụng" {...state.data.summary.sessions} />
         <MetricCard label="Phiên mỗi người dùng" {...state.data.summary.sessions_per_user} />

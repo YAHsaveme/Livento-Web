@@ -48,6 +48,8 @@ export async function readDashboard(
   signal: AbortSignal,
 ): Promise<Dashboard> {
   if (!hasPlatformClaim(token)) throw new PlatformReadError(403);
+  // Legacy payload includes entity records; withhold until an aggregate projection is verified.
+  if (!verifiedAggregateRoutes.has("dashboard")) throw new PlatformReadError(404);
   const params = queryString(query);
   const base = adminBase();
   const response = await fetch(`${base}/platform-admin/dashboard?${params}`, {

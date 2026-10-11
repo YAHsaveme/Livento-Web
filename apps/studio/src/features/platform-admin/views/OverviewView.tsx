@@ -83,7 +83,7 @@ export function OverviewView({
         </p>
       ) : null}
 
-      <div className="platform-admin__metric-grid tw:grid tw:gap-4 tw:md:grid-cols-2 tw:xl:grid-cols-5" aria-busy={loading}>
+      <div className="platform-admin__metric-grid tw:grid tw:gap-4" aria-busy={loading}>
         {model.cards.map((card) => (
           <MetricCard
             key={card.id}

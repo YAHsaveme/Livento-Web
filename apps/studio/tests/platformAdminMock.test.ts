@@ -63,7 +63,8 @@ test("all mock readers provide rich scoped aggregates without fetching or login"
       assert.equal((await mock.readGeography("", q)).website.regions.length, 3);
       assert.ok((await mock.readDataQuality("", q)).studio.region_coverage_percent.value! > 0);
       assert.equal((await mock.readFeedbackSummary("", q)).rating_distribution.length, 5);
-      assert.equal((await mock.readAdminMerchants("", q)).items.length, 25);
+      assert.equal((await mock.readAdminMerchants("", q)).items.length, 0);
+      assert.equal(revenue.by_merchant.length, 0);
       assert.ok((await mock.readAuditSecurity("", q)).items.length > 0);
       assert.ok((await mock.readDashboard("", q)).metrics.length > 15);
     }

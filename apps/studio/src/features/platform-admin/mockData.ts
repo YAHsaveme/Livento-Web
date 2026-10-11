@@ -63,19 +63,14 @@ export async function readAdminRevenue(_t: string, q: P): Promise<C.AdminRevenue
       paid_count: [120, 360, 640][i],
       revenue_vnd: [120, 360, 640][i] * 400000,
     })),
-    by_merchant: [{ id: "SAMPLE-WORKSPACE-01", paid_count: 40, revenue_vnd: 16000000 }],
+    by_merchant: [],
     limit: q.limit,
     offset: q.offset,
   };
 }
 export async function readAdminMerchants(_t: string, q: P): Promise<C.AdminMerchantsV2> {
   return {
-    items: Array.from({ length: Math.max(0, Math.min(q.limit, 48 - q.offset)) }, (_, i) => ({
-      id: "SAMPLE-WORKSPACE-" + (q.offset + i + 1),
-      name: "SAMPLE Company " + (q.offset + i + 1),
-      created_at: q.from,
-      customers: 24 + i * 3,
-    })),
+    items: [],
     total: 48,
     limit: q.limit,
     offset: q.offset,

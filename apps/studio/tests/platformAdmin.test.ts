@@ -177,39 +177,17 @@ test("time windows and pagination stay bounded before any network call", () => {
   ])
     assert.throws(() => queryString({ ...query, ...change }));
 });
-test("admin reads use frozen separate bearer, no cookies, no demo fallback, and propagate cancellation", async () => {
-  const token = jwt();
-  const controller = new AbortController();
-  globalThis.fetch = async (url, options) => {
-    assert.match(String(url), /^\/api\/v1\/platform-admin\/dashboard\?/);
-    assert.equal(new Headers(options?.headers).get("Authorization"), `Bearer ${token}`);
-    assert.equal(options?.credentials, "omit");
-    assert.equal(options?.cache, "no-store");
-    assert.equal(options?.signal, controller.signal);
-    return Response.json(dashboard);
-  };
-  assert.deepEqual(await readDashboard(token, query, controller.signal), dashboard);
-  globalThis.fetch = async () =>
-    Response.json({ ...dashboard, merchants: { ...dashboard.merchants, offset: 25 } });
-  await assert.rejects(readDashboard(token, query, controller.signal), /MISMATCHED_RESPONSE_SCOPE/);
-  globalThis.fetch = async () =>
-    Response.json({ error: { message: "private secret" } }, { status: 403 });
-  await assert.rejects(
-    readDashboard(token, query, controller.signal),
-    (error) =>
-      error instanceof PlatformReadError &&
-      error.status === 403 &&
-      !error.message.includes("secret"),
-  );
+test("legacy entity dashboard is withheld before HTTP", async () => {
+  const original = globalThis.fetch;
   let calls = 0;
-  globalThis.fetch = async () => {
-    calls++;
-    throw new DOMException("aborted", "AbortError");
-  };
-  await assert.rejects(readDashboard(jwt({ role: "owner" }), query, controller.signal));
-  assert.equal(calls, 0);
-  await assert.rejects(readDashboard(token, query, controller.signal), { name: "AbortError" });
+  globalThis.fetch = async () => { calls++; throw new Error("must not fetch records"); };
+  try {
+    await assert.rejects(readDashboard(jwt(), query, new AbortController().signal), { status: 404 });
+    await assert.rejects(readDashboard(jwt({ role: "owner" }), query, new AbortController().signal), { status: 403 });
+    assert.equal(calls, 0);
+  } finally { globalThis.fetch = original; }
 });
+
 test("misplaced platform token has no merchant read or write path", async () => {
   const client = new LiventoApi();
   client.setTokens({ access_token: jwt(), refresh_token: "", expires_in: 600 });

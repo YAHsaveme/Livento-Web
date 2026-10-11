@@ -163,7 +163,14 @@ async function pageFor(base, width, adminToken, handler, ignoreCancellation = fa
       body: '{"error":{"code":"NOT_MOCKED"}}',
     });
   });
+  if (handler) await page.route("**/src/features/platform-admin/client.ts", async route => {
+    const response = await route.fetch();
+    const source = await response.text();
+    assert.ok(source.includes('if (!verifiedAggregateRoutes.has("dashboard")) throw new PlatformReadError(404);'), 'fixture-only override must match the production privacy gate');
+    await route.fulfill({ response, body: source.replace('if (!verifiedAggregateRoutes.has("dashboard")) throw new PlatformReadError(404);', '') });
+  });
   await page.goto(`${base}/quan-tri-he-thong`);
+
   return { page, errors, requests, dataRequests };
 }
 const fulfill = (route, body, status = 200) => {
@@ -212,9 +219,10 @@ async function noOverflow(page) {
       const views = await navigation.locator('option').evaluateAll(options => options.map(o => o.value));
       for (const theme of ["light", "dark"]) {
         await preview.page.getByRole('button', { name: theme === "light" ? /^Sáng:/ : /^Tối:/ }).click();
+        await preview.page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
         for (const view of views) {
           // Desktop navigation uses buttons; mobile uses the compact select.
-          if (width === 390) await navigation.selectOption(view);
+          if (await navigation.isVisible()) await navigation.selectOption(view);
           else {
             const label = await navigation.locator(`option[value="${view}"]`).textContent();
             await preview.page.locator('.platform-admin__navigation-tabs').getByRole('button', { name: label, exact: true }).click();
@@ -245,7 +253,7 @@ async function noOverflow(page) {
           await preview.page.screenshot({ path: path.join(output, `mock-${view}-${theme}-${width}.png`), fullPage: true });
         }
       }
-      if (width === 390) await navigation.selectOption('overview');
+      if (await navigation.isVisible()) await navigation.selectOption('overview');
       else await preview.page.locator('.platform-admin__navigation-tabs').getByRole('button', { name: 'Tổng quan', exact: true }).click();
       await preview.page.locator('.platform-admin__overview-heading').waitFor({ state: 'visible' });
       await preview.page.clock.install();
@@ -265,7 +273,7 @@ async function noOverflow(page) {
       assert.deepEqual(preview.errors, []);
       await preview.page.close();
     }
-    for (const width of [390, 768, 1024, 1440, 1920, 2560]) {
+    for (const width of [390, 768, 1024, 1280, 1440, 1920, 2560]) {
       const shell = await pageFor(mockPreview, width, "");
       await shell.page.locator('.platform-admin__metric-card').first().waitFor();
       const geometry = await shell.page.evaluate(() => {
@@ -279,12 +287,16 @@ async function noOverflow(page) {
           workspaceX: workspace.x, workspaceW: workspace.width,
           sidebarW: sidebar.width, sidebarH: sidebar.height, sidebarRadius: getComputedStyle(document.querySelector('.platform-admin__sidebar')).borderTopLeftRadius,
           barRight: bar.right, bodyRight: body.right,
+          sidebarPosition: getComputedStyle(document.querySelector(".platform-admin__sidebar")).position,
+          columns: getComputedStyle(document.querySelector(".platform-admin__metric-grid")).gridTemplateColumns.split(" ").filter(track => parseFloat(track) > 0).length,
         };
       });
       assert.ok(geometry.scrollW <= geometry.vw, 'No horizontal overflow at ' + width);
       if (width >= 1024) {
         assert.equal(Math.round(geometry.workspaceW), geometry.vw, 'Workspace must span the full viewport at ' + width);
         assert.equal(geometry.workspaceX, 0);
+        assert.equal(geometry.sidebarPosition, 'sticky');
+        if (width >= 1600) assert.equal(geometry.columns, 5, 'five KPI cards fill wide grid');
         assert.ok(Math.abs(geometry.sidebarH - geometry.vh) <= 1, 'Sidebar rail must be full viewport height at ' + width);
         assert.equal(geometry.sidebarRadius, '0px', 'Sidebar must be an edge-to-edge rail');
         assert.ok(geometry.sidebarW >= 232 && geometry.sidebarW <= 288, 'Sidebar rail width stays within clamp at ' + width);
@@ -297,7 +309,50 @@ async function noOverflow(page) {
       assert.deepEqual(shell.errors, []);
       await shell.page.close();
     }
-    console.log("PASS: full-viewport shell geometry at 390/768/1024/1440/1920/2560px.");
+    for (const [width, height, zoom] of [[1280,600,1],[1280,800,1],[1440,900,1],[1440,960,1],[1440,1100,1],[1440,1101,1],[1920,1200,1],[960,540,2]]) {
+      const shell = await pageFor(mockPreview, width, "");
+      await shell.page.setViewportSize({ width, height });
+      await shell.page.locator('.platform-admin__metric-card').first().waitFor();
+      if (zoom === 2) {
+        // 1920x1080 physical pixels at 200%: 960x540 CSS pixels and DPR 2.
+        // This verifies browser reflow; it does not simulate the browser toolbar.
+        const cdp = await shell.page.context().newCDPSession(shell.page);
+        await cdp.send('Emulation.setDeviceMetricsOverride', {width,height,deviceScaleFactor:2,mobile:false});
+        assert.deepEqual(await shell.page.evaluate(() => [innerWidth,innerHeight,devicePixelRatio]),[960,540,2]);
+      }
+      for (const theme of ['light','dark']) {
+        await shell.page.locator('.platform-admin__theme-options button').nth(theme === 'dark' ? 1 : 0).click();
+        await shell.page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))));
+        for (const fraction of [0,.5,1]) {
+          await shell.page.evaluate(f => scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*f),fraction);
+          await noOverflow(shell.page);
+          const layout = await shell.page.evaluate(() => {
+            const rail = document.querySelector('.platform-admin__sidebar');
+            const header = document.querySelector('.platform-admin__bar');
+            return { railPosition:getComputedStyle(rail).position, headerPosition:getComputedStyle(header).position, nested:[...document.querySelectorAll('main.platform-admin *')].filter(el => /auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight+1).map(el=>el.className) };
+          });
+          assert.deepEqual(layout.nested,[], 'document is the only vertical scroll owner');
+          if (width >= 1024) assert.equal(await shell.page.locator('.platform-admin__navigation-compact').isVisible(), height <= 1100);
+          const controls = await shell.page.locator('.platform-admin__sidebar button:visible, .platform-admin__sidebar select:visible').evaluateAll(nodes => nodes.map(el=>el.getBoundingClientRect().bottom));
+          assert.ok(controls.length > 0 && controls.every(bottom => bottom <= (zoom === 2 ? 540 : height)), 'sidebar navigation remains within viewport at '+width+'x'+height+' controls='+controls);
+          assert.equal(layout.headerPosition,'static','mock banner and header never stack sticky');
+          await shell.page.screenshot({path:path.join(output,`acceptance-${width}x${height}-zoom${zoom}-${theme}-${fraction}.png`)});
+        }
+      }
+      await shell.page.emulateMedia({reducedMotion:'reduce',forcedColors:'active'});
+      await noOverflow(shell.page);
+      await shell.page.locator('.platform-admin__skip-link').focus();
+      await shell.page.keyboard.press('Enter');
+      assert.equal(await shell.page.evaluate(()=>document.activeElement.id),'admin-content');
+      assert.deepEqual(shell.dataRequests,[]);
+      await shell.page.close();
+    }
+    const blocked = await pageFor(enabled,1280,token());
+    await blocked.page.getByRole('heading',{name:'B\u1ea3ng qu\u1ea3n tr\u1ecb ch\u01b0a \u0111\u01b0\u1ee3c b\u1eadt'}).waitFor();
+    assert.deepEqual(blocked.requests,[],'unverified/entity routes blocked before HTTP');
+    await blocked.page.close();
+    console.log("PASS: short-height, top/middle/bottom, light/dark, 200% zoom-equivalent reflow (960x540 CSS, DPR2), single scroll owner and production privacy gate.");
+    console.log("PASS: full-viewport shell geometry at 390/768/1024/1280/1440/1920/2560px.");
     console.log("PASS: local mock preview without account/API; 14 views, D/W/M/Y, light/dark, 390/1440px, keyboard, reduced motion and forced colors.");
     const savedToken = token('sample-stored-operator');
     const storedSession = await pageFor(mockPreview, 390, savedToken);
@@ -354,7 +409,7 @@ async function noOverflow(page) {
       assert.match(await estimate("livekit"), /Chưa có dữ liệu/);
       assert.equal(await ready.page.locator(".platform-admin__estimate").count(), 4);
       // Tabs: one group at a time, first group open by default.
-      assert.equal(await ready.page.getByRole("tabpanel", { includeHidden: true }).count(), 6);
+      assert.equal(await ready.page.getByRole("tabpanel", { includeHidden: true }).count(), 5);
       assert.equal(await ready.page.getByRole("tabpanel", { includeHidden: false }).count(), 1);
       assert.equal(
         await ready.page
@@ -363,13 +418,6 @@ async function noOverflow(page) {
           .then((t) => t.startsWith("Vận hành")),
         true,
       );
-      await ready.page.getByRole("tab", { name: /^Theo doanh nghiệp/ }).click();
-      assert.equal(await ready.page.getByRole("tabpanel", { includeHidden: false }).count(), 1);
-      await ready.page.getByRole("button", { name: "Trang sau", exact: true }).click();
-      await ready.page.getByText("Trang 2", { exact: true }).waitFor();
-      assert.ok(ready.requests.some((url) => url.includes("offset=25")));
-      await ready.page.getByLabel("Khoảng thời gian").selectOption("31d");
-      await ready.page.getByText("Trang 1", { exact: true }).waitFor();
       assert.ok(ready.requests.some((request) => request.includes("/platform-admin/dashboard")));
       assert.ok(
         ready.requests.every(
@@ -471,11 +519,7 @@ async function noOverflow(page) {
         "50",
       );
       assert.equal(await businessMetric(/^Đơn hàng$/).textContent(), "Chưa có dữ liệu");
-      assert.equal(await business.page.locator(".platform-admin__top-merchants li").count(), 5);
-      assert.match(
-        await business.page.locator(".platform-admin__top-merchants li").first().textContent(),
-        /000000000006.*60 phút/,
-      );
+      assert.equal(await business.page.locator(".platform-admin__top-merchants li").count(), 0);
       assert.equal(await business.page.getByText("PRIVATE_", { exact: false }).count(), 0);
       assert.deepEqual(business.errors, []);
       await noOverflow(business.page);
@@ -638,11 +682,11 @@ async function noOverflow(page) {
     const merchantCalls = [];
     const misplacedErrors = [];
     misplaced.on("pageerror", error => misplacedErrors.push(error.message));
-    await misplaced.route("**/src/main.tsx", async (route) => {
+    await misplaced.route("**/src/App.tsx*", async (route) => {
       const original = await route.fetch();
       await route.fulfill({
         response: original,
-        body: `const {api: isolatedApi}=await import('/src/api.ts');isolatedApi.setTokens(${JSON.stringify({ access_token: token(), refresh_token: "", expires_in: 600 })});\n${await original.text()}`,
+        body: (await original.text()).replace('function App() {', `api.setTokens(${JSON.stringify({ access_token: token(), refresh_token: "", expires_in: 600 })});\nfunction App() {`),
       });
     });
     await misplaced.route("**/api/v1/**", (route) => {
@@ -653,7 +697,7 @@ async function noOverflow(page) {
     await misplaced
       .getByRole("heading", { name: "Không có quyền vận hành doanh nghiệp" })
       .waitFor().catch(async error => {
-        throw new Error(`${error.message}; page errors: ${JSON.stringify(misplacedErrors)}; page: ${await misplaced.locator('body').innerText()}`);
+        throw new Error(`${error.message}; page errors: ${JSON.stringify(misplacedErrors)}`);
       });
     assert.deepEqual(merchantCalls, []);
     await misplaced.close();

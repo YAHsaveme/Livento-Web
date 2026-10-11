@@ -2144,8 +2144,7 @@
   height: 100vh;
   height: 100dvh;
   min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: visible;
   padding: 18px 14px 24px;
   border: 0;
   border-right: 1px solid var(--pa-line);
@@ -2578,8 +2577,8 @@
 }
 
 @media (min-width: 1024px) {
-  .platform-admin__navigation-compact {
-    display: none !important;
+  .platform-admin__sidebar .platform-admin__navigation-compact {
+    display: none;
   }
 }
 
@@ -2636,4 +2635,11 @@
     max-width: 2200px;
     margin-inline: auto;
   }
+}
+
+/* Short desktop uses compact navigation so the document remains the scroll owner. */
+@media (min-width: 1024px) and (max-height: 1100px) {
+  .platform-admin__sidebar { display: block; }
+  .platform-admin__sidebar .platform-admin__navigation-groups { display: none; }
+  .platform-admin__sidebar .platform-admin__navigation-compact { display: block; }
 }

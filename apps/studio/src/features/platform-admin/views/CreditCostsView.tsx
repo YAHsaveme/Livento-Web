@@ -2,7 +2,7 @@ import { LegacyOperationalMetricGrid, type LegacyDashboardViewState } from "./Le
 
 const metrics = [
   { id: "live_credit_minutes_used", label: "Live Credit đã dùng", helper: "Số phút ghi nợ ròng sau hiệu chỉnh." },
-  { id: "live_credit_minutes_sold", label: "Live Credit đã cấp", helper: "Cấp credit không đồng nghĩa doanh thu đã thanh toán." },
+  { id: "credit_granted_minutes", label: "Live Credit đã cấp", helper: "Cấp credit không đồng nghĩa doanh thu đã thanh toán." },
   { id: "live_credit_minutes_refunded", label: "Credit được hiệu chỉnh hoàn lại", helper: "Không đồng nghĩa hoàn tiền cho khách hàng." },
   { id: "provider_cost_per_live_minute", label: "Chi phí dịch vụ mỗi phút live", helper: "Chỉ hiện khi nguồn chi phí được xác minh." },
   { id: "estimated_cost_per_live_minute", label: "Chi phí ước tính mỗi phút live", helper: "Ước tính theo cấu hình, không phải chi phí thực tế." },

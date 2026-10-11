@@ -6,7 +6,6 @@ import liventoLogo from "./livento-admin-brand";
 import {
   PlatformReadError,
   loginPlatformAdmin,
-  readAdminMerchants as realreadAdminMerchants,
   readAdminOverview as realreadAdminOverview,
   readAdminRevenue as realreadAdminRevenue,
   readAuditSecurity as realreadAuditSecurity,
@@ -352,7 +351,6 @@ export function PlatformAdminDashboard() {
   const mock = platformAdminMockFlag();
   const realToken = useSyncExternalStore(platformSession.subscribe, platformSession.read);
   const token = mock ? "local-preview-only" : realToken;
-  const readAdminMerchants = mock ? mockData.readAdminMerchants : realreadAdminMerchants;
   const readAdminOverview = mock ? mockData.readAdminOverview : realreadAdminOverview;
   const readAdminRevenue = mock ? mockData.readAdminRevenue : realreadAdminRevenue;
   const readAuditSecurity = mock ? mockData.readAuditSecurity : realreadAuditSecurity;
@@ -407,11 +405,9 @@ export function PlatformAdminDashboard() {
   const [state, setState] = useState<ReadState | null>(null);
   const [activeView, setActiveView] = useState<AdminViewID>("overview");
   const activeNavigationLabel = fullNavigationItems.find(([id]) => id === activeView)?.[1] ?? "Tổng quan";
-  const [merchantOffset, setMerchantOffset] = useState(0);
   const [auditOffset, setAuditOffset] = useState(0);
   function resetScopedOffsets() {
     setOffset(0);
-    setMerchantOffset(0);
     setAuditOffset(0);
   }
   function applyRangePreset(preset: AdminRangePreset) {
@@ -493,13 +489,6 @@ export function PlatformAdminDashboard() {
     key: `feedback|${v2Key}`,
     enabled: authorized && (activeView === "overview" || activeView === "feedback"),
     load: (signal) => readFeedbackSummary(token, v2Range, signal),
-  });
-  const merchantsQuery = { ...v2Range, limit: 25, offset: merchantOffset };
-  const merchantsState = useAdminQuery({
-    token,
-    key: `merchants|${v2Key}|${merchantOffset}`,
-    enabled: authorized && activeView === "merchants",
-    load: (signal) => readAdminMerchants(token, merchantsQuery, signal),
   });
 
 
@@ -591,9 +580,6 @@ export function PlatformAdminDashboard() {
       total: section.shown.length,
       measured: section.shown.filter((item) => item.availability === "available").length,
     })),
-    ...(sections.length > 0
-      ? [{ id: "merchant-list", title: "Theo doanh nghiệp", total: 0, measured: null }]
-      : []),
   ];
   const active = tabs.some((item) => item.id === tab) ? tab : (tabs[0]?.id ?? "");
   const liveMetric = visible?.kind === "ready"
@@ -741,7 +727,7 @@ export function PlatformAdminDashboard() {
               </details>
             </aside>
           ) : null}
-          <div className="platform-admin__bar tw:relative tw:z-40 tw:backdrop-blur-xl tw:lg:sticky tw:lg:top-0">
+          <div className="platform-admin__bar tw:z-40 tw:backdrop-blur-xl">
             <header className="platform-admin__header tw:flex tw:flex-wrap tw:items-center tw:gap-3">
               <div className="platform-admin__title">
                 <h1>{activeNavigationLabel}</h1>
@@ -982,118 +968,17 @@ export function PlatformAdminDashboard() {
                         </dl>
                       </section>
                     )}
-                    {category === "business" && !!visible.data.business_top_merchants?.length && (
-                      <section
-                        aria-labelledby="admin-top-merchants"
-                        className="platform-admin__top-merchants"
-                      >
-                        <h3 id="admin-top-merchants">5 doanh nghiệp dùng nhiều phút nhất</h3>
-                        <p className="platform-admin__explanation">
-                          Mã doanh nghiệp và phút ghi nợ trong kỳ, trước hiệu chỉnh.
-                        </p>
-                        <ol>
-                          {visible.data.business_top_merchants.map((merchant) => (
-                            <li key={merchant.merchant_id}>
-                              <code>{merchant.merchant_id}</code>
-                              <strong>
-                                {new Intl.NumberFormat("vi-VN", {
-                                  maximumFractionDigits: 2,
-                                }).format(merchant.minutes)}{" "}
-                                phút
-                              </strong>
-                            </li>
-                          ))}
-                        </ol>
-                      </section>
-                    )}
                   </section>
                 );
               })}
             </div>
-            <section
-              className="platform-admin__section platform-admin__merchants"
-              role="tabpanel"
-              aria-labelledby="admin-tab-merchant-list"
-              id="admin-merchant-list"
-              hidden={active !== "merchant-list"}
-            >
-              <h2>Phiên theo doanh nghiệp</h2>
-              <label className="platform-admin__perpage">
-                Doanh nghiệp mỗi trang
-                <select
-                  value={limit}
-                  onChange={(event) => {
-                    setLimit(Number(event.target.value));
-                    setOffset(0);
-                  }}
-                >
-                  <option value={25}>25</option>
-                  <option value={50}>50</option>
-                  <option value={100}>100</option>
-                </select>
-              </label>
-              {visible.data.merchants.items.length === 0 ? (
-                <p className="platform-admin__empty">
-                  Không có doanh nghiệp trong trang dữ liệu này.
-                </p>
-              ) : (
-                <div className="platform-admin__table-wrap" tabIndex={0}>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th scope="col">Mã doanh nghiệp</th>
-                        <th scope="col">Số phiên</th>
-                        <th scope="col">Biên lợi nhuận</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visible.data.merchants.items.map((item) => (
-                        <tr key={item.merchant_id}>
-                          <th scope="row">
-                            <code>{item.merchant_id}</code>
-                          </th>
-                          <td data-label="Số phiên" data-availability={item.sessions.availability}>
-                            <MetricValue metric={item.sessions} />
-                          </td>
-                          <td
-                            data-label="Biên lợi nhuận"
-                            data-availability={item.margin.availability}
-                          >
-                            <MetricValue metric={item.margin} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              <nav className="platform-admin__pagination" aria-label="Trang doanh nghiệp">
-                <button
-                  type="button"
-                  className="platform-admin__ghost"
-                  disabled={offset === 0}
-                  onClick={() => setOffset(Math.max(0, offset - limit))}
-                >
-                  Trang trước
-                </button>
-                <span>Trang {Math.floor(offset / limit) + 1}</span>
-                <button
-                  type="button"
-                  className="platform-admin__ghost"
-                  disabled={!visible.data.merchants.has_more || offset + limit > 10000}
-                  onClick={() => setOffset(offset + limit)}
-                >
-                  Trang sau
-                </button>
-              </nav>
-            </section>
           </>
         )}
         </section>
         </> : null}
         {activeView === "revenue" ? <RevenueView state={revenueState} periodLabel={rangeLabels[rangePreset]} /> : null}
         {activeView === "users" ? <UsersView state={overviewState} /> : null}
-        {activeView === "merchants" ? <MerchantsView state={merchantsState} onPageChange={setMerchantOffset} /> : null}
+        {activeView === "merchants" ? <MerchantsView /> : null}
         {activeView === "web-analytics" ? <WebAnalyticsView state={webState} /> : null}
         {activeView === "studio-usage" ? <ProductUsageView state={studioState} /> : null}
         {activeView === "realtime" ? <RealtimeView state={realtimeState} livestreamNow={livestreamNow} /> : null}

@@ -11,7 +11,7 @@ export function WebAnalyticsView({ state }: { state: AdminQueryState<AnalyticsSu
     <h2 id="admin-web-title">Website</h2>
     <p>Chỉ số first-party từ các lượt truy cập đã đồng ý đo lường. Khách truy cập website không được tính là người dùng Studio.</p>
     {state.kind !== "ready" ? <AdminState kind={state.kind === "idle" ? "loading" : state.kind} /> : <>
-      <div className="platform-admin__metric-grid tw:grid tw:gap-4 tw:md:grid-cols-2 tw:xl:grid-cols-4">
+      <div className="platform-admin__metric-grid tw:grid tw:gap-4">
         <MetricCard label="Khách truy cập website" {...state.data.summary.users} />
         <MetricCard label="Phiên truy cập" {...state.data.summary.sessions} />
         <MetricCard label="Phiên mỗi khách" {...state.data.summary.sessions_per_user} />

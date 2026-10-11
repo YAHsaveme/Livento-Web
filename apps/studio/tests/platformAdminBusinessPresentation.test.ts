@@ -50,8 +50,8 @@ test("survey eligibility is aggregate-only and never exposes contact PII or send
   assert.doesNotMatch(source, /download=|>\s*Xuất|gửi khảo sát|copy-all|>\s*Gửi\b/i);
 });
 
-test("remaining tabular non-PII merchant view provides an accessible caption", () => {
-  assert.match(view("MerchantsView"), /<DataTable[\s\S]*caption=/);
+test("merchant area withholds entity records", () => {
+  assert.doesNotMatch(view("MerchantsView"), /DataTable|row\.|state\.data|onPageChange/);
 });
 
 test("dashboard reaches aggregate business views without PII readers", () => {
@@ -59,7 +59,7 @@ test("dashboard reaches aggregate business views without PII readers", () => {
   const navigation = readFileSync(new URL("../src/features/platform-admin/AdminNavigation.tsx", import.meta.url), "utf8");
   for (const name of ["RevenueView", "UsersView", "MerchantsView", "FeedbackView", "SurveyContactsPanel"])
     assert.ok(dashboard.includes(name), `dashboard must render ${name}`);
-  for (const reader of ["readAdminOverview", "readAdminMerchants", "readFeedbackSummary"])
+  for (const reader of ["readAdminOverview", "readFeedbackSummary"])
     assert.ok(dashboard.includes(reader), `dashboard must load ${reader}`);
   assert.doesNotMatch(dashboard, /readAdminUsers|readFeedbackPage|readSurveyContacts/);
   for (const id of ["overview", "revenue", "users", "merchants", "feedback"])
@@ -74,15 +74,12 @@ test("customer aggregate view never sends free-text identity search or individua
   assert.match(dashboard, /<UsersView state=\{overviewState\}/);
 });
 
-test("only merchant pagination remains for business detail rows", () => {
+test("aggregate-only dashboard withholds entity rows and pagination", () => {
   const dashboard = readFileSync(new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url), "utf8");
-  const merchants = view("MerchantsView");
-  assert.match(dashboard, /merchantOffset/);
-  assert.match(merchants, /onPageChange/);
-  assert.match(dashboard, /setMerchantOffset\(0\)/);
-  assert.match(dashboard, /offset:\s*merchantOffset/);
-  assert.doesNotMatch(dashboard, /feedbackOffset|surveyOffset|setFeedbackOffset|setSurveyOffset/);
+  assert.doesNotMatch(dashboard, /merchantOffset|readAdminMerchants|merchant_id|business_top_merchants|merchants\.items/);
+  assert.doesNotMatch(view("MerchantsView"), /DataTable|row\.|onPageChange/);
 });
+
 test("admin client exposes no individual PII reader call surface", () => {
   const client = readFileSync(new URL("../src/features/platform-admin/client.ts", import.meta.url), "utf8");
   for (const reader of ["readAdminUsers", "readFeedbackPage", "readSurveyContacts"])

@@ -10,7 +10,7 @@ export function RevenueView({ state, periodLabel }: { state: AdminQueryState<Adm
     <h2 id="admin-revenue-title">Doanh thu</h2>
     {state.kind !== "ready" ? <AdminState kind={state.kind === "idle" ? "loading" : state.kind} /> : <>
       <p>Phân tích doanh thu: <strong>{periodLabel}</strong>. Khoản thu dịch vụ LIVENTO, tách biệt với GMV doanh nghiệp. Chưa xác nhận quy tắc hoàn tiền và thời điểm ghi nhận.</p>
-      <div className="platform-admin__metric-grid tw:grid tw:gap-4 tw:md:grid-cols-2 tw:xl:grid-cols-4">
+      <div className="platform-admin__metric-grid tw:grid tw:gap-4">
         <MetricCard label="Doanh thu đã thanh toán" {...state.data.paid_revenue_vnd} format={vnd} />
         <MetricCard label="Tổng giao dịch" value={state.data.transactions} availability={state.data.transactions === null ? "unknown" : "available"} />
         <MetricCard label="Đã thanh toán" value={state.data.paid_count} availability={state.data.paid_count === null ? "unknown" : "available"} />

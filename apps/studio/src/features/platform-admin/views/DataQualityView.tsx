@@ -6,7 +6,7 @@ import { MetricCard } from "../components/MetricCard";
 function QualitySurface({ title, data }: { title: string; data: AnalyticsQualitySurfaceV2 }) {
   return <section aria-label={title}>
     <h3>{title}</h3>
-    <div className="platform-admin__metric-grid tw:grid tw:gap-4 tw:md:grid-cols-2 tw:xl:grid-cols-4">
+    <div className="platform-admin__metric-grid tw:grid tw:gap-4">
       <MetricCard label="Độ mới của dữ liệu" {...data.source_freshness_seconds} unit="giây" />
       <MetricCard label="Độ trễ ghi nhận trung bình" {...data.average_ingestion_lag_seconds} unit="giây" />
       <MetricCard label="Độ phủ khu vực gần đúng" {...data.region_coverage_percent} unit="%" />
