@@ -58,12 +58,20 @@ const excluded = new Set([
   "playwright-report",
   "__pycache__",
 ]);
+// Tailwind v4 needs a plain CSS entrypoint for its Vite plugin; authored Admin styling stays in SCSS.
+const allowedFrontendCss = new Set([
+  "apps/studio/src/features/platform-admin/platform-admin.tailwind.css",
+]);
 function inspect(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const filename = path.join(directory, entry.name);
     if (entry.isDirectory()) {
       if (!excluded.has(entry.name)) inspect(filename);
-    } else if (entry.isFile() && /\.(css|go|exe|tf|sql)$/.test(entry.name)) {
+    } else if (
+      entry.isFile() &&
+      /\.(css|go|exe|tf|sql)$/.test(entry.name) &&
+      !allowedFrontendCss.has(path.relative(root, filename).split(path.sep).join("/"))
+    ) {
       errors.push(
         `Unexpected source/artifact in frontend: ${path.relative(root, filename)}; use SCSS or the API repository`,
       );
