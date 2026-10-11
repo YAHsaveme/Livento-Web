@@ -147,7 +147,11 @@ const ProfessionalLiveStudio = lazy(() =>
 function App() {
   const token = useSyncExternalStore(subscribeAccessToken, readAccessToken);
   if (normalizeRoutePath(window.location.pathname) === routePaths.platformAdmin) {
-    return (platformAdminMockFlag() || platformAdminFlag()) ? <PlatformAdminDashboard /> : <NotFoundPage />;
+    return platformAdminMockFlag() || platformAdminFlag() ? (
+      <PlatformAdminDashboard />
+    ) : (
+      <NotFoundPage />
+    );
   }
   if (isPlatformToken(token)) {
     return (

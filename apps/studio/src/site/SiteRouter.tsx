@@ -121,7 +121,7 @@ export function SiteRouter() {
       page = <DashboardApp />;
       break;
     case routePaths.platformAdmin:
-      page = (platformAdminMockFlag() || platformAdminFlag()) ? <DashboardApp /> : <NotFoundPage />;
+      page = platformAdminMockFlag() || platformAdminFlag() ? <DashboardApp /> : <NotFoundPage />;
       break;
     case routePaths.runtimeOperations:
       page = <RuntimeOperations />;
@@ -133,7 +133,9 @@ export function SiteRouter() {
   return (
     <>
       <Suspense fallback={<LiventoLoader />}>{page}</Suspense>
-      {!(currentPath() === routePaths.platformAdmin && platformAdminMockFlag()) && <PWAStatusNotice />}
+      {!(currentPath() === routePaths.platformAdmin && platformAdminMockFlag()) && (
+        <PWAStatusNotice />
+      )}
       {currentPath() !== routePaths.runtimeOperations &&
         currentPath() !== routePaths.platformAdmin && <SupportDock />}
       {currentPath() !== routePaths.platformAdmin && <WebAnalyticsConsent path={currentPath()} />}

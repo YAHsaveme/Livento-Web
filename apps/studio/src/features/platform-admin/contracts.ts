@@ -181,7 +181,10 @@ export function metricValue(metric: Metric): string {
 // Admin V2 A/B/C read contracts. These parsers deliberately fail closed before UI rendering.
 export type Availability = "available" | "unknown" | "unsupported";
 export type AnalyticsAvailability = Availability | "unavailable";
-export interface AdminWindow { from: string; to: string }
+export interface AdminWindow {
+  from: string;
+  to: string;
+}
 export interface MeasuredValue {
   availability: AnalyticsAvailability;
   value: number | null;
@@ -296,7 +299,12 @@ function nonNegativeNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 function adminWindow(value: unknown): value is AdminWindow {
-  return record(value) && validDate(value.from) && validDate(value.to) && Date.parse(value.to) > Date.parse(value.from);
+  return (
+    record(value) &&
+    validDate(value.from) &&
+    validDate(value.to) &&
+    Date.parse(value.to) > Date.parse(value.from)
+  );
 }
 function nullableDate(value: unknown): value is string | null {
   return value === null || validDate(value);
@@ -305,76 +313,215 @@ function nullableString(value: unknown): value is string | null {
   return value === null || typeof value === "string";
 }
 function measuredValue(value: unknown): value is MeasuredValue {
-  if (!record(value) || !["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability))) return false;
+  if (
+    !record(value) ||
+    !["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability))
+  )
+    return false;
   if (value.reason !== undefined && typeof value.reason !== "string") return false;
   return value.availability === "available" ? nonNegativeNumber(value.value) : value.value === null;
 }
 function timestampValue(value: unknown): value is TimestampValue {
-  if (!record(value) || !["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability))) return false;
+  if (
+    !record(value) ||
+    !["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability))
+  )
+    return false;
   if (value.reason !== undefined && typeof value.reason !== "string") return false;
   return value.availability === "available" ? validDate(value.value) : value.value === null;
 }
 function subscriptionV2(value: unknown): value is CustomerSubscriptionV2 {
-  return record(value) && uuidRE.test(String(value.tenant_id)) && uuidRE.test(String(value.plan_id)) &&
-    typeof value.plan_code === "string" && typeof value.plan_name === "string" && typeof value.status === "string" &&
-    nullableDate(value.current_period_start) && nullableDate(value.current_period_end);
+  return (
+    record(value) &&
+    uuidRE.test(String(value.tenant_id)) &&
+    uuidRE.test(String(value.plan_id)) &&
+    typeof value.plan_code === "string" &&
+    typeof value.plan_name === "string" &&
+    typeof value.status === "string" &&
+    nullableDate(value.current_period_start) &&
+    nullableDate(value.current_period_end)
+  );
 }
 function workspaceV2(value: unknown): value is CustomerWorkspaceV2 {
-  return record(value) && uuidRE.test(String(value.id)) && typeof value.name === "string" && typeof value.role === "string" &&
-    validDate(value.joined_at) && Array.isArray(value.subscriptions) && value.subscriptions.length <= 100 && value.subscriptions.every(subscriptionV2);
+  return (
+    record(value) &&
+    uuidRE.test(String(value.id)) &&
+    typeof value.name === "string" &&
+    typeof value.role === "string" &&
+    validDate(value.joined_at) &&
+    Array.isArray(value.subscriptions) &&
+    value.subscriptions.length <= 100 &&
+    value.subscriptions.every(subscriptionV2)
+  );
 }
 function customerV2(value: unknown): value is AdminCustomerV2 {
-  return record(value) && uuidRE.test(String(value.id)) && nullableString(value.name) &&
-    typeof value.email === "string" && value.email.length > 2 && value.email.length <= 320 &&
-    typeof value.active === "boolean" && validDate(value.signup_at) &&
-    (value.phone === null || (typeof value.phone === "string" && phoneRE.test(value.phone))) && nullableDate(value.phone_verified_at) &&
-    consentValues.has(String(value.email_consent)) && consentValues.has(String(value.phone_consent)) && nullableDate(value.consent_updated_at) &&
-    nullableDate(value.last_paid_at) && Array.isArray(value.workspaces) && value.workspaces.length <= 100 && value.workspaces.every(workspaceV2) &&
-    typeof value.workspaces_has_more === "boolean" && typeof value.subscriptions_has_more === "boolean" &&
-    timestampValue(value.last_activity) && record(value.auth_provider) && typeof value.auth_provider.availability === "string" && typeof value.auth_provider.reason === "string";
+  return (
+    record(value) &&
+    uuidRE.test(String(value.id)) &&
+    nullableString(value.name) &&
+    typeof value.email === "string" &&
+    value.email.length > 2 &&
+    value.email.length <= 320 &&
+    typeof value.active === "boolean" &&
+    validDate(value.signup_at) &&
+    (value.phone === null || (typeof value.phone === "string" && phoneRE.test(value.phone))) &&
+    nullableDate(value.phone_verified_at) &&
+    consentValues.has(String(value.email_consent)) &&
+    consentValues.has(String(value.phone_consent)) &&
+    nullableDate(value.consent_updated_at) &&
+    nullableDate(value.last_paid_at) &&
+    Array.isArray(value.workspaces) &&
+    value.workspaces.length <= 100 &&
+    value.workspaces.every(workspaceV2) &&
+    typeof value.workspaces_has_more === "boolean" &&
+    typeof value.subscriptions_has_more === "boolean" &&
+    timestampValue(value.last_activity) &&
+    record(value.auth_provider) &&
+    typeof value.auth_provider.availability === "string" &&
+    typeof value.auth_provider.reason === "string"
+  );
 }
 function paged(limit: unknown, offset: unknown) {
-  return nonNegativeInteger(offset) && nonNegativeInteger(limit) && limit >= 1 && limit <= 100 && offset <= 10000;
+  return (
+    nonNegativeInteger(offset) &&
+    nonNegativeInteger(limit) &&
+    limit >= 1 &&
+    limit <= 100 &&
+    offset <= 10000
+  );
 }
 
 export function parseAdminOverview(value: unknown): AdminOverviewV2 {
-  if (!record(value) || !adminWindow(value.window) || !["day", "week", "month"].includes(String(value.bucket))) throw new Error("INVALID_RESPONSE");
-  for (const key of ["registered_users", "new_users", "total_workspaces", "new_workspaces", "active_users", "inactive_users", "customers_with_workspace", "customers_with_phone", "survey_email_eligible", "survey_phone_eligible"])
+  if (
+    !record(value) ||
+    !adminWindow(value.window) ||
+    !["day", "week", "month"].includes(String(value.bucket))
+  )
+    throw new Error("INVALID_RESPONSE");
+  for (const key of [
+    "registered_users",
+    "new_users",
+    "total_workspaces",
+    "new_workspaces",
+    "active_users",
+    "inactive_users",
+    "customers_with_workspace",
+    "customers_with_phone",
+    "survey_email_eligible",
+    "survey_phone_eligible",
+  ])
     if (!nonNegativeInteger(value[key])) throw new Error("INVALID_RESPONSE");
-  if (!Array.isArray(value.signup_series) || value.signup_series.length > 367 || !value.signup_series.every((item) => record(item) && validDate(item.at) && nonNegativeInteger(item.users))) throw new Error("INVALID_RESPONSE");
+  if (
+    !Array.isArray(value.signup_series) ||
+    value.signup_series.length > 367 ||
+    !value.signup_series.every(
+      (item) => record(item) && validDate(item.at) && nonNegativeInteger(item.users),
+    )
+  )
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as AdminOverviewV2;
 }
 export function parseAdminUsers(value: unknown): AdminUsersV2 {
-  if (!record(value) || !Array.isArray(value.items) || value.items.length > 100 || !value.items.every(customerV2) ||
-      !nonNegativeInteger(value.total) || !paged(value.limit, value.offset) || value.items.length > Number(value.limit)) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !Array.isArray(value.items) ||
+    value.items.length > 100 ||
+    !value.items.every(customerV2) ||
+    !nonNegativeInteger(value.total) ||
+    !paged(value.limit, value.offset) ||
+    value.items.length > Number(value.limit)
+  )
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as AdminUsersV2;
 }
 export function parseAdminRevenue(value: unknown): AdminRevenueV2 {
-  if (!record(value) || !adminWindow(value.window) || !paged(value.limit, value.offset)) throw new Error("INVALID_RESPONSE");
+  if (!record(value) || !adminWindow(value.window) || !paged(value.limit, value.offset))
+    throw new Error("INVALID_RESPONSE");
   for (const key of ["transactions", "pending", "failed", "cancelled", "expired", "paid_count"])
     if (value[key] !== null && !nonNegativeInteger(value[key])) throw new Error("INVALID_RESPONSE");
   for (const key of ["paid_revenue_vnd", "aov_vnd", "mrr", "arr", "refunds"])
     if (!measuredValue(value[key])) throw new Error("INVALID_RESPONSE");
-  const seriesOK = Array.isArray(value.series) && value.series.length <= 367 && value.series.every((item) => record(item) && validDate(item.at) && (item.paid_count === null || nonNegativeInteger(item.paid_count)) && (item.revenue_vnd === null || nonNegativeNumber(item.revenue_vnd)));
-  const groupsOK = (items: unknown) => Array.isArray(items) && items.length <= 100 && items.every((item) => record(item) && typeof item.id === "string" && item.id.length > 0 && nonNegativeInteger(item.paid_count) && nonNegativeNumber(item.revenue_vnd));
-  if (!seriesOK || !groupsOK(value.by_plan) || !groupsOK(value.by_merchant)) throw new Error("INVALID_RESPONSE");
-  if (value.bucket !== undefined && !["day", "week", "month"].includes(String(value.bucket))) throw new Error("INVALID_RESPONSE");
-  if (value.time_zone !== undefined && value.time_zone !== "Asia/Ho_Chi_Minh") throw new Error("INVALID_RESPONSE");
-  return { ...value, series: value.bucket && value.time_zone ? value.series : [] } as unknown as AdminRevenueV2;
+  const seriesOK =
+    Array.isArray(value.series) &&
+    value.series.length <= 367 &&
+    value.series.every(
+      (item) =>
+        record(item) &&
+        validDate(item.at) &&
+        (item.paid_count === null || nonNegativeInteger(item.paid_count)) &&
+        (item.revenue_vnd === null || nonNegativeNumber(item.revenue_vnd)),
+    );
+  const groupsOK = (items: unknown) =>
+    Array.isArray(items) &&
+    items.length <= 100 &&
+    items.every(
+      (item) =>
+        record(item) &&
+        typeof item.id === "string" &&
+        item.id.length > 0 &&
+        nonNegativeInteger(item.paid_count) &&
+        nonNegativeNumber(item.revenue_vnd),
+    );
+  if (!seriesOK || !groupsOK(value.by_plan) || !groupsOK(value.by_merchant))
+    throw new Error("INVALID_RESPONSE");
+  if (value.bucket !== undefined && !["day", "week", "month"].includes(String(value.bucket)))
+    throw new Error("INVALID_RESPONSE");
+  if (value.time_zone !== undefined && value.time_zone !== "Asia/Ho_Chi_Minh")
+    throw new Error("INVALID_RESPONSE");
+  return {
+    ...value,
+    series: value.bucket && value.time_zone ? value.series : [],
+  } as unknown as AdminRevenueV2;
 }
 export function parseAdminMerchants(value: unknown): AdminMerchantsV2 {
-  if (!record(value) || !paged(value.limit, value.offset) || !nonNegativeInteger(value.total) || !Array.isArray(value.items) || value.items.length > Number(value.limit) ||
-      !value.items.every((item) => record(item) && uuidRE.test(String(item.id)) && nullableString(item.name) && validDate(item.created_at) && nonNegativeInteger(item.customers))) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !paged(value.limit, value.offset) ||
+    !nonNegativeInteger(value.total) ||
+    !Array.isArray(value.items) ||
+    value.items.length > Number(value.limit) ||
+    !value.items.every(
+      (item) =>
+        record(item) &&
+        uuidRE.test(String(item.id)) &&
+        nullableString(item.name) &&
+        validDate(item.created_at) &&
+        nonNegativeInteger(item.customers),
+    )
+  )
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as AdminMerchantsV2;
 }
 export function parseAuditSecurity(value: unknown): AdminAuditSecurityV2 {
-  if (!record(value) || !paged(value.limit, value.offset) || !nonNegativeInteger(value.total_events) || !nullableDate(value.last_recorded_at) || !Array.isArray(value.items) || value.items.length > Number(value.limit) ||
-      !value.items.every((item) => record(item) && typeof item.route === "string" && typeof item.outcome === "string" && nonNegativeInteger(item.events) && validDate(item.last_recorded_at))) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !paged(value.limit, value.offset) ||
+    !nonNegativeInteger(value.total_events) ||
+    !nullableDate(value.last_recorded_at) ||
+    !Array.isArray(value.items) ||
+    value.items.length > Number(value.limit) ||
+    !value.items.every(
+      (item) =>
+        record(item) &&
+        typeof item.route === "string" &&
+        typeof item.outcome === "string" &&
+        nonNegativeInteger(item.events) &&
+        validDate(item.last_recorded_at),
+    )
+  )
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as AdminAuditSecurityV2;
 }
 
-export interface AnalyticsBreakdownV2 { key: string; events: number }
-export interface AnalyticsRankingV2 { availability: AnalyticsAvailability; items: AnalyticsBreakdownV2[]; reason?: string }
+export interface AnalyticsBreakdownV2 {
+  key: string;
+  events: number;
+}
+export interface AnalyticsRankingV2 {
+  availability: AnalyticsAvailability;
+  items: AnalyticsBreakdownV2[];
+  reason?: string;
+}
 export interface AnalyticsRetentionV2 {
   availability: AnalyticsAvailability;
   cohort_users: number | null;
@@ -430,7 +577,13 @@ export interface AnalyticsGeographySurfaceV2 {
   covered_events: number | null;
   unknown_events: number | null;
   region_coverage_percent: MeasuredValue;
-  regions: { country_code: string; region_code: string; region_name?: string; accuracy_class: string; events: number }[];
+  regions: {
+    country_code: string;
+    region_code: string;
+    region_name?: string;
+    accuracy_class: string;
+    events: number;
+  }[];
 }
 export interface AnalyticsQualitySurfaceV2 {
   surface: "website" | "studio";
@@ -447,48 +600,126 @@ export interface AnalyticsQualitySurfaceV2 {
   duplicate_events: MeasuredValue;
   rejected_events: MeasuredValue;
 }
-export interface AnalyticsDataQualityV2 { website: AnalyticsQualitySurfaceV2; studio: AnalyticsQualitySurfaceV2 }
+export interface AnalyticsDataQualityV2 {
+  website: AnalyticsQualitySurfaceV2;
+  studio: AnalyticsQualitySurfaceV2;
+}
 
 function parseAnalyticsRanking(value: unknown): AnalyticsRankingV2 | null {
-  if (!record(value) || !["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability)) ||
-      (value.reason !== undefined && typeof value.reason !== "string")) return null;
+  if (
+    !record(value) ||
+    !["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability)) ||
+    (value.reason !== undefined && typeof value.reason !== "string")
+  )
+    return null;
   const rawItems = value.items === null ? [] : value.items;
-  if (!Array.isArray(rawItems) || rawItems.length > 100 ||
-      !rawItems.every((item) => record(item) && typeof item.key === "string" && item.key.length > 0 && item.key.length <= 256 && nonNegativeInteger(item.events)) ||
-      (value.availability !== "available" && rawItems.length > 0)) return null;
-  return { availability: value.availability as AnalyticsAvailability, items: rawItems as AnalyticsBreakdownV2[], ...(typeof value.reason === "string" ? { reason: value.reason } : {}) };
+  if (
+    !Array.isArray(rawItems) ||
+    rawItems.length > 100 ||
+    !rawItems.every(
+      (item) =>
+        record(item) &&
+        typeof item.key === "string" &&
+        item.key.length > 0 &&
+        item.key.length <= 256 &&
+        nonNegativeInteger(item.events),
+    ) ||
+    (value.availability !== "available" && rawItems.length > 0)
+  )
+    return null;
+  return {
+    availability: value.availability as AnalyticsAvailability,
+    items: rawItems as AnalyticsBreakdownV2[],
+    ...(typeof value.reason === "string" ? { reason: value.reason } : {}),
+  };
 }
 function parseAnalyticsRetention(value: unknown): AnalyticsRetentionV2 | null {
-  if (!record(value) || !["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability)) ||
-      (value.reason !== undefined && typeof value.reason !== "string")) return null;
+  if (
+    !record(value) ||
+    !["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability)) ||
+    (value.reason !== undefined && typeof value.reason !== "string")
+  )
+    return null;
   if (value.availability !== "available") {
-    if (value.cohort_users !== null || value.returning_users !== null || value.rate !== null) return null;
+    if (value.cohort_users !== null || value.returning_users !== null || value.rate !== null)
+      return null;
   } else {
-    if (!nonNegativeInteger(value.cohort_users) || !nonNegativeInteger(value.returning_users) || Number(value.returning_users) > Number(value.cohort_users)) return null;
+    if (
+      !nonNegativeInteger(value.cohort_users) ||
+      !nonNegativeInteger(value.returning_users) ||
+      Number(value.returning_users) > Number(value.cohort_users)
+    )
+      return null;
     if (Number(value.cohort_users) === 0) {
       if (Number(value.returning_users) !== 0 || value.rate !== null) return null;
     } else if (!nonNegativeNumber(value.rate) || Number(value.rate) > 1) return null;
   }
   return value as unknown as AnalyticsRetentionV2;
 }
-function parseAnalyticsSurface(value: unknown, expected: "website" | "studio"): AnalyticsSurfaceReportV2 | null {
-  if (!record(value) || !["day", "week", "month", "year"].includes(String(value.bucket)) || !record(value.summary) || !record(value.series)) return null;
+function parseAnalyticsSurface(
+  value: unknown,
+  expected: "website" | "studio",
+): AnalyticsSurfaceReportV2 | null {
+  if (
+    !record(value) ||
+    !["day", "week", "month", "year"].includes(String(value.bucket)) ||
+    !record(value.summary) ||
+    !record(value.series)
+  )
+    return null;
   const summary = value.summary;
-  if (summary.surface !== expected || !validDate(summary.from) || !validDate(summary.to) || !validDate(summary.now) || Date.parse(String(summary.to)) <= Date.parse(String(summary.from))) return null;
-  for (const key of ["users", "sessions", "sessions_per_user", "average_engaged_seconds", "active_now", "active_30m", "dau", "wau", "mau"])
+  if (
+    summary.surface !== expected ||
+    !validDate(summary.from) ||
+    !validDate(summary.to) ||
+    !validDate(summary.now) ||
+    Date.parse(String(summary.to)) <= Date.parse(String(summary.from))
+  )
+    return null;
+  for (const key of [
+    "users",
+    "sessions",
+    "sessions_per_user",
+    "average_engaged_seconds",
+    "active_now",
+    "active_30m",
+    "dau",
+    "wau",
+    "mau",
+  ])
     if (!measuredValue(summary[key])) return null;
   const topRoutes = parseAnalyticsRanking(summary.top_routes);
   const topFeatures = parseAnalyticsRanking(summary.top_features);
   const retention = parseAnalyticsRetention(summary.retention_d7);
   if (!topRoutes || !topFeatures || !retention) return null;
   const rawPoints = value.series.points === null ? [] : value.series.points;
-  if (!["available", "unknown", "unsupported", "unavailable"].includes(String(value.series.availability)) || value.series.bucket !== value.bucket ||
-      (value.series.reason !== undefined && typeof value.series.reason !== "string") || !Array.isArray(rawPoints) || rawPoints.length > 367 ||
-      !rawPoints.every((point) => record(point) && validDate(point.timestamp) && nonNegativeInteger(point.users) && nonNegativeInteger(point.sessions) && nonNegativeInteger(point.events)) ||
-      (value.series.availability !== "available" && rawPoints.length !== 0)) return null;
+  if (
+    !["available", "unknown", "unsupported", "unavailable"].includes(
+      String(value.series.availability),
+    ) ||
+    value.series.bucket !== value.bucket ||
+    (value.series.reason !== undefined && typeof value.series.reason !== "string") ||
+    !Array.isArray(rawPoints) ||
+    rawPoints.length > 367 ||
+    !rawPoints.every(
+      (point) =>
+        record(point) &&
+        validDate(point.timestamp) &&
+        nonNegativeInteger(point.users) &&
+        nonNegativeInteger(point.sessions) &&
+        nonNegativeInteger(point.events),
+    ) ||
+    (value.series.availability !== "available" && rawPoints.length !== 0)
+  )
+    return null;
   return {
     ...value,
-    summary: { ...summary, top_routes: topRoutes, top_features: topFeatures, retention_d7: retention },
+    summary: {
+      ...summary,
+      top_routes: topRoutes,
+      top_features: topFeatures,
+      retention_d7: retention,
+    },
     series: { ...value.series, points: rawPoints },
   } as unknown as AnalyticsSurfaceReportV2;
 }
@@ -503,18 +734,60 @@ export function parseStudioAnalytics(value: unknown): AnalyticsSurfaceReportV2 {
   return parsed;
 }
 export function parseRealtime(value: unknown): AnalyticsRealtimeV2 {
-  if (!record(value) || !validDate(value.now) || !measuredValue(value.website_active_5m) || !measuredValue(value.website_active_30m) || !measuredValue(value.studio_online_2m)) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !validDate(value.now) ||
+    !measuredValue(value.website_active_5m) ||
+    !measuredValue(value.website_active_30m) ||
+    !measuredValue(value.studio_online_2m)
+  )
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as AnalyticsRealtimeV2;
 }
-function parseGeoSurface(value: unknown, expected: "website" | "studio"): AnalyticsGeographySurfaceV2 | null {
+function parseGeoSurface(
+  value: unknown,
+  expected: "website" | "studio",
+): AnalyticsGeographySurfaceV2 | null {
   const nullableCount = (v: unknown) => v === null || nonNegativeInteger(v);
   if (!record(value)) return null;
   const regions = value.regions === null ? [] : value.regions;
-  if (value.surface !== expected || !validDate(value.from) || !validDate(value.to) || Date.parse(String(value.to)) <= Date.parse(String(value.from)) ||
-      !["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability)) || !["available", "unknown", "unsupported", "unavailable"].includes(String(value.history_availability)) ||
-      typeof value.coverage_scope !== "string" || !nullableCount(value.total_events) || !nullableCount(value.covered_events) || !nullableCount(value.unknown_events) || !measuredValue(value.region_coverage_percent) ||
-      !Array.isArray(regions) || regions.length > 20 || !regions.every((region) => record(region) && typeof region.country_code === "string" && region.country_code.length <= 7 && typeof region.region_code === "string" && region.region_code.length <= 16 && (region.region_name === undefined || (typeof region.region_name === "string" && region.region_name.length <= 120)) && typeof region.accuracy_class === "string" && region.accuracy_class.length <= 16 && nonNegativeInteger(region.events))) return null;
-  if (value.total_events !== null && value.covered_events !== null && Number(value.covered_events) > Number(value.total_events)) return null;
+  if (
+    value.surface !== expected ||
+    !validDate(value.from) ||
+    !validDate(value.to) ||
+    Date.parse(String(value.to)) <= Date.parse(String(value.from)) ||
+    !["available", "unknown", "unsupported", "unavailable"].includes(String(value.availability)) ||
+    !["available", "unknown", "unsupported", "unavailable"].includes(
+      String(value.history_availability),
+    ) ||
+    typeof value.coverage_scope !== "string" ||
+    !nullableCount(value.total_events) ||
+    !nullableCount(value.covered_events) ||
+    !nullableCount(value.unknown_events) ||
+    !measuredValue(value.region_coverage_percent) ||
+    !Array.isArray(regions) ||
+    regions.length > 20 ||
+    !regions.every(
+      (region) =>
+        record(region) &&
+        typeof region.country_code === "string" &&
+        region.country_code.length <= 7 &&
+        typeof region.region_code === "string" &&
+        region.region_code.length <= 16 &&
+        (region.region_name === undefined ||
+          (typeof region.region_name === "string" && region.region_name.length <= 120)) &&
+        typeof region.accuracy_class === "string" &&
+        region.accuracy_class.length <= 16 &&
+        nonNegativeInteger(region.events),
+    )
+  )
+    return null;
+  if (
+    value.total_events !== null &&
+    value.covered_events !== null &&
+    Number(value.covered_events) > Number(value.total_events)
+  )
+    return null;
   return { ...value, regions } as unknown as AnalyticsGeographySurfaceV2;
 }
 export function parseGeography(value: unknown): AnalyticsGeographyV2 {
@@ -524,12 +797,38 @@ export function parseGeography(value: unknown): AnalyticsGeographyV2 {
   if (!website || !studio) throw new Error("INVALID_RESPONSE");
   return { website, studio };
 }
-function qualitySurface(value: unknown, expected: "website" | "studio"): value is AnalyticsQualitySurfaceV2 {
-  if (!record(value) || value.surface !== expected || !validDate(value.from) || !validDate(value.to) || Date.parse(String(value.to)) <= Date.parse(String(value.from)) || typeof value.coverage_scope !== "string" || !timestampValue(value.latest_ingested_event_at) || !timestampValue(value.latest_occurred_event_at)) return false;
-  return ["source_freshness_seconds", "average_ingestion_lag_seconds", "heartbeat_producer_available", "region_coverage_percent", "consented_event_coverage", "duplicate_events", "rejected_events"].every((key) => measuredValue(value[key]));
+function qualitySurface(
+  value: unknown,
+  expected: "website" | "studio",
+): value is AnalyticsQualitySurfaceV2 {
+  if (
+    !record(value) ||
+    value.surface !== expected ||
+    !validDate(value.from) ||
+    !validDate(value.to) ||
+    Date.parse(String(value.to)) <= Date.parse(String(value.from)) ||
+    typeof value.coverage_scope !== "string" ||
+    !timestampValue(value.latest_ingested_event_at) ||
+    !timestampValue(value.latest_occurred_event_at)
+  )
+    return false;
+  return [
+    "source_freshness_seconds",
+    "average_ingestion_lag_seconds",
+    "heartbeat_producer_available",
+    "region_coverage_percent",
+    "consented_event_coverage",
+    "duplicate_events",
+    "rejected_events",
+  ].every((key) => measuredValue(value[key]));
 }
 export function parseDataQuality(value: unknown): AnalyticsDataQualityV2 {
-  if (!record(value) || !qualitySurface(value.website, "website") || !qualitySurface(value.studio, "studio")) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !qualitySurface(value.website, "website") ||
+    !qualitySurface(value.studio, "studio")
+  )
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as AnalyticsDataQualityV2;
 }
 
@@ -596,46 +895,172 @@ export interface SurveyContactsV2 {
   evaluated_candidates: number;
   has_more_candidates: boolean;
 }
-const feedbackCategoriesV2 = new Set(["product", "livestream", "ai_quality", "billing", "usability", "support", "other"]);
+const feedbackCategoriesV2 = new Set([
+  "product",
+  "livestream",
+  "ai_quality",
+  "billing",
+  "usability",
+  "support",
+  "other",
+]);
 function distribution(value: unknown): value is { key: string; count: number }[] {
-  return Array.isArray(value) && value.length <= 100 && value.every((item) => record(item) && typeof item.key === "string" && item.key.length <= 120 && nonNegativeInteger(item.count));
+  return (
+    Array.isArray(value) &&
+    value.length <= 100 &&
+    value.every(
+      (item) =>
+        record(item) &&
+        typeof item.key === "string" &&
+        item.key.length <= 120 &&
+        nonNegativeInteger(item.count),
+    )
+  );
 }
 export function parseFeedbackSummary(value: unknown): FeedbackSummaryV2 {
-  if (!record(value) || !["available", "unknown"].includes(String(value.availability)) || (value.reason !== undefined && typeof value.reason !== "string") || !adminWindow(value.window) || !["day", "week", "month", "year"].includes(String(value.bucket)) ||
-      !Array.isArray(value.rating_distribution) || value.rating_distribution.length > 5 || !value.rating_distribution.every((item) => record(item) && nonNegativeInteger(item.count) && nonNegativeInteger(item.rating) && item.rating >= 1 && item.rating <= 5) ||
-      !distribution(value.category_distribution) || !distribution(value.source_distribution) || !Array.isArray(value.trend) || value.trend.length > 400 || !value.trend.every((item) => record(item) && validDate(item.at) && nonNegativeInteger(item.count))) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !["available", "unknown"].includes(String(value.availability)) ||
+    (value.reason !== undefined && typeof value.reason !== "string") ||
+    !adminWindow(value.window) ||
+    !["day", "week", "month", "year"].includes(String(value.bucket)) ||
+    !Array.isArray(value.rating_distribution) ||
+    value.rating_distribution.length > 5 ||
+    !value.rating_distribution.every(
+      (item) =>
+        record(item) &&
+        nonNegativeInteger(item.count) &&
+        nonNegativeInteger(item.rating) &&
+        item.rating >= 1 &&
+        item.rating <= 5,
+    ) ||
+    !distribution(value.category_distribution) ||
+    !distribution(value.source_distribution) ||
+    !Array.isArray(value.trend) ||
+    value.trend.length > 400 ||
+    !value.trend.every(
+      (item) => record(item) && validDate(item.at) && nonNegativeInteger(item.count),
+    )
+  )
+    throw new Error("INVALID_RESPONSE");
   if (value.availability === "available") {
-    if (!nonNegativeInteger(value.submissions) || !nonNegativeInteger(value.unique_customers) || !nonNegativeInteger(value.follow_up_allowed) || !nonNegativeInteger(value.new_unresolved) ||
-        !(value.average_rating === null || (nonNegativeNumber(value.average_rating) && Number(value.average_rating) >= 1 && Number(value.average_rating) <= 5))) throw new Error("INVALID_RESPONSE");
-  } else if (value.submissions !== null || value.unique_customers !== null || value.average_rating !== null || value.follow_up_allowed !== null || value.new_unresolved !== null) {
+    if (
+      !nonNegativeInteger(value.submissions) ||
+      !nonNegativeInteger(value.unique_customers) ||
+      !nonNegativeInteger(value.follow_up_allowed) ||
+      !nonNegativeInteger(value.new_unresolved) ||
+      !(
+        value.average_rating === null ||
+        (nonNegativeNumber(value.average_rating) &&
+          Number(value.average_rating) >= 1 &&
+          Number(value.average_rating) <= 5)
+      )
+    )
+      throw new Error("INVALID_RESPONSE");
+  } else if (
+    value.submissions !== null ||
+    value.unique_customers !== null ||
+    value.average_rating !== null ||
+    value.follow_up_allowed !== null ||
+    value.new_unresolved !== null
+  ) {
     throw new Error("INVALID_RESPONSE");
   }
   return value as unknown as FeedbackSummaryV2;
 }
 function feedbackItem(value: unknown): value is FeedbackItemV2 {
-  return record(value) && uuidRE.test(String(value.id)) && validDate(value.submitted_at) && feedbackCategoriesV2.has(String(value.category)) &&
-    (value.rating === null || (nonNegativeInteger(value.rating) && value.rating >= 1 && value.rating <= 5)) && typeof value.message === "string" && [...value.message].length >= 2 && [...value.message].length <= 4000 &&
-    typeof value.allow_follow_up === "boolean" && typeof value.status === "string" && typeof value.source === "string" && uuidRE.test(String(value.customer_id)) && nullableString(value.customer_name) &&
-    typeof value.email === "string" && value.email.length > 2 && value.email.length <= 320 && (value.phone === null || (typeof value.phone === "string" && phoneRE.test(value.phone))) && uuidRE.test(String(value.workspace_id)) && nullableString(value.workspace_name) &&
-    Array.isArray(value.plan_summary) && value.plan_summary.length <= 100 && value.plan_summary.every(subscriptionV2);
+  return (
+    record(value) &&
+    uuidRE.test(String(value.id)) &&
+    validDate(value.submitted_at) &&
+    feedbackCategoriesV2.has(String(value.category)) &&
+    (value.rating === null ||
+      (nonNegativeInteger(value.rating) && value.rating >= 1 && value.rating <= 5)) &&
+    typeof value.message === "string" &&
+    [...value.message].length >= 2 &&
+    [...value.message].length <= 4000 &&
+    typeof value.allow_follow_up === "boolean" &&
+    typeof value.status === "string" &&
+    typeof value.source === "string" &&
+    uuidRE.test(String(value.customer_id)) &&
+    nullableString(value.customer_name) &&
+    typeof value.email === "string" &&
+    value.email.length > 2 &&
+    value.email.length <= 320 &&
+    (value.phone === null || (typeof value.phone === "string" && phoneRE.test(value.phone))) &&
+    uuidRE.test(String(value.workspace_id)) &&
+    nullableString(value.workspace_name) &&
+    Array.isArray(value.plan_summary) &&
+    value.plan_summary.length <= 100 &&
+    value.plan_summary.every(subscriptionV2)
+  );
 }
 export function parseFeedbackPage(value: unknown): FeedbackPageV2 {
-  if (!record(value) || !["available", "unknown"].includes(String(value.availability)) || (value.reason !== undefined && typeof value.reason !== "string") || !paged(value.limit, value.offset) || typeof value.has_more !== "boolean" ||
-      !Array.isArray(value.items) || value.items.length > Number(value.limit) || !value.items.every(feedbackItem) || !(value.total === null || nonNegativeInteger(value.total))) throw new Error("INVALID_RESPONSE");
-  if (value.availability !== "available" && (value.items.length !== 0 || value.total !== null)) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !["available", "unknown"].includes(String(value.availability)) ||
+    (value.reason !== undefined && typeof value.reason !== "string") ||
+    !paged(value.limit, value.offset) ||
+    typeof value.has_more !== "boolean" ||
+    !Array.isArray(value.items) ||
+    value.items.length > Number(value.limit) ||
+    !value.items.every(feedbackItem) ||
+    !(value.total === null || nonNegativeInteger(value.total))
+  )
+    throw new Error("INVALID_RESPONSE");
+  if (value.availability !== "available" && (value.items.length !== 0 || value.total !== null))
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as FeedbackPageV2;
 }
 function surveyContact(value: unknown, channel: "email" | "phone"): value is SurveyContactV2 {
-  if (!record(value) || !uuidRE.test(String(value.user_id)) || !nullableString(value.name) || !nullableString(value.email) || !nullableString(value.phone) || !validDate(value.signup_at) || !nullableDate(value.consent_updated_at) || !nullableDate(value.last_paid_at) ||
-      !Array.isArray(value.current_subscriptions) || value.current_subscriptions.length > 100 || !value.current_subscriptions.every(subscriptionV2)) return false;
-  if (channel === "email") return typeof value.email === "string" && value.email.length > 2 && value.email.length <= 320 && value.phone === null;
+  if (
+    !record(value) ||
+    !uuidRE.test(String(value.user_id)) ||
+    !nullableString(value.name) ||
+    !nullableString(value.email) ||
+    !nullableString(value.phone) ||
+    !validDate(value.signup_at) ||
+    !nullableDate(value.consent_updated_at) ||
+    !nullableDate(value.last_paid_at) ||
+    !Array.isArray(value.current_subscriptions) ||
+    value.current_subscriptions.length > 100 ||
+    !value.current_subscriptions.every(subscriptionV2)
+  )
+    return false;
+  if (channel === "email")
+    return (
+      typeof value.email === "string" &&
+      value.email.length > 2 &&
+      value.email.length <= 320 &&
+      value.phone === null
+    );
   return value.email === null && typeof value.phone === "string" && phoneRE.test(value.phone);
 }
 export function parseSurveyContacts(value: unknown): SurveyContactsV2 {
-  if (!record(value) || !["available", "unknown"].includes(String(value.availability)) || (value.reason !== undefined && typeof value.reason !== "string") || !adminWindow(value.window) || !["email", "phone"].includes(String(value.channel)) ||
-      !["feedback_followup", "low_rating", "active_studio", "new_customer", "paying_customer"].includes(String(value.cohort)) || !paged(value.limit, value.offset) || !nonNegativeInteger(value.evaluated_candidates) || typeof value.has_more_candidates !== "boolean" || !Array.isArray(value.items) || value.items.length > Number(value.limit)) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !["available", "unknown"].includes(String(value.availability)) ||
+    (value.reason !== undefined && typeof value.reason !== "string") ||
+    !adminWindow(value.window) ||
+    !["email", "phone"].includes(String(value.channel)) ||
+    ![
+      "feedback_followup",
+      "low_rating",
+      "active_studio",
+      "new_customer",
+      "paying_customer",
+    ].includes(String(value.cohort)) ||
+    !paged(value.limit, value.offset) ||
+    !nonNegativeInteger(value.evaluated_candidates) ||
+    typeof value.has_more_candidates !== "boolean" ||
+    !Array.isArray(value.items) ||
+    value.items.length > Number(value.limit)
+  )
+    throw new Error("INVALID_RESPONSE");
   const channel = value.channel as "email" | "phone";
-  if (!value.items.every((item) => surveyContact(item, channel))) throw new Error("INVALID_RESPONSE");
-  if (value.availability !== "available" && value.items.length !== 0) throw new Error("INVALID_RESPONSE");
+  if (!value.items.every((item) => surveyContact(item, channel)))
+    throw new Error("INVALID_RESPONSE");
+  if (value.availability !== "available" && value.items.length !== 0)
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as SurveyContactsV2;
 }

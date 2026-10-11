@@ -1,7 +1,12 @@
 import { useId } from "react";
 import { buildIndexedTrendSegments, type TrendPoint } from "./metricFormatting";
 
-export function TrendChart({ title, points, valueLabel = "Giá trị", format = (value: number) => String(value) }: {
+export function TrendChart({
+  title,
+  points,
+  valueLabel = "Giá trị",
+  format = (value: number) => String(value),
+}: {
   title: string;
   points: TrendPoint[];
   valueLabel?: string;
@@ -12,9 +17,9 @@ export function TrendChart({ title, points, valueLabel = "Giá trị", format = 
   const areaId = `${id}-ocean-area`;
   const glowId = `${id}-ocean-glow`;
   const segments = buildIndexedTrendSegments(points);
-  const values = points.flatMap((point) => point.value === null ? [] : [point.value]);
+  const values = points.flatMap((point) => (point.value === null ? [] : [point.value]));
   const max = Math.max(1, ...values);
-  const x = (index: number) => points.length <= 1 ? 50 : (index / (points.length - 1)) * 100;
+  const x = (index: number) => (points.length <= 1 ? 50 : (index / (points.length - 1)) * 100);
   const y = (value: number) => 36 - (value / max) * 30;
   return (
     <figure className="platform-admin__chart tw:relative tw:overflow-hidden">
@@ -32,10 +37,22 @@ export function TrendChart({ title, points, valueLabel = "Giá trị", format = 
           </linearGradient>
           <filter id={glowId} x="-20%" y="-40%" width="140%" height="180%">
             <feGaussianBlur stdDeviation="0.9" result="blur" />
-            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
           </filter>
         </defs>
-        {[10, 20, 30].map((line) => <line key={line} x1="0" x2="100" y1={line} y2={line} className="platform-admin__chart-gridline" />)}
+        {[10, 20, 30].map((line) => (
+          <line
+            key={line}
+            x1="0"
+            x2="100"
+            y1={line}
+            y2={line}
+            className="platform-admin__chart-gridline"
+          />
+        ))}
         {segments.map((segment, index) => {
           if (segment.length === 1)
             return (
@@ -47,12 +64,18 @@ export function TrendChart({ title, points, valueLabel = "Giá trị", format = 
                 className="platform-admin__chart-point"
               />
             );
-          const linePoints = segment.map((point) => `${x(point.index)},${y(point.value)}`).join(" ");
+          const linePoints = segment
+            .map((point) => `${x(point.index)},${y(point.value)}`)
+            .join(" ");
           const last = segment[segment.length - 1];
           const areaPoints = `${x(segment[0].index)},36 ${linePoints} ${x(last.index)},36`;
           return (
             <g key={index}>
-              <polygon points={areaPoints} fill={`url(#${areaId})`} className="platform-admin__chart-area" />
+              <polygon
+                points={areaPoints}
+                fill={`url(#${areaId})`}
+                className="platform-admin__chart-area"
+              />
               <polyline
                 fill="none"
                 stroke="var(--pa-brand-primary)"
@@ -74,18 +97,40 @@ export function TrendChart({ title, points, valueLabel = "Giá trị", format = 
             </g>
           );
         })}
-        {points.map((point, index) => point.value === null ? null : (
-          <circle key={`point-${index}`} cx={x(index)} cy={y(point.value)} r="0.9" className="platform-admin__chart-point">
-            <title>{point.label}: {format(point.value)}</title>
-          </circle>
-        ))}
+        {points.map((point, index) =>
+          point.value === null ? null : (
+            <circle
+              key={`point-${index}`}
+              cx={x(index)}
+              cy={y(point.value)}
+              r="0.9"
+              className="platform-admin__chart-point"
+            >
+              <title>
+                {point.label}: {format(point.value)}
+              </title>
+            </circle>
+          ),
+        )}
       </svg>
       <details className="platform-admin__chart-data">
         <summary>Xem dữ liệu dạng bảng</summary>
         <table>
           <caption>{title}</caption>
-          <thead><tr><th scope="col">Thời gian</th><th scope="col">{valueLabel}</th></tr></thead>
-          <tbody>{points.map((point, index) => <tr key={`${point.label}-${index}`}><th scope="row">{point.label}</th><td>{point.value === null ? "Chưa có dữ liệu" : format(point.value)}</td></tr>)}</tbody>
+          <thead>
+            <tr>
+              <th scope="col">Thời gian</th>
+              <th scope="col">{valueLabel}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {points.map((point, index) => (
+              <tr key={`${point.label}-${index}`}>
+                <th scope="row">{point.label}</th>
+                <td>{point.value === null ? "Chưa có dữ liệu" : format(point.value)}</td>
+              </tr>
+            ))}
+          </tbody>
         </table>
       </details>
     </figure>

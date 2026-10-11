@@ -132,9 +132,6 @@
     background: var(--pa-action-hover-bg);
     border-color: var(--pa-action-hover-bg);
   }
-  .platform-admin__ghost {
-    background: transparent;
-  }
   .platform-admin__icon-button {
     min-height: 40px;
     min-width: 40px;
@@ -696,18 +693,30 @@
     }
   }
   @media (max-width: 390px) {
-    &--login { padding: 16px 10px; }
-    &__login { padding: 24px 18px; }
+    &--login {
+      padding: 16px 10px;
+    }
+    &__login {
+      padding: 24px 18px;
+    }
     &__filters,
-    &__filters label,
-    &__navigation-compact,
-    &__navigation-compact select { width: 100%; max-width: none; }
-    &__filters .platform-admin__ghost { margin-left: 0; width: 100%; }
+    &__filters label {
+      width: 100%;
+      max-width: none;
+    }
+    &__filters .platform-admin__ghost {
+      margin-left: 0;
+      width: 100%;
+    }
     &__metric-grid,
     &__overview-grid,
     &__quality-grid,
-    &__geography-grid { grid-template-columns: minmax(0, 1fr); }
-    &__body { padding-inline: 12px; }
+    &__geography-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    &__body {
+      padding-inline: 12px;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -725,7 +734,6 @@
     background-position: -200% 0;
   }
 }
-
 
 .platform-admin__theme-control {
   margin: 0;
@@ -762,7 +770,6 @@
   background: var(--pa-raised);
   color: var(--pa-text);
 }
-
 
 /* Admin V2 commercial overview: business-first, theme-safe, readable without color. */
 .platform-admin__overview {
@@ -872,7 +879,6 @@
   }
 }
 
-
 .platform-admin__sr-only {
   position: absolute;
   inset-block-start: 0;
@@ -912,7 +918,6 @@
   margin-bottom: 16px;
 }
 
-
 .platform-admin__wrap-text {
   display: inline-block;
   max-width: min(34rem, 70vw);
@@ -924,7 +929,6 @@
 .platform-admin__feedback-message {
   white-space: pre-wrap;
 }
-
 
 .platform-admin__navigation {
   margin: 12px 0 0;
@@ -940,18 +944,6 @@
 .platform-admin__navigation-tabs button {
   flex: 0 0 auto;
   min-height: 44px;
-  background: transparent;
-  color: var(--pa-text-muted);
-}
-
-.platform-admin__navigation-tabs button[aria-current="page"] {
-  border-color: var(--pa-brand-primary);
-  background: var(--pa-surface-raised);
-  color: var(--pa-text);
-}
-
-.platform-admin__navigation-compact {
-  display: none;
 }
 
 .platform-admin__survey-controls {
@@ -975,19 +967,11 @@
     display: none;
   }
 
-  .platform-admin__navigation-compact {
-    display: grid;
-    gap: 6px;
-  }
-
-  .platform-admin__navigation-compact select,
   .platform-admin__survey-controls label {
     width: 100%;
     max-width: none;
   }
 }
-
-
 
 /* ========================================================================== */
 /* LIVENTO OCEANIC PREMIUM ADMIN — visual layer only                         */
@@ -1000,12 +984,28 @@
   isolation: isolate;
   min-height: 100vh;
   background:
-    radial-gradient(circle at 14% -8%, color-mix(in srgb, var(--pa-brand-accent) 14%, transparent), transparent 34rem),
-    radial-gradient(circle at 92% 3%, color-mix(in srgb, var(--pa-brand-primary) 12%, transparent), transparent 30rem),
-    linear-gradient(180deg, color-mix(in srgb, var(--pa-canvas) 96%, var(--pa-brand-deep) 4%), var(--pa-canvas) 58%, color-mix(in srgb, var(--pa-canvas) 94%, var(--pa-brand-primary) 6%));
+    radial-gradient(
+      circle at 14% -8%,
+      color-mix(in srgb, var(--pa-brand-accent) 14%, transparent),
+      transparent 34rem
+    ),
+    radial-gradient(
+      circle at 92% 3%,
+      color-mix(in srgb, var(--pa-brand-primary) 12%, transparent),
+      transparent 30rem
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--pa-canvas) 96%, var(--pa-brand-deep) 4%),
+      var(--pa-canvas) 58%,
+      color-mix(in srgb, var(--pa-canvas) 94%, var(--pa-brand-primary) 6%)
+    );
 }
 
-.platform-admin > :not(.platform-admin__ocean-backdrop):not(.platform-admin__skip-link):not(.platform-admin__mock-banner) {
+.platform-admin
+  > :not(.platform-admin__ocean-backdrop):not(.platform-admin__skip-link):not(
+    .platform-admin__mock-banner
+  ) {
   position: relative;
   z-index: 2;
 }
@@ -1017,7 +1017,11 @@
   overflow: hidden;
   pointer-events: none;
   background:
-    linear-gradient(180deg, transparent 0 42%, color-mix(in srgb, var(--pa-brand-deep) 5%, transparent) 100%),
+    linear-gradient(
+      180deg,
+      transparent 0 42%,
+      color-mix(in srgb, var(--pa-brand-deep) 5%, transparent) 100%
+    ),
     var(--pa-canvas);
 }
 
@@ -1025,9 +1029,22 @@
   position: absolute;
   inset: -20% -15% 28%;
   background:
-    radial-gradient(ellipse at 16% 32%, color-mix(in srgb, var(--pa-brand-accent) 25%, transparent), transparent 35%),
-    radial-gradient(ellipse at 76% 16%, color-mix(in srgb, var(--pa-brand-primary) 22%, transparent), transparent 40%),
-    conic-gradient(from 205deg at 52% 44%, transparent 0deg, color-mix(in srgb, var(--pa-brand-accent) 9%, transparent) 42deg, transparent 82deg 360deg);
+    radial-gradient(
+      ellipse at 16% 32%,
+      color-mix(in srgb, var(--pa-brand-accent) 25%, transparent),
+      transparent 35%
+    ),
+    radial-gradient(
+      ellipse at 76% 16%,
+      color-mix(in srgb, var(--pa-brand-primary) 22%, transparent),
+      transparent 40%
+    ),
+    conic-gradient(
+      from 205deg at 52% 44%,
+      transparent 0deg,
+      color-mix(in srgb, var(--pa-brand-accent) 9%, transparent) 42deg,
+      transparent 82deg 360deg
+    );
   filter: blur(36px) saturate(118%);
   opacity: 0.78;
   transform: translate3d(0, 0, 0);
@@ -1067,31 +1084,55 @@
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(260px circle at var(--pa-pointer-x) var(--pa-pointer-y), color-mix(in srgb, var(--pa-brand-bright) 20%, transparent), transparent 64%),
-    radial-gradient(540px circle at calc(var(--pa-pointer-x) - 70px) calc(var(--pa-pointer-y) + 56px), color-mix(in srgb, var(--pa-brand-primary) 8%, transparent), transparent 72%);
+    radial-gradient(
+      260px circle at var(--pa-pointer-x) var(--pa-pointer-y),
+      color-mix(in srgb, var(--pa-brand-bright) 20%, transparent),
+      transparent 64%
+    ),
+    radial-gradient(
+      540px circle at calc(var(--pa-pointer-x) - 70px) calc(var(--pa-pointer-y) + 56px),
+      color-mix(in srgb, var(--pa-brand-primary) 8%, transparent),
+      transparent 72%
+    );
   opacity: 0.72;
   mix-blend-mode: screen;
   filter: blur(1px);
 }
 
 @keyframes pa-aurora-drift {
-  from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
-  to { transform: translate3d(2%, 1.5%, 0) scale(1.035); }
+  from {
+    transform: translate3d(-1.5%, -1%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(2%, 1.5%, 0) scale(1.035);
+  }
 }
 
 @keyframes pa-wave-far {
-  from { transform: translate3d(-1.4%, 1.5%, 0) scaleX(1.02); }
-  to { transform: translate3d(1.2%, -1%, 0) scaleX(1.04); }
+  from {
+    transform: translate3d(-1.4%, 1.5%, 0) scaleX(1.02);
+  }
+  to {
+    transform: translate3d(1.2%, -1%, 0) scaleX(1.04);
+  }
 }
 
 @keyframes pa-wave-mid {
-  from { transform: translate3d(1.1%, 1.8%, 0) scaleX(1.035); }
-  to { transform: translate3d(-1.6%, -1.6%, 0) scaleX(1.06); }
+  from {
+    transform: translate3d(1.1%, 1.8%, 0) scaleX(1.035);
+  }
+  to {
+    transform: translate3d(-1.6%, -1.6%, 0) scaleX(1.06);
+  }
 }
 
 @keyframes pa-wave-near {
-  from { transform: translate3d(-1.8%, 2.2%, 0) scaleX(1.05); }
-  to { transform: translate3d(1.6%, -1.2%, 0) scaleX(1.08); }
+  from {
+    transform: translate3d(-1.8%, 2.2%, 0) scaleX(1.05);
+  }
+  to {
+    transform: translate3d(1.6%, -1.2%, 0) scaleX(1.08);
+  }
 }
 
 /* Floating command shell */
@@ -1100,8 +1141,11 @@
   padding: 10px 14px 12px;
   border: 1px solid var(--pa-glass-border);
   border-radius: 24px;
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--pa-glass-strong) 92%, var(--pa-brand-accent) 8%), var(--pa-glass));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--pa-glass-strong) 92%, var(--pa-brand-accent) 8%),
+    var(--pa-glass)
+  );
   box-shadow:
     0 20px 55px var(--pa-shadow),
     inset 0 1px 0 color-mix(in srgb, var(--pa-brand-bright) 16%, transparent);
@@ -1127,7 +1171,9 @@
   padding: 5px 7px 5px 5px;
   border-radius: 16px;
   letter-spacing: 0.12em;
-  transition: transform 220ms ease, filter 220ms ease;
+  transition:
+    transform 220ms ease,
+    filter 220ms ease;
 }
 
 .platform-admin__brand:hover,
@@ -1142,14 +1188,23 @@
   padding: 3px;
   border: 1px solid color-mix(in srgb, var(--pa-brand-accent) 48%, transparent);
   border-radius: 14px;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--pa-brand-deep) 82%, transparent), color-mix(in srgb, var(--pa-brand-primary) 35%, transparent));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--pa-brand-deep) 82%, transparent),
+    color-mix(in srgb, var(--pa-brand-primary) 35%, transparent)
+  );
   box-shadow:
     0 0 0 5px color-mix(in srgb, var(--pa-brand-accent) 8%, transparent),
     0 10px 26px color-mix(in srgb, var(--pa-brand-primary) 24%, transparent);
 }
 
 .platform-admin__brand span {
-  background: linear-gradient(90deg, var(--pa-text) 0%, var(--pa-brand-primary) 52%, var(--pa-brand-accent) 100%);
+  background: linear-gradient(
+    90deg,
+    var(--pa-text) 0%,
+    var(--pa-brand-primary) 52%,
+    var(--pa-brand-accent) 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1190,8 +1245,11 @@
 .platform-admin input {
   border-radius: 13px;
   border-color: color-mix(in srgb, var(--pa-line-strong) 60%, transparent);
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--pa-surface) 92%, var(--pa-brand-accent) 8%), color-mix(in srgb, var(--pa-surface-raised) 94%, transparent));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--pa-surface) 92%, var(--pa-brand-accent) 8%),
+    color-mix(in srgb, var(--pa-surface-raised) 94%, transparent)
+  );
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--pa-brand-bright) 8%, transparent);
 }
 
@@ -1200,7 +1258,7 @@
   overflow: hidden;
   isolation: isolate;
   transition:
-    transform 180ms cubic-bezier(.2,.8,.2,1),
+    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
     box-shadow 180ms ease,
     border-color 180ms ease,
     background 180ms ease;
@@ -1211,10 +1269,17 @@
   position: absolute;
   inset: -35% -25%;
   z-index: -1;
-  background: linear-gradient(105deg, transparent 32%, color-mix(in srgb, var(--pa-brand-bright) 22%, transparent) 48%, transparent 64%);
+  background: linear-gradient(
+    105deg,
+    transparent 32%,
+    color-mix(in srgb, var(--pa-brand-bright) 22%, transparent) 48%,
+    transparent 64%
+  );
   transform: translateX(-72%) rotate(5deg);
   opacity: 0;
-  transition: transform 520ms cubic-bezier(.2,.8,.2,1), opacity 220ms ease;
+  transition:
+    transform 520ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 220ms ease;
 }
 
 .platform-admin button::after {
@@ -1253,9 +1318,18 @@
 }
 
 @keyframes pa-water-ripple {
-  0% { opacity: 0.85; transform: translate(-50%, -50%) scale(0.25); }
-  70% { opacity: 0.26; transform: translate(-50%, -50%) scale(12); }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(18); }
+  0% {
+    opacity: 0.85;
+    transform: translate(-50%, -50%) scale(0.25);
+  }
+  70% {
+    opacity: 0.26;
+    transform: translate(-50%, -50%) scale(12);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(18);
+  }
 }
 
 .platform-admin .platform-admin__primary {
@@ -1275,12 +1349,6 @@
   background: color-mix(in srgb, var(--pa-surface) 86%, transparent);
   color: var(--pa-text);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--pa-text) 4%, transparent);
-}
-.platform-admin__navigation-tabs button[aria-current="page"] {
-  border-color: color-mix(in srgb, var(--pa-brand-primary) 32%, var(--pa-line));
-  background: color-mix(in srgb, var(--pa-surface-raised) 94%, transparent);
-  color: var(--pa-text);
-  box-shadow: inset 0 -2px 0 var(--pa-brand-primary);
 }
 
 /* Navigation as a calm segmented command strip */
@@ -1303,15 +1371,7 @@
 .platform-admin__navigation-tabs button {
   min-height: 42px;
   padding-inline: 15px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--pa-text-muted);
   white-space: nowrap;
-}
-
-.platform-admin__navigation-tabs button:not([aria-current="page"]):hover {
-  background: color-mix(in srgb, var(--pa-brand-primary) 10%, transparent);
-  color: var(--pa-text);
 }
 
 /* Body and executive hero */
@@ -1332,8 +1392,16 @@
   border: 1px solid var(--pa-glass-border);
   border-radius: 30px;
   background:
-    radial-gradient(circle at 86% 22%, color-mix(in srgb, var(--pa-brand-accent) 18%, transparent), transparent 18rem),
-    linear-gradient(135deg, color-mix(in srgb, var(--pa-glass-strong) 92%, var(--pa-brand-primary) 8%), color-mix(in srgb, var(--pa-glass) 94%, transparent));
+    radial-gradient(
+      circle at 86% 22%,
+      color-mix(in srgb, var(--pa-brand-accent) 18%, transparent),
+      transparent 18rem
+    ),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--pa-glass-strong) 92%, var(--pa-brand-primary) 8%),
+      color-mix(in srgb, var(--pa-glass) 94%, transparent)
+    );
   box-shadow:
     0 28px 70px var(--pa-shadow),
     inset 0 1px 0 color-mix(in srgb, var(--pa-brand-bright) 18%, transparent);
@@ -1344,17 +1412,34 @@
   content: "";
   position: absolute;
   inset: -45% -35%;
-  background: linear-gradient(102deg, transparent 38%, color-mix(in srgb, var(--pa-brand-bright) 16%, transparent) 49%, transparent 61%);
+  background: linear-gradient(
+    102deg,
+    transparent 38%,
+    color-mix(in srgb, var(--pa-brand-bright) 16%, transparent) 49%,
+    transparent 61%
+  );
   transform: translateX(-32%);
   animation: pa-hero-light 8.5s ease-in-out infinite;
   pointer-events: none;
 }
 
 @keyframes pa-hero-light {
-  0%, 18% { transform: translateX(-38%); opacity: 0; }
-  38% { opacity: 0.8; }
-  62% { transform: translateX(34%); opacity: 0.25; }
-  100% { transform: translateX(34%); opacity: 0; }
+  0%,
+  18% {
+    transform: translateX(-38%);
+    opacity: 0;
+  }
+  38% {
+    opacity: 0.8;
+  }
+  62% {
+    transform: translateX(34%);
+    opacity: 0.25;
+  }
+  100% {
+    transform: translateX(34%);
+    opacity: 0;
+  }
 }
 
 .platform-admin__overview-heading > * {
@@ -1386,7 +1471,11 @@
   border: 1px solid color-mix(in srgb, var(--pa-brand-accent) 28%, transparent);
   border-radius: 30px;
   background:
-    radial-gradient(circle at 32% 24%, color-mix(in srgb, var(--pa-brand-bright) 20%, transparent), transparent 48%),
+    radial-gradient(
+      circle at 32% 24%,
+      color-mix(in srgb, var(--pa-brand-bright) 20%, transparent),
+      transparent 48%
+    ),
     color-mix(in srgb, var(--pa-brand-deep) 18%, transparent);
   box-shadow:
     0 20px 48px color-mix(in srgb, var(--pa-brand-primary) 24%, transparent),
@@ -1425,19 +1514,27 @@
 
 .platform-admin__metric-card {
   position: relative;
-  min-height: 164px;
+  min-height: 120px;
   padding: 20px;
   border: 1px solid var(--pa-glass-border);
   border-radius: 22px;
   background:
-    radial-gradient(circle at 92% 8%, color-mix(in srgb, var(--pa-brand-accent) 9%, transparent), transparent 42%),
-    linear-gradient(145deg, color-mix(in srgb, var(--pa-glass-strong) 92%, transparent), color-mix(in srgb, var(--pa-glass) 95%, var(--pa-brand-deep) 5%));
+    radial-gradient(
+      circle at 92% 8%,
+      color-mix(in srgb, var(--pa-brand-accent) 9%, transparent),
+      transparent 42%
+    ),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--pa-glass-strong) 92%, transparent),
+      color-mix(in srgb, var(--pa-glass) 95%, var(--pa-brand-deep) 5%)
+    );
   box-shadow:
     0 14px 34px var(--pa-shadow),
     inset 0 1px 0 color-mix(in srgb, var(--pa-brand-bright) 13%, transparent);
   backdrop-filter: blur(16px) saturate(128%);
   transition:
-    transform 220ms cubic-bezier(.2,.8,.2,1),
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
     border-color 220ms ease,
     box-shadow 220ms ease;
 }
@@ -1449,7 +1546,13 @@
   width: 72%;
   height: 3px;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--pa-brand-deep), var(--pa-brand-primary), var(--pa-brand-accent), transparent);
+  background: linear-gradient(
+    90deg,
+    var(--pa-brand-deep),
+    var(--pa-brand-primary),
+    var(--pa-brand-accent),
+    transparent
+  );
   opacity: 0.88;
 }
 
@@ -1461,8 +1564,14 @@
   right: -46px;
   bottom: -56px;
   border-radius: 999px;
-  background: radial-gradient(circle, color-mix(in srgb, var(--pa-brand-accent) 18%, transparent), transparent 68%);
-  transition: transform 260ms ease, opacity 260ms ease;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--pa-brand-accent) 18%, transparent),
+    transparent 68%
+  );
+  transition:
+    transform 260ms ease,
+    opacity 260ms ease;
   opacity: 0.66;
 }
 
@@ -1471,7 +1580,12 @@
 }
 
 .platform-admin__metric-card:nth-child(4n + 3)::before {
-  background: linear-gradient(90deg, var(--pa-brand-primary), color-mix(in srgb, var(--pa-brand-accent) 62%, #7e7cff), transparent);
+  background: linear-gradient(
+    90deg,
+    var(--pa-brand-primary),
+    color-mix(in srgb, var(--pa-brand-accent) 62%, #7e7cff),
+    transparent
+  );
 }
 
 .platform-admin__metric-card:hover {
@@ -1507,18 +1621,30 @@
 .platform-admin__metric-card[data-availability="unknown"],
 .platform-admin__metric-card[data-availability="unsupported"],
 .platform-admin__metric-card[data-availability="unavailable"] {
-  background: linear-gradient(145deg, color-mix(in srgb, var(--pa-glass-strong) 96%, transparent), color-mix(in srgb, var(--pa-surface-raised) 88%, transparent));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--pa-glass-strong) 96%, transparent),
+    color-mix(in srgb, var(--pa-surface-raised) 88%, transparent)
+  );
 }
 
 /* Charts: luminous but quiet */
 .platform-admin__chart {
-  margin-top: 18px;
+  margin: 18px 0 0;
   padding: 20px 20px 14px;
   border: 1px solid var(--pa-glass-border);
   border-radius: 24px;
   background:
-    radial-gradient(circle at 82% 4%, color-mix(in srgb, var(--pa-brand-accent) 10%, transparent), transparent 32%),
-    linear-gradient(145deg, color-mix(in srgb, var(--pa-glass-strong) 94%, transparent), color-mix(in srgb, var(--pa-glass) 92%, transparent));
+    radial-gradient(
+      circle at 82% 4%,
+      color-mix(in srgb, var(--pa-brand-accent) 10%, transparent),
+      transparent 32%
+    ),
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--pa-glass-strong) 94%, transparent),
+      color-mix(in srgb, var(--pa-glass) 92%, transparent)
+    );
   box-shadow: 0 18px 44px var(--pa-shadow);
   backdrop-filter: blur(16px) saturate(130%);
 }
@@ -1598,7 +1724,9 @@
 }
 
 .platform-admin tbody tr {
-  transition: background-color 160ms ease, transform 160ms ease;
+  transition:
+    background-color 160ms ease,
+    transform 160ms ease;
 }
 
 .platform-admin tbody tr:hover {
@@ -1638,7 +1766,11 @@
   border-radius: 28px;
   background:
     radial-gradient(circle at 82% 8%, var(--pa-login-glow), transparent 38%),
-    linear-gradient(145deg, color-mix(in srgb, var(--pa-glass-strong) 94%, transparent), color-mix(in srgb, var(--pa-glass) 88%, transparent));
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--pa-glass-strong) 94%, transparent),
+      color-mix(in srgb, var(--pa-glass) 88%, transparent)
+    );
   box-shadow:
     0 34px 90px var(--pa-shadow),
     inset 0 1px 0 color-mix(in srgb, var(--pa-brand-bright) 20%, transparent);
@@ -1772,10 +1904,25 @@
 
 .platform-admin__ocean-light {
   background:
-    radial-gradient(260px circle at var(--pa-pointer-x) var(--pa-pointer-y), color-mix(in srgb, var(--pa-brand-bright) 24%, transparent), transparent 63%),
-    radial-gradient(ellipse 520px 120px at calc(var(--pa-pointer-x) - 145px) calc(var(--pa-pointer-y) + 36px), color-mix(in srgb, var(--pa-brand-accent) 11%, transparent), transparent 70%),
-    linear-gradient(112deg, transparent 0 42%, color-mix(in srgb, var(--pa-brand-bright) 5%, transparent) 48%, transparent 56%);
-  transition: --pa-pointer-x 280ms cubic-bezier(.18,.8,.2,1), --pa-pointer-y 280ms cubic-bezier(.18,.8,.2,1);
+    radial-gradient(
+      260px circle at var(--pa-pointer-x) var(--pa-pointer-y),
+      color-mix(in srgb, var(--pa-brand-bright) 24%, transparent),
+      transparent 63%
+    ),
+    radial-gradient(
+      ellipse 520px 120px at calc(var(--pa-pointer-x) - 145px) calc(var(--pa-pointer-y) + 36px),
+      color-mix(in srgb, var(--pa-brand-accent) 11%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(
+      112deg,
+      transparent 0 42%,
+      color-mix(in srgb, var(--pa-brand-bright) 5%, transparent) 48%,
+      transparent 56%
+    );
+  transition:
+    --pa-pointer-x 280ms cubic-bezier(0.18, 0.8, 0.2, 1),
+    --pa-pointer-y 280ms cubic-bezier(0.18, 0.8, 0.2, 1);
 }
 
 .platform-admin__wave-foam {
@@ -1788,17 +1935,32 @@
   stroke-dasharray: 120 18 42 12;
   animation: pa-foam-drift 13s linear infinite;
 }
-.platform-admin__wave-foam--far { stroke-width: 1.25; opacity: 0.24; }
-.platform-admin__wave-foam--mid { stroke-width: 1.8; opacity: 0.38; animation-duration: 10s; }
-.platform-admin__wave-foam--near { stroke-width: 2.35; opacity: 0.52; animation-duration: 8s; }
-@keyframes pa-foam-drift { to { stroke-dashoffset: -192; } }
+.platform-admin__wave-foam--far {
+  stroke-width: 1.25;
+  opacity: 0.24;
+}
+.platform-admin__wave-foam--mid {
+  stroke-width: 1.8;
+  opacity: 0.38;
+  animation-duration: 10s;
+}
+.platform-admin__wave-foam--near {
+  stroke-width: 2.35;
+  opacity: 0.52;
+  animation-duration: 8s;
+}
+@keyframes pa-foam-drift {
+  to {
+    stroke-dashoffset: -192;
+  }
+}
 
 .platform-admin__overview-heading {
   color: #f5fbff;
   border-color: color-mix(in srgb, var(--pa-brand-bright) 30%, transparent);
   background:
     radial-gradient(circle at 88% 20%, rgba(112, 207, 255, 0.26), transparent 17rem),
-    radial-gradient(circle at 64% 112%, rgba(73, 170, 222, 0.20), transparent 23rem),
+    radial-gradient(circle at 64% 112%, rgba(73, 170, 222, 0.2), transparent 23rem),
     linear-gradient(132deg, #071a38 0%, #0c3265 46%, #175b96 76%, #1b83ae 118%);
   box-shadow:
     0 30px 74px color-mix(in srgb, #07152d 30%, transparent),
@@ -1815,7 +1977,9 @@
 .platform-admin__overview-heading .platform-admin__overview-context {
   border-top-color: rgba(193, 227, 252, 0.19);
 }
-.platform-admin__overview-heading .platform-admin__overview-context .platform-admin__overview-stale {
+.platform-admin__overview-heading
+  .platform-admin__overview-context
+  .platform-admin__overview-stale {
   color: #ffd98a;
 }
 .platform-admin__overview-heading .platform-admin__eyebrow {
@@ -1847,7 +2011,9 @@
 }
 .platform-admin__metric-card-head h3,
 .platform-admin__metric-card-value {
-  transition: transform 190ms cubic-bezier(.2,.8,.2,1), color 190ms ease;
+  transition:
+    transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 190ms ease;
 }
 
 .platform-admin__theme-options button[aria-pressed="true"] {
@@ -1872,13 +2038,20 @@
   .platform-admin__metric-card:hover .platform-admin__metric-card-value {
     transform: none !important;
   }
-  .platform-admin__wave-foam { animation: none !important; }
-  .platform-admin__ocean-light { transition: none !important; }
+  .platform-admin__wave-foam {
+    animation: none !important;
+  }
+  .platform-admin__ocean-light {
+    transition: none !important;
+  }
   .platform-admin__metric-card:hover .platform-admin__metric-card-head h3,
-  .platform-admin__metric-card:hover .platform-admin__metric-card-value { transform: none !important; }
+  .platform-admin__metric-card:hover .platform-admin__metric-card-value {
+    transform: none !important;
+  }
 }
 
-.platform-admin__metric-card:not([data-availability="available"]) .platform-admin__metric-card-value {
+.platform-admin__metric-card:not([data-availability="available"])
+  .platform-admin__metric-card-value {
   max-width: 23ch;
   margin-top: 8px;
   color: var(--pa-text-muted);
@@ -1916,75 +2089,118 @@
   .platform-admin__table-scroll {
     border-color: CanvasText;
   }
-  .platform-admin :focus-visible { outline: 3px solid Highlight; }
+  .platform-admin :focus-visible {
+    outline: 3px solid Highlight;
+  }
   .platform-admin__primary,
-  .platform-admin__skip-link { background: Highlight; color: HighlightText; }
+  .platform-admin__skip-link {
+    background: Highlight;
+    color: HighlightText;
+  }
   .platform-admin__chart-line,
   .platform-admin__chart-line-base {
     stroke: CanvasText !important;
     filter: none !important;
   }
-  .platform-admin__chart-point { fill: CanvasText !important; }
-  .platform-admin__chart-area { fill: none !important; }
+  .platform-admin__chart-point {
+    fill: CanvasText !important;
+  }
+  .platform-admin__chart-area {
+    fill: none !important;
+  }
 }
 
-
-/* Dark mode: neutral-first luxury palette. Brand blue stays an accent, not the canvas. */
+/* Dark mode: navy-leaning broadcast-room ladder (canvas < surface < raised < overlay) driven by tokens. */
 .platform-admin[data-theme="dark"] {
   background:
-    radial-gradient(circle at 12% -8%, rgba(72, 104, 132, 0.08), transparent 34rem),
-    radial-gradient(circle at 88% 2%, rgba(74, 74, 104, 0.06), transparent 32rem),
-    linear-gradient(180deg, #0b0f14 0%, #0d1218 58%, #10161d 100%);
+    radial-gradient(
+      circle at 12% -8%,
+      color-mix(in srgb, var(--pa-brand-primary) 9%, transparent),
+      transparent 34rem
+    ),
+    linear-gradient(
+      180deg,
+      var(--pa-canvas) 0%,
+      color-mix(in srgb, var(--pa-canvas) 94%, var(--pa-brand-deep)) 100%
+    );
 }
 
 .platform-admin[data-theme="dark"] .platform-admin__ocean-backdrop {
   background:
-    linear-gradient(180deg, transparent 0 40%, rgba(28, 39, 50, 0.26) 100%),
-    #0b0f14;
+    linear-gradient(
+      180deg,
+      transparent 0 46%,
+      color-mix(in srgb, var(--pa-brand-deep) 16%, transparent) 100%
+    ),
+    var(--pa-canvas);
 }
 
+/* The scenery stays present but recedes so data leads. */
 .platform-admin[data-theme="dark"] .platform-admin__ocean-aurora {
   background:
-    radial-gradient(ellipse at 16% 32%, rgba(55, 104, 116, 0.13), transparent 36%),
-    radial-gradient(ellipse at 76% 16%, rgba(70, 78, 108, 0.11), transparent 40%),
-    conic-gradient(from 205deg at 52% 44%, transparent 0deg, rgba(75, 144, 208, 0.045) 42deg, transparent 82deg 360deg);
+    radial-gradient(
+      ellipse at 16% 32%,
+      color-mix(in srgb, var(--pa-brand-accent) 10%, transparent),
+      transparent 36%
+    ),
+    radial-gradient(
+      ellipse at 76% 16%,
+      color-mix(in srgb, var(--pa-brand-primary) 10%, transparent),
+      transparent 40%
+    );
   filter: blur(42px) saturate(82%);
-  opacity: 0.64;
+  opacity: 0.5;
 }
 
 .platform-admin[data-theme="dark"] .platform-admin__ocean-svg {
-  opacity: 0.58;
+  opacity: 0.34;
   filter: saturate(72%) brightness(0.86);
 }
 
-.platform-admin[data-theme="dark"] .platform-admin__wave--far { opacity: 0.42; }
-.platform-admin[data-theme="dark"] .platform-admin__wave--mid { opacity: 0.46; }
-.platform-admin[data-theme="dark"] .platform-admin__wave--near { opacity: 0.52; }
+.platform-admin[data-theme="dark"] .platform-admin__wave--far {
+  opacity: 0.4;
+}
+.platform-admin[data-theme="dark"] .platform-admin__wave--mid {
+  opacity: 0.44;
+}
+.platform-admin[data-theme="dark"] .platform-admin__wave--near {
+  opacity: 0.5;
+}
 
 .platform-admin[data-theme="dark"] .platform-admin__wave-foam {
   stroke: rgba(203, 219, 231, 0.46);
 }
-.platform-admin[data-theme="dark"] .platform-admin__wave-foam--far { opacity: 0.16; }
-.platform-admin[data-theme="dark"] .platform-admin__wave-foam--mid { opacity: 0.24; }
-.platform-admin[data-theme="dark"] .platform-admin__wave-foam--near { opacity: 0.30; }
+.platform-admin[data-theme="dark"] .platform-admin__wave-foam--far {
+  opacity: 0.12;
+}
+.platform-admin[data-theme="dark"] .platform-admin__wave-foam--mid {
+  opacity: 0.18;
+}
+.platform-admin[data-theme="dark"] .platform-admin__wave-foam--near {
+  opacity: 0.22;
+}
 
 .platform-admin[data-theme="dark"] .platform-admin__ocean-light {
-  background:
-    radial-gradient(240px circle at var(--pa-pointer-x) var(--pa-pointer-y), rgba(128, 183, 211, 0.075), transparent 65%),
-    radial-gradient(ellipse 520px 120px at calc(var(--pa-pointer-x) - 145px) calc(var(--pa-pointer-y) + 36px), rgba(66, 118, 136, 0.045), transparent 72%);
-  opacity: 0.56;
+  background: radial-gradient(
+    240px circle at var(--pa-pointer-x) var(--pa-pointer-y),
+    color-mix(in srgb, var(--pa-brand-bright) 7%, transparent),
+    transparent 65%
+  );
+  opacity: 0.5;
 }
 
 .platform-admin[data-theme="dark"] .platform-admin__bar {
-  border-color: rgba(150, 165, 181, 0.16);
-  background: linear-gradient(145deg, rgba(20, 26, 34, 0.94), rgba(14, 19, 26, 0.88));
-  box-shadow: 0 22px 62px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  border-color: var(--pa-glass-border);
+  background: color-mix(in srgb, var(--pa-surface) 88%, transparent);
+  box-shadow:
+    0 18px 48px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 var(--pa-card-top);
   backdrop-filter: blur(24px) saturate(108%);
 }
 
 .platform-admin[data-theme="dark"] .platform-admin__brand img {
   padding: 0;
-  border-color: rgba(183, 197, 209, 0.18);
+  border-color: var(--pa-glass-border);
   background: transparent;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34);
 }
@@ -1999,124 +2215,66 @@
 .platform-admin[data-theme="dark"] button,
 .platform-admin[data-theme="dark"] select,
 .platform-admin[data-theme="dark"] input {
-  border-color: rgba(140, 154, 168, 0.34);
-  background: linear-gradient(180deg, #171d25, #121820);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  border-color: var(--pa-line-strong);
+  background: linear-gradient(180deg, var(--pa-surface-raised), var(--pa-surface));
+  box-shadow: inset 0 1px 0 var(--pa-card-top);
 }
 
 .platform-admin[data-theme="dark"] button:hover:not(:disabled),
 .platform-admin[data-theme="dark"] select:hover,
 .platform-admin[data-theme="dark"] input:hover {
-  border-color: rgba(115, 163, 194, 0.64);
-}
-
-.platform-admin[data-theme="dark"] .platform-admin__filters .platform-admin__ghost {
-  border-color: rgba(140, 154, 168, 0.34);
-  background: linear-gradient(180deg, #181f28, #131921);
-  color: var(--pa-text);
-  box-shadow: none;
+  border-color: var(--pa-brand-accent);
 }
 
 .platform-admin[data-theme="dark"] .platform-admin__navigation-tabs {
-  border-color: rgba(140, 154, 168, 0.16);
-  background: rgba(11, 15, 20, 0.54);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  border-color: var(--pa-line);
+  background: color-mix(in srgb, var(--pa-canvas) 60%, transparent);
+  box-shadow: inset 0 1px 0 var(--pa-card-top);
 }
-.platform-admin[data-theme="dark"] .platform-admin__navigation-tabs button[aria-current="page"] {
-  border-color: rgba(124, 143, 160, 0.38);
-  background: #1a222c;
-  color: var(--pa-text);
-  box-shadow: inset 0 -2px 0 var(--pa-brand-accent);
-}
-.platform-admin[data-theme="dark"] .platform-admin__navigation-tabs button:not([aria-current="page"]):hover {
-  background: rgba(255, 255, 255, 0.035);
-}
-
-.platform-admin[data-theme="dark"] .platform-admin__theme-options button[aria-pressed="true"] {
-  border-color: rgba(86, 191, 232, 0.62);
-  background: #1a222c;
-  box-shadow: inset 0 -2px 0 rgba(86, 191, 232, 0.70);
-}
-
 .platform-admin[data-theme="dark"] .platform-admin__overview-heading {
-  border-color: rgba(154, 171, 187, 0.18);
+  border-color: var(--pa-glass-border);
   background:
-    radial-gradient(circle at 86% 22%, rgba(55, 112, 135, 0.12), transparent 19rem),
-    radial-gradient(circle at 18% 110%, rgba(70, 73, 103, 0.10), transparent 22rem),
-    linear-gradient(135deg, #151c25 0%, #111820 58%, #0f151c 100%);
-  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    radial-gradient(
+      circle at 86% 22%,
+      color-mix(in srgb, var(--pa-brand-accent) 12%, transparent),
+      transparent 19rem
+    ),
+    linear-gradient(
+      135deg,
+      var(--pa-surface-raised) 0%,
+      var(--pa-surface) 62%,
+      var(--pa-canvas) 100%
+    );
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 var(--pa-card-top);
 }
 .platform-admin[data-theme="dark"] .platform-admin__overview-heading::before {
-  background: linear-gradient(102deg, transparent 38%, rgba(170, 207, 226, 0.055) 49%, transparent 61%);
+  background: linear-gradient(
+    102deg,
+    transparent 38%,
+    rgba(170, 207, 226, 0.045) 49%,
+    transparent 61%
+  );
 }
 .platform-admin[data-theme="dark"] .platform-admin__overview-brand-mark {
-  border-color: rgba(154, 171, 187, 0.16);
-  background: rgba(10, 14, 19, 0.26);
-  box-shadow: 0 20px 46px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  border-color: var(--pa-glass-border);
+  background: color-mix(in srgb, var(--pa-canvas) 40%, transparent);
+  box-shadow:
+    0 20px 46px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 var(--pa-card-top);
 }
 .platform-admin[data-theme="dark"] .platform-admin__overview-brand-mark img {
-  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.30));
+  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.3));
 }
 .platform-admin[data-theme="dark"] .platform-admin__eyebrow {
-  border-color: rgba(145, 166, 184, 0.24);
-  background: rgba(255, 255, 255, 0.035);
-  color: #c7d5df;
+  border-color: var(--pa-glass-border);
+  background: var(--pa-hairline);
+  color: var(--pa-text-muted);
 }
 
-.platform-admin[data-theme="dark"] .platform-admin__metric-card {
-  border-color: rgba(148, 163, 178, 0.16);
-  background: linear-gradient(145deg, rgba(22, 29, 37, 0.96), rgba(16, 22, 29, 0.94));
-  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.028);
-  backdrop-filter: blur(14px) saturate(104%);
-}
-.platform-admin[data-theme="dark"] .platform-admin__metric-card::before {
-  width: 34%;
-  height: 2px;
-  background: linear-gradient(90deg, #4b90d0, rgba(86, 191, 232, 0.62), transparent);
-  opacity: 0.58;
-}
-.platform-admin[data-theme="dark"] .platform-admin__metric-card:nth-child(4n + 2)::before {
-  background: linear-gradient(90deg, #568a82, rgba(104, 160, 151, 0.54), transparent);
-}
-.platform-admin[data-theme="dark"] .platform-admin__metric-card:nth-child(4n + 3)::before {
-  background: linear-gradient(90deg, #6a6f91, rgba(119, 124, 157, 0.52), transparent);
-}
-.platform-admin[data-theme="dark"] .platform-admin__metric-card:nth-child(4n + 4)::before {
-  background: linear-gradient(90deg, #667482, rgba(128, 146, 162, 0.48), transparent);
-}
-.platform-admin[data-theme="dark"] .platform-admin__metric-card::after {
-  background: radial-gradient(circle, rgba(116, 144, 161, 0.08), transparent 68%);
-}
-.platform-admin[data-theme="dark"] .platform-admin__metric-card:hover {
-  border-color: rgba(130, 159, 178, 0.34);
-  box-shadow: 0 24px 52px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.035);
-}
-.platform-admin[data-theme="dark"] .platform-admin__metric-card-value {
-  text-shadow: none;
-}
-.platform-admin[data-theme="dark"] .platform-admin__metric-card[data-availability="unknown"],
-.platform-admin[data-theme="dark"] .platform-admin__metric-card[data-availability="unsupported"],
-.platform-admin[data-theme="dark"] .platform-admin__metric-card[data-availability="unavailable"] {
-  background: linear-gradient(145deg, rgba(20, 26, 34, 0.94), rgba(16, 21, 27, 0.94));
-}
-
-.platform-admin[data-theme="dark"] .platform-admin__chart,
-.platform-admin[data-theme="dark"] .platform-admin__table-scroll,
-.platform-admin[data-theme="dark"] .platform-admin__table-wrap,
-.platform-admin[data-theme="dark"] .platform-admin__attention,
-.platform-admin[data-theme="dark"] .platform-admin__scope,
-.platform-admin[data-theme="dark"] .platform-admin__section,
-.platform-admin[data-theme="dark"] .platform-admin__estimates {
-  border-color: rgba(148, 163, 178, 0.16);
-  background: rgba(18, 24, 31, 0.91);
-  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.34);
-  backdrop-filter: blur(14px) saturate(104%);
-}
 .platform-admin[data-theme="dark"] thead th {
-  background: #1a222c;
-}
-.platform-admin[data-theme="dark"] tbody tr:hover {
-  background: rgba(255, 255, 255, 0.028);
+  background: var(--pa-surface-raised);
 }
 
 /* Exact supplied logo image: preserve its own navy field and gradient; do not recolor it. */
@@ -2125,7 +2283,6 @@
   object-fit: contain;
   object-position: center;
 }
-
 
 /* Production dashboard shell: neutral-first sidebar, brand used only for active emphasis. */
 .platform-admin__workspace {
@@ -2141,15 +2298,22 @@
 .platform-admin__sidebar {
   position: sticky;
   top: 0;
+  z-index: 30;
   height: 100vh;
   height: 100dvh;
-  min-height: 0;
-  overflow: visible;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   padding: 18px 14px 24px;
   border: 0;
   border-right: 1px solid var(--pa-line);
   border-radius: 0;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--pa-surface) 96%, var(--pa-brand-primary) 4%), color-mix(in srgb, var(--pa-surface) 94%, transparent));
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--pa-surface) 96%, var(--pa-brand-primary) 4%),
+    color-mix(in srgb, var(--pa-surface) 94%, transparent)
+  );
   box-shadow: 18px 0 48px -32px var(--pa-shadow);
   backdrop-filter: blur(22px) saturate(108%);
 }
@@ -2241,26 +2405,10 @@
   min-height: 40px;
   justify-content: flex-start;
   padding: 0 12px;
-  border: 1px solid transparent;
   border-radius: 10px;
-  background: transparent;
-  color: var(--pa-text-muted);
   text-align: left;
   font-size: 0.8125rem;
   font-weight: 650;
-}
-
-.platform-admin__sidebar .platform-admin__navigation-tabs button:hover:not(:disabled) {
-  border-color: var(--pa-line);
-  background: color-mix(in srgb, var(--pa-surface-raised) 72%, transparent);
-  color: var(--pa-text);
-}
-
-.platform-admin__sidebar .platform-admin__navigation-tabs button[aria-current="page"] {
-  border-color: color-mix(in srgb, var(--pa-brand-primary) 28%, var(--pa-line));
-  background: color-mix(in srgb, var(--pa-surface-raised) 90%, var(--pa-brand-primary) 10%);
-  color: var(--pa-text);
-  box-shadow: inset 3px 0 0 var(--pa-brand-primary);
 }
 
 .platform-admin__revenue-overview,
@@ -2294,11 +2442,19 @@
   background: var(--pa-surface-raised);
   --pa-status-tone: var(--pa-text-muted);
 }
-.platform-admin__status-list li[data-status="paid_count"] { --pa-status-tone: var(--pa-success); }
-.platform-admin__status-list li[data-status="pending"] { --pa-status-tone: var(--pa-brand-primary); }
-.platform-admin__status-list li[data-status="failed"] { --pa-status-tone: var(--pa-danger); }
+.platform-admin__status-list li[data-status="paid_count"] {
+  --pa-status-tone: var(--pa-success);
+}
+.platform-admin__status-list li[data-status="pending"] {
+  --pa-status-tone: var(--pa-brand-primary);
+}
+.platform-admin__status-list li[data-status="failed"] {
+  --pa-status-tone: var(--pa-danger);
+}
 .platform-admin__status-list li[data-status="cancelled"],
-.platform-admin__status-list li[data-status="expired"] { --pa-status-tone: var(--pa-warning); }
+.platform-admin__status-list li[data-status="expired"] {
+  --pa-status-tone: var(--pa-warning);
+}
 .platform-admin__status-label {
   color: var(--pa-text-muted);
   font-size: 0.8125rem;
@@ -2323,14 +2479,22 @@
   background: var(--pa-status-tone);
 }
 @media (max-width: 1279px) {
-  .platform-admin__status-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .platform-admin__status-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 @media (max-width: 767px) {
-  .platform-admin__status-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .platform-admin__status-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (forced-colors: active) {
-  .platform-admin__status-track > span { background: CanvasText; }
-  .platform-admin__ocean-backdrop { display: none !important; }
+  .platform-admin__status-track > span {
+    background: CanvasText;
+  }
+  .platform-admin__ocean-backdrop {
+    display: none !important;
+  }
 }
 
 .platform-admin__section-heading {
@@ -2353,21 +2517,11 @@
   text-align: center;
 }
 
-.platform-admin[data-theme="dark"] .platform-admin__sidebar {
-  border-color: rgba(148, 163, 178, 0.15);
-  background: rgba(16, 21, 28, 0.94);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.025);
-}
-.platform-admin[data-theme="dark"] .platform-admin__sidebar .platform-admin__navigation-tabs button[aria-current="page"] {
-  border-color: rgba(124, 143, 160, 0.26);
-  background: #1a2028;
-  box-shadow: inset 3px 0 0 rgba(86, 191, 232, 0.72);
-}
-.platform-admin[data-theme="dark"] .platform-admin__revenue-overview,
-.platform-admin[data-theme="dark"] .platform-admin__status-breakdown {
-  border-color: rgba(148, 163, 178, 0.15);
-  background: rgba(18, 24, 31, 0.92);
-  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.32);
+/* Hidden by default; button selectors carry the same weight as the shared `.platform-admin button` control rule. */
+.platform-admin button.platform-admin__mobile-nav-trigger,
+.platform-admin button.platform-admin__mobile-nav-close,
+.platform-admin__mobile-nav-scrim {
+  display: none;
 }
 
 @media (max-width: 1023px) {
@@ -2379,47 +2533,99 @@
     padding-inline: 0;
   }
   .platform-admin__main-column .platform-admin__bar {
+    top: 8px;
     border-top: 1px solid var(--pa-line);
-    border-radius: 20px;
-  }
-  .platform-admin__sidebar {
-    position: relative;
-    top: 0;
-    height: auto;
-    min-height: 0;
-    border: 1px solid var(--pa-line);
-    box-shadow: 0 24px 60px var(--pa-shadow);
-    display: grid;
-    grid-template-columns: auto minmax(180px, 1fr);
-    align-items: end;
-    gap: 12px;
-    padding: 12px;
     border-radius: 18px;
   }
-  .platform-admin__brand--sidebar {
-    width: auto;
-    padding: 0;
+  .platform-admin__sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    top: 0;
+    width: min(86vw, 320px);
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    z-index: 80;
+    display: block;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 18px 14px 28px;
     border: 0;
+    border-right: 1px solid var(--pa-glass-border);
+    border-radius: 0 18px 18px 0;
+    background: var(--pa-surface);
+    box-shadow: 24px 0 64px var(--pa-shadow);
+    transform: translateX(calc(-100% - 24px));
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      transform 180ms ease,
+      visibility 0s linear 180ms;
+  }
+  .platform-admin__sidebar[data-mobile-open="true"] {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      transform 180ms ease,
+      visibility 0s;
+  }
+  .platform-admin__sidebar .platform-admin__navigation {
+    margin-top: 20px;
   }
   .platform-admin__sidebar-copy,
   .platform-admin__navigation-groups {
-    display: none;
-  }
-  .platform-admin__sidebar .platform-admin__navigation {
-    margin: 0;
-  }
-  .platform-admin__navigation-compact {
     display: grid;
-    gap: 4px;
   }
-  .platform-admin__navigation-compact select {
+  .platform-admin__brand--sidebar {
+    display: inline-flex;
+    width: auto;
+    padding: 0 52px 0 0;
+    border: 0;
+  }
+  .platform-admin button.platform-admin__mobile-nav-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+  .platform-admin button.platform-admin__mobile-nav-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .platform-admin__mobile-nav-scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: block;
     width: 100%;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: rgba(3, 8, 18, 0.58);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+      opacity 180ms ease,
+      visibility 180ms ease;
   }
-  .platform-admin__main-column {
-    margin-top: 12px;
-  }
-  .platform-admin__main-column .platform-admin__bar {
-    top: 10px;
+  .platform-admin__mobile-nav-scrim[data-visible="true"] {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
   }
 }
 
@@ -2428,9 +2634,10 @@
     padding: 8px;
   }
   .platform-admin__sidebar {
-    grid-template-columns: 1fr;
+    width: min(92vw, 320px);
+    border-radius: 0 16px 16px 0;
   }
-  .platform-admin__brand--sidebar {
+  .platform-admin__mobile-nav-trigger span {
     display: none;
   }
   .platform-admin__main-column .platform-admin__bar {
@@ -2438,55 +2645,41 @@
   }
 }
 
-
 /* Final art-direction pass: midnight ink first, LIVENTO blue only as a controlled accent. */
 .platform-admin[data-theme="light"] .platform-admin__overview-heading {
-  border-color: rgba(91, 126, 151, 0.30);
+  border-color: rgba(91, 126, 151, 0.3);
   background:
     radial-gradient(circle at 88% 18%, rgba(95, 190, 208, 0.17), transparent 17rem),
-    radial-gradient(circle at 58% 118%, rgba(104, 99, 148, 0.10), transparent 24rem),
+    radial-gradient(circle at 58% 118%, rgba(104, 99, 148, 0.1), transparent 24rem),
     linear-gradient(132deg, #111b2a 0%, #18293a 48%, #1d3e50 82%, #245767 118%);
   box-shadow:
     0 28px 68px rgba(31, 46, 61, 0.22),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 .platform-admin[data-theme="light"] .platform-admin__overview-heading::before {
-  background: linear-gradient(102deg, transparent 38%, rgba(192, 229, 235, 0.09) 49%, transparent 61%);
+  background: linear-gradient(
+    102deg,
+    transparent 38%,
+    rgba(192, 229, 235, 0.09) 49%,
+    transparent 61%
+  );
 }
 .platform-admin[data-theme="light"] .platform-admin__overview-heading .platform-admin__eyebrow {
-  border-color: rgba(174, 211, 221, 0.30);
+  border-color: rgba(174, 211, 221, 0.3);
   background: rgba(255, 255, 255, 0.055);
   color: #d9eef3;
 }
 .platform-admin[data-theme="light"] .platform-admin__overview-brand-mark {
-  border-color: rgba(176, 209, 218, 0.20);
+  border-color: rgba(176, 209, 218, 0.2);
   background: rgba(8, 18, 30, 0.28);
   box-shadow:
     0 18px 44px rgba(5, 16, 28, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
     0 0 0 7px rgba(112, 207, 255, 0.025);
 }
 
-.platform-admin[data-theme="light"] .platform-admin__metric-card::before {
-  width: 38%;
-  height: 2px;
-  background: linear-gradient(90deg, #3c74aa, rgba(76, 138, 177, 0.58), transparent);
-  opacity: 0.72;
-}
-.platform-admin[data-theme="light"] .platform-admin__metric-card:nth-child(4n + 2)::before {
-  background: linear-gradient(90deg, #4f877d, rgba(91, 148, 137, 0.52), transparent);
-}
-.platform-admin[data-theme="light"] .platform-admin__metric-card:nth-child(4n + 3)::before {
-  background: linear-gradient(90deg, #6d7198, rgba(124, 128, 166, 0.48), transparent);
-}
-.platform-admin[data-theme="light"] .platform-admin__metric-card:nth-child(4n + 4)::before {
-  background: linear-gradient(90deg, #687887, rgba(121, 141, 157, 0.46), transparent);
-}
-.platform-admin[data-theme="light"] .platform-admin__metric-card::after {
-  background: radial-gradient(circle, rgba(89, 132, 154, 0.08), transparent 68%);
-}
-
-.platform-admin__metric-card:not([data-availability="available"]) .platform-admin__metric-card-value {
+.platform-admin__metric-card:not([data-availability="available"])
+  .platform-admin__metric-card-value {
   margin-top: 6px;
   color: var(--pa-text-muted);
   font-size: 1rem;
@@ -2512,7 +2705,11 @@
   border-style: solid;
   border-color: color-mix(in srgb, var(--pa-line) 88%, transparent);
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--pa-surface-raised) 54%, transparent), transparent),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--pa-surface-raised) 54%, transparent),
+      transparent
+    ),
     color-mix(in srgb, var(--pa-surface) 96%, transparent);
 }
 .platform-admin__empty-inline::after {
@@ -2541,7 +2738,8 @@
 }
 
 @media (max-width: 767px) {
-  .platform-admin__metric-card:not([data-availability="available"]) .platform-admin__metric-card-value {
+  .platform-admin__metric-card:not([data-availability="available"])
+    .platform-admin__metric-card-value {
     font-size: 0.96rem;
   }
   .platform-admin__empty-inline {
@@ -2549,7 +2747,6 @@
     padding: 22px 18px;
   }
 }
-
 
 /* Exact brand presentation and executive density. */
 .platform-admin__overview-heading {
@@ -2576,12 +2773,6 @@
   filter: none;
 }
 
-@media (min-width: 1024px) {
-  .platform-admin__sidebar .platform-admin__navigation-compact {
-    display: none;
-  }
-}
-
 @media (max-width: 767px) {
   .platform-admin__overview-heading {
     min-height: 0;
@@ -2598,13 +2789,13 @@
   top: 0;
   z-index: 50;
   display: grid;
-  gap: .25rem;
-  padding: .75rem 1rem;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
   color: var(--pa-text);
   background: color-mix(in srgb, var(--pa-warning) 8%, var(--pa-surface));
   border: 1px solid var(--pa-line);
   border-radius: 12px;
-  font-size: .875rem;
+  font-size: 0.875rem;
 }
 
 @media (forced-colors: active) {
@@ -2614,22 +2805,27 @@
   }
 }
 
-.platform-admin__mock-banner summary { cursor: pointer; }
-.platform-admin__mock-banner p { margin-top: .5rem; }
-.platform-admin__main-column:has(.platform-admin__mock-banner) .platform-admin__bar { position: static; }
-.platform-admin__metric-card { container-type: inline-size; }
+.platform-admin__mock-banner summary {
+  cursor: pointer;
+}
+.platform-admin__mock-banner p {
+  margin-top: 0.5rem;
+}
+.platform-admin__main-column:has(.platform-admin__mock-banner) .platform-admin__bar {
+  position: static;
+}
+.platform-admin__metric-card {
+  container-type: inline-size;
+}
 .platform-admin__metric-card[data-availability="available"] .platform-admin__metric-card-value {
   font-size: clamp(1rem, 8cqi, 2.25rem);
   overflow-wrap: normal;
 }
-.platform-admin__metric-number { white-space: nowrap; }
+.platform-admin__metric-number {
+  white-space: nowrap;
+}
 
 /* Full-viewport shell: wide screens add columns instead of gutters. */
-@media (min-width: 1600px) {
-  .platform-admin__metric-grid {
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  }
-}
 @media (min-width: 2200px) {
   .platform-admin__main-column > .platform-admin__body {
     max-width: 2200px;
@@ -2637,9 +2833,492 @@
   }
 }
 
-/* Short desktop uses compact navigation so the document remains the scroll owner. */
-@media (min-width: 1024px) and (max-height: 1100px) {
-  .platform-admin__sidebar { display: block; }
-  .platform-admin__sidebar .platform-admin__navigation-groups { display: none; }
-  .platform-admin__sidebar .platform-admin__navigation-compact { display: block; }
+/* ==========================================================================
+   Premium visual V4: consolidated surface language (both themes).
+   Tonal ladder and hairlines first; cyan only for the sparkline and active
+   state; per-card gradients, glows and hover lifts are retired.
+   ========================================================================== */
+.platform-admin[data-theme] {
+  --pa-radius-card: 14px;
+  --pa-elev-1: 0 1px 2px var(--pa-shadow), 0 8px 24px -16px var(--pa-shadow);
+}
+
+.platform-admin[data-theme] .platform-admin__metric-card {
+  min-height: 148px;
+  padding: 18px 20px;
+  gap: 8px;
+  border: 1px solid var(--pa-glass-border);
+  border-radius: var(--pa-radius-card);
+  background: linear-gradient(180deg, var(--pa-card-top), transparent 38%), var(--pa-surface);
+  box-shadow: var(--pa-elev-1);
+  backdrop-filter: none;
+}
+.platform-admin[data-theme] .platform-admin__metric-card::before {
+  inset: 14px auto 14px 0;
+  width: 3px;
+  height: auto;
+  border-radius: 0 3px 3px 0;
+  background: var(--pa-brand-accent);
+  opacity: 0.7;
+}
+.platform-admin[data-theme] .platform-admin__metric-card::after {
+  content: none;
+}
+.platform-admin[data-theme] .platform-admin__metric-card:nth-child(n)::before {
+  background: var(--pa-brand-accent);
+}
+.platform-admin[data-theme]
+  .platform-admin__metric-card:not([data-availability="available"])::before {
+  background: var(--pa-line-strong);
+  opacity: 0.45;
+}
+.platform-admin[data-theme] .platform-admin__metric-card:hover {
+  transform: none;
+  border-color: color-mix(in srgb, var(--pa-brand-accent) 40%, var(--pa-glass-border));
+  box-shadow: var(--pa-elev-1);
+}
+.platform-admin[data-theme] .platform-admin__metric-card:hover .platform-admin__metric-card-head h3,
+.platform-admin[data-theme] .platform-admin__metric-card:hover .platform-admin__metric-card-value {
+  transform: none;
+}
+.platform-admin[data-theme] .platform-admin__metric-card[data-availability="unknown"],
+.platform-admin[data-theme] .platform-admin__metric-card[data-availability="unsupported"],
+.platform-admin[data-theme] .platform-admin__metric-card[data-availability="unavailable"] {
+  background: var(--pa-surface);
+  border-style: dashed;
+}
+.platform-admin[data-theme] .platform-admin__metric-card-head h3 {
+  max-width: none;
+  color: var(--pa-text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.platform-admin[data-theme] .platform-admin__metric-card-value {
+  margin-top: auto;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  text-shadow: none;
+}
+.platform-admin__metric-card-spark {
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin-top: 2px;
+  overflow: visible;
+}
+.platform-admin__metric-card-spark polyline {
+  fill: none;
+  stroke: var(--pa-brand-accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Panels share one surface: flat tone, hairline border, small elevation. */
+.platform-admin[data-theme] .platform-admin__chart,
+.platform-admin[data-theme] .platform-admin__table-scroll,
+.platform-admin[data-theme] .platform-admin__table-wrap,
+.platform-admin[data-theme] .platform-admin__attention,
+.platform-admin[data-theme] .platform-admin__scope,
+.platform-admin[data-theme] .platform-admin__section,
+.platform-admin[data-theme] .platform-admin__estimates,
+.platform-admin[data-theme] .platform-admin__revenue-overview,
+.platform-admin[data-theme] .platform-admin__status-breakdown {
+  border: 1px solid var(--pa-glass-border);
+  border-radius: var(--pa-radius-card);
+  background: var(--pa-surface);
+  box-shadow: var(--pa-elev-1);
+  backdrop-filter: none;
+}
+.platform-admin[data-theme] .platform-admin__attention {
+  border-left: 3px solid var(--pa-warning);
+}
+
+/* Trend chart: thin crisp line, soft fill, no heavy glow. */
+.platform-admin__chart-line {
+  stroke-width: 1.4;
+}
+.platform-admin__chart-line-base {
+  opacity: 0.08;
+}
+.platform-admin__chart-area {
+  opacity: 0.55;
+}
+.platform-admin__chart-gridline {
+  stroke: var(--pa-hairline);
+  stroke-dasharray: 1 2;
+}
+.platform-admin__chart-point:hover {
+  r: 1.6;
+}
+
+/* Tables: hairline rows instead of boxed cells. */
+.platform-admin[data-theme] thead th {
+  background: var(--pa-surface-raised);
+  color: var(--pa-text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.platform-admin[data-theme] th,
+.platform-admin[data-theme] td {
+  border-bottom: 1px solid var(--pa-hairline);
+}
+.platform-admin[data-theme] tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.platform-admin[data-theme] tbody tr:hover {
+  background: var(--pa-hairline);
+}
+
+/* Status list: quiet raised tiles. */
+.platform-admin[data-theme] .platform-admin__status-list li {
+  border: 1px solid var(--pa-hairline);
+  border-radius: 12px;
+  background: var(--pa-surface-raised);
+}
+.platform-admin[data-theme] .platform-admin__status-track {
+  height: 3px;
+  background: var(--pa-hairline);
+}
+
+/* Shell: sidebar sits one step above the canvas with a hairline edge. */
+.platform-admin[data-theme] .platform-admin__sidebar {
+  border-right: 1px solid var(--pa-glass-border);
+  background: color-mix(in srgb, var(--pa-surface) 94%, transparent);
+  box-shadow: none;
+}
+.platform-admin[data-theme] .platform-admin__sidebar .platform-admin__navigation-tabs button {
+  border-radius: 9px;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+.platform-admin[data-theme]
+  .platform-admin__sidebar
+  .platform-admin__navigation-tabs
+  button[aria-current="page"] {
+  font-weight: 750;
+}
+.platform-admin[data-theme] .platform-admin__main-column .platform-admin__bar {
+  border-color: var(--pa-glass-border);
+  box-shadow: var(--pa-elev-1);
+}
+
+/* Light theme backdrop recedes as well. */
+.platform-admin[data-theme="light"] .platform-admin__ocean-svg {
+  opacity: 0.55;
+}
+.platform-admin[data-theme="light"] .platform-admin__ocean-aurora {
+  opacity: 0.5;
+}
+
+@media (forced-colors: active) {
+  .platform-admin__metric-card-spark polyline {
+    stroke: CanvasText;
+  }
+  .platform-admin[data-theme] .platform-admin__metric-card,
+  .platform-admin[data-theme] .platform-admin__chart,
+  .platform-admin[data-theme] .platform-admin__attention {
+    border-color: CanvasText;
+  }
+}
+
+/* Responsive navigation: drawer surface stays opaque over content; short desktops tighten the rail instead of hiding destinations. */
+@media (max-width: 1023px) {
+  .platform-admin[data-theme] .platform-admin__sidebar {
+    background: var(--pa-surface);
+    backdrop-filter: none;
+    box-shadow: 24px 0 64px var(--pa-shadow);
+  }
+  .platform-admin[data-theme] .platform-admin__sidebar[data-mobile-open="false"] {
+    box-shadow: none;
+  }
+  .platform-admin__sidebar .platform-admin__navigation-tabs button {
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 900px) {
+  .platform-admin__sidebar {
+    padding-block: 12px 16px;
+  }
+  .platform-admin__brand--sidebar {
+    padding-bottom: 8px;
+  }
+  .platform-admin__sidebar-copy {
+    display: none;
+  }
+  .platform-admin__sidebar .platform-admin__navigation {
+    margin-top: 12px;
+  }
+  .platform-admin__navigation-groups {
+    gap: 10px;
+  }
+  .platform-admin__navigation-group {
+    gap: 2px;
+  }
+  .platform-admin__sidebar .platform-admin__navigation-tabs {
+    gap: 1px;
+  }
+  .platform-admin__sidebar .platform-admin__navigation-tabs button {
+    min-height: 34px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .platform-admin__sidebar,
+  .platform-admin__mobile-nav-scrim {
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .platform-admin__sidebar {
+    border-color: CanvasText;
+    background: Canvas;
+  }
+  .platform-admin__mobile-nav-scrim {
+    background: transparent;
+  }
+  .platform-admin__sidebar .platform-admin__navigation-tabs button[aria-current="page"] {
+    border-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+    box-shadow: none;
+  }
+}
+
+/* Sidebar groups are plain lists; the dark-theme tab-strip surface belongs to horizontal tab bars only. */
+.platform-admin[data-theme="dark"] .platform-admin__sidebar .platform-admin__navigation-tabs {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* ==========================================================================
+   Premium visual V5: LIVENTO brand control language.
+   Every Admin button carries a brand fill: tonal for secondary/ghost/menu/theme/
+   filter/logout/pagination, strong for primary and selected states. Buttons only
+   reassign the --pa-btn-* variables below, so hover/active/disabled stay uniform.
+   ========================================================================== */
+.platform-admin[data-theme] button {
+  --pa-btn-bg: var(--pa-control-bg);
+  --pa-btn-fg: var(--pa-control-fg);
+  --pa-btn-border: var(--pa-control-border);
+  --pa-btn-hover-bg: var(--pa-control-hover-bg);
+  --pa-btn-hover-fg: var(--pa-control-hover-fg);
+  --pa-btn-hover-border: var(--pa-brand-primary);
+  --pa-btn-active-bg: var(--pa-control-active-bg);
+  border-color: var(--pa-btn-border);
+  background: var(--pa-btn-bg);
+  color: var(--pa-btn-fg);
+  box-shadow: inset 0 1px 0 var(--pa-card-top);
+}
+.platform-admin[data-theme] button:hover:not(:disabled) {
+  border-color: var(--pa-btn-hover-border);
+  background: var(--pa-btn-hover-bg);
+  color: var(--pa-btn-hover-fg);
+  transform: translateY(-1px);
+  box-shadow:
+    0 8px 18px -10px var(--pa-shadow-hover),
+    inset 0 1px 0 var(--pa-card-top);
+}
+.platform-admin[data-theme] button:active:not(:disabled) {
+  background: var(--pa-btn-active-bg);
+  transform: none;
+}
+.platform-admin[data-theme] button:disabled {
+  border-style: dashed;
+  box-shadow: none;
+  opacity: 0.55;
+}
+.platform-admin[data-theme] button:focus-visible {
+  outline: 3px solid var(--pa-focus);
+  outline-offset: 2px;
+}
+
+/* Sidebar navigation: soft brand fill at rest, deeper fill on hover. */
+.platform-admin[data-theme] .platform-admin__navigation-tabs button {
+  --pa-btn-bg: var(--pa-control-subtle-bg);
+  --pa-btn-fg: var(--pa-control-subtle-fg);
+  --pa-btn-border: var(--pa-control-subtle-border);
+  --pa-btn-hover-border: var(--pa-control-border);
+}
+.platform-admin[data-theme] .platform-admin__navigation-tabs button:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Strong fill: primary action and every selected / pressed / current state. */
+.platform-admin[data-theme] .platform-admin__primary,
+.platform-admin[data-theme] button[aria-pressed="true"],
+.platform-admin[data-theme] button[aria-current="page"],
+.platform-admin[data-theme] button[aria-selected="true"] {
+  --pa-btn-bg: var(--pa-action-bg);
+  --pa-btn-fg: var(--pa-action-fg);
+  --pa-btn-border: var(--pa-action-bg);
+  --pa-btn-hover-bg: var(--pa-action-hover-bg);
+  --pa-btn-hover-fg: var(--pa-action-fg);
+  --pa-btn-hover-border: var(--pa-action-hover-bg);
+  --pa-btn-active-bg: var(--pa-brand-deep);
+  font-weight: 750;
+}
+.platform-admin[data-theme] button[aria-current="page"] {
+  box-shadow: inset 3px 0 0 var(--pa-brand-bright);
+}
+.platform-admin[data-theme] button[aria-selected="true"] span {
+  background: color-mix(in srgb, var(--pa-action-fg) 20%, transparent);
+  color: var(--pa-action-fg);
+}
+
+/* Legacy operational tabs read as brand pills rather than a bare underline strip. */
+.platform-admin[data-theme] .platform-admin__tabs {
+  gap: 6px;
+  padding-bottom: 8px;
+}
+.platform-admin[data-theme] .platform-admin__tabs button {
+  margin-bottom: 0;
+  border: 1px solid var(--pa-btn-border);
+  border-radius: 10px;
+}
+
+/* Section headers in the rail: tinted LIVENTO band with an accent edge. */
+.platform-admin[data-theme] .platform-admin__navigation-group-label {
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid var(--pa-group-border);
+  border-left: 3px solid var(--pa-brand-primary);
+  border-radius: 8px;
+  background: var(--pa-group-bg);
+  color: var(--pa-group-fg);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.platform-admin__metric-card-spark-dot {
+  stroke-width: 4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .platform-admin[data-theme] button:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .platform-admin[data-theme] button {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+    box-shadow: none;
+  }
+  .platform-admin[data-theme] button:hover:not(:disabled) {
+    border-color: Highlight;
+  }
+  .platform-admin[data-theme] button:disabled {
+    border-color: GrayText;
+    color: GrayText;
+  }
+  .platform-admin[data-theme] button[aria-pressed="true"],
+  .platform-admin[data-theme] button[aria-selected="true"],
+  .platform-admin[data-theme] button[aria-current="page"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+    box-shadow: none;
+  }
+  .platform-admin[data-theme] .platform-admin__navigation-group-label {
+    border-color: CanvasText;
+    border-left-width: 3px;
+    background: Canvas;
+    color: CanvasText;
+  }
+}
+
+/* Count-aware KPI grid: every row is filled, so a lone orphan card never leaves dead space. */
+@media (max-width: 1023px) and (min-width: 768px) {
+  .platform-admin__metric-grid > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1024px) {
+  .platform-admin__metric-grid {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .platform-admin__metric-grid > * {
+    grid-column: span 3;
+  }
+  .platform-admin__metric-grid:has(> :nth-child(1):last-child) > * {
+    grid-column: span 12;
+  }
+  .platform-admin__metric-grid:has(> :nth-child(2):last-child) > * {
+    grid-column: span 6;
+  }
+  .platform-admin__metric-grid:has(> :nth-child(3):last-child) > * {
+    grid-column: span 4;
+  }
+  .platform-admin__metric-grid:has(> :nth-child(5):last-child) > :nth-child(-n + 3) {
+    grid-column: span 4;
+  }
+  .platform-admin__metric-grid:has(> :nth-child(5):last-child) > :nth-child(n + 4) {
+    grid-column: span 6;
+  }
+  .platform-admin__metric-grid:has(> :nth-child(6):last-child) > * {
+    grid-column: span 4;
+  }
+  .platform-admin__metric-grid:has(> :nth-child(9):last-child) > * {
+    grid-column: span 4;
+  }
+  /* Remainder rows are rebalanced: three leftovers share the row in thirds, two in halves. */
+  .platform-admin__metric-grid:has(> :nth-child(7):last-child) > :nth-last-child(-n + 3),
+  .platform-admin__metric-grid:has(> :nth-child(11):last-child) > :nth-last-child(-n + 3),
+  .platform-admin__metric-grid:has(> :nth-child(15):last-child) > :nth-last-child(-n + 3) {
+    grid-column: span 4;
+  }
+  .platform-admin__metric-grid:has(> :nth-child(10):last-child) > :nth-last-child(-n + 2),
+  .platform-admin__metric-grid:has(> :nth-child(14):last-child) > :nth-last-child(-n + 2) {
+    grid-column: span 6;
+  }
+  .platform-admin__metric-grid:has(> :nth-child(13):last-child) > :nth-child(n + 5) {
+    grid-column: span 4;
+  }
+}
+@media (min-width: 1600px) {
+  .platform-admin__metric-grid:has(> :nth-child(5):last-child) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .platform-admin__metric-grid:has(> :nth-child(5):last-child) > * {
+    grid-column: auto;
+  }
+  .platform-admin__metric-grid:has(> :nth-child(5):last-child) > :nth-child(-n + 3) {
+    grid-column: auto;
+  }
+  .platform-admin__metric-grid:has(> :nth-child(5):last-child) > :nth-child(n + 4) {
+    grid-column: auto;
+  }
+}
+
+/* Unavailable-section state: a deliberate brand-tinted panel instead of bare text. */
+.platform-admin__unavailable-panel {
+  display: grid;
+  gap: 6px;
+  max-width: 720px;
+  padding: 22px 24px;
+  border: 1px solid var(--pa-group-border);
+  border-left: 4px solid var(--pa-brand-primary);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--pa-group-bg) 55%, var(--pa-surface));
+  color: var(--pa-text);
+}
+.platform-admin__unavailable-panel h2 {
+  margin: 0;
+}
+.platform-admin__unavailable-panel p {
+  margin: 0;
+  color: var(--pa-text-muted);
+  overflow-wrap: anywhere;
 }

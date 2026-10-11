@@ -15,8 +15,16 @@ export function SurveyContactsPanel({ state }: { state: AdminQueryState<AdminOve
         <AdminState kind={state.kind === "idle" ? "loading" : state.kind} />
       ) : (
         <div className="platform-admin__metric-grid">
-          <MetricCard label="Đủ điều kiện qua email" availability="available" value={state.data.survey_email_eligible} />
-          <MetricCard label="Đủ điều kiện qua điện thoại" availability="available" value={state.data.survey_phone_eligible} />
+          <MetricCard
+            label="Đủ điều kiện qua email"
+            availability="available"
+            value={state.data.survey_email_eligible}
+          />
+          <MetricCard
+            label="Đủ điều kiện qua điện thoại"
+            availability="available"
+            value={state.data.survey_phone_eligible}
+          />
         </div>
       )}
     </section>

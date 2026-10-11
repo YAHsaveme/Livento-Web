@@ -3,11 +3,7 @@ import { MetricCard } from "../components/MetricCard";
 import { TrendChart } from "../components/TrendChart";
 import liventoLogo from "../livento-admin-brand";
 import { vnd } from "../components/metricFormatting";
-import {
-  buildOverviewModel,
-  realtimeContextLabel,
-  type OverviewSources,
-} from "./overviewModel";
+import { buildOverviewModel, realtimeContextLabel, type OverviewSources } from "./overviewModel";
 
 function datetime(value: string) {
   return new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -49,9 +45,15 @@ export function OverviewView({
   const realtimeContext = realtimeContextLabel(sources.realtime);
   const realtimeStale = realtimeAt ? clockMs - Date.parse(realtimeAt) > 60_000 : false;
   const revenueData = sources.revenue.kind === "ready" ? sources.revenue.data : null;
-  const revenuePoints = sources.revenue.kind === "ready"
-    ? sources.revenue.data.series.map((point) => ({ label: chartDate(point.at), value: point.revenue_vnd }))
-    : [];
+  const revenuePoints =
+    sources.revenue.kind === "ready"
+      ? sources.revenue.data.series.map((point) => ({
+          label: chartDate(point.at),
+          value: point.revenue_vnd,
+        }))
+      : [];
+
+  const revenueTrend = revenuePoints.map((point) => point.value);
 
   return (
     <section className="platform-admin__overview" aria-labelledby="admin-overview-title">
@@ -64,7 +66,10 @@ export function OverviewView({
         <p>Theo dõi doanh thu, giao dịch, người dùng và phản hồi của LIVENTO trong một màn hình.</p>
         <div className="platform-admin__overview-context">
           <p>
-            Khoảng thời gian: <strong>{datetime(range.from)} – {datetime(range.to)}</strong>
+            Khoảng thời gian:{" "}
+            <strong>
+              {datetime(range.from)} – {datetime(range.to)}
+            </strong>
           </p>
           <p>
             Trạng thái dữ liệu:{" "}
@@ -73,7 +78,11 @@ export function OverviewView({
               {sources.realtime.kind === "ready" ? " (giờ Việt Nam)" : ""}
             </strong>
           </p>
-          {realtimeStale ? <p className="platform-admin__overview-stale">Dữ liệu trạng thái đã cũ. Hãy tải lại để xác minh.</p> : null}
+          {realtimeStale ? (
+            <p className="platform-admin__overview-stale">
+              Dữ liệu trạng thái đã cũ. Hãy tải lại để xác minh.
+            </p>
+          ) : null}
         </div>
       </header>
 
@@ -92,19 +101,28 @@ export function OverviewView({
             availability={card.availability}
             helper={card.helper}
             format={card.format === "vnd" ? vnd : undefined}
+            trend={card.id === "paid_revenue" ? revenueTrend : undefined}
           />
         ))}
       </div>
 
-      <section className="platform-admin__revenue-overview" aria-labelledby="admin-revenue-trend-title">
+      <section
+        className="platform-admin__revenue-overview"
+        aria-labelledby="admin-revenue-trend-title"
+      >
         <div className="platform-admin__section-heading">
           <div>
             <p className="platform-admin__eyebrow">Doanh thu LIVENTO</p>
             <h3 id="admin-revenue-trend-title">Xu hướng doanh thu · {periodLabel}</h3>
           </div>
-          <p>Khoản thu dịch vụ LIVENTO, tách biệt với GMV doanh nghiệp. Chưa xác nhận quy tắc hoàn tiền và thời điểm ghi nhận.</p>
+          <p>
+            Khoản thu dịch vụ LIVENTO, tách biệt với GMV doanh nghiệp. Chưa xác nhận quy tắc hoàn
+            tiền và thời điểm ghi nhận.
+          </p>
         </div>
-        {sources.revenue.kind !== "ready" ? <AdminState kind={sources.revenue.kind === "idle" ? "loading" : sources.revenue.kind} /> : revenuePoints.length > 0 ? (
+        {sources.revenue.kind !== "ready" ? (
+          <AdminState kind={sources.revenue.kind === "idle" ? "loading" : sources.revenue.kind} />
+        ) : revenuePoints.length > 0 ? (
           <TrendChart
             title={`Xu hướng doanh thu · ${periodLabel}`}
             points={revenuePoints}
@@ -116,7 +134,10 @@ export function OverviewView({
         )}
       </section>
 
-      <section className="platform-admin__status-breakdown" aria-labelledby="admin-transaction-status-title">
+      <section
+        className="platform-admin__status-breakdown"
+        aria-labelledby="admin-transaction-status-title"
+      >
         <div className="platform-admin__section-heading">
           <div>
             <p className="platform-admin__eyebrow">Giao dịch LIVENTO</p>
@@ -128,11 +149,18 @@ export function OverviewView({
           <ul className="platform-admin__status-list">
             {transactionStatuses.map(([key, label]) => {
               const value = revenueData[key];
-              const share = value !== null && revenueData.transactions !== null && revenueData.transactions > 0 ? Math.min(100, (value / revenueData.transactions) * 100) : 0;
+              const share =
+                value !== null && revenueData.transactions !== null && revenueData.transactions > 0
+                  ? Math.min(100, (value / revenueData.transactions) * 100)
+                  : 0;
               return (
                 <li key={key} data-status={key}>
                   <span className="platform-admin__status-label">{label}</span>
-                  <strong>{value === null ? "Chưa có dữ liệu" : new Intl.NumberFormat("vi-VN").format(value)}</strong>
+                  <strong>
+                    {value === null
+                      ? "Chưa có dữ liệu"
+                      : new Intl.NumberFormat("vi-VN").format(value)}
+                  </strong>
                   <span className="platform-admin__status-track" aria-hidden="true">
                     <span style={{ width: `${share}%` }} />
                   </span>
@@ -141,14 +169,22 @@ export function OverviewView({
             })}
           </ul>
         ) : (
-          <AdminState kind={sources.revenue.kind === "idle" || sources.revenue.kind === "ready" ? "loading" : sources.revenue.kind} />
+          <AdminState
+            kind={
+              sources.revenue.kind === "idle" || sources.revenue.kind === "ready"
+                ? "loading"
+                : sources.revenue.kind
+            }
+          />
         )}
       </section>
 
       <section className="platform-admin__attention" aria-labelledby="admin-attention-title">
         <h3 id="admin-attention-title">Cần chú ý</h3>
         <ul>
-          {model.notices.map((notice) => <li key={notice}>{notice}</li>)}
+          {model.notices.map((notice) => (
+            <li key={notice}>{notice}</li>
+          ))}
         </ul>
       </section>
     </section>

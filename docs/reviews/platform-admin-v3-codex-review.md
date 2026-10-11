@@ -14,15 +14,15 @@ Review baseline: `4f6eb13`, following the `4251716..4f6eb13` handoff. Canonical 
 
 Commands run from `apps/studio`, except the targeted command which names the ten Admin unit-test files:
 
-| Check | Result |
-| --- | --- |
-| Targeted Admin unit tests | 97 passed, 0 failed |
-| `npm run test:unit` | Studio 161 passed, 0 failed; API-client 209 passed, 0 failed |
-| `npm run typecheck` / build typecheck | Passed |
-| `npm run build` | Production build and PWA generation passed |
-| `npm run test:visual:platform-admin` | Passed: all five final acceptance groups; local `output-codex-visual.log` |
+| Check                                                   | Result                                                                                                                   |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Targeted Admin unit tests                               | 97 passed, 0 failed                                                                                                      |
+| `npm run test:unit`                                     | Studio 161 passed, 0 failed; API-client 209 passed, 0 failed                                                             |
+| `npm run typecheck` / build typecheck                   | Passed                                                                                                                   |
+| `npm run build`                                         | Production build and PWA generation passed                                                                               |
+| `npm run test:visual:platform-admin`                    | Passed: all five final acceptance groups; local `output-codex-visual.log`                                                |
 | `node tools/visual-check-platform-admin-attachment.cjs` | Passed: production header attachment/non-overlap, visible keyboard focus, zero Admin data requests at 390/1280/1440/1920 |
-| `git diff --check` | Passed |
+| `git diff --check`                                      | Passed                                                                                                                   |
 
 The visual harness uses synthetic local preview and fixture responses only. Fixture state/race tests explicitly override the legacy dashboard privacy gate inside the test browser and assert that the exact source replacement matches; a separate browser test verifies the unchanged production gate makes zero Admin requests. Fixtures prove UI behavior, never backend availability. Local connectivity health checks are excluded from production Admin data-request counts.
 

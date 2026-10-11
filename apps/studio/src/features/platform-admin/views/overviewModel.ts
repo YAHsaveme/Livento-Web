@@ -10,11 +10,7 @@ import type { AdminQueryState } from "../useAdminQuery.ts";
 import type { AdminUIAvailability } from "../components/metricFormatting.ts";
 
 export type OverviewCardID =
-  | "paid_revenue"
-  | "transactions"
-  | "total_users"
-  | "new_users"
-  | "feedback_count";
+  "paid_revenue" | "transactions" | "total_users" | "new_users" | "feedback_count";
 
 export interface OverviewCardModel {
   id: OverviewCardID;
@@ -56,7 +52,9 @@ function queryAvailability<T>(state: AdminQueryState<T>): AdminUIAvailability {
 
 export function realtimeContextLabel(state: AdminQueryState<AnalyticsRealtimeV2>): string {
   if (state.kind === "ready") {
-    const shown = new Date(state.data.now).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+    const shown = new Date(state.data.now).toLocaleString("vi-VN", {
+      timeZone: "Asia/Ho_Chi_Minh",
+    });
     return `cập nhật lúc ${shown}`;
   }
   if (state.kind === "loading" || state.kind === "idle") return "đang cập nhật";
@@ -85,7 +83,8 @@ function count(value: number | null): Pick<OverviewCardModel, "availability" | "
 function sourceNotice<T>(state: AdminQueryState<T>, label: string): string | null {
   if (state.kind === "forbidden") return `Không có quyền xem ${label}.`;
   if (state.kind === "unavailable") return `Tạm thời chưa thể xác minh ${label}.`;
-  if (state.kind === "disabled") return `${label.charAt(0).toUpperCase()}${label.slice(1)} chưa được bật.`;
+  if (state.kind === "disabled")
+    return `${label.charAt(0).toUpperCase()}${label.slice(1)} chưa được bật.`;
   return null;
 }
 
@@ -105,7 +104,8 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
       label: "Doanh thu đã thanh toán",
       ...revenue,
       format: "vnd",
-      helper: "Chỉ tính giao dịch LIVENTO đã được xác nhận thanh toán trong khoảng thời gian đã chọn.",
+      helper:
+        "Chỉ tính giao dịch LIVENTO đã được xác nhận thanh toán trong khoảng thời gian đã chọn.",
     },
     {
       id: "transactions",
@@ -142,11 +142,22 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
     sourceNotice(sources.revenue, "doanh thu và giao dịch"),
     sourceNotice(sources.overview, "số liệu người dùng"),
     sourceNotice(sources.feedback, "phản hồi người dùng"),
-  ]) if (notice) notices.push(notice);
+  ])
+    if (notice) notices.push(notice);
 
-  if (sources.revenue.kind === "ready" && sources.revenue.data.failed !== null && sources.revenue.data.failed > 0)
-    notices.push(`${sources.revenue.data.failed} giao dịch thanh toán thất bại trong khoảng thời gian đã chọn.`);
-  if (sources.feedback.kind === "ready" && sources.feedback.data.availability === "available" && (sources.feedback.data.new_unresolved ?? 0) > 0)
+  if (
+    sources.revenue.kind === "ready" &&
+    sources.revenue.data.failed !== null &&
+    sources.revenue.data.failed > 0
+  )
+    notices.push(
+      `${sources.revenue.data.failed} giao dịch thanh toán thất bại trong khoảng thời gian đã chọn.`,
+    );
+  if (
+    sources.feedback.kind === "ready" &&
+    sources.feedback.data.availability === "available" &&
+    (sources.feedback.data.new_unresolved ?? 0) > 0
+  )
     notices.push(`${sources.feedback.data.new_unresolved} phản hồi mới cần được xem xét.`);
 
   const allSourcesReady = primarySources.every((state) => state.kind === "ready");

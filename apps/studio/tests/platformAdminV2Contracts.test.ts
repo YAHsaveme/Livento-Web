@@ -33,14 +33,16 @@ const originalWindow = globalThis.window;
 const originalFetch = globalThis.fetch;
 
 function jwt() {
-  return `h.${Buffer.from(JSON.stringify({
-    role: "platform_admin",
-    token_type: "platform_admin",
-    iss: "livento-platform-admin",
-    aud: "livento-platform-admin-api",
-    sub: "operator-a",
-    exp: Math.floor(Date.now() / 1000) + 600,
-  })).toString("base64url")}.s`;
+  return `h.${Buffer.from(
+    JSON.stringify({
+      role: "platform_admin",
+      token_type: "platform_admin",
+      iss: "livento-platform-admin",
+      aud: "livento-platform-admin-api",
+      sub: "operator-a",
+      exp: Math.floor(Date.now() / 1000) + 600,
+    }),
+  ).toString("base64url")}.s`;
 }
 
 const from = "2026-10-01T00:00:00.000Z";
@@ -157,8 +159,12 @@ test("A/C parsers preserve measured zero and reject negative counts, bad dates a
   assert.equal(parseFeedbackSummary(feedbackSummary).submissions, 3);
   assert.throws(() => parseAdminOverview({ ...overview, registered_users: -1 }));
   assert.throws(() => parseAdminOverview({ ...overview, window: { from: "bad", to } }));
-  assert.throws(() => parseAdminRevenue({ ...revenue, paid_revenue_vnd: { availability: "unknown", value: 0 } }));
-  assert.throws(() => parseFeedbackSummary({ ...feedbackSummary, availability: "available", submissions: null }));
+  assert.throws(() =>
+    parseAdminRevenue({ ...revenue, paid_revenue_vnd: { availability: "unknown", value: 0 } }),
+  );
+  assert.throws(() =>
+    parseFeedbackSummary({ ...feedbackSummary, availability: "available", submissions: null }),
+  );
 });
 
 test("B analytics parser keeps unknown distinct from zero and validates surface/window", () => {
@@ -166,8 +172,15 @@ test("B analytics parser keeps unknown distinct from zero and validates surface/
   assert.equal(parsed.summary.users.value, 8);
   assert.equal(parsed.summary.mau.value, null);
   assert.deepEqual(parsed.summary.top_features.items, []);
-  assert.throws(() => parseWebAnalytics({ ...webAnalytics, summary: { ...webAnalytics.summary, surface: "studio" } }));
-  assert.throws(() => parseWebAnalytics({ ...webAnalytics, summary: { ...webAnalytics.summary, users: { availability: "unknown", value: 0 } } }));
+  assert.throws(() =>
+    parseWebAnalytics({ ...webAnalytics, summary: { ...webAnalytics.summary, surface: "studio" } }),
+  );
+  assert.throws(() =>
+    parseWebAnalytics({
+      ...webAnalytics,
+      summary: { ...webAnalytics.summary, users: { availability: "unknown", value: 0 } },
+    }),
+  );
 });
 
 test("analytics parsers accept backend website discriminator, nil rankings, empty retention and website geo/quality", () => {
@@ -192,14 +205,55 @@ test("analytics parsers accept backend website discriminator, nil rankings, empt
 
   const metric = { availability: "available", value: 50, reason: "" };
   const geo = parseGeography({
-    website: { surface: "website", from, to, availability: "available", coverage_scope: "coarse_region", history_availability: "available", total_events: 10, covered_events: 5, unknown_events: 5, region_coverage_percent: metric, regions: [] },
-    studio: { surface: "studio", from, to, availability: "available", coverage_scope: "coarse_region", history_availability: "available", total_events: 10, covered_events: 5, unknown_events: 5, region_coverage_percent: metric, regions: [] },
+    website: {
+      surface: "website",
+      from,
+      to,
+      availability: "available",
+      coverage_scope: "coarse_region",
+      history_availability: "available",
+      total_events: 10,
+      covered_events: 5,
+      unknown_events: 5,
+      region_coverage_percent: metric,
+      regions: [],
+    },
+    studio: {
+      surface: "studio",
+      from,
+      to,
+      availability: "available",
+      coverage_scope: "coarse_region",
+      history_availability: "available",
+      total_events: 10,
+      covered_events: 5,
+      unknown_events: 5,
+      region_coverage_percent: metric,
+      regions: [],
+    },
   });
   assert.equal(geo.website.surface, "website");
 
   const timestamp = { availability: "available", value: to };
-  const qualitySurface = (surface) => ({ surface, from, to, coverage_scope: "bounded", latest_ingested_event_at: timestamp, latest_occurred_event_at: timestamp, source_freshness_seconds: metric, average_ingestion_lag_seconds: metric, heartbeat_producer_available: metric, region_coverage_percent: metric, consented_event_coverage: metric, duplicate_events: metric, rejected_events: metric });
-  const quality = parseDataQuality({ website: qualitySurface("website"), studio: qualitySurface("studio") });
+  const qualitySurface = (surface) => ({
+    surface,
+    from,
+    to,
+    coverage_scope: "bounded",
+    latest_ingested_event_at: timestamp,
+    latest_occurred_event_at: timestamp,
+    source_freshness_seconds: metric,
+    average_ingestion_lag_seconds: metric,
+    heartbeat_producer_available: metric,
+    region_coverage_percent: metric,
+    consented_event_coverage: metric,
+    duplicate_events: metric,
+    rejected_events: metric,
+  });
+  const quality = parseDataQuality({
+    website: qualitySurface("website"),
+    studio: qualitySurface("studio"),
+  });
   assert.equal(quality.website.surface, "website");
 });
 
@@ -209,42 +263,82 @@ test("survey contacts remain channel-minimized and reject opposite-channel PII",
     window: win,
     channel: "email",
     cohort: "new_customer",
-    items: [{
-      user_id: "71000000-0000-4000-8000-000000000001",
-      name: "KhÃ¡ch hÃ ng",
-      email: "customer@example.com",
-      phone: null,
-      signup_at: from,
-      consent_updated_at: from,
-      current_subscriptions: [],
-      last_paid_at: null,
-    }],
+    items: [
+      {
+        user_id: "71000000-0000-4000-8000-000000000001",
+        name: "KhÃ¡ch hÃ ng",
+        email: "customer@example.com",
+        phone: null,
+        signup_at: from,
+        consent_updated_at: from,
+        current_subscriptions: [],
+        last_paid_at: null,
+      },
+    ],
     limit: 25,
     offset: 0,
     evaluated_candidates: 1,
     has_more_candidates: false,
   };
   assert.equal(parseSurveyContacts(emailPage).items[0].email, "customer@example.com");
-  assert.throws(() => parseSurveyContacts({ ...emailPage, items: [{ ...emailPage.items[0], phone: "+84901234567" }] }));
-  const phonePage = { ...emailPage, channel: "phone", items: [{ ...emailPage.items[0], email: null, phone: "+84901234567" }] };
+  assert.throws(() =>
+    parseSurveyContacts({
+      ...emailPage,
+      items: [{ ...emailPage.items[0], phone: "+84901234567" }],
+    }),
+  );
+  const phonePage = {
+    ...emailPage,
+    channel: "phone",
+    items: [{ ...emailPage.items[0], email: null, phone: "+84901234567" }],
+  };
   assert.equal(parseSurveyContacts(phonePage).items[0].phone, "+84901234567");
-  assert.throws(() => parseSurveyContacts({ ...phonePage, items: [{ ...phonePage.items[0], email: "leak@example.com" }] }));
+  assert.throws(() =>
+    parseSurveyContacts({
+      ...phonePage,
+      items: [{ ...phonePage.items[0], email: "leak@example.com" }],
+    }),
+  );
 });
 
 test("unverified aggregate routes stay unavailable even when fetch offers measured fixtures", async () => {
   let calls = 0;
-  globalThis.fetch = async () => { calls++; return Response.json(overview); };
+  globalThis.fetch = async () => {
+    calls++;
+    return Response.json(overview);
+  };
   const q = { from, to, bucket: "day" as const, limit: 25, offset: 0 };
-  for (const reader of [readAdminOverview, readAdminRevenue, readAdminMerchants, readAuditSecurity, readWebAnalytics, readStudioAnalytics, readGeography, readDataQuality, readFeedbackSummary])
+  for (const reader of [
+    readAdminOverview,
+    readAdminRevenue,
+    readAdminMerchants,
+    readAuditSecurity,
+    readWebAnalytics,
+    readStudioAnalytics,
+    readGeography,
+    readDataQuality,
+    readFeedbackSummary,
+  ])
     await assert.rejects(reader(jwt(), q, new AbortController().signal), { status: 404 });
   await assert.rejects(readRealtime(jwt(), new AbortController().signal), { status: 404 });
   assert.equal(calls, 0);
 });
 
 test("revenue missing counts and bucket gaps never become measured zero", () => {
-  const data = parseAdminRevenue({ ...revenue, transactions: null, paid_count: null, bucket: "day", time_zone: "Asia/Ho_Chi_Minh", series: [{ at: from, paid_count: null, revenue_vnd: null }] });
+  const data = parseAdminRevenue({
+    ...revenue,
+    transactions: null,
+    paid_count: null,
+    bucket: "day",
+    time_zone: "Asia/Ho_Chi_Minh",
+    series: [{ at: from, paid_count: null, revenue_vnd: null }],
+  });
   assert.equal(data.transactions, null);
   assert.equal(data.series[0].revenue_vnd, null);
-  assert.deepEqual(parseAdminRevenue(revenue).series, [], "unverified bucket metadata withholds trends");
+  assert.deepEqual(
+    parseAdminRevenue(revenue).series,
+    [],
+    "unverified bucket metadata withholds trends",
+  );
   assert.throws(() => parseAdminRevenue({ ...revenue, time_zone: "UTC" }));
 });

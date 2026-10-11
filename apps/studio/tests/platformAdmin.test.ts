@@ -136,7 +136,10 @@ test("operator identity observable is stored apart from merchant credentials and
 test("unknown and unsupported cannot become a zero while measured zero remains visible", () => {
   assert.equal(metricValue(known), "0");
   assert.equal(metricValue({ ...known, availability: "unknown", value: null }), "Chưa có dữ liệu");
-  assert.equal(metricValue({ ...known, availability: "unsupported", value: null }), "Chưa có dữ liệu");
+  assert.equal(
+    metricValue({ ...known, availability: "unsupported", value: null }),
+    "Chưa có dữ liệu",
+  );
   assert.equal(parseDashboard(dashboard).metrics[0].value, 0);
   for (const metric of [
     { ...known, availability: "unknown", value: 0 },
@@ -180,12 +183,22 @@ test("time windows and pagination stay bounded before any network call", () => {
 test("legacy entity dashboard is withheld before HTTP", async () => {
   const original = globalThis.fetch;
   let calls = 0;
-  globalThis.fetch = async () => { calls++; throw new Error("must not fetch records"); };
+  globalThis.fetch = async () => {
+    calls++;
+    throw new Error("must not fetch records");
+  };
   try {
-    await assert.rejects(readDashboard(jwt(), query, new AbortController().signal), { status: 404 });
-    await assert.rejects(readDashboard(jwt({ role: "owner" }), query, new AbortController().signal), { status: 403 });
+    await assert.rejects(readDashboard(jwt(), query, new AbortController().signal), {
+      status: 404,
+    });
+    await assert.rejects(
+      readDashboard(jwt({ role: "owner" }), query, new AbortController().signal),
+      { status: 403 },
+    );
     assert.equal(calls, 0);
-  } finally { globalThis.fetch = original; }
+  } finally {
+    globalThis.fetch = original;
+  }
 });
 
 test("misplaced platform token has no merchant read or write path", async () => {

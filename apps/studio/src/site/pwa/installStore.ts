@@ -78,7 +78,11 @@ if (typeof window !== "undefined") {
   const probeConnectivity = async () => {
     // This store is also imported by the home page before route selection.
     // Keep the dev-only Admin preview offline even during module initialization.
-    if (platformAdminMockFlag() && normalizeRoutePath(window.location.pathname) === routePaths.platformAdmin) return;
+    if (
+      platformAdminMockFlag() &&
+      normalizeRoutePath(window.location.pathname) === routePaths.platformAdmin
+    )
+      return;
     const version = ++networkProbeVersion;
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 4000);

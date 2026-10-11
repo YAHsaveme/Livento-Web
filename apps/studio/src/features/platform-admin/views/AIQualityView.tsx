@@ -1,4 +1,7 @@
-import { LegacyOperationalMetricGrid, type LegacyDashboardViewState } from "./LegacyOperationalMetricGrid";
+import {
+  LegacyOperationalMetricGrid,
+  type LegacyDashboardViewState,
+} from "./LegacyOperationalMetricGrid";
 
 const metrics = [
   { id: "moderation_approved", label: "Nội dung được duyệt" },
@@ -11,9 +14,11 @@ const metrics = [
 ] as const;
 
 export function AIQualityView({ state }: { state: LegacyDashboardViewState }) {
-  return <section aria-labelledby="admin-ai-quality-title">
-    <h2 id="admin-ai-quality-title">Chất lượng AI</h2>
-    <p>Chỉ hiển thị chỉ số có nguồn đo. Chưa có nguồn đo được ghi rõ thay vì hiển thị 0.</p>
-    <LegacyOperationalMetricGrid state={state} items={metrics} />
-  </section>;
+  return (
+    <section aria-labelledby="admin-ai-quality-title">
+      <h2 id="admin-ai-quality-title">Chất lượng AI</h2>
+      <p>Chỉ hiển thị chỉ số có nguồn đo. Chưa có nguồn đo được ghi rõ thay vì hiển thị 0.</p>
+      <LegacyOperationalMetricGrid state={state} items={metrics} />
+    </section>
+  );
 }

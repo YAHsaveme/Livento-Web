@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { createAdminRequestCoordinator, visibleAdminQueryState } from "../src/features/platform-admin/useAdminQuery.ts";
+import {
+  createAdminRequestCoordinator,
+  visibleAdminQueryState,
+} from "../src/features/platform-admin/useAdminQuery.ts";
+import {
+  ADMIN_DRAWER_QUERY,
+  trapDrawerTab,
+} from "../src/features/platform-admin/useAdminNavDrawer.ts";
 
 const dashboard = readFileSync(
   new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url),
@@ -21,6 +28,10 @@ const adminStyles = readFileSync(
 );
 const navigation = readFileSync(
   new URL("../src/features/platform-admin/AdminNavigation.tsx", import.meta.url),
+  "utf8",
+);
+const drawerHook = readFileSync(
+  new URL("../src/features/platform-admin/useAdminNavDrawer.ts", import.meta.url),
   "utf8",
 );
 
@@ -69,26 +80,111 @@ test("admin shell consumes semantic theme tokens instead of forcing the legacy d
   assert.doesNotMatch(adminStyles, /--pa-canvas:\s*#050b17/);
 });
 
-test("navigation uses stable business-readable ids, aria-current and a native compact selector", () => {
+test("navigation keeps every business-readable destination in grouped navigation instead of a compact select", () => {
   for (const id of [
-    "overview", "revenue", "users", "merchants", "feedback", "web-analytics", "studio-usage",
-    "realtime", "geography", "livestream", "ai-quality", "credit-costs", "data-quality", "audit-security",
-  ]) assert.ok(navigation.includes(`\"${id}\"`), `missing nav id ${id}`);
+    "overview",
+    "revenue",
+    "users",
+    "merchants",
+    "feedback",
+    "web-analytics",
+    "studio-usage",
+    "realtime",
+    "geography",
+    "livestream",
+    "ai-quality",
+    "credit-costs",
+    "data-quality",
+    "audit-security",
+  ])
+    assert.ok(navigation.includes(`\"${id}\"`), `missing nav id ${id}`);
   assert.match(navigation, /aria-current=\{active === id \? "page" : undefined\}/);
-  assert.match(navigation, /<select value=\{active\}/);
-  assert.match(navigation, /aria-label="Khu vực quản trị"/);
+  assert.doesNotMatch(navigation, /<select value=\{active\}/);
+  assert.doesNotMatch(navigation, /platform-admin__navigation-compact/);
 });
 
-test("desktop admin shell uses a grouped production sidebar with a compact mobile fallback", () => {
+test("admin shell keeps grouped desktop navigation and exposes an accessible mobile drawer", () => {
   assert.match(dashboard, /platform-admin__workspace/);
   assert.match(dashboard, /platform-admin__sidebar/);
   assert.match(dashboard, /platform-admin__main-column/);
   for (const group of ["Kinh doanh", "Phân tích", "Vận hành", "Hệ thống"])
     assert.ok(navigation.includes(group), `missing navigation group ${group}`);
   assert.match(navigation, /platform-admin__navigation-groups/);
-  assert.match(navigation, /platform-admin__navigation-compact/);
-  assert.match(adminStyles, /grid-template-columns:\s*clamp\(232px,\s*16vw,\s*288px\)\s+minmax\(0,\s*1fr\)/);
-  assert.match(adminStyles, /@media\s*\(max-width:\s*1023px\)/);
+  assert.match(dashboard, /className="platform-admin__mobile-nav-trigger"/);
+  assert.match(dashboard, /aria-controls="admin-sidebar"/);
+  assert.match(dashboard, /aria-expanded=\{drawer\.open\}/);
+  assert.match(dashboard, /data-mobile-open=\{drawer\.open\}/);
+  assert.match(dashboard, /platform-admin__mobile-nav-scrim/);
+  assert.match(dashboard, /platform-admin__mobile-nav-close/);
+  assert.match(
+    adminStyles,
+    /grid-template-columns:\s*clamp\(232px,\s*16vw,\s*288px\)\s+minmax\(0,\s*1fr\)/,
+  );
+  assert.match(
+    adminStyles,
+    /@media\s*\(max-width:\s*1023px\)[\s\S]*position:\s*fixed[\s\S]*translateX\(-/,
+  );
+  assert.match(adminStyles, /data-mobile-open="true"[\s\S]*translateX\(0\)/);
+});
+
+test("mobile drawer is a modal dialog with Escape, scrim, close button, inert background and focus restoration", () => {
+  assert.equal(ADMIN_DRAWER_QUERY, "(max-width: 1023px)");
+  assert.match(dashboard, /role=\{drawer\.modal \? "dialog" : undefined\}/);
+  assert.match(dashboard, /aria-modal=\{drawer\.modal \? true : undefined\}/);
+  assert.match(dashboard, /inert=\{drawer\.modal\}/);
+  assert.match(dashboard, /ref=\{drawer\.triggerRef\}/);
+  assert.match(dashboard, /ref=\{drawer\.closeRef\}/);
+  assert.match(dashboard, /ref=\{drawer\.panelRef\}/);
+  assert.match(
+    dashboard,
+    /className="platform-admin__mobile-nav-scrim"[^>]*onClick=\{\(\) => drawer\.close\(\)\}/,
+  );
+  assert.match(
+    dashboard,
+    /drawer\.close\(false\)/,
+    "selecting a destination closes the drawer without stealing focus from the content target",
+  );
+  assert.match(drawerHook, /event\.key === "Escape"/);
+  assert.match(drawerHook, /matchMedia\(ADMIN_DRAWER_QUERY\)/);
+  assert.match(drawerHook, /triggerRef\.current\?\.focus\(\)/);
+  assert.match(drawerHook, /closeRef\.current\?\.focus\(\)/);
+  assert.match(drawerHook, /document\.body\.style\.overflow/);
+});
+
+test("drawer lifecycle follows authorization so expiry never leaves the scroll lock or modal state behind", () => {
+  assert.ok(dashboard.includes("useAdminNavDrawer(authorized)"));
+  assert.ok(drawerHook.includes("export function useAdminNavDrawer(enabled = true)"));
+  assert.ok(drawerHook.includes("const modal = enabled && open && drawerViewport"));
+  assert.ok(drawerHook.includes("if (open && (!enabled || !drawerViewport)) setOpen(false)"));
+  const login = dashboard.indexOf("if (!authorized) {");
+  assert.ok(
+    login > dashboard.indexOf("useAdminNavDrawer(authorized)"),
+    "the hook runs before the login early return so it can release state on expiry",
+  );
+});
+
+test("drawer tab trap keeps keyboard focus inside the panel", () => {
+  const nodes = ["first", "middle", "last"];
+  assert.equal(trapDrawerTab(nodes, "last", false), "first");
+  assert.equal(trapDrawerTab(nodes, "first", true), "last");
+  assert.equal(trapDrawerTab(nodes, "middle", false), null);
+  assert.equal(trapDrawerTab(nodes, "middle", true), null);
+  assert.equal(trapDrawerTab(nodes, "outside", false), "first");
+  assert.equal(trapDrawerTab(nodes, "outside", true), "last");
+  assert.equal(trapDrawerTab([], "x", false), null);
+});
+
+test("compact select navigation is fully retired from markup and styles", () => {
+  assert.doesNotMatch(adminStyles, /navigation-compact/);
+  assert.doesNotMatch(navigation, /<select/);
+  assert.doesNotMatch(dashboard, /navigation-compact/);
+});
+
+test("desktop rail shows all grouped destinations and scrolls internally only when the viewport is short", () => {
+  const sidebar = adminStyles.match(/\.platform-admin__sidebar \{[^}]*\}/)?.[0] || "";
+  assert.match(sidebar, /height:\s*100vh;\s*height:\s*100dvh/);
+  assert.match(sidebar, /overflow-y:\s*auto/);
+  assert.match(sidebar, /overscroll-behavior:\s*contain/);
 });
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -134,7 +230,11 @@ test("request coordinator aborts stale identity/filter/view loads and only newes
 test("request coordinator maps auth/disabled/outage failures without exposing backend detail", async () => {
   const states: { key: string; kind: string }[] = [];
   const coordinator = createAdminRequestCoordinator<never>((state) => states.push(state));
-  for (const [status, expected] of [[403, "forbidden"], [404, "disabled"], [503, "unavailable"]] as const) {
+  for (const [status, expected] of [
+    [403, "forbidden"],
+    [404, "disabled"],
+    [503, "unavailable"],
+  ] as const) {
     coordinator.run(String(status), async () => {
       throw { status, private_detail: "must never render" };
     });
@@ -145,19 +245,19 @@ test("request coordinator maps auth/disabled/outage failures without exposing ba
 });
 test("admin query masks a ready result from a previous identity before effects run", () => {
   const old = { key: "token-a|overview|7d", kind: "ready" as const, data: "old" };
-  assert.deepEqual(
-    visibleAdminQueryState(old, "token-b|overview|31d", true, "token-b"),
-    { key: "token-b|overview|31d", kind: "loading" },
-  );
+  assert.deepEqual(visibleAdminQueryState(old, "token-b|overview|31d", true, "token-b"), {
+    key: "token-b|overview|31d",
+    kind: "loading",
+  });
   assert.equal(visibleAdminQueryState(old, old.key, true, "token-a"), old);
-  assert.deepEqual(
-    visibleAdminQueryState(old, "|overview|31d", true, ""),
-    { key: "|overview|31d", kind: "idle" },
-  );
-  assert.deepEqual(
-    visibleAdminQueryState(old, "token-b|overview|31d", false, "token-b"),
-    { key: "token-b|overview|31d", kind: "idle" },
-  );
+  assert.deepEqual(visibleAdminQueryState(old, "|overview|31d", true, ""), {
+    key: "|overview|31d",
+    kind: "idle",
+  });
+  assert.deepEqual(visibleAdminQueryState(old, "token-b|overview|31d", false, "token-b"), {
+    key: "token-b|overview|31d",
+    kind: "idle",
+  });
 });
 test("admin view switch moves focus to main content and announces the selected area", () => {
   assert.match(dashboard, /const adminContentRef = useRef<HTMLDivElement \| null>\(null\)/);
@@ -172,12 +272,15 @@ test("admin skip link has one base styling authority", () => {
   assert.equal(definitions.length, 1);
 });
 test("admin query hook returns the identity-masked state, not raw stale state", () => {
-  const source = readFileSync(new URL("../src/features/platform-admin/useAdminQuery.ts", import.meta.url), "utf8");
+  const source = readFileSync(
+    new URL("../src/features/platform-admin/useAdminQuery.ts", import.meta.url),
+    "utf8",
+  );
   assert.match(source, /return visibleAdminQueryState\(state, identityKey, enabled, token\);/);
   assert.doesNotMatch(source, /\n\s*return state;\s*\n\}/);
 });
 
-test("admin shell is a full-viewport grid with an edge-to-edge sticky dvh rail and no 1600px cap", () => {
+test("admin shell is a full-viewport grid with a sticky dvh rail and no 1600px cap", () => {
   const workspace = adminStyles.match(/\.platform-admin__workspace \{[^}]*\}/)?.[0] || "";
   assert.match(workspace, /width:\s*100%/);
   assert.match(workspace, /min-height:\s*100vh;\s*min-height:\s*100dvh/);
@@ -186,7 +289,9 @@ test("admin shell is a full-viewport grid with an edge-to-edge sticky dvh rail a
   assert.match(sidebar, /position:\s*sticky/);
   assert.match(sidebar, /height:\s*100vh;\s*height:\s*100dvh/);
   assert.match(sidebar, /border-radius:\s*0/);
-  assert.match(adminStyles, /@media \(min-width: 1600px\)[\s\S]*platform-admin__metric-grid[\s\S]*auto-fit/);
+  assert.match(
+    adminStyles,
+    /\.platform-admin__metric-grid:has\(> :nth-child\(5\):last-child\)\s*\{\s*grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\);?\s*\}/,
+  );
   assert.ok(!adminStyles.includes("min(1440px"));
-  assert.match(adminStyles, /@media \(max-width: 1023px\)[\s\S]*platform-admin__navigation-compact/);
 });

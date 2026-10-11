@@ -103,7 +103,6 @@ test("loading/error/freshness primitives have textual semantics in addition to i
   assert.doesNotMatch(adminState + freshness, /dangerouslySetInnerHTML/);
 });
 
-
 test("trend polylines have a visible theme-aware stroke", () => {
   const chart = source("TrendChart.tsx");
   assert.match(chart, /<polyline/);
@@ -116,7 +115,6 @@ test("trend chart uses stable point indexes when labels or values repeat", () =>
   assert.match(chart, /buildIndexedTrendSegments/);
   assert.match(chart, /key=\{`\$\{point\.label\}-\$\{index\}`\}/);
 });
-
 
 test("trend gradient never starts from the low-contrast deep brand tone", () => {
   const chart = source("TrendChart.tsx");

@@ -17,8 +17,14 @@ export const adminNavigationItems = [
 
 export type AdminNavigationItem = (typeof adminNavigationItems)[number];
 export type AdminViewID = AdminNavigationItem[0];
-export const businessNavigationItems = adminNavigationItems.slice(0, 5) as readonly AdminNavigationItem[];
-export const growthNavigationItems = adminNavigationItems.slice(0, 9) as readonly AdminNavigationItem[];
+export const businessNavigationItems = adminNavigationItems.slice(
+  0,
+  5,
+) as readonly AdminNavigationItem[];
+export const growthNavigationItems = adminNavigationItems.slice(
+  0,
+  9,
+) as readonly AdminNavigationItem[];
 export const fullNavigationItems = adminNavigationItems as readonly AdminNavigationItem[];
 
 const navigationGroups: { label: string; ids: readonly AdminViewID[] }[] = [
@@ -48,7 +54,11 @@ export function AdminNavigation({
           });
           if (!groupItems.length) return null;
           return (
-            <section className="platform-admin__navigation-group" key={group.label} aria-label={group.label}>
+            <section
+              className="platform-admin__navigation-group"
+              key={group.label}
+              aria-label={group.label}
+            >
               <p className="platform-admin__navigation-group-label">{group.label}</p>
               <div className="platform-admin__navigation-tabs">
                 {groupItems.map(([id, label]) => (
@@ -66,16 +76,6 @@ export function AdminNavigation({
           );
         })}
       </div>
-      <label className="platform-admin__navigation-compact">
-        Khu vực quản trị
-        <select value={active} onChange={(event) => onChange(event.target.value as AdminViewID)}>
-          {items.map(([id, label]) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
     </nav>
   );
 }

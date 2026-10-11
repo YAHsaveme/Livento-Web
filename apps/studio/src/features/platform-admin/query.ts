@@ -18,7 +18,8 @@ export interface FeedbackListQuery {
   to: string;
   limit: number;
   offset: number;
-  category?: "" | "product" | "livestream" | "ai_quality" | "billing" | "usability" | "support" | "other";
+  category?:
+    "" | "product" | "livestream" | "ai_quality" | "billing" | "usability" | "support" | "other";
   rating?: number;
   follow_up?: boolean;
 }
@@ -36,11 +37,19 @@ const dayMs = 86_400_000;
 function parsedWindow(from: string, to: string) {
   const start = Date.parse(from);
   const end = Date.parse(to);
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) throw new Error("INVALID_QUERY");
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start)
+    throw new Error("INVALID_QUERY");
   return { start, end, duration: end - start };
 }
 function page(limit: number, offset: number) {
-  if (!Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isInteger(offset) || offset < 0 || offset > 10_000)
+  if (
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    limit > 100 ||
+    !Number.isInteger(offset) ||
+    offset < 0 ||
+    offset > 10_000
+  )
     throw new Error("INVALID_QUERY");
 }
 function boundedText(value: string | undefined, max = 120) {
@@ -79,7 +88,9 @@ export function rangeQuery(preset: AdminRangePreset, now = new Date()): AdminRan
   return { from: from.toISOString(), to: to.toISOString(), bucket };
 }
 
-export function operationalQueryString(query: Pick<AdminPagedQuery, "from" | "to" | "limit" | "offset">): string {
+export function operationalQueryString(
+  query: Pick<AdminPagedQuery, "from" | "to" | "limit" | "offset">,
+): string {
   const { duration } = parsedWindow(query.from, query.to);
   if (duration > 31 * dayMs) throw new Error("INVALID_QUERY");
   page(query.limit, query.offset);
@@ -88,11 +99,13 @@ export function operationalQueryString(query: Pick<AdminPagedQuery, "from" | "to
 
 export function businessQueryString(query: AdminPagedQuery): string {
   const { duration } = parsedWindow(query.from, query.to);
-  if (duration > 366 * dayMs || !["day", "week", "month"].includes(query.bucket)) throw new Error("INVALID_QUERY");
+  if (duration > 366 * dayMs || !["day", "week", "month"].includes(query.bucket))
+    throw new Error("INVALID_QUERY");
   page(query.limit, query.offset);
   boundedText(query.search);
   boundedText(query.plan);
-  if (query.state !== undefined && !["", "active", "inactive"].includes(query.state)) throw new Error("INVALID_QUERY");
+  if (query.state !== undefined && !["", "active", "inactive"].includes(query.state))
+    throw new Error("INVALID_QUERY");
   return params({
     from: query.from,
     to: query.to,
@@ -107,7 +120,8 @@ export function businessQueryString(query: AdminPagedQuery): string {
 
 export function analyticsQueryString(query: AdminRangeQuery): string {
   const { duration } = parsedWindow(query.from, query.to);
-  if (duration > 366 * dayMs || !["day", "week", "month", "year"].includes(query.bucket)) throw new Error("INVALID_QUERY");
+  if (duration > 366 * dayMs || !["day", "week", "month", "year"].includes(query.bucket))
+    throw new Error("INVALID_QUERY");
   return params({ from: query.from, to: query.to, bucket: query.bucket });
 }
 
@@ -119,7 +133,11 @@ export function feedbackListQueryString(query: FeedbackListQuery): string {
   const { duration } = parsedWindow(query.from, query.to);
   if (duration > 366 * dayMs) throw new Error("INVALID_QUERY");
   page(query.limit, query.offset);
-  if (query.rating !== undefined && (!Number.isInteger(query.rating) || query.rating < 1 || query.rating > 5)) throw new Error("INVALID_QUERY");
+  if (
+    query.rating !== undefined &&
+    (!Number.isInteger(query.rating) || query.rating < 1 || query.rating > 5)
+  )
+    throw new Error("INVALID_QUERY");
   return params({
     from: query.from,
     to: query.to,

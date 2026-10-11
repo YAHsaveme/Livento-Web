@@ -8,7 +8,12 @@ const choices: {
   icon: LucideIcon;
 }[] = [
   { value: "light", label: "Sáng", description: "Nền sáng, độ tương phản cao", icon: Sun },
-  { value: "dark", label: "Tối", description: "Nền tối, giảm chói trong môi trường thiếu sáng", icon: Moon },
+  {
+    value: "dark",
+    label: "Tối",
+    description: "Nền tối, giảm chói trong môi trường thiếu sáng",
+    icon: Moon,
+  },
 ];
 
 export function AdminThemeControl({

@@ -19,8 +19,8 @@ export function FeedbackView({ summary }: { summary: AdminQueryState<FeedbackSum
     <section aria-labelledby="admin-feedback-title">
       <h2 id="admin-feedback-title">Ý kiến khách hàng</h2>
       <p>
-        Chỉ hiển thị thống kê tổng hợp. Nội dung góp ý và thông tin nhận dạng khách hàng
-        không được tải vào giao diện quản trị.
+        Chỉ hiển thị thống kê tổng hợp. Nội dung góp ý và thông tin nhận dạng khách hàng không được
+        tải vào giao diện quản trị.
       </p>
       {summary.kind !== "ready" ? (
         <AdminState kind={summary.kind === "idle" ? "loading" : summary.kind} />
@@ -29,13 +29,15 @@ export function FeedbackView({ summary }: { summary: AdminQueryState<FeedbackSum
       ) : (
         <>
           <div className="platform-admin__metric-grid tw:grid tw:gap-4">
-            {([
-              ["Số ý kiến", summary.data.submissions],
-              ["Khách hàng góp ý", summary.data.unique_customers],
-              ["Điểm đánh giá trung bình", summary.data.average_rating],
-              ["Đồng ý được liên hệ lại", summary.data.follow_up_allowed],
-              ["Ý kiến mới chưa giải quyết", summary.data.new_unresolved],
-            ] as const).map(([label, value]) => (
+            {(
+              [
+                ["Số ý kiến", summary.data.submissions],
+                ["Khách hàng góp ý", summary.data.unique_customers],
+                ["Điểm đánh giá trung bình", summary.data.average_rating],
+                ["Đồng ý được liên hệ lại", summary.data.follow_up_allowed],
+                ["Ý kiến mới chưa giải quyết", summary.data.new_unresolved],
+              ] as const
+            ).map(([label, value]) => (
               <MetricCard
                 key={label}
                 label={label}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
-export type AdminQueryKind = "idle" | "loading" | "ready" | "forbidden" | "disabled" | "unavailable";
+export type AdminQueryKind =
+  "idle" | "loading" | "ready" | "forbidden" | "disabled" | "unavailable";
 export type AdminQueryState<T> =
   | { key: string; kind: "idle" | "loading" | "forbidden" | "disabled" | "unavailable" }
   | { key: string; kind: "ready"; data: T };
@@ -34,7 +35,8 @@ export function createAdminRequestCoordinator<T>(sink: StateSink<T>) {
           if (!controller.signal.aborted && mine === generation) sink({ key, kind: "ready", data });
         })
         .catch((error: unknown) => {
-          if (!controller.signal.aborted && mine === generation) sink({ key, kind: failureKind(error) });
+          if (!controller.signal.aborted && mine === generation)
+            sink({ key, kind: failureKind(error) });
         });
       return () => {
         controller.abort();
