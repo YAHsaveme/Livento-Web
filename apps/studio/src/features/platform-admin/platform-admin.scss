@@ -2808,6 +2808,14 @@
 .platform-admin__mock-banner summary {
   cursor: pointer;
 }
+.platform-admin__mock-banner summary strong {
+  display: inline-block;
+  max-width: calc(100% - 2em);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
 .platform-admin__mock-banner p {
   margin-top: 0.5rem;
 }
