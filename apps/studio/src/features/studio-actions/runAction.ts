@@ -82,7 +82,7 @@ export function createRunAction(deps: RunActionDeps) {
     const ownedToken = options?.busy;
     const token = ownedToken ?? (startsCurrent ? ++latest : 0);
     if (startsCurrent) {
-      busyOwner = token;
+      if (token === latest) busyOwner = token;
       if (ownedToken === undefined) deps.setBusyAction(key);
       deps.setToast(`${label}...`);
     } else if (ownedToken !== undefined && ownedToken === latest) {

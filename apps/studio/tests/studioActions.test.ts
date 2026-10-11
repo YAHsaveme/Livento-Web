@@ -10,6 +10,22 @@ import { aiConfigs, aiHosts, streams } from "../src/mockData";
 import type { LiveKitEgress, StreamSession } from "../src/types";
 
 type Context = Parameters<typeof createProjectsActions>[0];
+test("late action using an older begin token does not strand recovery busy ownership", async () => {
+  const noop = () => {};
+  const runAction = createRunAction({
+    getContext: () => "tenant|session",
+    getGeneration: () => "",
+    setBusyAction: noop,
+    setToast: noop,
+    addActivity: noop,
+    setConnection: noop,
+  });
+  const oldToken = runAction.begin("old-discovery");
+  await runAction("new-action", "New", async () => true);
+  assert.equal(runAction.capture().current(), true);
+  await runAction("old-action", "Old", async () => true, undefined, { busy: oldToken });
+  assert.equal(runAction.capture().current(), true);
+});
 for (const gap of ["generation-read", "preparation-read", "running-read"] as const) {
   test(`script recovery across ${gap} cannot overwrite a newer user action`, async (t) => {
     let finishRead!: (value: any) => void;
