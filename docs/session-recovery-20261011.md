@@ -13,6 +13,7 @@
 - Network/5xx/malformed refresh response báo lỗi tạm thời, giữ credential, không chuyển ngay về login. Auth 401 thực sự mới clear credential.
 - Snapshot đọc script/preparation, khôi phục receipt từ **binding server đã lưu đúng Runtime/generation/script set/approved versions**, không tự bind/generate/start. Hydrate bước sau snapshot và khi recovery đến muộn; giữ thao tác chuyển bước thủ công sau lần hydrate.
 - onResumeMerchantScript nạp cả generation đã hoàn thành, không chỉ generation đang chạy. Nháp sửa tay lưu sessionStorage theo tenant/session/preparation/product và văn bản server gốc; không dùng lại nếu server text khác, không áp vào sản phẩm đã approved. Logout xoá nháp.
+- Review độc lập phát hiện recovery chậm chiếm busy/ghi preparation cũ trong lúc người dùng bắt đầu soạn mới. Recovery hoàn thành nay chỉ đọc, không lấy busy; snapshot scope/generation/action epoch phải còn đúng và idle sau mỗi await. Generation đang chạy cũng không được resume nếu một thao tác mới đã bắt đầu. Ba test delayed generation/preparation/running tái hiện thất bại trước sửa, qua sau sửa.
 
 ## Polling / giới hạn
 

@@ -154,7 +154,7 @@ interface RuntimeContext {
     onSuccess?: (result: T, fx: ActionFx) => void,
     options?: RunActionOptions,
   ) => Promise<T | undefined>) & {
-    capture?: () => { scope: string; generation: string };
+    capture?: () => { scope: string; generation: string; current?: () => boolean };
     begin?: (key: string) => number;
   };
   activeTenantID: string;
@@ -503,6 +503,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     fx: ActionFx,
   ): Promise<ScriptGeneration> {
     let generation = first;
+    if (!fx.current()) return generation;
     onProgress(generation);
     for (let attempt = 0; generation.status === "running"; attempt += 1) {
       if (!fx.current()) return generation;
@@ -565,28 +566,27 @@ export function createRuntimeActions(context: RuntimeContext) {
     const sessionID = selectedStream.id;
     // The scope is taken before the first await: if the person switches session while this read is
     // pending, the result must not be written into the other session's screen.
-    const issuedScope = runAction.capture?.().scope;
+    const issued = runAction.capture?.();
+    const recoveryCurrent = () => issued?.current?.() ?? true;
     let running: ScriptGeneration;
     try {
       running = await api.getMerchantScriptGeneration(tenantID, sessionID);
     } catch {
       return;
     }
+    if (!recoveryCurrent()) return;
     if (running.status !== "running") {
       // A completed generation is durable too: reload its saved versions without generating again.
-      await runAction(
-        "merchant-script-resume",
-        "Khôi phục kịch bản đã lưu",
-        async (fx) => {
-          const preparation = await api.getMerchantPreparation(tenantID, sessionID);
-          if (fx.current()) {
-            setMerchantPreparation(preparation);
-            onProgress(running);
-          }
-        },
-        undefined,
-        { fence: true, scope: issuedScope },
-      );
+      // This automatic read never takes busy ownership from a deliberate user action.
+      try {
+        const preparation = await api.getMerchantPreparation(tenantID, sessionID);
+        if (recoveryCurrent()) {
+          setMerchantPreparation(preparation);
+          onProgress(running);
+        }
+      } catch {
+        // Snapshot hydration can still show the saved script when this optional read fails.
+      }
       return;
     }
     scriptCancelRequested.delete(scriptKey(tenantID, sessionID));
@@ -595,7 +595,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       "AI soạn kịch bản",
       (fx) => followGeneration(tenantID, sessionID, running, onProgress, fx),
       undefined,
-      { fence: true, scope: issuedScope },
+      { fence: true, scope: issued?.scope },
     );
   }
 

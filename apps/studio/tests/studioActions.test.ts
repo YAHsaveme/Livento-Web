@@ -4,11 +4,90 @@ import { api } from "../src/api";
 import { isTrustedOAuthURL } from "../src/features/studio-actions/support";
 import { createProjectsActions } from "../src/features/studio-actions/projects";
 import { createRuntimeActions } from "../src/features/studio-actions/runtime";
+import { createRunAction } from "../src/features/studio-actions/runAction";
 import { ApiError } from "../src/api";
 import { aiConfigs, aiHosts, streams } from "../src/mockData";
 import type { LiveKitEgress, StreamSession } from "../src/types";
 
 type Context = Parameters<typeof createProjectsActions>[0];
+for (const gap of ["generation-read", "preparation-read", "running-read"] as const) {
+  test(`script recovery across ${gap} cannot overwrite a newer user action`, async (t) => {
+    let finishRead!: (value: any) => void;
+    let finishStart!: (value: any) => void;
+    let busy: string | null = null;
+    let restored: unknown;
+    let progress = 0;
+    let preparationStarted!: () => void;
+    const enteredPreparation = new Promise<void>((resolve) => {
+      preparationStarted = resolve;
+    });
+    t.mock.method(api, "getMerchantScriptGeneration", async () =>
+      gap === "preparation-read"
+        ? ({ status: "succeeded", products: [] } as any)
+        : await new Promise<any>((resolve) => {
+            finishRead = resolve;
+          }),
+    );
+    t.mock.method(api, "getMerchantPreparation", async () => {
+      preparationStarted();
+      return gap === "preparation-read"
+        ? await new Promise<any>((resolve) => {
+            finishRead = resolve;
+          })
+        : ({ id: "old-set" } as any);
+    });
+    t.mock.method(
+      api,
+      "startMerchantScriptGeneration",
+      async () =>
+        await new Promise<any>((resolve) => {
+          finishStart = resolve;
+        }),
+    );
+    const noop = () => {};
+    const runAction = createRunAction({
+      getContext: () => "tenant|session",
+      getGeneration: () => "",
+      setBusyAction: (value) => {
+        busy = value;
+      },
+      setToast: noop,
+      addActivity: noop,
+      setConnection: noop,
+    });
+    const actions = createRuntimeActions(
+      runtimeContext({
+        runAction,
+        setMerchantPreparation: (value) => {
+          restored = value;
+        },
+      }),
+    );
+    const recovery = actions.resumeMerchantScriptGeneration(() => {
+      progress++;
+    });
+    if (gap === "preparation-read") await enteredPreparation;
+    const generation = actions.generateMerchantScript(true, noop);
+    assert.equal(busy, "merchant-script-generate");
+    finishRead(
+      gap === "preparation-read"
+        ? { id: "old-set" }
+        : {
+            status: gap === "running-read" ? "running" : "succeeded",
+            products: [],
+          },
+    );
+    await recovery;
+    assert.equal(busy, "merchant-script-generate");
+    assert.equal(restored, undefined);
+    assert.equal(progress, 0);
+    finishStart({ status: "succeeded", products: [] });
+    // Let the user action finish without creating another delayed fixture read.
+    t.mock.method(api, "getMerchantPreparation", async () => ({ id: "new-set" }) as any);
+    await generation;
+    assert.equal(busy, null);
+  });
+}
 function runtimeContext(overrides: Partial<Parameters<typeof createRuntimeActions>[0]> = {}) {
   const base = context();
   return {
