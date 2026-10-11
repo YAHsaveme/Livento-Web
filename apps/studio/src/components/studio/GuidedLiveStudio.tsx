@@ -118,6 +118,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   const restoredOpenSession = useRef(false);
   const destinationHydratedStreamID = useRef("");
   const recoveredStepStreamID = useRef("");
+  const freshJourneyStreamID = useRef("");
   const shadowBridgeHandled = useRef(false);
 
   useLayoutEffect(() => {
@@ -128,6 +129,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     if (observedStreamID.current === selectedStream.id) return;
     observedStreamID.current = selectedStream.id;
     const continuesCreatedJourney = createdSessionID === selectedStream.id;
+    freshJourneyStreamID.current = continuesCreatedJourney ? selectedStream.id : "";
     destinationHydratedStreamID.current = "";
     recoveredStepStreamID.current = "";
     setCreatingNew(false);
@@ -151,7 +153,13 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   ]);
 
   useEffect(() => {
-    if (!snapshotReady || creatingNew || entryMode !== "studio") return;
+    if (
+      !snapshotReady ||
+      creatingNew ||
+      entryMode !== "studio" ||
+      freshJourneyStreamID.current === selectedStream.id
+    )
+      return;
     const savedDestinationIDs = destinationIDsFromStream(selectedStream, destinations);
     if (destinationHydratedStreamID.current !== selectedStream.id) {
       destinationHydratedStreamID.current = selectedStream.id;
@@ -239,6 +247,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
       } else if (project && !terminalProjectStatuses.has(project.status)) {
         destinationHydratedStreamID.current = "";
         recoveredStepStreamID.current = "";
+        freshJourneyStreamID.current = "";
         setOpenedProjectID(project.id);
         props.onSelectStream(project.id);
         setEntryMode("studio");
@@ -276,6 +285,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
       if (!creationIdentity) return;
       const sessionID = await props.onCreateGuidedSession(selectedHostIDs, creationIdentity);
       if (!sessionID) return;
+      freshJourneyStreamID.current = sessionID;
       setCreatedSessionID(sessionID);
       setEntryMode("studio");
       setStep(1);
@@ -335,6 +345,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         }
         destinationHydratedStreamID.current = "";
         recoveredStepStreamID.current = "";
+        freshJourneyStreamID.current = "";
         setOpenedProjectID(project.id);
         setStep(1);
         props.onSelectStream(project.id);
@@ -498,6 +509,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
           onOpen={(id) => {
             destinationHydratedStreamID.current = "";
             recoveredStepStreamID.current = "";
+            freshJourneyStreamID.current = "";
             setOpenedProjectID(id);
             setStep(1);
             props.onSelectStream(id);

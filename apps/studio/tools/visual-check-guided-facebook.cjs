@@ -104,6 +104,8 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
             0,
           );
           await page.getByRole("button", { name: "Dùng cho phiên phát", exact: true }).click();
+          const rail = page.getByRole("navigation", { name: "Các bước chuẩn bị livestream" });
+          await rail.getByText("Bước 2 / 5", { exact: true }).waitFor();
           await page.getByRole("button", { name: "Tiếp tục chọn kênh", exact: true }).click();
           await page
             .getByRole("heading", { name: "Phiên đã sẵn sàng — chưa phát tới người xem" })
@@ -120,6 +122,16 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
               .count(),
             0,
           );
+          // Reopening the same fresh journey must re-enable recovery; manual navigation before
+          // reopening must not strand it on the script step. This fixture's selected snapshot
+          // stays "preparing" until refreshed, so recovery truthfully restores preflight (step 4).
+          await rail.getByRole("button", { name: "Nội dung, đã hoàn thành", exact: true }).click();
+          await rail.getByText("Bước 2 / 5", { exact: true }).waitFor();
+          await page.getByRole("button", { name: "Danh sách phiên", exact: true }).click();
+          await page.locator(".studio-project-card-main").first().click();
+          await rail.getByText("Bước 4 / 5", { exact: true }).waitFor();
+          await page.getByRole("button", { name: "Hoàn tất kiểm tra", exact: true }).click();
+          await rail.getByText("Bước 5 / 5", { exact: true }).waitFor();
           assert.deepEqual(await page.evaluate(() => window.journeyCalls), [
             "create",
             "save",
