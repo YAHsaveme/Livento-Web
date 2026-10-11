@@ -58,6 +58,47 @@ function context(overrides: Partial<Context> = {}): Context {
   };
 }
 
+test("resume restores a completed script without creating or generating it again", async (t) => {
+  const preparation: any = {
+    id: "saved-set",
+    product_ids: ["P"],
+    items: {
+      P: {
+        state: "APPROVED",
+        current_version: { display_text: "Script đã tạo", spoken_text: "Script đã tạo" },
+      },
+    },
+  };
+  t.mock.method(
+    api,
+    "getMerchantScriptGeneration",
+    async () => ({ status: "succeeded", products: [] }) as any,
+  );
+  t.mock.method(api, "getMerchantPreparation", async () => preparation);
+  const create = t.mock.method(api, "createMerchantPreparation", async () => {
+    throw new Error("must not recreate");
+  });
+  const generate = t.mock.method(api, "startMerchantScriptGeneration", async () => {
+    throw new Error("must not regenerate");
+  });
+  let restored: unknown;
+  const ctx = runtimeContext({
+    setMerchantPreparation: (value) => {
+      restored = value;
+    },
+    async runAction(_key, _label, action, onSuccess) {
+      const fx = { current: () => true, toast: () => {} };
+      const result = await action(fx);
+      onSuccess?.(result, fx);
+      return result;
+    },
+  });
+  await createRuntimeActions(ctx).resumeMerchantScriptGeneration(() => {});
+  assert.equal(restored, preparation);
+  assert.equal(create.mock.callCount(), 0);
+  assert.equal(generate.mock.callCount(), 0);
+});
+
 test("Studio rejects going live without a selected destination before any API write", async (t) => {
   const update = t.mock.method(api, "updateStream", async () => {
     throw Error("must not call");

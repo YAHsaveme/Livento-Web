@@ -505,12 +505,14 @@ export function createRuntimeActions(context: RuntimeContext) {
     let generation = first;
     onProgress(generation);
     for (let attempt = 0; generation.status === "running"; attempt += 1) {
+      if (!fx.current()) return generation;
       if (attempt >= SCRIPT_POLL_ATTEMPTS)
         throw new Error(
           "AI soạn kịch bản lâu hơn bình thường. Bạn đợi thêm một lúc rồi tải lại trang để xem kết quả, hoặc tự viết kịch bản.",
         );
       await new Promise((resolve) => window.setTimeout(resolve, SCRIPT_POLL_MS));
       generation = await api.getMerchantScriptGeneration(tenantID, sessionID);
+      if (!fx.current()) return generation;
       onProgress(generation);
     }
     const preparation = await api.getMerchantPreparation(tenantID, sessionID);
@@ -570,7 +572,23 @@ export function createRuntimeActions(context: RuntimeContext) {
     } catch {
       return;
     }
-    if (running.status !== "running") return;
+    if (running.status !== "running") {
+      // A completed generation is durable too: reload its saved versions without generating again.
+      await runAction(
+        "merchant-script-resume",
+        "Khôi phục kịch bản đã lưu",
+        async (fx) => {
+          const preparation = await api.getMerchantPreparation(tenantID, sessionID);
+          if (fx.current()) {
+            setMerchantPreparation(preparation);
+            onProgress(running);
+          }
+        },
+        undefined,
+        { fence: true, scope: issuedScope },
+      );
+      return;
+    }
     scriptCancelRequested.delete(scriptKey(tenantID, sessionID));
     await runAction(
       "merchant-script-generate",

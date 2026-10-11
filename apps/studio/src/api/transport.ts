@@ -5,6 +5,7 @@ import { clearPending } from "../features/merchant-outcomes/pendingCommands";
 import { shownExecutions } from "../features/studio-actions/executionOutcome";
 import { delay, isEnvelope, httpErrorMessage, typedErrorMessage } from "./helpers";
 import { isPlatformToken } from "../features/platform-admin/session";
+import { clearScriptDrafts } from "../features/studio-actions/scriptDraftStorage";
 
 const tokenKey = "livento.access_token";
 const refreshTokenKey = "livento.refresh_token";
@@ -13,6 +14,8 @@ const demoAuthEnabled =
 const demoDataEnabled =
   import.meta.env.DEV && import.meta.env.VITE_LIVENTO_ENABLE_DEMO_DATA === "true";
 let accessTokenMemory = "";
+let tokenRevision = 0;
+const refreshFlights = new Map<string, Promise<boolean>>();
 const tokenListeners = new Set<() => void>();
 export function subscribeAccessToken(listener: () => void): () => void {
   tokenListeners.add(listener);
@@ -62,6 +65,7 @@ export class ApiTransport {
   }
 
   setTokens(tokens: TokenResponse) {
+    tokenRevision++;
     accessTokenMemory = tokens.access_token;
     // Refresh tokens stay in an HttpOnly cookie; remove legacy browser storage.
     window.sessionStorage.removeItem(tokenKey);
@@ -70,12 +74,16 @@ export class ApiTransport {
     tokenListeners.forEach((listener) => listener());
   }
 
-  clearTokens() {
+  clearTokens(explicitLogout = true) {
+    tokenRevision++;
     accessTokenMemory = "";
     clearPending(window.sessionStorage); // P0-FB-021: pending command ids die with the login
     shownExecutions.reset(); // ... and so does the confirmed eligibility
     window.sessionStorage.removeItem(tokenKey);
-    window.sessionStorage.removeItem("livento.studio.open-session"); // the open Studio session ends with the login
+    if (explicitLogout) {
+      window.sessionStorage.removeItem("livento.studio.open-session");
+      clearScriptDrafts();
+    }
     window.localStorage.removeItem(refreshTokenKey);
     window.localStorage.removeItem(tokenKey);
     tokenListeners.forEach((listener) => listener());
@@ -147,7 +155,18 @@ export class ApiTransport {
     });
   }
 
-  async refreshSession(): Promise<boolean> {
+  refreshSession(): Promise<boolean> {
+    const existing = refreshFlights.get(this.baseURL);
+    if (existing) return existing;
+    const flight = this.performRefresh().finally(() => {
+      if (refreshFlights.get(this.baseURL) === flight) refreshFlights.delete(this.baseURL);
+    });
+    refreshFlights.set(this.baseURL, flight);
+    return flight;
+  }
+
+  private async performRefresh(): Promise<boolean> {
+    const revision = tokenRevision;
     try {
       const response = await fetch(`${this.baseURL}/auth/refresh`, {
         method: "POST",
@@ -158,22 +177,36 @@ export class ApiTransport {
         },
         body: "{}",
       });
-      if (!response.ok) {
-        this.clearTokens();
+      // Another issuer (login/claims refresh) or logout won while this request was pending.
+      // Never overwrite its credentials, including when the old cookie gets a 401.
+      if (revision !== tokenRevision) return Boolean(this.token);
+      if (response.status === 401) {
+        this.clearTokens(false);
         return false;
       }
+      if (!response.ok)
+        throw new ApiError(
+          httpErrorMessage(response.status),
+          "SESSION_REFRESH_UNAVAILABLE",
+          response.status,
+        );
 
       const json = (await response.json()) as ApiEnvelope<TokenResponse> | TokenResponse;
       const tokens = isEnvelope(json) ? json.data : json;
+      if (revision !== tokenRevision) return Boolean(this.token);
       if (!tokens?.access_token) {
-        this.clearTokens();
-        return false;
+        throw new ApiError("Phản hồi xác thực không hợp lệ.", "INVALID_REFRESH_RESPONSE", 502);
       }
       this.setTokens(tokens);
       return true;
-    } catch {
-      this.clearTokens();
-      return false;
+    } catch (error) {
+      if (revision !== tokenRevision) return Boolean(this.token);
+      if (error instanceof ApiError) throw error;
+      throw new ApiError(
+        "Chưa thể làm mới phiên đăng nhập. Vui lòng thử lại.",
+        "SESSION_REFRESH_UNAVAILABLE",
+        503,
+      );
     }
   }
 
@@ -261,9 +294,10 @@ export class ApiTransport {
         );
       }
 
+      const requestRevision = tokenRevision;
       let response = await execute();
       if (response.status === 401 && !path.startsWith("/auth/")) {
-        if (!(await this.refreshSession())) {
+        if (!(requestRevision !== tokenRevision && this.token) && !(await this.refreshSession())) {
           redirectToLogin();
           throw new ApiError(
             "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",

@@ -66,3 +66,4 @@ test-results/
 
 # Written by tools/visual-check-live-credit.cjs
 apps/studio/tools/.018-preview.html
+apps/studio/tools/.session-recovery-preview.html

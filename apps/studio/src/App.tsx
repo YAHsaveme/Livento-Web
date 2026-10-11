@@ -1,6 +1,8 @@
 import { platformAdminMockFlag } from "./features/platform-admin/mockMode";
 import { normalizeRoutePath, readStudioEntryIntent, routePaths } from "@livento/web-contract";
 import { readAccessToken, subscribeAccessToken } from "./api/transport";
+import { redirectToLogin } from "./auth/session";
+import { restoredPreparationBinding } from "./features/studio-actions/merchantPreparationReadiness";
 import { isPlatformToken, platformAdminFlag } from "./features/platform-admin/session";
 import { PlatformAdminDashboard } from "./features/platform-admin/PlatformAdminDashboard";
 import { NotFoundPage } from "./site/pages/NotFoundPage";
@@ -402,7 +404,7 @@ function MerchantApp() {
         if (mode === "error")
           throw new Error("LIVENTO tạm thời chưa thể kết nối. Vui lòng thử lại sau.");
         if (mode !== "mock" && !api.token && !(await api.refreshSession())) {
-          window.location.assign("/dang-nhap?returnTo=%2Fstudio");
+          redirectToLogin();
           return;
         }
         const workspaceList = await api.listWorkspaces();
@@ -557,6 +559,7 @@ function MerchantApp() {
     setRuntimeMediaSources([]);
     setRuntimeCatalog(null);
     setMerchantPreparation(null);
+    setMerchantPreparationBinding(null);
     setRuntimeSession(null);
     setLiveAvatarMediaToken(null);
     setLiveAvatarSession(null);
@@ -706,6 +709,7 @@ function MerchantApp() {
       sessionAssets,
       runtimeMedia,
       voiceProfileList,
+      preparation,
     ] = await Promise.allSettled([
       api.getAIRuntimeHealth(tenantID),
       api.getAIRuntimeSession(tenantID, sessionID),
@@ -723,6 +727,7 @@ function MerchantApp() {
         ? Promise.resolve({ sources: [] })
         : api.mintAIRuntimeMediaSources(tenantID, sessionID),
       api.listTTSVoiceProfiles(tenantID),
+      api.getMerchantPreparation(tenantID, sessionID),
     ]);
     return {
       sessionID,
@@ -741,6 +746,7 @@ function MerchantApp() {
       runtimeMediaSources: runtimeMedia.status === "fulfilled" ? runtimeMedia.value.sources : [],
       voiceProfiles: voiceProfileList.status === "fulfilled" ? voiceProfileList.value : [],
       voiceProfilesLoaded: voiceProfileList.status === "fulfilled",
+      preparation: preparation.status === "fulfilled" ? preparation.value : null,
     };
   }
 
@@ -748,6 +754,10 @@ function MerchantApp() {
     setStudioSnapshotSessionID(snapshot.sessionID);
     setRuntimeHealth(snapshot.health);
     setRuntimeSession(snapshot.runtime);
+    setMerchantPreparation(snapshot.preparation);
+    setMerchantPreparationBinding(
+      restoredPreparationBinding(snapshot.runtime, snapshot.preparation, snapshot.sessionID),
+    );
     setRuntimeCatalog(catalogPreparationFromSession(snapshot.runtime));
     setRuntimeAvatars(snapshot.avatars);
     setLiveKitEgress(snapshot.egress);

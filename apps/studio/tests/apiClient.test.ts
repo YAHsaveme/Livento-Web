@@ -6,6 +6,7 @@ import { readProgress } from "../src/features/runtime-operations/client";
 import {
   isMerchantPreparationReady,
   receiptForSession,
+  restoredPreparationBinding,
 } from "../src/features/studio-actions/merchantPreparationReadiness";
 import type { MerchantPreparation } from "../src/types";
 import "./studioActions.test";
@@ -47,6 +48,114 @@ beforeEach(() => {
 afterEach(() => {
   globalThis.fetch = originalFetch;
   globalThis.window = originalWindow;
+});
+
+test("parallel expiring requests share one refresh even when a second rotation would return 401", async () => {
+  const expiring = `header.${Buffer.from(JSON.stringify({ sub: "user-test", exp: Math.floor(Date.now() / 1000) + 5 })).toString("base64url")}.signature`;
+  client.setTokens({ access_token: expiring, expires_in: 5 });
+  let refreshes = 0;
+  let redirects = 0;
+  window.location.assign = () => {
+    redirects++;
+  };
+  globalThis.fetch = async (url, options) => {
+    if (String(url).endsWith("/auth/refresh")) {
+      refreshes++;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return refreshes === 1
+        ? Response.json({ access_token: token, expires_in: 3600 })
+        : new Response(null, { status: 401 });
+    }
+    assert.equal(new Headers(options?.headers).get("Authorization"), `Bearer ${token}`);
+    return Response.json({ ok: true });
+  };
+  const otherClient = new LiventoApi(client.baseURL);
+  await Promise.all([client.request("/one", {}), otherClient.request("/two", {})]);
+  assert.equal(refreshes, 1);
+  assert.equal(redirects, 0);
+});
+
+test("a stale refresh 401 cannot clear tokens issued while it was in flight", async () => {
+  let respond!: (response: Response) => void;
+  globalThis.fetch = () =>
+    new Promise((resolve) => {
+      respond = resolve;
+    });
+  const refreshing = client.refreshSession();
+  client.setTokens({ access_token: `${token}-new`, expires_in: 3600 });
+  respond(new Response(null, { status: 401 }));
+  assert.equal(await refreshing, true);
+  assert.equal(client.token, `${token}-new`);
+});
+
+test("expiry keeps the open Studio session; explicit logout removes it", async () => {
+  const removed: string[] = [];
+  window.sessionStorage.removeItem = (key) => {
+    removed.push(key);
+  };
+  globalThis.fetch = async () => new Response(null, { status: 401 });
+  assert.equal(await client.refreshSession(), false);
+  assert.equal(removed.includes("livento.studio.open-session"), false);
+  client.clearTokens();
+  assert.equal(removed.includes("livento.studio.open-session"), true);
+});
+
+test("logout fences an in-flight successful refresh", async () => {
+  let respond!: (response: Response) => void;
+  globalThis.fetch = () =>
+    new Promise((resolve) => {
+      respond = resolve;
+    });
+  const refreshing = client.refreshSession();
+  client.clearTokens();
+  respond(Response.json({ access_token: token, expires_in: 3600 }));
+  assert.equal(await refreshing, false);
+  assert.equal(client.token, "");
+});
+
+test("refresh network/5xx failures preserve credentials and do not force logout", async () => {
+  let redirects = 0;
+  window.location.assign = () => {
+    redirects++;
+  };
+  for (const failure of [
+    async () => {
+      throw new Error("offline");
+    },
+    async () => new Response(null, { status: 503 }),
+  ]) {
+    globalThis.fetch = failure;
+    await assert.rejects(
+      client.refreshSession(),
+      (error: ApiError) => error.code === "SESSION_REFRESH_UNAVAILABLE",
+    );
+    assert.equal(client.token, token);
+  }
+  assert.equal(redirects, 0);
+});
+
+test("a late protected-request 401 retries with the already refreshed token", async () => {
+  let respond!: (response: Response) => void;
+  let protectedCalls = 0;
+  let refreshes = 0;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).endsWith("/auth/refresh")) {
+      refreshes++;
+      return Response.json({ access_token: `${token}-new`, expires_in: 3600 });
+    }
+    protectedCalls++;
+    if (protectedCalls === 1)
+      return new Promise((resolve) => {
+        respond = resolve;
+      });
+    assert.equal(new Headers(options?.headers).get("Authorization"), `Bearer ${token}-new`);
+    return Response.json({ ok: true });
+  };
+  const request = client.request("/delayed", {});
+  assert.equal(await client.refreshSession(), true);
+  respond(new Response(null, { status: 401 }));
+  assert.deepEqual(await request, { ok: true });
+  assert.equal(refreshes, 1);
 });
 
 test("feature clients preserve tenant routing and keep access tokens out of storage", async () => {
@@ -154,6 +263,51 @@ test("merchant readiness requires an exact successful binding and recovers on re
     false,
   );
   assert.equal(isMerchantPreparationReady(preparation, exact, "session-a"), true);
+  preparation.items.P001.current_version = {
+    id: "version-1",
+    display_text: "Đã duyệt.",
+    spoken_text: "Đã duyệt.",
+  };
+  const runtime: any = {
+    status: "active",
+    stream_session_id: "session-a",
+    ai_session_id: "rt-a",
+    metadata: {
+      execution_generation: "gen-a",
+      merchant_binding: {
+        generation: "gen-a",
+        runtime_session_id: "rt-a",
+        script_set_id: preparation.id,
+        approved_versions: { P001: "version-1" },
+      },
+    },
+  };
+  assert.deepEqual(restoredPreparationBinding(runtime, preparation, "session-a"), exact);
+  assert.equal(restoredPreparationBinding(runtime, preparation, "session-b"), null);
+  assert.equal(
+    restoredPreparationBinding({ ...runtime, ai_session_id: "rt-b" }, preparation, "session-a"),
+    null,
+  );
+  assert.equal(
+    restoredPreparationBinding(
+      { ...runtime, metadata: { ...runtime.metadata, execution_generation: "gen-b" } },
+      preparation,
+      "session-a",
+    ),
+    null,
+  );
+  assert.equal(
+    restoredPreparationBinding(runtime, { ...preparation, id: "other-set" }, "session-a"),
+    null,
+  );
+  assert.equal(
+    restoredPreparationBinding(
+      runtime,
+      { ...preparation, items: { P001: { ...preparation.items.P001, approved_version_id: "v2" } } },
+      "session-a",
+    ),
+    null,
+  );
 });
 
 test("merchant binding client preserves the successful receipt", async () => {
