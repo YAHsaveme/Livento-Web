@@ -1006,7 +1006,7 @@
     linear-gradient(180deg, color-mix(in srgb, var(--pa-canvas) 96%, var(--pa-brand-deep) 4%), var(--pa-canvas) 58%, color-mix(in srgb, var(--pa-canvas) 94%, var(--pa-brand-primary) 6%));
 }
 
-.platform-admin > :not(.platform-admin__ocean-backdrop):not(.platform-admin__skip-link) {
+.platform-admin > :not(.platform-admin__ocean-backdrop):not(.platform-admin__skip-link):not(.platform-admin__mock-banner) {
   position: relative;
   z-index: 2;
 }
@@ -2579,5 +2579,25 @@
   }
   .platform-admin__overview-brand-mark {
     transform: none;
+  }
+}
+
+.platform-admin > .platform-admin__mock-banner {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: grid;
+  gap: .25rem;
+  padding: .75rem 1rem;
+  color: var(--pa-text);
+  background: var(--pa-surface);
+  border: 2px solid currentColor;
+  font-size: .875rem;
+}
+
+@media (forced-colors: active) {
+  .platform-admin > .platform-admin__mock-banner {
+    color: CanvasText;
+    background: Canvas;
   }
 }

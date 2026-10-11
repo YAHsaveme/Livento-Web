@@ -1,20 +1,22 @@
+import { platformAdminMockFlag } from "./mockMode";
+import * as mockData from "./mockData";
 import { Eye, EyeOff, LogOut, RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import liventoLogo from "./livento-admin-brand";
 import {
   PlatformReadError,
   loginPlatformAdmin,
-  readAdminMerchants,
-  readAdminOverview,
-  readAdminRevenue,
-  readAuditSecurity,
-  readDashboard,
-  readDataQuality,
-  readFeedbackSummary,
-  readGeography,
-  readRealtime,
-  readStudioAnalytics,
-  readWebAnalytics,
+  readAdminMerchants as realreadAdminMerchants,
+  readAdminOverview as realreadAdminOverview,
+  readAdminRevenue as realreadAdminRevenue,
+  readAuditSecurity as realreadAuditSecurity,
+  readDashboard as realreadDashboard,
+  readDataQuality as realreadDataQuality,
+  readFeedbackSummary as realreadFeedbackSummary,
+  readGeography as realreadGeography,
+  readRealtime as realreadRealtime,
+  readStudioAnalytics as realreadStudioAnalytics,
+  readWebAnalytics as realreadWebAnalytics,
 } from "./client";
 import { hasPlatformClaim, platformSession, platformTokenExpiresAt } from "./session";
 import { AdminThemeControl } from "./AdminThemeControl";
@@ -347,9 +349,22 @@ function trackOceanPointer(event: ReactPointerEvent<HTMLElement>) {
 }
 
 export function PlatformAdminDashboard() {
-  const token = useSyncExternalStore(platformSession.subscribe, platformSession.read);
+  const mock = platformAdminMockFlag();
+  const realToken = useSyncExternalStore(platformSession.subscribe, platformSession.read);
+  const token = mock ? "local-preview-only" : realToken;
+  const readAdminMerchants = mock ? mockData.readAdminMerchants : realreadAdminMerchants;
+  const readAdminOverview = mock ? mockData.readAdminOverview : realreadAdminOverview;
+  const readAdminRevenue = mock ? mockData.readAdminRevenue : realreadAdminRevenue;
+  const readAuditSecurity = mock ? mockData.readAuditSecurity : realreadAuditSecurity;
+  const readDashboard = mock ? mockData.readDashboard : realreadDashboard;
+  const readDataQuality = mock ? mockData.readDataQuality : realreadDataQuality;
+  const readFeedbackSummary = mock ? mockData.readFeedbackSummary : realreadFeedbackSummary;
+  const readGeography = mock ? mockData.readGeography : realreadGeography;
+  const readRealtime = mock ? mockData.readRealtime : realreadRealtime;
+  const readStudioAnalytics = mock ? mockData.readStudioAnalytics : realreadStudioAnalytics;
+  const readWebAnalytics = mock ? mockData.readWebAnalytics : realreadWebAnalytics;
   const [clock, setClock] = useState(Date.now());
-  const authorized = hasPlatformClaim(token, clock);
+  const authorized = mock || hasPlatformClaim(token, clock);
   const [themePreference, setThemePreferenceState] = useState<AdminThemePreference>(() =>
     readAdminThemePreference(),
   );
@@ -365,6 +380,7 @@ export function PlatformAdminDashboard() {
   const creds = useRef<{ email: string; password: string } | null>(null);
   const adminContentRef = useRef<HTMLDivElement | null>(null);
   async function signIn(e: string, pw: string) {
+    if (mock) return;
     try {
       platformSession.set(await loginPlatformAdmin(e, pw));
       creds.current = { email: e, password: pw };
@@ -515,6 +531,11 @@ export function PlatformAdminDashboard() {
     if (!authorized) {
       setState(null);
       return;
+    }
+    if (mock) {
+      let cancelled = false;
+      void mockData.readDashboard(token, query).then(data => { if (!cancelled) setState({ key, kind: "ready", data }); });
+      return () => { cancelled = true; };
     }
     const controller = new AbortController();
     setState({ key, kind: "loading" });
@@ -690,6 +711,13 @@ export function PlatformAdminDashboard() {
 
   return (
     <main className="platform-admin tw:relative tw:isolate tw:min-h-dvh tw:overflow-x-clip" data-theme={resolvedTheme} onPointerMove={trackOceanPointer}>
+      {mock ? (
+        <aside className="platform-admin__mock-banner" role="note" aria-label="Dữ liệu mẫu local preview">
+          <strong>DỮ LIỆU MẪU — LOCAL PREVIEW</strong>
+          <span>Chỉ xem giao diện · Không kết nối API · Không xác nhận năng lực backend · Doanh thu Livento tách biệt GMV doanh nghiệp.</span>
+          <span>Người xem livestream đồng thời (mẫu): {mockData.mockConcurrentViewers.toLocaleString("vi-VN")} · Khác với người online website và số phiên live.</span>
+        </aside>
+      ) : null}
       <AdminOceanBackdrop />
       <a className="platform-admin__skip-link" href="#admin-content">
         {"Chuy\u1EC3n \u0111\u1EBFn n\u1ED9i dung ch\u00EDnh"}
@@ -718,7 +746,7 @@ export function PlatformAdminDashboard() {
                 <p>Quản trị hệ thống LIVENTO · Chỉ đọc</p>
               </div>
               <AdminThemeControl preference={themePreference} onChange={changeTheme} />
-              <button
+              {!mock && <button
                 type="button"
                 className="platform-admin__ghost"
                 onClick={() => {
@@ -728,7 +756,7 @@ export function PlatformAdminDashboard() {
               >
                 <LogOut aria-hidden="true" size={16} />
                 Đăng xuất
-              </button>
+              </button>}
             </header>
             <div className="platform-admin__filters tw:flex tw:flex-wrap tw:items-end tw:gap-3">
               <label>
@@ -740,7 +768,7 @@ export function PlatformAdminDashboard() {
                   <option value="day">{rangeLabels.day}</option>
                   <option value="7d">{rangeLabels["7d"]}</option>
                   <option value="31d">{rangeLabels["31d"]}</option>
-                  <option value="12m" disabled>{rangeLabels["12m"]} · Chưa có dữ liệu</option>
+                  <option value="12m" disabled={!mock}>{rangeLabels["12m"]} · {mock ? "Dữ liệu mẫu" : "Chưa có dữ liệu"}</option>
                 </select>
               </label>
               <button type="button" className="platform-admin__ghost" onClick={refresh}>

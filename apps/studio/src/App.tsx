@@ -1,3 +1,4 @@
+import { platformAdminMockFlag } from "./features/platform-admin/mockMode";
 import { normalizeRoutePath, readStudioEntryIntent, routePaths } from "@livento/web-contract";
 import { readAccessToken, subscribeAccessToken } from "./api/transport";
 import { isPlatformToken, platformAdminFlag } from "./features/platform-admin/session";
@@ -146,7 +147,7 @@ const ProfessionalLiveStudio = lazy(() =>
 function App() {
   const token = useSyncExternalStore(subscribeAccessToken, readAccessToken);
   if (normalizeRoutePath(window.location.pathname) === routePaths.platformAdmin) {
-    return platformAdminFlag() ? <PlatformAdminDashboard /> : <NotFoundPage />;
+    return (platformAdminMockFlag() || platformAdminFlag()) ? <PlatformAdminDashboard /> : <NotFoundPage />;
   }
   if (isPlatformToken(token)) {
     return (

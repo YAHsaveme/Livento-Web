@@ -85,11 +85,12 @@ function response(url, count = 0, old = false) {
     },
   };
 }
-async function start(flag, serverPort) {
+async function start(flag, serverPort, mock = false, production = false) {
   const child = spawn(
     process.execPath,
     [
       path.join(studio, "node_modules/vite/bin/vite.js"),
+      ...(production ? ["preview"] : []),
       "--host",
       "127.0.0.1",
       "--port",
@@ -103,8 +104,9 @@ async function start(flag, serverPort) {
       env: {
         ...process.env,
         VITE_P0_PLATFORM_ADMIN_ENABLED: flag ? "true" : "false",
-        VITE_LIVENTO_ENABLE_DEMO_DATA: "true",
-        VITE_LIVENTO_ENABLE_DEMO_AUTH: "true",
+        VITE_P0_PLATFORM_ADMIN_MOCK: mock ? "true" : "false",
+        VITE_LIVENTO_ENABLE_DEMO_DATA: mock ? "false" : "true",
+        VITE_LIVENTO_ENABLE_DEMO_AUTH: mock ? "false" : "true",
       },
     },
   );
@@ -130,6 +132,11 @@ async function pageFor(base, width, adminToken, handler, ignoreCancellation = fa
   const page = await browser.newPage({ viewport: { width, height: 1000 } });
   const errors = [];
   const requests = [];
+  const dataRequests = [];
+  page.on("request", (request) => {
+    if (["fetch", "xhr"].includes(request.resourceType()))
+      dataRequests.push(request.method() + " " + request.url());
+  });
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(
     ({ value, ignore }) => {
@@ -157,7 +164,7 @@ async function pageFor(base, width, adminToken, handler, ignoreCancellation = fa
     });
   });
   await page.goto(`${base}/quan-tri-he-thong`);
-  return { page, errors, requests };
+  return { page, errors, requests, dataRequests };
 }
 const fulfill = (route, body, status = 200) => {
   const endpoint = new URL(route.request().url()).pathname;
@@ -173,8 +180,78 @@ async function noOverflow(page) {
   try {
     const enabled = await start(true, port);
     const disabled = await start(false, port + 1);
+    const mockPreview = await start(false, port + 2, true);
     browser = await chromium.launch({ headless: true });
     fs.mkdirSync(output, { recursive: true });
+    for (const width of [390, 1440]) {
+      const preview = await pageFor(mockPreview, width, "");
+      const banner = preview.page.getByRole("note", { name: "Dữ liệu mẫu local preview" });
+      await banner.waitFor();
+      assert.match(await banner.textContent(), /DỮ LIỆU MẪU — LOCAL PREVIEW/);
+      assert.equal(await preview.page.locator('input[type="password"]').count(), 0);
+      assert.equal(await preview.page.getByRole('button', { name: 'Đăng xuất', exact: true }).count(), 0);
+      const range = preview.page.locator('.platform-admin__filters select');
+      for (const preset of ["day", "7d", "31d", "12m"]) {
+        await range.selectOption(preset);
+        await preview.page.locator('.platform-admin__metric-card').first().waitFor();
+        await noOverflow(preview.page);
+      }
+      const navigation = preview.page.locator('.platform-admin__navigation-compact select');
+      const views = await navigation.locator('option').evaluateAll(options => options.map(o => o.value));
+      for (const theme of ["light", "dark"]) {
+        await preview.page.getByRole('button', { name: theme === "light" ? /^Sáng:/ : /^Tối:/ }).click();
+        for (const view of views) {
+          // Desktop navigation uses buttons; mobile uses the compact select.
+          if (width === 390) await navigation.selectOption(view);
+          else {
+            const label = await navigation.locator(`option[value="${view}"]`).textContent();
+            await preview.page.locator('.platform-admin__navigation-tabs').getByRole('button', { name: label, exact: true }).click();
+          }
+          await preview.page.waitForTimeout(80);
+          await noOverflow(preview.page);
+          assert.equal(await banner.isVisible(), true);
+          await preview.page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+          const bannerBounds = await banner.boundingBox();
+          assert.ok(bannerBounds && bannerBounds.y >= 0 && bannerBounds.y + bannerBounds.height <= 1000,
+            'Sample banner must remain within the viewport after scrolling');
+          await preview.page.evaluate(() => scrollTo(0, 0));
+          assert.equal(await preview.page.locator('.platform-admin__body [role="alert"]').count(), 0);
+          await preview.page.screenshot({ path: path.join(output, `mock-${view}-${theme}-${width}.png`), fullPage: true });
+        }
+      }
+      await preview.page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
+      assert.equal(await preview.page.locator('.platform-admin__ocean-backdrop').evaluate(el => getComputedStyle(el).display), "none");
+      await preview.page.locator('.platform-admin__skip-link').focus();
+      await preview.page.keyboard.press("Enter");
+      assert.equal(await preview.page.evaluate(() => document.activeElement?.id), "admin-content");
+      await preview.page.keyboard.press("Tab");
+      assert.equal(await preview.page.evaluate(() => document.activeElement !== document.body), true);
+      await noOverflow(preview.page);
+      await preview.page.screenshot({ path: path.join(output, `mock-forced-colors-${width}.png`), fullPage: true });
+      assert.deepEqual(preview.requests, []);
+      assert.deepEqual(preview.dataRequests, [], 'Mock preview must make zero fetch/XHR requests, including auth');
+      assert.deepEqual(preview.errors, []);
+      await preview.page.close();
+    }
+    console.log("PASS: local mock preview without account/API; 14 views, D/W/M/Y, light/dark, 390/1440px, keyboard, reduced motion and forced colors.");
+    const savedToken = token('sample-stored-operator');
+    const storedSession = await pageFor(mockPreview, 390, savedToken);
+    await storedSession.page.locator('.platform-admin__metric-card[data-availability="available"]').first().waitFor();
+    await storedSession.page.getByRole('button', { name: 'Tải lại dữ liệu', exact: true }).click();
+    await storedSession.page.locator('.platform-admin__metric-card[data-availability="available"]').first().waitFor();
+    assert.equal(await storedSession.page.evaluate(() => sessionStorage.getItem('livento.platform_admin.access_token')), savedToken);
+    assert.deepEqual(storedSession.dataRequests, []);
+    assert.deepEqual(storedSession.errors, []);
+    await storedSession.page.close();
+    const production = await start(false, port + 3, true, true);
+    const productionPage = await pageFor(production, 390, "");
+    await productionPage.page.locator('h1').waitFor();
+    assert.equal(await productionPage.page.getByRole('note', { name: 'Dữ liệu mẫu local preview' }).count(), 0);
+    assert.equal(await productionPage.page.locator('.platform-admin__metric-card').count(), 0);
+    assert.deepEqual(productionPage.dataRequests.filter(request => !request.includes('/healthz?connectivity=')), []);
+    assert.deepEqual(productionPage.errors, []);
+    await productionPage.page.close();
+    console.log("PASS: built production Admin route cannot activate mock samples.");
     for (const width of [390, 1440]) {
       const ready = await pageFor(enabled, width, token(), (route) =>
         fulfill(route, response(route.request().url(), 0, true)),
@@ -494,6 +571,8 @@ async function noOverflow(page) {
     // The actual App wrapper also refuses a platform credential misplaced in the merchant session.
     const misplaced = await browser.newPage();
     const merchantCalls = [];
+    const misplacedErrors = [];
+    misplaced.on("pageerror", error => misplacedErrors.push(error.message));
     await misplaced.route("**/src/main.tsx", async (route) => {
       const original = await route.fetch();
       await route.fulfill({
@@ -508,7 +587,9 @@ async function noOverflow(page) {
     await misplaced.goto(`${enabled}/studio`);
     await misplaced
       .getByRole("heading", { name: "Không có quyền vận hành doanh nghiệp" })
-      .waitFor();
+      .waitFor().catch(async error => {
+        throw new Error(`${error.message}; page errors: ${JSON.stringify(misplacedErrors)}; page: ${await misplaced.locator('body').innerText()}`);
+      });
     assert.deepEqual(merchantCalls, []);
     await misplaced.close();
     console.log(
