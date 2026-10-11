@@ -10,6 +10,78 @@ import { aiConfigs, aiHosts, streams } from "../src/mockData";
 import type { LiveKitEgress, StreamSession } from "../src/types";
 
 type Context = Parameters<typeof createProjectsActions>[0];
+test("switching sessions resumes B's running script while an old A request is pending", async (t) => {
+  let scope = "tenant|A";
+  let finishA!: (value: any) => void;
+  let progressB = 0;
+  let readsB = 0;
+  let restored: any;
+  const noop = () => {};
+  const runAction = createRunAction({
+    getContext: () => scope,
+    getGeneration: () => "",
+    setBusyAction: noop,
+    setToast: noop,
+    addActivity: noop,
+    setConnection: noop,
+  });
+  const originalWindow = globalThis.window;
+  globalThis.window = {
+    setTimeout: (callback: () => void) => {
+      callback();
+      return 0;
+    },
+  } as any;
+  t.after(() => {
+    globalThis.window = originalWindow;
+  });
+  t.mock.method(
+    api,
+    "startMerchantScriptGeneration",
+    async () =>
+      await new Promise<any>((resolve) => {
+        finishA = resolve;
+      }),
+  );
+  t.mock.method(api, "getMerchantScriptGeneration", async (_tenant, session) => {
+    assert.equal(session, "B");
+    return { status: ++readsB === 1 ? "running" : "succeeded", products: [] } as any;
+  });
+  t.mock.method(
+    api,
+    "getMerchantPreparation",
+    async (_tenant, session) => ({ id: session }) as any,
+  );
+  const actionsA = createRuntimeActions(
+    runtimeContext({
+      runAction,
+      selectedStream: { ...streams[0], id: "A" },
+      setMerchantPreparation: () => {
+        throw Error("A must not write into B");
+      },
+    }),
+  );
+  const generatingA = actionsA.generateMerchantScript(true, noop);
+  scope = "tenant|B";
+  const actionsB = createRuntimeActions(
+    runtimeContext({
+      runAction,
+      selectedStream: { ...streams[0], id: "B" },
+      setMerchantPreparation: (value) => {
+        restored = value;
+      },
+    }),
+  );
+  await actionsB.resumeMerchantScriptGeneration(() => {
+    progressB++;
+  });
+  finishA({ status: "succeeded", products: [] });
+  await generatingA;
+  assert.equal(progressB, 2);
+  assert.equal(readsB, 2);
+  assert.equal(restored.id, "B");
+  assert.equal(runAction.capture().current(), true);
+});
 test("late action using an older begin token does not strand recovery busy ownership", async () => {
   const noop = () => {};
   const runAction = createRunAction({
