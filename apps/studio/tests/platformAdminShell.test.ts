@@ -87,7 +87,7 @@ test("desktop admin shell uses a grouped production sidebar with a compact mobil
     assert.ok(navigation.includes(group), `missing navigation group ${group}`);
   assert.match(navigation, /platform-admin__navigation-groups/);
   assert.match(navigation, /platform-admin__navigation-compact/);
-  assert.match(adminStyles, /grid-template-columns:\s*248px\s+minmax\(0,\s*1fr\)/);
+  assert.match(adminStyles, /grid-template-columns:\s*clamp\(232px,\s*16vw,\s*288px\)\s+minmax\(0,\s*1fr\)/);
   assert.match(adminStyles, /@media\s*\(max-width:\s*1023px\)/);
 });
 function deferred<T>() {
@@ -175,4 +175,18 @@ test("admin query hook returns the identity-masked state, not raw stale state", 
   const source = readFileSync(new URL("../src/features/platform-admin/useAdminQuery.ts", import.meta.url), "utf8");
   assert.match(source, /return visibleAdminQueryState\(state, identityKey, enabled, token\);/);
   assert.doesNotMatch(source, /\n\s*return state;\s*\n\}/);
+});
+
+test("admin shell is a full-viewport grid with an edge-to-edge sticky dvh rail and no 1600px cap", () => {
+  const workspace = adminStyles.match(/\.platform-admin__workspace \{[^}]*\}/)?.[0] || "";
+  assert.match(workspace, /width:\s*100%/);
+  assert.match(workspace, /min-height:\s*100vh;\s*min-height:\s*100dvh/);
+  assert.doesNotMatch(workspace, /1600px/);
+  const sidebar = adminStyles.match(/\.platform-admin__sidebar \{[^}]*\}/)?.[0] || "";
+  assert.match(sidebar, /position:\s*sticky/);
+  assert.match(sidebar, /height:\s*100vh;\s*height:\s*100dvh/);
+  assert.match(sidebar, /border-radius:\s*0/);
+  assert.match(adminStyles, /@media \(min-width: 1600px\)[\s\S]*platform-admin__metric-grid[\s\S]*auto-fit/);
+  assert.ok(!adminStyles.includes("min(1440px"));
+  assert.match(adminStyles, /@media \(max-width: 1023px\)[\s\S]*platform-admin__navigation-compact/);
 });

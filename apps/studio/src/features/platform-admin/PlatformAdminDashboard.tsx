@@ -716,7 +716,7 @@ export function PlatformAdminDashboard() {
         {"Chuy\u1EC3n \u0111\u1EBFn n\u1ED9i dung ch\u00EDnh"}
       </a>
       <div className="platform-admin__workspace">
-        <aside className="platform-admin__sidebar tw:relative tw:z-30" aria-label="Điều hướng quản trị">
+        <aside className="platform-admin__sidebar tw:z-30" aria-label="Điều hướng quản trị">
           <a href="/" className="platform-admin__brand platform-admin__brand--sidebar">
             <img src={liventoLogo} alt="" width={42} height={42} />
             <span>LIVENTO</span>
@@ -741,7 +741,7 @@ export function PlatformAdminDashboard() {
               </details>
             </aside>
           ) : null}
-          <div className="platform-admin__bar tw:relative tw:z-40 tw:backdrop-blur-xl tw:lg:sticky tw:lg:top-3">
+          <div className="platform-admin__bar tw:relative tw:z-40 tw:backdrop-blur-xl tw:lg:sticky tw:lg:top-0">
             <header className="platform-admin__header tw:flex tw:flex-wrap tw:items-center tw:gap-3">
               <div className="platform-admin__title">
                 <h1>{activeNavigationLabel}</h1>

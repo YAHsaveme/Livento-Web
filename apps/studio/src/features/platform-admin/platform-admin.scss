@@ -927,8 +927,7 @@
 
 
 .platform-admin__navigation {
-  max-width: 1280px;
-  margin: 12px auto 0;
+  margin: 12px 0 0;
 }
 
 .platform-admin__navigation-tabs {
@@ -1097,8 +1096,7 @@
 
 /* Floating command shell */
 .platform-admin__bar {
-  max-width: min(1440px, calc(100vw - 28px));
-  margin: 12px auto 0;
+  margin: 12px 0 0;
   padding: 10px 14px 12px;
   border: 1px solid var(--pa-glass-border);
   border-radius: 24px;
@@ -1318,7 +1316,6 @@
 
 /* Body and executive hero */
 .platform-admin__body {
-  max-width: 1440px;
   padding: 30px 18px 88px;
 }
 
@@ -2132,26 +2129,29 @@
 
 /* Production dashboard shell: neutral-first sidebar, brand used only for active emphasis. */
 .platform-admin__workspace {
-  width: min(100%, 1600px);
-  margin-inline: auto;
-  padding: 20px;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
-  gap: 22px;
+  grid-template-columns: clamp(232px, 16vw, 288px) minmax(0, 1fr);
+  gap: 0;
   align-items: start;
 }
 
 .platform-admin__sidebar {
   position: sticky;
-  top: 20px;
-  height: calc(100dvh - 40px);
-  min-height: 560px;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
   overflow: auto;
-  padding: 18px 14px;
-  border: 1px solid var(--pa-line);
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--pa-surface) 94%, transparent);
-  box-shadow: 0 24px 60px var(--pa-shadow);
+  overscroll-behavior: contain;
+  padding: 18px 14px 24px;
+  border: 0;
+  border-right: 1px solid var(--pa-line);
+  border-radius: 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--pa-surface) 96%, var(--pa-brand-primary) 4%), color-mix(in srgb, var(--pa-surface) 94%, transparent));
+  box-shadow: 18px 0 48px -32px var(--pa-shadow);
   backdrop-filter: blur(22px) saturate(108%);
 }
 
@@ -2181,6 +2181,7 @@
 
 .platform-admin__main-column {
   min-width: 0;
+  padding: 0 clamp(16px, 2.2vw, 40px);
 }
 
 .platform-admin__main-column .platform-admin__bar,
@@ -2192,8 +2193,10 @@
 }
 
 .platform-admin__main-column .platform-admin__bar {
+  margin-top: 0;
   border: 1px solid var(--pa-line);
-  border-radius: 20px;
+  border-top: 0;
+  border-radius: 0 0 20px 20px;
 }
 
 .platform-admin__main-column .platform-admin__body {
@@ -2373,11 +2376,20 @@
     display: block;
     padding: 12px;
   }
+  .platform-admin__main-column {
+    padding-inline: 0;
+  }
+  .platform-admin__main-column .platform-admin__bar {
+    border-top: 1px solid var(--pa-line);
+    border-radius: 20px;
+  }
   .platform-admin__sidebar {
     position: relative;
     top: 0;
     height: auto;
     min-height: 0;
+    border: 1px solid var(--pa-line);
+    box-shadow: 0 24px 60px var(--pa-shadow);
     display: grid;
     grid-template-columns: auto minmax(180px, 1fr);
     align-items: end;
@@ -2612,3 +2624,16 @@
   overflow-wrap: normal;
 }
 .platform-admin__metric-number { white-space: nowrap; }
+
+/* Full-viewport shell: wide screens add columns instead of gutters. */
+@media (min-width: 1600px) {
+  .platform-admin__metric-grid {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+}
+@media (min-width: 2200px) {
+  .platform-admin__main-column > .platform-admin__body {
+    max-width: 2200px;
+    margin-inline: auto;
+  }
+}

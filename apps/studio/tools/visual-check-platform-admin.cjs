@@ -180,7 +180,7 @@ async function noOverflow(page) {
   try {
     const enabled = await start(true, port);
     const disabled = await start(false, port + 1);
-    const mockPreview = await start(false, port + 2, true);
+    const mockPreview = await start(false, port + 4, true);
     browser = await chromium.launch({ headless: true });
     fs.mkdirSync(output, { recursive: true });
     for (const width of [390, 1440]) {
@@ -265,6 +265,39 @@ async function noOverflow(page) {
       assert.deepEqual(preview.errors, []);
       await preview.page.close();
     }
+    for (const width of [390, 768, 1024, 1440, 1920, 2560]) {
+      const shell = await pageFor(mockPreview, width, "");
+      await shell.page.locator('.platform-admin__metric-card').first().waitFor();
+      const geometry = await shell.page.evaluate(() => {
+        const box = (selector) => document.querySelector(selector)?.getBoundingClientRect();
+        const workspace = box('.platform-admin__workspace');
+        const sidebar = box('.platform-admin__sidebar');
+        const bar = box('.platform-admin__bar');
+        const body = box('.platform-admin__body');
+        return {
+          vw: innerWidth, vh: innerHeight, scrollW: document.documentElement.scrollWidth,
+          workspaceX: workspace.x, workspaceW: workspace.width,
+          sidebarW: sidebar.width, sidebarH: sidebar.height, sidebarRadius: getComputedStyle(document.querySelector('.platform-admin__sidebar')).borderTopLeftRadius,
+          barRight: bar.right, bodyRight: body.right,
+        };
+      });
+      assert.ok(geometry.scrollW <= geometry.vw, 'No horizontal overflow at ' + width);
+      if (width >= 1024) {
+        assert.equal(Math.round(geometry.workspaceW), geometry.vw, 'Workspace must span the full viewport at ' + width);
+        assert.equal(geometry.workspaceX, 0);
+        assert.ok(Math.abs(geometry.sidebarH - geometry.vh) <= 1, 'Sidebar rail must be full viewport height at ' + width);
+        assert.equal(geometry.sidebarRadius, '0px', 'Sidebar must be an edge-to-edge rail');
+        assert.ok(geometry.sidebarW >= 232 && geometry.sidebarW <= 288, 'Sidebar rail width stays within clamp at ' + width);
+        if (width >= 1440) assert.ok(geometry.vw - geometry.bodyRight < Math.max(96, geometry.vw * 0.08), 'Content must not leave dead gutters at ' + width);
+        await shell.page.evaluate(() => scrollTo(0, 600));
+        const sticky = await shell.page.locator('.platform-admin__sidebar').boundingBox();
+        assert.ok(Math.abs(sticky.y) <= 1, 'Sidebar stays pinned while scrolling at ' + width + ' (y=' + sticky.y + ')');
+      }
+      await shell.page.screenshot({ path: path.join(output, 'shell-' + width + '.png') });
+      assert.deepEqual(shell.errors, []);
+      await shell.page.close();
+    }
+    console.log("PASS: full-viewport shell geometry at 390/768/1024/1440/1920/2560px.");
     console.log("PASS: local mock preview without account/API; 14 views, D/W/M/Y, light/dark, 390/1440px, keyboard, reduced motion and forced colors.");
     const savedToken = token('sample-stored-operator');
     const storedSession = await pageFor(mockPreview, 390, savedToken);
