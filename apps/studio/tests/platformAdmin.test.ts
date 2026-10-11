@@ -136,7 +136,7 @@ test("operator identity observable is stored apart from merchant credentials and
 test("unknown and unsupported cannot become a zero while measured zero remains visible", () => {
   assert.equal(metricValue(known), "0");
   assert.equal(metricValue({ ...known, availability: "unknown", value: null }), "Chưa có dữ liệu");
-  assert.equal(metricValue({ ...known, availability: "unsupported", value: null }), "Chưa được đo");
+  assert.equal(metricValue({ ...known, availability: "unsupported", value: null }), "Chưa có dữ liệu");
   assert.equal(parseDashboard(dashboard).metrics[0].value, 0);
   for (const metric of [
     { ...known, availability: "unknown", value: 0 },

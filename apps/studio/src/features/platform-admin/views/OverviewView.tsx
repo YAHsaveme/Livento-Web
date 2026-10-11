@@ -1,3 +1,4 @@
+import { AdminState } from "../components/AdminState";
 import { MetricCard } from "../components/MetricCard";
 import { TrendChart } from "../components/TrendChart";
 import liventoLogo from "../livento-admin-brand";
@@ -101,9 +102,9 @@ export function OverviewView({
             <p className="platform-admin__eyebrow">Doanh thu LIVENTO</p>
             <h3 id="admin-revenue-trend-title">Xu hướng doanh thu · {periodLabel}</h3>
           </div>
-          <p>Chỉ sử dụng giao dịch đã thanh toán thành công.</p>
+          <p>Khoản thu dịch vụ LIVENTO, tách biệt với GMV doanh nghiệp. Chưa xác nhận quy tắc hoàn tiền và thời điểm ghi nhận.</p>
         </div>
-        {sources.revenue.kind === "ready" && revenuePoints.length > 0 ? (
+        {sources.revenue.kind !== "ready" ? <AdminState kind={sources.revenue.kind === "idle" ? "loading" : sources.revenue.kind} /> : revenuePoints.length > 0 ? (
           <TrendChart
             title={`Xu hướng doanh thu · ${periodLabel}`}
             points={revenuePoints}
@@ -127,11 +128,11 @@ export function OverviewView({
           <ul className="platform-admin__status-list">
             {transactionStatuses.map(([key, label]) => {
               const value = revenueData[key];
-              const share = revenueData.transactions > 0 ? Math.min(100, (value / revenueData.transactions) * 100) : 0;
+              const share = value !== null && revenueData.transactions !== null && revenueData.transactions > 0 ? Math.min(100, (value / revenueData.transactions) * 100) : 0;
               return (
                 <li key={key} data-status={key}>
                   <span className="platform-admin__status-label">{label}</span>
-                  <strong>{new Intl.NumberFormat("vi-VN").format(value)}</strong>
+                  <strong>{value === null ? "Chưa có dữ liệu" : new Intl.NumberFormat("vi-VN").format(value)}</strong>
                   <span className="platform-admin__status-track" aria-hidden="true">
                     <span style={{ width: `${share}%` }} />
                   </span>
@@ -140,7 +141,7 @@ export function OverviewView({
             })}
           </ul>
         ) : (
-          <p className="platform-admin__empty-inline">Chưa có dữ liệu</p>
+          <AdminState kind={sources.revenue.kind === "idle" || sources.revenue.kind === "ready" ? "loading" : sources.revenue.kind} />
         )}
       </section>
 

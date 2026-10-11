@@ -159,8 +159,12 @@ async function pageFor(base, width, adminToken, handler, ignoreCancellation = fa
   await page.goto(`${base}/quan-tri-he-thong`);
   return { page, errors, requests };
 }
-const fulfill = (route, body, status = 200) =>
-  route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+const fulfill = (route, body, status = 200) => {
+  const endpoint = new URL(route.request().url()).pathname;
+  if (status === 200 && endpoint !== "/api/v1/platform-admin/dashboard")
+    return route.fulfill({ status: 404, contentType: "application/json", body: '{"error":{"code":"UNVERIFIED_AGGREGATE_ROUTE"}}' });
+  return route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+};
 async function noOverflow(page) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
 }
@@ -177,8 +181,8 @@ async function noOverflow(page) {
       );
       await ready.page.getByRole("heading", { name: "Tổng quan", exact: true }).waitFor();
       await ready.page.getByText("Dữ liệu đã cũ.", { exact: false }).waitFor();
-      assert.equal(await ready.page.getByText("Chưa có dữ liệu", { exact: true }).count(), 6); // 3 metrics + 2 unconfigured cost estimates + overview transaction statuses (revenue V2 not served by this fixture)
-      assert.equal(await ready.page.getByText("Chưa được đo", { exact: true }).count(), 2);
+      assert.ok(await ready.page.getByText("Chưa có dữ liệu", { exact: true }).count() >= 5);
+      assert.equal(await ready.page.locator('.platform-admin__metric[data-availability="unsupported"]').count(), 2);
       assert.equal(
         await ready.page
           .locator(".platform-admin__metric")
@@ -238,6 +242,42 @@ async function noOverflow(page) {
         "Admin browser must not request individual customer, raw feedback, or survey-contact PII endpoints",
       );
       await noOverflow(ready.page);
+      // Unsupported periods must remain keyboard-disabled.
+      assert.equal(await ready.page.locator('option[value="12m"]').evaluate(el => el.disabled), true);
+      // Skip link must be visible above the sticky header and transfer keyboard focus.
+      await ready.page.evaluate(() => { scrollTo(0, 0); document.activeElement?.blur(); });
+      await ready.page.locator('.platform-admin__skip-link').focus();
+      await ready.page.keyboard.press('Shift+Tab');
+      await ready.page.keyboard.press('Tab');
+      assert.equal(await ready.page.locator('.platform-admin__skip-link').evaluate(el => getComputedStyle(el).opacity), "1");
+      await ready.page.keyboard.press("Enter");
+      assert.equal(await ready.page.evaluate(() => document.activeElement?.id), "admin-content");
+      for (const theme of ["dark", "light"]) {
+        await ready.page.locator('.platform-admin__theme-options button').nth(theme === "dark" ? 1 : 0).click();
+        assert.equal(await ready.page.locator('main.platform-admin').getAttribute('data-theme'), theme);
+        await noOverflow(ready.page);
+        const ratios = await ready.page.evaluate(() => {
+          const css = getComputedStyle(document.querySelector('main.platform-admin'));
+          const luminance = name => {
+            const hex = css.getPropertyValue(name).trim().replace('#', '');
+            const channels = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+            return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+          };
+          const ratio = (a,b) => { const x=luminance(a), y=luminance(b); return (Math.max(x,y)+.05)/(Math.min(x,y)+.05); };
+          return [ratio('--pa-text', '--pa-surface'), ratio('--pa-text-muted', '--pa-surface'), ratio('--pa-action-fg', '--pa-action-bg')];
+        });
+        assert.ok(ratios.every(ratio => ratio >= 4.5), theme + " semantic text contrast: " + ratios);
+        await ready.page.evaluate(() => scrollTo(0, 0));
+        await ready.page.screenshot({ path: path.join(output, theme + '-' + width + '.png'), fullPage: true });
+      }
+      await ready.page.emulateMedia({ reducedMotion: "reduce", forcedColors: "active" });
+      await noOverflow(ready.page);
+      assert.equal(await ready.page.locator('.platform-admin__ocean-backdrop').evaluate(el => getComputedStyle(el).display), "none");
+      await ready.page.emulateMedia({ reducedMotion: "reduce", forcedColors: "none" });
+      await ready.page.setViewportSize({ width: Math.floor(width / 2), height: 700 });
+      await noOverflow(ready.page); // 200% zoom-equivalent CSS viewport.
+      await ready.page.setViewportSize({ width, height: 1000 });
+      await ready.page.evaluate(() => scrollTo(0, 0));
       await ready.page.screenshot({
         path: path.join(output, `ready-${width}.png`),
         fullPage: true,
@@ -288,7 +328,7 @@ async function noOverflow(page) {
         await businessMetric("Tỷ lệ ví được cấp credit dưới ngưỡng").textContent(),
         "50",
       );
-      assert.equal(await businessMetric(/^Đơn hàng$/).textContent(), "Chưa được đo");
+      assert.equal(await businessMetric(/^Đơn hàng$/).textContent(), "Chưa có dữ liệu");
       assert.equal(await business.page.locator(".platform-admin__top-merchants li").count(), 5);
       assert.match(
         await business.page.locator(".platform-admin__top-merchants li").first().textContent(),

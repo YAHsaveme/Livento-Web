@@ -2328,6 +2328,7 @@
 }
 @media (forced-colors: active) {
   .platform-admin__status-track > span { background: CanvasText; }
+  .platform-admin__ocean-backdrop { display: none !important; }
 }
 
 .platform-admin__section-heading {

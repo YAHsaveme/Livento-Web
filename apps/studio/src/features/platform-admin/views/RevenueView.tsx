@@ -9,15 +9,15 @@ export function RevenueView({ state, periodLabel }: { state: AdminQueryState<Adm
   return <section aria-labelledby="admin-revenue-title">
     <h2 id="admin-revenue-title">Doanh thu</h2>
     {state.kind !== "ready" ? <AdminState kind={state.kind === "idle" ? "loading" : state.kind} /> : <>
-      <p>Phân tích doanh thu: <strong>{periodLabel}</strong>. Chỉ tính giao dịch đã thanh toán cho doanh thu LIVENTO.</p>
+      <p>Phân tích doanh thu: <strong>{periodLabel}</strong>. Khoản thu dịch vụ LIVENTO, tách biệt với GMV doanh nghiệp. Chưa xác nhận quy tắc hoàn tiền và thời điểm ghi nhận.</p>
       <div className="platform-admin__metric-grid tw:grid tw:gap-4 tw:md:grid-cols-2 tw:xl:grid-cols-4">
         <MetricCard label="Doanh thu đã thanh toán" {...state.data.paid_revenue_vnd} format={vnd} />
-        <MetricCard label="Tổng giao dịch" value={state.data.transactions} availability="available" />
-        <MetricCard label="Đã thanh toán" value={state.data.paid_count} availability="available" />
-        <MetricCard label="Đang chờ" value={state.data.pending} availability="available" />
-        <MetricCard label="Thất bại" value={state.data.failed} availability="available" />
-        <MetricCard label="Đã hủy" value={state.data.cancelled} availability="available" />
-        <MetricCard label="Hết hạn" value={state.data.expired} availability="available" />
+        <MetricCard label="Tổng giao dịch" value={state.data.transactions} availability={state.data.transactions === null ? "unknown" : "available"} />
+        <MetricCard label="Đã thanh toán" value={state.data.paid_count} availability={state.data.paid_count === null ? "unknown" : "available"} />
+        <MetricCard label="Đang chờ" value={state.data.pending} availability={state.data.pending === null ? "unknown" : "available"} />
+        <MetricCard label="Thất bại" value={state.data.failed} availability={state.data.failed === null ? "unknown" : "available"} />
+        <MetricCard label="Đã hủy" value={state.data.cancelled} availability={state.data.cancelled === null ? "unknown" : "available"} />
+        <MetricCard label="Hết hạn" value={state.data.expired} availability={state.data.expired === null ? "unknown" : "available"} />
         <MetricCard label="Giá trị trung bình mỗi giao dịch" {...state.data.aov_vnd} format={vnd} />
         <MetricCard label="Doanh thu định kỳ hàng tháng" {...state.data.mrr} format={vnd} />
         <MetricCard label="Doanh thu định kỳ hàng năm" {...state.data.arr} format={vnd} />

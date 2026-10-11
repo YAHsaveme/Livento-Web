@@ -174,7 +174,7 @@ export function parseDashboard(value: unknown): Dashboard {
 
 export function metricValue(metric: Metric): string {
   if (metric.availability === "unknown") return "Chưa có dữ liệu";
-  if (metric.availability === "unsupported") return "Chưa được đo";
+  if (metric.availability === "unsupported") return "Chưa có dữ liệu";
   return new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 }).format(metric.value!);
 }
 
@@ -249,18 +249,21 @@ export interface AdminOverviewV2 {
 }
 export interface AdminRevenueV2 {
   window: AdminWindow;
-  transactions: number;
-  pending: number;
-  failed: number;
-  cancelled: number;
-  expired: number;
-  paid_count: number;
+  // Trends are withheld until the aggregate source proves bucket and timezone.
+  bucket?: "day" | "week" | "month";
+  time_zone?: "Asia/Ho_Chi_Minh";
+  transactions: number | null;
+  pending: number | null;
+  failed: number | null;
+  cancelled: number | null;
+  expired: number | null;
+  paid_count: number | null;
   paid_revenue_vnd: MeasuredValue;
   aov_vnd: MeasuredValue;
   mrr: MeasuredValue;
   arr: MeasuredValue;
   refunds: MeasuredValue;
-  series: { at: string; paid_count: number; revenue_vnd: number }[];
+  series: { at: string; paid_count: number | null; revenue_vnd: number | null }[];
   by_plan: { id: string; paid_count: number; revenue_vnd: number }[];
   by_merchant: { id: string; paid_count: number; revenue_vnd: number }[];
   limit: number;
@@ -349,13 +352,15 @@ export function parseAdminUsers(value: unknown): AdminUsersV2 {
 export function parseAdminRevenue(value: unknown): AdminRevenueV2 {
   if (!record(value) || !adminWindow(value.window) || !paged(value.limit, value.offset)) throw new Error("INVALID_RESPONSE");
   for (const key of ["transactions", "pending", "failed", "cancelled", "expired", "paid_count"])
-    if (!nonNegativeInteger(value[key])) throw new Error("INVALID_RESPONSE");
+    if (value[key] !== null && !nonNegativeInteger(value[key])) throw new Error("INVALID_RESPONSE");
   for (const key of ["paid_revenue_vnd", "aov_vnd", "mrr", "arr", "refunds"])
     if (!measuredValue(value[key])) throw new Error("INVALID_RESPONSE");
-  const seriesOK = Array.isArray(value.series) && value.series.length <= 367 && value.series.every((item) => record(item) && validDate(item.at) && nonNegativeInteger(item.paid_count) && nonNegativeNumber(item.revenue_vnd));
+  const seriesOK = Array.isArray(value.series) && value.series.length <= 367 && value.series.every((item) => record(item) && validDate(item.at) && (item.paid_count === null || nonNegativeInteger(item.paid_count)) && (item.revenue_vnd === null || nonNegativeNumber(item.revenue_vnd)));
   const groupsOK = (items: unknown) => Array.isArray(items) && items.length <= 100 && items.every((item) => record(item) && typeof item.id === "string" && item.id.length > 0 && nonNegativeInteger(item.paid_count) && nonNegativeNumber(item.revenue_vnd));
   if (!seriesOK || !groupsOK(value.by_plan) || !groupsOK(value.by_merchant)) throw new Error("INVALID_RESPONSE");
-  return value as unknown as AdminRevenueV2;
+  if (value.bucket !== undefined && !["day", "week", "month"].includes(String(value.bucket))) throw new Error("INVALID_RESPONSE");
+  if (value.time_zone !== undefined && value.time_zone !== "Asia/Ho_Chi_Minh") throw new Error("INVALID_RESPONSE");
+  return { ...value, series: value.bucket && value.time_zone ? value.series : [] } as unknown as AdminRevenueV2;
 }
 export function parseAdminMerchants(value: unknown): AdminMerchantsV2 {
   if (!record(value) || !paged(value.limit, value.offset) || !nonNegativeInteger(value.total) || !Array.isArray(value.items) || value.items.length > Number(value.limit) ||

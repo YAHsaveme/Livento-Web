@@ -90,6 +90,12 @@ export async function loginPlatformAdmin(email: string, password: string): Promi
 
 type Parser<T> = (value: unknown) => T;
 
+// Read-only integration audit (2026-10-11): the current platform-admin-service
+// implements dashboard, but none of these V2 aggregate routes. Enable a route
+// only after its authorization, aggregate projection and producer are verified.
+// Fixtures and a successful HTTP payload are not backend capability evidence.
+const verifiedAggregateRoutes = new Set<string>();
+
 function adminBase(): string {
   const env = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env;
   return (env?.VITE_LIVENTO_API_BASE_URL || "/api/v1").replace(/\/$/, "");
@@ -102,6 +108,7 @@ async function adminRead<T>(
   parse: Parser<T>,
 ): Promise<T> {
   if (!hasPlatformClaim(token)) throw new PlatformReadError(403);
+  if (!verifiedAggregateRoutes.has(path)) throw new PlatformReadError(404);
   const suffix = query ? `?${query}` : "";
   const response = await fetch(`${adminBase()}/platform-admin/${path}${suffix}`, {
     method: "GET",
@@ -134,6 +141,7 @@ export async function readAdminRevenue(token: string, query: AdminPagedQuery, si
   const data = await adminRead(token, "revenue", businessQueryString(query), signal, parseAdminRevenue);
   assertWindow(data.window, query);
   assertPage(data, query);
+  if (data.bucket !== undefined && data.bucket !== query.bucket) throw new Error("MISMATCHED_RESPONSE_SCOPE");
   return data;
 }
 export async function readAdminMerchants(token: string, query: AdminPagedQuery, signal: AbortSignal): Promise<AdminMerchantsV2> {

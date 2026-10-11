@@ -78,8 +78,8 @@ function fromQuery<T>(
     : { availability: queryAvailability(state), value: null };
 }
 
-function count(value: number): Pick<OverviewCardModel, "availability" | "value"> {
-  return { availability: "available", value };
+function count(value: number | null): Pick<OverviewCardModel, "availability" | "value"> {
+  return { availability: value === null ? "unknown" : "available", value };
 }
 
 function sourceNotice<T>(state: AdminQueryState<T>, label: string): string | null {
@@ -144,7 +144,7 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
     sourceNotice(sources.feedback, "phản hồi người dùng"),
   ]) if (notice) notices.push(notice);
 
-  if (sources.revenue.kind === "ready" && sources.revenue.data.failed > 0)
+  if (sources.revenue.kind === "ready" && sources.revenue.data.failed !== null && sources.revenue.data.failed > 0)
     notices.push(`${sources.revenue.data.failed} giao dịch thanh toán thất bại trong khoảng thời gian đã chọn.`);
   if (sources.feedback.kind === "ready" && sources.feedback.data.availability === "available" && (sources.feedback.data.new_unresolved ?? 0) > 0)
     notices.push(`${sources.feedback.data.new_unresolved} phản hồi mới cần được xem xét.`);

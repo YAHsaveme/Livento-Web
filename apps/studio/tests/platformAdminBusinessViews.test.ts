@@ -209,5 +209,6 @@ test("overview transaction statuses come only from the revenue contract and stay
   for (const key of ["paid_count", "pending", "failed", "cancelled", "expired"])
     assert.ok(view.includes(`["${key}", "`), key);
   assert.match(view, /revenueData \? \(/);
-  assert.match(view, /platform-admin__empty-inline">Chưa có dữ liệu</);
+  assert.match(view, /<AdminState kind=\{sources\.revenue\.kind/);
+  assert.match(view, /value === null \? "Chưa có dữ liệu"/);
 });

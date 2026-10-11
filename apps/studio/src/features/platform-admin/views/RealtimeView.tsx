@@ -13,7 +13,7 @@ export function RealtimeView({ state, livestreamNow }: { state: AdminQueryState<
       <MetricCard label="Website · 5 phút" {...state.data.website_active_5m} helper="Khách website có hoạt động trong 5 phút gần nhất." />
       <MetricCard label="Website · 30 phút" {...state.data.website_active_30m} helper="Khách website có hoạt động trong 30 phút gần nhất." />
       <MetricCard label="Studio · 2 phút" {...state.data.studio_online_2m} helper="Người dùng Studio có heartbeat trong 2 phút gần nhất." />
-      <MetricCard label="Livestream đang live" {...livestreamNow} helper="Theo trạng thái kinh doanh livestream, không suy từ Website hay Studio." />
     </div>}
+    <MetricCard label="Livestream đang live" {...livestreamNow} helper="Theo trạng thái kinh doanh livestream, không phải số người xem; không suy từ Website hay Studio." />
   </section>;
 }

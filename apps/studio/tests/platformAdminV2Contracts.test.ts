@@ -18,6 +18,13 @@ import {
 } from "../src/features/platform-admin/query.ts";
 import {
   readAdminOverview,
+  readAdminRevenue,
+  readAdminMerchants,
+  readAuditSecurity,
+  readStudioAnalytics,
+  readRealtime,
+  readGeography,
+  readDataQuality,
   readFeedbackSummary,
   readWebAnalytics,
 } from "../src/features/platform-admin/client.ts";
@@ -224,26 +231,20 @@ test("survey contacts remain channel-minimized and reject opposite-channel PII",
   assert.throws(() => parseSurveyContacts({ ...phonePage, items: [{ ...phonePage.items[0], email: "leak@example.com" }] }));
 });
 
-test("V2 readers use only dedicated admin bearer transport, exact routes, omit cookies and propagate abort", async () => {
-  const token = jwt();
-  const controller = new AbortController();
-  const seen: string[] = [];
-  globalThis.fetch = async (url, init) => {
-    seen.push(String(url));
-    assert.equal(new Headers(init?.headers).get("Authorization"), `Bearer ${token}`);
-    assert.equal(init?.credentials, "omit");
-    assert.equal(init?.cache, "no-store");
-    assert.equal(init?.signal, controller.signal);
-    if (String(url).includes("/overview?")) return Response.json(overview);
-    if (String(url).includes("/analytics/web?")) return Response.json(webAnalytics);
-    if (String(url).includes("/feedback/summary?")) return Response.json(feedbackSummary);
-    return new Response(null, { status: 404 });
-  };
+test("unverified aggregate routes stay unavailable even when fetch offers measured fixtures", async () => {
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return Response.json(overview); };
   const q = { from, to, bucket: "day" as const, limit: 25, offset: 0 };
-  await readAdminOverview(token, q, controller.signal);
-  await readWebAnalytics(token, q, controller.signal);
-  await readFeedbackSummary(token, q, controller.signal);
-  assert.ok(seen.some((url) => url.includes("/platform-admin/overview?")));
-  assert.ok(seen.some((url) => url.includes("/platform-admin/analytics/web?")));
-  assert.ok(seen.some((url) => url.includes("/platform-admin/feedback/summary?")));
+  for (const reader of [readAdminOverview, readAdminRevenue, readAdminMerchants, readAuditSecurity, readWebAnalytics, readStudioAnalytics, readGeography, readDataQuality, readFeedbackSummary])
+    await assert.rejects(reader(jwt(), q, new AbortController().signal), { status: 404 });
+  await assert.rejects(readRealtime(jwt(), new AbortController().signal), { status: 404 });
+  assert.equal(calls, 0);
+});
+
+test("revenue missing counts and bucket gaps never become measured zero", () => {
+  const data = parseAdminRevenue({ ...revenue, transactions: null, paid_count: null, bucket: "day", time_zone: "Asia/Ho_Chi_Minh", series: [{ at: from, paid_count: null, revenue_vnd: null }] });
+  assert.equal(data.transactions, null);
+  assert.equal(data.series[0].revenue_vnd, null);
+  assert.deepEqual(parseAdminRevenue(revenue).series, [], "unverified bucket metadata withholds trends");
+  assert.throws(() => parseAdminRevenue({ ...revenue, time_zone: "UTC" }));
 });

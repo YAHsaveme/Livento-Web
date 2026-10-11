@@ -13,7 +13,7 @@ export function metricStateLabel(availability: AdminUIAvailability): string {
     loading: "Đang tải…",
     forbidden: "Không có quyền xem",
     unknown: "Chưa có dữ liệu",
-    unsupported: "Chưa được đo",
+    unsupported: "Chưa có dữ liệu",
     unavailable: "Tạm thời không khả dụng",
   } as const)[availability];
 }

@@ -740,7 +740,7 @@ export function PlatformAdminDashboard() {
                   <option value="day">{rangeLabels.day}</option>
                   <option value="7d">{rangeLabels["7d"]}</option>
                   <option value="31d">{rangeLabels["31d"]}</option>
-                  <option value="12m" disabled={operationalView(activeView)}>{rangeLabels["12m"]}</option>
+                  <option value="12m" disabled>{rangeLabels["12m"]} · Chưa có dữ liệu</option>
                 </select>
               </label>
               <button type="button" className="platform-admin__ghost" onClick={refresh}>
