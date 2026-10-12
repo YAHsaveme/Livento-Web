@@ -1033,7 +1033,7 @@ function MerchantApp() {
       if (
         !notice &&
         (["preparing", "ready"].includes(selectedStream.status) ||
-          (["failed", "canceled", "ended"].includes(selectedStream.status) && attempts < 7))
+          (["failed", "canceled", "ended"].includes(selectedStream.status) && attempts < 25))
       ) {
         timer = setTimeout(read, 10_000);
       }

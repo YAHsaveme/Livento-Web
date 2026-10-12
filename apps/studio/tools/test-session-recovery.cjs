@@ -24,7 +24,7 @@ for (const name of Object.keys(api)) if(typeof api[name]==='function') api[name]
 const mocks={listWorkspaces:data.workspaces,listMembers:[{...data.members[0],user_id:'owner-test',role:'owner'}],listAIHosts:data.aiHosts,listAIConfigs:data.aiConfigs,listStreams:[stream],listModerationQueue:{items:[]},getBudgetSummary:data.budgetSummary,listPlatformIntegrations:{items:[]},listInvitations:[],getAIRuntimeHealth:{ok:true},getAIRuntimeSession:runtime,listAIRuntimeAvatars:[],listLiveKitEgress:[],listBroadcastDestinations:[],listCommentRelayGrants:[],getLiveAvatarHealth:null,getLiveAvatarSession:null,listStudioMedia:[],listSessionAssets:[],mintAIRuntimeMediaSources:{sources:[]},listTTSVoiceProfiles:[],getStream:stream,getProduct:{name:'Sản phẩm',price_vnd:100000,claims:[]},getMerchantScriptGeneration:{status:'succeeded',products:[]},getFacebookLiveBinding:{state:'bound',external_session_id:stream.external_session_id},getStreamReadiness:{session_id:stream.id,status:stream.status,preparation_mode:'merchant_preparation_required',dependency_ready:true,runtime:{status:'active',merchant_binding_verified:!draft},platform:{platform:'facebook',live_bound:true,live_binding_state:'bound'},media_ready:false,viewer_ready:false,blockers:[],evidence_source:'server_verified'}};
 for(const [name,result] of Object.entries(mocks)) api[name]=async()=>result;
 api.getMerchantPreparation=async()=>{window.fixtureCalls.push('read-script');await new Promise(r=>setTimeout(r,500));return preparation};
-api.getAIRuntimeExecution=async()=>{window.fixtureCalls.push('read-execution');throw new Error(failure==='ttl'?'AI runtime returned HTTP 404: RUNTIME_READY_TTL_EXPIRED: Phiên chuẩn bị hết thời gian chờ lên sóng':failure==='credit'?'AI runtime returned HTTP 502: LEMONSLICE_CREDIT_EXHAUSTED: LemonSlice hết credit':'unknown_session')};
+api.getAIRuntimeExecution=async()=>{window.fixtureCalls.push('read-execution');if(failure==='ttl-delayed'&&window.fixtureCalls.filter(x=>x==='read-execution').length<9)return {state:{tenant_id:tenant,business_session_id:stream.id,runtime_session_id:'rt1',generation:'gen1',sequence:3,phase:'failed',runtime_ready:true,first_ai_broadcast:false},capabilities:{},opening_media:null};throw new Error(failure?.startsWith('ttl')?'AI runtime returned HTTP 404: RUNTIME_READY_TTL_EXPIRED: Phiên chuẩn bị hết thời gian chờ lên sóng':failure==='credit'?'AI runtime returned HTTP 502: LEMONSLICE_CREDIT_EXHAUSTED: LemonSlice hết credit':'unknown_session')};
 api.checkGateway=async()=>{api.mode='connected';return 'connected'};
 api.setTokens({access_token:'h.'+btoa(JSON.stringify({sub:'owner-test',exp:Math.floor(Date.now()/1000)+3600}))+'.s',expires_in:3600});
 createRoot(document.getElementById('root')).render(React.createElement(App));
@@ -132,10 +132,11 @@ server.stderr.on("data", (chunk) => (output += chunk));
         });
         await context.close();
       }
-    for (const failure of ["ttl", "credit", "unknown"]) {
+    for (const failure of ["ttl", "ttl-delayed", "credit", "unknown"]) {
       const context = await browser.newContext({ viewport: { width: 390, height: 1000 } });
       const page = await context.newPage();
       const errors = [];
+      if (failure === "ttl-delayed") await page.clock.install();
       page.on("pageerror", (error) => errors.push(error.message));
       await page.route("**/*", async (route) => {
         const url = new URL(route.request().url());
@@ -150,7 +151,16 @@ server.stderr.on("data", (chunk) => (output += chunk));
       });
       await page.goto(origin + "/studio?failure=" + failure);
       await page.waitForFunction(() => window.fixtureCalls?.includes("read-execution"));
-      if (failure === "ttl") {
+      if (failure === "ttl-delayed") {
+        for (let n = 0; n < 8; n++) {
+          await page.clock.fastForward(10_000);
+          await page.waitForFunction(
+            (count) => window.fixtureCalls.filter((x) => x === "read-execution").length >= count,
+            n + 2,
+          );
+        }
+      }
+      if (failure.startsWith("ttl")) {
         await page
           .getByRole("alert")
           .filter({ hasText: "Phiên chuẩn bị đã hết thời gian chờ lên sóng" })
