@@ -178,6 +178,7 @@ export interface StreamSession {
   platform_connection_id?: string;
   external_session_id?: string;
   status: StreamStatus;
+  failure_reason?: string;
   auto_start: boolean;
   priority: number;
   scheduled_start_at: string;
