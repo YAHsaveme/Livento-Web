@@ -18,6 +18,39 @@ import type {
   StreamSession,
   StreamReadiness,
 } from "../src/types.ts";
+import {
+  avatarCreditMessage,
+  lemonSliceCreditMessage,
+} from "../src/features/studio-actions/avatarCreditMessage.ts";
+
+test("LemonSlice credit marker survives wrapped preparation errors and stream failure_reason", () => {
+  const reason =
+    "start AI runtime for stream: AI runtime returned HTTP 502: LEMONSLICE_CREDIT_EXHAUSTED: LemonSlice hết credit";
+  assert.equal(guidedErrorMessage(new Error(reason)), lemonSliceCreditMessage);
+  const stream = JSON.parse(
+    JSON.stringify({ status: "failed", failure_reason: reason }),
+  ) as StreamSession;
+  assert.equal(avatarCreditMessage(stream.failure_reason), lemonSliceCreditMessage);
+});
+
+test("old errors and unknown or partial credit markers preserve the previous fallback", () => {
+  for (const message of [
+    "execution_failed:media_failed",
+    "provider unavailable",
+    "LEMONSLICE_CREDIT_EXHAUSTED_EXTRA",
+    "LEMONSLICE_CREDIT_EXHAUST",
+    "",
+  ]) {
+    assert.equal(avatarCreditMessage(message), null);
+    assert.equal(guidedErrorMessage(new Error(message)), message);
+  }
+  assert.equal(avatarCreditMessage(undefined), null);
+  assert.equal(avatarCreditMessage({ code: "LEMONSLICE_CREDIT_EXHAUSTED" }), null);
+  assert.equal(
+    guidedErrorMessage({ code: "VALIDATION_ERROR" }),
+    guidedErrorMessages.VALIDATION_ERROR,
+  );
+});
 
 const connection = {
   id: "connection",

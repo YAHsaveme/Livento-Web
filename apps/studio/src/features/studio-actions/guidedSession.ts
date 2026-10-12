@@ -7,6 +7,7 @@ import type {
 } from "../../types.ts";
 import type { LiventoApi } from "../../api.ts";
 import { facebookConnectionStatus } from "../facebook/connectionStatus.ts";
+import { avatarCreditMessage } from "./avatarCreditMessage.ts";
 
 export const facebookDevelopmentLabel =
   "Chế độ phát triển (tài sản thử nghiệm được phép) — không phải phê duyệt production của Meta";
@@ -79,6 +80,7 @@ export const guidedErrorMessages: Record<string, string> = {
 export function guidedErrorMessage(error: unknown) {
   const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
   return (
+    avatarCreditMessage(error instanceof Error ? error.message : "") ||
     guidedErrorMessages[code] ||
     (error instanceof Error ? error.message : "Không thể hoàn tất thao tác.")
   );

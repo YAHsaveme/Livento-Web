@@ -4,6 +4,7 @@ import projectThumbnail from "../../../assets/livento-ai-broadcast-hero.webp";
 import { streamStatusLabel } from "../../labels";
 import type { AIHost, StreamSession } from "../../types";
 import { StatusPill } from "../common";
+import { avatarCreditMessage } from "../../features/studio-actions/avatarCreditMessage";
 
 const terminalStatuses = new Set(["ended", "canceled", "failed"]);
 
@@ -96,6 +97,8 @@ export function StudioProjectLauncher({
           const hasSavedMedia = Boolean(
             project.metadata?.source_project_id || project.metadata?.studio_project_saved_at,
           );
+          const creditNotice =
+            project.status === "failed" ? avatarCreditMessage(project.failure_reason) : null;
           return (
             <article className="studio-project-card" key={project.id}>
               <button
@@ -122,6 +125,7 @@ export function StudioProjectLauncher({
                   </span>
                   <strong>{project.title}</strong>
                   <small>{castNames.join(" · ") || "KOL AI đã gắn"}</small>
+                  {creditNotice && <small>{creditNotice}</small>}
                 </span>
               </button>
               {terminalStatuses.has(project.status) && (

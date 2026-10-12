@@ -17,6 +17,7 @@ import { StudioReviewStep } from "./StudioReviewStep";
 import { StudioVoiceCommand } from "./StudioVoiceCommand";
 import type { StudioVoiceAction } from "./studioVoiceCommands";
 import { isMerchantPreparationReady } from "../../features/studio-actions/merchantPreparationReadiness";
+import { avatarCreditMessage } from "../../features/studio-actions/avatarCreditMessage";
 
 import { forgetOpenSession, readOpenSession, rememberOpenSession } from "../../studio/openSession";
 
@@ -41,6 +42,8 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     busyAction,
   } = props;
   const snapshotReady = props.snapshotSessionID === selectedStream.id;
+  const creditNotice =
+    selectedStream.status === "failed" ? avatarCreditMessage(selectedStream.failure_reason) : null;
   const runtimeBelongsToStream = runtimeSession?.stream_session_id === selectedStream.id;
   const runtimeActive =
     snapshotReady && runtimeBelongsToStream && runtimeSession?.status === "active";
@@ -486,6 +489,11 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   if (entryMode === "launcher") {
     return (
       <div className="guided-studio is-project-launcher">
+        {creditNotice && (
+          <p className="merchant-script-next" role="alert">
+            {creditNotice}
+          </p>
+        )}
         {!canOperate && <PermissionBanner />}
         {endedNotice && (
           <p className="merchant-script-next" role="status">
@@ -573,6 +581,11 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
 
   return (
     <div className="guided-studio">
+      {creditNotice && (
+        <p className="merchant-script-next" role="alert">
+          {creditNotice}
+        </p>
+      )}
       <StudioToolbar
         {...props}
         onNewJourney={startNewJourney}
