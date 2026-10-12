@@ -21,6 +21,7 @@ import type {
 import {
   avatarCreditMessage,
   lemonSliceCreditMessage,
+  readySessionExpiredMessage,
 } from "../src/features/studio-actions/avatarCreditMessage.ts";
 
 test("LemonSlice credit marker survives wrapped preparation errors and stream failure_reason", () => {
@@ -50,6 +51,21 @@ test("old errors and unknown or partial credit markers preserve the previous fal
     guidedErrorMessage({ code: "VALIDATION_ERROR" }),
     guidedErrorMessages.VALIDATION_ERROR,
   );
+});
+
+test("TTL upstream detail gets clear copy while generic runtime failures keep their fallback", () => {
+  const detail =
+    "AI runtime returned HTTP 404: RUNTIME_READY_TTL_EXPIRED: Phiên chuẩn bị đã hết thời gian chờ lên sóng.";
+  assert.equal(guidedErrorMessage(new Error(detail)), readySessionExpiredMessage);
+  assert.equal(avatarCreditMessage(detail), readySessionExpiredMessage);
+  for (const message of [
+    "execution_failed:runtime_error",
+    "unknown_session",
+    "RUNTIME_READY_TTL_EXPIRED_EXTRA",
+  ]) {
+    assert.equal(avatarCreditMessage(message), null);
+    assert.equal(guidedErrorMessage(new Error(message)), message);
+  }
 });
 
 const connection = {

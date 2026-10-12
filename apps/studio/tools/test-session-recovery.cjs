@@ -13,15 +13,18 @@ import App from '/src/App.tsx';
 await import('/src/styles.scss'); await import('/src/studio-experience.scss');
 await import('/src/components/studio/guided-studio.scss');
 const draft = new URL(location.href).searchParams.has('draft');
+const failure = new URL(location.href).searchParams.get('failure');
 const tenant = data.workspaces[0].id;
 const stream = {...data.streams[0], id:'recovered-session', tenant_id:tenant, platform:'facebook', external_session_id:'facebook-live', status:draft?'preparing':'ready', metadata:{ai_host_ids:[data.aiHosts[0].id]}};
 const preparation = {id:'saved-set',product_ids:['P'],merchant_scope:{tenant_id:tenant,business_session_id:stream.id,fact_source:'approved-catalog',product_facts_version:'facts1',promotion_version:'promotion1'},items:{P:{state:draft?'DRAFT':'APPROVED',approved_version_id:draft?'':'v1',current_version_id:'v1',current_version:{id:'v1',display_text:'Script đã tạo từ trước',spoken_text:'Script đã tạo từ trước'}}}};
 const runtime = {id:'gen1',tenant_id:tenant,stream_session_id:stream.id,ai_session_id:'rt1',status:'active',metadata:{execution_generation:'gen1',merchant_binding:{generation:'gen1',runtime_session_id:'rt1',script_set_id:preparation.id,approved_versions:{P:'v1'}}}};
+if(failure) {stream.status='failed';stream.failure_reason='execution_failed:runtime_error';runtime.status='failed';runtime.metadata.execution_contract='p0.execution.v1'};
 window.fixtureCalls=[];
 for (const name of Object.keys(api)) if(typeof api[name]==='function') api[name]=async()=>{throw new Error('Unconfigured fixture: '+name)};
 const mocks={listWorkspaces:data.workspaces,listMembers:[{...data.members[0],user_id:'owner-test',role:'owner'}],listAIHosts:data.aiHosts,listAIConfigs:data.aiConfigs,listStreams:[stream],listModerationQueue:{items:[]},getBudgetSummary:data.budgetSummary,listPlatformIntegrations:{items:[]},listInvitations:[],getAIRuntimeHealth:{ok:true},getAIRuntimeSession:runtime,listAIRuntimeAvatars:[],listLiveKitEgress:[],listBroadcastDestinations:[],listCommentRelayGrants:[],getLiveAvatarHealth:null,getLiveAvatarSession:null,listStudioMedia:[],listSessionAssets:[],mintAIRuntimeMediaSources:{sources:[]},listTTSVoiceProfiles:[],getStream:stream,getProduct:{name:'Sản phẩm',price_vnd:100000,claims:[]},getMerchantScriptGeneration:{status:'succeeded',products:[]},getFacebookLiveBinding:{state:'bound',external_session_id:stream.external_session_id},getStreamReadiness:{session_id:stream.id,status:stream.status,preparation_mode:'merchant_preparation_required',dependency_ready:true,runtime:{status:'active',merchant_binding_verified:!draft},platform:{platform:'facebook',live_bound:true,live_binding_state:'bound'},media_ready:false,viewer_ready:false,blockers:[],evidence_source:'server_verified'}};
 for(const [name,result] of Object.entries(mocks)) api[name]=async()=>result;
 api.getMerchantPreparation=async()=>{window.fixtureCalls.push('read-script');await new Promise(r=>setTimeout(r,500));return preparation};
+api.getAIRuntimeExecution=async()=>{window.fixtureCalls.push('read-execution');throw new Error(failure==='ttl'?'AI runtime returned HTTP 404: RUNTIME_READY_TTL_EXPIRED: Phiên chuẩn bị hết thời gian chờ lên sóng':failure==='credit'?'AI runtime returned HTTP 502: LEMONSLICE_CREDIT_EXHAUSTED: LemonSlice hết credit':'unknown_session')};
 api.checkGateway=async()=>{api.mode='connected';return 'connected'};
 api.setTokens({access_token:'h.'+btoa(JSON.stringify({sub:'owner-test',exp:Math.floor(Date.now()/1000)+3600}))+'.s',expires_in:3600});
 createRoot(document.getElementById('root')).render(React.createElement(App));
@@ -129,6 +132,40 @@ server.stderr.on("data", (chunk) => (output += chunk));
         });
         await context.close();
       }
+    for (const failure of ["ttl", "credit", "unknown"]) {
+      const context = await browser.newContext({ viewport: { width: 390, height: 1000 } });
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.route("**/*", async (route) => {
+        const url = new URL(route.request().url());
+        if (url.origin !== origin) return route.abort();
+        if (url.pathname === "/studio")
+          return route.fulfill({
+            response: await route.fetch({ url: origin + "/tools/.session-recovery-preview.html" }),
+          });
+        if (url.pathname.startsWith("/api/"))
+          return route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
+        return route.continue();
+      });
+      await page.goto(origin + "/studio?failure=" + failure);
+      await page.waitForFunction(() => window.fixtureCalls?.includes("read-execution"));
+      if (failure === "ttl") {
+        await page
+          .getByRole("alert")
+          .filter({ hasText: "Phiên chuẩn bị đã hết thời gian chờ lên sóng" })
+          .waitFor();
+      } else if (failure === "credit") {
+        await page.getByRole("alert").filter({ hasText: "LemonSlice hết credit" }).waitFor();
+      } else {
+        assert.equal(
+          await page.getByText(/Phiên chuẩn bị đã hết thời gian|LemonSlice hết credit/).count(),
+          0,
+        );
+      }
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
     console.log(
       "PASS: real App restores delayed ready/script snapshots, reopen and unsaved drafts at desktop/mobile widths; no provider calls.",
     );

@@ -43,7 +43,10 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   } = props;
   const snapshotReady = props.snapshotSessionID === selectedStream.id;
   const creditNotice =
-    selectedStream.status === "failed" ? avatarCreditMessage(selectedStream.failure_reason) : null;
+    props.avatarNotice ||
+    (selectedStream.status === "failed"
+      ? avatarCreditMessage(selectedStream.failure_reason)
+      : null);
   const runtimeBelongsToStream = runtimeSession?.stream_session_id === selectedStream.id;
   const runtimeActive =
     snapshotReady && runtimeBelongsToStream && runtimeSession?.status === "active";

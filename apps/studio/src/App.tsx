@@ -58,6 +58,7 @@ import {
 import { createPlatformsActions } from "./features/studio-actions/platforms";
 import { createProjectsActions } from "./features/studio-actions/projects";
 import { createRuntimeActions } from "./features/studio-actions/runtime";
+import { avatarCreditMessage } from "./features/studio-actions/avatarCreditMessage";
 import { createRunAction } from "./features/studio-actions/runAction";
 import { loadBinding } from "./features/merchant-outcomes/pendingCommands";
 import {
@@ -996,6 +997,8 @@ function MerchantApp() {
   );
   const p0StreamID = p0Execution ? selectedStream.id : "";
   const runtimeRowID = runtimeSession?.id;
+  const [avatarNotice, setAvatarNotice] = useState({ key: "", message: "" });
+  const avatarNoticeKey = `${activeTenantID}/${p0StreamID}/${runtimeRowID ?? ""}`;
   useEffect(() => {
     if (!p0StreamID || !activeTenantID) return;
     shownExecutions.forget(p0StreamID); // runtime/stream change: never keep a stale entry
@@ -1010,18 +1013,37 @@ function MerchantApp() {
     )
       shownExecutions.confirmEligibility(activeTenantID, p0StreamID);
     let current = true;
-    api
-      .getAIRuntimeExecution(activeTenantID, p0StreamID)
-      .then((loaded) => {
-        if (current) {
-          shownExecutions.observe(activeTenantID, p0StreamID, loaded);
-        }
-      })
-      .catch(() => shownExecutions.forget(p0StreamID));
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    const read = async () => {
+      let notice = null;
+      try {
+        const loaded = await api.getAIRuntimeExecution(activeTenantID, p0StreamID);
+        if (current) shownExecutions.observe(activeTenantID, p0StreamID, loaded);
+      } catch (error) {
+        if (!current) return;
+        shownExecutions.forget(p0StreamID);
+        notice = avatarCreditMessage(error instanceof Error ? error.message : "");
+      }
+      if (!current) return;
+      if (notice) setAvatarNotice({ key: avatarNoticeKey, message: notice });
+      attempts++;
+      // Requery after terminal convergence: cleanup may finish just after the status event.
+      // Read errors never imply TTL without the exact marker. Old servers keep their fallback.
+      if (
+        !notice &&
+        (["preparing", "ready"].includes(selectedStream.status) ||
+          (["failed", "canceled", "ended"].includes(selectedStream.status) && attempts < 7))
+      ) {
+        timer = setTimeout(read, 10_000);
+      }
+    };
+    void read();
     return () => {
       current = false;
+      clearTimeout(timer);
     };
-  }, [activeTenantID, p0StreamID, runtimeRowID]);
+  }, [activeTenantID, p0StreamID, runtimeRowID, selectedStream.status, avatarNoticeKey]);
 
   const {
     transitionStream,
@@ -1112,6 +1134,7 @@ function MerchantApp() {
               activeHost={activeHost}
               runtimeHealth={runtimeHealth}
               runtimeSession={runtimeSession}
+              avatarNotice={avatarNotice.key === avatarNoticeKey ? avatarNotice.message : ""}
               p0Execution={p0Execution}
               avatars={runtimeAvatars}
               runtimeCatalog={runtimeCatalog}
