@@ -45,6 +45,8 @@ export interface ActionFx {
 
 // Shared across instances: App builds a new runAction every render.
 let latest = 0;
+let busyOwner = 0;
+let busyScope = "";
 
 export function createRunAction(deps: RunActionDeps) {
   async function runAction<T>(
@@ -81,9 +83,14 @@ export function createRunAction(deps: RunActionDeps) {
     const ownedToken = options?.busy;
     const token = ownedToken ?? (startsCurrent ? ++latest : 0);
     if (startsCurrent) {
+      if (token === latest) {
+        busyOwner = token;
+        busyScope = issuedScope ?? deps.getContext?.() ?? "";
+      }
       if (ownedToken === undefined) deps.setBusyAction(key);
       deps.setToast(`${label}...`);
     } else if (ownedToken !== undefined && ownedToken === latest) {
+      busyOwner = 0;
       deps.setBusyAction(null); // the busy taken in the old context must not linger here
     }
     try {
@@ -115,6 +122,7 @@ export function createRunAction(deps: RunActionDeps) {
       // Only the newest action owns the busy state (a late completion of an older one, or of
       // another context, must not clear what the current screen is doing).
       if (token !== 0 && token === latest) {
+        busyOwner = 0;
         deps.setBusyAction(null);
         deps.setConnection();
       }
@@ -123,14 +131,31 @@ export function createRunAction(deps: RunActionDeps) {
   // For callers that await before runAction (Stop discovery): take the busy state at the click.
   runAction.begin = (key: string): number => {
     const token = ++latest;
+    busyOwner = token;
+    busyScope = deps.getContext?.() ?? "";
     deps.setBusyAction(key);
     return token;
   };
   // The context a caller must capture BEFORE its first await.
-  runAction.capture = () => ({
-    scope: deps.getContext?.() ?? "",
-    generation: deps.getGeneration?.() ?? "",
-  });
+  runAction.capture = () => {
+    const token = latest;
+    const scope = deps.getContext?.() ?? "";
+    const generation = deps.getGeneration?.() ?? "";
+    const scopeIdle = () => busyOwner === 0 || busyScope !== scope;
+    const idle = scopeIdle();
+    return {
+      scope,
+      generation,
+      // A background read must not acquire action ownership or apply a result across a user
+      // action, even if that action has already finished by the time the read returns.
+      current: () =>
+        idle &&
+        scopeIdle() &&
+        latest === token &&
+        (deps.getContext?.() ?? "") === scope &&
+        (deps.getGeneration?.() ?? "") === generation,
+    };
+  };
   return runAction;
 }
 

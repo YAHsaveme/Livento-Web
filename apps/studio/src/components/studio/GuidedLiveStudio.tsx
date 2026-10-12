@@ -100,7 +100,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
       ? Boolean(selectedStream.external_session_id)
       : selectedDestinationIDs.length > 0;
   const [step, setStep] = useState<StudioStepIndex>(() =>
-    initialStep(selectedStream, runtimeActive, catalogReady, selectedDestinationIDs.length > 0),
+    initialStep(selectedStream, runtimeActive, catalogReady, channelReady),
   );
   const [selectedHostIDs, setSelectedHostIDs] = useState<string[]>(() =>
     castFromStream(selectedStream, activeHost.id),
@@ -117,6 +117,8 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   const observedStreamID = useRef(selectedStream.id);
   const restoredOpenSession = useRef(false);
   const destinationHydratedStreamID = useRef("");
+  const recoveredStepStreamID = useRef("");
+  const freshJourneyStreamID = useRef("");
   const shadowBridgeHandled = useRef(false);
 
   useLayoutEffect(() => {
@@ -127,14 +129,16 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     if (observedStreamID.current === selectedStream.id) return;
     observedStreamID.current = selectedStream.id;
     const continuesCreatedJourney = createdSessionID === selectedStream.id;
+    freshJourneyStreamID.current = continuesCreatedJourney ? selectedStream.id : "";
     destinationHydratedStreamID.current = "";
+    recoveredStepStreamID.current = "";
     setCreatingNew(false);
     setCreatedSessionID("");
     const savedDestinationIDs = destinationIDsFromStream(selectedStream, destinations);
     setSelectedHostIDs(castFromStream(selectedStream, activeHost.id));
     setSelectedDestinationIDs(savedDestinationIDs);
     setStep(
-      continuesCreatedJourney || openedProjectID === selectedStream.id
+      continuesCreatedJourney
         ? 1
         : initialStep(selectedStream, runtimeActive, catalogReady, savedDestinationIDs.length > 0),
     );
@@ -149,15 +153,35 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   ]);
 
   useEffect(() => {
-    if (!snapshotReady || destinationHydratedStreamID.current === selectedStream.id) return;
-    destinationHydratedStreamID.current = selectedStream.id;
+    if (
+      !snapshotReady ||
+      creatingNew ||
+      entryMode !== "studio" ||
+      freshJourneyStreamID.current === selectedStream.id
+    )
+      return;
     const savedDestinationIDs = destinationIDsFromStream(selectedStream, destinations);
-    setSelectedDestinationIDs(savedDestinationIDs);
-    if (!creatingNew && openedProjectID !== selectedStream.id) {
+    if (destinationHydratedStreamID.current !== selectedStream.id) {
+      destinationHydratedStreamID.current = selectedStream.id;
+      setSelectedDestinationIDs(savedDestinationIDs);
       setStep(
-        initialStep(selectedStream, runtimeActive, catalogReady, savedDestinationIDs.length > 0),
+        initialStep(
+          selectedStream,
+          runtimeActive,
+          catalogReady,
+          selectedStream.platform === "facebook"
+            ? Boolean(selectedStream.external_session_id)
+            : savedDestinationIDs.length > 0,
+        ),
       );
+    } else if (catalogReady && runtimeActive) {
+      // Delayed preparation recovery may finish after the rest of the snapshot.
+      // Advance once; later polls must not take over manual navigation.
+      if (recoveredStepStreamID.current !== selectedStream.id) {
+        setStep(initialStep(selectedStream, runtimeActive, catalogReady, channelReady));
+      }
     }
+    if (catalogReady && runtimeActive) recoveredStepStreamID.current = selectedStream.id;
   }, [
     catalogReady,
     creatingNew,
@@ -166,6 +190,8 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     runtimeActive,
     selectedStream,
     snapshotReady,
+    channelReady,
+    entryMode,
   ]);
 
   useEffect(() => {
@@ -219,6 +245,9 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
           });
         }
       } else if (project && !terminalProjectStatuses.has(project.status)) {
+        destinationHydratedStreamID.current = "";
+        recoveredStepStreamID.current = "";
+        freshJourneyStreamID.current = "";
         setOpenedProjectID(project.id);
         props.onSelectStream(project.id);
         setEntryMode("studio");
@@ -256,6 +285,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
       if (!creationIdentity) return;
       const sessionID = await props.onCreateGuidedSession(selectedHostIDs, creationIdentity);
       if (!sessionID) return;
+      freshJourneyStreamID.current = sessionID;
       setCreatedSessionID(sessionID);
       setEntryMode("studio");
       setStep(1);
@@ -313,6 +343,9 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             setVoiceFeedback("Chưa thể tạo bản chỉnh sửa từ phiên gần nhất.");
           return;
         }
+        destinationHydratedStreamID.current = "";
+        recoveredStepStreamID.current = "";
+        freshJourneyStreamID.current = "";
         setOpenedProjectID(project.id);
         setStep(1);
         props.onSelectStream(project.id);
@@ -474,6 +507,9 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
           voiceControl={voiceControl}
           onCreate={startNewJourney}
           onOpen={(id) => {
+            destinationHydratedStreamID.current = "";
+            recoveredStepStreamID.current = "";
+            freshJourneyStreamID.current = "";
             setOpenedProjectID(id);
             setStep(1);
             props.onSelectStream(id);

@@ -14,6 +14,11 @@ import {
 } from "../../features/studio-actions/scriptParts";
 import type { MerchantPreparation, ScriptGeneration } from "../../types";
 import { StatusPill } from "../common";
+import {
+  readScriptDraft,
+  writeScriptDraft,
+  removeScriptDraft,
+} from "../../features/studio-actions/scriptDraftStorage";
 
 interface Fact {
   name: string;
@@ -135,9 +140,14 @@ export function MerchantScriptReview({
       const next: Record<string, string[]> = {};
       for (const id of preparation.product_ids) {
         const saved = preparation.items[id]?.current_version?.display_text || "";
+        const draft =
+          preparation.items[id]?.state !== "APPROVED" ? readScriptDraft(scope, id, saved) : null;
         const kept = backup.current?.[id];
         if (touched.current.has(id) && current[id] !== undefined) next[id] = current[id];
-        else if (kept?.length && splitParts(saved).length === 0) {
+        else if (draft) {
+          next[id] = draft;
+          touched.current.add(id);
+        } else if (kept?.length && splitParts(saved).length === 0) {
           next[id] = kept;
           touched.current.add(id);
         } else next[id] = splitParts(saved);
@@ -257,11 +267,21 @@ export function MerchantScriptReview({
   const check = async () => {
     // A failed save must not be followed by a check of the older saved text.
     const saved = await onSaveDrafts(draftBody().filter((d) => openIDs.includes(d.product_id)));
+    if (saved) openIDs.forEach((id) => removeScriptDraft(scope, id));
     if (saved) await onSubmit(openIDs);
   };
   const edit = (id: string, change: (current: string[]) => string[]) => {
     touched.current.add(id);
-    setParts((current) => ({ ...current, [id]: change(current[id]?.length ? current[id] : [""]) }));
+    setParts((current) => {
+      const changed = change(current[id]?.length ? current[id] : [""]);
+      writeScriptDraft(
+        scope,
+        id,
+        preparation.items[id]?.current_version?.display_text || "",
+        changed,
+      );
+      return { ...current, [id]: changed };
+    });
   };
 
   return (
