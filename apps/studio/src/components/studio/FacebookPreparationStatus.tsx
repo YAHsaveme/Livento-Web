@@ -13,16 +13,19 @@ export function FacebookPreparationStatus({
   stream,
   onContinue,
   onLaunch,
+  onEnd,
   canOperate = true,
   busyAction = null,
 }: {
   stream: StreamSession;
   onContinue?: () => void;
   onLaunch?: () => Promise<boolean>;
+  onEnd?: () => void;
   canOperate?: boolean;
   busyAction?: string | null;
 }) {
   const [confirmLive, setConfirmLive] = useState(false);
+  const [confirmEnd, setConfirmEnd] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [snapshot, setSnapshot] = useState<FacebookPreparationSnapshot | null>(null);
   const [error, setError] = useState("");
@@ -43,6 +46,11 @@ export function FacebookPreparationStatus({
     };
   }, [stream.tenant_id, stream.id, stream.status, stream.platform_connection_id, refresh]);
   useEffect(() => {
+    if (!confirmEnd) return;
+    const timer = window.setTimeout(() => setConfirmEnd(false), 6000);
+    return () => window.clearTimeout(timer);
+  }, [confirmEnd]);
+  useEffect(() => {
     if (!confirmLive) return;
     const timer = window.setTimeout(() => setConfirmLive(false), 6000);
     return () => window.clearTimeout(timer);
@@ -53,6 +61,17 @@ export function FacebookPreparationStatus({
   const canGoLive = Boolean(
     onLaunch && snapshot?.readiness.dependency_ready && snapshot.readiness.media_ready,
   );
+  // A session that is still being prepared holds media resources, so the owner can always end it.
+  const canEnd = Boolean(onEnd) && ["preparing", "ready"].includes(stream.status);
+  function endPreparation() {
+    if (!onEnd) return;
+    if (!confirmEnd) {
+      setConfirmEnd(true);
+      return;
+    }
+    setConfirmEnd(false);
+    onEnd();
+  }
   async function continueLaunch() {
     if (!onLaunch) return;
     if (!confirmLive) {
@@ -123,6 +142,16 @@ export function FacebookPreparationStatus({
             : confirmLive
               ? "Xác nhận phát trực tiếp"
               : "Phát trực tiếp"}
+        </button>
+      )}
+      {canEnd && (
+        <button
+          type="button"
+          className="studio-secondary-button"
+          onClick={endPreparation}
+          disabled={!canOperate || launching || Boolean(busyAction)}
+        >
+          {confirmEnd ? "Xác nhận kết thúc phiên" : "Kết thúc phiên"}
         </button>
       )}
       {onContinue && (
