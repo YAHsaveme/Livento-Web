@@ -167,7 +167,7 @@ export function StudioOnAirRoom({
         <div className="studio-onair-title">
           <span className="studio-live-dot" />
           <div>
-            <span>Đang phát</span>
+            <span>{stream.status === "ending" ? "Đang kết thúc phiên" : "Đang phát"}</span>
             <h1 id="studio-onair-title">{stream.title}</h1>
           </div>
         </div>

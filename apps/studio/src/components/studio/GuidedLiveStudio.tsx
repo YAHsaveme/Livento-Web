@@ -674,7 +674,18 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         )}
 
         {step === 2 && selectedStream.platform === "facebook" && (
-          <FacebookPreparationStatus stream={selectedStream} onContinue={() => setStep(3)} />
+          <FacebookPreparationStatus
+            stream={selectedStream}
+            canOperate={canOperate}
+            busyAction={busyAction}
+            onEnd={() =>
+              props.onTransition(
+                "stop",
+                "Kết thúc phiên đang chuẩn bị từ Studio sau xác nhận hai bước",
+              )
+            }
+            onContinue={() => setStep(3)}
+          />
         )}
         {step === 2 && selectedStream.platform !== "facebook" && (
           <StudioChannelStep
@@ -723,6 +734,12 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             canOperate={canOperate}
             busyAction={busyAction}
             onLaunch={props.onLaunchFacebook}
+            onEnd={() =>
+              props.onTransition(
+                "stop",
+                "Kết thúc phiên đang chuẩn bị từ Studio sau xác nhận hai bước",
+              )
+            }
           />
         )}
         {step === 4 && selectedStream.platform !== "facebook" && (

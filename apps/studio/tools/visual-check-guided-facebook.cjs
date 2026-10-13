@@ -24,6 +24,7 @@ if(caseName==='readiness-failed') api.getStreamReadiness=async()=>{throw new Err
 const props=caseName==='identity'?{tenantID:'fixture-tenant',disabled:false,onChange:(value)=>window.selectedIdentity=value,onOpenPlatforms:()=>{}}:{stream:{id:'fixture-session',tenant_id:'fixture-tenant',platform:'facebook',platform_connection_id:'dev-connection',platform_account_id:'dev-page',status:caseName==='ready'?'ready':'preparing'}};
 const component = caseName.startsWith('journey') ? (await import('/tools/fixtures/guided-facebook.tsx')).GuidedFacebookFixture : caseName==='identity'?GuidedPlatformIdentity:FacebookPreparationStatus;
 if(caseName.endsWith('-failed')||caseName==='unbound-ready') props.onContinue=()=>{};
+if(caseName==='preparing'||caseName==='ready') props.onEnd=()=>{window.endCalls=(window.endCalls||0)+1};
 createRoot(document.getElementById('fixture')).render(React.createElement(component,props));
 </script></body></html>`;
 (async () => {
@@ -208,6 +209,16 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
             await page
               .getByRole("heading", { name: "Phiên đã sẵn sàng — chưa phát tới người xem" })
               .waitFor();
+          if (caseName === "ready" || caseName === "preparing") {
+            // Ending a session that is still being prepared needs a deliberate second click.
+            const end = page.getByRole("button", { name: "Kết thúc phiên", exact: true });
+            await end.click();
+            assert.equal(await page.evaluate(() => window.endCalls || 0), 0);
+            await page
+              .getByRole("button", { name: "Xác nhận kết thúc phiên", exact: true })
+              .click();
+            assert.equal(await page.evaluate(() => window.endCalls || 0), 1);
+          }
         }
         if (!["connections-failed", "ancillary-failed", "readiness-failed"].includes(caseName))
           await page
