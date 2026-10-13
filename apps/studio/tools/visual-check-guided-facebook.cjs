@@ -214,7 +214,9 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
             const end = page.getByRole("button", { name: "Kết thúc phiên", exact: true });
             await end.click();
             assert.equal(await page.evaluate(() => window.endCalls || 0), 0);
-            await page.getByRole("button", { name: "Xác nhận kết thúc phiên", exact: true }).click();
+            await page
+              .getByRole("button", { name: "Xác nhận kết thúc phiên", exact: true })
+              .click();
             assert.equal(await page.evaluate(() => window.endCalls || 0), 1);
           }
         }
