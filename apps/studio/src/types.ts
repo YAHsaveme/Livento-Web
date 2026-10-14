@@ -457,17 +457,34 @@ export interface AIRuntimeCatalogPreparation {
 }
 
 export interface MerchantPreparationItem {
-  state: "EMPTY" | "DRAFT" | "REVIEWABLE" | "APPROVED" | "GATE_FAILED";
+  state:
+    | "EMPTY"
+    | "DRAFT"
+    | "REVIEWABLE"
+    | "APPROVED"
+    | "GATE_FAILED"
+    | "PLANNING"
+    | "GENERATING"
+    | "FAILED";
   current_version_id?: string;
   approved_version_id?: string;
-  current_version?: { id: string; display_text: string; spoken_text: string } | null;
-  gate?: { state: "passed" | "gate_failed"; violations?: Array<{ message: string }> } | null;
+  current_version?: {
+    id: string;
+    display_text: string;
+    spoken_text: string;
+    parts?: Array<{ segment_index: number; display_text: string }>;
+  } | null;
+  gate?: {
+    state: "passed" | "gate_failed";
+    violations?: Array<{ message: string; rule_id?: string; segment_index?: number | null }>;
+  } | null;
 }
 
 export interface ScriptGenerationProduct {
   product_id: string;
   state: "pending" | "running" | "done" | "failed";
   message?: string;
+  recovered_parts?: number;
 }
 
 export interface ScriptGeneration {
@@ -475,6 +492,11 @@ export interface ScriptGeneration {
   total: number;
   done: number;
   products: ScriptGenerationProduct[];
+  remaining_generations?: number;
+  generation_limit?: number;
+  remaining_part_generations?: number;
+  part_generation_limit?: number;
+  target_duration_s?: number;
 }
 
 export interface MerchantPreparation {

@@ -13,6 +13,7 @@ export const adminNavigationItems = [
   ["credit-costs", "Chi phí & tín dụng"],
   ["data-quality", "Chất lượng dữ liệu"],
   ["audit-security", "Nhật ký & bảo mật"],
+  ["authoring-settings", "Cấu hình kịch bản"],
 ] as const;
 
 export type AdminNavigationItem = (typeof adminNavigationItems)[number];
@@ -31,7 +32,7 @@ const navigationGroups: { label: string; ids: readonly AdminViewID[] }[] = [
   { label: "Kinh doanh", ids: ["overview", "revenue", "users", "merchants", "feedback"] },
   { label: "Phân tích", ids: ["web-analytics", "studio-usage", "realtime", "geography"] },
   { label: "Vận hành", ids: ["livestream", "ai-quality", "credit-costs"] },
-  { label: "Hệ thống", ids: ["data-quality", "audit-security"] },
+  { label: "Hệ thống", ids: ["data-quality", "audit-security", "authoring-settings"] },
 ];
 
 export function AdminNavigation({

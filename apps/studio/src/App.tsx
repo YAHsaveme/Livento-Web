@@ -875,6 +875,7 @@ function MerchantApp() {
     prepareAIRuntimeCatalog,
     createMerchantPreparation,
     generateMerchantScript,
+    regenerateMerchantPart,
     resumeMerchantScriptGeneration,
     cancelMerchantScriptGeneration,
     saveMerchantPreparationDrafts,
@@ -1185,6 +1186,7 @@ function MerchantApp() {
               merchantPreparationBinding={merchantPreparationBinding}
               onCreateMerchantPreparation={createMerchantPreparation}
               onGenerateMerchantScript={generateMerchantScript}
+              onRegenerateMerchantPart={regenerateMerchantPart}
               onResumeMerchantScript={resumeMerchantScriptGeneration}
               onCancelMerchantScript={cancelMerchantScriptGeneration}
               onSaveMerchantPreparationDrafts={saveMerchantPreparationDrafts}

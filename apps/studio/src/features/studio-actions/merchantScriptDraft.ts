@@ -7,6 +7,9 @@ export const scriptStateLabels: Record<MerchantPreparationItem["state"], string>
   GATE_FAILED: "Chưa đạt kiểm tra",
   REVIEWABLE: "Đã qua kiểm tra, chờ duyệt",
   APPROVED: "Đã duyệt",
+  PLANNING: "Đang lập kế hoạch",
+  GENERATING: "AI đang soạn",
+  FAILED: "Tiến trình soạn gặp lỗi",
 };
 
 export const scriptStateTones: Record<
@@ -18,4 +21,7 @@ export const scriptStateTones: Record<
   GATE_FAILED: "danger",
   REVIEWABLE: "warn",
   APPROVED: "good",
+  PLANNING: "info",
+  GENERATING: "info",
+  FAILED: "danger",
 };
