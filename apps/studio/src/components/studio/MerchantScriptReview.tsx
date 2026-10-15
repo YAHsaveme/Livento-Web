@@ -622,7 +622,7 @@ export function MerchantScriptReview({
               ),
             )
           }
-          disabled={!canOperate || busy || allApproved || empty.length > 0}
+          disabled={!canOperate || busy || allApproved || empty.length > 0 || !dirty}
         >
           Lưu bản nháp
         </button>

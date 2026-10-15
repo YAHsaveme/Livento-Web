@@ -72,6 +72,11 @@ root.render(which==='admin'?React.createElement('div',{className:'platform-admin
               await page.getByRole("button", { name: "Kiểm tra", exact: true }).click();
               await page.waitForFunction(() => window.checked === true);
               assert.equal(
+                await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).isDisabled(),
+                true,
+                "clean content must not send empty draft list",
+              );
+              assert.equal(
                 await page.evaluate(() => window.savedDraftCount || 0),
                 0,
                 "unchanged AI text must not become manual",
