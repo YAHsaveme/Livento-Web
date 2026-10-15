@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  CANDIDATE_SHA: a398931682482eaf6ace0c2109a2176ea6f14540
+  CANDIDATE_SHA: f43aed93c02a105ff9ac9dc242bd17e74f0266da
 
 jobs:
   runner-preflight:
@@ -215,3 +215,4 @@ jobs:
           npm run test:visual:moderation-outcome
           npm run test:visual:guided-facebook
           npm run test:visual:platform-admin
+          npm run test:visual:authoring-quality
