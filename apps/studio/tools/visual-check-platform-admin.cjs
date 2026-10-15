@@ -213,6 +213,7 @@ const adminViewLabels = [
   "Chi phí & tín dụng",
   "Chất lượng dữ liệu",
   "Nhật ký & bảo mật",
+  "Cấu hình kịch bản",
 ];
 // Every Admin button and nav group header must sit on a LIVENTO brand token fill (never transparent/neutral).
 async function assertBrandSurface(page, where) {
@@ -452,7 +453,7 @@ async function goToView(page, label) {
       const views = await preview.page
         .locator(".platform-admin__navigation-tabs button")
         .evaluateAll((nodes) => nodes.map((node) => node.textContent));
-      assert.deepEqual(views, adminViewLabels, "all 14 destinations exist in grouped navigation");
+      assert.deepEqual(views, adminViewLabels, "all 15 destinations exist in grouped navigation");
       assert.equal(
         await preview.page
           .locator(".platform-admin__navigation-compact, .platform-admin__navigation select")
@@ -781,8 +782,8 @@ async function goToView(page, label) {
         );
         assert.equal(
           await shell.page.locator(".platform-admin__navigation-tabs button:visible").count(),
-          14,
-          "All 14 destinations visible in the rail at " + width,
+          adminViewLabels.length,
+          "All 15 destinations visible in the rail at " + width,
         );
         assert.equal(
           await shell.page
@@ -913,13 +914,13 @@ async function goToView(page, label) {
           const navButtons = shell.page.locator(
             ".platform-admin__sidebar .platform-admin__navigation-tabs button",
           );
-          assert.equal(await navButtons.count(), 14);
+          assert.equal(await navButtons.count(), adminViewLabels.length);
           const rail = await shell.page.locator(".platform-admin__sidebar").boundingBox();
           assert.ok(
             rail.y >= -1 && rail.y + rail.height <= (zoom === 2 ? 540 : height) + 1,
             "rail stays inside the viewport at " + width + "x" + height,
           );
-          for (let index = 0; index < 14; index++) {
+          for (let index = 0; index < adminViewLabels.length; index++) {
             const button = navButtons.nth(index);
             await button.evaluate((el) => el.scrollIntoView({ block: "nearest" }));
             const box = await button.boundingBox();
@@ -986,10 +987,10 @@ async function goToView(page, label) {
       "PASS: short-height, top/middle/bottom, light/dark, 200% zoom-equivalent reflow (960x540 CSS, DPR2), single scroll owner and production privacy gate.",
     );
     console.log(
-      "PASS: full-viewport shell geometry at 310/390/768/1023/1024/1280/1440/1920/2560px; grouped desktop rail with all 14 destinations; modal mobile drawer (Menu trigger, Escape, scrim, close, focus trap/restore, select-to-close).",
+      "PASS: full-viewport shell geometry at 310/390/768/1023/1024/1280/1440/1920/2560px; grouped desktop rail with all 15 destinations; modal mobile drawer (Menu trigger, Escape, scrim, close, focus trap/restore, select-to-close).",
     );
     console.log(
-      "PASS: local mock preview without account/API; 14 views x light/dark x 310/390/768/1024/1280/1440/1920px with brand-fill, overflow, KPI-fit and dead-space checks, D/W/M/Y, keyboard, reduced motion and forced colors.",
+      "PASS: local mock preview without account/API; 15 views x light/dark x 310/390/768/1024/1280/1440/1920px with brand-fill, overflow, KPI-fit and dead-space checks, D/W/M/Y, keyboard, reduced motion and forced colors.",
     );
     const savedToken = token("sample-stored-operator");
     const storedSession = await pageFor(mockPreview, 390, savedToken);

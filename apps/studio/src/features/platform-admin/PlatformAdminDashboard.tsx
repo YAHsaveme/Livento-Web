@@ -46,6 +46,7 @@ import { AdminNavigation, fullNavigationItems, type AdminViewID } from "./AdminN
 import { AdminState } from "./components/AdminState";
 import { AdminOceanBackdrop } from "./components/AdminOceanBackdrop";
 import { AIQualityView } from "./views/AIQualityView";
+import { AuthoringSettingsView } from "./views/AuthoringSettingsView";
 import { AuditSecurityView } from "./views/AuditSecurityView";
 import { CreditCostsView } from "./views/CreditCostsView";
 import { DataQualityView } from "./views/DataQualityView";
@@ -1100,6 +1101,9 @@ export function PlatformAdminDashboard() {
             {activeView === "data-quality" ? <DataQualityView state={dataQualityState} /> : null}
             {activeView === "audit-security" ? (
               <AuditSecurityView state={auditState} onPageChange={setAuditOffset} />
+            ) : null}
+            {activeView === "authoring-settings" ? (
+              <AuthoringSettingsView token={token} mock={mock} />
             ) : null}
             {activeView === "feedback" ? (
               <>

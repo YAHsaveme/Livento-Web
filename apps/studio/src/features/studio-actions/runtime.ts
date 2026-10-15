@@ -1,4 +1,20 @@
 import type React from "react";
+
+import { partRepairKey, finishPartRepair } from "./pendingPartRepair";
+const partErrorMessages: Record<string, string> = {
+  part_content_rejected:
+    "AI chưa tạo được bản sửa đáp ứng thông tin đã duyệt. Phần cũ vẫn được giữ; bạn có thể thử soạn lại riêng phần này.",
+  part_provider_timeout: "Dịch vụ AI phản hồi quá lâu. Phần cũ vẫn được giữ.",
+  part_budget_unavailable:
+    "Không kiểm tra được ngân sách soạn phần này. Chưa gọi AI; phần cũ vẫn được giữ.",
+  part_model_budget_exhausted:
+    "AI đã dùng hết số lần xử lý cho yêu cầu này. Phần cũ vẫn được giữ; bạn có thể chọn soạn lại phần này nếu còn lượt.",
+  part_provider_unavailable: "Dịch vụ AI đang lỗi kết nối. Phần cũ vẫn được giữ.",
+  part_source_changed:
+    "Kịch bản đã thay đổi trong lúc soạn. Tải lại bản hiện tại trước khi tiếp tục.",
+  part_source_missing: "Không tìm thấy bản AI gốc của phần này. Nội dung hiện tại vẫn được giữ.",
+  part_not_found: "Phần được chọn không còn trong kịch bản hiện tại. Tải lại để chọn đúng phần.",
+};
 import type { ActionFx, RunActionOptions } from "./runAction";
 import { api, ApiError } from "../../api";
 import type {
@@ -509,7 +525,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       if (!fx.current()) return generation;
       if (attempt >= SCRIPT_POLL_ATTEMPTS)
         throw new Error(
-          "AI soạn kịch bản lâu hơn bình thường. Bạn đợi thêm một lúc rồi tải lại trang để xem kết quả, hoặc tự viết kịch bản.",
+          "AI soạn kịch bản lâu hơn bình thường. Tiến trình vẫn được lưu ở máy chủ; tải lại trang để xem kết quả. Bấm lặp khi tiến trình đang chạy không tạo thêm lượt.",
         );
       await new Promise((resolve) => window.setTimeout(resolve, SCRIPT_POLL_MS));
       generation = await api.getMerchantScriptGeneration(tenantID, sessionID);
@@ -524,7 +540,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       const failed = generation.products.filter((item) => item.state === "failed");
       throw new Error(
         failed.length > 0
-          ? `AI chưa soạn được ${failed.length} sản phẩm${failed[0].message ? `: ${failed[0].message}` : ""}. Bạn sửa tay các phần có dấu < >, hoặc bấm “AI soạn kịch bản” để soạn lại toàn bộ.`
+          ? `Chưa hoàn thành ${failed.length} sản phẩm${failed[0].message ? `: ${failed[0].message}` : ""}. Các phần đã tạo vẫn được giữ. Bạn có thể dùng “Soạn lại phần này” cho phần cần sửa nếu còn lượt.`
           : "AI chưa soạn xong kịch bản. Bạn bấm “AI soạn kịch bản” lại hoặc tự viết.",
       );
     }
@@ -557,6 +573,70 @@ export function createRuntimeActions(context: RuntimeContext) {
     return done !== undefined;
   }
 
+  async function regenerateMerchantPart(
+    productID: string,
+    segmentIndex: number,
+    versionID: string,
+  ): Promise<MerchantPreparation | null> {
+    const tenantID = activeTenantID,
+      sessionID = selectedStream.id;
+    const scope = [
+      api.userID || "anonymous",
+      tenantID,
+      sessionID,
+      productID,
+      segmentIndex,
+      versionID,
+    ];
+    const done = await runAction(
+      "merchant-part-regenerate",
+      "AI soạn lại phần này",
+      async (fx) => {
+        const requestKey = partRepairKey(scope);
+        const started = await api.regenerateMerchantPart(
+          tenantID,
+          sessionID,
+          productID,
+          segmentIndex,
+          versionID,
+          requestKey,
+        );
+        if (!started.workflow_id)
+          throw new Error("Máy chủ chưa trả mã tiến trình soạn. Phần cũ vẫn được giữ.");
+        for (let attempt = 0; attempt < 120; attempt++) {
+          if (!fx.current()) return null;
+          const status = await api.getMerchantPartWorkflow(
+            tenantID,
+            sessionID,
+            productID,
+            started.workflow_id,
+          );
+          if (!fx.current()) return null;
+          if (status.status === "failed" || status.status === "cancelled") {
+            finishPartRepair(scope, requestKey);
+            throw new Error(
+              partErrorMessages[status.error_code || ""] ||
+                "Chưa soạn lại được phần này. Nội dung hiện tại vẫn được giữ.",
+            );
+          }
+          if (status.status === "completed") {
+            const preparation = await api.getMerchantPreparation(tenantID, sessionID);
+            finishPartRepair(scope, requestKey);
+            if (fx.current()) applyMerchantPreparation(preparation);
+            return fx.current() ? preparation : null;
+          }
+          await new Promise((resolve) => window.setTimeout(resolve, 1000));
+        }
+        throw new Error(
+          "AI đang xử lý lâu hơn bình thường. Phần cũ vẫn được giữ; bấm lại cùng phần để kiểm tra tiến trình hiện tại.",
+        );
+      },
+      undefined,
+      { fence: true, scope: runAction.capture?.().scope },
+    );
+    return done || null;
+  }
+
   // After a reload the screen asks whether a generation is still running and, if so, keeps following
   // it (progress and the stop button come back). Quiet when nothing is running.
   async function resumeMerchantScriptGeneration(
@@ -571,7 +651,15 @@ export function createRuntimeActions(context: RuntimeContext) {
     let running: ScriptGeneration;
     try {
       running = await api.getMerchantScriptGeneration(tenantID, sessionID);
-    } catch {
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        try {
+          const policy = await api.getMerchantAuthoringPolicy(tenantID, sessionID);
+          if (recoveryCurrent()) onProgress(policy);
+        } catch {
+          /* Older servers or a not-yet-prepared session can have no policy view. */
+        }
+      }
       return;
     }
     if (!recoveryCurrent()) return;
@@ -700,6 +788,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     prepareAIRuntimeCatalog,
     createMerchantPreparation,
     generateMerchantScript,
+    regenerateMerchantPart,
     resumeMerchantScriptGeneration,
     cancelMerchantScriptGeneration,
     saveMerchantPreparationDrafts,

@@ -76,6 +76,7 @@ export function StudioProjectEditor({
   merchantPreparationBinding,
   onCreateMerchantPreparation,
   onGenerateMerchantScript,
+  onRegenerateMerchantPart,
   onCancelMerchantScript,
   onResumeMerchantScript,
   onSaveMerchantPreparationDrafts,
@@ -119,6 +120,11 @@ export function StudioProjectEditor({
   merchantPreparation: MerchantPreparation | null;
   merchantPreparationBinding: AIRuntimeScriptSetBindingResponse | null;
   onCreateMerchantPreparation: () => Promise<void>;
+  onRegenerateMerchantPart: (
+    productID: string,
+    segmentIndex: number,
+    versionID: string,
+  ) => Promise<MerchantPreparation | null>;
   onGenerateMerchantScript: (
     hasPreparation: boolean,
     onProgress: (generation: ScriptGeneration) => void,
@@ -599,6 +605,7 @@ export function StudioProjectEditor({
         sessionID={stream.id}
         onCreate={onCreateMerchantPreparation}
         onGenerate={onGenerateMerchantScript}
+        onRegeneratePart={onRegenerateMerchantPart}
         onCancelGenerate={onCancelMerchantScript}
         onResume={onResumeMerchantScript}
         onSaveDrafts={onSaveMerchantPreparationDrafts}

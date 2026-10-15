@@ -300,6 +300,49 @@ export function createRuntimeApi(transport: ApiTransport) {
         { fallbackOnError: false },
       );
     },
+    async getMerchantAuthoringPolicy(
+      tenantID: string,
+      sessionID: string,
+    ): Promise<ScriptGeneration> {
+      return transport.request(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${sessionID}/merchant-preparation/policy`,
+        { fallbackOnError: false },
+      );
+    },
+
+    async regenerateMerchantPart(
+      tenantID: string,
+      sessionID: string,
+      productID: string,
+      segmentIndex: number,
+      versionID: string,
+      key: string,
+    ): Promise<{ workflow_id: string }> {
+      return transport.request(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${sessionID}/merchant-preparation/regenerate-part`,
+        {
+          method: "POST",
+          fallbackOnError: false,
+          body: {
+            product_id: productID,
+            segment_index: segmentIndex,
+            version_id: versionID,
+            idempotency_key: key,
+          },
+        },
+      );
+    },
+    async getMerchantPartWorkflow(
+      tenantID: string,
+      sessionID: string,
+      productID: string,
+      workflowID: string,
+    ): Promise<{ status: string; error_code?: string }> {
+      return transport.request(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${sessionID}/merchant-preparation/parts/${encodeURIComponent(productID)}/workflows/${encodeURIComponent(workflowID)}`,
+        { fallbackOnError: false },
+      );
+    },
 
     async cancelMerchantScriptGeneration(
       tenantID: string,

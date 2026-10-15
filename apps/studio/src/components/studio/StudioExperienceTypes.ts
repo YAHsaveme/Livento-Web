@@ -102,6 +102,11 @@ export type StudioExperienceProps = {
   merchantPreparation: MerchantPreparation | null;
   merchantPreparationBinding: AIRuntimeScriptSetBindingResponse | null;
   onCreateMerchantPreparation: () => Promise<void>;
+  onRegenerateMerchantPart: (
+    productID: string,
+    segmentIndex: number,
+    versionID: string,
+  ) => Promise<MerchantPreparation | null>;
   onGenerateMerchantScript: (
     hasPreparation: boolean,
     onProgress: (generation: ScriptGeneration) => void,

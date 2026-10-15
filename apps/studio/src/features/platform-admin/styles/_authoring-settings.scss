@@ -1,0 +1,41 @@
+.platform-admin__authoring-settings {
+  max-width: 54rem;
+  padding: 1.5rem;
+  border: 1px solid var(--pa-line);
+  border-radius: 1rem;
+  background: var(--pa-surface);
+  color: var(--pa-text);
+
+  form {
+    display: grid;
+    gap: 1.25rem;
+    margin: 1.5rem 0;
+  }
+  label {
+    display: grid;
+    gap: 0.5rem;
+    font-weight: 600;
+  }
+  input {
+    max-width: 12rem;
+    min-height: 2.75rem;
+    border: 1px solid var(--pa-line-strong);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    background: var(--pa-surface-raised);
+    color: var(--pa-text);
+    font: inherit;
+    &:focus-visible {
+      outline: 2px solid var(--pa-focus);
+      outline-offset: 2px;
+    }
+  }
+  p {
+    color: var(--pa-text-muted);
+    line-height: 1.6;
+  }
+  button {
+    min-height: 2.75rem;
+    width: fit-content;
+  }
+}
