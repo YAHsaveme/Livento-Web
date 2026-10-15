@@ -136,6 +136,8 @@ export function readinessMessage(readiness: StreamReadiness) {
     platform_binding_forbidden: guidedErrorMessages.PLATFORM_BINDING_FORBIDDEN,
     session_not_ready: "Máy chủ chưa xác nhận phiên sẵn sàng",
     media_capability_unavailable: guidedErrorMessages.MEDIA_CAPABILITY_REQUIRED,
+    facebook_ingest_not_received:
+      "Facebook chưa nhận được hình từ phiên này. Hãy kết thúc phiên, mở Live Producer của Page trên Facebook để xem cảnh báo rồi tạo phiên mới.",
   };
   return readiness.blockers.map((blocker) => labels[blocker] || blocker).join(". ");
 }

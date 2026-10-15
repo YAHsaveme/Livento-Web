@@ -7,6 +7,7 @@ import {
   guidedErrorMessage,
   guidedErrorMessages,
   loadFacebookPreparationSnapshot,
+  readinessMessage,
   startGuidedPreparation,
   requireFacebookMediaReady,
   requireGuidedReady,
@@ -372,4 +373,11 @@ test("the opening start is pinned to the execution identity just read and surfac
     sendOpeningStart(client("rejected"), "tenant", "session"),
     /stale_generation/,
   );
+});
+
+test("readinessMessage tells the owner when Facebook cannot see the stream", () => {
+  const message = readinessMessage({
+    blockers: ["session_not_ready", "facebook_ingest_not_received"],
+  } as StreamReadiness);
+  assert.match(message, /Facebook chưa nhận được hình/);
 });
