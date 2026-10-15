@@ -213,6 +213,7 @@ const adminViewLabels = [
   "Chi phí & tín dụng",
   "Chất lượng dữ liệu",
   "Nhật ký & bảo mật",
+  "Cấu hình kịch bản",
 ];
 // Every Admin button and nav group header must sit on a LIVENTO brand token fill (never transparent/neutral).
 async function assertBrandSurface(page, where) {
@@ -452,7 +453,7 @@ async function goToView(page, label) {
       const views = await preview.page
         .locator(".platform-admin__navigation-tabs button")
         .evaluateAll((nodes) => nodes.map((node) => node.textContent));
-      assert.deepEqual(views, adminViewLabels, "all 14 destinations exist in grouped navigation");
+      assert.deepEqual(views, adminViewLabels, "all 15 destinations exist in grouped navigation");
       assert.equal(
         await preview.page
           .locator(".platform-admin__navigation-compact, .platform-admin__navigation select")

@@ -353,7 +353,10 @@ export function MerchantScriptReview({
           : "Đọc từng phần bên dưới, sửa nếu muốn, rồi bấm “Kiểm tra”.";
   const check = async () => {
     // A failed save must not be followed by a check of the older saved text.
-    const saved = await onSaveDrafts(draftBody().filter((d) => openIDs.includes(d.product_id)));
+    const changed = draftBody().filter(
+      (d) => openIDs.includes(d.product_id) && d.display_text !== savedText(d.product_id),
+    );
+    const saved = changed.length === 0 || (await onSaveDrafts(changed));
     if (saved) openIDs.forEach((id) => removeScriptDraft(scope, id));
     if (saved) await onSubmit(openIDs);
   };
@@ -612,7 +615,13 @@ export function MerchantScriptReview({
         <button
           type="button"
           className="studio-secondary-button"
-          onClick={() => void onSaveDrafts(draftBody())}
+          onClick={() =>
+            void onSaveDrafts(
+              draftBody().filter(
+                (d) => openIDs.includes(d.product_id) && d.display_text !== savedText(d.product_id),
+              ),
+            )
+          }
           disabled={!canOperate || busy || allApproved || empty.length > 0}
         >
           Lưu bản nháp

@@ -1,6 +1,6 @@
 import type React from "react";
 
-const pendingPartKeys = new Map<string, string>();
+import { partRepairKey, finishPartRepair } from "./pendingPartRepair";
 const partErrorMessages: Record<string, string> = {
   part_content_rejected:
     "AI chưa tạo được bản sửa đáp ứng thông tin đã duyệt. Phần cũ vẫn được giữ; bạn có thể thử soạn lại riêng phần này.",
@@ -580,18 +580,19 @@ export function createRuntimeActions(context: RuntimeContext) {
   ): Promise<MerchantPreparation | null> {
     const tenantID = activeTenantID,
       sessionID = selectedStream.id;
-    const scope = `${tenantID}:${sessionID}:${productID}:${segmentIndex}:${versionID}`;
-    let key = pendingPartKeys.get(scope);
-    if (!key) {
-      key = crypto.randomUUID();
-      pendingPartKeys.set(scope, key);
-      if (pendingPartKeys.size > 100) pendingPartKeys.delete(pendingPartKeys.keys().next().value!);
-    }
-    const requestKey = key;
+    const scope = [
+      api.userID || "anonymous",
+      tenantID,
+      sessionID,
+      productID,
+      segmentIndex,
+      versionID,
+    ];
     const done = await runAction(
       "merchant-part-regenerate",
       "AI soạn lại phần này",
       async (fx) => {
+        const requestKey = partRepairKey(scope);
         const started = await api.regenerateMerchantPart(
           tenantID,
           sessionID,
@@ -612,15 +613,15 @@ export function createRuntimeActions(context: RuntimeContext) {
           );
           if (!fx.current()) return null;
           if (status.status === "failed" || status.status === "cancelled") {
-            pendingPartKeys.delete(scope);
+            finishPartRepair(scope, requestKey);
             throw new Error(
               partErrorMessages[status.error_code || ""] ||
                 "Chưa soạn lại được phần này. Nội dung hiện tại vẫn được giữ.",
             );
           }
           if (status.status === "completed") {
-            pendingPartKeys.delete(scope);
             const preparation = await api.getMerchantPreparation(tenantID, sessionID);
+            finishPartRepair(scope, requestKey);
             if (fx.current()) applyMerchantPreparation(preparation);
             return fx.current() ? preparation : null;
           }
