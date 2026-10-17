@@ -1,0 +1,50 @@
+name: M7.4 Web Self-Hosted Exact-Head Verification
+
+on:
+  push:
+    branches:
+      - ci/m74-self-hosted-exact-verification
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CANDIDATE_SHA: 8a4c11963ef848ce7bd509d10596043dde5fd28a
+
+jobs:
+  format:
+    name: Prettier
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+      - name: Assert exact candidate revision
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.19.0
+      - run: npm ci --ignore-scripts
+      - run: npm run format:check
+
+  secret-scan:
+    name: Secret Scan
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - name: Checkout exact candidate with full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Assert exact candidate revision
+        shell: bash
+        run: test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+      - name: Scan Git history without network access
+        run: |
+          docker run --rm --network none             --volume "$PWD:/repo:ro"             zricethezav/gitleaks:v8.28.0@sha256:cdbb7c955abce02001a9f6c9f602fb195b7fadc1e812065883f695d1eeaba854             git --redact --no-banner /repo
