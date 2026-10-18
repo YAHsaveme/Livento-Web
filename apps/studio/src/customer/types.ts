@@ -87,9 +87,11 @@ export interface SupportSession {
   human_handoff_required: boolean;
 }
 
+export type PaymentProvider = "momo" | "payos";
+
 export interface CheckoutSession {
   order_id: string;
-  provider: "momo";
+  provider: PaymentProvider;
   checkout_url: string;
   amount_vnd: number;
   currency: "VND";
@@ -100,7 +102,7 @@ export interface PaymentOrder {
   id: string;
   tenant_id: string;
   plan_code: string;
-  provider: "momo";
+  provider: PaymentProvider;
   amount_vnd: number;
   currency: "VND";
   status: "pending" | "paid" | "failed" | "cancelled" | "expired";
