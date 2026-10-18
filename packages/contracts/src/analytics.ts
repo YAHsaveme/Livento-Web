@@ -1,9 +1,11 @@
+import { normalizeRoutePath, routePaths } from "./routes.ts";
+
 export type WebAnalyticsPreference = "granted" | "denied" | "unset" | "blocked";
 export type WebAnalyticsDeviceClass = "mobile" | "tablet" | "desktop";
 
 export interface WebAnalyticsEvent {
   event_id: string;
-  event_type: "page_view" | "click";
+  event_type: "page_view" | "click" | "activity_heartbeat";
   session_id: string;
   path: string;
   target_key?: string;
@@ -22,9 +24,13 @@ export interface WebAnalyticsCollectorOptions {
   endpoint?: string;
   sessionTimeoutMs?: number;
   flushDelayMs?: number;
+  heartbeatIntervalMs?: number;
 }
 
 const preferenceStorageKey = "livento.analytics.preference";
+const preferenceVersionStorageKey = "livento.analytics.preference.version";
+const analyticsConsentVersion = "2";
+const heartbeatActiveWindowMs = 60_000;
 const sessionStorageKey = "livento.analytics.session";
 const consentEndpoint = "/api/v1/analytics/web-traffic/consent";
 const eventsEndpoint = "/api/v1/analytics/web-traffic/events";
@@ -53,13 +59,22 @@ export function browserRequestsPrivacy(navigatorValue?: PrivacyNavigator): boole
 
 export function readWebAnalyticsPreference(): WebAnalyticsPreference {
   if (browserRequestsPrivacy()) return "blocked";
-  const value = safeStorage("localStorage")?.getItem(preferenceStorageKey);
-  return value === "granted" || value === "denied" ? value : "unset";
+  const storage = safeStorage("localStorage");
+  const value = storage?.getItem(preferenceStorageKey);
+  if (value === "denied") return "denied";
+  if (value === "granted") {
+    return storage?.getItem(preferenceVersionStorageKey) === analyticsConsentVersion
+      ? "granted"
+      : "unset";
+  }
+  return "unset";
 }
 
 function storeWebAnalyticsPreference(value: "granted" | "denied") {
   try {
-    safeStorage("localStorage")?.setItem(preferenceStorageKey, value);
+    const storage = safeStorage("localStorage");
+    storage?.setItem(preferenceStorageKey, value);
+    storage?.setItem(preferenceVersionStorageKey, analyticsConsentVersion);
   } catch {
     // Consent still applies to the current page through the backend cookie.
   }
@@ -94,6 +109,15 @@ export function normalizeAnalyticsPath(value: string): string {
   } catch {
     return "/";
   }
+}
+
+export function shouldCollectWebsiteAnalytics(value: string): boolean {
+  const path = normalizeRoutePath(normalizeAnalyticsPath(value));
+  return (
+    path !== routePaths.studio &&
+    path !== routePaths.runtimeOperations &&
+    path !== routePaths.platformAdmin
+  );
 }
 
 export function analyticsLinkTargetKey(href: string, currentOrigin: string): string | null {
@@ -186,18 +210,73 @@ export function createWebAnalyticsCollector(
   const endpoint = options.endpoint ?? eventsEndpoint;
   const sessionTimeoutMs = options.sessionTimeoutMs ?? 30 * 60 * 1000;
   const flushDelayMs = options.flushDelayMs ?? 750;
+  const requestedHeartbeatIntervalMs = options.heartbeatIntervalMs ?? 30_000;
+  const heartbeatIntervalMs =
+    Number.isFinite(requestedHeartbeatIntervalMs) && requestedHeartbeatIntervalMs >= 5_000
+      ? requestedHeartbeatIntervalMs
+      : 30_000;
   let queue: WebAnalyticsEvent[] = [];
   let flushTimer: number | undefined;
+  let heartbeatTimer: number | undefined;
   let lastPagePath = "";
   let lastPageAt = 0;
+  let lastInteractionAt = Date.now();
   let destroyed = false;
+  let consentWasGranted = readWebAnalyticsPreference() === "granted";
+  let consentRevoked = false;
+
+  const clearFlushTimer = () => {
+    if (flushTimer === undefined) return;
+    window.clearTimeout(flushTimer);
+    flushTimer = undefined;
+  };
+
+  const stopHeartbeat = () => {
+    if (heartbeatTimer === undefined) return;
+    window.clearInterval(heartbeatTimer);
+    heartbeatTimer = undefined;
+  };
+
+  const discardPending = () => {
+    queue = [];
+    clearFlushTimer();
+    stopHeartbeat();
+  };
+
+  const hasActiveConsent = () => {
+    const granted = readWebAnalyticsPreference() === "granted";
+    if (!granted && consentWasGranted) {
+      consentRevoked = true;
+      discardPending();
+    } else if (granted && !consentWasGranted) {
+      consentWasGranted = true;
+    }
+    return granted && !consentRevoked;
+  };
+
+  const scheduleFlush = () => {
+    if (flushTimer !== undefined || destroyed || queue.length === 0) return;
+    if (!hasActiveConsent()) {
+      discardPending();
+      return;
+    }
+    flushTimer = window.setTimeout(() => {
+      flushTimer = undefined;
+      flush(false);
+    }, flushDelayMs);
+  };
 
   const flush = (useBeacon = false) => {
-    if (destroyed || queue.length === 0 || readWebAnalyticsPreference() !== "granted") return;
-    if (flushTimer !== undefined) {
-      window.clearTimeout(flushTimer);
-      flushTimer = undefined;
+    if (destroyed) return;
+    if (!hasActiveConsent()) {
+      discardPending();
+      return;
     }
+    if (queue.length === 0) {
+      clearFlushTimer();
+      return;
+    }
+    clearFlushTimer();
     const events = queue.splice(0, 20);
     const body = JSON.stringify({ events });
     if (useBeacon && typeof navigator.sendBeacon === "function") {
@@ -220,19 +299,10 @@ export function createWebAnalyticsCollector(
     if (queue.length > 0) scheduleFlush();
   };
 
-  const scheduleFlush = () => {
-    if (flushTimer !== undefined || destroyed) return;
-    flushTimer = window.setTimeout(() => {
-      flushTimer = undefined;
-      flush(false);
-    }, flushDelayMs);
-  };
-
   const enqueue = (
     event: Omit<WebAnalyticsEvent, "event_id" | "session_id" | "device_class" | "occurred_at">,
   ) => {
-    if (destroyed || readWebAnalyticsPreference() !== "granted" || !endpoint.startsWith("/"))
-      return;
+    if (destroyed || !endpoint.startsWith("/") || !hasActiveConsent()) return;
     const session = analyticsSession(sessionTimeoutMs);
     queue.push({
       ...event,
@@ -246,6 +316,10 @@ export function createWebAnalyticsCollector(
   };
 
   const trackPageView = (path = window.location.pathname) => {
+    if (!shouldCollectWebsiteAnalytics(path)) {
+      stopHeartbeat();
+      return;
+    }
     const normalizedPath = normalizeAnalyticsPath(path);
     const now = Date.now();
     if (normalizedPath === lastPagePath && now - lastPageAt < 1000) return;
@@ -257,6 +331,43 @@ export function createWebAnalyticsCollector(
       path: normalizedPath,
       ...(referral ? { referrer_host: referral } : {}),
     });
+  };
+
+  const emitHeartbeat = () => {
+    if (destroyed || !shouldCollectWebsiteAnalytics(window.location.pathname)) {
+      stopHeartbeat();
+      return;
+    }
+    if (document.visibilityState !== "visible") {
+      stopHeartbeat();
+      return;
+    }
+    if (!hasActiveConsent()) return;
+    if (Date.now() - lastInteractionAt > heartbeatActiveWindowMs) return;
+    const referral = referrerHost();
+    enqueue({
+      event_type: "activity_heartbeat",
+      path: normalizeAnalyticsPath(window.location.pathname),
+      ...(referral ? { referrer_host: referral } : {}),
+    });
+  };
+
+  const startHeartbeat = () => {
+    if (
+      destroyed ||
+      consentRevoked ||
+      heartbeatTimer !== undefined ||
+      document.visibilityState !== "visible" ||
+      !shouldCollectWebsiteAnalytics(window.location.pathname) ||
+      !hasActiveConsent()
+    )
+      return;
+    heartbeatTimer = window.setInterval(emitHeartbeat, heartbeatIntervalMs);
+  };
+
+  const markActivity = () => {
+    lastInteractionAt = Date.now();
+    startHeartbeat();
   };
 
   const clickListener = (event: MouseEvent) => {
@@ -272,25 +383,47 @@ export function createWebAnalyticsCollector(
     });
     if (actionable instanceof HTMLAnchorElement) flush(true);
   };
+
   const visibilityListener = () => {
-    if (document.visibilityState === "hidden") flush(true);
+    if (document.visibilityState === "hidden") {
+      stopHeartbeat();
+      flush(true);
+      return;
+    }
+    startHeartbeat();
   };
-  const pageHideListener = () => flush(true);
+
+  const pageHideListener = () => {
+    stopHeartbeat();
+    flush(true);
+  };
 
   document.addEventListener("click", clickListener, { capture: true });
+  document.addEventListener("pointerdown", markActivity, { capture: true, passive: true });
+  document.addEventListener("keydown", markActivity, { capture: true });
+  document.addEventListener("scroll", markActivity, { passive: true });
+  document.addEventListener("touchstart", markActivity, { passive: true });
   document.addEventListener("visibilitychange", visibilityListener);
+  window.addEventListener("focus", markActivity);
   window.addEventListener("pagehide", pageHideListener);
+  startHeartbeat();
 
   return {
     trackPageView,
     flush,
     destroy() {
       if (destroyed) return;
+      stopHeartbeat();
       flush(true);
       destroyed = true;
-      if (flushTimer !== undefined) window.clearTimeout(flushTimer);
+      clearFlushTimer();
       document.removeEventListener("click", clickListener, { capture: true });
+      document.removeEventListener("pointerdown", markActivity, { capture: true });
+      document.removeEventListener("keydown", markActivity, { capture: true });
+      document.removeEventListener("scroll", markActivity);
+      document.removeEventListener("touchstart", markActivity);
       document.removeEventListener("visibilitychange", visibilityListener);
+      window.removeEventListener("focus", markActivity);
       window.removeEventListener("pagehide", pageHideListener);
     },
   };

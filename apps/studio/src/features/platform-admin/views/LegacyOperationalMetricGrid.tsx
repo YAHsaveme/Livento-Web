@@ -22,10 +22,7 @@ const units: Record<Metric["unit"], string> = {
   percent: "%",
 };
 
-export function LegacyOperationalMetricGrid({
-  state,
-  items,
-}: {
+export function LegacyOperationalMetricGrid({ state, items }: {
   state: LegacyDashboardViewState;
   items: readonly LegacyMetricDefinition[];
 }) {
@@ -36,34 +33,14 @@ export function LegacyOperationalMetricGrid({
   const generatedLabel = Number.isFinite(generatedAt)
     ? new Date(generatedAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })
     : undefined;
-  return (
-    <>
-      <FreshnessBadge stale={stale} generatedAt={generatedLabel} />
-      <div className="platform-admin__metric-grid">
-        {items.map((item) => {
-          const metric = byID.get(item.id);
-          if (!metric)
-            return (
-              <MetricCard
-                key={item.id}
-                label={item.label}
-                availability="unknown"
-                value={null}
-                helper={item.helper}
-              />
-            );
-          return (
-            <MetricCard
-              key={item.id}
-              label={item.label}
-              availability={metric.availability}
-              value={metric.value}
-              unit={units[metric.unit] || undefined}
-              helper={item.helper}
-            />
-          );
-        })}
-      </div>
-    </>
-  );
+  return <>
+    <FreshnessBadge stale={stale} generatedAt={generatedLabel} />
+    <div className="platform-admin__metric-grid">
+      {items.map((item) => {
+        const metric = byID.get(item.id);
+        if (!metric) return <MetricCard key={item.id} label={item.label} availability="unknown" value={null} helper={item.helper} />;
+        return <MetricCard key={item.id} label={item.label} availability={metric.availability} value={metric.value} unit={units[metric.unit] || undefined} helper={item.helper} />;
+      })}
+    </div>
+  </>;
 }

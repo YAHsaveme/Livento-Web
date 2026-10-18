@@ -1,27 +1,23 @@
 export type AdminUIAvailability =
-  "available" | "loading" | "forbidden" | "unknown" | "unsupported" | "unavailable";
-export interface TrendPoint {
-  label: string;
-  value: number | null;
-}
+  | "available"
+  | "loading"
+  | "forbidden"
+  | "unknown"
+  | "unsupported"
+  | "unavailable";
+export interface TrendPoint { label: string; value: number | null }
 
 export function metricStateLabel(availability: AdminUIAvailability): string {
-  return (
-    {
-      available: "Đã đo",
-      loading: "Đang tải…",
-      forbidden: "Không có quyền xem",
-      unknown: "Chưa có dữ liệu",
-      unsupported: "Chưa có dữ liệu",
-      unavailable: "Tạm thời không khả dụng",
-    } as const
-  )[availability];
+  return ({
+    available: "Đã đo",
+    loading: "Đang tải…",
+    forbidden: "Không có quyền xem",
+    unknown: "Chưa có dữ liệu",
+    unsupported: "Chưa được đo",
+    unavailable: "Tạm thời không khả dụng",
+  } as const)[availability];
 }
-export function formatAdminMetric(
-  availability: AdminUIAvailability,
-  value: number | null,
-  maximumFractionDigits = 2,
-): string {
+export function formatAdminMetric(availability: AdminUIAvailability, value: number | null, maximumFractionDigits = 2): string {
   if (availability !== "available") {
     if (value !== null) throw new Error("INVALID_METRIC_STATE");
     return metricStateLabel(availability);
@@ -31,11 +27,7 @@ export function formatAdminMetric(
 }
 export function vnd(value: number): string {
   if (!Number.isFinite(value) || value < 0) throw new Error("INVALID_VND");
-  return new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
-  }).format(value);
+  return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(value);
 }
 export function buildTrendSegments(points: TrendPoint[]): { label: string; value: number }[][] {
   const segments: { label: string; value: number }[][] = [];

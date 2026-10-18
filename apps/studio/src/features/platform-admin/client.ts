@@ -1,12 +1,22 @@
 import { hasPlatformClaim } from "./session.ts";
 import {
+  isSupportUUID, parseSupportPage, parseSupportSummary, parseSupportCase, parseSupportHistory,
+  parseSupportCommand, parseSupportCommandResult, type SupportCommand,
+} from "./supportContracts.ts";
+import { supportQueryString, supportSummaryQueryString, supportHistoryQueryString, type SupportQuery, type SupportFilters, type SupportPagination } from "./supportQuery.ts";
+import {
+  adminTimestampNanos,
+  adminQueryTimestampNanos,
   parseAdminMerchants,
   parseAdminOverview,
   parseAdminRevenue,
+  parseAdminUsers,
   parseAuditSecurity,
   parseDashboard,
   parseDataQuality,
   parseFeedbackSummary,
+  parseFeedbackPage,
+  parseSurveyContacts,
   parseGeography,
   parseRealtime,
   parseStudioAnalytics,
@@ -16,6 +26,7 @@ import {
   type AdminMerchantsV2,
   type AdminOverviewV2,
   type AdminRevenueV2,
+  type AdminUsersV2,
   type AnalyticsDataQualityV2,
   type AnalyticsGeographyV2,
   type AnalyticsRealtimeV2,
@@ -23,13 +34,19 @@ import {
   type Dashboard,
   type DashboardQuery,
   type FeedbackSummaryV2,
+  type FeedbackPageV2,
+  type SurveyContactsV2,
 } from "./contracts.ts";
 import {
   analyticsQueryString,
   businessQueryString,
   feedbackSummaryQueryString,
+  feedbackListQueryString,
+  surveyContactsQueryString,
   type AdminPagedQuery,
   type AdminRangeQuery,
+  type FeedbackListQuery,
+  type SurveyContactsQuery,
 } from "./query.ts";
 
 export class PlatformReadError extends Error {
@@ -40,6 +57,45 @@ export class PlatformReadError extends Error {
   }
 }
 
+function supportID(id: string): string {
+  if (!isSupportUUID(id)) throw new Error("INVALID_SUPPORT_ID");
+  return id;
+}
+export async function readSupportPage(token: string, query: SupportQuery, signal: AbortSignal) {
+  const data = await adminRead(token, "support-cases", supportQueryString(query), signal, parseSupportPage);
+  assertPage(data, query);
+  if (data.items.some((item) => query.status && item.status !== query.status || query.priority && item.priority !== query.priority || query.assignee && item.assignee !== query.assignee || query.requester_id && item.requester_id !== query.requester_id || query.tenant_id && item.tenant_id !== query.tenant_id)) throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  return data;
+}
+export async function readSupportSummary(token: string, query: SupportFilters, signal: AbortSignal) {
+  return adminRead(token, "support-cases/summary", supportSummaryQueryString(query), signal, parseSupportSummary);
+}
+export async function readSupportCase(token: string, id: string, signal: AbortSignal) {
+  const data = await adminRead(token, `support-cases/${supportID(id)}`, "", signal, parseSupportCase);
+  if (data.id !== id) throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  return data;
+}
+export async function readSupportHistory(token: string, id: string, query: SupportPagination, signal: AbortSignal) {
+  const data = await adminRead(token, `support-cases/${supportID(id)}/history`, supportHistoryQueryString(query), signal, parseSupportHistory);
+  assertPage(data, query);
+  if (data.items.some((item) => item.case_id !== id)) throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  return data;
+}
+export async function commandSupportCase(token: string, id: string, command: SupportCommand, idempotencyKey: string) {
+  if (!hasPlatformClaim(token)) throw new PlatformReadError(403);
+  supportID(id); supportID(idempotencyKey);
+  const body = parseSupportCommand(command);
+  const response = await fetch(`${adminBase()}/platform-admin/support-cases/${id}/commands`, {
+    method: "POST", credentials: "omit", cache: "no-store", redirect: "error",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey, "X-Livento-Client": "web" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new PlatformReadError(response.status);
+  const data = parseSupportCommandResult(await response.json());
+  if (data.id !== id) throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  return data;
+}
+
 // This client captures the separate admin identity. It never refreshes a merchant session or
 // delegates to the merchant transport, including when development demo flags are enabled.
 export async function readDashboard(
@@ -48,7 +104,7 @@ export async function readDashboard(
   signal: AbortSignal,
 ): Promise<Dashboard> {
   if (!hasPlatformClaim(token)) throw new PlatformReadError(403);
-  // Legacy payload includes entity records; withhold until an aggregate projection is verified.
+  // Dashboard participates in the paired-release read allowlist.
   if (!verifiedAggregateRoutes.has("dashboard")) throw new PlatformReadError(404);
   const params = queryString(query);
   const base = adminBase();
@@ -89,13 +145,25 @@ export async function loginPlatformAdmin(email: string, password: string): Promi
   return token;
 }
 
+
 type Parser<T> = (value: unknown) => T;
 
-// Read-only integration audit (2026-10-11): the current platform-admin-service
-// implements dashboard, but none of these V2 aggregate routes. Enable a route
-// only after its authorization, aggregate projection and producer are verified.
-// Fixtures and a successful HTTP payload are not backend capability evidence.
+// Compile-time read allowlist for the paired feat/platform-admin-v2-backend release.
+// Its implemented routes and contract tests are repository evidence, not runtime verification.
 const verifiedAggregateRoutes = new Set<string>();
+for (const path of [
+  "overview", "revenue", "users", "merchants",
+  "feedback/summary", "feedback", "survey-contacts",
+  "analytics/web", "analytics/studio", "analytics/realtime", "analytics/geography",
+  "data-quality", "audit-security", "support-cases", "support-cases/summary",
+]) verifiedAggregateRoutes.add(path);
+
+function isVerifiedReadRoute(path: string): boolean {
+  if (verifiedAggregateRoutes.has(path)) return true;
+  const detail = /^support-cases\/([^/]+)(?:\/history)?$/.exec(path);
+  return detail !== null && isSupportUUID(detail[1]);
+}
+
 
 function adminBase(): string {
   const env = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env;
@@ -109,7 +177,7 @@ async function adminRead<T>(
   parse: Parser<T>,
 ): Promise<T> {
   if (!hasPlatformClaim(token)) throw new PlatformReadError(403);
-  if (!verifiedAggregateRoutes.has(path)) throw new PlatformReadError(404);
+  if (!isVerifiedReadRoute(path)) throw new PlatformReadError(404);
   const suffix = query ? `?${query}` : "";
   const response = await fetch(`${adminBase()}/platform-admin/${path}${suffix}`, {
     method: "GET",
@@ -122,105 +190,60 @@ async function adminRead<T>(
   return parse(await response.json());
 }
 function sameWindow(actual: { from: string; to: string }, expected: { from: string; to: string }) {
-  return (
-    Date.parse(actual.from) === Date.parse(expected.from) &&
-    Date.parse(actual.to) === Date.parse(expected.to)
-  );
+  return adminTimestampNanos(actual.from) === adminQueryTimestampNanos(expected.from) && adminTimestampNanos(actual.to) === adminQueryTimestampNanos(expected.to);
 }
-function assertWindow(
-  actual: { from: string; to: string },
-  expected: { from: string; to: string },
-) {
+function assertWindow(actual: { from: string; to: string }, expected: { from: string; to: string }) {
   if (!sameWindow(actual, expected)) throw new Error("MISMATCHED_RESPONSE_SCOPE");
 }
-function assertPage(
-  actual: { limit: number; offset: number },
-  expected: { limit: number; offset: number },
-) {
-  if (actual.limit !== expected.limit || actual.offset !== expected.offset)
-    throw new Error("MISMATCHED_RESPONSE_SCOPE");
+function assertPage(actual: { limit: number; offset: number }, expected: { limit: number; offset: number }) {
+  if (actual.limit !== expected.limit || actual.offset !== expected.offset) throw new Error("MISMATCHED_RESPONSE_SCOPE");
 }
 
-export async function readAdminOverview(
-  token: string,
-  query: AdminPagedQuery,
-  signal: AbortSignal,
-): Promise<AdminOverviewV2> {
-  const data = await adminRead(
-    token,
-    "overview",
-    businessQueryString(query),
-    signal,
-    parseAdminOverview,
-  );
+export async function readAdminOverview(token: string, query: AdminPagedQuery, signal: AbortSignal): Promise<AdminOverviewV2> {
+  const data = await adminRead(token, "overview", businessQueryString(query), signal, parseAdminOverview);
   assertWindow(data.window, query);
   if (data.bucket !== query.bucket) throw new Error("MISMATCHED_RESPONSE_SCOPE");
   return data;
 }
 
-export async function readAdminRevenue(
-  token: string,
-  query: AdminPagedQuery,
-  signal: AbortSignal,
-): Promise<AdminRevenueV2> {
-  const data = await adminRead(
-    token,
-    "revenue",
-    businessQueryString(query),
-    signal,
-    parseAdminRevenue,
-  );
+export async function readAdminRevenue(token: string, query: AdminPagedQuery, signal: AbortSignal): Promise<AdminRevenueV2> {
+  const data = await adminRead(token, "revenue", businessQueryString(query), signal, parseAdminRevenue);
   assertWindow(data.window, query);
   assertPage(data, query);
-  if (data.bucket !== undefined && data.bucket !== query.bucket)
-    throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  if (data.bucket !== query.bucket) throw new Error("MISMATCHED_RESPONSE_SCOPE");
   return data;
 }
-export async function readAdminMerchants(
-  token: string,
-  query: AdminPagedQuery,
-  signal: AbortSignal,
-): Promise<AdminMerchantsV2> {
-  const data = await adminRead(
-    token,
-    "merchants",
-    businessQueryString(query),
-    signal,
-    parseAdminMerchants,
-  );
+export async function readAdminUsers(token: string, query: AdminPagedQuery, signal: AbortSignal): Promise<AdminUsersV2> {
+  const data = await adminRead(token, "users", businessQueryString(query), signal, parseAdminUsers);
   assertPage(data, query);
   return data;
 }
-export async function readAuditSecurity(
-  token: string,
-  query: AdminPagedQuery,
-  signal: AbortSignal,
-): Promise<AdminAuditSecurityV2> {
-  const data = await adminRead(
-    token,
-    "audit-security",
-    businessQueryString(query),
-    signal,
-    parseAuditSecurity,
-  );
+export async function readFeedbackPage(token: string, query: FeedbackListQuery, signal: AbortSignal): Promise<FeedbackPageV2> {
+  const data = await adminRead(token, "feedback", feedbackListQueryString(query), signal, parseFeedbackPage);
+  assertPage(data, query);
+  return data;
+}
+export async function readSurveyContacts(token: string, query: SurveyContactsQuery, signal: AbortSignal): Promise<SurveyContactsV2> {
+  const data = await adminRead(token, "survey-contacts", surveyContactsQueryString(query), signal, parseSurveyContacts);
+  assertWindow(data.window, query);
+  assertPage(data, query);
+  if (data.channel !== query.channel || data.cohort !== query.cohort) throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  return data;
+}
+export async function readAdminMerchants(token: string, query: AdminPagedQuery, signal: AbortSignal): Promise<AdminMerchantsV2> {
+  const data = await adminRead(token, "merchants", businessQueryString(query), signal, parseAdminMerchants);
+  assertPage(data, query);
+  return data;
+}
+export async function readAuditSecurity(token: string, query: AdminPagedQuery, signal: AbortSignal): Promise<AdminAuditSecurityV2> {
+  const data = await adminRead(token, "audit-security", businessQueryString(query), signal, parseAuditSecurity);
   assertPage(data, query);
   return data;
 }
 
-async function readSurface(
-  token: string,
-  surface: "web" | "studio",
-  query: AdminRangeQuery,
-  signal: AbortSignal,
-): Promise<AnalyticsSurfaceReportV2> {
+async function readSurface(token: string, surface: "web" | "studio", query: AdminRangeQuery, signal: AbortSignal): Promise<AnalyticsSurfaceReportV2> {
   const parse = surface === "web" ? parseWebAnalytics : parseStudioAnalytics;
-  const data = await adminRead(
-    token,
-    `analytics/${surface}`,
-    analyticsQueryString(query),
-    signal,
-    parse,
-  );
+  const data = await adminRead(token, `analytics/${surface}`, analyticsQueryString(query), signal, parse);
   assertWindow({ from: data.summary.from, to: data.summary.to }, query);
   if (data.bucket !== query.bucket) throw new Error("MISMATCHED_RESPONSE_SCOPE");
   return data;
@@ -231,57 +254,25 @@ export function readWebAnalytics(token: string, query: AdminRangeQuery, signal: 
 export function readStudioAnalytics(token: string, query: AdminRangeQuery, signal: AbortSignal) {
   return readSurface(token, "studio", query, signal);
 }
-export async function readRealtime(
-  token: string,
-  signal: AbortSignal,
-): Promise<AnalyticsRealtimeV2> {
+export async function readRealtime(token: string, signal: AbortSignal): Promise<AnalyticsRealtimeV2> {
   return adminRead(token, "analytics/realtime", "", signal, parseRealtime);
 }
-export async function readGeography(
-  token: string,
-  query: AdminRangeQuery,
-  signal: AbortSignal,
-): Promise<AnalyticsGeographyV2> {
-  const data = await adminRead(
-    token,
-    "analytics/geography",
-    analyticsQueryString(query),
-    signal,
-    parseGeography,
-  );
+export async function readGeography(token: string, query: AdminRangeQuery, signal: AbortSignal): Promise<AnalyticsGeographyV2> {
+  const data = await adminRead(token, "analytics/geography", analyticsQueryString(query), signal, parseGeography);
   assertWindow({ from: data.website.from, to: data.website.to }, query);
   assertWindow({ from: data.studio.from, to: data.studio.to }, query);
   return data;
 }
-export async function readDataQuality(
-  token: string,
-  query: AdminRangeQuery,
-  signal: AbortSignal,
-): Promise<AnalyticsDataQualityV2> {
-  const data = await adminRead(
-    token,
-    "data-quality",
-    analyticsQueryString(query),
-    signal,
-    parseDataQuality,
-  );
+export async function readDataQuality(token: string, query: AdminRangeQuery, signal: AbortSignal): Promise<AnalyticsDataQualityV2> {
+  const data = await adminRead(token, "data-quality", analyticsQueryString(query), signal, parseDataQuality);
   assertWindow({ from: data.website.from, to: data.website.to }, query);
   assertWindow({ from: data.studio.from, to: data.studio.to }, query);
+  assertWindow(data.window, query);
   return data;
 }
 
-export async function readFeedbackSummary(
-  token: string,
-  query: AdminRangeQuery,
-  signal: AbortSignal,
-): Promise<FeedbackSummaryV2> {
-  const data = await adminRead(
-    token,
-    "feedback/summary",
-    feedbackSummaryQueryString(query),
-    signal,
-    parseFeedbackSummary,
-  );
+export async function readFeedbackSummary(token: string, query: AdminRangeQuery, signal: AbortSignal): Promise<FeedbackSummaryV2> {
+  const data = await adminRead(token, "feedback/summary", feedbackSummaryQueryString(query), signal, parseFeedbackSummary);
   assertWindow(data.window, query);
   if (data.bucket !== query.bucket) throw new Error("MISMATCHED_RESPONSE_SCOPE");
   return data;

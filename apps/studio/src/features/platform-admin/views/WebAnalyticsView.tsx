@@ -23,7 +23,7 @@ export function WebAnalyticsView({ state }: { state: AdminQueryState<AnalyticsSu
         <AdminState kind={state.kind === "idle" ? "loading" : state.kind} />
       ) : (
         <>
-          <div className="platform-admin__metric-grid tw:grid tw:gap-4">
+          <div className="platform-admin__metric-grid">
             <MetricCard label="Khách truy cập website" {...state.data.summary.users} />
             <MetricCard label="Phiên truy cập" {...state.data.summary.sessions} />
             <MetricCard label="Phiên mỗi khách" {...state.data.summary.sessions_per_user} />
@@ -44,7 +44,7 @@ export function WebAnalyticsView({ state }: { state: AdminQueryState<AnalyticsSu
               }))}
             />
           ) : (
-            <p>Chưa có dữ liệu xu hướng website.</p>
+            <p>Chưa có dữ liệu xu hướng website. {state.data.series.reason}</p>
           )}
           {state.data.summary.top_routes.availability === "available" &&
           state.data.summary.top_routes.items.length ? (
@@ -65,6 +65,38 @@ export function WebAnalyticsView({ state }: { state: AdminQueryState<AnalyticsSu
           ) : (
             <p>Chưa có dữ liệu trang nổi bật.</p>
           )}
+          <details>
+            <summary>Thời điểm tổng hợp và phạm vi Website</summary>
+            <p>
+              Báo cáo tổng hợp lúc{" "}
+              {new Date(state.data.summary.now).toLocaleString("vi-VN", {
+                timeZone: "Asia/Ho_Chi_Minh",
+              })}{" "}
+              (giờ Việt Nam). Thời điểm này không chứng minh độ mới của sự kiện nguồn. Xem Chất
+              lượng dữ liệu để kiểm tra lần nhận, lần xảy ra sự kiện và độ phủ.
+            </p>
+            <dl>
+              {(
+                [
+                  ["Khách truy cập", state.data.summary.users],
+                  ["Phiên", state.data.summary.sessions],
+                  ["Phiên mỗi khách", state.data.summary.sessions_per_user],
+                  ["Thời gian tương tác", state.data.summary.average_engaged_seconds],
+                  ["Hoạt động 30 phút", state.data.summary.active_30m],
+                  ["Trang nổi bật", state.data.summary.top_routes],
+                ] as const
+              ).map(([label, value]) => (
+                <div key={label}>
+                  <dt>
+                    {label}: {value.availability}
+                  </dt>
+                  <dd className="platform-admin__wrap-text">
+                    {value.reason || "Nguồn không cung cấp lý do bổ sung."}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </details>
         </>
       )}
     </section>
