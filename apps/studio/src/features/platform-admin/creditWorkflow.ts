@@ -32,7 +32,36 @@ interface API {
   reconcile: (command: CreditCommand, signal: AbortSignal) => Promise<CreditCommand>;
   read: (id: string, signal: AbortSignal) => Promise<CreditCommand>;
 }
+const scopeChanged =
+  "Phản hồi không khớp lệnh đang xem lại nên đã bị bỏ qua. Đọc lại trạng thái lệnh; không tạo cấp phát trùng.";
+// Local precondition codes only; backend messages are never rendered.
+const localFailures: Record<string, string> = {
+  CREDIT_REVIEW_REQUIRED:
+    "Đọc số dư tenant trước khi tạo nháp; không tạo nháp khi đang có lệnh chưa xác định.",
+  CREDIT_CONFIRMATION_REQUIRED: "Đánh dấu xác nhận; chỉ lệnh ở trạng thái nháp mới được gửi cấp.",
+  CREDIT_RECONCILE_UNAVAILABLE:
+    "Chỉ đối soát lệnh đang gửi hoặc chờ đối soát. Đọc lại trạng thái lệnh trước.",
+  CREDIT_COMMAND_REQUIRED: "Chưa có lệnh để đọc lại. Tra cứu tenant và tạo nháp trước.",
+  CREDIT_COMMAND_UNRESOLVED:
+    "Đang có lệnh chưa xác định. Đọc lại trạng thái lệnh hoặc dùng khôi phục cục bộ trước khi tra cứu lại.",
+  CREDIT_SESSION_CHANGED:
+    "Phiên quản trị đã thay đổi hoặc hết hạn. Đăng nhập lại rồi đọc lại trạng thái lệnh.",
+  CREDIT_ACTION_UNAVAILABLE: "Thao tác đang chạy hoặc bị vô hiệu hóa trong bản xem trước.",
+  MISMATCHED_RESPONSE_SCOPE: scopeChanged,
+  CREDIT_RESPONSE_SCOPE_CHANGED: scopeChanged,
+};
+const localFailure = (error: unknown) =>
+  error instanceof Error && Object.hasOwn(localFailures, error.message)
+    ? localFailures[error.message]
+    : undefined;
+export function creditActionError(error: unknown): string {
+  return (
+    localFailure(error) ?? "Kiểm tra tenant UUID, số phút nguyên dương và lý do từ 3–64 ký tự."
+  );
+}
 export function creditFailure(error: unknown): string {
+  const local = localFailure(error);
+  if (local) return local;
   const status = error && typeof error === "object" && "status" in error ? Number(error.status) : 0;
   if (status === 401 || status === 403) return "Bạn không có quyền thực hiện thao tác này.";
   if (status === 404) return "Chức năng chưa khả dụng hoặc không tìm thấy bản ghi.";
@@ -74,11 +103,26 @@ export function createCreditWorkflow(
   async function outcome(command: CreditCommand, signal: AbortSignal, current: () => boolean) {
     if (!current()) return;
     if (command.tenant_id !== state.tenant) throw Error("MISMATCHED_RESPONSE_SCOPE");
+    // A visible command is immutable: only status and timestamps may change.
+    const seen = state.command;
+    if (
+      seen &&
+      (["id", "tenant_id", "minutes", "amount_ms", "reason"] as const).some(
+        (key) => command[key] !== seen[key],
+      )
+    )
+      throw Error("CREDIT_RESPONSE_SCOPE_CHANGED");
     emit({ command, uncertain: false, after: null });
     if (creditGranted(command)) {
       const after = await api.summary(state.tenant, signal);
       if (current()) emit({ after });
     }
+  }
+  function cancel() {
+    generation++;
+    active?.abort();
+    state = emptyCreditState();
+    sink(state);
   }
   return {
     async lookup(tenant: string) {
@@ -125,11 +169,11 @@ export function createCreditWorkflow(
       const id = state.command.id;
       return run(async (signal, current) => outcome(await api.read(id, signal), signal, current));
     },
-    cancel() {
-      generation++;
-      active?.abort();
-      state = emptyCreditState();
-      sink(state);
+    // Local-only: no network call. The backend reuses the tenant's unresolved command on retry.
+    async discardUncertainCreate() {
+      if (state.busy || !state.uncertain || state.command) throw Error("CREDIT_COMMAND_UNRESOLVED");
+      cancel();
     },
+    cancel,
   };
 }

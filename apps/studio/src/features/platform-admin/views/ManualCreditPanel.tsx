@@ -7,7 +7,7 @@ import {
   reconcileCreditCommand,
 } from "../client";
 import { creditGranted, type CreditSummary } from "../creditContracts";
-import { createCreditWorkflow, emptyCreditState } from "../creditWorkflow";
+import { createCreditWorkflow, creditActionError, emptyCreditState } from "../creditWorkflow";
 import { hasPlatformClaim, platformSession } from "../session";
 
 const balance = (s: CreditSummary) =>
@@ -67,9 +67,7 @@ export function ManualCreditPanel({
   }, [state.command]);
   const perform = (action: () => Promise<void>) => {
     setValidation("");
-    void action().catch(() =>
-      setValidation("Kiểm tra tenant UUID, số phút nguyên dương và lý do từ 3–64 ký tự."),
-    );
+    void action().catch((error) => setValidation(creditActionError(error)));
   };
   const command = state.command;
   const disabled = preview || state.busy;
@@ -234,9 +232,20 @@ export function ManualCreditPanel({
         {state.busy ? "Đang xử lý…" : validation || state.error}
       </div>
       {state.uncertain && !command ? (
-        <p role="alert">
-          Chưa xác định kết quả tạo nháp. Dừng thao tác và kiểm tra lệnh đã lưu trước khi tiếp tục.
-        </p>
+        <>
+          <p role="alert">
+            Chưa xác định kết quả tạo nháp. Đây không phải thành công hay thất bại. Hệ thống dùng
+            lại lệnh chưa xử lý xong của tenant, nên đọc số dư và tạo nháp lại cho cùng tenant sẽ
+            hiện lệnh đó thay vì tạo lệnh thứ hai.
+          </p>
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => perform(() => workflow.discardUncertainCreate())}
+          >
+            Bỏ trạng thái cục bộ để tra cứu lại (không gửi yêu cầu)
+          </button>
+        </>
       ) : null}
     </section>
   );

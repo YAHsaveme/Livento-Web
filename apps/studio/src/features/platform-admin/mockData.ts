@@ -410,7 +410,15 @@ export async function readDashboard(_t: string, q: C.DashboardQuery): Promise<C.
       metric("ingest_health", "live_quality", 99.2, "percent"),
       metric("egress_health", "live_quality", 98.6, "percent"),
       metric("prepare_to_on_air_ms", "live_quality", 2400, "ms"),
-      metric("comment_to_speech_ms", "ai_quality", 1240, "ms"),
+      // Runtime only has stage logs; no durable correlated delivered-speech producer exists.
+      {
+        id: "comment_to_speech_ms",
+        category: "ai_quality",
+        value: null,
+        unit: "ms",
+        availability: "unsupported",
+        reason: "no_durable_correlated_delivered_speech_producer",
+      },
       metric("moderation_approved", "ai_quality", 8420),
       metric("moderation_blocked", "ai_quality", 48),
       metric("moderation_rejected", "ai_quality", 24),

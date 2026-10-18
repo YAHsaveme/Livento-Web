@@ -310,3 +310,128 @@ test("views expose accessible review and separate reconcile, aggregate health an
   assert.match(source("views/AIQualityView.tsx"), /comment_to_speech_ms/);
   assert.match(source("views/AIQualityView.tsx"), /source_lag_ms.*decision_to_start_ms/);
 });
+
+test("returned command must keep id, tenant, amount and reason of the visible command", async () => {
+  const { createCreditWorkflow } = await mod("creditWorkflow");
+  const altered = [
+    { minutes: 6, amount_ms: 360000 },
+    { reason: "Changed reason" },
+    { id: "71000000-0000-4000-8000-000000000003" },
+  ];
+  for (const patch of altered) {
+    let state: any,
+      dispatched = 0;
+    const flow = createCreditWorkflow(
+      {
+        summary: async () => balance,
+        create: async () => command,
+        dispatch: async () => {
+          dispatched++;
+          return { ...command, ...patch, status: "pending_reconciliation" };
+        },
+        reconcile: async () => ({ ...command, status: "granted" }),
+        read: async () => ({ ...command, ...patch }),
+      },
+      (next: any) => {
+        state = next;
+      },
+    );
+    await flow.lookup(tenant);
+    await flow.create(5, command.reason);
+    await flow.refresh();
+    assert.deepEqual(state.command, command, "refresh must not accept an altered payload");
+    assert.ok(state.error, "refresh with altered payload must surface a safe error");
+    assert.doesNotMatch(state.error, /Changed reason|360000|000000000003/);
+    await flow.dispatch(true);
+    assert.equal(dispatched, 1);
+    assert.deepEqual(state.command, command, "dispatch must not accept an altered payload");
+    assert.equal(state.uncertain, true, "altered write response stays uncertain and blocked");
+    assert.equal(state.after, null);
+    await assert.rejects(flow.reconcile());
+  }
+});
+
+test("known local credit errors map to specific safe guidance without backend detail", async () => {
+  const { creditFailure, creditActionError } = await mod("creditWorkflow");
+  const generic = creditFailure({ status: 503 });
+  const seen = new Set<string>();
+  for (const code of [
+    "CREDIT_REVIEW_REQUIRED",
+    "CREDIT_CONFIRMATION_REQUIRED",
+    "CREDIT_RECONCILE_UNAVAILABLE",
+    "CREDIT_COMMAND_REQUIRED",
+    "CREDIT_COMMAND_UNRESOLVED",
+    "CREDIT_SESSION_CHANGED",
+    "MISMATCHED_RESPONSE_SCOPE",
+    "CREDIT_RESPONSE_SCOPE_CHANGED",
+  ]) {
+    const message = creditActionError(Error(code));
+    assert.ok(message && !message.includes(code), code);
+    assert.notEqual(message, generic, code);
+    assert.doesNotMatch(message, /UUID, số phút/, code);
+    assert.equal(creditFailure(Error(code)), message, code);
+    seen.add(message);
+  }
+  assert.ok(seen.size >= 6, "codes need distinct operator guidance");
+  for (const code of ["INVALID_CREDIT_ID", "INVALID_CREDIT_INPUT"])
+    assert.match(creditActionError(Error(code)), /UUID/);
+  const leak = creditActionError(Error("private backend detail secret@example.test"));
+  assert.doesNotMatch(leak, /private|secret/);
+});
+
+// Backend invariant (not reimplemented client-side): migration 000055 keeps one unresolved
+// (draft/dispatching/pending_reconciliation) command per tenant, and CreateCreditCommand returns
+// that existing command on conflict, so a local reset + retry cannot create a second one.
+test("ambiguous create can be discarded locally, then lookup + create reuses the unresolved command without dispatch", async () => {
+  const { createCreditWorkflow } = await mod("creditWorkflow");
+  const calls: string[] = [];
+  let state: any,
+    attempts = 0;
+  const existing = { ...command, status: "dispatching" };
+  const flow = createCreditWorkflow(
+    {
+      summary: async () => {
+        calls.push("summary");
+        return balance;
+      },
+      create: async () => {
+        calls.push("create");
+        if (++attempts === 1) throw Object.assign(Error("network"), { status: 0 });
+        return existing;
+      },
+      dispatch: async () => {
+        calls.push("dispatch");
+        return existing;
+      },
+      reconcile: async () => existing,
+      read: async () => existing,
+    },
+    (next: any) => {
+      state = next;
+    },
+  );
+  await assert.rejects(flow.discardUncertainCreate(), /CREDIT_COMMAND_UNRESOLVED/);
+  await flow.lookup(tenant);
+  await flow.create(5, command.reason);
+  assert.equal(state.uncertain, true);
+  assert.equal(state.command, null);
+  await assert.rejects(flow.lookup(tenant), /CREDIT_COMMAND_UNRESOLVED/);
+  const before = calls.length;
+  await flow.discardUncertainCreate();
+  assert.equal(calls.length, before, "local recovery must not issue a network call");
+  assert.equal(state.uncertain, false);
+  assert.equal(state.command, null);
+  await flow.lookup(tenant);
+  await flow.create(5, command.reason);
+  assert.deepEqual(state.command, existing);
+  assert.deepEqual(calls, ["summary", "create", "summary", "create"]);
+  await assert.rejects(flow.discardUncertainCreate(), /CREDIT_COMMAND_UNRESOLVED/);
+});
+
+test("panel offers local-only recovery for ambiguous create and maps local errors safely", () => {
+  const panel = source("views/ManualCreditPanel.tsx");
+  assert.match(panel, /creditActionError/);
+  assert.match(panel, /workflow\.discardUncertainCreate\(\)/);
+  assert.match(panel, /state\.uncertain && !command/);
+  assert.doesNotMatch(panel, /\.catch\(\(\) =>\s*setValidation\("Kiểm tra tenant UUID/);
+});
