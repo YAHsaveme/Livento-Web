@@ -73,7 +73,10 @@ import { runFirstRunSetup } from "./features/studio-actions/firstRun";
 import { FirstRunSetup } from "./components/FirstRunSetup";
 import { StudioAnalyticsConsent } from "./components/StudioAnalyticsConsent";
 import { CustomerFeedbackDialog } from "./components/CustomerFeedbackDialog";
-import { createProductUsageCollector, readStudioAnalyticsPreference } from "./analytics/productUsage";
+import {
+  createProductUsageCollector,
+  readStudioAnalyticsPreference,
+} from "./analytics/productUsage";
 import { ProductsPanel } from "./components/ProductsPanel";
 import {
   defaultSessionID,
@@ -225,9 +228,11 @@ function MerchantApp() {
     if (studioPhase !== "ready" || !activeTenantID || analyticsPreference !== "granted") return;
     const collector = createProductUsageCollector({
       initialRouteKey: analyticsRouteRef.current,
-      send: (events) => api.request(`/workspaces/${activeTenantID}/analytics/product-usage/events`, {
-        method: "POST", body: { events },
-      }),
+      send: (events) =>
+        api.request(`/workspaces/${activeTenantID}/analytics/product-usage/events`, {
+          method: "POST",
+          body: { events },
+        }),
     });
     productUsageRef.current = collector;
     return () => {
@@ -237,7 +242,8 @@ function MerchantApp() {
   }, [studioPhase, activeTenantID, analyticsPreference]);
   useEffect(() => {
     productUsageRef.current?.trackScreen(activeModule);
-  }, [activeModule, studioPhase, activeTenantID, analyticsPreference]);  const [connection, setConnection] = useState<ConnectionMode>("checking");
+  }, [activeModule, studioPhase, activeTenantID, analyticsPreference]);
+  const [connection, setConnection] = useState<ConnectionMode>("checking");
   const [workspaces, setWorkspaces] = useState(seedWorkspaces);
   const [members, setMembers] = useState(seedMembers);
   const [invitations, setInvitations] = useState<WorkspaceInvitation[]>([]);

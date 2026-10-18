@@ -103,7 +103,6 @@ test("loading/error/freshness primitives have textual semantics in addition to i
   assert.doesNotMatch(adminState + freshness, /dangerouslySetInnerHTML/);
 });
 
-
 test("trend polylines have a visible theme-aware stroke", () => {
   const chart = source("TrendChart.tsx");
   assert.match(chart, /<polyline/);

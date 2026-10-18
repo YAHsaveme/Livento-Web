@@ -20,12 +20,24 @@ type TimerRecord = { callback: () => void; delay: number };
 
 class MemoryStorage {
   #values = new Map<string, string>();
-  get length() { return this.#values.size; }
-  clear() { this.#values.clear(); }
-  getItem(key: string) { return this.#values.get(key) ?? null; }
-  key(index: number) { return Array.from(this.#values.keys())[index] ?? null; }
-  removeItem(key: string) { this.#values.delete(key); }
-  setItem(key: string, value: string) { this.#values.set(key, value); }
+  get length() {
+    return this.#values.size;
+  }
+  clear() {
+    this.#values.clear();
+  }
+  getItem(key: string) {
+    return this.#values.get(key) ?? null;
+  }
+  key(index: number) {
+    return Array.from(this.#values.keys())[index] ?? null;
+  }
+  removeItem(key: string) {
+    this.#values.delete(key);
+  }
+  setItem(key: string, value: string) {
+    this.#values.set(key, value);
+  }
 }
 
 interface FakeBrowser {
@@ -52,7 +64,9 @@ test("hiding before the first flush still sends session_start once on return", (
   const batches: ProductUsageEvent[][] = [];
   const collector = createProductUsageCollector({
     initialRouteKey: "live-studio",
-    send: (events) => { batches.push(events); },
+    send: (events) => {
+      batches.push(events);
+    },
   });
   browser.document.visibilityState = "hidden";
   browser.dispatchDocument("visibilitychange");
@@ -68,7 +82,9 @@ test("hidden flush race still restarts an unsent product session", () => {
   const batches: ProductUsageEvent[][] = [];
   const collector = createProductUsageCollector({
     initialRouteKey: "live-studio",
-    send: (events) => { batches.push(events); },
+    send: (events) => {
+      batches.push(events);
+    },
   });
   browser.document.visibilityState = "hidden";
   browser.runTimeouts();
@@ -82,7 +98,10 @@ test("revoking Studio consent discards the pending batch and stops the timer", a
   const browser = installBrowser({ studioPreference: "granted" });
   const batches: ProductUsageEvent[][] = [];
   const collector = createProductUsageCollector({
-    initialRouteKey: "live-studio", send: (events) => { batches.push(events); },
+    initialRouteKey: "live-studio",
+    send: (events) => {
+      batches.push(events);
+    },
   });
   await applyStudioAnalyticsPreference("denied");
   browser.dispatchWindow("storage");
@@ -99,7 +118,10 @@ test("GPC and DNT override an explicit Studio grant", () => {
     replaceGlobal("navigator", privacy);
     let sends = 0;
     const collector = createProductUsageCollector({
-      initialRouteKey: "live-studio", send: () => { sends++; },
+      initialRouteKey: "live-studio",
+      send: () => {
+        sends++;
+      },
     });
     assert.equal(readStudioAnalyticsPreference(), "blocked");
     browser.runTimeouts();
@@ -113,8 +135,11 @@ test("unsafe heartbeat intervals fall back and send failures remain optional", (
   for (const heartbeatIntervalMs of [0, -1, NaN, Infinity, 4_999]) {
     const browser = installBrowser({ studioPreference: "granted" });
     const collector = createProductUsageCollector({
-      initialRouteKey: "live-studio", heartbeatIntervalMs,
-      send: () => { throw new Error("offline"); },
+      initialRouteKey: "live-studio",
+      heartbeatIntervalMs,
+      send: () => {
+        throw new Error("offline");
+      },
     });
     assert.equal(Array.from(browser.intervals.values())[0]?.delay, 30_000);
     assert.doesNotThrow(() => browser.runTimeouts());
@@ -162,29 +187,46 @@ function installBrowser({
   };
   const fakeDocument = {
     visibilityState: "visible" as "visible" | "hidden",
-    addEventListener(type: string, listener: Listener) { on(documentListeners, type, listener); },
-    removeEventListener(type: string, listener: Listener) { off(documentListeners, type, listener); },
+    addEventListener(type: string, listener: Listener) {
+      on(documentListeners, type, listener);
+    },
+    removeEventListener(type: string, listener: Listener) {
+      off(documentListeners, type, listener);
+    },
   };
   const fakeWindow = {
     localStorage,
     sessionStorage,
     location: { pathname: path },
-    matchMedia() { return { matches: false }; },
-    addEventListener(type: string, listener: Listener) { on(windowListeners, type, listener); },
-    removeEventListener(type: string, listener: Listener) { off(windowListeners, type, listener); },
-    dispatchEvent(event: Event) { for (const listener of Array.from(windowListeners.get(event.type) ?? [])) listener(); return true; },
+    matchMedia() {
+      return { matches: false };
+    },
+    addEventListener(type: string, listener: Listener) {
+      on(windowListeners, type, listener);
+    },
+    removeEventListener(type: string, listener: Listener) {
+      off(windowListeners, type, listener);
+    },
+    dispatchEvent(event: Event) {
+      for (const listener of Array.from(windowListeners.get(event.type) ?? [])) listener();
+      return true;
+    },
     setTimeout(callback: () => void, delay = 0) {
       const id = nextTimer++;
       timeouts.set(id, { callback, delay });
       return id;
     },
-    clearTimeout(id: number) { timeouts.delete(id); },
+    clearTimeout(id: number) {
+      timeouts.delete(id);
+    },
     setInterval(callback: () => void, delay = 0) {
       const id = nextTimer++;
       intervals.set(id, { callback, delay });
       return id;
     },
-    clearInterval(id: number) { intervals.delete(id); },
+    clearInterval(id: number) {
+      intervals.delete(id);
+    },
   };
   replaceGlobal("window", fakeWindow);
   replaceGlobal("document", fakeDocument);
@@ -243,7 +285,13 @@ test("explicit Studio consent syncs the server consent contract and remains host
 test("Studio grant stays unset until server consent sync resolves", async () => {
   const browser = installBrowser();
   let resolveConsent: ((response: Response) => void) | undefined;
-  replaceGlobal("fetch", () => new Promise<Response>((resolve) => { resolveConsent = resolve; }));
+  replaceGlobal(
+    "fetch",
+    () =>
+      new Promise<Response>((resolve) => {
+        resolveConsent = resolve;
+      }),
+  );
   const pending = applyStudioAnalyticsPreference("granted");
   await Promise.resolve();
   assert.equal(browser.localStorage.getItem(studioPreferenceKey), null);
@@ -256,7 +304,13 @@ test("Studio grant stays unset until server consent sync resolves", async () => 
 test("Studio denial stops collection locally before server sync resolves", async () => {
   const browser = installBrowser({ studioPreference: "granted" });
   let resolveConsent: ((response: Response) => void) | undefined;
-  replaceGlobal("fetch", () => new Promise<Response>((resolve) => { resolveConsent = resolve; }));
+  replaceGlobal(
+    "fetch",
+    () =>
+      new Promise<Response>((resolve) => {
+        resolveConsent = resolve;
+      }),
+  );
   const collector = createProductUsageCollector({
     initialRouteKey: "live-studio",
     send: () => undefined,
@@ -265,7 +319,11 @@ test("Studio denial stops collection locally before server sync resolves", async
   const pending = applyStudioAnalyticsPreference("denied");
   assert.equal(browser.localStorage.getItem(studioPreferenceKey), "denied");
   assert.equal(readStudioAnalyticsPreference(), "denied");
-  assert.equal(browser.intervals.size, 0, "withdrawal must stop heartbeat before network completion");
+  assert.equal(
+    browser.intervals.size,
+    0,
+    "withdrawal must stop heartbeat before network completion",
+  );
   resolveConsent?.(new Response(null, { status: 204 }));
   await pending;
   collector.destroy();
@@ -276,7 +334,10 @@ test("newer Studio denial wins when an older grant response resolves later", asy
   let resolveGrant: ((response: Response) => void) | undefined;
   replaceGlobal("fetch", (_url: string, init?: RequestInit) => {
     const status = JSON.parse(String(init?.body ?? "{}"))?.status;
-    if (status === "granted") return new Promise<Response>((resolve) => { resolveGrant = resolve; });
+    if (status === "granted")
+      return new Promise<Response>((resolve) => {
+        resolveGrant = resolve;
+      });
     return Promise.resolve(new Response(null, { status: 204 }));
   });
 
@@ -298,7 +359,10 @@ test("cross-tab Studio denial wins over an older grant response and reasserts de
   replaceGlobal("fetch", (_url: string, init?: RequestInit) => {
     const status = String(JSON.parse(String(init?.body ?? "{}"))?.status ?? "");
     statuses.push(status);
-    if (status === "granted") return new Promise<Response>((resolve) => { resolveGrant = resolve; });
+    if (status === "granted")
+      return new Promise<Response>((resolve) => {
+        resolveGrant = resolve;
+      });
     return Promise.resolve(new Response(null, { status: 204 }));
   });
 
@@ -329,7 +393,9 @@ test("granted visible Studio starts one session and one default 30s active heart
   const collector = createProductUsageCollector({
     initialRouteKey: "live-studio",
     flushDelayMs: 1,
-    send: async (events) => { batches.push(events); },
+    send: async (events) => {
+      batches.push(events);
+    },
   });
   assert.equal(browser.intervals.size, 1);
   assert.equal(Array.from(browser.intervals.values())[0]?.delay, 30_000);
@@ -360,7 +426,9 @@ test("hidden and idle Studio tabs stop heartbeat contribution and bounded intera
     initialRouteKey: "live-studio",
     heartbeatIntervalMs: 5_000,
     flushDelayMs: 1,
-    send: async (events) => { batches.push(events); },
+    send: async (events) => {
+      batches.push(events);
+    },
   });
   browser.runTimeouts();
   const initialCount = batches.flat().length;
@@ -379,7 +447,11 @@ test("hidden and idle Studio tabs stop heartbeat contribution and bounded intera
   now += 61_000;
   browser.runIntervals();
   browser.runTimeouts();
-  assert.equal(batches.flat().length, activeCount, "idle visible tab must not add usage heartbeats");
+  assert.equal(
+    batches.flat().length,
+    activeCount,
+    "idle visible tab must not add usage heartbeats",
+  );
   browser.dispatchDocument("pointerdown");
   browser.runIntervals();
   browser.runTimeouts();
@@ -393,7 +465,9 @@ test("route and feature dimensions are bounded identifiers and never arbitrary c
   const collector = createProductUsageCollector({
     initialRouteKey: "live-studio",
     flushDelayMs: 1,
-    send: async (events) => { batches.push(events); },
+    send: async (events) => {
+      batches.push(events);
+    },
   });
   collector.trackScreen("analytics");
   collector.trackScreen("/analytics?email=customer@example.com");
@@ -403,8 +477,14 @@ test("route and feature dimensions are bounded identifiers and never arbitrary c
   browser.runTimeouts();
   await Promise.resolve();
   const events = batches.flat();
-  assert.ok(events.some((event) => event.event_type === "screen_view" && event.route_key === "analytics"));
-  assert.ok(events.some((event) => event.event_type === "feature_use" && event.feature_key === "project_create"));
+  assert.ok(
+    events.some((event) => event.event_type === "screen_view" && event.route_key === "analytics"),
+  );
+  assert.ok(
+    events.some(
+      (event) => event.event_type === "feature_use" && event.feature_key === "project_create",
+    ),
+  );
   const serialized = JSON.stringify(events);
   assert.doesNotMatch(serialized, /customer@example\.com|<script>|\?/);
   collector.destroy();
@@ -417,7 +497,9 @@ test("denied or privacy-blocked Studio preference produces no product requests",
     initialRouteKey: "live-studio",
     heartbeatIntervalMs: 5_000,
     flushDelayMs: 1,
-    send: async (events) => { batches.push(events); },
+    send: async (events) => {
+      batches.push(events);
+    },
   });
   browser.runIntervals();
   browser.runTimeouts();
@@ -436,7 +518,10 @@ test("MerchantApp wires the bounded project-create and live-prepare feature even
   assert.match(source, /trackFeature\("live_prepare",\s*"live-studio"\)/);
 });
 test("Studio consent UI keeps an accessible change control after grant or denial", async () => {
-  const source = await readFile(new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url), "utf8");
+  const source = await readFile(
+    new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url),
+    "utf8",
+  );
   assert.doesNotMatch(source, /if \(preference !== "unset"\) return null/);
   assert.match(source, /preference === "granted"/);
   assert.match(source, /preference === "denied"/);
@@ -446,14 +531,20 @@ test("Studio consent UI keeps an accessible change control after grant or denial
   assert.match(appSource, /mode="settings"/);
 });
 test("prompt and settings share MerchantApp consent state instead of separate local snapshots", async () => {
-  const source = await readFile(new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url), "utf8");
+  const source = await readFile(
+    new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url),
+    "utf8",
+  );
   const appSource = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(source, /useState\(readStudioAnalyticsPreference/);
   assert.match(source, /preference:\s*WebAnalyticsPreference/);
   assert.equal((appSource.match(/preference=\{analyticsPreference\}/g) ?? []).length, 2);
 });
 test("Studio consent UI states product timing and feature measurement without content capture", async () => {
-  const source = await readFile(new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url), "utf8");
+  const source = await readFile(
+    new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url),
+    "utf8",
+  );
   assert.match(source, /thời gian sử dụng đang hoạt động/i);
   assert.match(source, /màn hình|tính năng/i);
   assert.match(source, /không.*nội dung/i);

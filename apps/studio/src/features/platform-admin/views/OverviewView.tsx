@@ -18,9 +18,10 @@ export function OverviewView({
   range: { from: string; to: string };
   clockMs: number;
 }) {
-  const revenueTrend = sources.revenue.kind === "ready"
-    ? sources.revenue.data.series.map((point) => point.revenue_vnd)
-    : [];
+  const revenueTrend =
+    sources.revenue.kind === "ready"
+      ? sources.revenue.data.series.map((point) => point.revenue_vnd)
+      : [];
   const model = buildOverviewModel(sources);
   const loading = model.cards.some((card) => card.availability === "loading");
   const settled = !loading;

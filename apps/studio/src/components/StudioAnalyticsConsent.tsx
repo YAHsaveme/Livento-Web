@@ -33,7 +33,10 @@ export function StudioAnalyticsConsent({
     const granted = preference === "granted";
     const denied = preference === "denied";
     return (
-      <section className="studio-analytics-settings" aria-labelledby="studio-analytics-settings-title">
+      <section
+        className="studio-analytics-settings"
+        aria-labelledby="studio-analytics-settings-title"
+      >
         <div>
           <strong id="studio-analytics-settings-title">Đo lường trải nghiệm Studio</strong>
           <p>
@@ -46,7 +49,9 @@ export function StudioAnalyticsConsent({
         </div>
         <button
           type="button"
-          className={granted ? "site-button site-button-outline" : "site-button site-button-primary"}
+          className={
+            granted ? "site-button site-button-outline" : "site-button site-button-primary"
+          }
           disabled={saving}
           onClick={() => void choose(granted ? "denied" : "granted")}
         >
@@ -64,7 +69,9 @@ export function StudioAnalyticsConsent({
       <div>
         <strong id="studio-analytics-consent-title">Đo lường để cải thiện Studio</strong>
         <p>
-          Khi bạn đồng ý, LIVENTO có thể đo thời gian sử dụng đang hoạt động, màn hình, tính năng và khu vực gần đúng ở cấp quốc gia/tỉnh trong Studio. Chúng tôi không thu thập nội dung biểu mẫu hay nội dung khách hàng.
+          Khi bạn đồng ý, LIVENTO có thể đo thời gian sử dụng đang hoạt động, màn hình, tính năng và
+          khu vực gần đúng ở cấp quốc gia/tỉnh trong Studio. Chúng tôi không thu thập nội dung biểu
+          mẫu hay nội dung khách hàng.
         </p>
       </div>
       <div className="analytics-consent-actions">

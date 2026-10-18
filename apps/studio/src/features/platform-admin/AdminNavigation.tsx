@@ -18,8 +18,14 @@ export const adminNavigationItems = [
 
 export type AdminNavigationItem = (typeof adminNavigationItems)[number];
 export type AdminViewID = AdminNavigationItem[0];
-export const businessNavigationItems = adminNavigationItems.slice(0, 6) as readonly AdminNavigationItem[];
-export const growthNavigationItems = adminNavigationItems.slice(0, 10) as readonly AdminNavigationItem[];
+export const businessNavigationItems = adminNavigationItems.slice(
+  0,
+  6,
+) as readonly AdminNavigationItem[];
+export const growthNavigationItems = adminNavigationItems.slice(
+  0,
+  10,
+) as readonly AdminNavigationItem[];
 export const fullNavigationItems = adminNavigationItems as readonly AdminNavigationItem[];
 
 export const adminNavigationGroups = [
@@ -43,20 +49,24 @@ export function AdminNavigation({
       <div className="platform-admin__navigation-groups">
         {adminNavigationGroups.map((group) => (
           <section key={group.id} aria-labelledby={`admin-nav-${group.id}`}>
-            <h2 className="platform-admin__navigation-group-label" id={`admin-nav-${group.id}`}>{group.label}</h2>
+            <h2 className="platform-admin__navigation-group-label" id={`admin-nav-${group.id}`}>
+              {group.label}
+            </h2>
             <ul>
-        {group.items.filter(([id]) => items.some(([included]) => included === id)).map(([id, label]) => (
-          <li key={id}>
-          <button
-            data-admin-view={id}
-            type="button"
-            aria-current={active === id ? "page" : undefined}
-            onClick={() => onChange(id)}
-          >
-            {label}
-          </button>
-          </li>
-        ))}
+              {group.items
+                .filter(([id]) => items.some(([included]) => included === id))
+                .map(([id, label]) => (
+                  <li key={id}>
+                    <button
+                      data-admin-view={id}
+                      type="button"
+                      aria-current={active === id ? "page" : undefined}
+                      onClick={() => onChange(id)}
+                    >
+                      {label}
+                    </button>
+                  </li>
+                ))}
             </ul>
           </section>
         ))}
@@ -66,11 +76,13 @@ export function AdminNavigation({
         <select value={active} onChange={(event) => onChange(event.target.value as AdminViewID)}>
           {adminNavigationGroups.map((group) => (
             <optgroup key={group.id} label={group.label}>
-          {group.items.filter(([id]) => items.some(([included]) => included === id)).map(([id, label]) => (
-            <option key={id} value={id}>
-              {label}
-            </option>
-          ))}
+              {group.items
+                .filter(([id]) => items.some(([included]) => included === id))
+                .map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
             </optgroup>
           ))}
         </select>

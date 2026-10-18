@@ -31,7 +31,10 @@ export interface CustomerFeedback {
 
 export function isCustomerFeedbackInputValid(input: CustomerFeedbackInput): boolean {
   if (!customerFeedbackCategories.includes(input.category)) return false;
-  if (input.rating !== undefined && (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5)) {
+  if (
+    input.rating !== undefined &&
+    (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5)
+  ) {
     return false;
   }
   const length = Array.from(input.message.trim()).length;
@@ -40,7 +43,10 @@ export function isCustomerFeedbackInputValid(input: CustomerFeedbackInput): bool
 
 export function createCustomerFeedbackApi(transport: ApiTransport) {
   return {
-    submitCustomerFeedback(tenantID: string, input: CustomerFeedbackInput): Promise<CustomerFeedback> {
+    submitCustomerFeedback(
+      tenantID: string,
+      input: CustomerFeedbackInput,
+    ): Promise<CustomerFeedback> {
       if (!transport.token) return Promise.reject(new Error("Merchant authentication required"));
       const workspace = tenantID.trim();
       if (!workspace || !isCustomerFeedbackInputValid(input)) {

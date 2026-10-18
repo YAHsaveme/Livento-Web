@@ -36,11 +36,22 @@ export function CustomerContactSettings() {
     let active = true;
     setLoading(true);
     setError("");
-    api.readContactProfile().then(
-      (result) => { if (active) applyProfile(result); },
-      () => { if (active) setError("Không thể tải thông tin liên hệ. Vui lòng thử lại."); },
-    ).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    api
+      .readContactProfile()
+      .then(
+        (result) => {
+          if (active) applyProfile(result);
+        },
+        () => {
+          if (active) setError("Không thể tải thông tin liên hệ. Vui lòng thử lại.");
+        },
+      )
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [loadAttempt]);
 
   async function save() {
@@ -74,25 +85,60 @@ export function CustomerContactSettings() {
       {loading && <p role="status">Đang tải thông tin liên hệ…</p>}
       {error && <p role="alert">{error}</p>}
       {!loading && !profile && (
-        <button type="button" className="action-button secondary" onClick={() => setLoadAttempt((value) => value + 1)}>Thử lại</button>
+        <button
+          type="button"
+          className="action-button secondary"
+          onClick={() => setLoadAttempt((value) => value + 1)}
+        >
+          Thử lại
+        </button>
       )}
       {!loading && profile && (
-        <form className="list-stack" onSubmit={(event) => { event.preventDefault(); void save(); }} onChange={() => setSaved(false)}>
+        <form
+          className="list-stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+          onChange={() => setSaved(false)}
+        >
           <fieldset className="form-grid" disabled={saving}>
             <label>
               Số điện thoại (không bắt buộc)
-              <input type="tel" autoComplete="tel" value={phone} maxLength={16} placeholder="+84912345678" aria-describedby="contact-phone-hint" onChange={(event) => setPhone(event.target.value)} />
+              <input
+                type="tel"
+                autoComplete="tel"
+                value={phone}
+                maxLength={16}
+                placeholder="+84912345678"
+                aria-describedby="contact-phone-hint"
+                onChange={(event) => setPhone(event.target.value)}
+              />
             </label>
-            <p id="contact-phone-hint">Dùng định dạng quốc tế E.164. Để trống để xóa số điện thoại.</p>
+            <p id="contact-phone-hint">
+              Dùng định dạng quốc tế E.164. Để trống để xóa số điện thoại.
+            </p>
             <label>
               Nhận khảo sát qua email
-              <select value={emailConsent} onChange={(event) => setEmailConsent(event.target.value as ContactConsent)}><ConsentOptions /></select>
+              <select
+                value={emailConsent}
+                onChange={(event) => setEmailConsent(event.target.value as ContactConsent)}
+              >
+                <ConsentOptions />
+              </select>
             </label>
             <label>
               Nhận khảo sát qua điện thoại
-              <select value={phoneConsent} onChange={(event) => setPhoneConsent(event.target.value as ContactConsent)}><ConsentOptions /></select>
+              <select
+                value={phoneConsent}
+                onChange={(event) => setPhoneConsent(event.target.value as ContactConsent)}
+              >
+                <ConsentOptions />
+              </select>
             </label>
-            <button type="submit" className="action-button primary" disabled={saving}>{saving ? "Đang lưu…" : "Lưu thông tin liên hệ"}</button>
+            <button type="submit" className="action-button primary" disabled={saving}>
+              {saving ? "Đang lưu…" : "Lưu thông tin liên hệ"}
+            </button>
           </fieldset>
           {saving && <p role="status">Đang lưu thông tin liên hệ…</p>}
           {saved && <p role="status">Đã lưu thông tin liên hệ.</p>}

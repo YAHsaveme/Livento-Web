@@ -195,11 +195,13 @@ test("heartbeat is disabled until consent is granted", () => {
   collector.destroy();
 });
 
-
 test("invalid heartbeat intervals fall back to the safe 30s cadence", () => {
   for (const interval of [0, -1, Number.NaN]) {
     const browser = installBrowser("granted", "/san-pham");
-    const collector = createWebAnalyticsCollector({ heartbeatIntervalMs: interval, flushDelayMs: 1 });
+    const collector = createWebAnalyticsCollector({
+      heartbeatIntervalMs: interval,
+      flushDelayMs: 1,
+    });
     assert.equal(browser.intervals.size, 1);
     assert.equal(Array.from(browser.intervals.values())[0]?.delay, 30_000);
     collector.destroy();
@@ -253,7 +255,10 @@ test("hidden tabs stop heartbeat and visible tabs resume exactly one scheduler",
 
 test("revocation discards pending analytics so later re-grant cannot send stale payload", () => {
   const browser = installBrowser("granted");
-  const collector = createWebAnalyticsCollector({ heartbeatIntervalMs: 5_000, flushDelayMs: 10_000 });
+  const collector = createWebAnalyticsCollector({
+    heartbeatIntervalMs: 5_000,
+    flushDelayMs: 10_000,
+  });
   collector.trackPageView("/before-revocation?token=secret");
   browser.runIntervals();
   assert.ok(browser.timeouts.size > 0);
@@ -286,7 +291,6 @@ test("GPC blocks heartbeat and all queued sends even when local preference says 
   assert.equal(browser.requests.length, 0);
   collector.destroy();
 });
-
 
 test("legacy granted consent is not reused after the analytics disclosure changes", () => {
   const browser = installBrowser("granted", "/san-pham", false);
@@ -329,7 +333,11 @@ test("visible but idle pages stop contributing until bounded interaction resumes
   browser.dispatchDocument("pointerdown");
   browser.runIntervals();
   browser.runTimeouts();
-  assert.equal(browser.requests.length, 2, "bounded interaction must resume heartbeat contribution");
+  assert.equal(
+    browser.requests.length,
+    2,
+    "bounded interaction must resume heartbeat contribution",
+  );
   collector.destroy();
 });
 
@@ -346,7 +354,13 @@ test("flush timer notices revocation and drops queued payload without an explici
 
 test("Do Not Track blocks collector sends as strongly as GPC", () => {
   const browser = installBrowser("granted", "/san-pham");
-  replaceGlobal("navigator", { doNotTrack: "1", globalPrivacyControl: false, sendBeacon() { throw new Error("DNT must block beacon"); } });
+  replaceGlobal("navigator", {
+    doNotTrack: "1",
+    globalPrivacyControl: false,
+    sendBeacon() {
+      throw new Error("DNT must block beacon");
+    },
+  });
   const collector = createWebAnalyticsCollector({ heartbeatIntervalMs: 5_000, flushDelayMs: 1 });
   assert.equal(browser.intervals.size, 0);
   collector.trackPageView("/san-pham");

@@ -1,4 +1,7 @@
-import { browserRequestsPrivacy, type WebAnalyticsPreference } from "../../../../packages/contracts/src/analytics.ts";
+import {
+  browserRequestsPrivacy,
+  type WebAnalyticsPreference,
+} from "../../../../packages/contracts/src/analytics.ts";
 import type { BackendModuleKey } from "../types.ts";
 
 const preferenceKey = "livento.studio.analytics.preference";
@@ -8,8 +11,19 @@ const preferenceMutationKey = "livento.studio.analytics.preference.mutation";
 const preferenceIntentKey = "livento.studio.analytics.preference.intent";
 let preferenceMutationSequence = 0;
 const routes = new Set<BackendModuleKey>([
-  "command", "live-studio", "workspace", "ai-host", "products", "stream", "platform",
-  "moderation", "assets", "realtime", "usage", "analytics", "audit",
+  "command",
+  "live-studio",
+  "workspace",
+  "ai-host",
+  "products",
+  "stream",
+  "platform",
+  "moderation",
+  "assets",
+  "realtime",
+  "usage",
+  "analytics",
+  "audit",
 ]);
 const features = new Set(["project_create", "live_prepare"]);
 
@@ -30,7 +44,8 @@ export function readStudioAnalyticsPreference(): WebAnalyticsPreference {
     const value = window.localStorage.getItem(preferenceKey);
     if (value === "denied") return "denied";
     return value === "granted" && window.localStorage.getItem(versionKey) === "1"
-      ? "granted" : "unset";
+      ? "granted"
+      : "unset";
   } catch {
     return "unset";
   }
@@ -93,7 +108,8 @@ function currentPreferenceIntent(): "granted" | "denied" | null {
 function alignPreferenceIntentWithStoredChoice() {
   try {
     const current = readStudioAnalyticsPreference();
-    if (current === "granted" || current === "denied") window.localStorage.setItem(preferenceIntentKey, current);
+    if (current === "granted" || current === "denied")
+      window.localStorage.setItem(preferenceIntentKey, current);
     else window.localStorage.removeItem(preferenceIntentKey);
   } catch {
     // Storage failure already leaves analytics collection closed unless a grant is readable.
@@ -116,18 +132,24 @@ async function syncStudioAnalyticsPreference(status: "granted" | "denied", apiBa
   }
 }
 
-export async function applyStudioAnalyticsPreference(requested: "granted" | "denied", apiBaseURL?: string): Promise<WebAnalyticsPreference> {
+export async function applyStudioAnalyticsPreference(
+  requested: "granted" | "denied",
+  apiBaseURL?: string,
+): Promise<WebAnalyticsPreference> {
   const operation = ++preferenceMutationSequence;
   const effective = browserRequestsPrivacy() ? "denied" : requested;
   const mutationToken = beginPreferenceMutation(effective);
   if (effective === "denied") {
     storeStudioAnalyticsPreference("denied");
     await syncStudioAnalyticsPreference("denied", apiBaseURL);
-    return preferenceMutationIsCurrent(operation, mutationToken) ? "denied" : readStudioAnalyticsPreference();
+    return preferenceMutationIsCurrent(operation, mutationToken)
+      ? "denied"
+      : readStudioAnalyticsPreference();
   }
   const synced = await syncStudioAnalyticsPreference("granted", apiBaseURL);
   if (!preferenceMutationIsCurrent(operation, mutationToken)) {
-    if (currentPreferenceIntent() === "denied") await syncStudioAnalyticsPreference("denied", apiBaseURL);
+    if (currentPreferenceIntent() === "denied")
+      await syncStudioAnalyticsPreference("denied", apiBaseURL);
     return readStudioAnalyticsPreference();
   }
   if (!synced) {
@@ -148,8 +170,8 @@ export interface ProductUsageCollectorOptions {
 export function createProductUsageCollector(options: ProductUsageCollectorOptions) {
   const sessionID = crypto.randomUUID();
   const requestedInterval = options.heartbeatIntervalMs ?? 30_000;
-  const interval = Number.isFinite(requestedInterval) && requestedInterval >= 5_000
-    ? requestedInterval : 30_000;
+  const interval =
+    Number.isFinite(requestedInterval) && requestedInterval >= 5_000 ? requestedInterval : 30_000;
   const requestedDelay = options.flushDelayMs ?? 750;
   const flushDelay = Number.isFinite(requestedDelay) && requestedDelay >= 0 ? requestedDelay : 750;
   let route = options.initialRouteKey;
@@ -159,7 +181,8 @@ export function createProductUsageCollector(options: ProductUsageCollectorOption
   let lastActivity = Date.now();
   let stopped = false;
   let started = false;
-  const validRoute = (value: string): value is BackendModuleKey => routes.has(value as BackendModuleKey);
+  const validRoute = (value: string): value is BackendModuleKey =>
+    routes.has(value as BackendModuleKey);
   const stopTimer = () => {
     if (heartbeat !== undefined) window.clearInterval(heartbeat);
     heartbeat = undefined;
@@ -184,19 +207,35 @@ export function createProductUsageCollector(options: ProductUsageCollectorOption
     if (flushTimer !== undefined) window.clearTimeout(flushTimer);
     flushTimer = undefined;
     if (!authorized()) return;
-    if (document.visibilityState !== "visible") { discard(); return; }
+    if (document.visibilityState !== "visible") {
+      discard();
+      return;
+    }
     if (!pending.length) return;
     const events = pending.splice(0, 20);
-    try { void Promise.resolve(options.send(events)).catch(() => undefined); }
-    catch { /* Optional telemetry cannot break Studio. */ }
+    try {
+      void Promise.resolve(options.send(events)).catch(() => undefined);
+    } catch {
+      /* Optional telemetry cannot break Studio. */
+    }
   };
-  const enqueue = (eventType: ProductUsageEvent["event_type"], routeKey: string, featureKey?: ProductUsageEvent["feature_key"]) => {
+  const enqueue = (
+    eventType: ProductUsageEvent["event_type"],
+    routeKey: string,
+    featureKey?: ProductUsageEvent["feature_key"],
+  ) => {
     if (!authorized() || document.visibilityState !== "visible" || !validRoute(routeKey)) return;
     pending.push({
-      event_id: crypto.randomUUID(), event_type: eventType, session_id: sessionID,
-      route_key: routeKey, ...(featureKey ? { feature_key: featureKey } : {}),
-      device_class: window.matchMedia("(max-width: 767px)").matches ? "mobile"
-        : window.matchMedia("(max-width: 1099px)").matches ? "tablet" : "desktop",
+      event_id: crypto.randomUUID(),
+      event_type: eventType,
+      session_id: sessionID,
+      route_key: routeKey,
+      ...(featureKey ? { feature_key: featureKey } : {}),
+      device_class: window.matchMedia("(max-width: 767px)").matches
+        ? "mobile"
+        : window.matchMedia("(max-width: 1099px)").matches
+          ? "tablet"
+          : "desktop",
       occurred_at: new Date(Date.now()).toISOString(),
     });
     if (pending.length >= 20) flush();
@@ -204,19 +243,31 @@ export function createProductUsageCollector(options: ProductUsageCollectorOption
   };
   const resume = () => {
     if (!authorized() || document.visibilityState !== "visible" || !validRoute(route)) return;
-    if (!started) { started = true; enqueue("session_start", route); }
-    if (heartbeat === undefined) heartbeat = window.setInterval(() => {
-      if (!authorized()) return;
-      if (document.visibilityState !== "visible") { stopTimer(); return; }
-      if (Date.now() - lastActivity <= 60_000) enqueue("activity_heartbeat", route);
-    }, interval);
+    if (!started) {
+      started = true;
+      enqueue("session_start", route);
+    }
+    if (heartbeat === undefined)
+      heartbeat = window.setInterval(() => {
+        if (!authorized()) return;
+        if (document.visibilityState !== "visible") {
+          stopTimer();
+          return;
+        }
+        if (Date.now() - lastActivity <= 60_000) enqueue("activity_heartbeat", route);
+      }, interval);
   };
   const visibility = () => {
     if (document.visibilityState !== "visible") discard();
     else resume();
   };
-  const activity = () => { lastActivity = Date.now(); resume(); };
-  const consent = () => { authorized(); };
+  const activity = () => {
+    lastActivity = Date.now();
+    resume();
+  };
+  const consent = () => {
+    authorized();
+  };
   const interactions = ["pointerdown", "keydown", "scroll", "touchstart"];
   document.addEventListener("visibilitychange", visibility);
   for (const type of interactions) document.addEventListener(type, activity, { passive: true });

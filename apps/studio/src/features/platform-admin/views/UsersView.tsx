@@ -176,7 +176,10 @@ export function UsersView({
                       : "Chưa đủ điều kiện"}
                     <br />
                     Điện thoại:{" "}
-                    {row.active && row.phone_masked && row.phone_verified_at && row.phone_consent === "opted_in"
+                    {row.active &&
+                    row.phone_masked &&
+                    row.phone_verified_at &&
+                    row.phone_consent === "opted_in"
                       ? "Đủ điều kiện"
                       : "Chưa đủ điều kiện"}
                   </span>

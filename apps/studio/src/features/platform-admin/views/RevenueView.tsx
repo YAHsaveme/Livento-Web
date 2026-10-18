@@ -15,6 +15,13 @@ const signedVnd = (value: number) =>
   }).format(value);
 const signedPercent = (value: number) =>
   `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2, signDisplay: "exceptZero" }).format(value)}%`;
+const providerNames: Record<string, string> = { momo: "MoMo", payos: "PayOS" };
+// Unknown provider ids are shown as inert, bounded text, never trusted markup.
+const providerLabel = (id: string) => {
+  const known = providerNames[id.toLowerCase()];
+  if (known) return known;
+  return `${id.replace(/[^\p{L}\p{N}._-]/gu, "?").slice(0, 32)} (nhà cung cấp khác)`;
+};
 const datetime = (value: string) =>
   new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
@@ -123,10 +130,15 @@ export function RevenueView({ state }: { state: AdminQueryState<AdminRevenueV2> 
           )}
           {(
             [
-              ["Doanh thu theo gói", state.data.by_plan],
-              ["Doanh thu theo cửa hàng", state.data.by_merchant],
+              ["Doanh thu theo gói", state.data.by_plan, "Mã gói / cửa hàng"],
+              ["Doanh thu theo cửa hàng", state.data.by_merchant, "Mã gói / cửa hàng"],
+              ...(state.data.by_provider
+                ? ([
+                    ["Doanh thu theo cổng thanh toán", state.data.by_provider, "Cổng thanh toán"],
+                  ] as const)
+                : []),
             ] as const
-          ).map(([caption, rows]) => (
+          ).map(([caption, rows, idLabel]) => (
             <section key={caption} aria-label={caption}>
               <DataTable
                 caption={caption}
@@ -136,8 +148,12 @@ export function RevenueView({ state }: { state: AdminQueryState<AdminRevenueV2> 
                 columns={[
                   {
                     key: "id",
-                    label: "Mã gói / cửa hàng",
-                    render: (row) => <span className="platform-admin__wrap-text">{row.id}</span>,
+                    label: idLabel,
+                    render: (row) => (
+                      <span className="platform-admin__wrap-text">
+                        {idLabel === "Cổng thanh toán" ? providerLabel(row.id) : row.id}
+                      </span>
+                    ),
                   },
                   {
                     key: "count",
@@ -154,6 +170,49 @@ export function RevenueView({ state }: { state: AdminQueryState<AdminRevenueV2> 
               {!rows.length ? <p>Không có nhóm doanh thu được nguồn trả về trong kỳ này.</p> : null}
             </section>
           ))}
+          {state.data.payment_operations ? (
+            <section aria-labelledby="admin-payment-operations">
+              <h3 id="admin-payment-operations">Vận hành thanh toán</h3>
+              <p>
+                Số đơn theo trạng thái hiện tại của đơn tạo trong kỳ. Đây là số liệu vận hành, không
+                phải doanh thu; số 0 là kết quả được đo.
+              </p>
+              <div className="platform-admin__metric-grid">
+                {(
+                  [
+                    [
+                      "Đơn chưa đối soát thanh toán",
+                      state.data.payment_operations.unsettled_orders,
+                    ],
+                    [
+                      "Đã thanh toán, đang chờ cấp credit",
+                      state.data.payment_operations.credit_grant_pending,
+                    ],
+                    [
+                      "Đã thanh toán, cấp credit thất bại",
+                      state.data.payment_operations.credit_grant_failed,
+                    ],
+                    [
+                      "Thanh toán sau khi đơn hết hạn",
+                      state.data.payment_operations.paid_after_expiry,
+                    ],
+                    ["Đơn đã đối soát", state.data.payment_operations.reconciled_orders],
+                  ] as const
+                ).map(([label, value]) => (
+                  <MetricCard key={label} label={label} value={value} availability="available" />
+                ))}
+              </div>
+              {state.data.payment_operations.credit_grant_failed > 0 ||
+              state.data.payment_operations.paid_after_expiry > 0 ? (
+                <p role="alert">
+                  Cần kiểm tra vận hành: có đơn đã thanh toán nhưng cấp credit thất bại hoặc thanh
+                  toán sau khi hết hạn.
+                </p>
+              ) : null}
+            </section>
+          ) : (
+            <p>Chưa có dữ liệu vận hành thanh toán từ nguồn.</p>
+          )}
           <details>
             <summary>Thời điểm và cách tính doanh thu</summary>
             <p>

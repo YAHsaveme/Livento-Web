@@ -69,19 +69,81 @@ test("feedback API refuses to operate without a merchant access token", async ()
 });
 
 test("feedback validation is Unicode-aware and keeps rating optional", () => {
-  assert.equal(isCustomerFeedbackInputValid({ category: "product", message: "OK", allow_follow_up: false }), true);
-  assert.equal(isCustomerFeedbackInputValid({ category: "product", rating: 1, message: "OK", allow_follow_up: false }), true);
-  assert.equal(isCustomerFeedbackInputValid({ category: "product", rating: 5, message: "OK", allow_follow_up: false }), true);
-  assert.equal(isCustomerFeedbackInputValid({ category: "product", rating: 0, message: "OK", allow_follow_up: false }), false);
-  assert.equal(isCustomerFeedbackInputValid({ category: "product", rating: 6, message: "OK", allow_follow_up: false }), false);
-  assert.equal(isCustomerFeedbackInputValid({ category: "unknown" as never, message: "OK", allow_follow_up: false }), false);
-  assert.equal(isCustomerFeedbackInputValid({ category: "product", message: " x ", allow_follow_up: false }), false);
-  assert.equal(isCustomerFeedbackInputValid({ category: "product", message: "ộ".repeat(4000), allow_follow_up: false }), true);
-  assert.equal(isCustomerFeedbackInputValid({ category: "product", message: "ộ".repeat(4001), allow_follow_up: false }), false);
+  assert.equal(
+    isCustomerFeedbackInputValid({ category: "product", message: "OK", allow_follow_up: false }),
+    true,
+  );
+  assert.equal(
+    isCustomerFeedbackInputValid({
+      category: "product",
+      rating: 1,
+      message: "OK",
+      allow_follow_up: false,
+    }),
+    true,
+  );
+  assert.equal(
+    isCustomerFeedbackInputValid({
+      category: "product",
+      rating: 5,
+      message: "OK",
+      allow_follow_up: false,
+    }),
+    true,
+  );
+  assert.equal(
+    isCustomerFeedbackInputValid({
+      category: "product",
+      rating: 0,
+      message: "OK",
+      allow_follow_up: false,
+    }),
+    false,
+  );
+  assert.equal(
+    isCustomerFeedbackInputValid({
+      category: "product",
+      rating: 6,
+      message: "OK",
+      allow_follow_up: false,
+    }),
+    false,
+  );
+  assert.equal(
+    isCustomerFeedbackInputValid({
+      category: "unknown" as never,
+      message: "OK",
+      allow_follow_up: false,
+    }),
+    false,
+  );
+  assert.equal(
+    isCustomerFeedbackInputValid({ category: "product", message: " x ", allow_follow_up: false }),
+    false,
+  );
+  assert.equal(
+    isCustomerFeedbackInputValid({
+      category: "product",
+      message: "ộ".repeat(4000),
+      allow_follow_up: false,
+    }),
+    true,
+  );
+  assert.equal(
+    isCustomerFeedbackInputValid({
+      category: "product",
+      message: "ộ".repeat(4001),
+      allow_follow_up: false,
+    }),
+    false,
+  );
 });
 
 test("feedback dialog is plain-text, asks no duplicate contact fields, and defaults follow-up off", async () => {
-  const source = await readFile(new URL("../src/components/CustomerFeedbackDialog.tsx", import.meta.url), "utf8");
+  const source = await readFile(
+    new URL("../src/components/CustomerFeedbackDialog.tsx", import.meta.url),
+    "utf8",
+  );
   assert.doesNotMatch(source, /dangerouslySetInnerHTML/);
   assert.match(source, /useState\(false\)/);
   assert.match(source, /value=\{message\}/);
@@ -100,7 +162,10 @@ test("MerchantApp wires a top-bar feedback trigger to the active workspace", asy
   assert.match(app, /<CustomerFeedbackDialog/);
 });
 test("feedback dialog reset lifecycle ignores callback identity while open", async () => {
-  const source = await readFile(new URL("../src/components/CustomerFeedbackDialog.tsx", import.meta.url), "utf8");
+  const source = await readFile(
+    new URL("../src/components/CustomerFeedbackDialog.tsx", import.meta.url),
+    "utf8",
+  );
   assert.match(source, /const onCloseRef = useRef\(onClose\)/);
   assert.match(source, /onCloseRef\.current = onClose/);
   assert.match(source, /\}, \[open\]\);/);
@@ -108,10 +173,16 @@ test("feedback dialog reset lifecycle ignores callback identity while open", asy
 });
 
 test("feedback modal moves, traps and restores keyboard focus", async () => {
-  const source = await readFile(new URL("../src/components/CustomerFeedbackDialog.tsx", import.meta.url), "utf8");
+  const source = await readFile(
+    new URL("../src/components/CustomerFeedbackDialog.tsx", import.meta.url),
+    "utf8",
+  );
   assert.match(source, /const dialogRef = useRef<HTMLElement \| null>\(null\)/);
   assert.match(source, /const previousFocusRef = useRef<HTMLElement \| null>\(null\)/);
-  assert.match(source, /previousFocusRef\.current = document\.activeElement instanceof HTMLElement/);
+  assert.match(
+    source,
+    /previousFocusRef\.current =\s+document\.activeElement instanceof HTMLElement/,
+  );
   assert.match(source, /event\.key (?:===|!==) "Tab"/);
   assert.match(source, /event\.shiftKey/);
   assert.match(source, /querySelectorAll<HTMLElement>/);
@@ -120,9 +191,12 @@ test("feedback modal moves, traps and restores keyboard focus", async () => {
   assert.match(source, /tabIndex=\{-1\}/);
 });
 test("feedback close controls cannot dismiss while submission is pending", async () => {
-  const source = await readFile(new URL("../src/components/CustomerFeedbackDialog.tsx", import.meta.url), "utf8");
+  const source = await readFile(
+    new URL("../src/components/CustomerFeedbackDialog.tsx", import.meta.url),
+    "utf8",
+  );
   assert.match(source, /className="feedback-dialog-close"[\s\S]{0,180}disabled=\{saving\}/);
-  assert.match(source, /onClick=\{\(\) => \{ if \(!saving\) onClose\(\); \}\}/);
+  assert.match(source, /onClick=\{\(\) => \{\s*if \(!saving\) onClose\(\);\s*\}\}/);
 });
 test("Vite proxies workspace feedback submissions to customer-service", async () => {
   const vite = await readFile(new URL("../vite.config.ts", import.meta.url), "utf8");

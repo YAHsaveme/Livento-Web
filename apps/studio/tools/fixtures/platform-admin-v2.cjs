@@ -45,6 +45,7 @@ const endpoints = [
   "analytics/realtime",
   "analytics/geography",
   "data-quality",
+  "operations/communications",
   "audit-security",
   "support-cases",
   "support-cases/summary",
@@ -69,14 +70,64 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
     const at = "2026-10-01T20:30:00Z";
     const status = params.get("status") || "new";
     const priority = params.get("priority") || "normal";
-    const item = { id: id(1), requester_id: id(2), tenant_id: null, category: "support", status, priority, assignee: null, version: 1, created_at: at, updated_at: at, resolved_at: null };
+    const item = {
+      id: id(1),
+      requester_id: id(2),
+      tenant_id: null,
+      category: "support",
+      status,
+      priority,
+      assignee: null,
+      version: 1,
+      created_at: at,
+      updated_at: at,
+      resolved_at: null,
+    };
     const empty = scenario === "empty" || scenario === "measured-zero";
-    if (endpoint === "support-cases/summary") return { availability: "available", total: empty ? 0 : 1, new: 0, open: 0, pending: 0, resolved: 0, closed: 0, [status]: empty ? 0 : 1 };
-    if (endpoint === "support-cases") return { availability: "available", ...paged, items: empty || offset ? [] : [item] };
-    if (endpoint.endsWith("/history")) return { availability: "available", ...paged, items: empty || offset ? [] : [{ case_id: id(1), version: 1, kind: "create", operator_subject: id(3), status: "new", priority: "normal", resolution_code: "", created_at: at }] };
-    if (endpoint.endsWith("/commands")) throw new Error("COMMAND_FIXTURE_REQUIRES_EXPLICIT_HANDLER");
+    if (endpoint === "support-cases/summary")
+      return {
+        availability: "available",
+        total: empty ? 0 : 1,
+        new: 0,
+        open: 0,
+        pending: 0,
+        resolved: 0,
+        closed: 0,
+        [status]: empty ? 0 : 1,
+      };
+    if (endpoint === "support-cases")
+      return { availability: "available", ...paged, items: empty || offset ? [] : [item] };
+    if (endpoint.endsWith("/history"))
+      return {
+        availability: "available",
+        ...paged,
+        items:
+          empty || offset
+            ? []
+            : [
+                {
+                  case_id: id(1),
+                  version: 1,
+                  kind: "create",
+                  operator_subject: id(3),
+                  status: "new",
+                  priority: "normal",
+                  resolution_code: "",
+                  created_at: at,
+                },
+              ],
+      };
+    if (endpoint.endsWith("/commands"))
+      throw new Error("COMMAND_FIXTURE_REQUIRES_EXPLICIT_HANDLER");
     const { tenant_id, assignee, ...detail } = item;
-    return { ...detail, title: "Hỗ trợ thử nghiệm", summary: "Thông tin đã che", internal_context: "", resolution_code: "", resolution_summary: "" };
+    return {
+      ...detail,
+      title: "Hỗ trợ thử nghiệm",
+      summary: "Thông tin đã che",
+      internal_context: "",
+      resolution_code: "",
+      resolution_summary: "",
+    };
   }
   const zero = scenario === "measured-zero" || scenario === "empty";
   const n = zero ? 0 : count;
@@ -410,6 +461,40 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
         }),
       ),
     }),
+    // Aggregate-only outbox projection: no recipient, tenant/user id, payload, last_error, dedupe key, or SMTP detail.
+    // Unknown/unsupported keep every count null (never numeric zero); measured-zero/empty are real measured zeros.
+    "operations/communications": () => {
+      const unavailable = scenario === "unknown" || scenario === "unsupported";
+      const unknownAt = {
+        availability: "unknown",
+        reason: "outbox_projection_unavailable",
+        value: null,
+      };
+      const outbox = (pending, sending, sent, dead, cancelled) => ({
+        pending,
+        sending,
+        sent,
+        dead,
+        cancelled,
+        oldest_pending_at: unavailable
+          ? unknownAt
+          : { availability: "available", value: pending ? "2026-10-07T01:15:00Z" : null },
+        oldest_dead_at: unavailable
+          ? unknownAt
+          : { availability: "available", value: dead ? "2026-10-06T08:30:00Z" : null },
+      });
+      return {
+        contract_version: "1.0",
+        observed_at: to,
+        window,
+        time_zone: "Asia/Ho_Chi_Minh",
+        email_outbox: unavailable
+          ? outbox(null, null, null, null, null)
+          : zero
+            ? outbox(0, 0, 0, 0, 0)
+            : outbox(3, 1, 120, 2, 4),
+      };
+    },
     "audit-security": () => ({
       ...paged,
       total_events: zero ? 0 : 50,

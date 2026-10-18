@@ -1,7 +1,15 @@
 import { formatAdminMetric, type AdminUIAvailability } from "./metricFormatting";
 import { sparklineGeometry } from "./sparkline";
 
-export function MetricCard({ label, value, availability, unit, helper, format, trend }: {
+export function MetricCard({
+  label,
+  value,
+  availability,
+  unit,
+  helper,
+  format,
+  trend,
+}: {
   label: string;
   value: number | null;
   availability: AdminUIAvailability;
@@ -10,10 +18,11 @@ export function MetricCard({ label, value, availability, unit, helper, format, t
   format?: (value: number) => string;
   trend?: (number | null)[];
 }) {
-  const shown = availability === "available" && value !== null && format
-    ? format(value)
-    : formatAdminMetric(availability, value);
-  const sparkline = sparklineGeometry(availability === "available" ? trend ?? [] : []);
+  const shown =
+    availability === "available" && value !== null && format
+      ? format(value)
+      : formatAdminMetric(availability, value);
+  const sparkline = sparklineGeometry(availability === "available" ? (trend ?? []) : []);
   return (
     <article className="platform-admin__metric-card" data-availability={availability}>
       <div className="platform-admin__metric-card-head">
@@ -24,12 +33,28 @@ export function MetricCard({ label, value, availability, unit, helper, format, t
         {availability === "available" && unit ? <span> {unit}</span> : null}
       </p>
       {sparkline.measured >= 2 ? (
-        <svg className="platform-admin__metric-card-spark" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <svg
+          className="platform-admin__metric-card-spark"
+          viewBox="0 0 100 28"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          focusable="false"
+        >
           {sparkline.segments.map((points, index) => (
-            <polyline key={index} points={points.map((point) => `${point.x},${point.y}`).join(" ")} />
+            <polyline
+              key={index}
+              points={points.map((point) => `${point.x},${point.y}`).join(" ")}
+            />
           ))}
           {sparkline.dots.map((point) => (
-            <line key={point.x} className="platform-admin__metric-card-spark-dot" x1={point.x} x2={point.x} y1={point.y} y2={point.y} />
+            <line
+              key={point.x}
+              className="platform-admin__metric-card-spark-dot"
+              x1={point.x}
+              x2={point.x}
+              y1={point.y}
+              y2={point.y}
+            />
           ))}
         </svg>
       ) : null}

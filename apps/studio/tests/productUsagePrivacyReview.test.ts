@@ -5,16 +5,29 @@ import { applyStudioAnalyticsPreference } from "../src/analytics/productUsage.ts
 
 class MemoryStorage {
   #values = new Map<string, string>();
-  get length() { return this.#values.size; }
-  clear() { this.#values.clear(); }
-  getItem(key: string) { return this.#values.get(key) ?? null; }
-  key(index: number) { return Array.from(this.#values.keys())[index] ?? null; }
-  removeItem(key: string) { this.#values.delete(key); }
-  setItem(key: string, value: string) { this.#values.set(key, value); }
+  get length() {
+    return this.#values.size;
+  }
+  clear() {
+    this.#values.clear();
+  }
+  getItem(key: string) {
+    return this.#values.get(key) ?? null;
+  }
+  key(index: number) {
+    return Array.from(this.#values.keys())[index] ?? null;
+  }
+  removeItem(key: string) {
+    this.#values.delete(key);
+  }
+  setItem(key: string, value: string) {
+    this.#values.set(key, value);
+  }
 }
 
 const original = new Map<string, PropertyDescriptor | undefined>();
-for (const key of ["window", "navigator", "fetch"]) original.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+for (const key of ["window", "navigator", "fetch"])
+  original.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
 
 afterEach(() => {
   for (const [key, descriptor] of original) {
@@ -30,9 +43,26 @@ function browser(marketingGranted = false) {
     localStorage.setItem("livento.analytics.preference.version", "2");
   }
   const requests: string[] = [];
-  Object.defineProperty(globalThis, "window", { configurable: true, value: { localStorage, dispatchEvent() { return true; } } });
-  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { doNotTrack: "0", globalPrivacyControl: false } });
-  Object.defineProperty(globalThis, "fetch", { configurable: true, value: (url: string) => { requests.push(url); return Promise.resolve(new Response(null, { status: 204 })); } });
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      localStorage,
+      dispatchEvent() {
+        return true;
+      },
+    },
+  });
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { doNotTrack: "0", globalPrivacyControl: false },
+  });
+  Object.defineProperty(globalThis, "fetch", {
+    configurable: true,
+    value: (url: string) => {
+      requests.push(url);
+      return Promise.resolve(new Response(null, { status: 204 }));
+    },
+  });
   return { localStorage, requests };
 }
 
@@ -52,13 +82,19 @@ test("Studio consent never changes Website analytics preference", async () => {
 });
 
 test("Studio consent text discloses coarse country/province region", async () => {
-  const source = await readFile(new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url), "utf8");
+  const source = await readFile(
+    new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url),
+    "utf8",
+  );
   assert.match(source, /khu vực gần đúng/i);
   assert.match(source, /quốc gia.*tỉnh|tỉnh.*quốc gia/i);
 });
 test("Studio consent endpoint is proxied to analytics-service in local development", async () => {
   const source = await readFile(new URL("../vite.config.ts", import.meta.url), "utf8");
-  assert.match(source, /"\/api\/v1\/analytics\/product-usage":\s*\{\s*target:\s*"http:\/\/127\.0\.0\.1:8009"\s*\}/);
+  assert.match(
+    source,
+    /"\/api\/v1\/analytics\/product-usage":\s*\{\s*target:\s*"http:\/\/127\.0\.0\.1:8009"\s*\}/,
+  );
 });
 
 test("Studio consent uses the configured API base and failed grant stays unset", async () => {
@@ -67,7 +103,9 @@ test("Studio consent uses the configured API base and failed grant stays unset",
     await applyStudioAnalyticsPreference("granted", "https://api.livento.test/api/v1"),
     "granted",
   );
-  assert.deepEqual(crossOrigin.requests, ["https://api.livento.test/api/v1/analytics/product-usage/consent"]);
+  assert.deepEqual(crossOrigin.requests, [
+    "https://api.livento.test/api/v1/analytics/product-usage/consent",
+  ]);
 
   const failed = browser(false);
   Object.defineProperty(globalThis, "fetch", {
@@ -86,7 +124,10 @@ test("Studio consent uses the configured API base and failed grant stays unset",
 });
 
 test("MerchantApp passes its API base into both Studio consent surfaces", async () => {
-  const component = await readFile(new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url), "utf8");
+  const component = await readFile(
+    new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url),
+    "utf8",
+  );
   const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
   assert.match(component, /apiBaseURL:\s*string/);
   assert.match(component, /applyStudioAnalyticsPreference\(value,\s*apiBaseURL\)/);

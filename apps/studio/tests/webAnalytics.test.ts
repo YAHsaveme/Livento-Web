@@ -50,9 +50,12 @@ describe("first-party web analytics privacy contract", () => {
     assert.equal(browserRequestsPrivacy({ doNotTrack: "0" } as Navigator), false);
   });
 
-
   it("discloses active-use timing and only coarse geography without fingerprinting", () => {
-    const consent = readFileSync("../site/components/WebAnalyticsConsent.tsx", "utf8");
+    // JSX text may be wrapped by the formatter; compare rendered-equivalent single-spaced text.
+    const consent = readFileSync("../site/components/WebAnalyticsConsent.tsx", "utf8").replace(
+      /\s+/g,
+      " ",
+    );
     assert.match(consent, /thời gian sử dụng đang hoạt động/);
     assert.match(consent, /khu vực gần đúng.*tỉnh\/thành phố/);
     assert.match(consent, /Không fingerprint, không lưu nội dung biểu mẫu/);
@@ -60,8 +63,11 @@ describe("first-party web analytics privacy contract", () => {
   });
 
   it("keeps the fallback banner and privacy notice aligned with timing and coarse analytics", () => {
-    const consent = readFileSync("src/site/privacy/WebAnalyticsConsent.tsx", "utf8");
-    const legal = readFileSync("src/site/pages/LegalPage.tsx", "utf8");
+    const consent = readFileSync("src/site/privacy/WebAnalyticsConsent.tsx", "utf8").replace(
+      /\s+/g,
+      " ",
+    );
+    const legal = readFileSync("src/site/pages/LegalPage.tsx", "utf8").replace(/\s+/g, " ");
     for (const source of [consent, legal]) {
       assert.match(source, /thời gian sử dụng đang hoạt động/);
       assert.match(source, /loại thiết bị/);

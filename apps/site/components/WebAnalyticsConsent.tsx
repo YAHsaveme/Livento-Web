@@ -74,7 +74,9 @@ export function WebAnalyticsConsent() {
       <div>
         <strong id="analytics-consent-title">Đo lường để cải thiện trải nghiệm</strong>
         <p>
-          Khi bạn đồng ý, LIVENTO có thể đo lượt xem, thao tác chính, thời gian sử dụng đang hoạt động, loại thiết bị, nguồn truy cập và khu vực gần đúng (tỉnh/thành phố khi có dữ liệu). Không fingerprint, không lưu nội dung biểu mẫu.
+          Khi bạn đồng ý, LIVENTO có thể đo lượt xem, thao tác chính, thời gian sử dụng đang hoạt
+          động, loại thiết bị, nguồn truy cập và khu vực gần đúng (tỉnh/thành phố khi có dữ liệu).
+          Không fingerprint, không lưu nội dung biểu mẫu.
         </p>
         <a href="/quyen-rieng-tu">Xem cách bảo vệ dữ liệu</a>
       </div>

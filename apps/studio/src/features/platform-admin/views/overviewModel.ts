@@ -60,7 +60,9 @@ function queryAvailability<T>(state: AdminQueryState<T>): AdminUIAvailability {
 
 export function realtimeContextLabel(state: AdminQueryState<AnalyticsRealtimeV2>): string {
   if (state.kind === "ready") {
-    const shown = new Date(state.data.now).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+    const shown = new Date(state.data.now).toLocaleString("vi-VN", {
+      timeZone: "Asia/Ho_Chi_Minh",
+    });
     return `cập nhật lúc ${shown}`;
   }
   if (state.kind === "loading" || state.kind === "idle") return "đang cập nhật";
@@ -89,7 +91,8 @@ function count(value: number): Pick<OverviewCardModel, "availability" | "value">
 function sourceNotice<T>(state: AdminQueryState<T>, label: string): string | null {
   if (state.kind === "forbidden") return `Không có quyền xem ${label}.`;
   if (state.kind === "unavailable") return `Tạm thời chưa thể xác minh ${label}.`;
-  if (state.kind === "disabled") return `${label.charAt(0).toUpperCase()}${label.slice(1)} chưa được bật.`;
+  if (state.kind === "disabled")
+    return `${label.charAt(0).toUpperCase()}${label.slice(1)} chưa được bật.`;
   return null;
 }
 
@@ -107,13 +110,50 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
   }));
 
   const cards: OverviewCardModel[] = [
-    { id: "paid_revenue", label: "Doanh thu đã thanh toán", ...revenue, format: "vnd", helper: "Tiền đã được xác nhận thanh toán trong khoảng thời gian đã chọn." },
-    { id: "paid_transactions", label: "Giao dịch đã thanh toán", ...paidTransactions, helper: "Số giao dịch đã thanh toán thành công." },
-    { id: "total_users", label: "Khách hàng", ...totalUsers, helper: "Tổng số tài khoản khách hàng đã đăng ký." },
-    { id: "new_users", label: "Khách hàng mới", ...newUsers, helper: "Tài khoản mới trong khoảng thời gian đã chọn." },
-    { id: "studio_active_users", label: "Khách hàng dùng Studio", ...studioUsers, helper: "Chỉ gồm khách hàng đã đồng ý đo lường Studio và có hoạt động trong khoảng thời gian đã chọn." },
-    { id: "website_visitors", label: "Khách truy cập website", ...websiteVisitors, helper: "Khách truy cập đã đồng ý đo lường." },
-    { id: "studio_online", label: "Đang dùng Studio", ...studioOnline, helper: "Khách hàng hoạt động trong 2 phút gần nhất." },
+    {
+      id: "paid_revenue",
+      label: "Doanh thu đã thanh toán",
+      ...revenue,
+      format: "vnd",
+      helper: "Tiền đã được xác nhận thanh toán trong khoảng thời gian đã chọn.",
+    },
+    {
+      id: "paid_transactions",
+      label: "Giao dịch đã thanh toán",
+      ...paidTransactions,
+      helper: "Số giao dịch đã thanh toán thành công.",
+    },
+    {
+      id: "total_users",
+      label: "Khách hàng",
+      ...totalUsers,
+      helper: "Tổng số tài khoản khách hàng đã đăng ký.",
+    },
+    {
+      id: "new_users",
+      label: "Khách hàng mới",
+      ...newUsers,
+      helper: "Tài khoản mới trong khoảng thời gian đã chọn.",
+    },
+    {
+      id: "studio_active_users",
+      label: "Khách hàng dùng Studio",
+      ...studioUsers,
+      helper:
+        "Chỉ gồm khách hàng đã đồng ý đo lường Studio và có hoạt động trong khoảng thời gian đã chọn.",
+    },
+    {
+      id: "website_visitors",
+      label: "Khách truy cập website",
+      ...websiteVisitors,
+      helper: "Khách truy cập đã đồng ý đo lường.",
+    },
+    {
+      id: "studio_online",
+      label: "Đang dùng Studio",
+      ...studioOnline,
+      helper: "Khách hàng hoạt động trong 2 phút gần nhất.",
+    },
     {
       id: "livestream_live",
       label: "Phiên đang ở trạng thái live",
@@ -121,10 +161,22 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
       value: sources.livestreamNow.value,
       helper: "Theo trạng thái kinh doanh; chưa xác nhận tín hiệu phát ra nền tảng.",
     },
-    { id: "feedback_count", label: "Góp ý nhận được", ...feedbackCount, helper: "Góp ý khách hàng gửi trong khoảng thời gian đã chọn." },
+    {
+      id: "feedback_count",
+      label: "Góp ý nhận được",
+      ...feedbackCount,
+      helper: "Góp ý khách hàng gửi trong khoảng thời gian đã chọn.",
+    },
   ];
 
-  const primarySources = [sources.revenue, sources.overview, sources.web, sources.studio, sources.realtime, sources.feedback];
+  const primarySources = [
+    sources.revenue,
+    sources.overview,
+    sources.web,
+    sources.studio,
+    sources.realtime,
+    sources.feedback,
+  ];
   const notices: string[] = [];
   if (primarySources.some((state) => state.kind === "idle" || state.kind === "loading"))
     notices.push("Đang cập nhật một số số liệu. Kết luận có thể thay đổi sau khi tải xong.");
@@ -136,7 +188,8 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
     sourceNotice(sources.studio, "mức sử dụng Studio"),
     sourceNotice(sources.realtime, "trạng thái đang dùng Studio"),
     sourceNotice(sources.feedback, "góp ý khách hàng"),
-  ]) if (notice) notices.push(notice);
+  ])
+    if (notice) notices.push(notice);
 
   if (sources.livestreamNow.availability === "loading")
     notices.push("Đang cập nhật trạng thái live.");
@@ -148,8 +201,14 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
     notices.push("Trạng thái live chưa được bật.");
 
   if (sources.revenue.kind === "ready" && sources.revenue.data.failed > 0)
-    notices.push(`${sources.revenue.data.failed} giao dịch thanh toán thất bại trong khoảng thời gian đã chọn.`);
-  if (sources.feedback.kind === "ready" && sources.feedback.data.availability === "available" && (sources.feedback.data.new_unresolved ?? 0) > 0)
+    notices.push(
+      `${sources.revenue.data.failed} giao dịch thanh toán thất bại trong khoảng thời gian đã chọn.`,
+    );
+  if (
+    sources.feedback.kind === "ready" &&
+    sources.feedback.data.availability === "available" &&
+    (sources.feedback.data.new_unresolved ?? 0) > 0
+  )
     notices.push(`${sources.feedback.data.new_unresolved} góp ý mới cần được xem xét.`);
 
   const allSourcesReady = primarySources.every((state) => state.kind === "ready");

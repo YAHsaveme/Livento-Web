@@ -57,7 +57,8 @@ export function CustomerFeedbackDialog({
     setSaving(false);
     setSubmitted(false);
     setError("");
-    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const focusableSelector =
       'button:not([disabled]), select:not([disabled]), textarea:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
     const focusFrame = window.requestAnimationFrame(() => {
@@ -74,8 +75,9 @@ export function CustomerFeedbackDialog({
         return;
       }
       if (event.key !== "Tab" || !dialog) return;
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector))
-        .filter((element) => !element.hasAttribute("disabled"));
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector)).filter(
+        (element) => !element.hasAttribute("disabled"),
+      );
       if (!focusable.length) {
         event.preventDefault();
         dialog.focus();
@@ -127,39 +129,72 @@ export function CustomerFeedbackDialog({
         aria-labelledby="customer-feedback-title"
         tabIndex={-1}
       >
-        <button className="feedback-dialog-close" type="button" onClick={() => { if (!saving) onClose(); }} disabled={saving} aria-label="Đóng">
+        <button
+          className="feedback-dialog-close"
+          type="button"
+          onClick={() => {
+            if (!saving) onClose();
+          }}
+          disabled={saving}
+          aria-label="Đóng"
+        >
           <X size={19} />
         </button>
 
         {submitted ? (
           <div className="feedback-dialog-success" role="status">
-            <span className="feedback-dialog-icon" aria-hidden="true"><CheckCircle2 size={24} /></span>
+            <span className="feedback-dialog-icon" aria-hidden="true">
+              <CheckCircle2 size={24} />
+            </span>
             <h2 id="customer-feedback-title">Cảm ơn bạn đã góp ý</h2>
-            <p>LIVENTO đã nhận phản hồi. Ý kiến của bạn giúp chúng tôi làm Studio dễ dùng và hữu ích hơn.</p>
-            <button className="feedback-primary-button" type="button" onClick={onClose}>Hoàn tất</button>
+            <p>
+              LIVENTO đã nhận phản hồi. Ý kiến của bạn giúp chúng tôi làm Studio dễ dùng và hữu ích
+              hơn.
+            </p>
+            <button className="feedback-primary-button" type="button" onClick={onClose}>
+              Hoàn tất
+            </button>
           </div>
         ) : (
           <>
             <div className="feedback-dialog-heading">
-              <span className="feedback-dialog-icon" aria-hidden="true"><MessageSquareText size={22} /></span>
+              <span className="feedback-dialog-icon" aria-hidden="true">
+                <MessageSquareText size={22} />
+              </span>
               <div>
                 <p className="feedback-dialog-eyebrow">GÓP Ý NHANH</p>
                 <h2 id="customer-feedback-title">LIVENTO có thể làm tốt hơn ở điểm nào?</h2>
-                <p>Chia sẻ ngắn gọn trải nghiệm của bạn. Không cần nhập lại email hay số điện thoại.</p>
+                <p>
+                  Chia sẻ ngắn gọn trải nghiệm của bạn. Không cần nhập lại email hay số điện thoại.
+                </p>
               </div>
             </div>
 
             <div className="feedback-dialog-form">
               <label>
                 <span>Chủ đề</span>
-                <select value={category} onChange={(event) => setCategory(event.target.value as CustomerFeedbackCategory)}>
-                  {categoryLabels.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                <select
+                  value={category}
+                  onChange={(event) => setCategory(event.target.value as CustomerFeedbackCategory)}
+                >
+                  {categoryLabels.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
                 </select>
               </label>
 
               <label>
-                <span>Đánh giá <small>không bắt buộc</small></span>
-                <select value={rating ?? ""} onChange={(event) => setRating(event.target.value ? Number(event.target.value) : undefined)}>
+                <span>
+                  Đánh giá <small>không bắt buộc</small>
+                </span>
+                <select
+                  value={rating ?? ""}
+                  onChange={(event) =>
+                    setRating(event.target.value ? Number(event.target.value) : undefined)
+                  }
+                >
                   <option value="">Không chọn</option>
                   <option value="5">5 - Rất hài lòng</option>
                   <option value="4">4 - Hài lòng</option>
@@ -177,7 +212,9 @@ export function CustomerFeedbackDialog({
                   placeholder="Ví dụ: Tôi muốn tạo phiên livestream nhanh hơn và dễ tìm phần chọn sản phẩm."
                   maxLength={4000}
                 />
-                <small className={messageLength > 4000 ? "is-error" : ""}>{messageLength}/4000 ký tự</small>
+                <small className={messageLength > 4000 ? "is-error" : ""}>
+                  {messageLength}/4000 ký tự
+                </small>
               </label>
 
               <label className="feedback-follow-up">
@@ -189,12 +226,28 @@ export function CustomerFeedbackDialog({
                 <span>Cho phép LIVENTO liên hệ lại về phản hồi này</span>
               </label>
 
-              {error ? <p className="feedback-dialog-error" role="alert">{error}</p> : null}
+              {error ? (
+                <p className="feedback-dialog-error" role="alert">
+                  {error}
+                </p>
+              ) : null}
             </div>
 
             <div className="feedback-dialog-actions">
-              <button className="feedback-secondary-button" type="button" onClick={onClose} disabled={saving}>Để sau</button>
-              <button className="feedback-primary-button" type="button" onClick={() => void submit()} disabled={!valid || saving}>
+              <button
+                className="feedback-secondary-button"
+                type="button"
+                onClick={onClose}
+                disabled={saving}
+              >
+                Để sau
+              </button>
+              <button
+                className="feedback-primary-button"
+                type="button"
+                onClick={() => void submit()}
+                disabled={!valid || saving}
+              >
                 {saving ? "Đang gửi…" : "Gửi góp ý"}
               </button>
             </div>

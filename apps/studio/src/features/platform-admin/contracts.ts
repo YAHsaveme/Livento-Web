@@ -184,7 +184,10 @@ export function metricValue(metric: Metric): string {
 // Admin V2 A/B/C read contracts. These parsers deliberately fail closed before UI rendering.
 export type Availability = "available" | "unknown" | "unsupported";
 export type AnalyticsAvailability = Availability | "unavailable";
-export interface AdminWindow { from: string; to: string }
+export interface AdminWindow {
+  from: string;
+  to: string;
+}
 export interface MeasuredValue {
   availability: AnalyticsAvailability;
   value: number | null;
@@ -224,10 +227,21 @@ export interface SignupPaymentFunnelV2 {
   overall_conversion: BusinessRateValue;
   drop_off_count: BusinessMeasuredValue;
   drop_off_rate: BusinessRateValue;
-  largest_drop_off: { from_step: "signup"; to_step: "first_paid"; count: number; rate: BusinessRateValue } | null;
+  largest_drop_off: {
+    from_step: "signup";
+    to_step: "first_paid";
+    count: number;
+    rate: BusinessRateValue;
+  } | null;
   maturing_signups: BusinessMeasuredValue;
   p50_time_to_convert_seconds: BusinessMeasuredValue;
-  series: { at: string; eligible_signups: number; converted: number; maturing_signups: number; conversion_rate: BusinessRateValue }[];
+  series: {
+    at: string;
+    eligible_signups: number;
+    converted: number;
+    maturing_signups: number;
+    conversion_rate: BusinessRateValue;
+  }[];
 }
 export interface CustomerSubscriptionV2 {
   tenant_id: string;
@@ -304,6 +318,14 @@ export interface AdminRevenueV2 {
   series: { at: string; paid_count: number; revenue_vnd: number }[];
   by_plan: { id: string; paid_count: number; revenue_vnd: number }[];
   by_merchant: { id: string; paid_count: number; revenue_vnd: number }[];
+  by_provider?: { id: string; paid_count: number; revenue_vnd: number }[];
+  payment_operations?: {
+    unsettled_orders: number;
+    credit_grant_pending: number;
+    credit_grant_failed: number;
+    paid_after_expiry: number;
+    reconciled_orders: number;
+  };
   limit: number;
   offset: number;
   bucket: "day" | "week" | "month" | "year";
@@ -338,20 +360,38 @@ const uuidRE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9
 function maskedContacts(value: Record<string, unknown>): boolean {
   const nullableMaskedText = (text: unknown, maxLength: number) =>
     text === null || (typeof text === "string" && text.length > 0 && text.length <= maxLength);
-  return !("email" in value) && !("phone" in value) &&
-    nullableMaskedText(value.email_masked, 320) && nullableMaskedText(value.phone_masked, 32);
+  return (
+    !("email" in value) &&
+    !("phone" in value) &&
+    nullableMaskedText(value.email_masked, 320) &&
+    nullableMaskedText(value.phone_masked, 32)
+  );
 }
 const consentValues = new Set(["unknown", "opted_in", "opted_out"]);
 export function isAdminTimestamp(value: unknown): value is string {
   if (typeof value !== "string") return false;
-  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|[+-](\d{2}):(\d{2}))$/.exec(value);
+  const parts =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|[+-](\d{2}):(\d{2}))$/.exec(
+      value,
+    );
   if (!parts || !Number.isFinite(Date.parse(value))) return false;
   const [, y, m, d, h, min, sec, zh = "0", zm = "0"] = parts;
-  const year = Number(y), month = Number(m), day = Number(d);
+  const year = Number(y),
+    month = Number(m),
+    day = Number(d);
   const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
   const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  return month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1] &&
-    Number(h) < 24 && Number(min) < 60 && Number(sec) < 60 && Number(zh) < 24 && Number(zm) < 60;
+  return (
+    month >= 1 &&
+    month <= 12 &&
+    day >= 1 &&
+    day <= days[month - 1] &&
+    Number(h) < 24 &&
+    Number(min) < 60 &&
+    Number(sec) < 60 &&
+    Number(zh) < 24 &&
+    Number(zm) < 60
+  );
 }
 const validDate = isAdminTimestamp;
 // Date.parse loses submillisecond precision from the backend's RFC3339Nano clock.
@@ -362,7 +402,7 @@ export function adminTimestampNanos(value: string): bigint {
 }
 export function adminQueryTimestampNanos(value: string): bigint {
   const nanos = adminTimestampNanos(value);
-  return nanos - ((nanos % 1000n + 1000n) % 1000n);
+  return nanos - (((nanos % 1000n) + 1000n) % 1000n);
 }
 function nonNegativeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0;
@@ -371,7 +411,12 @@ function nonNegativeNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
 }
 function adminWindow(value: unknown): value is AdminWindow {
-  return record(value) && validDate(value.from) && validDate(value.to) && adminTimestampNanos(value.to) > adminTimestampNanos(value.from);
+  return (
+    record(value) &&
+    validDate(value.from) &&
+    validDate(value.to) &&
+    adminTimestampNanos(value.to) > adminTimestampNanos(value.from)
+  );
 }
 function nullableDate(value: unknown): value is string | null {
   return value === null || validDate(value);
@@ -380,130 +425,420 @@ function nullableString(value: unknown): value is string | null {
   return value === null || typeof value === "string";
 }
 function measuredValue(value: unknown): value is MeasuredValue {
-  if (!record(value) || !oneOf(value.availability, ["available", "unknown", "unsupported", "unavailable"])) return false;
+  if (
+    !record(value) ||
+    !oneOf(value.availability, ["available", "unknown", "unsupported", "unavailable"])
+  )
+    return false;
   if (value.reason !== undefined && typeof value.reason !== "string") return false;
   return value.availability === "available" ? nonNegativeNumber(value.value) : value.value === null;
 }
 function timestampValue(value: unknown): value is TimestampValue {
-  if (!record(value) || !oneOf(value.availability, ["available", "unknown", "unsupported", "unavailable"])) return false;
+  if (
+    !record(value) ||
+    !oneOf(value.availability, ["available", "unknown", "unsupported", "unavailable"])
+  )
+    return false;
   if (value.reason !== undefined && typeof value.reason !== "string") return false;
   return value.availability === "available" ? validDate(value.value) : value.value === null;
 }
 function lastActivityValue(value: unknown): value is LastActivityValue {
-  return record(value) && oneOf(value.availability, ["available", "unknown", "unsupported"]) &&
-    (timestampValue(value) || (value.availability === "available" && value.value === null && value.reason === "no_product_activity_in_window"));
+  return (
+    record(value) &&
+    oneOf(value.availability, ["available", "unknown", "unsupported"]) &&
+    (timestampValue(value) ||
+      (value.availability === "available" &&
+        value.value === null &&
+        value.reason === "no_product_activity_in_window"))
+  );
 }
-function businessMeasured(value: unknown, signed = false, count = false): value is BusinessMeasuredValue {
-  if (!record(value) || !oneOf(value.availability, ["available", "unknown", "unsupported"]) || typeof value.reason !== "string") return false;
+function businessMeasured(
+  value: unknown,
+  signed = false,
+  count = false,
+): value is BusinessMeasuredValue {
+  if (
+    !record(value) ||
+    !oneOf(value.availability, ["available", "unknown", "unsupported"]) ||
+    typeof value.reason !== "string"
+  )
+    return false;
   return value.availability === "available"
-    ? typeof value.value === "number" && Number.isFinite(value.value) && (signed || value.value >= 0) && (!count || Number.isSafeInteger(value.value))
+    ? typeof value.value === "number" &&
+        Number.isFinite(value.value) &&
+        (signed || value.value >= 0) &&
+        (!count || Number.isSafeInteger(value.value))
     : value.value === null;
 }
 function businessRate(value: unknown): value is BusinessRateValue {
   if (!businessMeasured(value) || !record(value)) return false;
   if (value.numerator === null || value.denominator === null)
-    return value.numerator === null && value.denominator === null && value.availability !== "available";
-  if (!nonNegativeInteger(value.numerator) || !nonNegativeInteger(value.denominator) || value.numerator > value.denominator || value.availability === "unsupported") return false;
+    return (
+      value.numerator === null && value.denominator === null && value.availability !== "available"
+    );
+  if (
+    !nonNegativeInteger(value.numerator) ||
+    !nonNegativeInteger(value.denominator) ||
+    value.numerator > value.denominator ||
+    value.availability === "unsupported"
+  )
+    return false;
   if (value.denominator === 0) return value.availability === "unknown" && value.value === null;
-  return value.availability === "available" && value.value !== null && value.value <= 100 &&
-    Math.abs(value.value - 100 * value.numerator / value.denominator) <= 1e-9;
+  return (
+    value.availability === "available" &&
+    value.value !== null &&
+    value.value <= 100 &&
+    Math.abs(value.value - (100 * value.numerator) / value.denominator) <= 1e-9
+  );
 }
 function sameAdminWindow(actual: AdminWindow, expected: AdminWindow) {
-  return adminTimestampNanos(actual.from) === adminTimestampNanos(expected.from) && adminTimestampNanos(actual.to) === adminTimestampNanos(expected.to);
+  return (
+    adminTimestampNanos(actual.from) === adminTimestampNanos(expected.from) &&
+    adminTimestampNanos(actual.to) === adminTimestampNanos(expected.to)
+  );
 }
-function signupPaymentFunnel(value: unknown, overview: Record<string, unknown>): value is SignupPaymentFunnelV2 {
-  if (!record(value) || value.id !== "signup_to_first_paid_30d" || !oneOf(value.availability, ["available", "unknown", "unsupported"]) || typeof value.reason !== "string" ||
-      !adminWindow(value.window) || !sameAdminWindow(value.window, overview.window as AdminWindow) || !validDate(value.observed_at) || adminTimestampNanos(value.observed_at) !== adminTimestampNanos(String(overview.observed_at)) ||
-      value.bucket !== overview.bucket || value.time_zone !== "Asia/Ho_Chi_Minh" || value.identity !== "canonical_user_id_not_website_session_or_workspace" || value.conversion_window_seconds !== 2592000 ||
-      value.followup_policy !== "only_signups_with_complete_30_day_followup_before_window_end_in_denominator" || !businessRate(value.overall_conversion) || !businessRate(value.drop_off_rate) ||
-      !businessMeasured(value.drop_off_count, false, true) || !businessMeasured(value.maturing_signups, false, true) || !businessMeasured(value.p50_time_to_convert_seconds) ||
-      !Array.isArray(value.steps) || value.steps.length > 2 || !Array.isArray(value.series) || value.series.length > 367) return false;
-  if (!value.steps.every((step) => record(step) && oneOf(step.id, ["signup", "first_paid"]) && nonNegativeInteger(step.count) && businessRate(step.conversion_rate)) ||
-      !value.series.every((point) => record(point) && validDate(point.at) && nonNegativeInteger(point.eligible_signups) && nonNegativeInteger(point.converted) && point.converted <= point.eligible_signups && nonNegativeInteger(point.maturing_signups) && businessRate(point.conversion_rate) && point.conversion_rate.numerator === point.converted && point.conversion_rate.denominator === point.eligible_signups)) return false;
-  if (value.largest_drop_off !== null && (!record(value.largest_drop_off) || value.largest_drop_off.from_step !== "signup" || value.largest_drop_off.to_step !== "first_paid" || !nonNegativeInteger(value.largest_drop_off.count) || !businessRate(value.largest_drop_off.rate))) return false;
+function signupPaymentFunnel(
+  value: unknown,
+  overview: Record<string, unknown>,
+): value is SignupPaymentFunnelV2 {
+  if (
+    !record(value) ||
+    value.id !== "signup_to_first_paid_30d" ||
+    !oneOf(value.availability, ["available", "unknown", "unsupported"]) ||
+    typeof value.reason !== "string" ||
+    !adminWindow(value.window) ||
+    !sameAdminWindow(value.window, overview.window as AdminWindow) ||
+    !validDate(value.observed_at) ||
+    adminTimestampNanos(value.observed_at) !== adminTimestampNanos(String(overview.observed_at)) ||
+    value.bucket !== overview.bucket ||
+    value.time_zone !== "Asia/Ho_Chi_Minh" ||
+    value.identity !== "canonical_user_id_not_website_session_or_workspace" ||
+    value.conversion_window_seconds !== 2592000 ||
+    value.followup_policy !==
+      "only_signups_with_complete_30_day_followup_before_window_end_in_denominator" ||
+    !businessRate(value.overall_conversion) ||
+    !businessRate(value.drop_off_rate) ||
+    !businessMeasured(value.drop_off_count, false, true) ||
+    !businessMeasured(value.maturing_signups, false, true) ||
+    !businessMeasured(value.p50_time_to_convert_seconds) ||
+    !Array.isArray(value.steps) ||
+    value.steps.length > 2 ||
+    !Array.isArray(value.series) ||
+    value.series.length > 367
+  )
+    return false;
+  if (
+    !value.steps.every(
+      (step) =>
+        record(step) &&
+        oneOf(step.id, ["signup", "first_paid"]) &&
+        nonNegativeInteger(step.count) &&
+        businessRate(step.conversion_rate),
+    ) ||
+    !value.series.every(
+      (point) =>
+        record(point) &&
+        validDate(point.at) &&
+        nonNegativeInteger(point.eligible_signups) &&
+        nonNegativeInteger(point.converted) &&
+        point.converted <= point.eligible_signups &&
+        nonNegativeInteger(point.maturing_signups) &&
+        businessRate(point.conversion_rate) &&
+        point.conversion_rate.numerator === point.converted &&
+        point.conversion_rate.denominator === point.eligible_signups,
+    )
+  )
+    return false;
+  if (
+    value.largest_drop_off !== null &&
+    (!record(value.largest_drop_off) ||
+      value.largest_drop_off.from_step !== "signup" ||
+      value.largest_drop_off.to_step !== "first_paid" ||
+      !nonNegativeInteger(value.largest_drop_off.count) ||
+      !businessRate(value.largest_drop_off.rate))
+  )
+    return false;
   if (value.availability !== "available") {
-    return value.steps.length === 0 && value.series.length === 0 && value.largest_drop_off === null &&
-      [value.overall_conversion, value.drop_off_rate, value.drop_off_count, value.maturing_signups, value.p50_time_to_convert_seconds].every((metric) => metric.availability === value.availability && metric.value === null);
+    return (
+      value.steps.length === 0 &&
+      value.series.length === 0 &&
+      value.largest_drop_off === null &&
+      [
+        value.overall_conversion,
+        value.drop_off_rate,
+        value.drop_off_count,
+        value.maturing_signups,
+        value.p50_time_to_convert_seconds,
+      ].every((metric) => metric.availability === value.availability && metric.value === null)
+    );
   }
-  if (value.steps.length !== 2 || value.steps[0].id !== "signup" || value.steps[1].id !== "first_paid") return false;
+  if (
+    value.steps.length !== 2 ||
+    value.steps[0].id !== "signup" ||
+    value.steps[1].id !== "first_paid"
+  )
+    return false;
   const steps = value.steps as SignupPaymentFunnelV2["steps"];
-  const eligible = steps[0].count, converted = steps[1].count, dropOff = eligible - converted;
-  const rateMatches = (rate: BusinessRateValue, numerator: number) => rate.numerator === numerator && rate.denominator === eligible;
-  if (converted > eligible || !rateMatches(steps[0].conversion_rate, eligible) || !rateMatches(steps[1].conversion_rate, converted) || !rateMatches(value.overall_conversion, converted) ||
-      !rateMatches(value.drop_off_rate, dropOff) || value.drop_off_count.availability !== "available" || value.drop_off_count.value !== dropOff || value.maturing_signups.availability !== "available") return false;
-  if (value.p50_time_to_convert_seconds.availability === "available" && (converted === 0 || value.p50_time_to_convert_seconds.value! >= 2592000)) return false;
+  const eligible = steps[0].count,
+    converted = steps[1].count,
+    dropOff = eligible - converted;
+  const rateMatches = (rate: BusinessRateValue, numerator: number) =>
+    rate.numerator === numerator && rate.denominator === eligible;
+  if (
+    converted > eligible ||
+    !rateMatches(steps[0].conversion_rate, eligible) ||
+    !rateMatches(steps[1].conversion_rate, converted) ||
+    !rateMatches(value.overall_conversion, converted) ||
+    !rateMatches(value.drop_off_rate, dropOff) ||
+    value.drop_off_count.availability !== "available" ||
+    value.drop_off_count.value !== dropOff ||
+    value.maturing_signups.availability !== "available"
+  )
+    return false;
+  if (
+    value.p50_time_to_convert_seconds.availability === "available" &&
+    (converted === 0 || value.p50_time_to_convert_seconds.value! >= 2592000)
+  )
+    return false;
   if (dropOff === 0) return value.largest_drop_off === null;
   const largest = value.largest_drop_off as SignupPaymentFunnelV2["largest_drop_off"];
   return largest !== null && largest.count === dropOff && rateMatches(largest.rate, dropOff);
 }
 function subscriptionV2(value: unknown): value is CustomerSubscriptionV2 {
-  return record(value) && uuidRE.test(String(value.tenant_id)) && uuidRE.test(String(value.plan_id)) &&
-    typeof value.plan_code === "string" && typeof value.plan_name === "string" && typeof value.status === "string" &&
-    nullableDate(value.current_period_start) && nullableDate(value.current_period_end);
+  return (
+    record(value) &&
+    uuidRE.test(String(value.tenant_id)) &&
+    uuidRE.test(String(value.plan_id)) &&
+    typeof value.plan_code === "string" &&
+    typeof value.plan_name === "string" &&
+    typeof value.status === "string" &&
+    nullableDate(value.current_period_start) &&
+    nullableDate(value.current_period_end)
+  );
 }
 function workspaceV2(value: unknown): value is CustomerWorkspaceV2 {
-  return record(value) && uuidRE.test(String(value.id)) && typeof value.name === "string" && typeof value.role === "string" &&
-    validDate(value.joined_at) && Array.isArray(value.subscriptions) && value.subscriptions.length <= 100 && value.subscriptions.every(subscriptionV2);
+  return (
+    record(value) &&
+    uuidRE.test(String(value.id)) &&
+    typeof value.name === "string" &&
+    typeof value.role === "string" &&
+    validDate(value.joined_at) &&
+    Array.isArray(value.subscriptions) &&
+    value.subscriptions.length <= 100 &&
+    value.subscriptions.every(subscriptionV2)
+  );
 }
 function customerV2(value: unknown): value is AdminCustomerV2 {
-  return record(value) && uuidRE.test(String(value.id)) && nullableString(value.name) &&
+  return (
+    record(value) &&
+    uuidRE.test(String(value.id)) &&
+    nullableString(value.name) &&
     maskedContacts(value) &&
-    typeof value.active === "boolean" && validDate(value.signup_at) &&
+    typeof value.active === "boolean" &&
+    validDate(value.signup_at) &&
     nullableDate(value.phone_verified_at) &&
-    consentValues.has(String(value.email_consent)) && consentValues.has(String(value.phone_consent)) && nullableDate(value.consent_updated_at) &&
-    nullableDate(value.last_paid_at) && Array.isArray(value.workspaces) && value.workspaces.length <= 100 && value.workspaces.every(workspaceV2) &&
-    typeof value.workspaces_has_more === "boolean" && typeof value.subscriptions_has_more === "boolean" &&
-    lastActivityValue(value.last_activity) && record(value.auth_provider) && typeof value.auth_provider.availability === "string" && typeof value.auth_provider.reason === "string";
+    consentValues.has(String(value.email_consent)) &&
+    consentValues.has(String(value.phone_consent)) &&
+    nullableDate(value.consent_updated_at) &&
+    nullableDate(value.last_paid_at) &&
+    Array.isArray(value.workspaces) &&
+    value.workspaces.length <= 100 &&
+    value.workspaces.every(workspaceV2) &&
+    typeof value.workspaces_has_more === "boolean" &&
+    typeof value.subscriptions_has_more === "boolean" &&
+    lastActivityValue(value.last_activity) &&
+    record(value.auth_provider) &&
+    typeof value.auth_provider.availability === "string" &&
+    typeof value.auth_provider.reason === "string"
+  );
 }
 function paged(limit: unknown, offset: unknown) {
-  return nonNegativeInteger(offset) && nonNegativeInteger(limit) && limit >= 1 && limit <= 100 && offset <= 10000;
+  return (
+    nonNegativeInteger(offset) &&
+    nonNegativeInteger(limit) &&
+    limit >= 1 &&
+    limit <= 100 &&
+    offset <= 10000
+  );
 }
 
 export function parseAdminOverview(value: unknown): AdminOverviewV2 {
-  if (!record(value) || !adminWindow(value.window) || !oneOf(value.bucket, ["day", "week", "month", "year"]) ||
-      !validDate(value.observed_at) || value.time_zone !== "Asia/Ho_Chi_Minh" || value.account_state_semantics !== "current_account_flags_not_product_activity_or_historical_account_state" ||
-      !signupPaymentFunnel(value.signup_payment_funnel, value)) throw new Error("INVALID_RESPONSE");
-  for (const key of ["registered_users", "new_users", "total_workspaces", "new_workspaces", "active_users", "inactive_users", "customers_with_workspace", "customers_with_phone", "survey_email_eligible", "survey_phone_eligible"])
+  if (
+    !record(value) ||
+    !adminWindow(value.window) ||
+    !oneOf(value.bucket, ["day", "week", "month", "year"]) ||
+    !validDate(value.observed_at) ||
+    value.time_zone !== "Asia/Ho_Chi_Minh" ||
+    value.account_state_semantics !==
+      "current_account_flags_not_product_activity_or_historical_account_state" ||
+    !signupPaymentFunnel(value.signup_payment_funnel, value)
+  )
+    throw new Error("INVALID_RESPONSE");
+  for (const key of [
+    "registered_users",
+    "new_users",
+    "total_workspaces",
+    "new_workspaces",
+    "active_users",
+    "inactive_users",
+    "customers_with_workspace",
+    "customers_with_phone",
+    "survey_email_eligible",
+    "survey_phone_eligible",
+  ])
     if (!nonNegativeInteger(value[key])) throw new Error("INVALID_RESPONSE");
-  if (!Array.isArray(value.signup_series) || value.signup_series.length > 367 || !value.signup_series.every((item) => record(item) && validDate(item.at) && nonNegativeInteger(item.users))) throw new Error("INVALID_RESPONSE");
+  if (
+    !Array.isArray(value.signup_series) ||
+    value.signup_series.length > 367 ||
+    !value.signup_series.every(
+      (item) => record(item) && validDate(item.at) && nonNegativeInteger(item.users),
+    )
+  )
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as AdminOverviewV2;
 }
 export function parseAdminUsers(value: unknown): AdminUsersV2 {
-  if (!record(value) || !Array.isArray(value.items) || value.items.length > 100 || !value.items.every(customerV2) ||
-      !nonNegativeInteger(value.total) || !paged(value.limit, value.offset) || value.items.length > Number(value.limit)) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !Array.isArray(value.items) ||
+    value.items.length > 100 ||
+    !value.items.every(customerV2) ||
+    !nonNegativeInteger(value.total) ||
+    !paged(value.limit, value.offset) ||
+    value.items.length > Number(value.limit)
+  )
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as AdminUsersV2;
 }
 export function parseAdminRevenue(value: unknown): AdminRevenueV2 {
-  if (!record(value) || !adminWindow(value.window) || !paged(value.limit, value.offset) || !oneOf(value.bucket, ["day", "week", "month", "year"]) ||
-      !validDate(value.observed_at) || value.time_zone !== "Asia/Ho_Chi_Minh" || value.transaction_status_semantics !== "current_recorded_status_of_orders_created_in_window_not_historical_status_or_provider_attempts" ||
-      !businessRate(value.payment_success_rate) || !businessMeasured(value.first_time_payers, false, true) || !record(value.previous_period) || !adminWindow(value.previous_period.window) ||
-      adminTimestampNanos(value.previous_period.window.to) !== adminTimestampNanos(value.window.from) ||
-      adminTimestampNanos(value.previous_period.window.to) - adminTimestampNanos(value.previous_period.window.from) !== adminTimestampNanos(value.window.to) - adminTimestampNanos(value.window.from) ||
-      !businessMeasured(value.previous_period.paid_revenue_vnd) || !businessMeasured(value.previous_period.delta_vnd, true) || !businessMeasured(value.previous_period.delta_percent, true)) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !adminWindow(value.window) ||
+    !paged(value.limit, value.offset) ||
+    !oneOf(value.bucket, ["day", "week", "month", "year"]) ||
+    !validDate(value.observed_at) ||
+    value.time_zone !== "Asia/Ho_Chi_Minh" ||
+    value.transaction_status_semantics !==
+      "current_recorded_status_of_orders_created_in_window_not_historical_status_or_provider_attempts" ||
+    !businessRate(value.payment_success_rate) ||
+    !businessMeasured(value.first_time_payers, false, true) ||
+    !record(value.previous_period) ||
+    !adminWindow(value.previous_period.window) ||
+    adminTimestampNanos(value.previous_period.window.to) !==
+      adminTimestampNanos(value.window.from) ||
+    adminTimestampNanos(value.previous_period.window.to) -
+      adminTimestampNanos(value.previous_period.window.from) !==
+      adminTimestampNanos(value.window.to) - adminTimestampNanos(value.window.from) ||
+    !businessMeasured(value.previous_period.paid_revenue_vnd) ||
+    !businessMeasured(value.previous_period.delta_vnd, true) ||
+    !businessMeasured(value.previous_period.delta_percent, true)
+  )
+    throw new Error("INVALID_RESPONSE");
   for (const key of ["transactions", "pending", "failed", "cancelled", "expired", "paid_count"])
     if (!nonNegativeInteger(value[key])) throw new Error("INVALID_RESPONSE");
   // Created-order status rate and paid-time revenue/count use different clocks.
-  if (value.payment_success_rate.denominator !== value.transactions) throw new Error("INVALID_RESPONSE");
+  if (value.payment_success_rate.denominator !== value.transactions)
+    throw new Error("INVALID_RESPONSE");
   for (const key of ["paid_revenue_vnd", "aov_vnd", "mrr", "arr", "refunds"])
-    if (!businessMeasured(value[key]) || (["mrr", "arr", "refunds"].includes(key) && (value[key] as BusinessMeasuredValue).availability === "available")) throw new Error("INVALID_RESPONSE");
-  const seriesOK = Array.isArray(value.series) && value.series.length <= 367 && value.series.every((item) => record(item) && validDate(item.at) && nonNegativeInteger(item.paid_count) && nonNegativeNumber(item.revenue_vnd));
-  const groupsOK = (items: unknown) => Array.isArray(items) && items.length <= 100 && items.every((item) => record(item) && typeof item.id === "string" && item.id.length > 0 && nonNegativeInteger(item.paid_count) && nonNegativeNumber(item.revenue_vnd));
-  if (!seriesOK || !groupsOK(value.by_plan) || !groupsOK(value.by_merchant)) throw new Error("INVALID_RESPONSE");
+    if (
+      !businessMeasured(value[key]) ||
+      (["mrr", "arr", "refunds"].includes(key) &&
+        (value[key] as BusinessMeasuredValue).availability === "available")
+    )
+      throw new Error("INVALID_RESPONSE");
+  const seriesOK =
+    Array.isArray(value.series) &&
+    value.series.length <= 367 &&
+    value.series.every(
+      (item) =>
+        record(item) &&
+        validDate(item.at) &&
+        nonNegativeInteger(item.paid_count) &&
+        nonNegativeNumber(item.revenue_vnd),
+    );
+  const groupsOK = (items: unknown) =>
+    Array.isArray(items) &&
+    items.length <= 100 &&
+    items.every(
+      (item) =>
+        record(item) &&
+        typeof item.id === "string" &&
+        item.id.length > 0 &&
+        nonNegativeInteger(item.paid_count) &&
+        nonNegativeNumber(item.revenue_vnd),
+    );
+  if (!seriesOK || !groupsOK(value.by_plan) || !groupsOK(value.by_merchant))
+    throw new Error("INVALID_RESPONSE");
+  // Additive paired-release fields: absent means unavailable, never a measured zero.
+  if (value.by_provider !== undefined && !groupsOK(value.by_provider))
+    throw new Error("INVALID_RESPONSE");
+  if (
+    value.payment_operations !== undefined &&
+    (!record(value.payment_operations) ||
+      [
+        "unsettled_orders",
+        "credit_grant_pending",
+        "credit_grant_failed",
+        "paid_after_expiry",
+        "reconciled_orders",
+      ].some(
+        (k) =>
+          !Number.isSafeInteger((value.payment_operations as Record<string, unknown>)[k]) ||
+          Number((value.payment_operations as Record<string, unknown>)[k]) < 0,
+      ))
+  )
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as AdminRevenueV2;
 }
 export function parseAdminMerchants(value: unknown): AdminMerchantsV2 {
-  if (!record(value) || !paged(value.limit, value.offset) || !nonNegativeInteger(value.total) || !Array.isArray(value.items) || value.items.length > Number(value.limit) ||
-      !value.items.every((item) => record(item) && uuidRE.test(String(item.id)) && nullableString(item.name) && validDate(item.created_at) && nonNegativeInteger(item.customers))) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !paged(value.limit, value.offset) ||
+    !nonNegativeInteger(value.total) ||
+    !Array.isArray(value.items) ||
+    value.items.length > Number(value.limit) ||
+    !value.items.every(
+      (item) =>
+        record(item) &&
+        uuidRE.test(String(item.id)) &&
+        nullableString(item.name) &&
+        validDate(item.created_at) &&
+        nonNegativeInteger(item.customers),
+    )
+  )
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as AdminMerchantsV2;
 }
 export function parseAuditSecurity(value: unknown): AdminAuditSecurityV2 {
-  if (!record(value) || !paged(value.limit, value.offset) || !nonNegativeInteger(value.total_events) || !nullableDate(value.last_recorded_at) || !Array.isArray(value.items) || value.items.length > Number(value.limit) ||
-      !value.items.every((item) => record(item) && typeof item.route === "string" && typeof item.outcome === "string" && nonNegativeInteger(item.events) && validDate(item.last_recorded_at))) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !paged(value.limit, value.offset) ||
+    !nonNegativeInteger(value.total_events) ||
+    !nullableDate(value.last_recorded_at) ||
+    !Array.isArray(value.items) ||
+    value.items.length > Number(value.limit) ||
+    !value.items.every(
+      (item) =>
+        record(item) &&
+        typeof item.route === "string" &&
+        typeof item.outcome === "string" &&
+        nonNegativeInteger(item.events) &&
+        validDate(item.last_recorded_at),
+    )
+  )
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as AdminAuditSecurityV2;
 }
 
-export interface AnalyticsBreakdownV2 { key: string; events: number }
-export interface AnalyticsRankingV2 { availability: AnalyticsAvailability; items: AnalyticsBreakdownV2[]; reason?: string }
+export interface AnalyticsBreakdownV2 {
+  key: string;
+  events: number;
+}
+export interface AnalyticsRankingV2 {
+  availability: AnalyticsAvailability;
+  items: AnalyticsBreakdownV2[];
+  reason?: string;
+}
 export interface AnalyticsRetentionV2 {
   availability: AnalyticsAvailability;
   cohort_users: number | null;
@@ -559,7 +894,13 @@ export interface AnalyticsGeographySurfaceV2 {
   covered_events: number | null;
   unknown_events: number | null;
   region_coverage_percent: MeasuredValue;
-  regions: { country_code: string; region_code: string; region_name?: string; accuracy_class: string; events: number }[];
+  regions: {
+    country_code: string;
+    region_code: string;
+    region_name?: string;
+    accuracy_class: string;
+    events: number;
+  }[];
 }
 export interface AnalyticsQualitySurfaceV2 {
   surface: "website" | "studio";
@@ -579,16 +920,68 @@ export interface AnalyticsQualitySurfaceV2 {
 // Foundation partial evidence is distinct from the numeric analytics envelope.
 export type FoundationAvailability = AnalyticsAvailability | "partial";
 export const foundationMetricIDs = [
-  "website_users", "website_sessions", "website_session_frequency", "website_returning_visitors", "website_engagement", "website_realtime", "website_acquisition", "website_to_signup_conversion",
-  "studio_users", "studio_sessions", "studio_engagement", "studio_session_frequency", "studio_retention_d7", "studio_realtime", "studio_active_shops",
-  "website_geo_coverage", "studio_geo_coverage", "livestream_concurrency", "successful_sessions_count", "failed_sessions_count", "ai_live_hours_per_shop_week", "time_to_first_live_ms", "comment_answer_correctness_rate", "shops_live_week4", "live_retention_week4", "trial_paid_status", "trial_to_paid_conversion", "provider_cost_per_live_minute", "configured_provider_rate_per_minute",
-  "sean_ellis_score", "voice_score", "request_volume", "request_error_rate", "request_latency_p95_ms", "dependency_health", "queue_delivery_drop_rate", "service_saturation", "service_freshness", "website_source_freshness", "studio_source_freshness", "llm_error_rate", "tts_error_rate", "lemonslice_error_rate", "slo_error_budget",
+  "website_users",
+  "website_sessions",
+  "website_session_frequency",
+  "website_returning_visitors",
+  "website_engagement",
+  "website_realtime",
+  "website_acquisition",
+  "website_to_signup_conversion",
+  "studio_users",
+  "studio_sessions",
+  "studio_engagement",
+  "studio_session_frequency",
+  "studio_retention_d7",
+  "studio_realtime",
+  "studio_active_shops",
+  "website_geo_coverage",
+  "studio_geo_coverage",
+  "livestream_concurrency",
+  "successful_sessions_count",
+  "failed_sessions_count",
+  "ai_live_hours_per_shop_week",
+  "time_to_first_live_ms",
+  "comment_answer_correctness_rate",
+  "shops_live_week4",
+  "live_retention_week4",
+  "trial_paid_status",
+  "trial_to_paid_conversion",
+  "provider_cost_per_live_minute",
+  "configured_provider_rate_per_minute",
+  "sean_ellis_score",
+  "voice_score",
+  "request_volume",
+  "request_error_rate",
+  "request_latency_p95_ms",
+  "dependency_health",
+  "queue_delivery_drop_rate",
+  "service_saturation",
+  "service_freshness",
+  "website_source_freshness",
+  "studio_source_freshness",
+  "llm_error_rate",
+  "tts_error_rate",
+  "lemonslice_error_rate",
+  "slo_error_budget",
 ] as const;
 export type FoundationMetricID = (typeof foundationMetricIDs)[number];
 export interface FoundationMetricV2 {
   id: FoundationMetricID;
-  category: "website" | "studio" | "geography" | "livestream" | "presentation" | "manual" | "operability";
-  unit: "count" | "sessions/user" | "seconds/session" | "percent" | "ratio" | "hours/shop/week" | "ms" | "USD/minute" | "score/10" | "state" | "seconds";
+  category:
+    "website" | "studio" | "geography" | "livestream" | "presentation" | "manual" | "operability";
+  unit:
+    | "count"
+    | "sessions/user"
+    | "seconds/session"
+    | "percent"
+    | "ratio"
+    | "hours/shop/week"
+    | "ms"
+    | "USD/minute"
+    | "score/10"
+    | "state"
+    | "seconds";
   availability: FoundationAvailability;
   value: number | null;
   reason: string;
@@ -612,152 +1005,806 @@ export interface AnalyticsDataQualityV2 {
   window: AdminWindow;
   time_zone: "UTC";
   availability: "partial";
-  reason: "catalog_contains_missing_or_partial_producers" | "analytics_unavailable_catalog_preserved";
+  reason:
+    "catalog_contains_missing_or_partial_producers" | "analytics_unavailable_catalog_preserved";
   metric_catalog: FoundationMetricV2[];
 }
 // Version 1 metadata and absent producers mirror the approved foundations.go catalog.
 // Targets describe reference thresholds; they never establish an observed value.
 type FoundationContractV1 = readonly [
-  category: FoundationMetricV2["category"], unit: FoundationMetricV2["unit"], kind: FoundationMetricV2["measurement_kind"],
-  source: string, route: string, scope: string, availability: FoundationAvailability, gap: string,
-  target: number | undefined, operator: FoundationMetricV2["target_operator"],
+  category: FoundationMetricV2["category"],
+  unit: FoundationMetricV2["unit"],
+  kind: FoundationMetricV2["measurement_kind"],
+  source: string,
+  route: string,
+  scope: string,
+  availability: FoundationAvailability,
+  gap: string,
+  target: number | undefined,
+  operator: FoundationMetricV2["target_operator"],
 ];
 const foundationContractsV1 = {
-  website_users: ["website", "count", "observed", "consented_web_traffic_events", "/api/v1/platform-admin/analytics/web", "consented_visitors_not_accounts", "unknown", "read_source_route_with_trusted_history_coverage", undefined, undefined],
-  website_sessions: ["website", "count", "observed", "consented_web_traffic_events", "/api/v1/platform-admin/analytics/web", "consented_session_ids", "unknown", "read_source_route_with_trusted_history_coverage", undefined, undefined],
-  website_session_frequency: ["website", "sessions/user", "derived", "consented_web_traffic_events", "/api/v1/platform-admin/analytics/web", "sessions_per_consented_visitor_in_window", "unknown", "read_source_route_with_nonempty_user_denominator", undefined, undefined],
-  website_returning_visitors: ["website", "count", "unsupported", "consented_web_traffic_events", "/api/v1/platform-admin/analytics/web", "returning_consented_visitors_not_accounts", "unsupported", "no_reviewed_admin_returning_visitor_history_aggregate", undefined, undefined],
-  website_engagement: ["website", "seconds/session", "derived", "consented_visible_heartbeats", "/api/v1/platform-admin/analytics/web", "visible_event_intervals_capped_at_45_seconds_not_continuous_attention", "unknown", "read_source_route_with_heartbeat_and_history_coverage", undefined, undefined],
-  website_realtime: ["website", "count", "observed", "consented_website_heartbeat", "/api/v1/platform-admin/analytics/realtime", "active_visitors_in_5m_not_livestreams", "unknown", "read_source_route_with_heartbeat_coverage", undefined, undefined],
-  website_acquisition: ["website", "count", "unsupported", "consented_web_traffic_events", "/api/v1/platform-admin/analytics/web", "acquisition_channels", "unsupported", "referrer_host_exists_but_no_reviewed_admin_acquisition_channel_aggregate", undefined, undefined],
-  website_to_signup_conversion: ["website", "percent", "unsupported", "none", "/api/v1/platform-admin/overview", "visitor_to_customer_identity_join", "unsupported", "no_reviewed_consented_website_visitor_to_customer_identity_attribution", undefined, undefined],
-  studio_users: ["studio", "count", "observed", "consented_authenticated_product_usage_events", "/api/v1/platform-admin/analytics/studio", "consented_workspace_user_pairs_not_accounts", "unknown", "read_source_route_with_trusted_history_coverage", undefined, undefined],
-  studio_sessions: ["studio", "count", "observed", "consented_authenticated_product_usage_events", "/api/v1/platform-admin/analytics/studio", "authenticated_session_ids", "unknown", "read_source_route_with_trusted_history_coverage", undefined, undefined],
-  studio_engagement: ["studio", "seconds/session", "derived", "consented_studio_visible_heartbeats", "/api/v1/platform-admin/analytics/studio", "visible_event_intervals_capped_at_45_seconds_not_continuous_attention", "unknown", "read_source_route_with_heartbeat_and_history_coverage", undefined, undefined],
-  studio_session_frequency: ["studio", "sessions/user", "derived", "consented_authenticated_product_usage_events", "/api/v1/platform-admin/analytics/studio", "sessions_per_authenticated_user_in_window", "unknown", "read_source_route_with_nonempty_user_denominator", undefined, undefined],
-  studio_retention_d7: ["studio", "ratio", "derived", "consented_authenticated_product_usage_events", "/api/v1/platform-admin/analytics/studio", "repeat_activity_not_signup_or_live_retention", "unknown", "read_source_route_with_complete_eight_day_followup", undefined, undefined],
-  studio_realtime: ["studio", "count", "observed", "consented_studio_heartbeat", "/api/v1/platform-admin/analytics/realtime", "online_authenticated_users_in_2m_not_livestreams", "unknown", "read_source_route_with_heartbeat_coverage", undefined, undefined],
-  studio_active_shops: ["studio", "count", "unsupported", "consented_authenticated_product_usage_events", "/api/v1/platform-admin/analytics/studio", "distinct_active_tenants", "unsupported", "tenant_scope_exists_but_no_reviewed_admin_distinct_active_shop_aggregate", undefined, undefined],
-  website_geo_coverage: ["geography", "percent", "derived", "consented_coarse_regions", "/api/v1/platform-admin/data-quality", "observed_website_events_unknown_regions_retained", "unknown", "analytics_quality_unavailable", undefined, undefined],
-  studio_geo_coverage: ["geography", "percent", "derived", "consented_coarse_regions", "/api/v1/platform-admin/data-quality", "observed_studio_events_unknown_regions_retained", "unknown", "analytics_quality_unavailable", undefined, undefined],
-  livestream_concurrency: ["livestream", "count", "unsupported", "stream_sessions_business_status", "/api/v1/platform-admin/dashboard", "current_provider_confirmed_on_air_sessions", "partial", "business_live_status_has_no_freshness_or_current_provider_confirmation", undefined, undefined],
-  successful_sessions_count: ["presentation", "count", "observed", "platform_admin_business_executions_v1", "/api/v1/platform-admin/dashboard", "distinct_final_business_sessions_last_execution_ended_after_evidenced_broadcast", "unknown", "window_measurement_served_by_dashboard_route", 8, "gte"],
-  failed_sessions_count: ["presentation", "count", "observed", "platform_admin_business_executions_v1", "/api/v1/platform-admin/dashboard", "distinct_final_business_sessions_last_execution_failed", "unknown", "window_measurement_served_by_dashboard_route", undefined, undefined],
-  ai_live_hours_per_shop_week: ["presentation", "hours/shop/week", "derived", "platform_admin_business_executions_v1", "/api/v1/platform-admin/dashboard", "exact_generation_first_evidenced_broadcast_to_terminal_per_live_shop_week", "unknown", "window_measurement_served_by_dashboard_route", 2, "gte"],
-  time_to_first_live_ms: ["presentation", "ms", "derived", "platform_admin_business_cohorts_v1", "/api/v1/platform-admin/dashboard", "median_workspace_creation_to_first_evidenced_broadcast_not_yet_live_excluded", "unknown", "window_measurement_served_by_dashboard_route", 1800000, "lte"],
-  comment_answer_correctness_rate: ["presentation", "percent", "unsupported", "none", "/api/v1/platform-admin/dashboard", "reviewed_delivered_answers", "unsupported", "no_correlated_delivered_answer_review_rubric_or_complete_denominator", 70, "gte"],
-  shops_live_week4: ["presentation", "count", "derived", "platform_admin_business_cohorts_v1+platform_admin_business_executions_v1", "/api/v1/platform-admin/dashboard", "mature_first_live_cohort_shops_with_evidenced_broadcast_21d_to_28d", "unknown", "window_measurement_served_by_dashboard_route", 2, "gte"],
-  live_retention_week4: ["presentation", "percent", "unsupported", "platform_admin_business_cohorts_v1", "/api/v1/platform-admin/dashboard", "mature_workspace_cohort_week_four_live_retention_not_studio_activity", "unsupported", "no_complete_week_four_live_cohort_followup_not_product_user_retention", undefined, undefined],
-  trial_paid_status: ["presentation", "count", "observed", "canonical_current_subscriptions_and_valid_payment_orders", "/api/v1/platform-admin/users", "current_subscription_status_separate_from_historical_payment", "partial", "current_subscription_facts_available_on_users_trial_enrollment_and_aggregate_not_produced", 1, "gte"],
-  trial_to_paid_conversion: ["presentation", "percent", "unsupported", "none", "/api/v1/platform-admin/dashboard", "historical_trial_enrollment_to_paid_transition", "unsupported", "no_canonical_trial_enrollment_or_trial_to_payment_attribution", undefined, undefined],
-  provider_cost_per_live_minute: ["presentation", "USD/minute", "unsupported", "none", "/api/v1/platform-admin/dashboard", "actual_vendor_billable_cost_over_actual_on_air_minutes", "unsupported", "actual_vendor_bill_coverage_and_complete_on_air_minute_denominator_missing", undefined, undefined],
-  configured_provider_rate_per_minute: ["presentation", "USD/minute", "configured_estimate", "operator_configured_provider_rates", "/api/v1/platform-admin/data-quality", "sum_of_configured_rates_assumes_all_four_providers_per_minute_not_actual_live_cost", "unknown", "all_four_finite_nonnegative_cost_inputs_required", undefined, undefined],
-  sean_ellis_score: ["manual", "percent", "manual", "none", "/api/v1/platform-admin/feedback/summary", "dedicated_manual_survey_rubric", "unsupported", "no_dedicated_sean_ellis_question_response_and_eligible_denominator", undefined, undefined],
-  voice_score: ["manual", "score/10", "manual", "none", "/api/v1/platform-admin/feedback/summary", "dedicated_manual_voice_review_rubric", "unsupported", "no_dedicated_voice_review_form_and_rubric_not_generic_feedback_rating", undefined, undefined],
-  request_volume: ["operability", "count", "unsupported", "request_logs_and_sampled_traces", "/api/v1/platform-admin/data-quality", "complete_bounded_service_requests", "unsupported", "no_privacy_safe_complete_request_aggregate_admin_read_model", undefined, undefined],
-  request_error_rate: ["operability", "percent", "unsupported", "request_logs_and_sampled_traces", "/api/v1/platform-admin/data-quality", "service_errors_over_all_requests", "unsupported", "no_complete_service_request_denominator_and_error_classification", undefined, undefined],
-  request_latency_p95_ms: ["operability", "ms", "unsupported", "request_logs_and_sampled_traces", "/api/v1/platform-admin/data-quality", "complete_bounded_service_request_duration_distribution", "unsupported", "no_complete_request_duration_histogram_admin_read_model", undefined, undefined],
-  dependency_health: ["operability", "state", "unsupported", "process_local_realtime_consumer_state", "/api/v1/platform-admin/data-quality", "whole_service_dependency_or_provider_health", "partial", "local_consumer_state_not_complete_dependency_health_no_admin_bridge", undefined, undefined],
-  queue_delivery_drop_rate: ["operability", "percent", "unsupported", "process_local_realtime_prometheus", "/api/v1/platform-admin/data-quality", "subscriber_delivery_attempts_not_published_events", "unsupported", "no_durable_windowed_delivered_plus_dropped_denominator_admin_read_model", undefined, undefined],
-  service_saturation: ["operability", "percent", "unsupported", "process_local_realtime_subscriber_gauges", "/api/v1/platform-admin/data-quality", "resource_utilization_over_configured_capacity", "unsupported", "no_capacity_denominator_or_bounded_admin_saturation_read_model", undefined, undefined],
-  service_freshness: ["operability", "seconds", "unsupported", "analytics_ingestion_freshness_only", "/api/v1/platform-admin/data-quality", "whole_service_heartbeat_coverage", "partial", "analytics_event_freshness_not_whole_service_heartbeat_coverage", undefined, undefined],
-  website_source_freshness: ["operability", "seconds", "derived", "consented_web_traffic_events", "/api/v1/platform-admin/data-quality", "latest_ingestion_in_selected_window_not_service_health", "unknown", "analytics_quality_unavailable", undefined, undefined],
-  studio_source_freshness: ["operability", "seconds", "derived", "consented_authenticated_product_usage_events", "/api/v1/platform-admin/data-quality", "latest_ingestion_in_selected_window_not_service_health", "unknown", "analytics_quality_unavailable", undefined, undefined],
-  llm_error_rate: ["operability", "percent", "unsupported", "none", "/api/v1/platform-admin/dashboard", "all_provider_attempts", "unsupported", "no_complete_provider_attempt_denominator", undefined, undefined],
-  tts_error_rate: ["operability", "percent", "unsupported", "none", "/api/v1/platform-admin/dashboard", "all_provider_attempts", "unsupported", "no_complete_provider_attempt_denominator", undefined, undefined],
-  lemonslice_error_rate: ["operability", "percent", "unsupported", "none", "/api/v1/platform-admin/dashboard", "all_provider_attempts", "unsupported", "no_complete_provider_attempt_denominator", undefined, undefined],
-  slo_error_budget: ["operability", "percent", "unsupported", "none", "/api/v1/platform-admin/data-quality", "configured_slo_over_complete_measurement", "unsupported", "no_configured_slo_target_and_complete_measurement", undefined, undefined],
+  website_users: [
+    "website",
+    "count",
+    "observed",
+    "consented_web_traffic_events",
+    "/api/v1/platform-admin/analytics/web",
+    "consented_visitors_not_accounts",
+    "unknown",
+    "read_source_route_with_trusted_history_coverage",
+    undefined,
+    undefined,
+  ],
+  website_sessions: [
+    "website",
+    "count",
+    "observed",
+    "consented_web_traffic_events",
+    "/api/v1/platform-admin/analytics/web",
+    "consented_session_ids",
+    "unknown",
+    "read_source_route_with_trusted_history_coverage",
+    undefined,
+    undefined,
+  ],
+  website_session_frequency: [
+    "website",
+    "sessions/user",
+    "derived",
+    "consented_web_traffic_events",
+    "/api/v1/platform-admin/analytics/web",
+    "sessions_per_consented_visitor_in_window",
+    "unknown",
+    "read_source_route_with_nonempty_user_denominator",
+    undefined,
+    undefined,
+  ],
+  website_returning_visitors: [
+    "website",
+    "count",
+    "unsupported",
+    "consented_web_traffic_events",
+    "/api/v1/platform-admin/analytics/web",
+    "returning_consented_visitors_not_accounts",
+    "unsupported",
+    "no_reviewed_admin_returning_visitor_history_aggregate",
+    undefined,
+    undefined,
+  ],
+  website_engagement: [
+    "website",
+    "seconds/session",
+    "derived",
+    "consented_visible_heartbeats",
+    "/api/v1/platform-admin/analytics/web",
+    "visible_event_intervals_capped_at_45_seconds_not_continuous_attention",
+    "unknown",
+    "read_source_route_with_heartbeat_and_history_coverage",
+    undefined,
+    undefined,
+  ],
+  website_realtime: [
+    "website",
+    "count",
+    "observed",
+    "consented_website_heartbeat",
+    "/api/v1/platform-admin/analytics/realtime",
+    "active_visitors_in_5m_not_livestreams",
+    "unknown",
+    "read_source_route_with_heartbeat_coverage",
+    undefined,
+    undefined,
+  ],
+  website_acquisition: [
+    "website",
+    "count",
+    "unsupported",
+    "consented_web_traffic_events",
+    "/api/v1/platform-admin/analytics/web",
+    "acquisition_channels",
+    "unsupported",
+    "referrer_host_exists_but_no_reviewed_admin_acquisition_channel_aggregate",
+    undefined,
+    undefined,
+  ],
+  website_to_signup_conversion: [
+    "website",
+    "percent",
+    "unsupported",
+    "none",
+    "/api/v1/platform-admin/overview",
+    "visitor_to_customer_identity_join",
+    "unsupported",
+    "no_reviewed_consented_website_visitor_to_customer_identity_attribution",
+    undefined,
+    undefined,
+  ],
+  studio_users: [
+    "studio",
+    "count",
+    "observed",
+    "consented_authenticated_product_usage_events",
+    "/api/v1/platform-admin/analytics/studio",
+    "consented_workspace_user_pairs_not_accounts",
+    "unknown",
+    "read_source_route_with_trusted_history_coverage",
+    undefined,
+    undefined,
+  ],
+  studio_sessions: [
+    "studio",
+    "count",
+    "observed",
+    "consented_authenticated_product_usage_events",
+    "/api/v1/platform-admin/analytics/studio",
+    "authenticated_session_ids",
+    "unknown",
+    "read_source_route_with_trusted_history_coverage",
+    undefined,
+    undefined,
+  ],
+  studio_engagement: [
+    "studio",
+    "seconds/session",
+    "derived",
+    "consented_studio_visible_heartbeats",
+    "/api/v1/platform-admin/analytics/studio",
+    "visible_event_intervals_capped_at_45_seconds_not_continuous_attention",
+    "unknown",
+    "read_source_route_with_heartbeat_and_history_coverage",
+    undefined,
+    undefined,
+  ],
+  studio_session_frequency: [
+    "studio",
+    "sessions/user",
+    "derived",
+    "consented_authenticated_product_usage_events",
+    "/api/v1/platform-admin/analytics/studio",
+    "sessions_per_authenticated_user_in_window",
+    "unknown",
+    "read_source_route_with_nonempty_user_denominator",
+    undefined,
+    undefined,
+  ],
+  studio_retention_d7: [
+    "studio",
+    "ratio",
+    "derived",
+    "consented_authenticated_product_usage_events",
+    "/api/v1/platform-admin/analytics/studio",
+    "repeat_activity_not_signup_or_live_retention",
+    "unknown",
+    "read_source_route_with_complete_eight_day_followup",
+    undefined,
+    undefined,
+  ],
+  studio_realtime: [
+    "studio",
+    "count",
+    "observed",
+    "consented_studio_heartbeat",
+    "/api/v1/platform-admin/analytics/realtime",
+    "online_authenticated_users_in_2m_not_livestreams",
+    "unknown",
+    "read_source_route_with_heartbeat_coverage",
+    undefined,
+    undefined,
+  ],
+  studio_active_shops: [
+    "studio",
+    "count",
+    "unsupported",
+    "consented_authenticated_product_usage_events",
+    "/api/v1/platform-admin/analytics/studio",
+    "distinct_active_tenants",
+    "unsupported",
+    "tenant_scope_exists_but_no_reviewed_admin_distinct_active_shop_aggregate",
+    undefined,
+    undefined,
+  ],
+  website_geo_coverage: [
+    "geography",
+    "percent",
+    "derived",
+    "consented_coarse_regions",
+    "/api/v1/platform-admin/data-quality",
+    "observed_website_events_unknown_regions_retained",
+    "unknown",
+    "analytics_quality_unavailable",
+    undefined,
+    undefined,
+  ],
+  studio_geo_coverage: [
+    "geography",
+    "percent",
+    "derived",
+    "consented_coarse_regions",
+    "/api/v1/platform-admin/data-quality",
+    "observed_studio_events_unknown_regions_retained",
+    "unknown",
+    "analytics_quality_unavailable",
+    undefined,
+    undefined,
+  ],
+  livestream_concurrency: [
+    "livestream",
+    "count",
+    "unsupported",
+    "stream_sessions_business_status",
+    "/api/v1/platform-admin/dashboard",
+    "current_provider_confirmed_on_air_sessions",
+    "partial",
+    "business_live_status_has_no_freshness_or_current_provider_confirmation",
+    undefined,
+    undefined,
+  ],
+  successful_sessions_count: [
+    "presentation",
+    "count",
+    "observed",
+    "platform_admin_business_executions_v1",
+    "/api/v1/platform-admin/dashboard",
+    "distinct_final_business_sessions_last_execution_ended_after_evidenced_broadcast",
+    "unknown",
+    "window_measurement_served_by_dashboard_route",
+    8,
+    "gte",
+  ],
+  failed_sessions_count: [
+    "presentation",
+    "count",
+    "observed",
+    "platform_admin_business_executions_v1",
+    "/api/v1/platform-admin/dashboard",
+    "distinct_final_business_sessions_last_execution_failed",
+    "unknown",
+    "window_measurement_served_by_dashboard_route",
+    undefined,
+    undefined,
+  ],
+  ai_live_hours_per_shop_week: [
+    "presentation",
+    "hours/shop/week",
+    "derived",
+    "platform_admin_business_executions_v1",
+    "/api/v1/platform-admin/dashboard",
+    "exact_generation_first_evidenced_broadcast_to_terminal_per_live_shop_week",
+    "unknown",
+    "window_measurement_served_by_dashboard_route",
+    2,
+    "gte",
+  ],
+  time_to_first_live_ms: [
+    "presentation",
+    "ms",
+    "derived",
+    "platform_admin_business_cohorts_v1",
+    "/api/v1/platform-admin/dashboard",
+    "median_workspace_creation_to_first_evidenced_broadcast_not_yet_live_excluded",
+    "unknown",
+    "window_measurement_served_by_dashboard_route",
+    1800000,
+    "lte",
+  ],
+  comment_answer_correctness_rate: [
+    "presentation",
+    "percent",
+    "unsupported",
+    "none",
+    "/api/v1/platform-admin/dashboard",
+    "reviewed_delivered_answers",
+    "unsupported",
+    "no_correlated_delivered_answer_review_rubric_or_complete_denominator",
+    70,
+    "gte",
+  ],
+  shops_live_week4: [
+    "presentation",
+    "count",
+    "derived",
+    "platform_admin_business_cohorts_v1+platform_admin_business_executions_v1",
+    "/api/v1/platform-admin/dashboard",
+    "mature_first_live_cohort_shops_with_evidenced_broadcast_21d_to_28d",
+    "unknown",
+    "window_measurement_served_by_dashboard_route",
+    2,
+    "gte",
+  ],
+  live_retention_week4: [
+    "presentation",
+    "percent",
+    "unsupported",
+    "platform_admin_business_cohorts_v1",
+    "/api/v1/platform-admin/dashboard",
+    "mature_workspace_cohort_week_four_live_retention_not_studio_activity",
+    "unsupported",
+    "no_complete_week_four_live_cohort_followup_not_product_user_retention",
+    undefined,
+    undefined,
+  ],
+  trial_paid_status: [
+    "presentation",
+    "count",
+    "observed",
+    "canonical_current_subscriptions_and_valid_payment_orders",
+    "/api/v1/platform-admin/users",
+    "current_subscription_status_separate_from_historical_payment",
+    "partial",
+    "current_subscription_facts_available_on_users_trial_enrollment_and_aggregate_not_produced",
+    1,
+    "gte",
+  ],
+  trial_to_paid_conversion: [
+    "presentation",
+    "percent",
+    "unsupported",
+    "none",
+    "/api/v1/platform-admin/dashboard",
+    "historical_trial_enrollment_to_paid_transition",
+    "unsupported",
+    "no_canonical_trial_enrollment_or_trial_to_payment_attribution",
+    undefined,
+    undefined,
+  ],
+  provider_cost_per_live_minute: [
+    "presentation",
+    "USD/minute",
+    "unsupported",
+    "none",
+    "/api/v1/platform-admin/dashboard",
+    "actual_vendor_billable_cost_over_actual_on_air_minutes",
+    "unsupported",
+    "actual_vendor_bill_coverage_and_complete_on_air_minute_denominator_missing",
+    undefined,
+    undefined,
+  ],
+  configured_provider_rate_per_minute: [
+    "presentation",
+    "USD/minute",
+    "configured_estimate",
+    "operator_configured_provider_rates",
+    "/api/v1/platform-admin/data-quality",
+    "sum_of_configured_rates_assumes_all_four_providers_per_minute_not_actual_live_cost",
+    "unknown",
+    "all_four_finite_nonnegative_cost_inputs_required",
+    undefined,
+    undefined,
+  ],
+  sean_ellis_score: [
+    "manual",
+    "percent",
+    "manual",
+    "none",
+    "/api/v1/platform-admin/feedback/summary",
+    "dedicated_manual_survey_rubric",
+    "unsupported",
+    "no_dedicated_sean_ellis_question_response_and_eligible_denominator",
+    undefined,
+    undefined,
+  ],
+  voice_score: [
+    "manual",
+    "score/10",
+    "manual",
+    "none",
+    "/api/v1/platform-admin/feedback/summary",
+    "dedicated_manual_voice_review_rubric",
+    "unsupported",
+    "no_dedicated_voice_review_form_and_rubric_not_generic_feedback_rating",
+    undefined,
+    undefined,
+  ],
+  request_volume: [
+    "operability",
+    "count",
+    "unsupported",
+    "request_logs_and_sampled_traces",
+    "/api/v1/platform-admin/data-quality",
+    "complete_bounded_service_requests",
+    "unsupported",
+    "no_privacy_safe_complete_request_aggregate_admin_read_model",
+    undefined,
+    undefined,
+  ],
+  request_error_rate: [
+    "operability",
+    "percent",
+    "unsupported",
+    "request_logs_and_sampled_traces",
+    "/api/v1/platform-admin/data-quality",
+    "service_errors_over_all_requests",
+    "unsupported",
+    "no_complete_service_request_denominator_and_error_classification",
+    undefined,
+    undefined,
+  ],
+  request_latency_p95_ms: [
+    "operability",
+    "ms",
+    "unsupported",
+    "request_logs_and_sampled_traces",
+    "/api/v1/platform-admin/data-quality",
+    "complete_bounded_service_request_duration_distribution",
+    "unsupported",
+    "no_complete_request_duration_histogram_admin_read_model",
+    undefined,
+    undefined,
+  ],
+  dependency_health: [
+    "operability",
+    "state",
+    "unsupported",
+    "process_local_realtime_consumer_state",
+    "/api/v1/platform-admin/data-quality",
+    "whole_service_dependency_or_provider_health",
+    "partial",
+    "local_consumer_state_not_complete_dependency_health_no_admin_bridge",
+    undefined,
+    undefined,
+  ],
+  queue_delivery_drop_rate: [
+    "operability",
+    "percent",
+    "unsupported",
+    "process_local_realtime_prometheus",
+    "/api/v1/platform-admin/data-quality",
+    "subscriber_delivery_attempts_not_published_events",
+    "unsupported",
+    "no_durable_windowed_delivered_plus_dropped_denominator_admin_read_model",
+    undefined,
+    undefined,
+  ],
+  service_saturation: [
+    "operability",
+    "percent",
+    "unsupported",
+    "process_local_realtime_subscriber_gauges",
+    "/api/v1/platform-admin/data-quality",
+    "resource_utilization_over_configured_capacity",
+    "unsupported",
+    "no_capacity_denominator_or_bounded_admin_saturation_read_model",
+    undefined,
+    undefined,
+  ],
+  service_freshness: [
+    "operability",
+    "seconds",
+    "unsupported",
+    "analytics_ingestion_freshness_only",
+    "/api/v1/platform-admin/data-quality",
+    "whole_service_heartbeat_coverage",
+    "partial",
+    "analytics_event_freshness_not_whole_service_heartbeat_coverage",
+    undefined,
+    undefined,
+  ],
+  website_source_freshness: [
+    "operability",
+    "seconds",
+    "derived",
+    "consented_web_traffic_events",
+    "/api/v1/platform-admin/data-quality",
+    "latest_ingestion_in_selected_window_not_service_health",
+    "unknown",
+    "analytics_quality_unavailable",
+    undefined,
+    undefined,
+  ],
+  studio_source_freshness: [
+    "operability",
+    "seconds",
+    "derived",
+    "consented_authenticated_product_usage_events",
+    "/api/v1/platform-admin/data-quality",
+    "latest_ingestion_in_selected_window_not_service_health",
+    "unknown",
+    "analytics_quality_unavailable",
+    undefined,
+    undefined,
+  ],
+  llm_error_rate: [
+    "operability",
+    "percent",
+    "unsupported",
+    "none",
+    "/api/v1/platform-admin/dashboard",
+    "all_provider_attempts",
+    "unsupported",
+    "no_complete_provider_attempt_denominator",
+    undefined,
+    undefined,
+  ],
+  tts_error_rate: [
+    "operability",
+    "percent",
+    "unsupported",
+    "none",
+    "/api/v1/platform-admin/dashboard",
+    "all_provider_attempts",
+    "unsupported",
+    "no_complete_provider_attempt_denominator",
+    undefined,
+    undefined,
+  ],
+  lemonslice_error_rate: [
+    "operability",
+    "percent",
+    "unsupported",
+    "none",
+    "/api/v1/platform-admin/dashboard",
+    "all_provider_attempts",
+    "unsupported",
+    "no_complete_provider_attempt_denominator",
+    undefined,
+    undefined,
+  ],
+  slo_error_budget: [
+    "operability",
+    "percent",
+    "unsupported",
+    "none",
+    "/api/v1/platform-admin/data-quality",
+    "configured_slo_over_complete_measurement",
+    "unsupported",
+    "no_configured_slo_target_and_complete_measurement",
+    undefined,
+    undefined,
+  ],
 } satisfies Record<FoundationMetricID, FoundationContractV1>;
 const measuredFoundationIDs = new Set<FoundationMetricID>([
-  "website_geo_coverage", "studio_geo_coverage", "website_source_freshness", "studio_source_freshness",
+  "website_geo_coverage",
+  "studio_geo_coverage",
+  "website_source_freshness",
+  "studio_source_freshness",
 ]);
 
 function foundationMetric(value: unknown): value is FoundationMetricV2 {
-  if (!record(value) || !(foundationMetricIDs as readonly unknown[]).includes(value.id) ||
-      !oneOf(value.category, ["website", "studio", "geography", "livestream", "presentation", "manual", "operability"]) ||
-      !oneOf(value.unit, ["count", "sessions/user", "seconds/session", "percent", "ratio", "hours/shop/week", "ms", "USD/minute", "score/10", "state", "seconds"]) ||
-      !oneOf(value.availability, ["available", "unknown", "unsupported", "unavailable", "partial"]) ||
-      !oneOf(value.measurement_kind, ["observed", "derived", "configured_estimate", "unsupported", "manual"]) ||
-      typeof value.reason !== "string" || typeof value.source !== "string" || typeof value.source_route !== "string" ||
-      !/^\/api\/v1\/platform-admin\/(?:analytics\/(?:web|studio|realtime)|overview|users|dashboard|feedback\/summary|data-quality)$/.test(value.source_route) ||
-      typeof value.coverage_scope !== "string" || typeof value.producer_gap !== "string" || !Array.isArray(value.blocked_cards) || value.blocked_cards.length > 44 ||
-      !value.blocked_cards.every((id) => (foundationMetricIDs as readonly unknown[]).includes(id)) || new Set(value.blocked_cards).size !== value.blocked_cards.length ||
-      !timestampValue(value.latest_source_event_at) || !measuredValue(value.source_freshness_seconds)) return false;
+  if (
+    !record(value) ||
+    !(foundationMetricIDs as readonly unknown[]).includes(value.id) ||
+    !oneOf(value.category, [
+      "website",
+      "studio",
+      "geography",
+      "livestream",
+      "presentation",
+      "manual",
+      "operability",
+    ]) ||
+    !oneOf(value.unit, [
+      "count",
+      "sessions/user",
+      "seconds/session",
+      "percent",
+      "ratio",
+      "hours/shop/week",
+      "ms",
+      "USD/minute",
+      "score/10",
+      "state",
+      "seconds",
+    ]) ||
+    !oneOf(value.availability, ["available", "unknown", "unsupported", "unavailable", "partial"]) ||
+    !oneOf(value.measurement_kind, [
+      "observed",
+      "derived",
+      "configured_estimate",
+      "unsupported",
+      "manual",
+    ]) ||
+    typeof value.reason !== "string" ||
+    typeof value.source !== "string" ||
+    typeof value.source_route !== "string" ||
+    !/^\/api\/v1\/platform-admin\/(?:analytics\/(?:web|studio|realtime)|overview|users|dashboard|feedback\/summary|data-quality)$/.test(
+      value.source_route,
+    ) ||
+    typeof value.coverage_scope !== "string" ||
+    typeof value.producer_gap !== "string" ||
+    !Array.isArray(value.blocked_cards) ||
+    value.blocked_cards.length > 44 ||
+    !value.blocked_cards.every((id) => (foundationMetricIDs as readonly unknown[]).includes(id)) ||
+    new Set(value.blocked_cards).size !== value.blocked_cards.length ||
+    !timestampValue(value.latest_source_event_at) ||
+    !measuredValue(value.source_freshness_seconds)
+  )
+    return false;
   const id = value.id as FoundationMetricID;
-  const [category, unit, kind, source, route, scope, availability, gap, target, operator] = foundationContractsV1[id];
-  if (value.category !== category || value.unit !== unit || value.measurement_kind !== kind || value.source !== source ||
-      value.source_route !== route || value.coverage_scope !== scope || value.target !== target || value.target_operator !== operator) return false;
+  const [category, unit, kind, source, route, scope, availability, gap, target, operator] =
+    foundationContractsV1[id];
+  if (
+    value.category !== category ||
+    value.unit !== unit ||
+    value.measurement_kind !== kind ||
+    value.source !== source ||
+    value.source_route !== route ||
+    value.coverage_scope !== scope ||
+    value.target !== target ||
+    value.target_operator !== operator
+  )
+    return false;
   const blockedBySelf = value.blocked_cards.length === 1 && value.blocked_cards[0] === id;
   if (measuredFoundationIDs.has(id)) {
-    if (!oneOf(value.availability, ["available", "unknown", "unsupported", "unavailable"])) return false;
+    if (!oneOf(value.availability, ["available", "unknown", "unsupported", "unavailable"]))
+      return false;
     if (value.availability === "available") {
       if (value.reason !== "recorded_consented_event_aggregate_in_selected_window") return false;
-    } else if (!blockedBySelf || ![gap, "valid_numeric_source_evidence_required"].includes(value.producer_gap)) return false;
-  } else if (id !== "configured_provider_rate_per_minute" &&
-      (value.availability !== availability || value.producer_gap !== gap || !blockedBySelf || value.reason !== gap)) return false;
+    } else if (
+      !blockedBySelf ||
+      ![gap, "valid_numeric_source_evidence_required"].includes(value.producer_gap)
+    )
+      return false;
+  } else if (
+    id !== "configured_provider_rate_per_minute" &&
+    (value.availability !== availability ||
+      value.producer_gap !== gap ||
+      !blockedBySelf ||
+      value.reason !== gap)
+  )
+    return false;
   if (value.availability === "available") {
-    if (!nonNegativeNumber(value.value) || (value.unit === "count" && !Number.isSafeInteger(value.value)) ||
-        (value.unit === "percent" && value.value > 100) || (value.unit === "ratio" && value.value > 1) ||
-        value.measurement_kind === "unsupported" || value.producer_gap !== "" || value.blocked_cards.length !== 0) return false;
+    if (
+      !nonNegativeNumber(value.value) ||
+      (value.unit === "count" && !Number.isSafeInteger(value.value)) ||
+      (value.unit === "percent" && value.value > 100) ||
+      (value.unit === "ratio" && value.value > 1) ||
+      value.measurement_kind === "unsupported" ||
+      value.producer_gap !== "" ||
+      value.blocked_cards.length !== 0
+    )
+      return false;
   } else if (value.value !== null) return false;
   if (value.target !== undefined || value.target_operator !== undefined) {
-    if (!nonNegativeNumber(value.target) || !oneOf(value.target_operator, ["gte", "lte"])) return false;
+    if (!nonNegativeNumber(value.target) || !oneOf(value.target_operator, ["gte", "lte"]))
+      return false;
   }
-  if (value.inputs !== undefined && (!Array.isArray(value.inputs) || value.inputs.length !== 4 || !value.inputs.every(costInput) || new Set(value.inputs.map((input) => input.provider)).size !== 4)) return false;
+  if (
+    value.inputs !== undefined &&
+    (!Array.isArray(value.inputs) ||
+      value.inputs.length !== 4 ||
+      !value.inputs.every(costInput) ||
+      new Set(value.inputs.map((input) => input.provider)).size !== 4)
+  )
+    return false;
   if (value.id === "configured_provider_rate_per_minute") {
-    if (value.measurement_kind !== "configured_estimate" || value.unit !== "USD/minute" || !Array.isArray(value.inputs)) return false;
-    if (value.availability !== "available" && (value.availability !== availability || value.producer_gap !== gap || !blockedBySelf || value.reason !== gap)) return false;
+    if (
+      value.measurement_kind !== "configured_estimate" ||
+      value.unit !== "USD/minute" ||
+      !Array.isArray(value.inputs)
+    )
+      return false;
+    if (
+      value.availability !== "available" &&
+      (value.availability !== availability ||
+        value.producer_gap !== gap ||
+        !blockedBySelf ||
+        value.reason !== gap)
+    )
+      return false;
     if (value.availability === "available") {
-      if (value.reason !== "configured_estimate_assumes_all_four_provider_rates_per_minute_not_actual_spend") return false;
+      if (
+        value.reason !==
+        "configured_estimate_assumes_all_four_provider_rates_per_minute_not_actual_spend"
+      )
+        return false;
       const inputs = value.inputs as CostInput[];
-      if (inputs.some((input) => input.availability !== "available" || input.value === null)) return false;
+      if (inputs.some((input) => input.availability !== "available" || input.value === null))
+        return false;
       const sum = inputs.reduce((total, input) => total + input.value!, 0);
-      if (!Number.isFinite(sum) || Math.abs(Number(value.value) - sum) > Math.max(1, sum) * 1e-12) return false;
+      if (!Number.isFinite(sum) || Math.abs(Number(value.value) - sum) > Math.max(1, sum) * 1e-12)
+        return false;
     }
   } else if (value.inputs !== undefined) return false;
   return true;
 }
 
 function parseAnalyticsRanking(value: unknown): AnalyticsRankingV2 | null {
-  if (!record(value) || !oneOf(value.availability, ["available", "unknown", "unsupported", "unavailable"]) ||
-      (value.reason !== undefined && typeof value.reason !== "string")) return null;
+  if (
+    !record(value) ||
+    !oneOf(value.availability, ["available", "unknown", "unsupported", "unavailable"]) ||
+    (value.reason !== undefined && typeof value.reason !== "string")
+  )
+    return null;
   const rawItems = value.items === null ? [] : value.items;
-  if (!Array.isArray(rawItems) || rawItems.length > 100 ||
-      !rawItems.every((item) => record(item) && typeof item.key === "string" && item.key.length > 0 && item.key.length <= 256 && nonNegativeInteger(item.events)) ||
-      (value.availability !== "available" && rawItems.length > 0)) return null;
-  return { availability: value.availability as AnalyticsAvailability, items: rawItems as AnalyticsBreakdownV2[], ...(typeof value.reason === "string" ? { reason: value.reason } : {}) };
+  if (
+    !Array.isArray(rawItems) ||
+    rawItems.length > 100 ||
+    !rawItems.every(
+      (item) =>
+        record(item) &&
+        typeof item.key === "string" &&
+        item.key.length > 0 &&
+        item.key.length <= 256 &&
+        nonNegativeInteger(item.events),
+    ) ||
+    (value.availability !== "available" && rawItems.length > 0)
+  )
+    return null;
+  return {
+    availability: value.availability as AnalyticsAvailability,
+    items: rawItems as AnalyticsBreakdownV2[],
+    ...(typeof value.reason === "string" ? { reason: value.reason } : {}),
+  };
 }
 function parseAnalyticsRetention(value: unknown): AnalyticsRetentionV2 | null {
-  if (!record(value) || !oneOf(value.availability, ["available", "unknown", "unsupported", "unavailable"]) ||
-      (value.reason !== undefined && typeof value.reason !== "string")) return null;
+  if (
+    !record(value) ||
+    !oneOf(value.availability, ["available", "unknown", "unsupported", "unavailable"]) ||
+    (value.reason !== undefined && typeof value.reason !== "string")
+  )
+    return null;
   if (value.availability !== "available") {
-    if (value.cohort_users !== null || value.returning_users !== null || value.rate !== null) return null;
+    if (value.cohort_users !== null || value.returning_users !== null || value.rate !== null)
+      return null;
   } else {
-    if (!nonNegativeInteger(value.cohort_users) || !nonNegativeInteger(value.returning_users) || Number(value.returning_users) > Number(value.cohort_users)) return null;
+    if (
+      !nonNegativeInteger(value.cohort_users) ||
+      !nonNegativeInteger(value.returning_users) ||
+      Number(value.returning_users) > Number(value.cohort_users)
+    )
+      return null;
     if (Number(value.cohort_users) === 0) {
       if (Number(value.returning_users) !== 0 || value.rate !== null) return null;
     } else if (!nonNegativeNumber(value.rate) || Number(value.rate) > 1) return null;
   }
   return value as unknown as AnalyticsRetentionV2;
 }
-function parseAnalyticsSurface(value: unknown, expected: "website" | "studio"): AnalyticsSurfaceReportV2 | null {
-  if (!record(value) || !oneOf(value.bucket, ["day", "week", "month", "year"]) || !record(value.summary) || !record(value.series)) return null;
+function parseAnalyticsSurface(
+  value: unknown,
+  expected: "website" | "studio",
+): AnalyticsSurfaceReportV2 | null {
+  if (
+    !record(value) ||
+    !oneOf(value.bucket, ["day", "week", "month", "year"]) ||
+    !record(value.summary) ||
+    !record(value.series)
+  )
+    return null;
   const summary = value.summary;
   if (summary.surface !== expected || !adminWindow(summary) || !validDate(summary.now)) return null;
-  for (const key of ["users", "sessions", "sessions_per_user", "average_engaged_seconds", "active_now", "active_30m", "dau", "wau", "mau"])
+  for (const key of [
+    "users",
+    "sessions",
+    "sessions_per_user",
+    "average_engaged_seconds",
+    "active_now",
+    "active_30m",
+    "dau",
+    "wau",
+    "mau",
+  ])
     if (!measuredValue(summary[key])) return null;
   const topRoutes = parseAnalyticsRanking(summary.top_routes);
   const topFeatures = parseAnalyticsRanking(summary.top_features);
   const retention = parseAnalyticsRetention(summary.retention_d7);
   if (!topRoutes || !topFeatures || !retention) return null;
   const rawPoints = value.series.points === null ? [] : value.series.points;
-  if (!oneOf(value.series.availability, ["available", "unknown", "unsupported", "unavailable"]) || value.series.bucket !== value.bucket ||
-      (value.series.reason !== undefined && typeof value.series.reason !== "string") || !Array.isArray(rawPoints) || rawPoints.length > 367 ||
-      !rawPoints.every((point) => record(point) && validDate(point.timestamp) && nonNegativeInteger(point.users) && nonNegativeInteger(point.sessions) && nonNegativeInteger(point.events)) ||
-      (value.series.availability !== "available" && rawPoints.length !== 0)) return null;
+  if (
+    !oneOf(value.series.availability, ["available", "unknown", "unsupported", "unavailable"]) ||
+    value.series.bucket !== value.bucket ||
+    (value.series.reason !== undefined && typeof value.series.reason !== "string") ||
+    !Array.isArray(rawPoints) ||
+    rawPoints.length > 367 ||
+    !rawPoints.every(
+      (point) =>
+        record(point) &&
+        validDate(point.timestamp) &&
+        nonNegativeInteger(point.users) &&
+        nonNegativeInteger(point.sessions) &&
+        nonNegativeInteger(point.events),
+    ) ||
+    (value.series.availability !== "available" && rawPoints.length !== 0)
+  )
+    return null;
   return {
     ...value,
-    summary: { ...summary, top_routes: topRoutes, top_features: topFeatures, retention_d7: retention },
+    summary: {
+      ...summary,
+      top_routes: topRoutes,
+      top_features: topFeatures,
+      retention_d7: retention,
+    },
     series: { ...value.series, points: rawPoints },
   } as unknown as AnalyticsSurfaceReportV2;
 }
@@ -772,18 +1819,56 @@ export function parseStudioAnalytics(value: unknown): AnalyticsSurfaceReportV2 {
   return parsed;
 }
 export function parseRealtime(value: unknown): AnalyticsRealtimeV2 {
-  if (!record(value) || !validDate(value.now) || !measuredValue(value.website_active_5m) || !measuredValue(value.website_active_30m) || !measuredValue(value.studio_online_2m)) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !validDate(value.now) ||
+    !measuredValue(value.website_active_5m) ||
+    !measuredValue(value.website_active_30m) ||
+    !measuredValue(value.studio_online_2m)
+  )
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as AnalyticsRealtimeV2;
 }
-function parseGeoSurface(value: unknown, expected: "website" | "studio"): AnalyticsGeographySurfaceV2 | null {
+function parseGeoSurface(
+  value: unknown,
+  expected: "website" | "studio",
+): AnalyticsGeographySurfaceV2 | null {
   const nullableCount = (v: unknown) => v === null || nonNegativeInteger(v);
   if (!record(value)) return null;
   const regions = value.regions === null ? [] : value.regions;
-  if (value.surface !== expected || !adminWindow(value) ||
-      !oneOf(value.availability, ["available", "unknown", "unsupported", "unavailable"]) || !oneOf(value.history_availability, ["available", "unknown", "unsupported", "unavailable"]) ||
-      typeof value.coverage_scope !== "string" || !nullableCount(value.total_events) || !nullableCount(value.covered_events) || !nullableCount(value.unknown_events) || !measuredValue(value.region_coverage_percent) ||
-      !Array.isArray(regions) || regions.length > 20 || !regions.every((region) => record(region) && typeof region.country_code === "string" && region.country_code.length <= 7 && typeof region.region_code === "string" && region.region_code.length <= 16 && (region.region_name === undefined || (typeof region.region_name === "string" && region.region_name.length <= 120)) && typeof region.accuracy_class === "string" && region.accuracy_class.length <= 16 && nonNegativeInteger(region.events))) return null;
-  if (value.total_events !== null && value.covered_events !== null && Number(value.covered_events) > Number(value.total_events)) return null;
+  if (
+    value.surface !== expected ||
+    !adminWindow(value) ||
+    !oneOf(value.availability, ["available", "unknown", "unsupported", "unavailable"]) ||
+    !oneOf(value.history_availability, ["available", "unknown", "unsupported", "unavailable"]) ||
+    typeof value.coverage_scope !== "string" ||
+    !nullableCount(value.total_events) ||
+    !nullableCount(value.covered_events) ||
+    !nullableCount(value.unknown_events) ||
+    !measuredValue(value.region_coverage_percent) ||
+    !Array.isArray(regions) ||
+    regions.length > 20 ||
+    !regions.every(
+      (region) =>
+        record(region) &&
+        typeof region.country_code === "string" &&
+        region.country_code.length <= 7 &&
+        typeof region.region_code === "string" &&
+        region.region_code.length <= 16 &&
+        (region.region_name === undefined ||
+          (typeof region.region_name === "string" && region.region_name.length <= 120)) &&
+        typeof region.accuracy_class === "string" &&
+        region.accuracy_class.length <= 16 &&
+        nonNegativeInteger(region.events),
+    )
+  )
+    return null;
+  if (
+    value.total_events !== null &&
+    value.covered_events !== null &&
+    Number(value.covered_events) > Number(value.total_events)
+  )
+    return null;
   return { ...value, regions } as unknown as AnalyticsGeographySurfaceV2;
 }
 export function parseGeography(value: unknown): AnalyticsGeographyV2 {
@@ -793,19 +1878,62 @@ export function parseGeography(value: unknown): AnalyticsGeographyV2 {
   if (!website || !studio) throw new Error("INVALID_RESPONSE");
   return { website, studio };
 }
-function qualitySurface(value: unknown, expected: "website" | "studio"): value is AnalyticsQualitySurfaceV2 {
-  if (!record(value) || value.surface !== expected || !adminWindow(value) || value.coverage_scope !== "observed_events" || !timestampValue(value.latest_ingested_event_at) || !timestampValue(value.latest_occurred_event_at)) return false;
-  if ((record(value.region_coverage_percent) && value.region_coverage_percent.availability === "available" && Number(value.region_coverage_percent.value) > 100) ||
-      (record(value.heartbeat_producer_available) && value.heartbeat_producer_available.availability === "available" && ![0, 1].includes(Number(value.heartbeat_producer_available.value)))) return false;
-  return ["source_freshness_seconds", "average_ingestion_lag_seconds", "heartbeat_producer_available", "region_coverage_percent", "consented_event_coverage", "duplicate_events", "rejected_events"].every((key) => measuredValue(value[key]));
+function qualitySurface(
+  value: unknown,
+  expected: "website" | "studio",
+): value is AnalyticsQualitySurfaceV2 {
+  if (
+    !record(value) ||
+    value.surface !== expected ||
+    !adminWindow(value) ||
+    value.coverage_scope !== "observed_events" ||
+    !timestampValue(value.latest_ingested_event_at) ||
+    !timestampValue(value.latest_occurred_event_at)
+  )
+    return false;
+  if (
+    (record(value.region_coverage_percent) &&
+      value.region_coverage_percent.availability === "available" &&
+      Number(value.region_coverage_percent.value) > 100) ||
+    (record(value.heartbeat_producer_available) &&
+      value.heartbeat_producer_available.availability === "available" &&
+      ![0, 1].includes(Number(value.heartbeat_producer_available.value)))
+  )
+    return false;
+  return [
+    "source_freshness_seconds",
+    "average_ingestion_lag_seconds",
+    "heartbeat_producer_available",
+    "region_coverage_percent",
+    "consented_event_coverage",
+    "duplicate_events",
+    "rejected_events",
+  ].every((key) => measuredValue(value[key]));
 }
 export function parseDataQuality(value: unknown): AnalyticsDataQualityV2 {
-  if (!record(value) || !qualitySurface(value.website, "website") || !qualitySurface(value.studio, "studio") ||
-      value.contract_version !== "1.0" || !validDate(value.observed_at) || !adminWindow(value.window) || adminTimestampNanos(value.window.to) - adminTimestampNanos(value.window.from) > 366n * 86400000000000n ||
-      !sameAdminWindow(value.website, value.window) || !sameAdminWindow(value.studio, value.window) || value.time_zone !== "UTC" || value.availability !== "partial" ||
-      !oneOf(value.reason, ["catalog_contains_missing_or_partial_producers", "analytics_unavailable_catalog_preserved"]) ||
-      !Array.isArray(value.metric_catalog) || value.metric_catalog.length !== 44 || !value.metric_catalog.every(foundationMetric) ||
-      new Set(value.metric_catalog.map((metric) => metric.id)).size !== 44) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !qualitySurface(value.website, "website") ||
+    !qualitySurface(value.studio, "studio") ||
+    value.contract_version !== "1.0" ||
+    !validDate(value.observed_at) ||
+    !adminWindow(value.window) ||
+    adminTimestampNanos(value.window.to) - adminTimestampNanos(value.window.from) >
+      366n * 86400000000000n ||
+    !sameAdminWindow(value.website, value.window) ||
+    !sameAdminWindow(value.studio, value.window) ||
+    value.time_zone !== "UTC" ||
+    value.availability !== "partial" ||
+    !oneOf(value.reason, [
+      "catalog_contains_missing_or_partial_producers",
+      "analytics_unavailable_catalog_preserved",
+    ]) ||
+    !Array.isArray(value.metric_catalog) ||
+    value.metric_catalog.length !== 44 ||
+    !value.metric_catalog.every(foundationMetric) ||
+    new Set(value.metric_catalog.map((metric) => metric.id)).size !== 44
+  )
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as AnalyticsDataQualityV2;
 }
 
@@ -872,46 +2000,163 @@ export interface SurveyContactsV2 {
   evaluated_candidates: number;
   has_more_candidates: boolean;
 }
-const feedbackCategoriesV2 = new Set(["product", "livestream", "ai_quality", "billing", "usability", "support", "other"]);
+const feedbackCategoriesV2 = new Set([
+  "product",
+  "livestream",
+  "ai_quality",
+  "billing",
+  "usability",
+  "support",
+  "other",
+]);
 function distribution(value: unknown): value is { key: string; count: number }[] {
-  return Array.isArray(value) && value.length <= 100 && value.every((item) => record(item) && typeof item.key === "string" && item.key.length <= 120 && nonNegativeInteger(item.count));
+  return (
+    Array.isArray(value) &&
+    value.length <= 100 &&
+    value.every(
+      (item) =>
+        record(item) &&
+        typeof item.key === "string" &&
+        item.key.length <= 120 &&
+        nonNegativeInteger(item.count),
+    )
+  );
 }
 export function parseFeedbackSummary(value: unknown): FeedbackSummaryV2 {
-  if (!record(value) || !oneOf(value.availability, ["available", "unknown"]) || (value.reason !== undefined && typeof value.reason !== "string") || !adminWindow(value.window) || !oneOf(value.bucket, ["day", "week", "month", "year"]) ||
-      !Array.isArray(value.rating_distribution) || value.rating_distribution.length > 5 || !value.rating_distribution.every((item) => record(item) && nonNegativeInteger(item.count) && nonNegativeInteger(item.rating) && item.rating >= 1 && item.rating <= 5) ||
-      !distribution(value.category_distribution) || !distribution(value.source_distribution) || !Array.isArray(value.trend) || value.trend.length > 400 || !value.trend.every((item) => record(item) && validDate(item.at) && nonNegativeInteger(item.count))) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !oneOf(value.availability, ["available", "unknown"]) ||
+    (value.reason !== undefined && typeof value.reason !== "string") ||
+    !adminWindow(value.window) ||
+    !oneOf(value.bucket, ["day", "week", "month", "year"]) ||
+    !Array.isArray(value.rating_distribution) ||
+    value.rating_distribution.length > 5 ||
+    !value.rating_distribution.every(
+      (item) =>
+        record(item) &&
+        nonNegativeInteger(item.count) &&
+        nonNegativeInteger(item.rating) &&
+        item.rating >= 1 &&
+        item.rating <= 5,
+    ) ||
+    !distribution(value.category_distribution) ||
+    !distribution(value.source_distribution) ||
+    !Array.isArray(value.trend) ||
+    value.trend.length > 400 ||
+    !value.trend.every(
+      (item) => record(item) && validDate(item.at) && nonNegativeInteger(item.count),
+    )
+  )
+    throw new Error("INVALID_RESPONSE");
   if (value.availability === "available") {
-    if (!nonNegativeInteger(value.submissions) || !nonNegativeInteger(value.unique_customers) || !nonNegativeInteger(value.follow_up_allowed) || !nonNegativeInteger(value.new_unresolved) ||
-        !(value.average_rating === null || (nonNegativeNumber(value.average_rating) && Number(value.average_rating) >= 1 && Number(value.average_rating) <= 5))) throw new Error("INVALID_RESPONSE");
-  } else if (value.submissions !== null || value.unique_customers !== null || value.average_rating !== null || value.follow_up_allowed !== null || value.new_unresolved !== null) {
+    if (
+      !nonNegativeInteger(value.submissions) ||
+      !nonNegativeInteger(value.unique_customers) ||
+      !nonNegativeInteger(value.follow_up_allowed) ||
+      !nonNegativeInteger(value.new_unresolved) ||
+      !(
+        value.average_rating === null ||
+        (nonNegativeNumber(value.average_rating) &&
+          Number(value.average_rating) >= 1 &&
+          Number(value.average_rating) <= 5)
+      )
+    )
+      throw new Error("INVALID_RESPONSE");
+  } else if (
+    value.submissions !== null ||
+    value.unique_customers !== null ||
+    value.average_rating !== null ||
+    value.follow_up_allowed !== null ||
+    value.new_unresolved !== null
+  ) {
     throw new Error("INVALID_RESPONSE");
   }
   return value as unknown as FeedbackSummaryV2;
 }
 function feedbackItem(value: unknown): value is FeedbackItemV2 {
-  return record(value) && uuidRE.test(String(value.id)) && validDate(value.submitted_at) && feedbackCategoriesV2.has(String(value.category)) &&
-    (value.rating === null || (nonNegativeInteger(value.rating) && value.rating >= 1 && value.rating <= 5)) && typeof value.message === "string" && [...value.message].length >= 2 && [...value.message].length <= 4000 &&
-    typeof value.allow_follow_up === "boolean" && typeof value.status === "string" && typeof value.source === "string" && uuidRE.test(String(value.customer_id)) && nullableString(value.customer_name) &&
-    maskedContacts(value) && uuidRE.test(String(value.workspace_id)) && nullableString(value.workspace_name) &&
-    Array.isArray(value.plan_summary) && value.plan_summary.length <= 100 && value.plan_summary.every(subscriptionV2);
+  return (
+    record(value) &&
+    uuidRE.test(String(value.id)) &&
+    validDate(value.submitted_at) &&
+    feedbackCategoriesV2.has(String(value.category)) &&
+    (value.rating === null ||
+      (nonNegativeInteger(value.rating) && value.rating >= 1 && value.rating <= 5)) &&
+    typeof value.message === "string" &&
+    [...value.message].length >= 2 &&
+    [...value.message].length <= 4000 &&
+    typeof value.allow_follow_up === "boolean" &&
+    typeof value.status === "string" &&
+    typeof value.source === "string" &&
+    uuidRE.test(String(value.customer_id)) &&
+    nullableString(value.customer_name) &&
+    maskedContacts(value) &&
+    uuidRE.test(String(value.workspace_id)) &&
+    nullableString(value.workspace_name) &&
+    Array.isArray(value.plan_summary) &&
+    value.plan_summary.length <= 100 &&
+    value.plan_summary.every(subscriptionV2)
+  );
 }
 export function parseFeedbackPage(value: unknown): FeedbackPageV2 {
-  if (!record(value) || !oneOf(value.availability, ["available", "unknown"]) || (value.reason !== undefined && typeof value.reason !== "string") || !paged(value.limit, value.offset) || typeof value.has_more !== "boolean" ||
-      !Array.isArray(value.items) || value.items.length > Number(value.limit) || !value.items.every(feedbackItem) || !(value.total === null || nonNegativeInteger(value.total))) throw new Error("INVALID_RESPONSE");
-  if (value.availability !== "available" && (value.items.length !== 0 || value.total !== null)) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !oneOf(value.availability, ["available", "unknown"]) ||
+    (value.reason !== undefined && typeof value.reason !== "string") ||
+    !paged(value.limit, value.offset) ||
+    typeof value.has_more !== "boolean" ||
+    !Array.isArray(value.items) ||
+    value.items.length > Number(value.limit) ||
+    !value.items.every(feedbackItem) ||
+    !(value.total === null || nonNegativeInteger(value.total))
+  )
+    throw new Error("INVALID_RESPONSE");
+  if (value.availability !== "available" && (value.items.length !== 0 || value.total !== null))
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as FeedbackPageV2;
 }
 function surveyContact(value: unknown, channel: "email" | "phone"): value is SurveyContactV2 {
-  if (!record(value) || !uuidRE.test(String(value.user_id)) || !nullableString(value.name) || !maskedContacts(value) || !validDate(value.signup_at) || !nullableDate(value.consent_updated_at) || !nullableDate(value.last_paid_at) ||
-      !Array.isArray(value.current_subscriptions) || value.current_subscriptions.length > 100 || !value.current_subscriptions.every(subscriptionV2)) return false;
-  if (channel === "email") return typeof value.email_masked === "string" && value.phone_masked === null;
+  if (
+    !record(value) ||
+    !uuidRE.test(String(value.user_id)) ||
+    !nullableString(value.name) ||
+    !maskedContacts(value) ||
+    !validDate(value.signup_at) ||
+    !nullableDate(value.consent_updated_at) ||
+    !nullableDate(value.last_paid_at) ||
+    !Array.isArray(value.current_subscriptions) ||
+    value.current_subscriptions.length > 100 ||
+    !value.current_subscriptions.every(subscriptionV2)
+  )
+    return false;
+  if (channel === "email")
+    return typeof value.email_masked === "string" && value.phone_masked === null;
   return value.email_masked === null && typeof value.phone_masked === "string";
 }
 export function parseSurveyContacts(value: unknown): SurveyContactsV2 {
-  if (!record(value) || !oneOf(value.availability, ["available", "unknown"]) || (value.reason !== undefined && typeof value.reason !== "string") || !adminWindow(value.window) || !oneOf(value.channel, ["email", "phone"]) ||
-      !oneOf(value.cohort, ["feedback_followup", "low_rating", "active_studio", "new_customer", "paying_customer"]) || !paged(value.limit, value.offset) || !nonNegativeInteger(value.evaluated_candidates) || typeof value.has_more_candidates !== "boolean" || !Array.isArray(value.items) || value.items.length > Number(value.limit)) throw new Error("INVALID_RESPONSE");
+  if (
+    !record(value) ||
+    !oneOf(value.availability, ["available", "unknown"]) ||
+    (value.reason !== undefined && typeof value.reason !== "string") ||
+    !adminWindow(value.window) ||
+    !oneOf(value.channel, ["email", "phone"]) ||
+    !oneOf(value.cohort, [
+      "feedback_followup",
+      "low_rating",
+      "active_studio",
+      "new_customer",
+      "paying_customer",
+    ]) ||
+    !paged(value.limit, value.offset) ||
+    !nonNegativeInteger(value.evaluated_candidates) ||
+    typeof value.has_more_candidates !== "boolean" ||
+    !Array.isArray(value.items) ||
+    value.items.length > Number(value.limit)
+  )
+    throw new Error("INVALID_RESPONSE");
   const channel = value.channel as "email" | "phone";
-  if (!value.items.every((item) => surveyContact(item, channel))) throw new Error("INVALID_RESPONSE");
-  if (value.availability !== "available" && value.items.length !== 0) throw new Error("INVALID_RESPONSE");
+  if (!value.items.every((item) => surveyContact(item, channel)))
+    throw new Error("INVALID_RESPONSE");
+  if (value.availability !== "available" && value.items.length !== 0)
+    throw new Error("INVALID_RESPONSE");
   return value as unknown as SurveyContactsV2;
 }

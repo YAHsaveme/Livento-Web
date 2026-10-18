@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { createAdminRequestCoordinator, visibleAdminQueryState } from "../src/features/platform-admin/useAdminQuery.ts";
+import {
+  createAdminRequestCoordinator,
+  visibleAdminQueryState,
+} from "../src/features/platform-admin/useAdminQuery.ts";
 
 const dashboard = readFileSync(
   new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url),
@@ -37,8 +40,10 @@ test("theme control exposes one icon action for the opposite resolved theme on l
   assert.ok(themeControl.includes("Chuyển sang giao diện sáng"));
   assert.ok(themeControl.includes("Chuyển sang giao diện tối"));
   assert.ok(themeControl.includes("Sun") && themeControl.includes("Moon"));
-  assert.ok((dashboard.match(/<AdminThemeControl theme=\{resolvedTheme\}/g) || []).length === 2,
-    "login and shell must toggle from the same resolved theme, including system preference");
+  assert.ok(
+    (dashboard.match(/<AdminThemeControl theme=\{resolvedTheme\}/g) || []).length === 2,
+    "login and shell must toggle from the same resolved theme, including system preference",
+  );
   assert.doesNotMatch(themeControl, /�/);
   assert.ok((dashboard.match(/data-theme=\{resolvedTheme\}/g) || []).length >= 2);
   assert.ok((dashboard.match(/<AdminThemeControl/g) || []).length >= 2);
@@ -48,13 +53,21 @@ test("theme icon executes both directions with accessible labels and decorative 
   const { createRequire } = await import("node:module");
   const { runInNewContext } = await import("node:vm");
   const require = createRequire(import.meta.url);
-  const transformed = require("rolldown/experimental").transformSync("AdminThemeControl.tsx", themeControl, {
-    jsx: { runtime: "classic" },
-  });
+  const transformed = require("rolldown/experimental").transformSync(
+    "AdminThemeControl.tsx",
+    themeControl,
+    {
+      jsx: { runtime: "classic" },
+    },
+  );
   assert.deepEqual(transformed.errors, [], "real TSX must compile before exercising the button");
-  const compiled = transformed.code.replace(/^import[^;]+;\s*/gm, "").replace("export function", "function");
+  const compiled = transformed.code
+    .replace(/^import[^;]+;\s*/gm, "")
+    .replace("export function", "function");
   const AdminThemeControl = runInNewContext(`${compiled}; AdminThemeControl`, {
-    React: require("react"), Sun: require("lucide-react").Sun, Moon: require("lucide-react").Moon,
+    React: require("react"),
+    Sun: require("lucide-react").Sun,
+    Moon: require("lucide-react").Moon,
   });
   for (const [theme, next, icon, label] of [
     ["dark", "light", "Sun", "Chuyển sang giao diện sáng"],
@@ -72,9 +85,16 @@ test("theme icon executes both directions with accessible labels and decorative 
 });
 
 test("header groups theme and logout under a shared action cluster", () => {
-  const header = dashboard.slice(dashboard.indexOf('<header className="platform-admin__header">'), dashboard.indexOf("</header>"));
-  assert.ok(/className="platform-admin__header-actions"[\s\S]*<AdminThemeControl[\s\S]*<LogOut[\s\S]*<\/button>\s*<\/div>/.test(header),
-    "theme and logout must share one header action cluster");
+  const header = dashboard.slice(
+    dashboard.indexOf('<header className="platform-admin__header">'),
+    dashboard.indexOf("</header>"),
+  );
+  assert.ok(
+    /className="platform-admin__header-actions"[\s\S]*<AdminThemeControl[\s\S]*<LogOut[\s\S]*<\/button>\s*<\/div>/.test(
+      header,
+    ),
+    "theme and logout must share one header action cluster",
+  );
 });
 
 test("system theme follows OS changes only while preference is system and unregisters its listener", () => {
@@ -105,9 +125,22 @@ test("admin shell consumes semantic theme tokens instead of forcing the legacy d
 
 test("navigation uses stable business-readable ids, aria-current and a native compact selector", () => {
   for (const id of [
-    "overview", "revenue", "users", "merchants", "feedback", "web-analytics", "studio-usage",
-    "realtime", "geography", "livestream", "ai-quality", "credit-costs", "data-quality", "audit-security",
-  ]) assert.ok(navigation.includes(`\"${id}\"`), `missing nav id ${id}`);
+    "overview",
+    "revenue",
+    "users",
+    "merchants",
+    "feedback",
+    "web-analytics",
+    "studio-usage",
+    "realtime",
+    "geography",
+    "livestream",
+    "ai-quality",
+    "credit-costs",
+    "data-quality",
+    "audit-security",
+  ])
+    assert.ok(navigation.includes(`\"${id}\"`), `missing nav id ${id}`);
   assert.match(navigation, /aria-current=\{active === id \? "page" : undefined\}/);
   assert.match(navigation, /<select value=\{active\}/);
   assert.match(navigation, /aria-label="Khu vực quản trị"/);
@@ -157,7 +190,11 @@ test("request coordinator aborts stale identity/filter/view loads and only newes
 test("request coordinator maps auth/disabled/outage failures without exposing backend detail", async () => {
   const states: { key: string; kind: string }[] = [];
   const coordinator = createAdminRequestCoordinator<never>((state) => states.push(state));
-  for (const [status, expected] of [[403, "forbidden"], [404, "disabled"], [503, "unavailable"]] as const) {
+  for (const [status, expected] of [
+    [403, "forbidden"],
+    [404, "disabled"],
+    [503, "unavailable"],
+  ] as const) {
     coordinator.run(String(status), async () => {
       throw { status, private_detail: "must never render" };
     });
@@ -168,19 +205,19 @@ test("request coordinator maps auth/disabled/outage failures without exposing ba
 });
 test("admin query masks a ready result from a previous identity before effects run", () => {
   const old = { key: "token-a|overview|7d", kind: "ready" as const, data: "old" };
-  assert.deepEqual(
-    visibleAdminQueryState(old, "token-b|overview|31d", true, "token-b"),
-    { key: "token-b|overview|31d", kind: "loading" },
-  );
+  assert.deepEqual(visibleAdminQueryState(old, "token-b|overview|31d", true, "token-b"), {
+    key: "token-b|overview|31d",
+    kind: "loading",
+  });
   assert.equal(visibleAdminQueryState(old, old.key, true, "token-a"), old);
-  assert.deepEqual(
-    visibleAdminQueryState(old, "|overview|31d", true, ""),
-    { key: "|overview|31d", kind: "idle" },
-  );
-  assert.deepEqual(
-    visibleAdminQueryState(old, "token-b|overview|31d", false, "token-b"),
-    { key: "token-b|overview|31d", kind: "idle" },
-  );
+  assert.deepEqual(visibleAdminQueryState(old, "|overview|31d", true, ""), {
+    key: "|overview|31d",
+    kind: "idle",
+  });
+  assert.deepEqual(visibleAdminQueryState(old, "token-b|overview|31d", false, "token-b"), {
+    key: "token-b|overview|31d",
+    kind: "idle",
+  });
 });
 test("admin view switch moves focus to main content and announces the selected area", () => {
   assert.match(dashboard, /const adminContentRef = useRef<HTMLDivElement \| null>\(null\)/);
@@ -195,7 +232,10 @@ test("admin skip link has one base styling authority", () => {
   assert.equal(definitions.length, 1);
 });
 test("admin query hook returns the identity-masked state, not raw stale state", () => {
-  const source = readFileSync(new URL("../src/features/platform-admin/useAdminQuery.ts", import.meta.url), "utf8");
+  const source = readFileSync(
+    new URL("../src/features/platform-admin/useAdminQuery.ts", import.meta.url),
+    "utf8",
+  );
   assert.match(source, /return visibleAdminQueryState\(state, identityKey, enabled, token\);/);
   assert.doesNotMatch(source, /\n\s*return state;\s*\n\}/);
 });
@@ -210,24 +250,63 @@ async function sessionHarness(initialToken = "operator-a") {
   const pending = deferred<string>();
   const session = {
     read: () => currentToken,
-    set: (value: string) => { currentToken = value; listeners.forEach((listener) => listener()); },
-    subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+    set: (value: string) => {
+      currentToken = value;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
   };
-  const prefix = dashboard.split("export function PlatformAdminDashboard() {")[1].split("  const query =")[0];
-  const logout = dashboard.match(/className="platform-admin__ghost"\s+onClick=\{\(\) => \{([\s\S]*?)\}\}/)?.[1];
+  const prefix = dashboard
+    .split("export function PlatformAdminDashboard() {")[1]
+    .split("  const query =")[0];
+  const logout = dashboard.match(
+    /className="platform-admin__ghost"\s+onClick=\{\(\) => \{([\s\S]*?)\}\}/,
+  )?.[1];
   assert.ok(logout, "logout handler must exist");
-  const code = stripTypeScriptTypes(`function shell() { ${prefix}\n return { signIn, creds, logout() { ${logout} } }; }`, { mode: "strip" });
-  const shell = new Function("useSyncExternalStore", "useState", "useRef", "useEffect", "platformSession", "loginPlatformAdmin", "hasPlatformClaim", "readAdminThemePreference", "resolveAdminTheme", "setAdminThemePreference", "rangeQuery", "fullNavigationItems", "window", "PlatformReadError", `${code}; return shell();`)(
+  const code = stripTypeScriptTypes(
+    `function shell() { ${prefix}\n return { signIn, creds, logout() { ${logout} } }; }`,
+    { mode: "strip" },
+  );
+  const shell = new Function(
+    "useSyncExternalStore",
+    "useState",
+    "useRef",
+    "useEffect",
+    "platformSession",
+    "loginPlatformAdmin",
+    "hasPlatformClaim",
+    "readAdminThemePreference",
+    "resolveAdminTheme",
+    "setAdminThemePreference",
+    "rangeQuery",
+    "fullNavigationItems",
+    "window",
+    "PlatformReadError",
+    `${code}; return shell();`,
+  )(
     (_subscribe, read) => read(),
     (value) => [typeof value === "function" ? value() : value, () => {}],
     (value) => ({ current: value }),
     (effect) => effects.push(effect),
-    session, () => pending.promise, () => true,
-    () => "system", () => "light", () => {},
-    () => ({ from: "2026-10-01T00:00:00Z", to: "2026-10-02T00:00:00Z", bucket: "day" }), [],
-    { matchMedia: () => ({ matches: false }) }, class extends Error {},
+    session,
+    () => pending.promise,
+    () => true,
+    () => "system",
+    () => "light",
+    () => {},
+    () => ({ from: "2026-10-01T00:00:00Z", to: "2026-10-02T00:00:00Z", bucket: "day" }),
+    [],
+    { matchMedia: () => ({ matches: false }) },
+    class extends Error {},
   );
-  const cleanups = effects.map((effect) => effect()).filter((cleanup) => typeof cleanup === "function");
+  const cleanups = effects
+    .map((effect) => effect())
+    .filter((cleanup) => typeof cleanup === "function");
   return { shell, session, pending, unmount: () => cleanups.forEach((cleanup) => cleanup()) };
 }
 
@@ -281,7 +360,10 @@ test("H1 a still-current renewal succeeds and retains memory-only renewal creden
   pending.resolve("renewed-operator-a");
   await work;
   assert.equal(session.read(), "renewed-operator-a");
-  assert.deepEqual(shell.creds.current, { email: "fixture@example.test", password: "fixture-only" });
+  assert.deepEqual(shell.creds.current, {
+    email: "fixture@example.test",
+    password: "fixture-only",
+  });
   assert.match(dashboard, /platformTokenExpiresAt\(token\) - Date\.now\(\) - 60000/);
   unmount();
   assert.equal(shell.creds.current, null);

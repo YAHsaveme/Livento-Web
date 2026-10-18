@@ -6,6 +6,7 @@ import { runInNewContext } from "node:vm";
 import { fileURLToPath } from "node:url";
 import * as contracts from "../src/features/platform-admin/contracts.ts";
 import * as supportContracts from "../src/features/platform-admin/supportContracts.ts";
+import * as operationsContracts from "../src/features/platform-admin/operationsContracts.ts";
 import { rangeQuery } from "../src/features/platform-admin/query.ts";
 
 const require = createRequire(import.meta.url);
@@ -38,9 +39,13 @@ test("C3 desktop compact navigation hide outranks the label rule while mobile ke
     return queries;
   };
   const display = (rule: any) => rule.nodes.findLast((node: any) => node.prop === "display")?.value;
-  const base = rules.find((rule) => rule.selectors.includes(".platform-admin__navigation-compact") && !media(rule).length);
+  const base = rules.find(
+    (rule) => rule.selectors.includes(".platform-admin__navigation-compact") && !media(rule).length,
+  );
   assert.equal(display(base), "grid", "compact selector is shown in the mobile base");
-  const label = rules.find((rule) => rule.selectors.includes(".platform-admin label") && !media(rule).length);
+  const label = rules.find(
+    (rule) => rule.selectors.includes(".platform-admin label") && !media(rule).length,
+  );
   assert.equal(display(label), "grid", "exercise the actual competing label rule");
   // These plain selectors match the delivered nav > label.compact markup.
   // Count specificity lexicographically: classes first, then element names.
@@ -53,89 +58,186 @@ test("C3 desktop compact navigation hide outranks the label rule while mobile ke
     const [labelClasses, labelElements] = specificity(".platform-admin label");
     return classes > labelClasses || (classes === labelClasses && elements > labelElements);
   };
-  const hide = rules.find((rule) => display(rule) === "none" && rule.selectors.some((selector: string) =>
-    /^(?:\.platform-admin(?:__navigation)?\s+)?(?:label)?\.platform-admin__navigation-compact$/.test(selector),
-  ) && media(rule).includes("(min-width: 1024px)"));
+  const hide = rules.find(
+    (rule) =>
+      display(rule) === "none" &&
+      rule.selectors.some((selector: string) =>
+        /^(?:\.platform-admin(?:__navigation)?\s+)?(?:label)?\.platform-admin__navigation-compact$/.test(
+          selector,
+        ),
+      ) &&
+      media(rule).includes("(min-width: 1024px)"),
+  );
   assert.ok(hide, "compact navigation must have a desktop hide at the existing breakpoint");
-  assert.ok(hide.selectors.some(strongerThanLabel), "desktop compact hide must outrank .platform-admin label (0,1,1), regardless of source order");
-  assert.deepEqual(media(hide), ["(min-width: 1024px)"], "hide must not apply on phone/tablet below 1024px");
-  const groups = rules.filter((rule) => rule.selectors.includes(".platform-admin__navigation-groups"));
+  assert.ok(
+    hide.selectors.some(strongerThanLabel),
+    "desktop compact hide must outrank .platform-admin label (0,1,1), regardless of source order",
+  );
+  assert.deepEqual(
+    media(hide),
+    ["(min-width: 1024px)"],
+    "hide must not apply on phone/tablet below 1024px",
+  );
+  const groups = rules.filter((rule) =>
+    rule.selectors.includes(".platform-admin__navigation-groups"),
+  );
   assert.ok(groups.some((rule) => !media(rule).length && display(rule) === "none"));
-  assert.ok(groups.some((rule) => media(rule).includes("(min-width: 1024px)") && display(rule) === "grid"), "desktop grouped sidebar stays visible");
+  assert.ok(
+    groups.some((rule) => media(rule).includes("(min-width: 1024px)") && display(rule) === "grid"),
+    "desktop grouped sidebar stays visible",
+  );
 });
 
 test("desktop sidebar is sticky, viewport-height and independently scrollable with theme-safe scrollbars", () => {
   const declarations: Record<string, string> = {};
   overviewCSS.walkRules(".platform-admin__navigation", (rule: any) => {
     if (rule.parent.type === "atrule" && rule.parent.params === "(min-width: 1024px)")
-      rule.walkDecls((decl: any) => { declarations[decl.prop] = decl.value; });
+      rule.walkDecls((decl: any) => {
+        declarations[decl.prop] = decl.value;
+      });
   });
-  assert.equal(declarations.position, "sticky", "sidebar must remain visible while the document scrolls");
+  assert.equal(
+    declarations.position,
+    "sticky",
+    "sidebar must remain visible while the document scrolls",
+  );
   assert.equal(declarations.top, "0");
   assert.equal(declarations.height, "100dvh");
   assert.equal(declarations["min-height"], "100dvh");
-  assert.equal(declarations["align-self"], "start", "do not stretch the sticky item over a long grid row");
+  assert.equal(
+    declarations["align-self"],
+    "start",
+    "do not stretch the sticky item over a long grid row",
+  );
   assert.equal(declarations["overflow-y"], "auto");
   assert.equal(declarations["scrollbar-width"], "thin");
   assert.ok(declarations["scrollbar-color"]?.includes("var(--pa-"));
   let shellMinimum = "";
   overviewCSS.walkRules(".platform-admin.platform-admin--authenticated", (rule: any) => {
-    rule.walkDecls("min-height", (decl: any) => { shellMinimum = decl.value; });
+    rule.walkDecls("min-height", (decl: any) => {
+      shellMinimum = decl.value;
+    });
   });
-  assert.equal(shellMinimum, "100dvh", "desktop shell minimum must outrank the later .platform-admin base rule");
+  assert.equal(
+    shellMinimum,
+    "100dvh",
+    "desktop shell minimum must outrank the later .platform-admin base rule",
+  );
 });
 
 test("navigation selection preserves box geometry and motion includes entry, hover and pressed feedback", () => {
-  overviewCSS.walkRules('.platform-admin__navigation-groups button[aria-current="page"]', (rule: any) => {
-    rule.walkDecls((decl: any) => assert.ok(!/^(padding|border-.*width|font-weight)/.test(decl.prop),
-      `selection must not change geometry: ${decl.prop}`));
-  });
-  for (const selector of [".platform-admin__view", '.platform-admin [role="tabpanel"]:not([hidden])']) {
+  overviewCSS.walkRules(
+    '.platform-admin__navigation-groups button[aria-current="page"]',
+    (rule: any) => {
+      rule.walkDecls((decl: any) =>
+        assert.ok(
+          !/^(padding|border-.*width|font-weight)/.test(decl.prop),
+          `selection must not change geometry: ${decl.prop}`,
+        ),
+      );
+    },
+  );
+  for (const selector of [
+    ".platform-admin__view",
+    '.platform-admin [role="tabpanel"]:not([hidden])',
+  ]) {
     let entry = false;
     overviewCSS.walkRules((rule: any) => {
-      if (rule.selectors.some((value: string) => value.replace(/["']/g, "") === selector.replace(/["']/g, ""))) rule.walkDecls("animation", (decl: any) => {
-        const duration = /platform-admin-enter ([\d.]+)(ms|s)/.exec(decl.value);
-        const milliseconds = duration ? Number(duration[1]) * (duration[2] === "s" ? 1000 : 1) : 0;
-        entry ||= milliseconds >= 120 && milliseconds <= 180;
-      });
+      if (
+        rule.selectors.some(
+          (value: string) => value.replace(/["']/g, "") === selector.replace(/["']/g, ""),
+        )
+      )
+        rule.walkDecls("animation", (decl: any) => {
+          const duration = /platform-admin-enter ([\d.]+)(ms|s)/.exec(decl.value);
+          const milliseconds = duration
+            ? Number(duration[1]) * (duration[2] === "s" ? 1000 : 1)
+            : 0;
+          entry ||= milliseconds >= 120 && milliseconds <= 180;
+        });
     });
     assert.ok(entry, `brief content entry animation missing: ${selector}`);
   }
   assert.ok(/&:hover|__metric-card:hover/.test(styles), "cards need visible hover feedback");
-  assert.ok(/transform\s+160ms/.test(styles), "pressed feedback must transition without changing layout");
+  assert.ok(
+    /transform\s+160ms/.test(styles),
+    "pressed feedback must transition without changing layout",
+  );
   assert.ok(/@keyframes platform-admin-enter/.test(styles));
 });
 
 test("visual checker asserts long-page sidebar, responsive visibility, theme roundtrip, hover and zero reduced motion", () => {
-  const checker = readFileSync(new URL("../tools/visual-check-platform-admin.cjs", import.meta.url), "utf8");
+  const checker = readFileSync(
+    new URL("../tools/visual-check-platform-admin.cjs", import.meta.url),
+    "utf8",
+  );
   for (const helper of ["sidebarViewport", "shellPolish", "themeRoundTrip", "reducedMotionIsZero"])
-    assert.ok(checker.includes(`async function ${helper}(`), `missing browser assertion helper ${helper}`);
-  for (const evidence of ["scrollHeight", "scrollTop", "scrollY", "position", "minHeight", "backgroundColor", "transitionDuration", "animationDuration"])
+    assert.ok(
+      checker.includes(`async function ${helper}(`),
+      `missing browser assertion helper ${helper}`,
+    );
+  for (const evidence of [
+    "scrollHeight",
+    "scrollTop",
+    "scrollY",
+    "position",
+    "minHeight",
+    "backgroundColor",
+    "transitionDuration",
+    "animationDuration",
+  ])
     assert.ok(checker.includes(evidence), `missing measured browser property ${evidence}`);
   assert.ok(checker.includes("width >= 1024"), "sidebar breakpoint must be browser-asserted");
 });
 
 test("sidebar browser assertions reject nonsticky, short, displaced, transparent and uncovered left columns", () => {
-  const checker = readFileSync(new URL("../tools/visual-check-platform-admin.cjs", import.meta.url), "utf8");
+  const checker = readFileSync(
+    new URL("../tools/visual-check-platform-admin.cjs", import.meta.url),
+    "utf8",
+  );
   const start = checker.indexOf("function assertSidebarViewport(");
   const end = checker.indexOf("async function sidebarViewport(", start);
   assert.ok(start >= 0 && end > start, "browser geometry assertions must exist");
   const verify = runInNewContext(`${checker.slice(start, end)}; assertSidebarViewport`, { assert });
-  const valid = { position: "sticky", overflowY: "auto", scrollbarWidth: "thin", top: 0,
-    height: 560, viewport: 560, minHeight: "560px", backgroundColor: "rgb(255, 255, 255)", coversBottom: true };
+  const valid = {
+    position: "sticky",
+    overflowY: "auto",
+    scrollbarWidth: "thin",
+    top: 0,
+    height: 560,
+    viewport: 560,
+    minHeight: "560px",
+    backgroundColor: "rgb(255, 255, 255)",
+    coversBottom: true,
+  };
   verify(valid);
-  for (const defect of [{ position: "static" }, { overflowY: "visible" }, { scrollbarWidth: "auto" },
-    { top: -100 }, { height: 480 }, { minHeight: "0px" }, { backgroundColor: "rgba(0, 0, 0, 0)" }, { coversBottom: false }])
+  for (const defect of [
+    { position: "static" },
+    { overflowY: "visible" },
+    { scrollbarWidth: "auto" },
+    { top: -100 },
+    { height: 480 },
+    { minHeight: "0px" },
+    { backgroundColor: "rgba(0, 0, 0, 0)" },
+    { coversBottom: false },
+  ])
     assert.throws(() => verify({ ...valid, ...defect }), { code: "ERR_ASSERTION" });
 });
 
 test("reduced-motion browser checker rejects transitions and animations on elements and pseudo-elements", async () => {
-  const checker = readFileSync(new URL("../tools/visual-check-platform-admin.cjs", import.meta.url), "utf8");
+  const checker = readFileSync(
+    new URL("../tools/visual-check-platform-admin.cjs", import.meta.url),
+    "utf8",
+  );
   const start = checker.indexOf("async function reducedMotionIsZero(");
   const end = checker.indexOf("async function shellPolish(", start);
   assert.ok(start >= 0 && end > start, "reduced-motion assertions must exist");
-  let defect = "", media = "";
-  const root = { className: "platform-admin", querySelectorAll: () => [{ className: "platform-admin__view" }] };
+  let defect = "",
+    media = "";
+  const root = {
+    className: "platform-admin",
+    querySelectorAll: () => [{ className: "platform-admin__view" }],
+  };
   const verify = runInNewContext(`${checker.slice(start, end)}; reducedMotionIsZero`, {
     assert,
     getComputedStyle: (_el: unknown, pseudo: string) => ({
@@ -144,7 +246,9 @@ test("reduced-motion browser checker rejects transitions and animations on eleme
     }),
   });
   const page = {
-    emulateMedia: async ({ reducedMotion }: { reducedMotion: string }) => { media = reducedMotion; },
+    emulateMedia: async ({ reducedMotion }: { reducedMotion: string }) => {
+      media = reducedMotion;
+    },
     locator: (selector: string) => {
       assert.equal(selector, ".platform-admin");
       return { evaluate: (run: (el: unknown) => unknown) => run(root) };
@@ -152,10 +256,11 @@ test("reduced-motion browser checker rejects transitions and animations on eleme
   };
   await verify(page);
   assert.equal(media, "reduce");
-  for (const kind of ["transition", "animation"]) for (const pseudo of [null, "::before", "::after"]) {
-    defect = `${kind}/${pseudo}`;
-    await assert.rejects(verify(page), { code: "ERR_ASSERTION" });
-  }
+  for (const kind of ["transition", "animation"])
+    for (const pseudo of [null, "::before", "::after"]) {
+      defect = `${kind}/${pseudo}`;
+      await assert.rejects(verify(page), { code: "ERR_ASSERTION" });
+    }
 });
 
 function overviewSizing(width: number, rootSize = 16, implicitTrack = false) {
@@ -254,34 +359,59 @@ test("business and analytics ranges support twelve months without widening opera
 
 function annualRangeHarness(defect = "") {
   const checker = readFileSync(
-    new URL("../tools/visual-check-platform-admin.cjs", import.meta.url), "utf8",
+    new URL("../tools/visual-check-platform-admin.cjs", import.meta.url),
+    "utf8",
   );
   const state = { requests: [] as { endpoint: string; url: string }[], page: {} };
+  // Legacy operational window the delivered callbacks commit. The legacy
+  // /platform-admin/dashboard read is withheld before HTTP, so this is a recorded
+  // state value and never a request.
+  const operationalWindows: { from: string; to: string }[] = [];
   const context: Record<string, any> = {
-    rangePreset: "day", activeView: "overview", rangeQuery,
-    setRangePreset: (value: string) => { context.rangePreset = value; },
-    setV2Range: () => {},
+    rangePreset: "day",
+    activeView: "overview",
+    rangeQuery,
+    setRangePreset: (value: string) => {
+      context.rangePreset = value;
+    },
+    setV2Range: (range: { from: string; to: string; bucket: string }) => {
+      const bucket = defect === "bucket" ? "day" : range.bucket;
+      state.requests.push({
+        endpoint: "revenue",
+        url: `https://fixture.invalid/revenue?from=${range.from}&to=${range.to}&bucket=${bucket}`,
+      });
+    },
     setWindowRange: (range: { from: string; to: string }) => {
-      const from = defect === "window" ? "2020-01-01T00:00:00Z" : range.from;
-      state.requests.push({ endpoint: "dashboard", url: `https://fixture.invalid/dashboard?from=${from}&to=${range.to}` });
+      operationalWindows.push({
+        from: defect === "window" ? "2020-01-01T00:00:00Z" : range.from,
+        to: range.to,
+      });
+      if (defect === "legacy")
+        state.requests.push({ endpoint: "dashboard", url: "https://fixture.invalid/dashboard" });
     },
     resetScopedOffsets: () => {},
-    setActiveView: (view: string) => { context.activeView = view; },
+    setActiveView: (view: string) => {
+      context.activeView = view;
+    },
     window: { requestAnimationFrame: () => {} },
   };
   const operational = dashboard.match(/function operationalView\([\s\S]*?\n\}/)?.[0];
-  const callbacks = dashboard.match(/function applyRangePreset\([\s\S]*?\n  \}  function changeAdminView\([\s\S]*?\n  \}/)?.[0];
-  const disabled = dashboard.match(/<option value="12m" disabled=\{([^}]+)\}/)?.[1];
+  const callbacks = dashboard.match(
+    /function applyRangePreset\([\s\S]*?\n  \}\s*function changeAdminView\([\s\S]*?\n  \}/,
+  )?.[0];
+  const disabled = dashboard.match(/<option\s+value="12m"\s+disabled=\{([^}]+)\}/)?.[1];
   assert.ok(operational && callbacks && disabled);
   const vm = runInNewContext(
-    `${stripTypeScriptTypes(operational + "\n" + callbacks)}; ({ applyRangePreset, changeAdminView })`, context,
+    `${stripTypeScriptTypes(operational + "\n" + callbacks)}; ({ operationalView, applyRangePreset, changeAdminView })`,
+    context,
   );
   const period = {
+    // The annual selection itself issues the V2 business read through setV2Range.
     selectOption: async (preset: string) => {
       vm.applyRangePreset(preset);
-      state.requests.push({ endpoint: "revenue", url: "https://fixture.invalid/revenue?bucket=month" });
     },
-    inputValue: async () => defect === "selection" ? "12m" : context.rangePreset,
+    inputValue: async () => (defect === "selection" ? "12m" : context.rangePreset),
+    isEnabled: async () => true,
     locator: (selector: string) => option(selector),
   };
   function option(selector: string) {
@@ -294,7 +424,24 @@ function annualRangeHarness(defect = "") {
     };
   }
   state.page = {
-    locator: option,
+    // Operational views render the disabled state instead of the withheld legacy read.
+    locator: (selector: string) => {
+      if (selector !== ".platform-admin__state--disabled") return option(selector);
+      return {
+        getByRole: (role: string, options: { name: string; exact: boolean }) => {
+          assert.equal(role, "heading");
+          assert.equal(options.name, "Chức năng chưa được bật");
+          assert.equal(options.exact, true);
+          return {
+            waitFor: async () =>
+              assert.ok(
+                vm.operationalView(context.activeView),
+                "disabled state belongs to operational views",
+              ),
+          };
+        },
+      };
+    },
     getByRole: (role: string, options: { name: string; exact: boolean }) => {
       assert.equal(role, "combobox");
       assert.equal(options.name, "Khoảng thời gian");
@@ -303,10 +450,29 @@ function annualRangeHarness(defect = "") {
     },
   };
   const run = runInNewContext(
-    `${checker.slice(checker.indexOf("async function annualRangeChecks("), checker.indexOf("async function behaviorChecks("))}; annualRangeChecks`,
-    { assert, URL, settle: async () => {}, navigate: async (_state: object, view: string) => vm.changeAdminView(view) },
+    `${checker.slice(checker.indexOf("async function annualRangeChecks("), checker.indexOf("async function customerCareChecks("))}; annualRangeChecks`,
+    {
+      assert,
+      URL,
+      settle: async () => {},
+      navigate: async (_state: object, view: string) => vm.changeAdminView(view),
+    },
   );
-  return () => run(state);
+  return async () => {
+    await run(state);
+    // Operational reads stay bounded without any legacy dashboard request existing.
+    assert.equal(
+      state.requests.some((r) => r.endpoint === "dashboard"),
+      false,
+      "no legacy dashboard request is sent",
+    );
+    assert.ok(operationalWindows.length > 0, "annual selection commits an operational window");
+    for (const { from, to } of operationalWindows)
+      assert.ok(
+        Date.parse(to) - Date.parse(from) <= 31 * 86_400_000,
+        "operational window must stay within 31 days",
+      );
+  };
 }
 
 test("M8 annual range UI check accepts native disabled options inside an enabled labelled select", async () => {
@@ -318,7 +484,9 @@ test("M8 annual range UI check accepts native disabled options inside an enabled
 for (const [defect, message] of [
   ["disabled", /annual option disabled/],
   ["selection", /annual selection coerces to 31d/],
-  ["window", /dashboard window must stay within 31 days/],
+  ["bucket", /annual business request uses monthly buckets/],
+  ["legacy", /withheld legacy dashboard request/],
+  ["window", /operational window must stay within 31 days/],
 ] as const)
   test(`M8 annual range UI check rejects a broken ${defect}`, async () => {
     await assert.rejects(annualRangeHarness(defect)(), message);
@@ -326,48 +494,73 @@ for (const [defect, message] of [
 
 test("M8 Users filter requires the exact named combobox and fails closed on a lost name", async () => {
   const checker = readFileSync(
-    new URL("../tools/visual-check-platform-admin.cjs", import.meta.url), "utf8",
+    new URL("../tools/visual-check-platform-admin.cjs", import.meta.url),
+    "utf8",
   );
   const users = readFileSync(
-    new URL("../src/features/platform-admin/views/UsersView.tsx", import.meta.url), "utf8",
+    new URL("../src/features/platform-admin/views/UsersView.tsx", import.meta.url),
+    "utf8",
   );
-  const label = users.match(/<label>[\s\S]*?<\/label>/g)?.find((text) => text.includes("filters.state"));
+  const label = users
+    .match(/<label>[\s\S]*?<\/label>/g)
+    ?.find((text) => text.includes("filters.state"));
   assert.ok(label);
-  const accessibleName = label.replace(/<select[\s\S]*<\/select>/, "")
-    .replace(/<\/?label>/g, "").trim();
+  const accessibleName = label
+    .replace(/<select[\s\S]*<\/select>/, "")
+    .replace(/<\/?label>/g, "")
+    .trim();
   assert.equal(accessibleName, "Trạng thái tài khoản");
   assert.match(label, /<select\s+value=\{filters.state \?\? ""\}/);
   for (const value of ["", "active", "inactive"])
     assert.ok(label.includes(`<option value="${value}">`));
-  const start = checker.indexOf('await navigate(state, "users");', checker.indexOf("await annualRangeChecks(state);"));
+  const start = checker.indexOf(
+    'await navigate(state, "users");',
+    checker.indexOf("await annualRangeChecks(state);"),
+  );
   const end = checker.indexOf('await navigate(state, "feedback");', start);
   assert.ok(start >= 0 && end > start, "Users behavior block must exist");
-  const run = runInNewContext(`(async (state) => { const { page } = state; ${checker.slice(start, end)} })`, {
-    assert, URL, settle: async () => {},
-    navigate: async (_state: object, view: string) => assert.equal(view, "users"),
-  });
+  const run = runInNewContext(
+    `(async (state) => { const { page } = state; ${checker.slice(start, end)} })`,
+    {
+      assert,
+      URL,
+      settle: async () => {},
+      navigate: async (_state: object, view: string) => assert.equal(view, "users"),
+    },
+  );
   const runWithName = async (name: string, emitRequest = true) => {
     const requests: { endpoint: string; url: string }[] = [];
     let selected = false;
-    await run({ requests, page: {
-      getByLabel: () => { throw new Error("wrapping-label text includes select options"); },
-      getByRole: (role: string, options: { name: string; exact: boolean }) => {
-        assert.equal(role, "combobox");
-        assert.equal(options.name, "Trạng thái tài khoản");
-        assert.equal(options.exact, true);
-        assert.equal(name, options.name, "Users accessible name must match exactly");
-        return { selectOption: async (value: string) => {
-          assert.equal(value, "inactive");
-          selected = true;
-          if (emitRequest) requests.push({ endpoint: "users", url: `https://fixture.invalid/users?state=${value}` });
-        } };
+    await run({
+      requests,
+      page: {
+        getByLabel: () => {
+          throw new Error("wrapping-label text includes select options");
+        },
+        getByRole: (role: string, options: { name: string; exact: boolean }) => {
+          assert.equal(role, "combobox");
+          assert.equal(options.name, "Trạng thái tài khoản");
+          assert.equal(options.exact, true);
+          assert.equal(name, options.name, "Users accessible name must match exactly");
+          return {
+            selectOption: async (value: string) => {
+              assert.equal(value, "inactive");
+              selected = true;
+              if (emitRequest)
+                requests.push({
+                  endpoint: "users",
+                  url: `https://fixture.invalid/users?state=${value}`,
+                });
+            },
+          };
+        },
+        getByText: (text: string, options: { exact: boolean }) => {
+          assert.equal(text, "Chưa có hoạt động trong kỳ");
+          assert.equal(options.exact, true);
+          return { waitFor: async () => assert.ok(selected) };
+        },
       },
-      getByText: (text: string, options: { exact: boolean }) => {
-        assert.equal(text, "Chưa có hoạt động trong kỳ");
-        assert.equal(options.exact, true);
-        return { waitFor: async () => assert.ok(selected) };
-      },
-    } });
+    });
     assert.ok(selected, "checker must select the inactive account state");
   };
   // Execute the delivered Users block; native accessible-name computation is host-owned.
@@ -379,70 +572,133 @@ test("M8 Users filter requires the exact named combobox and fails closed on a lo
 
 test("M8 Survey selectors require exact named comboboxes and fail closed on lost names", async () => {
   const checker = readFileSync(
-    new URL("../tools/visual-check-platform-admin.cjs", import.meta.url), "utf8",
+    new URL("../tools/visual-check-platform-admin.cjs", import.meta.url),
+    "utf8",
   ).replace(/\r\n/g, "\n");
   const panel = readFileSync(
-    new URL("../src/features/platform-admin/views/SurveyContactsPanel.tsx", import.meta.url), "utf8",
+    new URL("../src/features/platform-admin/views/SurveyContactsPanel.tsx", import.meta.url),
+    "utf8",
   );
   const names = { channel: "Kênh liên hệ", cohort: "Nhóm khảo sát" };
-  const cohorts = ["low_rating", "active_studio", "new_customer", "paying_customer", "feedback_followup"];
+  const cohorts = [
+    "low_rating",
+    "active_studio",
+    "new_customer",
+    "paying_customer",
+    "feedback_followup",
+  ];
   for (const key of ["channel", "cohort"] as const) {
-    const label = panel.match(/<label>[\s\S]*?<\/label>/g)?.find((text) => text.includes(`value={selection.${key}}`));
+    const label = panel
+      .match(/<label>[\s\S]*?<\/label>/g)
+      ?.find((text) => text.includes(`value={selection.${key}}`));
     assert.ok(label, `native ${key} select must use view selection state`);
-    assert.equal(label.replace(/<select[\s\S]*<\/select>/, "").replace(/<\/?label>/g, "").trim(), names[key]);
+    assert.equal(
+      label
+        .replace(/<select[\s\S]*<\/select>/, "")
+        .replace(/<\/?label>/g, "")
+        .trim(),
+      names[key],
+    );
     assert.ok(label.includes(`onSelectionChange({`));
     assert.ok(label.includes(`${key}: event.target.value`));
     const values = [...label.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]);
     assert.deepEqual(values.sort(), (key === "channel" ? ["email", "phone"] : [...cohorts]).sort());
   }
   assert.match(dashboard, /channel: "email", cohort: "feedback_followup"/);
-  assert.match(dashboard, /<SurveyContactsPanel[^>]*selection=\{surveySelection\}[^>]*onSelectionChange=\{changeSurveySelection\}/);
-  const start = checker.indexOf('await navigate(state, "feedback");', checker.indexOf("await annualRangeChecks(state);"));
-  const end = checker.indexOf('      await page\n        .getByRole("navigation", { name: "Phân trang góp ý" })', start);
+  assert.match(
+    dashboard,
+    /<SurveyContactsPanel[^>]*selection=\{surveySelection\}[^>]*onSelectionChange=\{changeSurveySelection\}/,
+  );
+  const start = checker.indexOf(
+    'await navigate(state, "feedback");',
+    checker.indexOf("await annualRangeChecks(state);"),
+  );
+  const end = checker.indexOf(
+    '      await page\n        .getByRole("navigation", { name: "Phân trang góp ý" })',
+    start,
+  );
   assert.ok(start >= 0 && end > start, "Survey behavior block must exist");
-  const maskedEmail = "s***@e***.invalid", maskedPhone = "+84***00";
-  const run = runInNewContext(`(async (state) => { const { page } = state; ${checker.slice(start, end)} })`, {
-    assert, URL, maskedEmail, maskedPhone, settle: async () => {},
-    navigate: async (_state: object, view: string) => assert.equal(view, "feedback"),
-  });
+  const maskedEmail = "s***@e***.invalid",
+    maskedPhone = "+84***00";
+  const run = runInNewContext(
+    `(async (state) => { const { page } = state; ${checker.slice(start, end)} })`,
+    {
+      assert,
+      URL,
+      maskedEmail,
+      maskedPhone,
+      settle: async () => {},
+      navigate: async (_state: object, view: string) => assert.equal(view, "feedback"),
+    },
+  );
   async function exercise(lostName = "", defect = "") {
-    let channel = "email", cohort = "feedback_followup", offset = 0;
+    let channel = "email",
+      cohort = "feedback_followup",
+      offset = 0;
     const selections: string[] = [];
     const requests: { endpoint: string; url: string }[] = [];
-    await run({ requests, page: {
-      getByLabel: () => { throw new Error("wrapping-label text includes select options"); },
-      locator: (selector: string) => {
-        assert.equal(selector, 'section[aria-labelledby="admin-survey-contacts-title"]');
-        return { textContent: async () => defect === "pii" ? `${maskedEmail} ${maskedPhone}` : channel === "email" ? maskedEmail : maskedPhone };
+    await run({
+      requests,
+      page: {
+        getByLabel: () => {
+          throw new Error("wrapping-label text includes select options");
+        },
+        locator: (selector: string) => {
+          assert.equal(selector, 'section[aria-labelledby="admin-survey-contacts-title"]');
+          return {
+            textContent: async () =>
+              defect === "pii"
+                ? `${maskedEmail} ${maskedPhone}`
+                : channel === "email"
+                  ? maskedEmail
+                  : maskedPhone,
+          };
+        },
+        getByRole: (role: string, options: { name: string; exact?: boolean }) => {
+          if (role === "navigation") {
+            assert.equal(options.name, "Phân trang ứng viên khảo sát");
+            return {
+              getByRole: (childRole: string, childOptions: { name: string }) => {
+                assert.equal(childRole, "button");
+                assert.equal(childOptions.name, "Trang sau");
+                return {
+                  click: async () => {
+                    offset = 25;
+                  },
+                };
+              },
+            };
+          }
+          assert.equal(role, "combobox");
+          assert.equal(options.exact, true);
+          const key = options.name === names.channel ? "channel" : "cohort";
+          assert.equal(options.name, names[key]);
+          assert.notEqual(lostName, key, `${key} accessible name must match exactly`);
+          return {
+            selectOption: async (value: string) => {
+              if (key === "channel") channel = value;
+              else cohort = value;
+              offset = 0;
+              selections.push(`${key}:${value}`);
+              if (defect !== "request")
+                requests.push({
+                  endpoint: "survey-contacts",
+                  url: `https://fixture.invalid/survey-contacts?channel=${channel}&cohort=${cohort}`,
+                });
+            },
+          };
+        },
+        getByText: (text: string, options: { exact: boolean }) => {
+          assert.equal(options.exact, true);
+          return { waitFor: async () => assert.equal(text, `Trang ứng viên ${offset / 25 + 1}`) };
+        },
       },
-      getByRole: (role: string, options: { name: string; exact?: boolean }) => {
-        if (role === "navigation") {
-          assert.equal(options.name, "Phân trang ứng viên khảo sát");
-          return { getByRole: (childRole: string, childOptions: { name: string }) => {
-            assert.equal(childRole, "button");
-            assert.equal(childOptions.name, "Trang sau");
-            return { click: async () => { offset = 25; } };
-          } };
-        }
-        assert.equal(role, "combobox");
-        assert.equal(options.exact, true);
-        const key = options.name === names.channel ? "channel" : "cohort";
-        assert.equal(options.name, names[key]);
-        assert.notEqual(lostName, key, `${key} accessible name must match exactly`);
-        return { selectOption: async (value: string) => {
-          if (key === "channel") channel = value;
-          else cohort = value;
-          offset = 0;
-          selections.push(`${key}:${value}`);
-          if (defect !== "request") requests.push({ endpoint: "survey-contacts", url: `https://fixture.invalid/survey-contacts?channel=${channel}&cohort=${cohort}` });
-        } };
-      },
-      getByText: (text: string, options: { exact: boolean }) => {
-        assert.equal(options.exact, true);
-        return { waitFor: async () => assert.equal(text, `Trang ứng viên ${offset / 25 + 1}`) };
-      },
-    } });
-    assert.deepEqual(selections, ["channel:phone", ...cohorts.map((value) => `cohort:${value}`), "channel:email"]);
+    });
+    assert.deepEqual(selections, [
+      "channel:phone",
+      ...cohorts.map((value) => `cohort:${value}`),
+      "channel:email",
+    ]);
   }
   // Execute the delivered Survey block; real Chromium accessible names remain host-owned.
   await exercise();
@@ -453,58 +709,116 @@ test("M8 Survey selectors require exact named comboboxes and fail closed on lost
 });
 
 test("M8 Feedback follow-up requires the exact named combobox and preserves page reset/request", async () => {
-  const checker = readFileSync(new URL("../tools/visual-check-platform-admin.cjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  const feedback = readFileSync(new URL("../src/features/platform-admin/views/FeedbackView.tsx", import.meta.url), "utf8");
-  const label = feedback.match(/<label>[\s\S]*?<\/label>/g)?.find((text) => text.includes("value={filters.follow_up"));
+  const checker = readFileSync(
+    new URL("../tools/visual-check-platform-admin.cjs", import.meta.url),
+    "utf8",
+  ).replace(/\r\n/g, "\n");
+  const feedback = readFileSync(
+    new URL("../src/features/platform-admin/views/FeedbackView.tsx", import.meta.url),
+    "utf8",
+  );
+  const label = feedback
+    .match(/<label>[\s\S]*?<\/label>/g)
+    ?.find((text) => text.includes("value={filters.follow_up"));
   assert.ok(label);
-  const accessibleName = label.replace(/<select[\s\S]*<\/select>/, "").replace(/<\/?label>/g, "").trim();
+  const accessibleName = label
+    .replace(/<select[\s\S]*<\/select>/, "")
+    .replace(/<\/?label>/g, "")
+    .trim();
   assert.equal(accessibleName, "Đồng ý liên hệ lại");
-  assert.match(label, /value=\{filters.follow_up === undefined \? "" : String\(filters.follow_up\)\}/);
-  assert.deepEqual([...label.matchAll(/<option value="([^"]*)">([^<]+)<\/option>/g)].map((match) => [match[1], match[2]]), [["", "Tất cả"], ["true", "Đồng ý"], ["false", "Không đồng ý"]]);
+  assert.match(
+    label,
+    /value=\{filters.follow_up === undefined \? "" : String\(filters.follow_up\)\}/,
+  );
+  assert.deepEqual(
+    [...label.matchAll(/<option value="([^"]*)">([^<]+)<\/option>/g)].map((match) => [
+      match[1],
+      match[2],
+    ]),
+    [
+      ["", "Tất cả"],
+      ["true", "Đồng ý"],
+      ["false", "Không đồng ý"],
+    ],
+  );
   const callback = dashboard.match(/function changeFeedbackFilters\([\s\S]*?\n  \}/)?.[0];
   const onChange = label.match(/onChange=\{([\s\S]*?)\n            \}/)?.[1];
   assert.ok(callback && onChange);
-  const start = checker.indexOf('      await page\n        .getByRole("navigation", { name: "Phân trang góp ý" })', checker.indexOf("await annualRangeChecks(state);"));
+  const start = checker.indexOf(
+    '      await page\n        .getByRole("navigation", { name: "Phân trang góp ý" })',
+    checker.indexOf("await annualRangeChecks(state);"),
+  );
   const end = checker.indexOf("      await noOverflow(page);", start);
   assert.ok(start >= 0 && end > start, "Feedback behavior block must exist");
-  const run = runInNewContext(`(async (state) => { const { page } = state; ${checker.slice(start, end)} })`, { assert, URL, settle: async () => {} });
+  const run = runInNewContext(
+    `(async (state) => { const { page } = state; ${checker.slice(start, end)} })`,
+    { assert, URL, settle: async () => {} },
+  );
   async function exercise(name = accessibleName, defect = "") {
-    let offset = 0, filters: { follow_up?: boolean } = {};
+    let offset = 0,
+      filters: { follow_up?: boolean } = {};
     const requests: { endpoint: string; url: string }[] = [];
-    const changeFilters = runInNewContext(`${stripTypeScriptTypes(callback!)}; changeFeedbackFilters`, {
-      setFeedbackFilters: (value: typeof filters) => { filters = value; },
-      setFeedbackOffset: (value: number) => { if (defect !== "reset") offset = value; },
-    });
+    const changeFilters = runInNewContext(
+      `${stripTypeScriptTypes(callback!)}; changeFeedbackFilters`,
+      {
+        setFeedbackFilters: (value: typeof filters) => {
+          filters = value;
+        },
+        setFeedbackOffset: (value: number) => {
+          if (defect !== "reset") offset = value;
+        },
+      },
+    );
     const change = runInNewContext(`(${onChange})`, { filters, onFiltersChange: changeFilters });
     let selected = false;
-    await run({ requests, page: {
-      getByLabel: () => { throw new Error("wrapping-label text includes select options"); },
-      getByRole: (role: string, options: { name: string; exact?: boolean }) => {
-        if (role === "navigation") {
-          assert.equal(options.name, "Phân trang góp ý");
-          return { getByRole: (childRole: string, child: { name: string }) => {
-            assert.equal(childRole, "button");
-            assert.equal(child.name, "Trang sau");
-            return { click: async () => { offset = 25; } };
-          } };
-        }
-        assert.equal(role, "combobox");
-        assert.equal(options.name, "Đồng ý liên hệ lại");
-        assert.equal(options.exact, true);
-        assert.equal(name, options.name, "Feedback accessible name must match exactly");
-        return { selectOption: async (value: string) => {
-          assert.equal(value, "false");
-          selected = true;
-          change({ target: { value } });
-          assert.equal(filters.follow_up, false);
-          if (defect !== "request") requests.push({ endpoint: "feedback", url: `https://fixture.invalid/feedback?follow_up=${filters.follow_up}&offset=${offset}` });
-        } };
+    await run({
+      requests,
+      page: {
+        getByLabel: () => {
+          throw new Error("wrapping-label text includes select options");
+        },
+        getByRole: (role: string, options: { name: string; exact?: boolean }) => {
+          if (role === "navigation") {
+            assert.equal(options.name, "Phân trang góp ý");
+            return {
+              getByRole: (childRole: string, child: { name: string }) => {
+                assert.equal(childRole, "button");
+                assert.equal(child.name, "Trang sau");
+                return {
+                  click: async () => {
+                    offset = 25;
+                  },
+                };
+              },
+            };
+          }
+          assert.equal(role, "combobox");
+          assert.equal(options.name, "Đồng ý liên hệ lại");
+          assert.equal(options.exact, true);
+          assert.equal(name, options.name, "Feedback accessible name must match exactly");
+          return {
+            selectOption: async (value: string) => {
+              assert.equal(value, "false");
+              selected = true;
+              change({ target: { value } });
+              assert.equal(filters.follow_up, false);
+              if (defect !== "request")
+                requests.push({
+                  endpoint: "feedback",
+                  url: `https://fixture.invalid/feedback?follow_up=${filters.follow_up}&offset=${offset}`,
+                });
+            },
+          };
+        },
+        getByText: (text: string, options: { exact: boolean }) => {
+          assert.equal(options.exact, true);
+          return {
+            waitFor: async () =>
+              assert.equal(text, `Trang ${offset / 25 + 1}`, "Feedback page must reset"),
+          };
+        },
       },
-      getByText: (text: string, options: { exact: boolean }) => {
-        assert.equal(options.exact, true);
-        return { waitFor: async () => assert.equal(text, `Trang ${offset / 25 + 1}`, "Feedback page must reset") };
-      },
-    } });
+    });
     assert.ok(selected);
   }
   await exercise();
@@ -598,7 +912,10 @@ test("M7 header actions allow logout text reflow and keep the theme icon at 44px
   assert.doesNotMatch(styles, /min-width:\s*max-content/);
   assert.ok(/\.platform-admin__header-actions\s*\{[^}]*align-items:\s*center/.test(styles));
   assert.ok(/\.platform-admin__theme-control\s*\{[^}]*width:\s*44px/.test(styles));
-  assert.ok(!styles.includes("platform-admin__theme-options"), "remove obsolete three-choice styling");
+  assert.ok(
+    !styles.includes("platform-admin__theme-options"),
+    "remove obsolete three-choice styling",
+  );
 });
 
 test("M8 delivered visual checker covers route-specific fixtures and the full viewport/theme matrix", () => {
@@ -606,7 +923,10 @@ test("M8 delivered visual checker covers route-specific fixtures and the full vi
     new URL("../tools/visual-check-platform-admin.cjs", import.meta.url),
     "utf8",
   );
-  assert.ok(checker.includes("[320, 390, 768, 1024, 1280, 1440, 1920, 2560]"), "expanded eight-width matrix");
+  assert.ok(
+    checker.includes("[320, 390, 768, 1024, 1280, 1440, 1920, 2560]"),
+    "expanded eight-width matrix",
+  );
   assert.match(checker, /\["light", "dark"\]/);
   assert.match(checker, /fixtureResponse/);
   assert.doesNotMatch(checker, /must not request individual customer/);
@@ -622,7 +942,11 @@ test("M8 customer-care matrix opens management with the keyboard before skip-lin
   const end = matrix.indexOf('if (view === "overview") {', start);
   assert.ok(start >= 0 && end > start, "customer-care matrix block must exist");
   const customerCare = matrix.slice(start, end);
-  assert.doesNotMatch(customerCare, /\.click\(/, "keep pointer modality out of the keyboard check sequence");
+  assert.doesNotMatch(
+    customerCare,
+    /\.click\(/,
+    "keep pointer modality out of the keyboard check sequence",
+  );
   assert.match(
     customerCare,
     /getByText\("Quản lý hồ sơ", \{ exact: true \}\)\.focus\(\);\s*await state\.page\.keyboard\.press\("(?:Enter|Space)"\);\s*await keyboardAndTargets\(state\.page\);/,
@@ -670,18 +994,27 @@ test("M8 period theme check requires the exact named combobox and fails closed o
 });
 
 async function exerciseRaceCapture(kind: string, timing: string, defect = "") {
-  const checker = readFileSync(new URL("../tools/visual-check-platform-admin.cjs", import.meta.url), "utf8");
+  const checker = readFileSync(
+    new URL("../tools/visual-check-platform-admin.cjs", import.meta.url),
+    "utf8",
+  );
   const start = checker.indexOf("async function raceChecks(");
   const end = checker.indexOf('  await check("expiry clears rendered admin evidence"', start);
   assert.ok(start >= 0 && end > start, "delivered race checks must exist");
   let handler: (route: any, endpoint: string) => unknown;
-  let captured = false, changed = false, released = false, privacyChecked = false, closed = false;
+  let captured = false,
+    changed = false,
+    released = false,
+    privacyChecked = false,
+    closed = false;
   let captureCalls = 0;
   const timers = new Set<ReturnType<typeof setTimeout>>();
-  const endpoint = kind === "view" ? "users" : "dashboard";
+  // Identity/filter hold the V2 overview read; the legacy dashboard read is withheld.
+  const endpoint = kind === "view" ? "users" : "overview";
   const request = (path = endpoint, identity = "operator-race", hours = 24) => ({
     request: () => ({
-      url: () => `https://fixture.invalid/api/v1/platform-admin/${path}?from=2026-10-01T00:00:00Z&to=2026-10-${hours === 24 ? "02" : "08"}T00:00:00Z`,
+      url: () =>
+        `https://fixture.invalid/api/v1/platform-admin/${path}?from=2026-10-01T00:00:00Z&to=2026-10-${hours === 24 ? "02" : "08"}T00:00:00Z`,
       headers: () => ({ authorization: `Bearer ${identity}` }),
     }),
   });
@@ -696,63 +1029,104 @@ async function exerciseRaceCapture(kind: string, timing: string, defect = "") {
     assert.equal(released, false, "old response must stay held during mutation");
     changed = true;
   }
+  // The checker synchronizes on the delayed request itself: resolved V2 cards can
+  // remain visible while the held request is pending. Decoys must never release the
+  // latch; the matching request arrives per `timing` (view: on selecting Users).
+  function triggerCapture() {
+    handler(request("revenue"), "revenue");
+    if (kind === "identity") handler(request(endpoint, "operator-other"), endpoint);
+    if (kind === "filter") handler(request(endpoint, "operator-race", 168), endpoint);
+    if (timing === "captured") deliver();
+    else if (timing === "microtasks")
+      void Promise.resolve()
+        .then(() => {})
+        .then(() => {})
+        .then(deliver);
+    else if (timing === "ticks") setImmediate(() => setImmediate(deliver));
+    else assert.equal(timing, "missing");
+  }
   const page = {
     waitForFunction: async () => {
-      // The loading UI is already visible; interception can still be awaiting
-      // pageFor's navigation-control read. Decoys must never release the latch.
-      handler(request("revenue"), "revenue");
-      if (kind === "identity") handler(request(endpoint, "operator-other"), endpoint);
-      if (kind === "filter") handler(request(endpoint, "operator-race", 168), endpoint);
-      if (timing === "captured") deliver();
-      else if (timing === "microtasks") void Promise.resolve().then(() => {}).then(() => {}).then(deliver);
-      else if (timing === "ticks") setImmediate(() => setImmediate(deliver));
-      else assert.equal(timing, "missing");
+      throw new Error("race checker must synchronize on the delayed request, not a UI predicate");
     },
     getByRole: (role: string, options: { name: string; exact: boolean }) => {
       assert.equal(options.exact, true);
-      if (role === "heading") return { count: async () => {
-        assert.ok(released);
-        return options.name === "Khách hàng" ? (defect === "stale" ? 1 : 0) : 1;
-      } };
+      if (role === "heading")
+        return {
+          count: async () => {
+            assert.ok(released);
+            return options.name === "Khách hàng" ? (defect === "stale" ? 1 : 0) : 1;
+          },
+        };
       assert.equal(role, "combobox");
-      return { selectOption: async (value: string) => {
-        if (value === "users") {
-          assert.equal(kind, "view");
-          assert.equal(options.name, "Khu vực quản trị");
-        } else {
-          assert.equal(kind, "filter");
-          assert.equal(options.name, "Khoảng thời gian");
-          assert.equal(value, "7d");
-          mutate();
-        }
-      } };
+      return {
+        selectOption: async (value: string) => {
+          if (value === "users") {
+            assert.equal(kind, "view");
+            assert.equal(options.name, "Khu vực quản trị");
+            triggerCapture();
+          } else {
+            assert.equal(kind, "filter");
+            assert.equal(options.name, "Khoảng thời gian");
+            assert.equal(value, "7d");
+            mutate();
+          }
+        },
+      };
     },
     evaluate: async (_fn: unknown, value?: string) => {
-      if (value) { assert.equal(value, "operator-new"); mutate(); }
-      else assert.ok(released, "render frames must follow the delayed response");
+      if (value) {
+        assert.equal(value, "operator-new");
+        mutate();
+      } else assert.ok(released, "render frames must follow the delayed response");
     },
     locator: (selector: string) => {
-      assert.equal(selector, ".platform-admin__metric strong");
-      return { filter: ({ hasText }: { hasText: RegExp }) => ({
-        waitFor: async () => { assert.ok(hasText.test("303")); assert.ok(changed); },
-        count: async () => { assert.ok(hasText.test("101")); assert.ok(released); return defect === "stale" ? 1 : 0; },
-      }) };
+      assert.equal(selector, ".platform-admin__overview .platform-admin__metric-card-value");
+      return {
+        filter: ({ hasText }: { hasText: RegExp }) => ({
+          first: () => ({
+            waitFor: async () => {
+              assert.ok(hasText.test("303"));
+              assert.ok(changed);
+            },
+          }),
+          count: async () => {
+            assert.ok(hasText.test("101"));
+            assert.ok(released);
+            return defect === "stale" ? 1 : 0;
+          },
+        }),
+      };
     },
-    close: async () => { assert.ok(privacyChecked); closed = true; },
+    close: async () => {
+      assert.ok(privacyChecked);
+      closed = true;
+    },
   };
   const run = runInNewContext(`${checker.slice(start, end)}\n}; raceChecks`, {
-    assert, URL, token: (identity: string) => identity,
-    check: async (name: string, action: () => Promise<void>) => { if (name === `race/${kind}`) await action(); },
+    assert,
+    URL,
+    token: (identity: string) => identity,
+    check: async (name: string, action: () => Promise<void>) => {
+      if (name === `race/${kind}`) await action();
+    },
     pageFor: async (_enabled: string, width: number, options: any) => {
       assert.equal(width, 390);
       assert.equal(options.adminToken, "operator-race");
       assert.equal(options.ignoreCancellation, true);
       handler = options.handler;
+      if (kind !== "view") triggerCapture();
       return { page };
     },
     settle: async () => {},
-    navigate: async (_state: unknown, view: string) => { assert.equal(view, "revenue"); mutate(); },
-    fixtureResponse: (_url: string, scenario: string, value: number) => { assert.equal(scenario, "measured"); return value; },
+    navigate: async (_state: unknown, view: string) => {
+      assert.equal(view, "revenue");
+      mutate();
+    },
+    fixtureResponse: (_url: string, scenario: string, value: number) => {
+      assert.equal(scenario, "measured");
+      return value;
+    },
     fulfill: (route: unknown, value: number) => {
       if (route === oldRoute) {
         assert.ok(changed, "delayed old response must follow the new identity/filter/view");
@@ -760,9 +1134,15 @@ async function exerciseRaceCapture(kind: string, timing: string, defect = "") {
         released = true;
       } else assert.equal(value, 303, "nonmatching requests must be fulfilled normally");
     },
-    privacy: async () => { assert.ok(released); privacyChecked = true; },
+    privacy: async () => {
+      assert.ok(released);
+      privacyChecked = true;
+    },
     setTimeout: (callback: () => void, ms: number) => {
-      assert.ok(ms > 0 && ms <= 12000, "capture deadline must be bounded by the browser's default timeout");
+      assert.ok(
+        ms > 0 && ms <= 12000,
+        "capture deadline must be bounded by the browser's default timeout",
+      );
       // Advance only the missing-request deadline immediately. Successful cases
       // retain a real watchdog, cleared by the delivered checker on capture.
       const timer = setTimeout(callback, timing === "missing" ? 0 : 1000);
@@ -786,18 +1166,36 @@ async function exerciseRaceCapture(kind: string, timing: string, defect = "") {
 }
 
 for (const kind of ["identity", "filter", "view"]) {
-  test(`F2 race/${kind} waits for the delivered handler after loading UI`, { timeout: 3000 }, async () => {
-    // Run the actual race coordinator, including its predicates, mutations,
-    // stale-response assertions and privacy call; only browser I/O is doubled.
-    for (const timing of ["captured", "microtasks", "ticks"]) await exerciseRaceCapture(kind, timing);
-    await assert.rejects(exerciseRaceCapture(kind, "ticks", "stale"), { code: "ERR_ASSERTION" });
-  });
-  test(`F2 race/${kind} fails within a bounded deadline if its request never arrives`, { timeout: 3000 }, async () => {
-    await assert.rejects(exerciseRaceCapture(kind, "missing"), new RegExp(`race/${kind}.*timed out.*?/api/v1/platform-admin/${kind === "view" ? "users" : "dashboard"}`));
-  });
+  test(
+    `F2 race/${kind} waits for the delivered handler after loading UI`,
+    { timeout: 3000 },
+    async () => {
+      // Run the actual race coordinator, including its predicates, mutations,
+      // stale-response assertions and privacy call; only browser I/O is doubled.
+      for (const timing of ["captured", "microtasks", "ticks"])
+        await exerciseRaceCapture(kind, timing);
+      await assert.rejects(exerciseRaceCapture(kind, "ticks", "stale"), { code: "ERR_ASSERTION" });
+    },
+  );
+  test(
+    `F2 race/${kind} fails within a bounded deadline if its request never arrives`,
+    { timeout: 3000 },
+    async () => {
+      await assert.rejects(
+        exerciseRaceCapture(kind, "missing"),
+        new RegExp(
+          `race/${kind}.*timed out.*?/api/v1/platform-admin/${kind === "view" ? "users" : "overview"}`,
+        ),
+      );
+    },
+  );
 }
 
-function navigationKeyboardHarness(desktop: boolean, defect = "", accessibleName = "Khu vực quản trị") {
+function navigationKeyboardHarness(
+  desktop: boolean,
+  defect = "",
+  accessibleName = "Khu vực quản trị",
+) {
   const checker = readFileSync(
     new URL("../tools/visual-check-platform-admin.cjs", import.meta.url),
     "utf8",
@@ -854,11 +1252,32 @@ function navigationKeyboardHarness(desktop: boolean, defect = "", accessibleName
   };
   assert.match(navigation, /aria-current=\{active === id \? "page" : undefined\}/);
   assert.match(navigation, /<select value=\{active\}/);
-  const compactLabel = navigation.match(/<label className="platform-admin__navigation-compact">([\s\S]*?)<select/)?.[1].trim();
+  const compactLabel = navigation
+    .match(/<label className="platform-admin__navigation-compact">([\s\S]*?)<select/)?.[1]
+    .trim();
   assert.equal(compactLabel, "Khu vực quản trị");
   const destinations = [...navigation.matchAll(/^  \["([^"]+)",/gm)].map((match) => match[1]);
-  assert.deepEqual(destinations, ["overview", "revenue", "users", "merchants", "feedback", "customer-care", "web-analytics", "studio-usage", "realtime", "geography", "livestream", "ai-quality", "credit-costs", "data-quality", "audit-security"]);
-  assert.match(navigation, /group\.items\.filter\(\(\[id\]\) => items\.some\(\(\[included\]\) => included === id\)\)\.map/);
+  assert.deepEqual(destinations, [
+    "overview",
+    "revenue",
+    "users",
+    "merchants",
+    "feedback",
+    "customer-care",
+    "web-analytics",
+    "studio-usage",
+    "realtime",
+    "geography",
+    "livestream",
+    "ai-quality",
+    "credit-costs",
+    "data-quality",
+    "audit-security",
+  ]);
+  assert.match(
+    navigation,
+    /group\.items\s*\.filter\(\(\[id\]\) => items\.some\(\(\[included\]\) => included === id\)\)\s*\.map/,
+  );
   assert.match(navigation, /<option key=\{id\} value=\{id\}>\s*\{label\}/);
   assert.match(navigation, /<nav[^>]*aria-label="Khu vực quản trị"/);
   assert.match(
@@ -972,14 +1391,28 @@ function navigationKeyboardHarness(desktop: boolean, defect = "", accessibleName
       settle: async () => {},
     },
   );
-  const start = checker.indexOf('      if (kind === "view") {', checker.indexOf('const first = token("operator-race")'));
-  const end = checker.indexOf('      await page.waitForFunction(', start);
+  const start = checker.indexOf(
+    '      if (kind === "view") {',
+    checker.indexOf('const first = token("operator-race")'),
+  );
+  // The compact view-selection block ends where the checker starts synchronizing on
+  // the delayed request (no UI predicate wait follows it).
+  const end = checker.indexOf(
+    "// Resolved V2 cards can remain visible while overview is pending",
+    start,
+  );
   assert.ok(start >= 0 && end > start, "compact race navigation block must exist");
-  const selectView = runInNewContext(`(async (state) => { const { page } = state; ${checker.slice(start, end)} })`, {
-    kind: "view", settle: async () => {},
-  });
+  const selectView = runInNewContext(
+    `(async (state) => { const { page } = state; ${checker.slice(start, end)} })`,
+    {
+      kind: "view",
+      settle: async () => {},
+    },
+  );
   return {
-    run: () => keyboardNavigation({ page }), changes, focusedViews,
+    run: () => keyboardNavigation({ page }),
+    changes,
+    focusedViews,
     selectView: async () => {
       await selectView({ page });
       assert.equal(activeView, "users", "compact select must commit Users view");
@@ -995,8 +1428,14 @@ test("M8 compact race selector requires the exact named combobox and preserves v
   assert.deepEqual(harness.changes, ["users", "revenue", "overview"]);
   assert.deepEqual(harness.focusedViews, ["users", "revenue", "overview"]);
   for (const name of ["", "Sai nhãn", "Khu vực quản trị khác"])
-    await assert.rejects(navigationKeyboardHarness(false, "", name).selectView(), /compact accessible name must match exactly/);
-  await assert.rejects(navigationKeyboardHarness(false, "view").selectView(), /must commit Users view/);
+    await assert.rejects(
+      navigationKeyboardHarness(false, "", name).selectView(),
+      /compact accessible name must match exactly/,
+    );
+  await assert.rejects(
+    navigationKeyboardHarness(false, "view").selectView(),
+    /must commit Users view/,
+  );
   await assert.rejects(navigationKeyboardHarness(false, "focus").selectView(), /must move focus/);
 });
 
@@ -1016,32 +1455,36 @@ test("M8 keyboard navigation rejects missing product focus or an unchanged selec
 });
 
 test("M8 synthetic route fixtures satisfy the real delivered contracts for every scenario", () => {
-  const parsers = [
-    contracts.parseDashboard,
-    contracts.parseAdminOverview,
-    contracts.parseAdminRevenue,
-    contracts.parseAdminUsers,
-    contracts.parseAdminMerchants,
-    contracts.parseFeedbackSummary,
-    contracts.parseFeedbackPage,
-    contracts.parseSurveyContacts,
-    contracts.parseWebAnalytics,
-    contracts.parseStudioAnalytics,
-    contracts.parseRealtime,
-    contracts.parseGeography,
-    contracts.parseDataQuality,
-    contracts.parseAuditSecurity,
-    supportContracts.parseSupportPage,
-    supportContracts.parseSupportSummary,
-    supportContracts.parseSupportCase,
-    supportContracts.parseSupportHistory,
-  ];
+  const supportCase = "support-cases/71000000-0000-4000-8000-000000000001";
+  const parsers: Record<string, (value: unknown) => unknown> = {
+    dashboard: contracts.parseDashboard,
+    overview: contracts.parseAdminOverview,
+    revenue: contracts.parseAdminRevenue,
+    users: contracts.parseAdminUsers,
+    merchants: contracts.parseAdminMerchants,
+    "feedback/summary": contracts.parseFeedbackSummary,
+    feedback: contracts.parseFeedbackPage,
+    "survey-contacts": contracts.parseSurveyContacts,
+    "analytics/web": contracts.parseWebAnalytics,
+    "analytics/studio": contracts.parseStudioAnalytics,
+    "analytics/realtime": contracts.parseRealtime,
+    "analytics/geography": contracts.parseGeography,
+    "data-quality": contracts.parseDataQuality,
+    "operations/communications": operationsContracts.parseCommunications,
+    "audit-security": contracts.parseAuditSecurity,
+    "support-cases": supportContracts.parseSupportPage,
+    "support-cases/summary": supportContracts.parseSupportSummary,
+    [supportCase]: supportContracts.parseSupportCase,
+    [`${supportCase}/history`]: supportContracts.parseSupportHistory,
+  };
+  // Every fixture endpoint must have exactly one explicit parser (no positional drift).
+  assert.deepEqual(Object.keys(parsers).sort(), [...endpoints].sort());
   for (const scenario of ["measured", "measured-zero", "unknown", "unsupported", "empty", "stale"])
-    endpoints.forEach((endpoint: string, index: number) => {
+    endpoints.forEach((endpoint: string) => {
       for (const channel of endpoint === "survey-contacts" ? ["email", "phone"] : ["email"]) {
         const url = `http://127.0.0.1/api/v1/platform-admin/${endpoint}?from=2026-10-01T00:00:00.000Z&to=2026-10-08T00:00:00.000Z&bucket=day&limit=25&offset=0&channel=${channel}&cohort=feedback_followup`;
         assert.doesNotThrow(
-          () => parsers[index](fixtureResponse(url, scenario)),
+          () => parsers[endpoint](fixtureResponse(url, scenario)),
           `${scenario}: ${endpoint}: ${channel}`,
         );
       }

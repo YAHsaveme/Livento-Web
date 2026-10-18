@@ -28,7 +28,11 @@ function withStorage(seed: Record<string, string>, run: (values: Map<string, str
 function rgb(hex: string): [number, number, number] {
   const value = hex.replace("#", "");
   assert.match(value, /^[0-9a-f]{6}$/i);
-  return [0, 2, 4].map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16)) as [number, number, number];
+  return [0, 2, 4].map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16)) as [
+    number,
+    number,
+    number,
+  ];
 }
 
 function luminance(hex: string) {
@@ -59,17 +63,20 @@ function themeBlock(source: string, theme: "light" | "dark") {
 }
 
 test("admin theme preference is isolated from platform-admin credentials and invalid values fail to system", () => {
-  withStorage({
-    "livento.platform_admin.theme": "unexpected",
-    "livento.platform_admin.access_token": "secret-token",
-  }, (values) => {
-    assert.equal(readAdminThemePreference(), "system");
-    setAdminThemePreference("light");
-    assert.equal(values.get("livento.platform_admin.theme"), "light");
-    assert.equal(values.get("livento.platform_admin.access_token"), "secret-token");
-    setAdminThemePreference("dark");
-    assert.equal(readAdminThemePreference(), "dark");
-  });
+  withStorage(
+    {
+      "livento.platform_admin.theme": "unexpected",
+      "livento.platform_admin.access_token": "secret-token",
+    },
+    (values) => {
+      assert.equal(readAdminThemePreference(), "system");
+      setAdminThemePreference("light");
+      assert.equal(values.get("livento.platform_admin.theme"), "light");
+      assert.equal(values.get("livento.platform_admin.access_token"), "secret-token");
+      setAdminThemePreference("dark");
+      assert.equal(readAdminThemePreference(), "dark");
+    },
+  );
 });
 
 test("theme resolution follows system only when preference is system", () => {
@@ -111,7 +118,6 @@ test("logo cyan is explicitly an accent, not normal light-theme text", () => {
   assert.ok(contrast("#49AADE", "#17234D") >= 4.5);
 });
 
-
 test("both themes declare the semantic card shadow token used by commercial surfaces", () => {
   const source = readFileSync(
     new URL("../src/features/platform-admin/styles/_tokens.scss", import.meta.url),
@@ -125,12 +131,21 @@ test("primary action hover uses the semantic hover token", () => {
     new URL("../src/features/platform-admin/platform-admin.scss", import.meta.url),
     "utf8",
   );
-  assert.match(source, /platform-admin__primary:hover[\s\S]*background:\s*var\(--pa-action-hover-bg\)/);
+  assert.match(
+    source,
+    /platform-admin__primary:hover[\s\S]*background:\s*var\(--pa-action-hover-bg\)/,
+  );
   assert.doesNotMatch(source, /platform-admin__primary:hover[\s\S]{0,180}#8aefef/i);
 });
 test("login backdrop uses a theme semantic glow instead of a fixed dark overlay", () => {
-  const tokens = readFileSync(new URL("../src/features/platform-admin/styles/_tokens.scss", import.meta.url), "utf8");
-  const styles = readFileSync(new URL("../src/features/platform-admin/platform-admin.scss", import.meta.url), "utf8");
+  const tokens = readFileSync(
+    new URL("../src/features/platform-admin/styles/_tokens.scss", import.meta.url),
+    "utf8",
+  );
+  const styles = readFileSync(
+    new URL("../src/features/platform-admin/platform-admin.scss", import.meta.url),
+    "utf8",
+  );
   assert.match(themeBlock(tokens, "light"), /--pa-login-glow:/);
   assert.match(themeBlock(tokens, "dark"), /--pa-login-glow:/);
   assert.match(styles, /radial-gradient\([^\n]*var\(--pa-login-glow\)/);

@@ -282,8 +282,9 @@ export function DataQualityView({ state }: { state: AdminQueryState<AnalyticsDat
                         <ul>
                           {row.inputs.map((input) => (
                             <li key={input.provider}>
-                              {input.provider}: {formatConfiguredRate(input.availability, input.value)}{" "}
-                              {input.unit} · {input.provenance} · {input.reason}
+                              {input.provider}:{" "}
+                              {formatConfiguredRate(input.availability, input.value)} {input.unit} ·{" "}
+                              {input.provenance} · {input.reason}
                             </li>
                           ))}
                         </ul>

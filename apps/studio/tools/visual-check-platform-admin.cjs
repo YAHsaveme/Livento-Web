@@ -199,7 +199,10 @@ async function pageFor(
       .catch(() => "login");
     state.requests.push({ endpoint, view, method: request.method(), url: request.url() });
     if (endpoint === "login" && handler) return handler(route, endpoint);
-    const supportCommand = handler && endpoint === "support-cases/71000000-0000-4000-8000-000000000001/commands" && request.method() === "POST";
+    const supportCommand =
+      handler &&
+      endpoint === "support-cases/71000000-0000-4000-8000-000000000001/commands" &&
+      request.method() === "POST";
     if (!supportCommand && (request.method() !== "GET" || !endpoints.includes(endpoint))) {
       state.violations.push(`UNMATCHED_FIXTURE_ROUTE: ${request.method()} ${url.pathname}`);
       return fulfill(route, { error: { code: "NOT_MOCKED" } }, 500);
@@ -239,8 +242,11 @@ async function noOverflow(page) {
 async function privacy(state) {
   assert.deepEqual(state.errors, []);
   assert.deepEqual(state.violations, []);
-  assert.equal(state.requests.some((request) => request.endpoint === "dashboard"), false,
-    "legacy entity dashboard must be withheld before HTTP");
+  assert.equal(
+    state.requests.some((request) => request.endpoint === "dashboard"),
+    false,
+    "legacy entity dashboard must be withheld before HTTP",
+  );
   const dom = await state.page.locator("body").innerHTML();
   for (const marker of Object.values(prohibited))
     assert.ok(!dom.includes(marker), `prohibited field rendered: ${marker}`);
@@ -249,6 +255,65 @@ async function privacy(state) {
     await state.page.locator('.platform-admin img[src="x"]').count(),
     0,
     "feedback stays inert",
+  );
+}
+// Aggregate email-outbox panel: truthful counts per scenario and no recipient/raw-error markers.
+async function communicationsPanel(state, scenario = "measured") {
+  const { page } = state;
+  const panel = page.locator(
+    '#admin-content section[aria-labelledby="admin-communications-title"]',
+  );
+  await panel.getByRole("heading", { name: "Vận hành thông báo", exact: true }).waitFor();
+  await settle(state);
+  const card = (label) =>
+    panel
+      .locator(".platform-admin__metric-card")
+      .filter({ has: page.getByRole("heading", { name: label, exact: true }) });
+  const labels = ["Đang chờ", "Đang gửi", "Đã gửi", "Dừng gửi (dead)", "Đã hủy"];
+  const values = [];
+  for (const label of labels) {
+    assert.equal(await card(label).count(), 1, `outbox card present: ${label}`);
+    values.push(
+      (await card(label).locator(".platform-admin__metric-card-value").textContent()).trim(),
+    );
+  }
+  const alert = panel.getByRole("alert");
+  if (scenario === "unknown" || scenario === "unsupported") {
+    assert.ok(
+      values.every((text) => !/\d/.test(text)),
+      `unknown outbox counts are never numeric: ${values}`,
+    );
+    for (const label of labels) assert.match(await card(label).textContent(), /Chưa có dữ liệu/);
+    assert.equal(await alert.count(), 0, "no dead-letter alert without a measured dead count");
+    assert.match(await panel.textContent(), /Chờ lâu nhất: Chưa có dữ liệu/);
+  } else if (scenario === "measured-zero" || scenario === "empty") {
+    assert.ok(
+      values.every((text) => /^0(?!\d)/.test(text)),
+      `measured zero outbox counts: ${values}`,
+    );
+    assert.equal(await alert.count(), 0, "zero dead letters raise no alert");
+    assert.match(await panel.textContent(), /Chờ lâu nhất: Không có bản ghi/);
+  } else {
+    assert.deepEqual(
+      values.map((text) => text.match(/\d+/)?.[0]),
+      ["3", "1", "120", "2", "4"],
+    );
+    assert.equal(await alert.count(), 1, "measured dead letters raise one operational alert");
+    assert.match(await alert.textContent(), /2 thông báo đã dừng gửi/);
+  }
+  assert.ok(
+    state.requests.some(
+      (request) =>
+        request.endpoint === "operations/communications" &&
+        request.method === "GET" &&
+        new URL(request.url).searchParams.has("from"),
+    ),
+    "communications read is a ranged GET",
+  );
+  const text = await panel.textContent();
+  assert.doesNotMatch(
+    text,
+    /@|last_error|dedupe|smtp|payload|recipient|to_email|tenant|user_id|PROHIBITED/i,
   );
 }
 async function navigate(state, view) {
@@ -322,9 +387,11 @@ async function keyboardAndTargets(page) {
   );
   await page.locator(".platform-admin__theme-control").focus();
   assert.equal(
-    await page.locator(".platform-admin__theme-control").evaluate(
-      (el) => el === document.activeElement && getComputedStyle(el).outlineStyle === "solid",
-    ),
+    await page
+      .locator(".platform-admin__theme-control")
+      .evaluate(
+        (el) => el === document.activeElement && getComputedStyle(el).outlineStyle === "solid",
+      ),
     true,
   );
   await page.keyboard.press("Tab");
@@ -446,29 +513,53 @@ async function sidebarViewport(state) {
     assert.ok(documentHeight > 2 * 560, "long-page fixture must actually overflow the viewport");
     for (const offset of [0, Math.floor(documentHeight / 2), documentHeight]) {
       await page.evaluate((y) => window.scrollTo(0, y), offset);
-      await page.waitForFunction((y) => Math.abs(scrollY - Math.min(y,
-        document.documentElement.scrollHeight - innerHeight)) <= 1, offset);
+      await page.waitForFunction(
+        (y) =>
+          Math.abs(scrollY - Math.min(y, document.documentElement.scrollHeight - innerHeight)) <= 1,
+        offset,
+      );
       const box = await nav.evaluate((el) => {
-        const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
+        const rect = el.getBoundingClientRect(),
+          style = getComputedStyle(el);
         const bottom = document.elementFromPoint(rect.left + 8, innerHeight - 4);
-        return { top: rect.top, height: rect.height, viewport: innerHeight,
-          position: style.position, minHeight: style.minHeight, overflowY: style.overflowY,
-          scrollbarWidth: style.scrollbarWidth, backgroundColor: style.backgroundColor,
-          coversBottom: bottom === el || el.contains(bottom) };
+        return {
+          top: rect.top,
+          height: rect.height,
+          viewport: innerHeight,
+          position: style.position,
+          minHeight: style.minHeight,
+          overflowY: style.overflowY,
+          scrollbarWidth: style.scrollbarWidth,
+          backgroundColor: style.backgroundColor,
+          coversBottom: bottom === el || el.contains(bottom),
+        };
       });
       assertSidebarViewport(box);
     }
-    assert.equal(await nav.evaluate((el) => el.scrollHeight > el.clientHeight), true,
-      "short desktop viewport must exercise independent nav overflow");
-    await nav.evaluate((el) => { el.scrollTop = 0; });
+    assert.equal(
+      await nav.evaluate((el) => el.scrollHeight > el.clientHeight),
+      true,
+      "short desktop viewport must exercise independent nav overflow",
+    );
+    await nav.evaluate((el) => {
+      el.scrollTop = 0;
+    });
     const documentOffset = await page.evaluate(() => scrollY);
     await nav.hover();
     await page.mouse.wheel(0, 360);
-    await page.waitForFunction(() => document.querySelector(".platform-admin__navigation").scrollTop > 0);
-    assert.equal(await page.evaluate(() => scrollY), documentOffset, "nav wheel must not scroll main page");
+    await page.waitForFunction(
+      () => document.querySelector(".platform-admin__navigation").scrollTop > 0,
+    );
+    assert.equal(
+      await page.evaluate(() => scrollY),
+      documentOffset,
+      "nav wheel must not scroll main page",
+    );
     await noOverflow(page);
   } finally {
-    await nav.evaluate((el) => { el.scrollTop = 0; });
+    await nav.evaluate((el) => {
+      el.scrollTop = 0;
+    });
     await page.setViewportSize(viewport);
     await navigate(state, "overview");
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -477,27 +568,46 @@ async function sidebarViewport(state) {
 async function themeRoundTrip(state) {
   const { page } = state;
   const initial = await page.locator(".platform-admin").getAttribute("data-theme");
-  const snapshot = () => page.evaluate(() => ({
-    view: document.querySelector(".platform-admin__navigation-compact select").value,
-    period: document.querySelector(".platform-admin__filters select").value,
-    pagination: [...document.querySelectorAll(".platform-admin__pagination")].map((el) => el.textContent),
-    session: sessionStorage.getItem("livento.platform_admin.access_token"),
-  }));
-  const before = await snapshot(), reads = state.requests.length;
+  const snapshot = () =>
+    page.evaluate(() => ({
+      view: document.querySelector(".platform-admin__navigation-compact select").value,
+      period: document.querySelector(".platform-admin__filters select").value,
+      pagination: [...document.querySelectorAll(".platform-admin__pagination")].map(
+        (el) => el.textContent,
+      ),
+      session: sessionStorage.getItem("livento.platform_admin.access_token"),
+    }));
+  const before = await snapshot(),
+    reads = state.requests.length;
   assert.equal(await page.locator(".platform-admin__theme-control").count(), 1);
   assert.equal(await page.locator(".platform-admin__theme-options").count(), 0);
   for (const next of [initial === "dark" ? "light" : "dark", initial]) {
     const current = next === "dark" ? "light" : "dark";
-    const toggle = page.getByRole("button", { name: next === "light"
-      ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối", exact: true });
-    assert.equal(await toggle.locator(current === "dark" ? ".lucide-sun" : ".lucide-moon").count(), 1);
+    const toggle = page.getByRole("button", {
+      name: next === "light" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối",
+      exact: true,
+    });
+    assert.equal(
+      await toggle.locator(current === "dark" ? ".lucide-sun" : ".lucide-moon").count(),
+      1,
+    );
     await toggle.click();
     await themeIs(page, next);
-    assert.equal(await page.locator(".platform-admin__theme-control").getAttribute("aria-label"),
-      next === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối");
-    assert.equal(await page.locator(".platform-admin__theme-control")
-      .locator(next === "dark" ? ".lucide-sun" : ".lucide-moon").count(), 1);
-    assert.equal(await page.evaluate(() => localStorage.getItem("livento.platform_admin.theme")), next);
+    assert.equal(
+      await page.locator(".platform-admin__theme-control").getAttribute("aria-label"),
+      next === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối",
+    );
+    assert.equal(
+      await page
+        .locator(".platform-admin__theme-control")
+        .locator(next === "dark" ? ".lucide-sun" : ".lucide-moon")
+        .count(),
+      1,
+    );
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("livento.platform_admin.theme")),
+      next,
+    );
     assert.deepEqual(await snapshot(), before, "theme keeps view, filter, pagination and session");
     assert.equal(state.requests.length, reads, "theme must not reload data");
   }
@@ -506,13 +616,20 @@ async function reducedMotionIsZero(page) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const moving = await page.locator(".platform-admin").evaluate((root) => {
     const nonzero = (value) => value.split(",").some((duration) => parseFloat(duration) !== 0);
-    return [root, ...root.querySelectorAll("*")].flatMap((el) => [null, "::before", "::after"].flatMap((pseudo) => {
-      const style = getComputedStyle(el, pseudo);
-      return nonzero(style.transitionDuration) || nonzero(style.animationDuration)
-        ? [`${el.className}/${pseudo || "element"}`] : [];
-    }));
+    return [root, ...root.querySelectorAll("*")].flatMap((el) =>
+      [null, "::before", "::after"].flatMap((pseudo) => {
+        const style = getComputedStyle(el, pseudo);
+        return nonzero(style.transitionDuration) || nonzero(style.animationDuration)
+          ? [`${el.className}/${pseudo || "element"}`]
+          : [];
+      }),
+    );
   });
-  assert.deepEqual(moving, [], "reduced motion must zero every transition and animation, including pseudo-elements");
+  assert.deepEqual(
+    moving,
+    [],
+    "reduced motion must zero every transition and animation, including pseudo-elements",
+  );
 }
 async function shellPolish(state, width) {
   const { page } = state;
@@ -522,11 +639,13 @@ async function shellPolish(state, width) {
   await themeRoundTrip(state);
   const toggle = page.locator(".platform-admin__theme-control");
   const logout = page.getByRole("button", { name: "Đăng xuất quản trị", exact: true });
-  const a = await toggle.boundingBox(), b = await logout.boundingBox();
+  const a = await toggle.boundingBox(),
+    b = await logout.boundingBox();
   assert.equal(a.width, 44);
   assert.equal(a.height, 44);
   assert.ok(Math.abs(a.y - b.y) <= 1 && Math.abs(a.height - b.height) <= 1, "theme/logout align");
-  const radii = await page.locator(".platform-admin__header-actions > button")
+  const radii = await page
+    .locator(".platform-admin__header-actions > button")
     .evaluateAll((buttons) => buttons.map((el) => getComputedStyle(el).borderRadius));
   assert.equal(radii.length, 2);
   assert.equal(radii[0], radii[1]);
@@ -541,7 +660,12 @@ async function shellPolish(state, width) {
     return getComputedStyle(el).backgroundColor;
   });
   await toggle.hover();
-  await page.waitForFunction((before) => getComputedStyle(document.querySelector(".platform-admin__theme-control")).backgroundColor !== before, background);
+  await page.waitForFunction(
+    (before) =>
+      getComputedStyle(document.querySelector(".platform-admin__theme-control")).backgroundColor !==
+      before,
+    background,
+  );
   assert.notEqual(await toggle.evaluate((el) => getComputedStyle(el).backgroundColor), background);
   await reducedMotionIsZero(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -593,24 +717,41 @@ async function routeMatrix(enabled) {
           }
           if (view === "overview") {
             const legacy = state.page.locator(".platform-admin__legacy-detail");
-            await legacy.getByRole("heading", { name: "Bảng quản trị chưa được bật", exact: true }).waitFor();
+            await legacy
+              .getByRole("heading", { name: "Bảng quản trị chưa được bật", exact: true })
+              .waitFor();
             assert.equal(await legacy.getByRole("tab").count(), 0);
-            assert.equal(await legacy.locator(".platform-admin__metric, .platform-admin__top-merchants li").count(), 0,
-              "withheld legacy data must not appear as measured margins or merchant rankings");
+            assert.equal(
+              await legacy
+                .locator(".platform-admin__metric, .platform-admin__top-merchants li")
+                .count(),
+              0,
+              "withheld legacy data must not appear as measured margins or merchant rankings",
+            );
             const overview = state.page.locator(".platform-admin__overview");
             const live = overview.locator(".platform-admin__metric-card").filter({
-              has: state.page.getByRole("heading", { name: "Phiên đang ở trạng thái live", exact: true }),
+              has: state.page.getByRole("heading", {
+                name: "Phiên đang ở trạng thái live",
+                exact: true,
+              }),
             });
             assert.match(await live.textContent(), /Chưa được đo/);
             const customers = overview.locator(".platform-admin__metric-card").filter({
               has: state.page.getByRole("heading", { name: "Khách hàng", exact: true }),
             });
-            assert.equal(await customers.locator(".platform-admin__metric-card-value").textContent(), "7");
+            assert.equal(
+              await customers.locator(".platform-admin__metric-card-value").textContent(),
+              "7",
+            );
           }
           if (["livestream", "ai-quality", "credit-costs"].includes(view)) {
-            await state.page.locator(".platform-admin__state--disabled").getByRole("heading", {
-              name: "Chức năng chưa được bật", exact: true,
-            }).waitFor();
+            await state.page
+              .locator(".platform-admin__state--disabled")
+              .getByRole("heading", {
+                name: "Chức năng chưa được bật",
+                exact: true,
+              })
+              .waitFor();
           }
           if (view === "data-quality") {
             assert.match(
@@ -624,6 +765,7 @@ async function routeMatrix(enabled) {
                 .count(),
               44,
             );
+            await communicationsPanel(state);
           }
           if (view === "geography") {
             const coverage = state.page.locator(".platform-admin__metric-card").filter({
@@ -660,66 +802,119 @@ async function annualRangeChecks(state) {
     if (view !== "livestream") await navigate(state, "overview");
     // Read the option itself: Playwright isDisabled() follows its enclosing
     // label to the enabled select, producing a false negative for this markup.
-    assert.equal(await annual.evaluate((option) => option.disabled), false, "business annual option enabled");
+    assert.equal(
+      await annual.evaluate((option) => option.disabled),
+      false,
+      "business annual option enabled",
+    );
     await period.selectOption("12m");
     await settle(state);
     assert.ok(
-      state.requests.slice(firstRead).some(
-        (r) => r.endpoint === "revenue" && new URL(r.url).searchParams.get("bucket") === "month",
-      ),
+      state.requests
+        .slice(firstRead)
+        .some(
+          (r) => r.endpoint === "revenue" && new URL(r.url).searchParams.get("bucket") === "month",
+        ),
       "annual business request uses monthly buckets",
     );
     await navigate(state, view);
     assert.equal(await period.inputValue(), "31d", `${view}: annual selection coerces to 31d`);
-    assert.equal(await annual.evaluate((option) => option.disabled), true, `${view}: annual option disabled`);
-    assert.equal(state.requests.some((r) => r.endpoint === "dashboard"), false,
-      "annual selection must not send the withheld legacy dashboard request");
-    await page.locator(".platform-admin__state--disabled").getByRole("heading", {
-      name: "Chức năng chưa được bật", exact: true,
-    }).waitFor();
+    assert.equal(
+      await annual.evaluate((option) => option.disabled),
+      true,
+      `${view}: annual option disabled`,
+    );
+    assert.equal(
+      state.requests.some((r) => r.endpoint === "dashboard"),
+      false,
+      "annual selection must not send the withheld legacy dashboard request",
+    );
+    await page
+      .locator(".platform-admin__state--disabled")
+      .getByRole("heading", {
+        name: "Chức năng chưa được bật",
+        exact: true,
+      })
+      .waitFor();
     assert.equal(await period.isEnabled(), true, "range remains usable without legacy data");
   }
 }
 async function customerCareChecks(enabled) {
   await check("Customer Care management, conflict refresh and separate grants", async () => {
-    let version = 1, status = "new", priority = "normal", assignee = "", conflict = false, denied = false;
+    let version = 1,
+      status = "new",
+      priority = "normal",
+      assignee = "",
+      conflict = false,
+      denied = false;
     const writes = [];
     const events = [];
-    const state = await pageFor(enabled, 390, { handler: async (route, endpoint) => {
-      const request = route.request();
-      if (!endpoint.startsWith("support-cases")) return fulfill(route, fixtureResponse(request.url()));
-      if (request.method() === "POST") {
-        const body = request.postDataJSON(); writes.push({ body, key: request.headers()["idempotency-key"] });
-        assert.equal(body.expected_version, version);
-        assert.match(writes.at(-1).key, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-        if (denied) return fulfill(route, { private: "secret backend detail" }, 403);
-        if (conflict) { version++; return fulfill(route, { private: "secret backend detail" }, 409); }
-        version++; if (body.status) status = body.status;
-        if (body.priority) priority = body.priority;
-        if (body.action === "assign") assignee = body.assignee || "";
-        events.push({ case_id: supportID, version, kind: body.action, operator_subject: supportAssignee, status, priority, ...(assignee ? { assignee } : {}), resolution_code: body.resolution_code || "", created_at: "2026-10-02T00:00:00Z" });
-        return fulfill(route, { id: supportID, version, status, updated_at: "2026-10-02T00:00:00Z" });
-      }
-      const data = fixtureResponse(request.url());
-      if (endpoint === "support-cases/" + supportID) {
-        Object.assign(data, { version, status, priority });
-        if (assignee) data.assignee = assignee;
-      }
-      if (endpoint.endsWith("/history")) data.items.push(...events);
-      return fulfill(route, data);
-    }});
+    const state = await pageFor(enabled, 390, {
+      handler: async (route, endpoint) => {
+        const request = route.request();
+        if (!endpoint.startsWith("support-cases"))
+          return fulfill(route, fixtureResponse(request.url()));
+        if (request.method() === "POST") {
+          const body = request.postDataJSON();
+          writes.push({ body, key: request.headers()["idempotency-key"] });
+          assert.equal(body.expected_version, version);
+          assert.match(
+            writes.at(-1).key,
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+          );
+          if (denied) return fulfill(route, { private: "secret backend detail" }, 403);
+          if (conflict) {
+            version++;
+            return fulfill(route, { private: "secret backend detail" }, 409);
+          }
+          version++;
+          if (body.status) status = body.status;
+          if (body.priority) priority = body.priority;
+          if (body.action === "assign") assignee = body.assignee || "";
+          events.push({
+            case_id: supportID,
+            version,
+            kind: body.action,
+            operator_subject: supportAssignee,
+            status,
+            priority,
+            ...(assignee ? { assignee } : {}),
+            resolution_code: body.resolution_code || "",
+            created_at: "2026-10-02T00:00:00Z",
+          });
+          return fulfill(route, {
+            id: supportID,
+            version,
+            status,
+            updated_at: "2026-10-02T00:00:00Z",
+          });
+        }
+        const data = fixtureResponse(request.url());
+        if (endpoint === "support-cases/" + supportID) {
+          Object.assign(data, { version, status, priority });
+          if (assignee) data.assignee = assignee;
+        }
+        if (endpoint.endsWith("/history")) data.items.push(...events);
+        return fulfill(route, data);
+      },
+    });
     const { page } = state;
     await page.getByRole("heading", { name: "Tổng quan kinh doanh", exact: true }).waitFor();
     await navigate(state, "customer-care");
     await page.getByRole("button", { name: "Xem hồ sơ" }).first().click();
     await page.getByRole("heading", { name: "Chi tiết hồ sơ" }).waitFor();
     await page.getByText("Hỗ trợ thử nghiệm", { exact: true }).waitFor();
-    const supportCreatedAt = fixtureResponse(`/api/v1/platform-admin/support-cases/${supportID}`).created_at;
+    const supportCreatedAt = fixtureResponse(
+      `/api/v1/platform-admin/support-cases/${supportID}`,
+    ).created_at;
     const expectedSupportTime = await page.evaluate(
       (value) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
       supportCreatedAt,
     );
-    assert.ok((await page.locator("#admin-content").innerText()).includes(expectedSupportTime), "Customer Care renders fixture creation time in Asia/Ho_Chi_Minh");
+    assert.ok(
+      (await page.locator("#admin-content").innerText()).includes(expectedSupportTime),
+      "Customer Care renders fixture creation time in Asia/Ho_Chi_Minh",
+    );
     await page.getByText("Quản lý hồ sơ", { exact: true }).click();
     await page.getByRole("button", { name: "Chuyển sang Đang xử lý", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "Đã cập nhật" }).waitFor();
@@ -728,7 +923,9 @@ async function customerCareChecks(enabled) {
     await page.getByRole("button", { name: "Lưu ưu tiên", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "Đã cập nhật" }).waitFor();
     assert.equal(writes[1].body.expected_version, 2);
-    await page.getByRole("textbox", { name: "Mã người phụ trách mới", exact: true }).fill(supportAssignee);
+    await page
+      .getByRole("textbox", { name: "Mã người phụ trách mới", exact: true })
+      .fill(supportAssignee);
     await page.getByRole("button", { name: "Lưu phân công", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "Đã cập nhật" }).waitFor();
     assert.equal(writes[2].body.assignee, supportAssignee);
@@ -742,16 +939,25 @@ async function customerCareChecks(enabled) {
     await page.getByRole("button", { name: "Chuyển sang Chờ phản hồi", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "Hồ sơ đã thay đổi" }).waitFor();
     await settle(state);
-    assert.ok(state.requests.slice(before).some(r => r.endpoint.endsWith("/history")));
-    assert.ok(state.requests.slice(before).some(r => r.endpoint === "support-cases/" + supportID));
-    assert.equal(new Set(writes.map(w => w.key)).size, writes.length);
+    assert.ok(state.requests.slice(before).some((r) => r.endpoint.endsWith("/history")));
+    assert.ok(
+      state.requests.slice(before).some((r) => r.endpoint === "support-cases/" + supportID),
+    );
+    assert.equal(new Set(writes.map((w) => w.key)).size, writes.length);
     conflict = false;
     await page.getByRole("button", { name: "Chuyển sang Chờ phản hồi", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "Đã cập nhật" }).waitFor();
-    const resolveButton = page.getByRole("button", { name: "Chuyển sang Đã giải quyết", exact: true });
+    const resolveButton = page.getByRole("button", {
+      name: "Chuyển sang Đã giải quyết",
+      exact: true,
+    });
     assert.equal(await resolveButton.isDisabled(), true);
-    await page.getByRole("combobox", { name: "Kết quả giải quyết", exact: true }).selectOption("customer_confirmed");
-    await page.getByRole("textbox", { name: "Tóm tắt giải quyết", exact: true }).fill("Đã kiểm tra theo yêu cầu hỗ trợ");
+    await page
+      .getByRole("combobox", { name: "Kết quả giải quyết", exact: true })
+      .selectOption("customer_confirmed");
+    await page
+      .getByRole("textbox", { name: "Tóm tắt giải quyết", exact: true })
+      .fill("Đã kiểm tra theo yêu cầu hỗ trợ");
     await resolveButton.click();
     await page.getByRole("status").filter({ hasText: "Đã cập nhật" }).waitFor();
     assert.equal(writes.at(-1).body.resolution_code, "customer_confirmed");
@@ -760,9 +966,14 @@ async function customerCareChecks(enabled) {
     await page.getByRole("combobox", { name: "Ưu tiên mới", exact: true }).selectOption("urgent");
     await page.getByRole("button", { name: "Lưu ưu tiên", exact: true }).click();
     await page.getByRole("status").filter({ hasText: "không có quyền quản lý" }).waitFor();
-    assert.equal(await page.getByRole("button", { name: "Lưu ưu tiên", exact: true }).isDisabled(), true);
+    assert.equal(
+      await page.getByRole("button", { name: "Lưu ưu tiên", exact: true }).isDisabled(),
+      true,
+    );
     assert.ok(await page.getByText("Hỗ trợ thử nghiệm", { exact: true }).isVisible());
-    await noOverflow(page); await privacy(state); await page.close();
+    await noOverflow(page);
+    await privacy(state);
+    await page.close();
   });
 }
 const supportID = "71000000-0000-4000-8000-000000000001";
@@ -826,7 +1037,9 @@ async function behaviorChecks(enabled, disabled) {
       await settle(state);
       await annualRangeChecks(state);
       await navigate(state, "users");
-      await page.getByRole("combobox", { name: "Trạng thái tài khoản", exact: true }).selectOption("inactive");
+      await page
+        .getByRole("combobox", { name: "Trạng thái tài khoản", exact: true })
+        .selectOption("inactive");
       await settle(state);
       assert.ok(
         state.requests.some(
@@ -849,7 +1062,9 @@ async function behaviorChecks(enabled, disabled) {
         "paying_customer",
         "feedback_followup",
       ]) {
-        await page.getByRole("combobox", { name: "Nhóm khảo sát", exact: true }).selectOption(cohort);
+        await page
+          .getByRole("combobox", { name: "Nhóm khảo sát", exact: true })
+          .selectOption(cohort);
         await settle(state);
         assert.ok(
           state.requests.some(
@@ -873,7 +1088,9 @@ async function behaviorChecks(enabled, disabled) {
         .getByRole("button", { name: "Trang sau" })
         .click();
       await page.getByText("Trang 2", { exact: true }).waitFor();
-      await page.getByRole("combobox", { name: "Đồng ý liên hệ lại", exact: true }).selectOption("false");
+      await page
+        .getByRole("combobox", { name: "Đồng ý liên hệ lại", exact: true })
+        .selectOption("false");
       await page.getByText("Trang 1", { exact: true }).waitFor();
       await settle(state);
       assert.ok(
@@ -920,6 +1137,7 @@ async function behaviorChecks(enabled, disabled) {
           await page.getByText("Không có khách hàng phù hợp.", { exact: true }).waitFor();
         if (scenario === "empty" && view === "feedback")
           await page.getByText("Không có góp ý phù hợp.", { exact: true }).waitFor();
+        if (view === "data-quality") await communicationsPanel(state, scenario);
         await noOverflow(page);
         await privacy(state);
       }
@@ -1026,7 +1244,9 @@ async function raceChecks(enabled) {
       const { page } = state;
       if (kind === "view") {
         await settle(state);
-        await page.getByRole("combobox", { name: "Khu vực quản trị", exact: true }).selectOption("users");
+        await page
+          .getByRole("combobox", { name: "Khu vực quản trị", exact: true })
+          .selectOption("users");
       }
       // Resolved V2 cards can remain visible while overview is pending; synchronize
       // on the delayed request itself before changing identity, filter, or view.
@@ -1036,9 +1256,12 @@ async function raceChecks(enabled) {
           delayedRequest,
           new Promise((_, reject) => {
             captureTimeout = setTimeout(
-              () => reject(new Error(
-                `race/${kind}: timed out after 12000ms waiting for delayed /api/v1/platform-admin/${kind === "view" ? "users" : "overview"} request`,
-              )),
+              () =>
+                reject(
+                  new Error(
+                    `race/${kind}: timed out after 12000ms waiting for delayed /api/v1/platform-admin/${kind === "view" ? "users" : "overview"} request`,
+                  ),
+                ),
               12000,
             );
           }),
@@ -1058,7 +1281,11 @@ async function raceChecks(enabled) {
           .selectOption("7d");
       else await navigate(state, "revenue");
       if (kind !== "view")
-        await page.locator(".platform-admin__overview .platform-admin__metric-card-value").filter({ hasText: /^303$/ }).first().waitFor();
+        await page
+          .locator(".platform-admin__overview .platform-admin__metric-card-value")
+          .filter({ hasText: /^303$/ })
+          .first()
+          .waitFor();
       await fulfill(delayed, fixtureResponse(delayed.request().url(), "measured", 101));
       await page.evaluate(
         () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
@@ -1074,7 +1301,10 @@ async function raceChecks(enabled) {
         );
       } else
         assert.equal(
-          await page.locator(".platform-admin__overview .platform-admin__metric-card-value").filter({ hasText: /^101$/ }).count(),
+          await page
+            .locator(".platform-admin__overview .platform-admin__metric-card-value")
+            .filter({ hasText: /^101$/ })
+            .count(),
           0,
         );
       await privacy(state);

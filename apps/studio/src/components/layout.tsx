@@ -1,4 +1,12 @@
-import { Bell, ChevronDown, Cloud, MessageSquareText, MoreHorizontal, RefreshCcw, Wifi } from "lucide-react";
+import {
+  Bell,
+  ChevronDown,
+  Cloud,
+  MessageSquareText,
+  MoreHorizontal,
+  RefreshCcw,
+  Wifi,
+} from "lucide-react";
 import liventoLogo from "../../assets/livento-logo.png";
 import { moduleIcons } from "../icons";
 import { connectionLabel } from "../labels";
