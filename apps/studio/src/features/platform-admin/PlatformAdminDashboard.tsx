@@ -649,7 +649,7 @@ export function PlatformAdminDashboard() {
             <img src={liventoLogo} alt="" width={36} height={36} />
             <span>LIVENTO</span>
           </a>
-          <AdminThemeControl preference={themePreference} onChange={changeTheme} />
+          <AdminThemeControl theme={resolvedTheme} onChange={changeTheme} />
           <h1 id="admin-login">Đăng nhập quản trị hệ thống</h1>
           <p className="platform-admin__lede">
             Bảng theo dõi nội bộ, chỉ đọc. Quyền doanh nghiệp không mở được trang này.
@@ -752,7 +752,8 @@ export function PlatformAdminDashboard() {
             <h1>Quản trị hệ thống</h1>
             <p>Bảng theo dõi nội bộ · Chỉ đọc</p>
           </div>
-          <AdminThemeControl preference={themePreference} onChange={changeTheme} />
+          <div className="platform-admin__header-actions">
+          <AdminThemeControl theme={resolvedTheme} onChange={changeTheme} />
           <button
             type="button"
             className="platform-admin__ghost"
@@ -765,6 +766,7 @@ export function PlatformAdminDashboard() {
             <LogOut aria-hidden="true" size={16} />
             Đăng xuất quản trị
           </button>
+          </div>
         </header>
         <div className="platform-admin__filters">
           <label>
@@ -793,6 +795,7 @@ export function PlatformAdminDashboard() {
         />
       <main ref={adminContentRef} id="admin-content" tabIndex={-1} className="platform-admin__body">
         <p className="platform-admin__sr-only" role="status" aria-live="polite">Khu vực quản trị: {activeNavigationLabel}</p>
+        <div className="platform-admin__view" key={activeView}>
         {activeView === "overview" ? <>
         <OverviewView
           sources={{
@@ -1121,6 +1124,7 @@ export function PlatformAdminDashboard() {
             <SurveyContactsPanel state={overviewState} contacts={surveyState} selection={surveySelection} onSelectionChange={changeSurveySelection} onPageChange={setSurveyOffset} />
           </>
         ) : null}
+        </div>
       </main>
     </div>
   );

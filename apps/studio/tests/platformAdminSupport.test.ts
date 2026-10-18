@@ -125,7 +125,7 @@ test("Customer Care view and visual matrix cover metadata, Vietnam time and conf
   const visual = readFileSync(file("tools/visual-check-platform-admin.cjs"), "utf8");
   assert.match(visual, /"customer-care"/);
   assert.match(visual, /customerCareChecks/);
-  assert.match(visual, /\[320, 390, 768, 1440\]/);
+  assert.match(visual, /\[320, 390, 768, 1024, 1280, 1440, 1920, 2560\]/);
   assert.match(visual, /\["light", "dark"\]/);
 });
 

@@ -64,6 +64,100 @@ test("C3 desktop compact navigation hide outranks the label rule while mobile ke
   assert.ok(groups.some((rule) => media(rule).includes("(min-width: 1024px)") && display(rule) === "grid"), "desktop grouped sidebar stays visible");
 });
 
+test("desktop sidebar is sticky, viewport-height and independently scrollable with theme-safe scrollbars", () => {
+  const declarations: Record<string, string> = {};
+  overviewCSS.walkRules(".platform-admin__navigation", (rule: any) => {
+    if (rule.parent.type === "atrule" && rule.parent.params === "(min-width: 1024px)")
+      rule.walkDecls((decl: any) => { declarations[decl.prop] = decl.value; });
+  });
+  assert.equal(declarations.position, "sticky", "sidebar must remain visible while the document scrolls");
+  assert.equal(declarations.top, "0");
+  assert.equal(declarations.height, "100dvh");
+  assert.equal(declarations["min-height"], "100dvh");
+  assert.equal(declarations["align-self"], "start", "do not stretch the sticky item over a long grid row");
+  assert.equal(declarations["overflow-y"], "auto");
+  assert.equal(declarations["scrollbar-width"], "thin");
+  assert.ok(declarations["scrollbar-color"]?.includes("var(--pa-"));
+  let shellMinimum = "";
+  overviewCSS.walkRules(".platform-admin.platform-admin--authenticated", (rule: any) => {
+    rule.walkDecls("min-height", (decl: any) => { shellMinimum = decl.value; });
+  });
+  assert.equal(shellMinimum, "100dvh", "desktop shell minimum must outrank the later .platform-admin base rule");
+});
+
+test("navigation selection preserves box geometry and motion includes entry, hover and pressed feedback", () => {
+  overviewCSS.walkRules('.platform-admin__navigation-groups button[aria-current="page"]', (rule: any) => {
+    rule.walkDecls((decl: any) => assert.ok(!/^(padding|border-.*width|font-weight)/.test(decl.prop),
+      `selection must not change geometry: ${decl.prop}`));
+  });
+  for (const selector of [".platform-admin__view", '.platform-admin [role="tabpanel"]:not([hidden])']) {
+    let entry = false;
+    overviewCSS.walkRules((rule: any) => {
+      if (rule.selectors.some((value: string) => value.replace(/["']/g, "") === selector.replace(/["']/g, ""))) rule.walkDecls("animation", (decl: any) => {
+        const duration = /platform-admin-enter ([\d.]+)(ms|s)/.exec(decl.value);
+        const milliseconds = duration ? Number(duration[1]) * (duration[2] === "s" ? 1000 : 1) : 0;
+        entry ||= milliseconds >= 120 && milliseconds <= 180;
+      });
+    });
+    assert.ok(entry, `brief content entry animation missing: ${selector}`);
+  }
+  assert.ok(/&:hover|__metric-card:hover/.test(styles), "cards need visible hover feedback");
+  assert.ok(/transform\s+160ms/.test(styles), "pressed feedback must transition without changing layout");
+  assert.ok(/@keyframes platform-admin-enter/.test(styles));
+});
+
+test("visual checker asserts long-page sidebar, responsive visibility, theme roundtrip, hover and zero reduced motion", () => {
+  const checker = readFileSync(new URL("../tools/visual-check-platform-admin.cjs", import.meta.url), "utf8");
+  for (const helper of ["sidebarViewport", "shellPolish", "themeRoundTrip", "reducedMotionIsZero"])
+    assert.ok(checker.includes(`async function ${helper}(`), `missing browser assertion helper ${helper}`);
+  for (const evidence of ["scrollHeight", "scrollTop", "scrollY", "position", "minHeight", "backgroundColor", "transitionDuration", "animationDuration"])
+    assert.ok(checker.includes(evidence), `missing measured browser property ${evidence}`);
+  assert.ok(checker.includes("width >= 1024"), "sidebar breakpoint must be browser-asserted");
+});
+
+test("sidebar browser assertions reject nonsticky, short, displaced, transparent and uncovered left columns", () => {
+  const checker = readFileSync(new URL("../tools/visual-check-platform-admin.cjs", import.meta.url), "utf8");
+  const start = checker.indexOf("function assertSidebarViewport(");
+  const end = checker.indexOf("async function sidebarViewport(", start);
+  assert.ok(start >= 0 && end > start, "browser geometry assertions must exist");
+  const verify = runInNewContext(`${checker.slice(start, end)}; assertSidebarViewport`, { assert });
+  const valid = { position: "sticky", overflowY: "auto", scrollbarWidth: "thin", top: 0,
+    height: 560, viewport: 560, minHeight: "560px", backgroundColor: "rgb(255, 255, 255)", coversBottom: true };
+  verify(valid);
+  for (const defect of [{ position: "static" }, { overflowY: "visible" }, { scrollbarWidth: "auto" },
+    { top: -100 }, { height: 480 }, { minHeight: "0px" }, { backgroundColor: "rgba(0, 0, 0, 0)" }, { coversBottom: false }])
+    assert.throws(() => verify({ ...valid, ...defect }), { code: "ERR_ASSERTION" });
+});
+
+test("reduced-motion browser checker rejects transitions and animations on elements and pseudo-elements", async () => {
+  const checker = readFileSync(new URL("../tools/visual-check-platform-admin.cjs", import.meta.url), "utf8");
+  const start = checker.indexOf("async function reducedMotionIsZero(");
+  const end = checker.indexOf("async function shellPolish(", start);
+  assert.ok(start >= 0 && end > start, "reduced-motion assertions must exist");
+  let defect = "", media = "";
+  const root = { className: "platform-admin", querySelectorAll: () => [{ className: "platform-admin__view" }] };
+  const verify = runInNewContext(`${checker.slice(start, end)}; reducedMotionIsZero`, {
+    assert,
+    getComputedStyle: (_el: unknown, pseudo: string) => ({
+      transitionDuration: defect === `transition/${pseudo}` ? "0s, 0.16s" : "0s",
+      animationDuration: defect === `animation/${pseudo}` ? "0.16s" : "0s",
+    }),
+  });
+  const page = {
+    emulateMedia: async ({ reducedMotion }: { reducedMotion: string }) => { media = reducedMotion; },
+    locator: (selector: string) => {
+      assert.equal(selector, ".platform-admin");
+      return { evaluate: (run: (el: unknown) => unknown) => run(root) };
+    },
+  };
+  await verify(page);
+  assert.equal(media, "reduce");
+  for (const kind of ["transition", "animation"]) for (const pseudo of [null, "::before", "::after"]) {
+    defect = `${kind}/${pseudo}`;
+    await assert.rejects(verify(page), { code: "ERR_ASSERTION" });
+  }
+});
+
 function overviewSizing(width: number, rootSize = 16, implicitTrack = false) {
   function declarations(selector: string) {
     const result: Record<string, string> = {};
@@ -500,10 +594,11 @@ test("M7 native controls declare the resolved Admin theme locally", () => {
     );
 });
 
-test("M7 theme controls allow text reflow and keep short labels at a practical 44px target", () => {
+test("M7 header actions allow logout text reflow and keep the theme icon at 44px", () => {
   assert.doesNotMatch(styles, /min-width:\s*max-content/);
-  assert.match(styles, /\.platform-admin__theme-options\s*\{[^}]*flex-wrap:\s*wrap/);
-  assert.match(styles, /\.platform-admin__theme-options button\s*\{[^}]*min-width:\s*44px/);
+  assert.ok(/\.platform-admin__header-actions\s*\{[^}]*align-items:\s*center/.test(styles));
+  assert.ok(/\.platform-admin__theme-control\s*\{[^}]*width:\s*44px/.test(styles));
+  assert.ok(!styles.includes("platform-admin__theme-options"), "remove obsolete three-choice styling");
 });
 
 test("M8 delivered visual checker covers route-specific fixtures and the full viewport/theme matrix", () => {
@@ -511,7 +606,7 @@ test("M8 delivered visual checker covers route-specific fixtures and the full vi
     new URL("../tools/visual-check-platform-admin.cjs", import.meta.url),
     "utf8",
   );
-  assert.match(checker, /320, 390, 768, 1440/);
+  assert.ok(checker.includes("[320, 390, 768, 1024, 1280, 1440, 1920, 2560]"), "expanded eight-width matrix");
   assert.match(checker, /\["light", "dark"\]/);
   assert.match(checker, /fixtureResponse/);
   assert.doesNotMatch(checker, /must not request individual customer/);

@@ -1,34 +1,24 @@
-import type { AdminThemePreference } from "./theme";
-
-const choices: { value: AdminThemePreference; label: string; description: string }[] = [
-  { value: "system", label: "Hệ thống", description: "Theo cài đặt sáng hoặc tối của thiết bị" },
-  { value: "light", label: "Sáng", description: "Nền sáng, độ tương phản cao" },
-  { value: "dark", label: "Tối", description: "Nền tối, giảm chói trong môi trường thiếu sáng" },
-];
+import { Moon, Sun } from "lucide-react";
+import type { AdminThemePreference, ResolvedAdminTheme } from "./theme";
 
 export function AdminThemeControl({
-  preference,
+  theme,
   onChange,
 }: {
-  preference: AdminThemePreference;
+  theme: ResolvedAdminTheme;
   onChange: (value: AdminThemePreference) => void;
 }) {
+  const isDark = theme === "dark";
+  const label = isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối";
   return (
-    <fieldset className="platform-admin__theme-control">
-      <legend>Giao diện</legend>
-      <div className="platform-admin__theme-options">
-        {choices.map(({ value, label, description }) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={preference === value}
-            aria-label={`${label}: ${description}`}
-            onClick={() => onChange(value)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-    </fieldset>
+    <button
+      type="button"
+      className="platform-admin__theme-control"
+      aria-label={label}
+      title={label}
+      onClick={() => onChange(isDark ? "light" : "dark")}
+    >
+      {isDark ? <Sun aria-hidden="true" size={20} /> : <Moon aria-hidden="true" size={20} />}
+    </button>
   );
 }

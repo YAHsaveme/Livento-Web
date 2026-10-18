@@ -82,7 +82,10 @@
     max-width: 100%;
     transition:
       border-color 160ms ease-out,
-      background-color 160ms ease-out;
+      background-color 160ms ease-out,
+      color 160ms ease-out,
+      box-shadow 160ms ease-out,
+      transform 160ms ease-out;
   }
   input {
     width: 100%;
@@ -105,6 +108,7 @@
   }
   button:active:not(:disabled) {
     background: var(--pa-raised);
+    transform: translateY(1px);
   }
   button:disabled {
     cursor: not-allowed;
@@ -320,7 +324,7 @@
   &__tabs button:hover:not(:disabled) {
     border-color: transparent;
     color: var(--pa-text);
-    background: rgba(92, 225, 230, 0.06);
+    background: var(--pa-surface-raised);
   }
   &__tabs button[aria-selected="true"] {
     color: var(--pa-text);
@@ -734,36 +738,60 @@
   }
 }
 
-.platform-admin__theme-control {
+.platform-admin .platform-admin__theme-control {
   margin: 0;
   padding: 0;
-  border: 0;
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  max-width: 100%;
-}
-.platform-admin__theme-control legend {
-  padding: 0;
-  color: var(--pa-muted);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-.platform-admin__theme-options {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.platform-admin__theme-options button {
+  width: 44px;
+  height: 44px;
   min-height: 44px;
   min-width: 44px;
-  padding-inline: 10px;
+  flex: none;
   background: transparent;
 }
-.platform-admin__theme-options button[aria-pressed="true"] {
-  border-color: var(--pa-cyan);
-  background: var(--pa-raised);
-  color: var(--pa-text);
+
+.platform-admin__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+.platform-admin__header-actions > button {
+  min-height: 44px;
+  border-radius: 8px;
+}
+.platform-admin__header-actions > .platform-admin__ghost {
+  min-width: 0;
+  padding-block: 8px;
+}
+.platform-admin__header-actions svg {
+  flex: none;
+}
+.platform-admin__header-actions > button:hover:not(:disabled),
+.platform-admin__theme-control:hover:not(:disabled) {
+  background: var(--pa-surface-raised);
+}
+
+.platform-admin__view,
+.platform-admin [role="tabpanel"]:not([hidden]) {
+  min-width: 0;
+  animation: platform-admin-enter 160ms ease-out;
+}
+@keyframes platform-admin-enter {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .platform-admin button:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 /* Admin V2 commercial overview: business-first, theme-safe, readable without color. */
@@ -807,6 +835,11 @@
   background: var(--pa-surface);
   color: var(--pa-text);
   box-shadow: 0 10px 28px var(--pa-shadow);
+  transition: border-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+.platform-admin__metric-card:hover {
+  border-color: var(--pa-line-strong);
+  box-shadow: 0 6px 20px var(--pa-shadow);
 }
 .platform-admin__metric-card-head {
   display: flex;

@@ -18,6 +18,7 @@ const output =
 const port = Number(process.env.LIVENTO_PLATFORM_ADMIN_TEST_PORT || 4188);
 const servers = [];
 const results = [];
+const widths = [320, 390, 768, 1024, 1280, 1440, 1920, 2560];
 const limitations = [
   "200% root text size and 320 CSS px viewport are proxies, not native text-only zoom or 400% browser zoom.",
   "Human screen-reader, native zoom and visual inspection remain manual acceptance tasks.",
@@ -317,11 +318,17 @@ async function keyboardAndTargets(page) {
     await page.locator("#admin-content").evaluate((el) => getComputedStyle(el).outlineStyle),
     "solid",
   );
-  await page.getByRole("button", { name: /^Sáng:/ }).focus();
+  await page.locator(".platform-admin__theme-control").focus();
+  assert.equal(
+    await page.locator(".platform-admin__theme-control").evaluate(
+      (el) => el === document.activeElement && getComputedStyle(el).outlineStyle === "solid",
+    ),
+    true,
+  );
   await page.keyboard.press("Tab");
   assert.equal(
     await page
-      .getByRole("button", { name: /^Tối:/ })
+      .getByRole("button", { name: "Đăng xuất quản trị", exact: true })
       .evaluate(
         (el) => el === document.activeElement && getComputedStyle(el).outlineStyle === "solid",
       ),
@@ -414,8 +421,129 @@ async function browserContrast(page) {
   for (const pair of pairs)
     assert.ok(pair.ratio >= pair.minimum, `browser contrast ${JSON.stringify(pair)}`);
 }
+function assertSidebarViewport(box) {
+  assert.equal(box.position, "sticky");
+  assert.equal(box.overflowY, "auto");
+  assert.equal(box.scrollbarWidth, "thin");
+  assert.ok(Math.abs(box.top) <= 1, "sidebar stays at viewport top on long pages");
+  assert.ok(Math.abs(box.height - box.viewport) <= 1, "sidebar fills visible left column");
+  assert.equal(parseFloat(box.minHeight), box.viewport);
+  assert.ok(!["transparent", "rgba(0, 0, 0, 0)"].includes(box.backgroundColor));
+  assert.equal(box.coversBottom, true, "no blank left column at viewport bottom");
+}
+async function sidebarViewport(state) {
+  const { page } = state;
+  const viewport = page.viewportSize();
+  const nav = page.locator(".platform-admin__navigation");
+  // Real delivered long data view; no injected content or forced sidebar styles.
+  await navigate(state, "data-quality");
+  try {
+    await page.setViewportSize({ width: viewport.width, height: 560 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const documentHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    assert.ok(documentHeight > 2 * 560, "long-page fixture must actually overflow the viewport");
+    for (const offset of [0, Math.floor(documentHeight / 2), documentHeight]) {
+      await page.evaluate((y) => window.scrollTo(0, y), offset);
+      await page.waitForFunction((y) => Math.abs(scrollY - Math.min(y,
+        document.documentElement.scrollHeight - innerHeight)) <= 1, offset);
+      const box = await nav.evaluate((el) => {
+        const rect = el.getBoundingClientRect(), style = getComputedStyle(el);
+        const bottom = document.elementFromPoint(rect.left + 8, innerHeight - 4);
+        return { top: rect.top, height: rect.height, viewport: innerHeight,
+          position: style.position, minHeight: style.minHeight, overflowY: style.overflowY,
+          scrollbarWidth: style.scrollbarWidth, backgroundColor: style.backgroundColor,
+          coversBottom: bottom === el || el.contains(bottom) };
+      });
+      assertSidebarViewport(box);
+    }
+    assert.equal(await nav.evaluate((el) => el.scrollHeight > el.clientHeight), true,
+      "short desktop viewport must exercise independent nav overflow");
+    await nav.evaluate((el) => { el.scrollTop = 0; });
+    const documentOffset = await page.evaluate(() => scrollY);
+    await nav.hover();
+    await page.mouse.wheel(0, 360);
+    await page.waitForFunction(() => document.querySelector(".platform-admin__navigation").scrollTop > 0);
+    assert.equal(await page.evaluate(() => scrollY), documentOffset, "nav wheel must not scroll main page");
+    await noOverflow(page);
+  } finally {
+    await nav.evaluate((el) => { el.scrollTop = 0; });
+    await page.setViewportSize(viewport);
+    await navigate(state, "overview");
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
+}
+async function themeRoundTrip(state) {
+  const { page } = state;
+  const initial = await page.locator(".platform-admin").getAttribute("data-theme");
+  const snapshot = () => page.evaluate(() => ({
+    view: document.querySelector(".platform-admin__navigation-compact select").value,
+    period: document.querySelector(".platform-admin__filters select").value,
+    pagination: [...document.querySelectorAll(".platform-admin__pagination")].map((el) => el.textContent),
+    session: sessionStorage.getItem("livento.platform_admin.access_token"),
+  }));
+  const before = await snapshot(), reads = state.requests.length;
+  assert.equal(await page.locator(".platform-admin__theme-control").count(), 1);
+  assert.equal(await page.locator(".platform-admin__theme-options").count(), 0);
+  for (const next of [initial === "dark" ? "light" : "dark", initial]) {
+    const current = next === "dark" ? "light" : "dark";
+    const toggle = page.getByRole("button", { name: next === "light"
+      ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối", exact: true });
+    assert.equal(await toggle.locator(current === "dark" ? ".lucide-sun" : ".lucide-moon").count(), 1);
+    await toggle.click();
+    await themeIs(page, next);
+    assert.equal(await page.locator(".platform-admin__theme-control").getAttribute("aria-label"),
+      next === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối");
+    assert.equal(await page.locator(".platform-admin__theme-control")
+      .locator(next === "dark" ? ".lucide-sun" : ".lucide-moon").count(), 1);
+    assert.equal(await page.evaluate(() => localStorage.getItem("livento.platform_admin.theme")), next);
+    assert.deepEqual(await snapshot(), before, "theme keeps view, filter, pagination and session");
+    assert.equal(state.requests.length, reads, "theme must not reload data");
+  }
+}
+async function reducedMotionIsZero(page) {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const moving = await page.locator(".platform-admin").evaluate((root) => {
+    const nonzero = (value) => value.split(",").some((duration) => parseFloat(duration) !== 0);
+    return [root, ...root.querySelectorAll("*")].flatMap((el) => [null, "::before", "::after"].flatMap((pseudo) => {
+      const style = getComputedStyle(el, pseudo);
+      return nonzero(style.transitionDuration) || nonzero(style.animationDuration)
+        ? [`${el.className}/${pseudo || "element"}`] : [];
+    }));
+  });
+  assert.deepEqual(moving, [], "reduced motion must zero every transition and animation, including pseudo-elements");
+}
+async function shellPolish(state, width) {
+  const { page } = state;
+  const desktop = width >= 1024;
+  assert.equal(await page.locator(".platform-admin__navigation-groups").isVisible(), desktop);
+  assert.equal(await page.locator(".platform-admin__navigation-compact").isVisible(), !desktop);
+  await themeRoundTrip(state);
+  const toggle = page.locator(".platform-admin__theme-control");
+  const logout = page.getByRole("button", { name: "Đăng xuất quản trị", exact: true });
+  const a = await toggle.boundingBox(), b = await logout.boundingBox();
+  assert.equal(a.width, 44);
+  assert.equal(a.height, 44);
+  assert.ok(Math.abs(a.y - b.y) <= 1 && Math.abs(a.height - b.height) <= 1, "theme/logout align");
+  const radii = await page.locator(".platform-admin__header-actions > button")
+    .evaluateAll((buttons) => buttons.map((el) => getComputedStyle(el).borderRadius));
+  assert.equal(radii.length, 2);
+  assert.equal(radii[0], radii[1]);
+  assert.ok(Math.abs(b.x - (a.x + a.width) - 8) <= 1, "consistent action gap");
+  // Leave the pointer away before measuring a representative visible hover property.
+  await page.mouse.move(0, 0);
+  await page.waitForFunction(() => getComputedStyle(document.querySelector(".platform-admin__theme-control"))
+    .backgroundColor === "rgba(0, 0, 0, 0)");
+  const background = await toggle.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await toggle.hover();
+  await page.waitForFunction((before) => getComputedStyle(document.querySelector(".platform-admin__theme-control")).backgroundColor !== before, background);
+  assert.notEqual(await toggle.evaluate((el) => getComputedStyle(el).backgroundColor), background);
+  await reducedMotionIsZero(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  if (desktop) await sidebarViewport(state);
+  await noOverflow(page);
+}
 async function routeMatrix(enabled) {
-  for (const width of [320, 390, 768, 1440])
+  for (const width of widths)
     for (const theme of ["light", "dark"]) {
       const state = await pageFor(enabled, width, { theme });
       await state.page
@@ -427,8 +555,9 @@ async function routeMatrix(enabled) {
         await keyboardAndTargets(state.page);
         await keyboardNavigation(state);
         await browserContrast(state.page);
+        await shellPolish(state, width);
       });
-      if (width === 1440) {
+      if (width >= 1024) {
         assert.deepEqual(
           await state.page.locator(".platform-admin__navigation-groups h2").allTextContents(),
           ["Kinh doanh", "Tăng trưởng", "Sản phẩm & vận hành", "Quản trị"],
@@ -654,7 +783,7 @@ async function behaviorChecks(enabled, disabled) {
       before = await page.evaluate(() =>
         sessionStorage.getItem("livento.platform_admin.access_token"),
       );
-    await page.getByRole("button", { name: /^Tối:/ }).click();
+    await page.getByRole("button", { name: "Chuyển sang giao diện tối", exact: true }).click();
     await themeIs(page, "dark");
     await page.emulateMedia({ colorScheme: "light" });
     await themeIs(page, "dark");
@@ -664,8 +793,9 @@ async function behaviorChecks(enabled, disabled) {
       await page.evaluate(() => sessionStorage.getItem("livento.platform_admin.access_token")),
       before,
     );
-    await page.getByRole("button", { name: /^Sáng:/ }).click();
+    await page.getByRole("button", { name: "Chuyển sang giao diện sáng", exact: true }).click();
     await themeIs(page, "light");
+    await themeRoundTrip(state);
     await privacy(state);
     await page.close();
   });
@@ -782,19 +912,19 @@ async function behaviorChecks(enabled, disabled) {
       { page } = state;
     await page.getByRole("heading", { name: "Tổng quan kinh doanh", exact: true }).waitFor();
     await settle(state);
-    await page.emulateMedia({ reducedMotion: "reduce" });
+    await reducedMotionIsZero(page);
     assert.equal(
       await page
-        .getByRole("button", { name: /^Tối:/ })
+        .locator(".platform-admin__theme-control")
         .evaluate((el) => getComputedStyle(el).transitionDuration),
       "0s",
     );
     await page.emulateMedia({ forcedColors: "active" });
     assert.equal(await page.evaluate(() => matchMedia("(forced-colors: active)").matches), true);
-    await page.getByRole("button", { name: /^Tối:/ }).focus();
+    await page.locator(".platform-admin__theme-control").focus();
     assert.equal(
       await page
-        .getByRole("button", { name: /^Tối:/ })
+        .locator(".platform-admin__theme-control")
         .evaluate((el) => getComputedStyle(el).outlineStyle),
       "solid",
     );
@@ -1035,12 +1165,12 @@ async function raceChecks(enabled) {
       status: completed
         ? "PASS"
         : /spawn EPERM/.test(String(executionError))
-          ? "VISUAL_ENV_BLOCKED"
+          ? "BLOCKED_BY_ENV"
           : "FAIL",
       pass: results.filter((r) => r.status === "pass").length,
       fail: results.filter((r) => r.status === "fail").length,
       skip: 0,
-      notRun: Math.max(0, 1 + 4 * 2 * (views.length + 1) + 16 + 6 - results.length),
+      notRun: Math.max(0, 1 + widths.length * 2 * (views.length + 1) + 16 + 6 - results.length),
       results,
       limitations,
     };

@@ -31,14 +31,50 @@ test("admin shell provides a skip link and a stable content target in login and 
   assert.ok((dashboard.match(/tabIndex=\{-1\}/g) || []).length >= 2);
 });
 
-test("theme control exposes clear Vietnamese System Light Dark pressed-state controls", () => {
-  for (const label of ["Hệ thống", "Sáng", "Tối"])
-    assert.ok(themeControl.includes(label), `missing visible theme choice ${label}`);
-  assert.match(themeControl, /aria-pressed=\{preference === value\}/);
-  assert.match(themeControl, /<legend>Giao diện<\/legend>/);
+test("theme control exposes one icon action for the opposite resolved theme on login and shell", () => {
+  assert.equal((themeControl.match(/<button\b/g) || []).length, 1);
+  assert.ok(!themeControl.includes("choices.map"), "theme toggle must not render three choices");
+  assert.ok(themeControl.includes("Chuyển sang giao diện sáng"));
+  assert.ok(themeControl.includes("Chuyển sang giao diện tối"));
+  assert.ok(themeControl.includes("Sun") && themeControl.includes("Moon"));
+  assert.ok((dashboard.match(/<AdminThemeControl theme=\{resolvedTheme\}/g) || []).length === 2,
+    "login and shell must toggle from the same resolved theme, including system preference");
   assert.doesNotMatch(themeControl, /�/);
   assert.ok((dashboard.match(/data-theme=\{resolvedTheme\}/g) || []).length >= 2);
   assert.ok((dashboard.match(/<AdminThemeControl/g) || []).length >= 2);
+});
+
+test("theme icon executes both directions with accessible labels and decorative Lucide icons", async () => {
+  const { createRequire } = await import("node:module");
+  const { runInNewContext } = await import("node:vm");
+  const require = createRequire(import.meta.url);
+  const transformed = require("rolldown/experimental").transformSync("AdminThemeControl.tsx", themeControl, {
+    jsx: { runtime: "classic" },
+  });
+  assert.deepEqual(transformed.errors, [], "real TSX must compile before exercising the button");
+  const compiled = transformed.code.replace(/^import[^;]+;\s*/gm, "").replace("export function", "function");
+  const AdminThemeControl = runInNewContext(`${compiled}; AdminThemeControl`, {
+    React: require("react"), Sun: require("lucide-react").Sun, Moon: require("lucide-react").Moon,
+  });
+  for (const [theme, next, icon, label] of [
+    ["dark", "light", "Sun", "Chuyển sang giao diện sáng"],
+    ["light", "dark", "Moon", "Chuyển sang giao diện tối"],
+  ]) {
+    const changes: string[] = [];
+    const element = AdminThemeControl({ theme, onChange: (value: string) => changes.push(value) });
+    assert.equal(element.type, "button", "exactly one native theme button");
+    assert.equal(element.props["aria-label"], label);
+    assert.equal(element.props.children.type, require("lucide-react")[icon]);
+    assert.equal(element.props.children.props["aria-hidden"], "true");
+    element.props.onClick();
+    assert.deepEqual(changes, [next]);
+  }
+});
+
+test("header groups theme and logout under a shared action cluster", () => {
+  const header = dashboard.slice(dashboard.indexOf('<header className="platform-admin__header">'), dashboard.indexOf("</header>"));
+  assert.ok(/className="platform-admin__header-actions"[\s\S]*<AdminThemeControl[\s\S]*<LogOut[\s\S]*<\/button>\s*<\/div>/.test(header),
+    "theme and logout must share one header action cluster");
 });
 
 test("system theme follows OS changes only while preference is system and unregisters its listener", () => {
