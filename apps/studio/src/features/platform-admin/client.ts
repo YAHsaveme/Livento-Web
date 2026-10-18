@@ -1,12 +1,22 @@
 import { hasPlatformClaim } from "./session.ts";
 import {
+  isSupportUUID, parseSupportPage, parseSupportSummary, parseSupportCase, parseSupportHistory,
+  parseSupportCommand, parseSupportCommandResult, type SupportCommand,
+} from "./supportContracts.ts";
+import { supportQueryString, supportSummaryQueryString, supportHistoryQueryString, type SupportQuery, type SupportFilters, type SupportPagination } from "./supportQuery.ts";
+import {
+  adminTimestampNanos,
+  adminQueryTimestampNanos,
   parseAdminMerchants,
   parseAdminOverview,
   parseAdminRevenue,
+  parseAdminUsers,
   parseAuditSecurity,
   parseDashboard,
   parseDataQuality,
   parseFeedbackSummary,
+  parseFeedbackPage,
+  parseSurveyContacts,
   parseGeography,
   parseRealtime,
   parseStudioAnalytics,
@@ -16,6 +26,7 @@ import {
   type AdminMerchantsV2,
   type AdminOverviewV2,
   type AdminRevenueV2,
+  type AdminUsersV2,
   type AnalyticsDataQualityV2,
   type AnalyticsGeographyV2,
   type AnalyticsRealtimeV2,
@@ -23,13 +34,19 @@ import {
   type Dashboard,
   type DashboardQuery,
   type FeedbackSummaryV2,
+  type FeedbackPageV2,
+  type SurveyContactsV2,
 } from "./contracts.ts";
 import {
   analyticsQueryString,
   businessQueryString,
   feedbackSummaryQueryString,
+  feedbackListQueryString,
+  surveyContactsQueryString,
   type AdminPagedQuery,
   type AdminRangeQuery,
+  type FeedbackListQuery,
+  type SurveyContactsQuery,
 } from "./query.ts";
 
 export class PlatformReadError extends Error {
@@ -38,6 +55,45 @@ export class PlatformReadError extends Error {
     super("PLATFORM_READ_FAILED");
     this.status = status;
   }
+}
+
+function supportID(id: string): string {
+  if (!isSupportUUID(id)) throw new Error("INVALID_SUPPORT_ID");
+  return id;
+}
+export async function readSupportPage(token: string, query: SupportQuery, signal: AbortSignal) {
+  const data = await adminRead(token, "support-cases", supportQueryString(query), signal, parseSupportPage);
+  assertPage(data, query);
+  if (data.items.some((item) => query.status && item.status !== query.status || query.priority && item.priority !== query.priority || query.assignee && item.assignee !== query.assignee || query.requester_id && item.requester_id !== query.requester_id || query.tenant_id && item.tenant_id !== query.tenant_id)) throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  return data;
+}
+export async function readSupportSummary(token: string, query: SupportFilters, signal: AbortSignal) {
+  return adminRead(token, "support-cases/summary", supportSummaryQueryString(query), signal, parseSupportSummary);
+}
+export async function readSupportCase(token: string, id: string, signal: AbortSignal) {
+  const data = await adminRead(token, `support-cases/${supportID(id)}`, "", signal, parseSupportCase);
+  if (data.id !== id) throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  return data;
+}
+export async function readSupportHistory(token: string, id: string, query: SupportPagination, signal: AbortSignal) {
+  const data = await adminRead(token, `support-cases/${supportID(id)}/history`, supportHistoryQueryString(query), signal, parseSupportHistory);
+  assertPage(data, query);
+  if (data.items.some((item) => item.case_id !== id)) throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  return data;
+}
+export async function commandSupportCase(token: string, id: string, command: SupportCommand, idempotencyKey: string) {
+  if (!hasPlatformClaim(token)) throw new PlatformReadError(403);
+  supportID(id); supportID(idempotencyKey);
+  const body = parseSupportCommand(command);
+  const response = await fetch(`${adminBase()}/platform-admin/support-cases/${id}/commands`, {
+    method: "POST", credentials: "omit", cache: "no-store", redirect: "error",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", "Idempotency-Key": idempotencyKey, "X-Livento-Client": "web" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new PlatformReadError(response.status);
+  const data = parseSupportCommandResult(await response.json());
+  if (data.id !== id) throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  return data;
 }
 
 // This client captures the separate admin identity. It never refreshes a merchant session or
@@ -114,7 +170,7 @@ async function adminRead<T>(
   return parse(await response.json());
 }
 function sameWindow(actual: { from: string; to: string }, expected: { from: string; to: string }) {
-  return Date.parse(actual.from) === Date.parse(expected.from) && Date.parse(actual.to) === Date.parse(expected.to);
+  return adminTimestampNanos(actual.from) === adminQueryTimestampNanos(expected.from) && adminTimestampNanos(actual.to) === adminQueryTimestampNanos(expected.to);
 }
 function assertWindow(actual: { from: string; to: string }, expected: { from: string; to: string }) {
   if (!sameWindow(actual, expected)) throw new Error("MISMATCHED_RESPONSE_SCOPE");
@@ -134,6 +190,24 @@ export async function readAdminRevenue(token: string, query: AdminPagedQuery, si
   const data = await adminRead(token, "revenue", businessQueryString(query), signal, parseAdminRevenue);
   assertWindow(data.window, query);
   assertPage(data, query);
+  if (data.bucket !== query.bucket) throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  return data;
+}
+export async function readAdminUsers(token: string, query: AdminPagedQuery, signal: AbortSignal): Promise<AdminUsersV2> {
+  const data = await adminRead(token, "users", businessQueryString(query), signal, parseAdminUsers);
+  assertPage(data, query);
+  return data;
+}
+export async function readFeedbackPage(token: string, query: FeedbackListQuery, signal: AbortSignal): Promise<FeedbackPageV2> {
+  const data = await adminRead(token, "feedback", feedbackListQueryString(query), signal, parseFeedbackPage);
+  assertPage(data, query);
+  return data;
+}
+export async function readSurveyContacts(token: string, query: SurveyContactsQuery, signal: AbortSignal): Promise<SurveyContactsV2> {
+  const data = await adminRead(token, "survey-contacts", surveyContactsQueryString(query), signal, parseSurveyContacts);
+  assertWindow(data.window, query);
+  assertPage(data, query);
+  if (data.channel !== query.channel || data.cohort !== query.cohort) throw new Error("MISMATCHED_RESPONSE_SCOPE");
   return data;
 }
 export async function readAdminMerchants(token: string, query: AdminPagedQuery, signal: AbortSignal): Promise<AdminMerchantsV2> {
@@ -173,6 +247,7 @@ export async function readDataQuality(token: string, query: AdminRangeQuery, sig
   const data = await adminRead(token, "data-quality", analyticsQueryString(query), signal, parseDataQuality);
   assertWindow({ from: data.website.from, to: data.website.to }, query);
   assertWindow({ from: data.studio.from, to: data.studio.to }, query);
+  assertWindow(data.window, query);
   return data;
 }
 

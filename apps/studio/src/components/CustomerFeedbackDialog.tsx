@@ -127,7 +127,7 @@ export function CustomerFeedbackDialog({
         aria-labelledby="customer-feedback-title"
         tabIndex={-1}
       >
-        <button className="feedback-dialog-close" type="button" onClick={onClose} aria-label="Đóng">
+        <button className="feedback-dialog-close" type="button" onClick={() => { if (!saving) onClose(); }} disabled={saving} aria-label="Đóng">
           <X size={19} />
         </button>
 

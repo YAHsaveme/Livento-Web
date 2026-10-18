@@ -87,5 +87,5 @@ export function useAdminQuery<T>({
     return coordinator.run(identityKey, (signal) => loadRef.current(signal));
   }, [enabled, identityKey]);
 
-  return state;
+  return visibleAdminQueryState(state, identityKey, enabled, token);
 }

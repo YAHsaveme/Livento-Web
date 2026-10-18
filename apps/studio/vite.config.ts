@@ -144,6 +144,7 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/api\/v1\/audit/, ""),
       },
       "^/api/v1/workspaces/[^/]+/billing": { target: "http://127.0.0.1:8012" },
+      "^/api/v1/workspaces/[^/]+/customer/feedback": { target: "http://127.0.0.1:8012" },
       "/api/v1/customer": { target: "http://127.0.0.1:8012" },
     },
   },

@@ -119,3 +119,13 @@ test("feedback modal moves, traps and restores keyboard focus", async () => {
   assert.match(source, /ref=\{dialogRef\}/);
   assert.match(source, /tabIndex=\{-1\}/);
 });
+test("feedback close controls cannot dismiss while submission is pending", async () => {
+  const source = await readFile(new URL("../src/components/CustomerFeedbackDialog.tsx", import.meta.url), "utf8");
+  assert.match(source, /className="feedback-dialog-close"[\s\S]{0,180}disabled=\{saving\}/);
+  assert.match(source, /onClick=\{\(\) => \{ if \(!saving\) onClose\(\); \}\}/);
+});
+test("Vite proxies workspace feedback submissions to customer-service", async () => {
+  const vite = await readFile(new URL("../vite.config.ts", import.meta.url), "utf8");
+  assert.match(vite, /\^\/api\/v1\/workspaces\/\[\^\/\]\+\/customer\/feedback/);
+  assert.match(vite, /customer\/feedback[\s\S]{0,160}127\.0\.0\.1:8012/);
+});

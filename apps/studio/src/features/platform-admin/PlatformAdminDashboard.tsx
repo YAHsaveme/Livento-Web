@@ -1,3 +1,4 @@
+import { CustomerCareView } from "./views/CustomerCareView";
 import { Eye, EyeOff, LogOut, RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import liventoLogo from "../../../assets/livento-logo.png";
@@ -7,10 +8,13 @@ import {
   readAdminMerchants,
   readAdminOverview,
   readAdminRevenue,
+  readAdminUsers,
   readAuditSecurity,
   readDashboard,
   readDataQuality,
   readFeedbackSummary,
+  readFeedbackPage,
+  readSurveyContacts,
   readGeography,
   readRealtime,
   readStudioAnalytics,
@@ -33,7 +37,7 @@ import {
   type Metric,
 } from "./contracts";
 import { useAdminQuery } from "./useAdminQuery";
-import { rangeQuery, type AdminRangePreset } from "./query";
+import { businessQueryString, feedbackListQueryString, surveyContactsQueryString, rangeQuery, type AdminRangePreset, type AdminPagedQuery, type FeedbackListQuery, type SurveyContactsQuery } from "./query";
 import {
   AdminNavigation,
   fullNavigationItems,
@@ -339,14 +343,35 @@ export function PlatformAdminDashboard() {
   const [loginError, setLoginError] = useState<"" | "bad" | "limited" | "down">("");
   // Kept in memory only (never stored) so the 15-minute operator token can be renewed while the page is open.
   const creds = useRef<{ email: string; password: string } | null>(null);
+  const sessionLifecycle = useRef({ generation: 0, mounted: true });
+  useEffect(() => {
+    sessionLifecycle.current.mounted = true;
+    const unsubscribe = platformSession.subscribe(() => {
+      sessionLifecycle.current.generation += 1;
+      creds.current = null;
+    });
+    return () => {
+      unsubscribe();
+      sessionLifecycle.current.generation += 1;
+      sessionLifecycle.current.mounted = false;
+      creds.current = null;
+    };
+  }, []);
   const adminContentRef = useRef<HTMLDivElement | null>(null);
   async function signIn(e: string, pw: string) {
+    const generation = ++sessionLifecycle.current.generation;
+    const identity = platformSession.read();
+    const isCurrent = () => sessionLifecycle.current.mounted &&
+      sessionLifecycle.current.generation === generation && platformSession.read() === identity;
     try {
-      platformSession.set(await loginPlatformAdmin(e, pw));
+      const nextToken = await loginPlatformAdmin(e, pw);
+      if (!isCurrent()) return;
+      platformSession.set(nextToken);
       creds.current = { email: e, password: pw };
       setLoginError("");
       setOffset(0);
     } catch (error) {
+      if (!isCurrent()) return;
       creds.current = null;
       const status = error instanceof PlatformReadError ? error.status : 503;
       setLoginError(status === 401 ? "bad" : status === 429 ? "limited" : "down");
@@ -369,10 +394,31 @@ export function PlatformAdminDashboard() {
   const activeNavigationLabel = fullNavigationItems.find(([id]) => id === activeView)?.[1] ?? "Tổng quan";
   const [merchantOffset, setMerchantOffset] = useState(0);
   const [auditOffset, setAuditOffset] = useState(0);
+  const [userOffset, setUserOffset] = useState(0);
+  const [userFilters, setUserFilters] = useState<Pick<AdminPagedQuery, "search" | "state" | "plan">>({ search: "", state: "", plan: "" });
+  function changeUserFilters(filters: typeof userFilters) {
+    setUserFilters(filters);
+    setUserOffset(0);
+  }
+  const [feedbackOffset, setFeedbackOffset] = useState(0);
+  const [feedbackFilters, setFeedbackFilters] = useState<Pick<FeedbackListQuery, "category" | "rating" | "follow_up">>({});
+  function changeFeedbackFilters(filters: typeof feedbackFilters) {
+    setFeedbackFilters(filters);
+    setFeedbackOffset(0);
+  }
+  const [surveyOffset, setSurveyOffset] = useState(0);
+  const [surveySelection, setSurveySelection] = useState<Pick<SurveyContactsQuery, "channel" | "cohort">>({ channel: "email", cohort: "feedback_followup" });
+  function changeSurveySelection(selection: typeof surveySelection) {
+    setSurveySelection(selection);
+    setSurveyOffset(0);
+  }
   function resetScopedOffsets() {
     setOffset(0);
     setMerchantOffset(0);
     setAuditOffset(0);
+    setUserOffset(0);
+    setFeedbackOffset(0);
+    setSurveyOffset(0);
   }
   function applyRangePreset(preset: AdminRangePreset) {
     const now = new Date();
@@ -398,7 +444,14 @@ export function PlatformAdminDashboard() {
       ? { kind: "ready", data: visible.data }
       : { kind: visible.kind };
   const v2Paged = { ...v2Range, limit: 25, offset: 0 };
-  const v2Key = `${v2Range.from}|${v2Range.to}|${revision}`;
+  const v2Key = `${v2Range.from}|${v2Range.to}|${v2Range.bucket}|${revision}`;
+  const usersQuery = { ...v2Range, ...userFilters, limit: 25, offset: userOffset };
+  const usersState = useAdminQuery({
+    token,
+    key: `users|${v2Key}|${businessQueryString(usersQuery)}`,
+    enabled: authorized && activeView === "users",
+    load: (signal) => readAdminUsers(token, usersQuery, signal),
+  });
   const overviewState = useAdminQuery({
     token,
     key: `overview|${v2Key}`,
@@ -454,6 +507,20 @@ export function PlatformAdminDashboard() {
     enabled: authorized && (activeView === "overview" || activeView === "feedback"),
     load: (signal) => readFeedbackSummary(token, v2Range, signal),
   });
+  const feedbackQuery = { from: v2Range.from, to: v2Range.to, ...feedbackFilters, limit: 25, offset: feedbackOffset };
+  const feedbackPageState = useAdminQuery({
+    token,
+    key: `feedback-page|${v2Key}|${feedbackListQueryString(feedbackQuery)}`,
+    enabled: authorized && activeView === "feedback",
+    load: (signal) => readFeedbackPage(token, feedbackQuery, signal),
+  });
+  const surveyQuery = { from: v2Range.from, to: v2Range.to, ...surveySelection, limit: 25, offset: surveyOffset };
+  const surveyState = useAdminQuery({
+    token,
+    key: `survey|${v2Key}|${surveyContactsQueryString(surveyQuery)}`,
+    enabled: authorized && activeView === "feedback",
+    load: (signal) => readSurveyContacts(token, surveyQuery, signal),
+  });
   const merchantsQuery = { ...v2Range, limit: 25, offset: merchantOffset };
   const merchantsState = useAdminQuery({
     token,
@@ -487,7 +554,8 @@ export function PlatformAdminDashboard() {
     const timer = window.setTimeout(
       () => {
         const saved = creds.current;
-        if (saved) void signIn(saved.email, saved.password);
+        if (saved && platformSession.read() === token && hasPlatformClaim(token))
+          void signIn(saved.email, saved.password);
       },
       Math.min(2147483647, Math.max(0, platformTokenExpiresAt(token) - Date.now() - 60000)),
     );
@@ -670,7 +738,7 @@ export function PlatformAdminDashboard() {
   }
 
   return (
-    <main className="platform-admin" data-theme={resolvedTheme}>
+    <div className="platform-admin platform-admin--authenticated" data-theme={resolvedTheme}>
       <a className="platform-admin__skip-link" href="#admin-content">
         {"Chuy\u1EC3n \u0111\u1EBFn n\u1ED9i dung ch\u00EDnh"}
       </a>
@@ -689,6 +757,7 @@ export function PlatformAdminDashboard() {
             type="button"
             className="platform-admin__ghost"
             onClick={() => {
+              sessionLifecycle.current.generation += 1;
               creds.current = null;
               platformSession.set("");
             }}
@@ -715,14 +784,14 @@ export function PlatformAdminDashboard() {
             Tải lại dữ liệu
           </button>
         </div>
+      </div>
         <AdminNavigation
           active={activeView}
           items={fullNavigationItems}
           onChange={changeAdminView}
 
         />
-      </div>
-      <div ref={adminContentRef} id="admin-content" tabIndex={-1} className="platform-admin__body">
+      <main ref={adminContentRef} id="admin-content" tabIndex={-1} className="platform-admin__body">
         <p className="platform-admin__sr-only" role="status" aria-live="polite">Khu vực quản trị: {activeNavigationLabel}</p>
         {activeView === "overview" ? <>
         <OverviewView
@@ -979,7 +1048,7 @@ export function PlatformAdminDashboard() {
                   Không có doanh nghiệp trong trang dữ liệu này.
                 </p>
               ) : (
-                <div className="platform-admin__table-wrap" tabIndex={0}>
+                <div className="platform-admin__table-wrap" tabIndex={0} role="region" aria-label="Bảng phiên theo doanh nghiệp">
                   <table>
                     <thead>
                       <tr>
@@ -1033,12 +1102,13 @@ export function PlatformAdminDashboard() {
         )}
         </section>
         </> : null}
+        {activeView === "customer-care" ? <CustomerCareView key={token} token={token} revision={revision} /> : null}
         {activeView === "revenue" ? <RevenueView state={revenueState} /> : null}
-        {activeView === "users" ? <UsersView state={overviewState} /> : null}
+        {activeView === "users" ? <UsersView state={overviewState} directory={usersState} filters={userFilters} onFiltersChange={changeUserFilters} onPageChange={setUserOffset} /> : null}
         {activeView === "merchants" ? <MerchantsView state={merchantsState} onPageChange={setMerchantOffset} /> : null}
         {activeView === "web-analytics" ? <WebAnalyticsView state={webState} /> : null}
         {activeView === "studio-usage" ? <ProductUsageView state={studioState} /> : null}
-        {activeView === "realtime" ? <RealtimeView state={realtimeState} livestreamNow={livestreamNow} /> : null}
+        {activeView === "realtime" ? <RealtimeView state={realtimeState} livestreamNow={livestreamNow} clockMs={clock} /> : null}
         {activeView === "geography" ? <GeographyView state={geographyState} /> : null}
         {activeView === "livestream" ? <LivestreamOperationsView state={legacyOperationalState} /> : null}
         {activeView === "ai-quality" ? <AIQualityView state={legacyOperationalState} /> : null}
@@ -1047,11 +1117,11 @@ export function PlatformAdminDashboard() {
         {activeView === "audit-security" ? <AuditSecurityView state={auditState} onPageChange={setAuditOffset} /> : null}
         {activeView === "feedback" ? (
           <>
-            <FeedbackView summary={feedbackState} />
-            <SurveyContactsPanel state={overviewState} />
+            <FeedbackView summary={feedbackState} page={feedbackPageState} filters={feedbackFilters} onFiltersChange={changeFeedbackFilters} onPageChange={setFeedbackOffset} />
+            <SurveyContactsPanel state={overviewState} contacts={surveyState} selection={surveySelection} onSelectionChange={changeSurveySelection} onPageChange={setSurveyOffset} />
           </>
         ) : null}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

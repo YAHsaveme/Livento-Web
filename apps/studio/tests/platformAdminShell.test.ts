@@ -158,3 +158,95 @@ test("admin skip link has one base styling authority", () => {
   const definitions = baseStyles.match(/(?:&__skip-link|\.platform-admin__skip-link)\s*\{/g) ?? [];
   assert.equal(definitions.length, 1);
 });
+test("admin query hook returns the identity-masked state, not raw stale state", () => {
+  const source = readFileSync(new URL("../src/features/platform-admin/useAdminQuery.ts", import.meta.url), "utf8");
+  assert.match(source, /return visibleAdminQueryState\(state, identityKey, enabled, token\);/);
+  assert.doesNotMatch(source, /\n\s*return state;\s*\n\}/);
+});
+
+// Execute the shell's real session closures without loading TSX, styles or a browser.
+// The promise is controllable; session notifications are synchronous, as in session.ts.
+async function sessionHarness(initialToken = "operator-a") {
+  const { stripTypeScriptTypes } = await import("node:module");
+  let currentToken = initialToken;
+  const listeners = new Set<() => void>();
+  const effects: (() => void | (() => void))[] = [];
+  const pending = deferred<string>();
+  const session = {
+    read: () => currentToken,
+    set: (value: string) => { currentToken = value; listeners.forEach((listener) => listener()); },
+    subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+  };
+  const prefix = dashboard.split("export function PlatformAdminDashboard() {")[1].split("  const query =")[0];
+  const logout = dashboard.match(/className="platform-admin__ghost"\s+onClick=\{\(\) => \{([\s\S]*?)\}\}/)?.[1];
+  assert.ok(logout, "logout handler must exist");
+  const code = stripTypeScriptTypes(`function shell() { ${prefix}\n return { signIn, creds, logout() { ${logout} } }; }`, { mode: "strip" });
+  const shell = new Function("useSyncExternalStore", "useState", "useRef", "useEffect", "platformSession", "loginPlatformAdmin", "hasPlatformClaim", "readAdminThemePreference", "resolveAdminTheme", "setAdminThemePreference", "rangeQuery", "fullNavigationItems", "window", "PlatformReadError", `${code}; return shell();`)(
+    (_subscribe, read) => read(),
+    (value) => [typeof value === "function" ? value() : value, () => {}],
+    (value) => ({ current: value }),
+    (effect) => effects.push(effect),
+    session, () => pending.promise, () => true,
+    () => "system", () => "light", () => {},
+    () => ({ from: "2026-10-01T00:00:00Z", to: "2026-10-02T00:00:00Z", bucket: "day" }), [],
+    { matchMedia: () => ({ matches: false }) }, class extends Error {},
+  );
+  const cleanups = effects.map((effect) => effect()).filter((cleanup) => typeof cleanup === "function");
+  return { shell, session, pending, unmount: () => cleanups.forEach((cleanup) => cleanup()) };
+}
+
+test("H1 pending renewal cannot restore session or memory credentials after logout", async () => {
+  const { shell, session, pending, unmount } = await sessionHarness();
+  const work = shell.signIn("fixture@example.test", "fixture-only");
+  shell.logout();
+  pending.resolve("renewed-operator-a");
+  await work;
+  assert.equal(session.read(), "");
+  assert.equal(shell.creds.current, null);
+  unmount();
+});
+
+test("H1 pending initial login is invalidated by logout", async () => {
+  const { shell, session, pending, unmount } = await sessionHarness("");
+  const work = shell.signIn("fixture@example.test", "fixture-only");
+  shell.logout();
+  pending.resolve("operator-a");
+  await work;
+  assert.equal(session.read(), "");
+  assert.equal(shell.creds.current, null);
+  unmount();
+});
+
+test("H1 identity replacement invalidates a pending renewal, including replacement back to the original token", async () => {
+  const { shell, session, pending, unmount } = await sessionHarness();
+  const work = shell.signIn("fixture@example.test", "fixture-only");
+  session.set("operator-b");
+  session.set("operator-a");
+  pending.resolve("renewed-operator-a");
+  await work;
+  assert.equal(session.read(), "operator-a");
+  assert.equal(shell.creds.current, null);
+  unmount();
+});
+
+test("H1 unmount invalidates pending login and cached credentials", async () => {
+  const { shell, session, pending, unmount } = await sessionHarness();
+  const work = shell.signIn("fixture@example.test", "fixture-only");
+  unmount();
+  pending.resolve("renewed-operator-a");
+  await work;
+  assert.equal(session.read(), "operator-a");
+  assert.equal(shell.creds.current, null);
+});
+
+test("H1 a still-current renewal succeeds and retains memory-only renewal credentials", async () => {
+  const { shell, session, pending, unmount } = await sessionHarness();
+  const work = shell.signIn("fixture@example.test", "fixture-only");
+  pending.resolve("renewed-operator-a");
+  await work;
+  assert.equal(session.read(), "renewed-operator-a");
+  assert.deepEqual(shell.creds.current, { email: "fixture@example.test", password: "fixture-only" });
+  assert.match(dashboard, /platformTokenExpiresAt\(token\) - Date\.now\(\) - 60000/);
+  unmount();
+  assert.equal(shell.creds.current, null);
+});
