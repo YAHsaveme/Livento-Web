@@ -1,0 +1,221 @@
+import { ApiError } from "../api/errors.ts";
+import type { PaymentOrder, ServicePlan } from "./types";
+
+// Everything a customer reads around paying: error texts and the result page states. Pure functions, so the wording is
+// pinned by tests and the components only render it. Technical words (entitlement, lease, ms, provider status codes)
+// never reach the customer.
+
+/** Whole live minutes a plan or top-up delivers, or null when it carries none. */
+export function creditMinutes(plan: Pick<ServicePlan, "live_credit_minutes">): number | null {
+  const minutes = plan.live_credit_minutes;
+  return typeof minutes === "number" && minutes > 0 ? minutes : null;
+}
+
+export function minutesLabel(minutes: number): string {
+  return `${new Intl.NumberFormat("vi-VN").format(minutes)} phút live`;
+}
+
+/** The Vietnamese text for a failed checkout or payment lookup. Never the raw server message. */
+export function checkoutErrorText(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === "PAYMENT_NOT_CONFIGURED" || (error.status === 503 && !error.code)) {
+      return "Thanh toán trực tuyến đang tạm đóng. Bạn vui lòng liên hệ LIVENTO để được hỗ trợ.";
+    }
+    if (error.code === "PAYMENT_UNCONFIRMED") {
+      return "Chưa xác nhận được khoản thanh toán. Bạn vui lòng thử lại sau ít phút.";
+    }
+    if (error.status === 403 || error.code === "FORBIDDEN") {
+      return "Tài khoản của bạn chưa có quyền thanh toán cho doanh nghiệp này.";
+    }
+    if (error.status === 401) {
+      return "Phiên đăng nhập đã hết hạn. Bạn vui lòng đăng nhập lại.";
+    }
+    if (error.status === 429) {
+      return "Bạn thao tác hơi nhanh. Vui lòng đợi một chút rồi thử lại.";
+    }
+    if (error.status >= 500) {
+      return "Hệ thống đang bận. Bạn vui lòng thử lại sau ít phút.";
+    }
+    return "Chưa thể hoàn tất thanh toán. Bạn vui lòng thử lại hoặc liên hệ LIVENTO.";
+  }
+  if (error instanceof TypeError) {
+    return "Không kết nối được tới hệ thống. Bạn vui lòng kiểm tra mạng và thử lại.";
+  }
+  return "Chưa thể hoàn tất thanh toán. Bạn vui lòng thử lại hoặc liên hệ LIVENTO.";
+}
+
+export type OrderTone = "wait" | "success" | "warn" | "error";
+
+export interface OrderAction {
+  label: string;
+  href: string;
+  primary?: boolean;
+}
+
+export interface OrderView {
+  tone: OrderTone;
+  title: string;
+  body: string;
+  /** Show the amount paid under the text. */
+  showAmount: boolean;
+  actions: OrderAction[];
+  /** The page keeps asking the API while this is true. */
+  poll: boolean;
+}
+
+export interface OrderViewContext {
+  /** The customer came back from the provider through the cancel address (?status=cancel). */
+  cancelled: boolean;
+  /** Milliseconds since the page started waiting for this order. */
+  waitedMs: number;
+  /** Customer-facing name of the product when known, otherwise the code. */
+  productName: string;
+}
+
+export const pendingNoticeAfterMs = 60_000;
+
+const support: OrderAction = { label: "Liên hệ hỗ trợ", href: "/lien-he" };
+
+/** What the result page says for one state of the order. `order` is null while the first answer is awaited. */
+export function describeOrder(order: PaymentOrder | null, context: OrderViewContext): OrderView {
+  const retry: OrderAction = {
+    label: "Thử lại",
+    href: order ? `/thanh-toan?plan=${encodeURIComponent(order.plan_code)}` : "/#bang-gia",
+    primary: true,
+  };
+  const studio: OrderAction = { label: "Vào LIVENTO Studio", href: "/studio", primary: true };
+
+  if (!order) {
+    return {
+      tone: "wait",
+      title: "Đang xác minh thanh toán",
+      body: "Hệ thống đang chờ xác nhận từ cổng thanh toán. Vui lòng không đóng trang này.",
+      showAmount: false,
+      actions: [],
+      poll: true,
+    };
+  }
+
+  const minutes = Math.floor(order.credit_grant_ms / 60_000);
+  switch (order.status) {
+    case "pending":
+      if (context.cancelled) {
+        return {
+          tone: "warn",
+          title: "Bạn đã hủy thanh toán",
+          body: "Chưa có khoản tiền nào bị trừ. Bạn có thể thử lại hoặc chọn gói khác.",
+          showAmount: false,
+          actions: [retry, { label: "Chọn gói khác", href: "/#bang-gia" }],
+          poll: false,
+        };
+      }
+      if (context.waitedMs >= pendingNoticeAfterMs) {
+        return {
+          tone: "wait",
+          title: "Chưa nhận được xác nhận",
+          body: "Nếu bạn đã chuyển tiền, credit sẽ được cộng trong ít phút. Bạn có thể rời trang này, chúng tôi sẽ cộng ngay khi nhận được xác nhận.",
+          showAmount: false,
+          actions: [support],
+          poll: true,
+        };
+      }
+      return {
+        tone: "wait",
+        title: "Đang chờ xác nhận",
+        body: "Vui lòng không đóng trang này. LIVENTO đang kiểm tra kết quả thanh toán của bạn.",
+        showAmount: false,
+        actions: [],
+        poll: true,
+      };
+    case "paid":
+      if (order.credit_grant_status === "pending") {
+        return {
+          tone: "success",
+          title: "Đã nhận thanh toán",
+          body: `Chúng tôi đang cộng ${minutes > 0 ? minutesLabel(minutes) : "credit"} vào tài khoản của bạn, thường chỉ mất dưới một phút.`,
+          showAmount: true,
+          actions: [],
+          poll: true,
+        };
+      }
+      if (order.credit_grant_status === "failed") {
+        return {
+          tone: "warn",
+          title: "Đã nhận thanh toán, credit chưa được cộng",
+          body: "Đội ngũ LIVENTO sẽ xử lý giúp bạn, bạn không cần thanh toán lại.",
+          showAmount: true,
+          actions: [support, { label: "Vào LIVENTO Studio", href: "/studio" }],
+          poll: false,
+        };
+      }
+      if (order.credit_grant_status === "granted") {
+        return {
+          tone: "success",
+          title: "Thanh toán thành công",
+          body: `Đã cộng ${minutesLabel(minutes)} vào tài khoản của bạn. Credit không có hạn dùng.`,
+          showAmount: true,
+          actions: [studio],
+          poll: false,
+        };
+      }
+      return {
+        tone: "success",
+        title: "Thanh toán thành công",
+        body: `Gói ${context.productName} đã được kích hoạt cho doanh nghiệp của bạn.`,
+        showAmount: true,
+        actions: [studio],
+        poll: false,
+      };
+    case "failed":
+      return {
+        tone: "error",
+        title: "Thanh toán chưa thành công",
+        body: "Chưa có khoản tiền nào bị trừ. Bạn có thể thử lại.",
+        showAmount: false,
+        actions: [retry, support],
+        poll: false,
+      };
+    case "expired":
+      return {
+        tone: "warn",
+        title: "Đơn thanh toán đã hết hạn",
+        body: "Phiên thanh toán chỉ có hiệu lực trong 15 phút. Bạn có thể tạo đơn mới. Nếu đã chuyển tiền, hãy liên hệ để chúng tôi kiểm tra.",
+        showAmount: false,
+        actions: [retry, support],
+        poll: false,
+      };
+    case "cancelled":
+      return {
+        tone: "warn",
+        title: "Đơn thanh toán đã bị hủy",
+        body: "Chưa có khoản tiền nào bị trừ. Bạn có thể thử lại hoặc chọn gói khác.",
+        showAmount: false,
+        actions: [retry, { label: "Chọn gói khác", href: "/#bang-gia" }],
+        poll: false,
+      };
+    default:
+      return {
+        tone: "error",
+        title: "Chưa thể xác minh thanh toán",
+        body: "Bạn vui lòng liên hệ LIVENTO để được kiểm tra đơn này.",
+        showAmount: false,
+        actions: [support],
+        poll: false,
+      };
+  }
+}
+
+/** The text for a lookup that failed (network, expired sign-in, unknown order). */
+export function orderLookupErrorView(error: unknown, retryHref: string): OrderView {
+  const notFound = error instanceof ApiError && error.status === 404;
+  return {
+    tone: "error",
+    title: "Chưa thể xác minh",
+    body: notFound
+      ? "Không tìm thấy đơn thanh toán này trong tài khoản của bạn. Nếu bạn đã thanh toán, hãy liên hệ LIVENTO."
+      : checkoutErrorText(error),
+    showAmount: false,
+    actions: [{ label: "Thử lại", href: retryHref, primary: true }, support],
+    poll: false,
+  };
+}

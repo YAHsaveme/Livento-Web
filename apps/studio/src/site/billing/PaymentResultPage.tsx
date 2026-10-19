@@ -1,6 +1,8 @@
 import { CheckCircle2, CircleAlert, Clock3, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../api";
+import { ApiError } from "../../api/errors";
+import { describeOrder, orderLookupErrorView, type OrderView } from "../../customer/billingText";
 import { customerApi } from "../../customer/api";
 import { formatVND } from "../../customer/format";
 import type { PaymentOrder } from "../../customer/types";
@@ -8,37 +10,105 @@ import { SiteFrame } from "../components/SiteFrame";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { isUUID, paymentOrderKey, paymentTenantKey } from "./storage";
 
+const pollEveryMs = 3000;
+const maxPolls = 60; // 3 minutes of asking; after that the customer keeps the "you can leave this page" text
+
+const icons = {
+  wait: Clock3,
+  success: CheckCircle2,
+  warn: CircleAlert,
+  error: CircleAlert,
+} as const;
+
+/** Find the order in the customer's own workspaces when this browser did not remember which one paid (another browser or device). */
+async function findOrder(orderID: string, remembered: string): Promise<PaymentOrder> {
+  const tried = new Set<string>();
+  const attempt = async (tenantID: string) => {
+    tried.add(tenantID);
+    return customerApi.getPaymentOrder(tenantID, orderID);
+  };
+  if (isUUID(remembered)) {
+    try {
+      return await attempt(remembered);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404) throw error;
+    }
+  }
+  for (const workspace of await api.listWorkspaces()) {
+    if (tried.has(workspace.id)) continue;
+    try {
+      return await attempt(workspace.id);
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 404) throw error;
+    }
+  }
+  throw new ApiError("order not found", "NOT_FOUND", 404);
+}
+
 export function PaymentResultPage() {
   useDocumentTitle("Kết quả thanh toán LIVENTO");
-  const queryOrderID = new URLSearchParams(window.location.search).get("livento_order_id") || "";
+  const params = new URLSearchParams(window.location.search);
+  const queryOrderID = params.get("livento_order_id") || "";
+  const cancelled = params.get("status") === "cancel";
   const orderID = isUUID(queryOrderID)
     ? queryOrderID
     : window.sessionStorage.getItem(paymentOrderKey) || "";
-  const tenantID = window.sessionStorage.getItem(paymentTenantKey) || "";
-  const [order, setOrder] = useState<PaymentOrder | null>(null);
-  const [error, setError] = useState("");
+  const rememberedTenant = window.sessionStorage.getItem(paymentTenantKey) || "";
+  const [view, setView] = useState<OrderView>(() =>
+    describeOrder(null, {
+      cancelled,
+      waitedMs: 0,
+      productName: "",
+    }),
+  );
+  const [amount, setAmount] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
     let timer = 0;
-    let attempts = 0;
+    let polls = 0;
+    const startedAt = Date.now();
+    const loginHref = `/dang-nhap?returnTo=${encodeURIComponent(
+      window.location.pathname + window.location.search,
+    )}`;
     async function load() {
-      if (!isUUID(orderID) || !isUUID(tenantID)) {
-        setError("Không tìm thấy mã đơn thanh toán hợp lệ trên thiết bị này.");
+      if (!isUUID(orderID)) {
+        setView({
+          tone: "error",
+          title: "Chưa thể xác minh",
+          body: "Không tìm thấy mã đơn thanh toán. Nếu bạn đã thanh toán, hãy liên hệ LIVENTO để được kiểm tra.",
+          showAmount: false,
+          actions: [{ label: "Liên hệ hỗ trợ", href: "/lien-he", primary: true }],
+          poll: false,
+        });
         return;
       }
       try {
-        if (!api.token && !(await api.refreshSession()))
-          throw new Error("Phiên đăng nhập đã hết hạn.");
-        const next = await customerApi.getPaymentOrder(tenantID, orderID);
+        if (!api.token && !(await api.refreshSession())) {
+          // Paying in a bank app often returns the customer to a browser that is signed out.
+          window.location.assign(loginHref);
+          return;
+        }
+        const order = await findOrder(orderID, rememberedTenant);
         if (!active) return;
-        setOrder(next);
-        if (next.status === "pending" && attempts++ < 20) timer = window.setTimeout(load, 3000);
+        window.sessionStorage.setItem(paymentTenantKey, order.tenant_id);
+        const name = await productName(order.plan_code);
+        if (!active) return;
+        const next = describeOrder(order, {
+          cancelled,
+          waitedMs: Date.now() - startedAt,
+          productName: name,
+        });
+        setView(next);
+        setAmount(order.amount_vnd);
+        if (next.poll && polls++ < maxPolls) timer = window.setTimeout(load, pollEveryMs);
       } catch (loadError) {
-        if (active)
-          setError(
-            loadError instanceof Error ? loadError.message : "Chưa thể kiểm tra đơn thanh toán.",
+        if (active) {
+          setView(
+            orderLookupErrorView(loadError, window.location.pathname + window.location.search),
           );
+          setAmount(null);
+        }
       }
     }
     void load();
@@ -46,64 +116,63 @@ export function PaymentResultPage() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [orderID, tenantID]);
+  }, [orderID, rememberedTenant, cancelled]);
 
-  const status = order?.status;
+  const Icon = icons[view.tone];
   return (
     <SiteFrame>
       <section className="payment-result">
-        <div className="payment-result-panel">
-          {!order && !error && (
-            <>
-              <LoaderCircle className="spin" size={34} />
-              <h1>Đang xác minh thanh toán</h1>
-              <p>Hệ thống đang chờ thông báo có chữ ký từ nhà cung cấp thanh toán.</p>
-            </>
+        <div className="payment-result-panel" aria-live="polite">
+          {view.tone === "wait" && view.poll && view.actions.length === 0 ? (
+            <LoaderCircle className="spin" size={34} />
+          ) : (
+            <Icon
+              className={
+                view.tone === "success"
+                  ? "payment-success-icon"
+                  : view.tone === "wait"
+                    ? "payment-pending-icon"
+                    : "payment-error-icon"
+              }
+              size={38}
+            />
           )}
-          {order && status === "paid" && (
-            <>
-              <CheckCircle2 className="payment-success-icon" size={38} />
-              <h1>Thanh toán đã được xác nhận</h1>
-              <p>
-                Gói <strong>{order.plan_code}</strong> đã được kích hoạt cho workspace.
-              </p>
-              <strong className="payment-amount">{formatVND(order.amount_vnd)}</strong>
-              <a className="site-button site-button-primary" href="/studio">
-                Vào LIVENTO Studio
-              </a>
-            </>
+          <h1>{view.title}</h1>
+          <p>{view.body}</p>
+          {view.showAmount && amount !== null && (
+            <strong className="payment-amount">{formatVND(amount)}</strong>
           )}
-          {status === "pending" && (
-            <>
-              <Clock3 className="payment-pending-icon" size={38} />
-              <h1>Đang chờ xác nhận</h1>
-              <p>Không đóng trang này. LIVENTO đang kiểm tra trạng thái trực tiếp từ backend.</p>
-            </>
-          )}
-          {status && status !== "paid" && status !== "pending" && (
-            <>
-              <CircleAlert className="payment-error-icon" size={38} />
-              <h1>Thanh toán chưa hoàn tất</h1>
-              <p>
-                Đơn đang ở trạng thái <strong>{status}</strong>. Thuê bao chưa được kích hoạt.
-              </p>
-              <a className="site-button site-button-outline" href="/lien-he">
-                Liên hệ hỗ trợ
-              </a>
-            </>
-          )}
-          {error && (
-            <>
-              <CircleAlert className="payment-error-icon" size={38} />
-              <h1>Chưa thể xác minh</h1>
-              <p>{error}</p>
-              <a className="site-button site-button-outline" href="/lien-he">
-                Liên hệ hỗ trợ
-              </a>
-            </>
-          )}
+          {view.actions.map((action) => (
+            <a
+              key={action.label}
+              className={`site-button ${action.primary ? "site-button-primary" : "site-button-outline"}`}
+              href={action.href}
+            >
+              {action.label}
+            </a>
+          ))}
         </div>
       </section>
     </SiteFrame>
   );
+}
+
+let nameCache: Map<string, string> | null = null;
+
+/** The name the customer knows the product by (plan or top-up pack); the code when the lists cannot be read. */
+async function productName(code: string): Promise<string> {
+  if (!nameCache) {
+    nameCache = new Map();
+    try {
+      const [plans, topups] = await Promise.all([
+        customerApi.listPlans(),
+        customerApi.listTopups(),
+      ]);
+      for (const item of [...plans, ...topups]) nameCache.set(item.code, item.name);
+    } catch {
+      nameCache = null;
+      return code;
+    }
+  }
+  return nameCache.get(code) || code;
 }

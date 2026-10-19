@@ -22,6 +22,11 @@ export class CustomerApi {
     return this.request<ServicePlan[]>("/customer/plans");
   }
 
+  /** Credit-only packs ("nạp thêm phút"): never part of the plan catalog. */
+  async listTopups(): Promise<ServicePlan[]> {
+    return this.request<ServicePlan[]>("/customer/topups");
+  }
+
   async getPlanCatalog(): Promise<PlanCatalog> {
     return this.request<PlanCatalog>("/customer/plans/catalog");
   }
