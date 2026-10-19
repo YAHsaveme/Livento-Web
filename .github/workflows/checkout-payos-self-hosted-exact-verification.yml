@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  CANDIDATE_SHA: 9ba7b5d5873559b35332e36d1dc9c8d3bfb37c5d
+  CANDIDATE_SHA: 5ae5e2a11eac5fda859020de81add52a017d784a
 
 jobs:
   runner-preflight:
