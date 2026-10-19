@@ -415,6 +415,7 @@ export function PlatformAdminDashboard() {
   const [auditOffset, setAuditOffset] = useState(0);
   const [userOffset, setUserOffset] = useState(0);
   const [selectedCustomer, setSelectedCustomer] = useState("");
+  const customerOpener = useRef<HTMLElement | null>(null);
   const [creditTenant, setCreditTenant] = useState("");
   useEffect(() => setSelectedCustomer(""), [activeView]);
   const [userFilters, setUserFilters] = useState<
@@ -1240,7 +1241,10 @@ export function PlatformAdminDashboard() {
               filters={userFilters}
               onFiltersChange={changeUserFilters}
               onPageChange={setUserOffset}
-              onSelectCustomer={setSelectedCustomer}
+              onSelectCustomer={(id, opener) => {
+                customerOpener.current = opener ?? null;
+                setSelectedCustomer(id);
+              }}
             />
           ) : null}
           {activeView === "users" && selectedCustomer ? (
@@ -1248,7 +1252,14 @@ export function PlatformAdminDashboard() {
               key={`${token}|${selectedCustomer}`}
               customerId={selectedCustomer}
               api={customerDetailApi}
-              onClose={() => setSelectedCustomer("")}
+              onClose={() => {
+                const opener = customerOpener.current;
+                setSelectedCustomer("");
+                // Give the keyboard user their place back on the customer they opened.
+                window.setTimeout(() => {
+                  if (opener?.isConnected) opener.focus();
+                }, 0);
+              }}
               onOpenCredit={(tenant) => {
                 setCreditTenant(tenant);
                 changeAdminView("credit-costs");

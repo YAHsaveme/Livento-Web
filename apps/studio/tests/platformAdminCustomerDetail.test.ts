@@ -20,10 +20,10 @@ const detail = () => ({
   customer: {
     id: customerId,
     name: "<b>Khách</b>",
-    email_masked: "kh***@example.invalid",
+    email_masked: "k***@e***.invalid",
     active: true,
     signup_at: at,
-    phone_masked: "***1234",
+    phone_masked: "+84***34",
     phone_verified_at: null,
     email_consent: "opted_in",
     phone_consent: "unknown",
@@ -97,6 +97,10 @@ test("customer detail parser accepts the API shape and rejects malformed data", 
     (d) => (d.support.feedback = -1),
     (d) => delete d.support,
     (d) => (d.account_state_updated_at = "yesterday"),
+    // a readable contact in a "masked" field is refused before it can be displayed
+    (d) => (d.customer.email_masked = "alice@example.com"),
+    (d) => (d.customer.phone_masked = "0901234567"),
+    (d) => (d.customer.phone_masked = "+84901234567"),
   ];
   for (const mutate of bad) {
     const value = detail();
@@ -104,6 +108,20 @@ test("customer detail parser accepts the API shape and rejects malformed data", 
     assert.throws(() => parseAdminCustomerDetail(value), /INVALID_RESPONSE/);
   }
   assert.throws(() => parseAdminCustomerDetail(null));
+  // The API's own masking forms are accepted, and unknown customer fields are dropped.
+  for (const [email, phone] of [
+    ["a***@e***.test", "+84***67"],
+    ["***@***.test", "***"],
+    ["***", null],
+  ]) {
+    const value: any = detail();
+    value.customer.email_masked = email;
+    value.customer.phone_masked = phone;
+    value.customer.unexpected_secret = "leak";
+    const parsed: any = parseAdminCustomerDetail(value);
+    assert.equal(parsed.customer.email_masked, email);
+    assert.equal("unexpected_secret" in parsed.customer, false);
+  }
 });
 
 test("reveal input is closed over field, purpose and uuid case id", () => {
@@ -264,14 +282,14 @@ test("panel renders every section as inert text and never a raw contact before r
     "Sao chép mã doanh nghiệp",
     "Mở màn hình cấp credit",
     "ghi nhật ký kiểm toán",
-    "kh***@example.invalid",
+    "k***@e***.invalid",
   ])
     assert.ok(html.includes(text), text);
   assert.ok(!html.includes("<b>Khách"), "untrusted names are escaped");
   assert.ok(html.includes("&lt;b&gt;Khách"));
   assert.match(html, /<option value="" selected="">Chọn mục đích<\/option>/);
   assert.equal((html.match(/<button[^>]*disabled=""[^>]*>Xem /g) ?? []).length, 2);
-  assert.ok(!/@example\.invalid/.test(html.replace("kh***@example.invalid", "")));
+  assert.ok(!/@example\.invalid/.test(html.replace("k***@e***.invalid", "")));
 });
 
 test("panel source keeps revealed values local, cleared and accessible", () => {
@@ -294,6 +312,12 @@ test("panel source keeps revealed values local, cleared and accessible", () => {
   const dashboard = src("PlatformAdminDashboard.tsx");
   assert.match(dashboard, /key=\{`\$\{token\}\|\$\{selectedCustomer\}`\}/);
   assert.doesNotMatch(dashboard, /\.value\b.*reveal|reveal.*\.value\b/);
-  assert.match(src("views/UsersView.tsx"), /onClick=\{\(\) => onSelectCustomer\(row\.id\)\}/);
+  assert.match(
+    src("views/UsersView.tsx"),
+    /onClick=\{\(event\) => onSelectCustomer\(row\.id, event\.currentTarget\)\}/,
+  );
+  // Closing returns keyboard focus to the customer button that opened the panel.
+  assert.match(dashboard, /customerOpener\.current/);
+  assert.match(dashboard, /opener\?\.isConnected\) opener\.focus\(\)/);
   assert.match(src("client.ts"), /customers\\\/\[0-9a-f\]\{8\}/);
 });

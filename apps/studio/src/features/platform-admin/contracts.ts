@@ -366,6 +366,10 @@ export interface AdminAuditSecurityV2 {
 }
 
 const uuidRE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// a***@e***.test, ***@e***.test, a***@***.test or ***; +84***67 or ***
+const maskedEmailForm =
+  /^(?:[*]{3}|[^@\s*][*]{3})@(?:[*]{3}|[^@\s*][*]{3})(?:[.][^@\s*]+)?$|^[*]{3}$/;
+const maskedPhoneForm = /^(?:[*]{3}|[+][0-9]{2}[*]{3}[0-9]{2})$/;
 // Default Admin readers accept only masked contacts. Raw reveal is a separate contract.
 function maskedContacts(value: Record<string, unknown>): boolean {
   const nullableMaskedText = (text: unknown, maxLength: number) =>
@@ -790,7 +794,33 @@ export function parseAdminCustomerDetail(value: unknown): AdminCustomerDetailV2 
     typeof value.support.cases.reason !== "string"
   )
     throw new Error("INVALID_RESPONSE");
-  return value as unknown as AdminCustomerDetailV2;
+  const detailCustomer = value.customer as AdminCustomerV2;
+  if (
+    (detailCustomer.email_masked !== null && !maskedEmailForm.test(detailCustomer.email_masked)) ||
+    (detailCustomer.phone_masked !== null && !maskedPhoneForm.test(detailCustomer.phone_masked))
+  )
+    throw new Error("INVALID_RESPONSE");
+  // Rebuild the customer from the known fields: nothing the API adds later reaches the panel unreviewed.
+  const known = value.customer as AdminCustomerV2 & Record<string, unknown>;
+  const customer: AdminCustomerV2 = {
+    id: known.id,
+    name: known.name,
+    email_masked: known.email_masked,
+    active: known.active,
+    signup_at: known.signup_at,
+    phone_masked: known.phone_masked,
+    phone_verified_at: known.phone_verified_at,
+    email_consent: known.email_consent,
+    phone_consent: known.phone_consent,
+    consent_updated_at: known.consent_updated_at,
+    last_paid_at: known.last_paid_at,
+    workspaces: known.workspaces,
+    workspaces_has_more: known.workspaces_has_more,
+    subscriptions_has_more: known.subscriptions_has_more,
+    last_activity: known.last_activity,
+    auth_provider: known.auth_provider,
+  };
+  return { ...(value as unknown as AdminCustomerDetailV2), customer };
 }
 export const contactRevealFields = ["email", "phone"] as const;
 export const contactRevealPurposes = [

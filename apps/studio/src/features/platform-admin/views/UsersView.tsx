@@ -37,7 +37,7 @@ export function UsersView({
   filters: UserFilters;
   onFiltersChange: (filters: UserFilters) => void;
   onPageChange: (offset: number) => void;
-  onSelectCustomer: (id: string) => void;
+  onSelectCustomer: (id: string, opener?: HTMLElement) => void;
 }) {
   return (
     <section className="platform-admin__business-data" aria-labelledby="admin-users-title">
@@ -137,7 +137,7 @@ export function UsersView({
                     <button
                       type="button"
                       className="platform-admin__link-button"
-                      onClick={() => onSelectCustomer(row.id)}
+                      onClick={(event) => onSelectCustomer(row.id, event.currentTarget)}
                     >
                       {row.name ?? "Chưa có tên"}
                     </button>
