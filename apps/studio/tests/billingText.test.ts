@@ -44,8 +44,18 @@ test("order states", () => {
     describeOrder(order({ status: "pending" }), { ...ctx, waitedMs: 61_000 }).title,
     "Chưa nhận được xác nhận",
   );
+  // ?status=cancel never ends the check by itself: the order may still settle.
+  const cancelledPending = describeOrder(order({ status: "pending" }), { ...ctx, cancelled: true });
+  assert.equal(cancelledPending.poll, true);
+  assert.doesNotMatch(cancelledPending.body, /Chưa có khoản tiền nào bị trừ/);
+  assert.equal(cancelledPending.actions.length, 0);
   assert.equal(
-    describeOrder(order({ status: "pending" }), { ...ctx, cancelled: true }).poll,
+    describeOrder(order({ status: "pending" }), { ...ctx, cancelled: true, waitedMs: 61_000 })
+      .actions.length,
+    2,
+  );
+  assert.equal(
+    describeOrder(order({ status: "cancelled" }), { ...ctx, cancelled: true }).poll,
     false,
   );
   const pending = describeOrder(order({ credit_grant_status: "pending" }), ctx);

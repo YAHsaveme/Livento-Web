@@ -210,6 +210,30 @@ test("new revenue fields reject malformed counts and preserve measured zero", as
     payment_operations: fields,
   };
   assert.deepEqual((parseAdminRevenue(value) as any).payment_operations, fields);
+  // The shape the API now returns: group labels may be null, and revenue is also split by product kind.
+  const withKinds = parseAdminRevenue({
+    ...value,
+    by_plan: [
+      {
+        id: "71000000-0000-4000-8000-000000000009",
+        label: "topup_60",
+        paid_count: 1,
+        revenue_vnd: 990000,
+      },
+    ],
+    by_kind: [
+      { id: "plan", label: null, paid_count: 2, revenue_vnd: 500000 },
+      { id: "topup", label: null, paid_count: 1, revenue_vnd: 990000 },
+    ],
+  }) as any;
+  assert.equal(withKinds.by_kind.length, 2);
+  assert.equal(withKinds.by_plan[0].label, "topup_60");
+  assert.throws(() =>
+    parseAdminRevenue({
+      ...value,
+      by_kind: [{ id: "plan", label: 5, paid_count: 1, revenue_vnd: 1 }],
+    }),
+  );
   assert.throws(() =>
     parseAdminRevenue({ ...value, by_provider: [{ id: "payos", paid_count: -1, revenue_vnd: 0 }] }),
   );

@@ -100,13 +100,16 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
   switch (order.status) {
     case "pending":
       if (context.cancelled) {
+        // The return address is only a hint: a delayed provider confirmation or an edited link must not stop the
+        // check. Only the order's own status ends it, so a retry is offered after a wait, never as proof of no payment.
+        const waited = context.waitedMs >= pendingNoticeAfterMs;
         return {
-          tone: "warn",
-          title: "Bạn đã hủy thanh toán",
-          body: "Chưa có khoản tiền nào bị trừ. Bạn có thể thử lại hoặc chọn gói khác.",
+          tone: "wait",
+          title: "Bạn đã quay lại từ trang thanh toán",
+          body: "LIVENTO chưa nhận được xác nhận. Nếu bạn đã hủy, bạn có thể thử lại sau ít phút. Nếu bạn đã chuyển tiền, đừng thanh toán lại: credit sẽ được cộng ngay khi có xác nhận.",
           showAmount: false,
-          actions: [retry, { label: "Chọn gói khác", href: "/#bang-gia" }],
-          poll: false,
+          actions: waited ? [retry, support] : [],
+          poll: true,
         };
       }
       if (context.waitedMs >= pendingNoticeAfterMs) {
