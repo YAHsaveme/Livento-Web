@@ -1,10 +1,12 @@
 import { api, ApiError } from "../api";
 import type { ApiEnvelope } from "../types";
+import { CHECKOUT_PROVIDER } from "./checkoutProvider";
 import type {
   CheckoutSession,
   Inquiry,
   InquiryInput,
   PaymentOrder,
+  PaymentProvider,
   PlanCatalog,
   ServicePlan,
   Subscription,
@@ -62,12 +64,16 @@ export class CustomerApi {
     );
   }
 
-  async createCheckout(tenantID: string, planCode: string): Promise<CheckoutSession> {
+  async createCheckout(
+    tenantID: string,
+    planCode: string,
+    provider: PaymentProvider = CHECKOUT_PROVIDER,
+  ): Promise<CheckoutSession> {
     return this.request<CheckoutSession>(
       `/workspaces/${encodeURIComponent(tenantID)}/billing/checkout`,
       {
         method: "POST",
-        body: { plan_code: planCode, provider: "momo" },
+        body: { plan_code: planCode, provider },
         headers: { "Idempotency-Key": `checkout-${crypto.randomUUID()}` },
         authenticated: true,
       },
@@ -147,15 +153,3 @@ export class CustomerApi {
 }
 
 export const customerApi = new CustomerApi();
-
-export function isTrustedMoMoCheckout(rawURL: string): boolean {
-  try {
-    const parsed = new URL(rawURL);
-    return (
-      parsed.protocol === "https:" &&
-      (parsed.hostname === "momo.vn" || parsed.hostname.endsWith(".momo.vn"))
-    );
-  } catch {
-    return false;
-  }
-}

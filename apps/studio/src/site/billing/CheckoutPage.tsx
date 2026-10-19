@@ -1,7 +1,8 @@
 import { ArrowRight, Building2, Check, LoaderCircle, ShieldCheck } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
-import { customerApi, isTrustedMoMoCheckout } from "../../customer/api";
+import { customerApi } from "../../customer/api";
+import { CHECKOUT_PROVIDER, isTrustedCheckoutURL } from "../../customer/checkoutProvider";
 import { formatVND, workspaceSlug } from "../../customer/format";
 import type { ServicePlan } from "../../customer/types";
 import type { Workspace } from "../../types";
@@ -91,8 +92,8 @@ export function CheckoutPage() {
     setError("");
     try {
       const session = await customerApi.createCheckout(tenantID, plan.code);
-      if (!isTrustedMoMoCheckout(session.checkout_url)) {
-        throw new Error("Địa chỉ thanh toán không thuộc hệ thống MoMo được tin cậy.");
+      if (!isTrustedCheckoutURL(session.checkout_url, CHECKOUT_PROVIDER)) {
+        throw new Error("Địa chỉ thanh toán không thuộc cổng thanh toán được tin cậy.");
       }
       window.sessionStorage.setItem(paymentOrderKey, session.order_id);
       window.sessionStorage.setItem(paymentTenantKey, tenantID);
@@ -217,7 +218,7 @@ export function CheckoutPage() {
                     </>
                   ) : (
                     <>
-                      Thanh toán {formatVND(plan.amount_vnd)} qua MoMo <ArrowRight size={18} />
+                      Thanh toán {formatVND(plan.amount_vnd)} qua PayOS <ArrowRight size={18} />
                     </>
                   )}
                 </button>
