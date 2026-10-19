@@ -41,10 +41,12 @@ export function CreditCostsView({
   state,
   token = "",
   preview = false,
+  initialTenant = "",
 }: {
   state: LegacyDashboardViewState;
   token?: string;
   preview?: boolean;
+  initialTenant?: string;
 }) {
   return (
     <section aria-labelledby="admin-costs-title">
@@ -54,7 +56,12 @@ export function CreditCostsView({
         doanh thu từ lượng credit.
       </p>
       <LegacyOperationalMetricGrid state={state} items={metrics} />
-      <ManualCreditPanel key={`${token}|${preview}`} token={token} preview={preview} />
+      <ManualCreditPanel
+        key={`${token}|${preview}|${initialTenant}`}
+        token={token}
+        preview={preview}
+        initialTenant={initialTenant}
+      />
     </section>
   );
 }

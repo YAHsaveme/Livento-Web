@@ -1356,3 +1356,29 @@
     stroke: CanvasText;
   }
 }
+
+.platform-admin__customer-detail {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--admin-border, currentColor);
+  border-radius: 0.5rem;
+}
+.platform-admin__customer-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.platform-admin__customer-detail code {
+  overflow-wrap: anywhere;
+}
+.platform-admin__link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -2,12 +2,15 @@ import { platformAdminMockFlag } from "./mockMode";
 import * as mockData from "./mockData";
 import { CustomerCareView } from "./views/CustomerCareView";
 import { Eye, EyeOff, LogOut, RefreshCw, TriangleAlert } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import liventoLogo from "../../../assets/livento-logo.png";
 import {
   PlatformReadError,
   loginPlatformAdmin,
+  readAdminCustomerDetail as realReadAdminCustomerDetail,
   readAdminMerchants as realreadAdminMerchants,
+  readTenantCreditSummary,
+  revealCustomerContact,
   readAdminOverview as realreadAdminOverview,
   readAdminRevenue as realreadAdminRevenue,
   readAdminUsers,
@@ -69,6 +72,7 @@ import type { OverviewSources } from "./views/overviewModel";
 import { RevenueView } from "./views/RevenueView";
 import { SurveyContactsPanel } from "./views/SurveyContactsPanel";
 import { UsersView } from "./views/UsersView";
+import { CustomerDetailPanel, type CustomerDetailApi } from "./views/CustomerDetailPanel";
 import { WebAnalyticsView } from "./views/WebAnalyticsView";
 import "./platform-admin.scss";
 
@@ -410,6 +414,9 @@ export function PlatformAdminDashboard() {
   const [merchantOffset, setMerchantOffset] = useState(0);
   const [auditOffset, setAuditOffset] = useState(0);
   const [userOffset, setUserOffset] = useState(0);
+  const [selectedCustomer, setSelectedCustomer] = useState("");
+  const [creditTenant, setCreditTenant] = useState("");
+  useEffect(() => setSelectedCustomer(""), [activeView]);
   const [userFilters, setUserFilters] = useState<
     Pick<AdminPagedQuery, "search" | "state" | "plan">
   >({ search: "", state: "", plan: "" });
@@ -479,6 +486,21 @@ export function PlatformAdminDashboard() {
       : { kind: visible.kind };
   const v2Paged = { ...v2Range, limit: 25, offset: 0 };
   const v2Key = `${v2Range.from}|${v2Range.to}|${v2Range.bucket}|${revision}`;
+  const customerDetailApi = useMemo<CustomerDetailApi>(
+    () =>
+      mock
+        ? {
+            read: (id) => mockData.readAdminCustomerDetail(token, id),
+            reveal: (id, input) => mockData.revealCustomerContact(token, id, input),
+            credit: (tenant) => mockData.readTenantCreditSummary(token, tenant),
+          }
+        : {
+            read: (id, signal) => realReadAdminCustomerDetail(token, id, signal),
+            reveal: (id, input, signal) => revealCustomerContact(token, id, input, signal),
+            credit: (tenant, signal) => readTenantCreditSummary(token, tenant, signal),
+          },
+    [mock, token],
+  );
   const usersQuery = { ...v2Range, ...userFilters, limit: 25, offset: userOffset };
   const usersState = useAdminQuery({
     token,
@@ -1218,6 +1240,19 @@ export function PlatformAdminDashboard() {
               filters={userFilters}
               onFiltersChange={changeUserFilters}
               onPageChange={setUserOffset}
+              onSelectCustomer={setSelectedCustomer}
+            />
+          ) : null}
+          {activeView === "users" && selectedCustomer ? (
+            <CustomerDetailPanel
+              key={`${token}|${selectedCustomer}`}
+              customerId={selectedCustomer}
+              api={customerDetailApi}
+              onClose={() => setSelectedCustomer("")}
+              onOpenCredit={(tenant) => {
+                setCreditTenant(tenant);
+                changeAdminView("credit-costs");
+              }}
             />
           ) : null}
           {activeView === "merchants" ? (
@@ -1234,7 +1269,12 @@ export function PlatformAdminDashboard() {
           ) : null}
           {activeView === "ai-quality" ? <AIQualityView state={legacyOperationalState} /> : null}
           {activeView === "credit-costs" ? (
-            <CreditCostsView state={legacyOperationalState} token={token} preview={Boolean(mock)} />
+            <CreditCostsView
+              state={legacyOperationalState}
+              token={token}
+              preview={Boolean(mock)}
+              initialTenant={creditTenant}
+            />
           ) : null}
           {activeView === "data-quality" ? (
             <>

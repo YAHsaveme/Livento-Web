@@ -29,7 +29,10 @@ import {
 import {
   adminTimestampNanos,
   adminQueryTimestampNanos,
+  parseAdminCustomerDetail,
   parseAdminMerchants,
+  parseContactRevealInput,
+  parseContactRevealResult,
   parseAdminOverview,
   parseAdminRevenue,
   parseAdminUsers,
@@ -45,7 +48,10 @@ import {
   parseWebAnalytics,
   queryString,
   type AdminAuditSecurityV2,
+  type AdminCustomerDetailV2,
   type AdminMerchantsV2,
+  type ContactRevealInput,
+  type ContactRevealResult,
   type AdminOverviewV2,
   type AdminRevenueV2,
   type AdminUsersV2,
@@ -253,13 +259,54 @@ function isVerifiedReadRoute(path: string): boolean {
   if (path === "operations/communications") return true;
   if (
     /^tenants\/[0-9a-f-]{36}\/credit-summary$/.test(path) ||
-    /^credit-commands\/[0-9a-f-]{36}$/.test(path)
+    /^credit-commands\/[0-9a-f-]{36}$/.test(path) ||
+    /^customers\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(path)
   )
     return true;
   const detail = /^support-cases\/([^/]+)(?:\/history)?$/.exec(path);
   return detail !== null && isSupportUUID(detail[1]);
 }
 
+export async function readAdminCustomerDetail(
+  token: string,
+  id: string,
+  signal: AbortSignal,
+): Promise<AdminCustomerDetailV2> {
+  id = creditUUID(id);
+  const data = await adminRead(token, `customers/${id}`, "", signal, parseAdminCustomerDetail);
+  if (data.customer.id.toLowerCase() !== id) throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  return data;
+}
+// Audited disclosure: the caller owns the returned value and must keep it in component state only.
+export async function revealCustomerContact(
+  token: string,
+  id: string,
+  input: ContactRevealInput,
+  signal: AbortSignal,
+): Promise<ContactRevealResult> {
+  if (!hasPlatformClaim(token)) throw new PlatformReadError(403);
+  id = creditUUID(id);
+  const body = parseContactRevealInput(input);
+  signal.throwIfAborted();
+  const response = await fetch(`${adminBase()}/platform-admin/customers/${id}/contacts/reveal`, {
+    method: "POST",
+    signal,
+    credentials: "omit",
+    cache: "no-store",
+    redirect: "error",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      "X-Livento-Client": "web",
+    },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new PlatformReadError(response.status);
+  const data = parseContactRevealResult(await response.json());
+  if (data.customer_id.toLowerCase() !== id || data.field !== body.field)
+    throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  return data;
+}
 export async function readTenantCreditSummary(token: string, tenant: string, signal: AbortSignal) {
   return adminRead(
     token,

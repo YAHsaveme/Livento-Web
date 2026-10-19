@@ -1039,3 +1039,91 @@ const FOUNDATION_CATALOG: readonly (readonly [
     undefined,
   ],
 ];
+
+// Customer detail preview: synthetic ids and an inert example address; never fetches.
+const previewTenant = "71000000-0000-4000-8000-000000000001";
+export async function readAdminCustomerDetail(
+  _token: string,
+  id: string,
+): Promise<C.AdminCustomerDetailV2> {
+  const at = now();
+  return {
+    customer: {
+      id,
+      name: "Khách hàng mẫu",
+      email_masked: "kh***@example.invalid",
+      active: true,
+      signup_at: at,
+      phone_masked: "***1234",
+      phone_verified_at: null,
+      email_consent: "unknown",
+      phone_consent: "unknown",
+      consent_updated_at: null,
+      last_paid_at: null,
+      workspaces: [
+        {
+          id: previewTenant,
+          name: "Cửa hàng mẫu",
+          role: "owner",
+          joined_at: at,
+          subscriptions: [],
+        },
+      ],
+      workspaces_has_more: false,
+      subscriptions_has_more: false,
+      last_activity: { availability: "unknown", value: null, reason: "synthetic_preview" },
+      auth_provider: { availability: "unknown", reason: "synthetic_preview" },
+    },
+    population: "registered_person",
+    account_state_updated_at: at,
+    payments: {
+      availability: "available",
+      population: "synthetic_preview",
+      transactions: 2,
+      paid_orders: 1,
+      paid_revenue_vnd: business(499000),
+    },
+    livestreams: [
+      {
+        tenant_id: previewTenant,
+        availability: "available",
+        started_sessions: 3,
+        last_started_at: at,
+      },
+    ],
+    usage: {
+      availability: "unknown",
+      reason: "synthetic_preview",
+      active_in_window: null,
+      window: { from: at, to: new Date(Date.parse(at) + 1000).toISOString() },
+    },
+    support: {
+      availability: "available",
+      inquiries: 1,
+      conversations: 0,
+      feedback: 2,
+      cases: { availability: "unknown", reason: "synthetic_preview" },
+    },
+  };
+}
+export async function revealCustomerContact(
+  _token: string,
+  id: string,
+  input: C.ContactRevealInput,
+): Promise<C.ContactRevealResult> {
+  return {
+    disclosure_id: previewTenant,
+    customer_id: id,
+    field: input.field,
+    value: input.field === "email" ? "khach.mau@example.invalid" : "0900000000",
+    disclosed_at: now(),
+  };
+}
+export async function readTenantCreditSummary(_token: string, _tenant: string) {
+  return {
+    balance_ms: 90 * 60000,
+    granted_ms: 120 * 60000,
+    used_ms: 30 * 60000,
+    outstanding_lease_ms: 0,
+  };
+}

@@ -15,12 +15,14 @@ const balance = (s: CreditSummary) =>
 export function ManualCreditPanel({
   token,
   preview = false,
+  initialTenant = "",
 }: {
   token: string;
   preview?: boolean;
+  initialTenant?: string;
 }) {
   const [state, setState] = useState(emptyCreditState);
-  const [tenant, setTenant] = useState("");
+  const [tenant, setTenant] = useState(initialTenant);
   const [minutes, setMinutes] = useState("");
   const [reason, setReason] = useState("");
   const [confirmed, setConfirmed] = useState(false);

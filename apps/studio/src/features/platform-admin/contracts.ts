@@ -720,6 +720,127 @@ export function parseAdminUsers(value: unknown): AdminUsersV2 {
     throw new Error("INVALID_RESPONSE");
   return value as unknown as AdminUsersV2;
 }
+export interface AdminCustomerDetailV2 {
+  customer: AdminCustomerV2;
+  population: string;
+  account_state_updated_at: string;
+  payments: {
+    availability: string;
+    population: string;
+    transactions: number;
+    paid_orders: number;
+    paid_revenue_vnd: BusinessMeasuredValue;
+  };
+  livestreams: {
+    tenant_id: string;
+    availability: string;
+    started_sessions: number;
+    last_started_at: string | null;
+  }[];
+  usage: {
+    availability: string;
+    reason: string;
+    active_in_window: boolean | null;
+    window: AdminWindow;
+  };
+  support: {
+    availability: string;
+    inquiries: number;
+    conversations: number;
+    feedback: number;
+    cases: { availability: string; reason: string };
+  };
+}
+const detailAvailability = ["available", "unknown", "unsupported", "unavailable"];
+export function parseAdminCustomerDetail(value: unknown): AdminCustomerDetailV2 {
+  if (
+    !record(value) ||
+    !customerV2(value.customer) ||
+    typeof value.population !== "string" ||
+    !validDate(value.account_state_updated_at) ||
+    !record(value.payments) ||
+    !oneOf(value.payments.availability, detailAvailability) ||
+    typeof value.payments.population !== "string" ||
+    !nonNegativeInteger(value.payments.transactions) ||
+    !nonNegativeInteger(value.payments.paid_orders) ||
+    value.payments.paid_orders > value.payments.transactions ||
+    !businessMeasured(value.payments.paid_revenue_vnd) ||
+    !Array.isArray(value.livestreams) ||
+    value.livestreams.length > 100 ||
+    !value.livestreams.every(
+      (item) =>
+        record(item) &&
+        uuidRE.test(String(item.tenant_id)) &&
+        oneOf(item.availability, detailAvailability) &&
+        nonNegativeInteger(item.started_sessions) &&
+        nullableDate(item.last_started_at),
+    ) ||
+    !record(value.usage) ||
+    !oneOf(value.usage.availability, detailAvailability) ||
+    typeof value.usage.reason !== "string" ||
+    !(value.usage.active_in_window === null || typeof value.usage.active_in_window === "boolean") ||
+    !adminWindow(value.usage.window) ||
+    !record(value.support) ||
+    !oneOf(value.support.availability, detailAvailability) ||
+    !nonNegativeInteger(value.support.inquiries) ||
+    !nonNegativeInteger(value.support.conversations) ||
+    !nonNegativeInteger(value.support.feedback) ||
+    !record(value.support.cases) ||
+    typeof value.support.cases.availability !== "string" ||
+    typeof value.support.cases.reason !== "string"
+  )
+    throw new Error("INVALID_RESPONSE");
+  return value as unknown as AdminCustomerDetailV2;
+}
+export const contactRevealFields = ["email", "phone"] as const;
+export const contactRevealPurposes = [
+  "customer_support",
+  "account_security",
+  "billing_support",
+  "compliance",
+] as const;
+export interface ContactRevealInput {
+  field: (typeof contactRevealFields)[number];
+  purpose: (typeof contactRevealPurposes)[number];
+  case_id?: string;
+}
+export interface ContactRevealResult {
+  disclosure_id: string;
+  customer_id: string;
+  field: ContactRevealInput["field"];
+  value: string;
+  disclosed_at: string;
+}
+// Returns only the request keys; anything unexpected fails before a request is sent.
+export function parseContactRevealInput(value: unknown): ContactRevealInput {
+  if (
+    !record(value) ||
+    Object.keys(value).some((k) => !["field", "purpose", "case_id"].includes(k)) ||
+    !oneOf(value.field, contactRevealFields) ||
+    !oneOf(value.purpose, contactRevealPurposes) ||
+    (value.case_id !== undefined && !uuidRE.test(String(value.case_id)))
+  )
+    throw new Error("INVALID_REVEAL_REQUEST");
+  return {
+    field: value.field as ContactRevealInput["field"],
+    purpose: value.purpose as ContactRevealInput["purpose"],
+    ...(value.case_id !== undefined ? { case_id: String(value.case_id).toLowerCase() } : {}),
+  };
+}
+export function parseContactRevealResult(value: unknown): ContactRevealResult {
+  if (
+    !record(value) ||
+    !uuidRE.test(String(value.disclosure_id)) ||
+    !uuidRE.test(String(value.customer_id)) ||
+    !oneOf(value.field, contactRevealFields) ||
+    typeof value.value !== "string" ||
+    value.value.length < 1 ||
+    value.value.length > 320 ||
+    !validDate(value.disclosed_at)
+  )
+    throw new Error("INVALID_RESPONSE");
+  return value as unknown as ContactRevealResult;
+}
 export function parseAdminRevenue(value: unknown): AdminRevenueV2 {
   if (
     !record(value) ||

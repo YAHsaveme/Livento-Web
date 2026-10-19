@@ -30,12 +30,14 @@ export function UsersView({
   filters,
   onFiltersChange,
   onPageChange,
+  onSelectCustomer,
 }: {
   state: AdminQueryState<AdminOverviewV2>;
   directory: AdminQueryState<AdminUsersV2>;
   filters: UserFilters;
   onFiltersChange: (filters: UserFilters) => void;
   onPageChange: (offset: number) => void;
+  onSelectCustomer: (id: string) => void;
 }) {
   return (
     <section className="platform-admin__business-data" aria-labelledby="admin-users-title">
@@ -132,7 +134,13 @@ export function UsersView({
                 label: "Khách hàng và liên hệ",
                 render: (row) => (
                   <div className="platform-admin__wrap-text">
-                    {row.name ?? "Chưa có tên"}
+                    <button
+                      type="button"
+                      className="platform-admin__link-button"
+                      onClick={() => onSelectCustomer(row.id)}
+                    >
+                      {row.name ?? "Chưa có tên"}
+                    </button>
                     <br />
                     {row.email_masked}
                     {row.phone_masked ? (
