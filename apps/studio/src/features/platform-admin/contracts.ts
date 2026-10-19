@@ -351,6 +351,35 @@ export interface AdminRevenueV2 {
     delta_percent: BusinessMeasuredValue;
   };
 }
+export type RevenueOrderStatus = "" | "paid" | "pending" | "failed" | "cancelled" | "expired";
+export type RevenueCreditGrantStatus = "" | "none" | "pending" | "granted" | "failed";
+export interface AdminRevenueOrder {
+  order_id: string;
+  created_at: string;
+  paid_at: string | null;
+  status: Exclude<RevenueOrderStatus, "">;
+  amount_vnd: number;
+  currency: string;
+  provider: "momo" | "payos";
+  plan_code: string;
+  product_kind: "plan" | "topup";
+  credit_grant_status: Exclude<RevenueCreditGrantStatus, "">;
+  paid_after_expiry: boolean;
+  merchant_id: string;
+  workspace_name: string | null;
+  customer_email_masked: string | null;
+}
+export interface AdminRevenueOrdersV2 {
+  window: AdminWindow;
+  items: AdminRevenueOrder[];
+  total: number;
+  limit: number;
+  offset: number;
+  order_status: RevenueOrderStatus;
+  credit_grant: RevenueCreditGrantStatus;
+  time_zone: "Asia/Ho_Chi_Minh";
+  observed_at: string;
+}
 export interface AdminMerchantsV2 {
   items: { id: string; name: string | null; created_at: string; customers: number }[];
   total: number;
@@ -952,6 +981,79 @@ export function parseAdminRevenue(value: unknown): AdminRevenueV2 {
   )
     throw new Error("INVALID_RESPONSE");
   return value as unknown as AdminRevenueV2;
+}
+export function parseAdminRevenueOrders(value: unknown): AdminRevenueOrdersV2 {
+  const allowedRoot = new Set([
+    "window",
+    "items",
+    "total",
+    "limit",
+    "offset",
+    "order_status",
+    "credit_grant",
+    "time_zone",
+    "observed_at",
+  ]);
+  const allowedOrder = new Set([
+    "order_id",
+    "created_at",
+    "paid_at",
+    "status",
+    "amount_vnd",
+    "currency",
+    "provider",
+    "plan_code",
+    "product_kind",
+    "credit_grant_status",
+    "paid_after_expiry",
+    "merchant_id",
+    "workspace_name",
+    "customer_email_masked",
+  ]);
+  const validOrder = (item: unknown) =>
+    record(item) &&
+    Object.keys(item).every((key) => allowedOrder.has(key)) &&
+    Object.keys(item).length === allowedOrder.size &&
+    uuidRE.test(String(item.order_id)) &&
+    validDate(item.created_at) &&
+    nullableDate(item.paid_at) &&
+    oneOf(item.status, ["paid", "pending", "failed", "cancelled", "expired"]) &&
+    nonNegativeNumber(item.amount_vnd) &&
+    typeof item.currency === "string" &&
+    item.currency.length > 0 &&
+    item.currency.length <= 16 &&
+    oneOf(item.provider, ["momo", "payos"]) &&
+    typeof item.plan_code === "string" &&
+    item.plan_code.length > 0 &&
+    item.plan_code.length <= 120 &&
+    oneOf(item.product_kind, ["plan", "topup"]) &&
+    oneOf(item.credit_grant_status, ["none", "pending", "granted", "failed"]) &&
+    typeof item.paid_after_expiry === "boolean" &&
+    uuidRE.test(String(item.merchant_id)) &&
+    nullableString(item.workspace_name) &&
+    (item.customer_email_masked === null ||
+      (typeof item.customer_email_masked === "string" &&
+        item.customer_email_masked.length <= 320 &&
+        maskedEmailForm.test(item.customer_email_masked))) &&
+    (!("customer_id" in item) && !("email" in item));
+  if (
+    !record(value) ||
+    Object.keys(value).some((key) => !allowedRoot.has(key)) ||
+    Object.keys(value).length !== allowedRoot.size ||
+    !adminWindow(value.window) ||
+    !Array.isArray(value.items) ||
+    value.items.length > 100 ||
+    !value.items.every(validOrder) ||
+    !nonNegativeInteger(value.total) ||
+    !paged(value.limit, value.offset) ||
+    value.items.length > Number(value.limit) ||
+    !oneOf(value.order_status, ["", "paid", "pending", "failed", "cancelled", "expired"]) ||
+    !oneOf(value.credit_grant, ["", "none", "pending", "granted", "failed"]) ||
+    value.time_zone !== "Asia/Ho_Chi_Minh" ||
+    !validDate(value.observed_at)
+  )
+    throw new Error("INVALID_RESPONSE");
+  return value as unknown as AdminRevenueOrdersV2;
 }
 export function parseAdminMerchants(value: unknown): AdminMerchantsV2 {
   if (

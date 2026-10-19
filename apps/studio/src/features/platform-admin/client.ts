@@ -35,6 +35,7 @@ import {
   parseContactRevealResult,
   parseAdminOverview,
   parseAdminRevenue,
+  parseAdminRevenueOrders,
   parseAdminUsers,
   parseAuditSecurity,
   parseDashboard,
@@ -54,6 +55,7 @@ import {
   type ContactRevealResult,
   type AdminOverviewV2,
   type AdminRevenueV2,
+  type AdminRevenueOrdersV2,
   type AdminUsersV2,
   type AnalyticsDataQualityV2,
   type AnalyticsGeographyV2,
@@ -75,6 +77,8 @@ import {
   type AdminRangeQuery,
   type FeedbackListQuery,
   type SurveyContactsQuery,
+  revenueOrdersQueryString,
+  type RevenueOrdersQuery,
 } from "./query.ts";
 
 export class PlatformReadError extends Error {
@@ -238,6 +242,7 @@ const verifiedAggregateRoutes = new Set<string>();
 for (const path of [
   "overview",
   "revenue",
+  "revenue/orders",
   "users",
   "merchants",
   "feedback/summary",
@@ -475,6 +480,27 @@ export async function readAdminRevenue(
   assertWindow(data.window, query);
   assertPage(data, query);
   if (data.bucket !== query.bucket) throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  return data;
+}
+export async function readAdminRevenueOrders(
+  token: string,
+  query: RevenueOrdersQuery,
+  signal: AbortSignal,
+): Promise<AdminRevenueOrdersV2> {
+  const data = await adminRead(
+    token,
+    "revenue/orders",
+    revenueOrdersQueryString(query),
+    signal,
+    parseAdminRevenueOrders,
+  );
+  assertWindow(data.window, query);
+  assertPage(data, query);
+  if (
+    data.order_status !== (query.order_status ?? "") ||
+    data.credit_grant !== (query.credit_grant ?? "")
+  )
+    throw new Error("MISMATCHED_RESPONSE_SCOPE");
   return data;
 }
 export async function readAdminUsers(

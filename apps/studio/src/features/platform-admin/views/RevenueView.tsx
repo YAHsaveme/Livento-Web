@@ -1,10 +1,12 @@
-import type { AdminRevenueV2 } from "../contracts";
+import type { AdminRevenueV2, AdminRevenueOrdersV2 } from "../contracts";
+import type { RevenueOrdersQuery } from "../query";
 import type { AdminQueryState } from "../useAdminQuery";
 import { AdminState } from "../components/AdminState";
 import { MetricCard } from "../components/MetricCard";
 import { TrendChart } from "../components/TrendChart";
 import { vnd } from "../components/metricFormatting";
 import { DataTable } from "../components/DataTable";
+import { RevenueOrdersPanel } from "./RevenueOrdersPanel";
 
 const signedVnd = (value: number) =>
   new Intl.NumberFormat("vi-VN", {
@@ -26,7 +28,21 @@ const providerLabel = (id: string) => {
 const datetime = (value: string) =>
   new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
-export function RevenueView({ state }: { state: AdminQueryState<AdminRevenueV2> }) {
+export function RevenueView({
+  state,
+  orders,
+  orderFilters,
+  onOrderFiltersChange,
+  onOrderPageChange,
+}: {
+  state: AdminQueryState<AdminRevenueV2>;
+  orders?: AdminQueryState<AdminRevenueOrdersV2>;
+  orderFilters?: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">;
+  onOrderFiltersChange?: (
+    filters: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">,
+  ) => void;
+  onOrderPageChange?: (offset: number) => void;
+}) {
   return (
     <section className="platform-admin__business-data" aria-labelledby="admin-revenue-title">
       <h2 id="admin-revenue-title">Doanh thu</h2>
@@ -228,6 +244,14 @@ export function RevenueView({ state }: { state: AdminQueryState<AdminRevenueV2> 
           ) : (
             <p>Chưa có dữ liệu vận hành thanh toán từ nguồn.</p>
           )}
+          {orders ? (
+            <RevenueOrdersPanel
+              state={orders}
+              filters={orderFilters ?? {}}
+              onFiltersChange={onOrderFiltersChange ?? (() => {})}
+              onPageChange={onOrderPageChange ?? (() => {})}
+            />
+          ) : null}
           <details>
             <summary>Thời điểm và cách tính doanh thu</summary>
             <p>

@@ -33,6 +33,12 @@ export interface SurveyContactsQuery {
   channel: "email" | "phone";
   cohort: "feedback_followup" | "low_rating" | "active_studio" | "new_customer" | "paying_customer";
 }
+export interface RevenueOrdersQuery extends AdminRangeQuery {
+  limit: number;
+  offset: number;
+  order_status?: "" | "paid" | "pending" | "failed" | "cancelled" | "expired";
+  credit_grant?: "" | "none" | "pending" | "granted" | "failed";
+}
 
 const dayMs = 86_400_000;
 const dayNanos = 86_400_000_000_000n;
@@ -118,6 +124,32 @@ export function businessQueryString(query: AdminPagedQuery): string {
     search: query.search,
     state: query.state,
     plan: query.plan,
+  });
+}
+
+export function revenueOrdersQueryString(query: RevenueOrdersQuery): string {
+  const { duration } = parsedWindow(query.from, query.to);
+  if (duration > 366n * dayNanos || !["day", "week", "month", "year"].includes(query.bucket))
+    throw new Error("INVALID_QUERY");
+  page(query.limit, query.offset);
+  if (
+    query.order_status !== undefined &&
+    !["", "paid", "pending", "failed", "cancelled", "expired"].includes(query.order_status)
+  )
+    throw new Error("INVALID_QUERY");
+  if (
+    query.credit_grant !== undefined &&
+    !["", "none", "pending", "granted", "failed"].includes(query.credit_grant)
+  )
+    throw new Error("INVALID_QUERY");
+  return params({
+    from: query.from,
+    to: query.to,
+    bucket: query.bucket,
+    limit: query.limit,
+    offset: query.offset,
+    order_status: query.order_status,
+    credit_grant: query.credit_grant,
   });
 }
 

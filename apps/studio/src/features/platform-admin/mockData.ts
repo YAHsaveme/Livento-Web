@@ -1,7 +1,11 @@
 // Synthetic UI samples only; no transport, credentials, PII or contract parsing.
 import type * as C from "./contracts.ts";
 import type { Communications } from "./operationsContracts.ts";
-import type { AdminRangeQuery as Q, AdminPagedQuery as P } from "./query.ts";
+import type {
+  AdminRangeQuery as Q,
+  AdminPagedQuery as P,
+  RevenueOrdersQuery,
+} from "./query.ts";
 const m = (value: number): C.MeasuredValue => ({ availability: "available", value });
 const business = (value: number): C.BusinessMeasuredValue => ({
   availability: "available",
@@ -154,6 +158,45 @@ export async function readAdminRevenue(_t: string, q: P): Promise<C.AdminRevenue
     },
     limit: q.limit,
     offset: q.offset,
+  };
+}
+export async function readAdminRevenueOrders(
+  _t: string,
+  q: RevenueOrdersQuery,
+): Promise<C.AdminRevenueOrdersV2> {
+  const orders: C.AdminRevenueOrder[] = [
+    {
+      order_id: "81000000-0000-4000-8000-000000000001",
+      created_at: q.to,
+      paid_at: q.to,
+      status: "paid",
+      amount_vnd: 990000,
+      currency: "VND",
+      provider: "payos",
+      plan_code: "topup_60",
+      product_kind: "topup",
+      credit_grant_status: "failed",
+      paid_after_expiry: false,
+      merchant_id: "82000000-0000-4000-8000-000000000001",
+      workspace_name: "Cửa hàng mẫu",
+      customer_email_masked: "c***@e***.com",
+    },
+  ];
+  const items = orders.filter(
+    (item) =>
+      (!q.order_status || item.status === q.order_status) &&
+      (!q.credit_grant || item.credit_grant_status === q.credit_grant),
+  );
+  return {
+    window: win(q),
+    items,
+    total: items.length,
+    limit: q.limit,
+    offset: q.offset,
+    order_status: q.order_status ?? "",
+    credit_grant: q.credit_grant ?? "",
+    time_zone: "Asia/Ho_Chi_Minh",
+    observed_at: now(),
   };
 }
 export async function readAdminMerchants(_t: string, q: P): Promise<C.AdminMerchantsV2> {

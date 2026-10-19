@@ -13,6 +13,7 @@ import {
   revealCustomerContact,
   readAdminOverview as realreadAdminOverview,
   readAdminRevenue as realreadAdminRevenue,
+  readAdminRevenueOrders as realreadAdminRevenueOrders,
   readAdminUsers,
   readAuditSecurity as realreadAuditSecurity,
   readDashboard as realreadDashboard,
@@ -47,11 +48,13 @@ import {
   businessQueryString,
   feedbackListQueryString,
   surveyContactsQueryString,
+  revenueOrdersQueryString,
   rangeQuery,
   type AdminRangePreset,
   type AdminPagedQuery,
   type FeedbackListQuery,
   type SurveyContactsQuery,
+  type RevenueOrdersQuery,
 } from "./query";
 import { AdminNavigation, fullNavigationItems, type AdminViewID } from "./AdminNavigation";
 import { AdminState } from "./components/AdminState";
@@ -426,6 +429,14 @@ export function PlatformAdminDashboard() {
     setUserOffset(0);
   }
   const [feedbackOffset, setFeedbackOffset] = useState(0);
+  const [revenueOrdersOffset, setRevenueOrdersOffset] = useState(0);
+  const [revenueOrdersFilters, setRevenueOrdersFilters] = useState<
+    Pick<RevenueOrdersQuery, "order_status" | "credit_grant">
+  >({ order_status: "", credit_grant: "" });
+  function changeRevenueOrdersFilters(filters: typeof revenueOrdersFilters) {
+    setRevenueOrdersFilters(filters);
+    setRevenueOrdersOffset(0);
+  }
   const [feedbackFilters, setFeedbackFilters] = useState<
     Pick<FeedbackListQuery, "category" | "rating" | "follow_up">
   >({});
@@ -447,6 +458,7 @@ export function PlatformAdminDashboard() {
     setAuditOffset(0);
     setUserOffset(0);
     setFeedbackOffset(0);
+    setRevenueOrdersOffset(0);
     setSurveyOffset(0);
   }
   function applyRangePreset(preset: AdminRangePreset) {
@@ -468,6 +480,9 @@ export function PlatformAdminDashboard() {
   const query = { ...windowRange, limit, offset };
   const readAdminOverview = mock ? mockData.readAdminOverview : realreadAdminOverview;
   const readAdminRevenue = mock ? mockData.readAdminRevenue : realreadAdminRevenue;
+  const readAdminRevenueOrders = mock
+    ? mockData.readAdminRevenueOrders
+    : realreadAdminRevenueOrders;
   const readAdminMerchants = mock ? mockData.readAdminMerchants : realreadAdminMerchants;
   const readWebAnalytics = mock ? mockData.readWebAnalytics : realreadWebAnalytics;
   const readStudioAnalytics = mock ? mockData.readStudioAnalytics : realreadStudioAnalytics;
@@ -520,6 +535,18 @@ export function PlatformAdminDashboard() {
     key: `revenue|${v2Key}`,
     enabled: authorized && (activeView === "overview" || activeView === "revenue"),
     load: (signal) => readAdminRevenue(token, v2Paged, signal),
+  });
+  const revenueOrdersQuery = {
+    ...v2Range,
+    ...revenueOrdersFilters,
+    limit: 25,
+    offset: revenueOrdersOffset,
+  };
+  const revenueOrdersState = useAdminQuery({
+    token,
+    key: `revenue-orders|${v2Key}|${revenueOrdersQueryString(revenueOrdersQuery)}`,
+    enabled: authorized && activeView === "revenue",
+    load: (signal) => readAdminRevenueOrders(token, revenueOrdersQuery, signal),
   });
   const webState = useAdminQuery({
     token,
@@ -1233,7 +1260,15 @@ export function PlatformAdminDashboard() {
               <CustomerCareView key={token} token={token} revision={revision} />
             )
           ) : null}
-          {activeView === "revenue" ? <RevenueView state={revenueState} /> : null}
+          {activeView === "revenue" ? (
+            <RevenueView
+              state={revenueState}
+              orders={revenueOrdersState}
+              orderFilters={revenueOrdersFilters}
+              onOrderFiltersChange={changeRevenueOrdersFilters}
+              onOrderPageChange={setRevenueOrdersOffset}
+            />
+          ) : null}
           {activeView === "users" ? (
             <UsersView
               state={overviewState}
