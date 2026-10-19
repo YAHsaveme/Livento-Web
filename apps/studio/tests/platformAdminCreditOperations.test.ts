@@ -289,7 +289,7 @@ test("views expose accessible review and separate reconcile, aggregate health an
     "htmlFor=",
     "aria-live=",
     "pending_reconciliation",
-    "Reconcile",
+    "Đối soát lệnh này",
     "balance",
     "command.id",
     "confirmed",
@@ -299,7 +299,7 @@ test("views expose accessible review and separate reconcile, aggregate health an
   assert.doesNotMatch(panel, /dangerouslySetInnerHTML|autoFocus|setInterval/);
   assert.match(source("views/RevenueView.tsx"), /by_provider/);
   assert.match(source("views/RevenueView.tsx"), /payment_operations/);
-  assert.match(source("views/RevenueView.tsx"), /MoMo/);
+  assert.doesNotMatch(source("views/RevenueView.tsx"), /MoMo/); // Livento sells through PayOS only
   assert.match(source("views/RevenueView.tsx"), /PayOS/);
   assert.match(source("PlatformAdminDashboard.tsx"), /CommunicationsPanel/);
   assert.ok(source("PlatformAdminDashboard.tsx").includes("preview={Boolean(mock)}"));

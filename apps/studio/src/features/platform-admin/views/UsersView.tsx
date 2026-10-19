@@ -1,17 +1,27 @@
-import type { AdminOverviewV2, AdminUsersV2, LastActivityValue } from "../contracts";
+import type { AdminOverviewV2, AdminUsersV2 } from "../contracts";
 import type { AdminPagedQuery } from "../query";
 import type { AdminQueryState } from "../useAdminQuery";
 import { AdminState } from "../components/AdminState";
 import { MetricCard } from "../components/MetricCard";
 import { DataTable } from "../components/DataTable";
-import { metricStateLabel } from "../components/metricFormatting";
 
 const datetime = (value: string) =>
   new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
-function activity(value: LastActivityValue) {
-  if (value.availability !== "available") return metricStateLabel(value.availability);
-  return value.value === null ? "Chưa có hoạt động trong kỳ" : datetime(value.value);
-}
+const roleLabels: Record<string, string> = {
+  owner: "Chủ doanh nghiệp",
+  admin: "Quản trị",
+  member: "Thành viên",
+  viewer: "Chỉ xem",
+};
+const subscriptionStatusLabels: Record<string, string> = {
+  active: "đang dùng",
+  trialing: "dùng thử",
+  past_due: "quá hạn",
+  cancelled: "đã hủy",
+  canceled: "đã hủy",
+  expired: "hết hạn",
+};
+const labelOf = (labels: Record<string, string>, value: string) => labels[value] ?? value;
 type UserFilters = Pick<AdminPagedQuery, "search" | "state" | "plan">;
 
 export function UsersView({
@@ -69,10 +79,11 @@ export function UsersView({
       )}
       <div className="platform-admin__filters">
         <label>
-          Tìm khách hàng
+          Tìm theo tên hoặc một phần email (từ 3 ký tự)
           <input
             type="search"
             maxLength={120}
+            placeholder="Ví dụ: nguyen hoặc @gmail.com"
             value={filters.search ?? ""}
             onChange={(event) => onFiltersChange({ ...filters, search: event.target.value })}
           />
@@ -91,9 +102,10 @@ export function UsersView({
           </select>
         </label>
         <label>
-          Gói dịch vụ
+          Gói đang hoạt động (nhập mã gói)
           <input
             maxLength={120}
+            placeholder="Ví dụ: pro hoặc topup_60"
             value={filters.plan ?? ""}
             onChange={(event) => onFiltersChange({ ...filters, plan: event.target.value })}
           />
@@ -103,7 +115,12 @@ export function UsersView({
         <AdminState kind={directory.kind === "idle" ? "loading" : directory.kind} />
       ) : (
         <>
-          <p>Tổng kết quả: {directory.data.total}. Danh sách theo ngày đăng ký trong kỳ đã chọn.</p>
+          <p>
+            Tổng kết quả: {directory.data.total}.{" "}
+            {filters.search
+              ? "Đang tìm trong tất cả khách đăng ký trước cuối kỳ đã chọn."
+              : "Danh sách theo ngày đăng ký trong kỳ đã chọn."}
+          </p>
           <DataTable
             caption="Danh bạ khách hàng"
             label="Bảng danh bạ khách hàng"
@@ -145,10 +162,10 @@ export function UsersView({
                     {row.workspaces.length
                       ? row.workspaces.map((workspace) => (
                           <div key={workspace.id}>
-                            {workspace.name} · {workspace.role}
+                            {workspace.name} · {labelOf(roleLabels, workspace.role)}
                             {workspace.subscriptions.map((plan, index) => (
                               <div key={index}>
-                                {plan.plan_name} · {plan.status}
+                                {plan.plan_name} · {labelOf(subscriptionStatusLabels, plan.status)}
                               </div>
                             ))}
                           </div>
@@ -161,9 +178,10 @@ export function UsersView({
                 ),
               },
               {
-                key: "activity",
-                label: "Hoạt động Studio gần nhất",
-                render: (row) => activity(row.last_activity),
+                key: "last_paid",
+                label: "Thanh toán gần nhất (giờ Việt Nam)",
+                render: (row) =>
+                  row.last_paid_at ? datetime(row.last_paid_at) : "Chưa thanh toán",
               },
               {
                 key: "survey",
@@ -184,11 +202,6 @@ export function UsersView({
                       : "Chưa đủ điều kiện"}
                   </span>
                 ),
-              },
-              {
-                key: "provider",
-                label: "Nhà cung cấp đăng nhập",
-                render: () => "Chưa có dữ liệu từ nguồn an toàn",
               },
             ]}
           />

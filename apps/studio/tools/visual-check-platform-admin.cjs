@@ -1046,7 +1046,7 @@ async function behaviorChecks(enabled, disabled) {
           (r) => r.endpoint === "users" && new URL(r.url).searchParams.get("state") === "inactive",
         ),
       );
-      await page.getByText("Chưa có hoạt động trong kỳ", { exact: true }).waitFor();
+      await page.getByText("Chưa thanh toán", { exact: true }).waitFor();
       await navigate(state, "feedback");
       const survey = page.locator('section[aria-labelledby="admin-survey-contacts-title"]');
       assert.ok((await survey.textContent()).includes(maskedEmail));

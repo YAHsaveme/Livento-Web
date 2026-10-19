@@ -89,11 +89,11 @@ test("customer directory uses approved fields, safe text and independent bounded
   for (const text of [
     "f***@e***.test",
     "+84***67",
-    "Chưa có hoạt động trong kỳ",
+    "Chưa thanh toán",
     "Cờ tài khoản hiện tại",
     "Cửa hàng mẫu",
     "Pro",
-    "owner",
+    "Chủ doanh nghiệp",
   ])
     assert.ok(html.includes(text), `missing ${text}`);
   assert.ok(html.includes("&lt;img"));
@@ -661,7 +661,7 @@ const signupFunnel = {
 test("revenue presents signed comparisons, created-order status and paid-time groups without conflating clocks", () => {
   const html = renderView("RevenueView", { state: ready(businessRevenue) });
   for (const text of [
-    "Tỷ lệ thanh toán",
+    "Đơn đã thanh toán / đơn tạo trong kỳ",
     "Người thanh toán lần đầu",
     "-400.000",
     "-50",
@@ -692,7 +692,7 @@ test("revenue presents signed comparisons, created-order status and paid-time gr
       },
     }),
   });
-  assert.match(missing, /Tỷ lệ thanh toán[\s\S]*?Chưa có dữ liệu/);
+  assert.match(missing, /Đơn đã thanh toán \/ đơn tạo trong kỳ[\s\S]*?Chưa có dữ liệu/);
   assert.doesNotMatch(missing, /NaN|Infinity|INVALID_VND/);
 });
 

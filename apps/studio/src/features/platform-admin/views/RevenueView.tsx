@@ -15,7 +15,7 @@ const signedVnd = (value: number) =>
   }).format(value);
 const signedPercent = (value: number) =>
   `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2, signDisplay: "exceptZero" }).format(value)}%`;
-const providerNames: Record<string, string> = { momo: "MoMo", payos: "PayOS" };
+const providerNames: Record<string, string> = { payos: "PayOS" };
 // Unknown provider ids are shown as inert, bounded text, never trusted markup.
 const providerLabel = (id: string) => {
   const known = providerNames[id.toLowerCase()];
@@ -51,15 +51,22 @@ export function RevenueView({ state }: { state: AdminQueryState<AdminRevenueV2> 
               format={vnd}
             />
             <MetricCard
-              label="Tỷ lệ thanh toán"
+              label="Đơn đã thanh toán / đơn tạo trong kỳ"
               {...state.data.payment_success_rate}
               unit="%"
               helper="Trạng thái hiện tại của các giao dịch được tạo trong kỳ; không phải tỷ lệ các lần gọi nhà cung cấp."
             />
             <MetricCard label="Người thanh toán lần đầu" {...state.data.first_time_payers} />
-            <MetricCard label="Doanh thu định kỳ hàng tháng" {...state.data.mrr} format={vnd} />
-            <MetricCard label="Doanh thu định kỳ hàng năm" {...state.data.arr} format={vnd} />
-            <MetricCard label="Hoàn tiền" {...state.data.refunds} format={vnd} />
+            {/* Shown only once the API can produce them: a card that always says "no data" reads as broken. */}
+            {state.data.mrr.availability === "available" ? (
+              <MetricCard label="Doanh thu định kỳ hàng tháng" {...state.data.mrr} format={vnd} />
+            ) : null}
+            {state.data.arr.availability === "available" ? (
+              <MetricCard label="Doanh thu định kỳ hàng năm" {...state.data.arr} format={vnd} />
+            ) : null}
+            {state.data.refunds.availability === "available" ? (
+              <MetricCard label="Hoàn tiền" {...state.data.refunds} format={vnd} />
+            ) : null}
           </div>
           <section aria-labelledby="admin-revenue-comparison">
             <h3 id="admin-revenue-comparison">So với kỳ trước</h3>

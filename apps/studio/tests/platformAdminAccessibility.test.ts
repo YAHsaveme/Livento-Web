@@ -555,7 +555,7 @@ test("M8 Users filter requires the exact named combobox and fails closed on a lo
           };
         },
         getByText: (text: string, options: { exact: boolean }) => {
-          assert.equal(text, "Chưa có hoạt động trong kỳ");
+          assert.equal(text, "Chưa thanh toán");
           assert.equal(options.exact, true);
           return { waitFor: async () => assert.ok(selected) };
         },

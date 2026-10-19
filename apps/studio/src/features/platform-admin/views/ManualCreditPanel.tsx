@@ -93,7 +93,7 @@ export function ManualCreditPanel({
           perform(() => workflow.lookup(tenant.trim()));
         }}
       >
-        <label htmlFor="admin-credit-tenant">Tenant UUID (mã nội bộ)</label>
+        <label htmlFor="admin-credit-tenant">Mã doanh nghiệp (UUID)</label>
         <input
           id="admin-credit-tenant"
           value={tenant}
@@ -201,7 +201,7 @@ export function ManualCreditPanel({
                 disabled={disabled || state.uncertain}
                 onClick={() => perform(() => workflow.reconcile())}
               >
-                Reconcile — Đối soát lệnh này
+                Đối soát lệnh này
               </button>
             </>
           ) : null}
