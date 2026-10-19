@@ -2024,10 +2024,20 @@ for (const { name, parse, item, page } of contactPageCases) {
         /INVALID_RESPONSE/,
       );
       if (item[key] !== null) {
-        assert.doesNotThrow(() =>
-          parse({ ...page, items: [{ ...item, [key]: "*".repeat(maxLength) }] }),
-        );
+        const validMaskedForm = key === "email_masked" ? "a***@e***.test" : "+84***67";
+        assert.doesNotThrow(() => parse({ ...page, items: [{ ...item, [key]: validMaskedForm }] }));
       }
+    }
+  });
+  test(`masked contract: ${name} rejects readable contacts in masked fields`, () => {
+    for (const key of ["email_masked", "phone_masked"] as const) {
+      if (item[key] === null) continue;
+      const readableContact =
+        key === "email_masked" ? rawContactSentinels.email : rawContactSentinels.phone;
+      assert.throws(
+        () => parse({ ...page, items: [{ ...item, [key]: readableContact }] }),
+        /INVALID_RESPONSE/,
+      );
     }
   });
 }

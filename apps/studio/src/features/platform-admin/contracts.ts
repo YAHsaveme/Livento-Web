@@ -372,13 +372,13 @@ const maskedEmailForm =
 const maskedPhoneForm = /^(?:[*]{3}|[+][0-9]{2}[*]{3}[0-9]{2})$/;
 // Default Admin readers accept only masked contacts. Raw reveal is a separate contract.
 function maskedContacts(value: Record<string, unknown>): boolean {
-  const nullableMaskedText = (text: unknown, maxLength: number) =>
-    text === null || (typeof text === "string" && text.length > 0 && text.length <= maxLength);
+  const nullableMaskedText = (text: unknown, form: RegExp) =>
+    text === null || (typeof text === "string" && form.test(text));
   return (
     !("email" in value) &&
     !("phone" in value) &&
-    nullableMaskedText(value.email_masked, 320) &&
-    nullableMaskedText(value.phone_masked, 32)
+    nullableMaskedText(value.email_masked, maskedEmailForm) &&
+    nullableMaskedText(value.phone_masked, maskedPhoneForm)
   );
 }
 const consentValues = new Set(["unknown", "opted_in", "opted_out"]);
