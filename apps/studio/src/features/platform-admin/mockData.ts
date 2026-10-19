@@ -1051,10 +1051,10 @@ export async function readAdminCustomerDetail(
     customer: {
       id,
       name: "Khách hàng mẫu",
-      email_masked: "kh***@example.invalid",
+      email_masked: "k***@e***.invalid",
       active: true,
       signup_at: at,
-      phone_masked: "***1234",
+      phone_masked: "+84***34",
       phone_verified_at: null,
       email_consent: "unknown",
       phone_consent: "unknown",
