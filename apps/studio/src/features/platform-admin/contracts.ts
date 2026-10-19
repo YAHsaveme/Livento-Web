@@ -302,6 +302,14 @@ export interface AdminOverviewV2 {
   account_state_semantics: "current_account_flags_not_product_activity_or_historical_account_state";
   signup_payment_funnel: SignupPaymentFunnelV2;
 }
+/** `label` is the readable name when the id is opaque (the plan code for a plan group). */
+export interface RevenueGroupV2 {
+  id: string;
+  label?: string | null;
+  paid_count: number;
+  revenue_vnd: number;
+}
+
 export interface AdminRevenueV2 {
   window: AdminWindow;
   transactions: number;
@@ -316,9 +324,11 @@ export interface AdminRevenueV2 {
   arr: BusinessMeasuredValue;
   refunds: BusinessMeasuredValue;
   series: { at: string; paid_count: number; revenue_vnd: number }[];
-  by_plan: { id: string; paid_count: number; revenue_vnd: number }[];
-  by_merchant: { id: string; paid_count: number; revenue_vnd: number }[];
-  by_provider?: { id: string; paid_count: number; revenue_vnd: number }[];
+  by_plan: RevenueGroupV2[];
+  by_merchant: RevenueGroupV2[];
+  by_provider?: RevenueGroupV2[];
+  /** Plans vs credit top-ups, from the product kind frozen on each order. */
+  by_kind?: RevenueGroupV2[];
   payment_operations?: {
     unsettled_orders: number;
     credit_grant_pending: number;
@@ -764,6 +774,7 @@ export function parseAdminRevenue(value: unknown): AdminRevenueV2 {
         record(item) &&
         typeof item.id === "string" &&
         item.id.length > 0 &&
+        (item.label === undefined || item.label === null || typeof item.label === "string") &&
         nonNegativeInteger(item.paid_count) &&
         nonNegativeNumber(item.revenue_vnd),
     );
@@ -772,6 +783,7 @@ export function parseAdminRevenue(value: unknown): AdminRevenueV2 {
   // Additive paired-release fields: absent means unavailable, never a measured zero.
   if (value.by_provider !== undefined && !groupsOK(value.by_provider))
     throw new Error("INVALID_RESPONSE");
+  if (value.by_kind !== undefined && !groupsOK(value.by_kind)) throw new Error("INVALID_RESPONSE");
   if (
     value.payment_operations !== undefined &&
     (!record(value.payment_operations) ||

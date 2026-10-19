@@ -16,6 +16,7 @@ const signedVnd = (value: number) =>
 const signedPercent = (value: number) =>
   `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2, signDisplay: "exceptZero" }).format(value)}%`;
 const providerNames: Record<string, string> = { payos: "PayOS" };
+const kindNames: Record<string, string> = { plan: "Gói dịch vụ", topup: "Nạp thêm phút" };
 // Unknown provider ids are shown as inert, bounded text, never trusted markup.
 const providerLabel = (id: string) => {
   const known = providerNames[id.toLowerCase()];
@@ -137,8 +138,11 @@ export function RevenueView({ state }: { state: AdminQueryState<AdminRevenueV2> 
           )}
           {(
             [
-              ["Doanh thu theo gói", state.data.by_plan, "Mã gói / cửa hàng"],
-              ["Doanh thu theo cửa hàng", state.data.by_merchant, "Mã gói / cửa hàng"],
+              ...(state.data.by_kind
+                ? ([["Doanh thu theo loại", state.data.by_kind, "Loại"]] as const)
+                : []),
+              ["Doanh thu theo gói", state.data.by_plan, "Mã gói"],
+              ["Doanh thu theo cửa hàng", state.data.by_merchant, "Mã cửa hàng"],
               ...(state.data.by_provider
                 ? ([
                     ["Doanh thu theo cổng thanh toán", state.data.by_provider, "Cổng thanh toán"],
@@ -158,7 +162,11 @@ export function RevenueView({ state }: { state: AdminQueryState<AdminRevenueV2> 
                     label: idLabel,
                     render: (row) => (
                       <span className="platform-admin__wrap-text">
-                        {idLabel === "Cổng thanh toán" ? providerLabel(row.id) : row.id}
+                        {idLabel === "Cổng thanh toán"
+                          ? providerLabel(row.id)
+                          : idLabel === "Loại"
+                            ? (kindNames[row.id] ?? row.id)
+                            : (row.label ?? row.id)}
                       </span>
                     ),
                   },
