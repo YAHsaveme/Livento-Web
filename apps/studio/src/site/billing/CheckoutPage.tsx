@@ -2,6 +2,7 @@ import { ArrowRight, Building2, Check, LoaderCircle, ShieldCheck } from "lucide-
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { api } from "../../api";
 import { customerApi } from "../../customer/api";
+import { checkoutErrorText, creditMinutes, minutesLabel } from "../../customer/billingText";
 import { CHECKOUT_PROVIDER, isTrustedCheckoutURL } from "../../customer/checkoutProvider";
 import { formatVND, workspaceSlug } from "../../customer/format";
 import type { ServicePlan } from "../../customer/types";
@@ -40,9 +41,16 @@ export function CheckoutPage() {
     let active = true;
     async function load() {
       try {
-        const plans = await customerApi.listPlans();
+        // A top-up pack ("nạp thêm phút") is bought through the same page as a plan.
+        const [plans, topups] = await Promise.all([
+          customerApi.listPlans(),
+          customerApi.listTopups().catch(() => [] as ServicePlan[]),
+        ]);
         if (!active) return;
-        setPlan(plans.find((item) => item.code === planCode && item.checkout_enabled) || null);
+        setPlan(
+          [...plans, ...topups].find((item) => item.code === planCode && item.checkout_enabled) ||
+            null,
+        );
         const hasSession = Boolean(api.token) || (await api.refreshSession());
         if (!active) return;
         setAuthenticated(hasSession);
@@ -52,11 +60,7 @@ export function CheckoutPage() {
         setWorkspaces(items);
         setTenantID(items[0]?.id || "");
       } catch (loadError) {
-        if (active) {
-          setError(
-            loadError instanceof Error ? loadError.message : "Chưa thể tải thông tin thanh toán.",
-          );
-        }
+        if (active) setError(checkoutErrorText(loadError));
       } finally {
         if (active) setLoading(false);
       }
@@ -80,7 +84,7 @@ export function CheckoutPage() {
       setWorkspaces([workspace]);
       setTenantID(workspace.id);
     } catch (createError) {
-      setError(createError instanceof Error ? createError.message : "Chưa thể tạo nhóm làm việc.");
+      setError(checkoutErrorText(createError));
     } finally {
       setSubmitting(false);
     }
@@ -99,9 +103,7 @@ export function CheckoutPage() {
       window.sessionStorage.setItem(paymentTenantKey, tenantID);
       window.location.assign(session.checkout_url);
     } catch (checkoutError) {
-      setError(
-        checkoutError instanceof Error ? checkoutError.message : "Chưa thể khởi tạo thanh toán.",
-      );
+      setError(checkoutErrorText(checkoutError));
       setSubmitting(false);
     }
   }
@@ -112,10 +114,13 @@ export function CheckoutPage() {
         <div className="site-container billing-shell">
           <header>
             <span className="site-eyebrow">Thanh toán bảo mật</span>
-            <h1>Xác nhận gói LIVENTO</h1>
+            <h1>
+              {plan?.product_kind === "topup" ? "Xác nhận nạp thêm phút" : "Xác nhận gói LIVENTO"}
+            </h1>
             <p>
-              Gói dịch vụ chỉ được kích hoạt sau khi thanh toán được xác nhận. Quyền lợi đã mua được
-              giữ nguyên trong suốt chu kỳ.
+              {plan?.product_kind === "topup"
+                ? "Số phút chỉ được cộng sau khi thanh toán được xác nhận. Gói đang dùng của bạn không thay đổi."
+                : "Gói dịch vụ chỉ được kích hoạt sau khi thanh toán được xác nhận. Quyền lợi đã mua được giữ nguyên trong suốt chu kỳ."}
             </p>
           </header>
           {loading && (
@@ -127,6 +132,9 @@ export function CheckoutPage() {
             <div className="billing-state">
               <strong>Gói dịch vụ chưa sẵn sàng để thanh toán.</strong>
               <p>Vui lòng quay lại bảng giá hoặc liên hệ đội ngũ LIVENTO.</p>
+              <a className="site-button site-button-primary" href="/#bang-gia">
+                Quay lại bảng giá
+              </a>
               <a className="site-button site-button-outline" href="/lien-he">
                 Liên hệ tư vấn
               </a>
@@ -139,6 +147,9 @@ export function CheckoutPage() {
               <a className="site-button site-button-primary" href={loginURL}>
                 Đăng nhập <ArrowRight size={17} />
               </a>
+              <p>
+                Chưa có tài khoản? <a href="/dang-ky">Đăng ký</a>
+              </p>
             </div>
           )}
           {!loading && plan && authenticated && (
@@ -151,7 +162,13 @@ export function CheckoutPage() {
                 )}
                 <strong>{formatVND(plan.amount_vnd)}</strong>
                 <p>{plan.description}</p>
-                <small>{periodLabel(plan)}</small>
+                {creditMinutes(plan) !== null && (
+                  <small>
+                    <strong>{minutesLabel(creditMinutes(plan) as number)}</strong>. Credit không có
+                    hạn dùng.
+                  </small>
+                )}
+                {plan.product_kind !== "topup" && <small>{periodLabel(plan)}</small>}
                 <em>{plan.value_note}</em>
                 <ul>
                   {plan.features.slice(0, 6).map((feature) => (
@@ -184,12 +201,12 @@ export function CheckoutPage() {
                 ) : (
                   <form onSubmit={createWorkspace}>
                     <label>
-                      <span>Tên doanh nghiệp hoặc nhóm</span>
+                      <span>Tên doanh nghiệp</span>
                       <input
                         value={workspaceName}
                         onChange={(event) => setWorkspaceName(event.target.value)}
                         maxLength={120}
-                        placeholder="Tên doanh nghiệp hoặc đội bán hàng"
+                        placeholder="Tên doanh nghiệp của bạn"
                       />
                     </label>
                     <button
@@ -197,7 +214,7 @@ export function CheckoutPage() {
                       type="submit"
                       disabled={submitting}
                     >
-                      <Building2 size={17} /> Tạo nhóm
+                      <Building2 size={17} /> Tạo doanh nghiệp và tiếp tục
                     </button>
                   </form>
                 )}
