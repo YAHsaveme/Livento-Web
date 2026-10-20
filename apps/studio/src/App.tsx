@@ -181,6 +181,9 @@ function MerchantApp() {
     "loading",
   );
   const [studioError, setStudioError] = useState("");
+  const [avatarCatalog, setAvatarCatalog] = useState<AvatarCatalogItem[]>([]);
+  const [avatarCatalogStatus, setAvatarCatalogStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [avatarCatalogAttempt, setAvatarCatalogAttempt] = useState(0);
   const [activeTenantID, setActiveTenantID] = useState(defaultTenantID);
   // The open tab lives in the browser history, so Back returns to the previous tab (not to the login
   // page) and a reload stays on the same tab.
@@ -273,9 +276,6 @@ function MerchantApp() {
   const [firstRunError, setFirstRunError] = useState("");
   const [hosts, setHosts] = useState(seedHosts);
   const [configs, setConfigs] = useState(seedConfigs);
-  const [avatarCatalog, setAvatarCatalog] = useState<AvatarCatalogItem[]>([]);
-  const [avatarCatalogStatus, setAvatarCatalogStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [avatarCatalogAttempt, setAvatarCatalogAttempt] = useState(0);
   const [streams, setStreams] = useState(seedStreams);
   const [selectedStreamID, setSelectedStreamID] = useState(defaultSessionID);
   const [streamEvents, setStreamEvents] = useState<StatusEvent[]>(seedStreamEvents);
