@@ -75,7 +75,10 @@ export function AIHostPanel({
   }
 
   async function createConfig() {
-    const created = await onCreateConfig(avatarPinForCreate(pickedAvatar, currentAvatarID), liveConfig);
+    const created = await onCreateConfig(
+      avatarPinForCreate(pickedAvatar, currentAvatarID),
+      liveConfig,
+    );
     // Keep the pick when the server refused it, so the user can correct or retry.
     if (created) setPickedAvatarID(null);
   }

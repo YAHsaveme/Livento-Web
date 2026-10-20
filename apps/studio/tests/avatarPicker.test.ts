@@ -70,15 +70,12 @@ test("picker panel is an accessible radio group that disables locked avatars", (
   assert.doesNotMatch(source, /dangerouslySetInnerHTML/);
 });
 
-test("creating a config pins the avatar only when one is chosen", () => {
+test("creating a config goes through the shared body builder", () => {
   const source = readFileSync(
     new URL("../src/features/studio-actions/hosts.ts", import.meta.url),
     "utf8",
   );
-  assert.match(
-    source,
-    /\.\.\.\(avatarCatalogID \? \{ avatar_catalog_id: avatarCatalogID \} : \{\}\)/,
-  );
+  assert.match(source, /newConfigBody\(base \?\? activeConfig/);
 });
 
 import {
