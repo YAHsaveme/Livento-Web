@@ -40,7 +40,11 @@ export function createHostsActions(context: HostsContext) {
     );
   }
 
-  async function createAIConfig() {
+  /**
+   * avatarCatalogID: undefined keeps the host's current avatar, a value pins that catalog avatar. The API
+   * re-suggests the avatar's voice when the pick changes, so the voice is sent unchanged.
+   */
+  async function createAIConfig(avatarCatalogID?: string) {
     await runAction(
       "ai-config-create",
       "Tạo phiên bản cấu hình",
@@ -51,6 +55,7 @@ export function createHostsActions(context: HostsContext) {
             audio_settings: { background_music: backgroundMusic, volume_level: volume },
           },
           prompt_config: activeConfig.prompt_config,
+          ...(avatarCatalogID ? { avatar_catalog_id: avatarCatalogID } : {}),
         } as Partial<AIHostConfig>),
       (config) => setConfigs((current) => [config, ...current]),
     );

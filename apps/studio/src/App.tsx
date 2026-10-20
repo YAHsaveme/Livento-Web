@@ -131,6 +131,7 @@ import type {
   LiveMetric,
   ModerationQueueEvent,
   ModerationQueueItem,
+  AvatarCatalogItem,
   Platform,
   PlatformIntegrationStatus,
   PlatformOAuthConnection,
@@ -243,6 +244,22 @@ function MerchantApp() {
   useEffect(() => {
     productUsageRef.current?.trackScreen(activeModule);
   }, [activeModule, studioPhase, activeTenantID, analyticsPreference]);
+  useEffect(() => {
+    if (studioPhase !== "ready" || !activeTenantID) return;
+    let current = true;
+    api
+      .listAvatarCatalog(activeTenantID)
+      .then((items) => {
+        if (current) setAvatarCatalog(items);
+      })
+      .catch(() => {
+        // The picker is optional: without a catalog the host keeps its current avatar.
+        if (current) setAvatarCatalog([]);
+      });
+    return () => {
+      current = false;
+    };
+  }, [studioPhase, activeTenantID]);
   const [connection, setConnection] = useState<ConnectionMode>("checking");
   const [workspaces, setWorkspaces] = useState(seedWorkspaces);
   const [members, setMembers] = useState(seedMembers);
@@ -251,6 +268,7 @@ function MerchantApp() {
   const [firstRunError, setFirstRunError] = useState("");
   const [hosts, setHosts] = useState(seedHosts);
   const [configs, setConfigs] = useState(seedConfigs);
+  const [avatarCatalog, setAvatarCatalog] = useState<AvatarCatalogItem[]>([]);
   const [streams, setStreams] = useState(seedStreams);
   const [selectedStreamID, setSelectedStreamID] = useState(defaultSessionID);
   const [streamEvents, setStreamEvents] = useState<StatusEvent[]>(seedStreamEvents);
@@ -1292,6 +1310,7 @@ function MerchantApp() {
             configs={configs}
             activeHost={activeHost}
             activeConfig={activeConfig}
+            avatarCatalog={avatarCatalog}
             volume={volume}
             backgroundMusic={backgroundMusic}
             busyAction={busyAction}

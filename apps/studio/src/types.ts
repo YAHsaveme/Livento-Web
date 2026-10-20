@@ -147,8 +147,25 @@ export interface AIHostConfig {
     max_duration_sec: number;
     banned_keywords?: string[];
   };
+  /** Ready-made avatar pinned from the platform catalog; absent means the Runtime default. */
+  avatar_catalog_id?: string;
   created_by?: string;
   created_at?: string;
+}
+
+/** Public picker row: the API never exposes provider references, only what a merchant needs to choose. */
+export interface AvatarCatalogItem {
+  id: string;
+  slug: string;
+  display_name: string;
+  gender: string;
+  language: string;
+  thumbnail_url?: string;
+  sample_line: string;
+  tier: "standard" | "premium";
+  suggested_voice_id?: string;
+  eligible: boolean;
+  locked_reason?: string;
 }
 
 export type StreamCastRole = "primary" | "cohost";

@@ -1,8 +1,18 @@
-import { Archive, BadgeCheck, Bot, Cpu, FileText, Save, SlidersHorizontal } from "lucide-react";
+import {
+  Archive,
+  BadgeCheck,
+  Bot,
+  Cpu,
+  FileText,
+  Lock,
+  Save,
+  SlidersHorizontal,
+  UserRound,
+} from "lucide-react";
 import aiHostAsset from "../../assets/livento-ai-host.svg";
 import { useState } from "react";
 import { configStatusLabel } from "../labels";
-import type { AIHost, AIHostConfig } from "../types";
+import type { AIHost, AIHostConfig, AvatarCatalogItem } from "../types";
 import { ActionButton, ListRow, Panel, StatusPill } from "./common";
 
 export function AIHostPanel({
@@ -10,6 +20,7 @@ export function AIHostPanel({
   configs,
   activeHost,
   activeConfig,
+  avatarCatalog,
   volume,
   backgroundMusic,
   busyAction,
@@ -23,17 +34,21 @@ export function AIHostPanel({
   configs: AIHostConfig[];
   activeHost: AIHost;
   activeConfig: AIHostConfig;
+  avatarCatalog: AvatarCatalogItem[];
   volume: number;
   backgroundMusic: boolean;
   busyAction: string | null;
   onVolume: (value: number) => void;
   onBackgroundMusic: (value: boolean) => void;
   onCreateHost: (name: string, description: string) => void;
-  onCreateConfig: () => void;
+  onCreateConfig: (avatarCatalogID?: string) => void;
   onActivateConfig: () => void;
 }) {
   const [hostName, setHostName] = useState("");
   const [hostDescription, setHostDescription] = useState("");
+  const [pickedAvatarID, setPickedAvatarID] = useState<string | null>(null);
+  const currentAvatarID = activeConfig.avatar_catalog_id ?? "";
+  const pickedAvatar = avatarCatalog.find((item) => item.id === pickedAvatarID);
 
   function createHost() {
     if (hostName.trim().length < 2) return;
@@ -84,6 +99,50 @@ export function AIHostPanel({
         </div>
       </Panel>
 
+      {avatarCatalog.length > 0 && (
+        <Panel title="Chọn nhân vật AI" icon={UserRound}>
+          <div className="avatar-picker" role="radiogroup" aria-label="Nhân vật AI có sẵn">
+            {avatarCatalog.map((item) => {
+              const selected = (pickedAvatarID ?? currentAvatarID) === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  disabled={!item.eligible}
+                  className={`avatar-card${selected ? " is-selected" : ""}`}
+                  onClick={() => setPickedAvatarID(item.id)}
+                >
+                  {item.thumbnail_url ? (
+                    <img src={item.thumbnail_url} alt="" loading="lazy" />
+                  ) : (
+                    <span className="avatar-card__placeholder" aria-hidden="true">
+                      <UserRound size={32} />
+                    </span>
+                  )}
+                  <strong>{item.display_name}</strong>
+                  <span className="avatar-card__meta">
+                    {item.gender === "female" ? "Nữ" : item.gender === "male" ? "Nam" : item.gender}
+                    {item.suggested_voice_id ? ` · Giọng ${item.suggested_voice_id}` : ""}
+                  </span>
+                  <q>{item.sample_line}</q>
+                  {!item.eligible && (
+                    <span className="avatar-card__lock">
+                      <Lock size={14} aria-hidden="true" /> Cần nâng cấp gói
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <p className="policy-copy">
+            Chọn nhân vật rồi bấm “Tạo cấu hình”. Giọng nói gợi ý của nhân vật được gán sẵn; phiên
+            bản cũ vẫn giữ nguyên cho đến khi bạn kích hoạt phiên bản mới.
+          </p>
+        </Panel>
+      )}
+
       <Panel title="Hình ảnh và giọng nói" icon={SlidersHorizontal}>
         <div className="control-grid">
           <label>
@@ -122,7 +181,12 @@ export function AIHostPanel({
             icon={Save}
             label="Tạo cấu hình"
             busy={busyAction === "ai-config-create"}
-            onClick={onCreateConfig}
+            onClick={() => {
+              onCreateConfig(
+                pickedAvatar && pickedAvatar.id !== currentAvatarID ? pickedAvatar.id : undefined,
+              );
+              setPickedAvatarID(null);
+            }}
           />
           <ActionButton
             icon={BadgeCheck}
