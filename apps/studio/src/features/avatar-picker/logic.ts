@@ -22,11 +22,17 @@ export interface VoiceOption {
   label: string;
 }
 
-/** Select options; a current voice missing from the loaded list stays selectable as the first option. */
+export const defaultVoiceLabel = "Giọng mặc định của KOL";
+
+/**
+ * Select options. The first one ("") clears the per-session voice so the cast omits voice_id and the API falls back
+ * (KOL config voice, then the avatar's suggestion). A current voice missing from the list stays selectable.
+ */
 export function voiceOptions(voices: TTSVoice[], current: string): VoiceOption[] {
   const options = voices.map((voice) => ({ id: voice.id, label: voice.name }));
   if (current && !voices.some((voice) => voice.id === current))
     options.unshift({ id: current, label: `${current} (đang dùng)` });
+  options.unshift({ id: "", label: defaultVoiceLabel });
   return options;
 }
 

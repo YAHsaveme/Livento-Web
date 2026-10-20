@@ -5,6 +5,7 @@ import {
   castHasDistinctAvatars,
   takenByOthers,
   voiceOptions,
+  defaultVoiceLabel,
   type AvatarChoices,
 } from "../../features/avatar-picker/logic";
 import { AvatarPicker, type PickerItem } from "./AvatarPicker";
@@ -195,7 +196,6 @@ export function StudioKolStep({
                         disabled={!canOperate || busy}
                         onChange={(event) => onVoiceChange(hostID, event.target.value)}
                       >
-                        {chosen.voice_id === "" && <option value="">Mặc định của nhân vật</option>}
                         {voiceOptions(ttsVoices.voices, chosen.voice_id).map((option) => (
                           <option key={option.id} value={option.id}>
                             {option.label}
@@ -205,7 +205,7 @@ export function StudioKolStep({
                     </>
                   ) : (
                     <>
-                      <p>Giọng sẽ dùng: {chosen.voice_id || "mặc định của nhân vật"}</p>
+                      <p>Giọng sẽ dùng: {chosen.voice_id || defaultVoiceLabel}</p>
                       <small role="status">Danh sách giọng chưa tải được</small>
                     </>
                   )}

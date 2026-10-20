@@ -1,7 +1,11 @@
 import type { TTSVoiceList } from "../types";
 
-const text = (value: unknown, max: number) =>
-  typeof value === "string" && value.length > 0 && value.length <= max ? value : null;
+/** Trimmed, bounded, and free of control/format characters (they could hide or spoof a voice name). */
+const text = (value: unknown, max: number) => {
+  if (typeof value !== "string") return null;
+  const v = value.trim();
+  return v.length > 0 && v.length <= max && !/\p{C}/u.test(v) ? v : null;
+};
 
 export const noVoices: TTSVoiceList = { voices: [], available: false };
 

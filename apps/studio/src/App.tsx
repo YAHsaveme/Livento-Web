@@ -273,6 +273,8 @@ function MerchantApp() {
     };
   }, [studioPhase, activeTenantID, avatarCatalogAttempt]);
   useEffect(() => {
+    // A new workspace never shows the previous workspace's voices while its own list loads.
+    setTTSVoices({ voices: [], available: false });
     if (studioPhase !== "ready" || !activeTenantID) return;
     let current = true;
     api
