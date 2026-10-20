@@ -44,8 +44,8 @@ export function createHostsActions(context: HostsContext) {
    * avatarCatalogID: undefined keeps the host's current avatar, a value pins that catalog avatar. The API
    * re-suggests the avatar's voice when the pick changes, so the voice is sent unchanged.
    */
-  async function createAIConfig(avatarCatalogID?: string) {
-    await runAction(
+  async function createAIConfig(avatarCatalogID?: string): Promise<boolean> {
+    const created = await runAction(
       "ai-config-create",
       "Tạo phiên bản cấu hình",
       () =>
@@ -59,17 +59,30 @@ export function createHostsActions(context: HostsContext) {
         } as Partial<AIHostConfig>),
       (config) => setConfigs((current) => [config, ...current]),
     );
+    return created !== undefined;
   }
 
-  async function activateAIConfig() {
+  /** Activates `target` (a newer draft/approved version) or, without one, the version on screen. */
+  async function activateAIConfig(target?: AIHostConfig) {
+    const config = target ?? activeConfig;
     await runAction(
       "ai-config-active",
       "Kích hoạt cấu hình",
-      () => api.updateAIConfigStatus(activeTenantID, activeHost.id, activeConfig.id, "active"),
+      async () => {
+        // The API only activates an approved version.
+        if (config.status === "draft") {
+          await api.updateAIConfigStatus(activeTenantID, activeHost.id, config.id, "approved");
+        }
+        return api.updateAIConfigStatus(activeTenantID, activeHost.id, config.id, "active");
+      },
       () => {
         setConfigs((current) =>
-          current.map((config) =>
-            config.id === activeConfig.id ? { ...config, status: "active" } : config,
+          current.map((item) =>
+            item.id === config.id
+              ? { ...item, status: "active" }
+              : item.ai_host_id === config.ai_host_id && item.status === "active"
+                ? { ...item, status: "archived" }
+                : item,
           ),
         );
       },

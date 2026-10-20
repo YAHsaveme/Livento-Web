@@ -81,3 +81,48 @@ test("creating a config pins the avatar only when one is chosen", () => {
     /\.\.\.\(avatarCatalogID \? \{ avatar_catalog_id: avatarCatalogID \} : \{\}\)/,
   );
 });
+
+import {
+  avatarPinForCreate,
+  hostActiveConfig,
+  nextAvatarIndex,
+  pendingConfig,
+} from "../src/features/avatar-picker/logic.ts";
+
+const item = (id: string, eligible = true) => parseAvatarCatalog({ avatars: [{ ...row, id, eligible }] })[0];
+const cfg = (id: string, version: number, status: string, host = "h1", avatar?: string) =>
+  ({ id, ai_host_id: host, version, status, avatar_catalog_id: avatar }) as never;
+
+test("the pin is sent only for a different, eligible pick", () => {
+  const a = item("a");
+  assert.equal(avatarPinForCreate(a, ""), "a");
+  assert.equal(avatarPinForCreate(a, "a"), undefined);
+  assert.equal(avatarPinForCreate(undefined, "a"), undefined);
+  assert.equal(avatarPinForCreate(item("b", false), ""), undefined);
+});
+
+test("activation targets the newest draft or approved version above the live one", () => {
+  const configs = [
+    cfg("v1", 1, "archived"),
+    cfg("v2", 2, "active", "h1", "a"),
+    cfg("v3", 3, "draft"),
+    cfg("v4", 4, "approved"),
+    cfg("other", 9, "draft", "h2"),
+  ];
+  const live = hostActiveConfig(configs, "h1", configs[0]);
+  assert.equal(live.id, "v2");
+  assert.equal(pendingConfig(configs, "h1", live)?.id, "v4");
+  assert.equal(pendingConfig(configs.slice(0, 2), "h1", live), undefined);
+  assert.equal(hostActiveConfig([], "h1", configs[0]).id, "v1");
+});
+
+test("arrow keys move between eligible cards, skip locked ones and wrap", () => {
+  const items = [item("a"), item("b", false), item("c")];
+  assert.equal(nextAvatarIndex(items, 0, "ArrowRight"), 2);
+  assert.equal(nextAvatarIndex(items, 2, "ArrowRight"), 0);
+  assert.equal(nextAvatarIndex(items, 0, "ArrowLeft"), 2);
+  assert.equal(nextAvatarIndex(items, 0, "End"), 2);
+  assert.equal(nextAvatarIndex(items, 2, "Home"), 0);
+  assert.equal(nextAvatarIndex(items, 0, "a"), null);
+  assert.equal(nextAvatarIndex([item("x", false)], 0, "ArrowRight"), null);
+});

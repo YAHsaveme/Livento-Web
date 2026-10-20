@@ -10,9 +10,16 @@ import {
   UserRound,
 } from "lucide-react";
 import aiHostAsset from "../../assets/livento-ai-host.svg";
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { configStatusLabel } from "../labels";
 import type { AIHost, AIHostConfig, AvatarCatalogItem } from "../types";
+import {
+  avatarPinForCreate,
+  hostActiveConfig,
+  lockedReasonText,
+  nextAvatarIndex,
+  pendingConfig,
+} from "../features/avatar-picker/logic";
 import { ActionButton, ListRow, Panel, StatusPill } from "./common";
 
 export function AIHostPanel({
@@ -41,14 +48,37 @@ export function AIHostPanel({
   onVolume: (value: number) => void;
   onBackgroundMusic: (value: boolean) => void;
   onCreateHost: (name: string, description: string) => void;
-  onCreateConfig: (avatarCatalogID?: string) => void;
-  onActivateConfig: () => void;
+  onCreateConfig: (avatarCatalogID?: string) => Promise<boolean>;
+  onActivateConfig: (config?: AIHostConfig) => void;
 }) {
   const [hostName, setHostName] = useState("");
   const [hostDescription, setHostDescription] = useState("");
   const [pickedAvatarID, setPickedAvatarID] = useState<string | null>(null);
-  const currentAvatarID = activeConfig.avatar_catalog_id ?? "";
+  const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  // The live avatar is the host's active version, not whichever version the open stream points at.
+  const liveConfig = hostActiveConfig(configs, activeHost.id, activeConfig);
+  const newerConfig = pendingConfig(configs, activeHost.id, liveConfig);
+  const currentAvatarID = liveConfig.avatar_catalog_id ?? "";
   const pickedAvatar = avatarCatalog.find((item) => item.id === pickedAvatarID);
+  const shownAvatarID = pickedAvatarID ?? currentAvatarID;
+  const tabStop = Math.max(
+    0,
+    avatarCatalog.findIndex((item) => item.id === shownAvatarID && item.eligible),
+  );
+
+  function moveSelection(event: KeyboardEvent, index: number) {
+    const target = nextAvatarIndex(avatarCatalog, index, event.key);
+    if (target === null) return;
+    event.preventDefault();
+    setPickedAvatarID(avatarCatalog[target].id);
+    cardRefs.current[target]?.focus();
+  }
+
+  async function createConfig() {
+    const created = await onCreateConfig(avatarPinForCreate(pickedAvatar, currentAvatarID));
+    // Keep the pick when the server refused it, so the user can correct or retry.
+    if (created) setPickedAvatarID(null);
+  }
 
   function createHost() {
     if (hostName.trim().length < 2) return;
@@ -102,17 +132,25 @@ export function AIHostPanel({
       {avatarCatalog.length > 0 && (
         <Panel title="Chọn nhân vật AI" icon={UserRound}>
           <div className="avatar-picker" role="radiogroup" aria-label="Nhân vật AI có sẵn">
-            {avatarCatalog.map((item) => {
-              const selected = (pickedAvatarID ?? currentAvatarID) === item.id;
+            {avatarCatalog.map((item, index) => {
+              const selected = shownAvatarID === item.id;
               return (
                 <button
                   key={item.id}
+                  ref={(node) => {
+                    cardRefs.current[index] = node;
+                  }}
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  disabled={!item.eligible}
-                  className={`avatar-card${selected ? " is-selected" : ""}`}
-                  onClick={() => setPickedAvatarID(item.id)}
+                  aria-disabled={!item.eligible}
+                  aria-describedby={item.eligible ? undefined : `avatar-lock-${item.id}`}
+                  tabIndex={index === tabStop ? 0 : -1}
+                  className={`avatar-card${selected ? " is-selected" : ""}${item.eligible ? "" : " is-locked"}`}
+                  onClick={() => {
+                    if (item.eligible) setPickedAvatarID(item.id);
+                  }}
+                  onKeyDown={(event) => moveSelection(event, index)}
                 >
                   {item.thumbnail_url ? (
                     <img src={item.thumbnail_url} alt="" loading="lazy" />
@@ -128,8 +166,9 @@ export function AIHostPanel({
                   </span>
                   <q>{item.sample_line}</q>
                   {!item.eligible && (
-                    <span className="avatar-card__lock">
-                      <Lock size={14} aria-hidden="true" /> Cần nâng cấp gói
+                    <span className="avatar-card__lock" id={`avatar-lock-${item.id}`}>
+                      <Lock size={14} aria-hidden="true" />{" "}
+                      {lockedReasonText[item.locked_reason ?? ""] ?? "Cần nâng cấp gói"}
                     </span>
                   )}
                 </button>
@@ -137,8 +176,9 @@ export function AIHostPanel({
             })}
           </div>
           <p className="policy-copy">
-            Chọn nhân vật rồi bấm “Tạo cấu hình”. Giọng nói gợi ý của nhân vật được gán sẵn; phiên
-            bản cũ vẫn giữ nguyên cho đến khi bạn kích hoạt phiên bản mới.
+            Chọn nhân vật, bấm “Tạo cấu hình”, rồi “Kích hoạt phiên bản mới”. Giọng nói gợi ý của nhân
+            vật được gán sẵn. Phiên trực tiếp đã tạo vẫn giữ cấu hình cũ; phiên tạo sau sẽ dùng phiên
+            bản đang kích hoạt.
           </p>
         </Panel>
       )}
@@ -181,18 +221,13 @@ export function AIHostPanel({
             icon={Save}
             label="Tạo cấu hình"
             busy={busyAction === "ai-config-create"}
-            onClick={() => {
-              onCreateConfig(
-                pickedAvatar && pickedAvatar.id !== currentAvatarID ? pickedAvatar.id : undefined,
-              );
-              setPickedAvatarID(null);
-            }}
+            onClick={() => void createConfig()}
           />
           <ActionButton
             icon={BadgeCheck}
-            label="Kích hoạt"
+            label={newerConfig ? `Kích hoạt phiên bản ${newerConfig.version}` : "Kích hoạt"}
             busy={busyAction === "ai-config-active"}
-            onClick={onActivateConfig}
+            onClick={() => onActivateConfig(newerConfig)}
             variant="secondary"
           />
         </div>

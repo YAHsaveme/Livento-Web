@@ -46,6 +46,7 @@ export function createHostsApi(transport: ApiTransport) {
         body: config,
         mock: {
           ...aiConfigs[0],
+          ...(config.avatar_catalog_id ? { avatar_catalog_id: config.avatar_catalog_id } : {}),
           id: `cfg-${Date.now()}`,
           ai_host_id: hostID,
           tenant_id: tenantID,

@@ -1,6 +1,7 @@
 import { workspaces } from "../mockData";
 import type { AIRuntimeAvatar, AvatarCatalogItem } from "../types";
 import { parseAvatarCatalog } from "./avatarCatalog";
+import { mockAvatarCatalog } from "../mockAvatarCatalog";
 import type { ApiTransport } from "./transport";
 import { asArray } from "./helpers";
 
@@ -9,7 +10,7 @@ export function createAvatarsApi(transport: ApiTransport) {
     async listAvatarCatalog(tenantID: string): Promise<AvatarCatalogItem[]> {
       const result = await transport.request<{ avatars: unknown }>(
         `/workspaces/${tenantID}/ai-runtime/avatar-catalog`,
-        { mock: { avatars: [] } },
+        { mock: { avatars: mockAvatarCatalog } },
       );
       return parseAvatarCatalog(result);
     },
