@@ -176,3 +176,12 @@ test("the wizard is single-KOL and shows loading and the current choice in plain
   );
   assert.match(picker, /selectedIndex >= 0 \? selectedIndex/);
 });
+
+test("an older multi-KOL draft collapses to one KOL so it can still be saved", () => {
+  const studio = readFileSync(
+    new URL("../src/components/studio/GuidedLiveStudio.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(studio, /function soleKolWhileEditable/);
+  assert.equal((studio.match(/soleKolWhileEditable\(stream/g) ?? []).length, 2);
+});
