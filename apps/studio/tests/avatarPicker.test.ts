@@ -183,5 +183,5 @@ test("an older multi-KOL draft collapses to one KOL so it can still be saved", (
     "utf8",
   );
   assert.match(studio, /function soleKolWhileEditable/);
-  assert.equal((studio.match(/soleKolWhileEditable\(stream/g) ?? []).length, 2);
+  assert.equal((studio.match(/soleKolWhileEditable\(stream/g) ?? []).length, 3);
 });
