@@ -35,6 +35,7 @@ const endpoints = [
   "dashboard",
   "overview",
   "revenue",
+  "revenue/orders",
   "users",
   "merchants",
   "feedback/summary",
@@ -325,6 +326,40 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
       transaction_status_semantics:
         "current_recorded_status_of_orders_created_in_window_not_historical_status_or_provider_attempts",
     }),
+    "revenue/orders": () => {
+      const orderStatus = params.get("order_status") || "";
+      const creditGrant = params.get("credit_grant") || "";
+      const orders = zero
+        ? []
+        : [
+            {
+              order_id: "81000000-0000-4000-8000-000000000001",
+              created_at: from,
+              paid_at: from,
+              status: orderStatus || "paid",
+              amount_vnd: 990000,
+              currency: "VND",
+              provider: "payos",
+              plan_code: "topup_60",
+              product_kind: "topup",
+              credit_grant_status: creditGrant || "granted",
+              paid_after_expiry: false,
+              merchant_id: id(2),
+              workspace_name: "Cửa hàng mẫu",
+              customer_email_masked: "c***@e***.com",
+            },
+          ];
+      return {
+        window,
+        items: orders,
+        total: orders.length,
+        ...paged,
+        order_status: orderStatus,
+        credit_grant: creditGrant,
+        time_zone: "Asia/Ho_Chi_Minh",
+        observed_at: to,
+      };
+    },
     users: () => ({ ...paged, total: zero ? 0 : 26, items: zero ? [] : [customer] }),
     merchants: () => ({
       ...paged,

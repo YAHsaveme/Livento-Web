@@ -359,7 +359,7 @@ export interface AdminRevenueOrder {
   paid_at: string | null;
   status: Exclude<RevenueOrderStatus, "">;
   amount_vnd: number;
-  currency: string;
+  currency: "VND";
   provider: "momo" | "payos";
   plan_code: string;
   product_kind: "plan" | "topup";
