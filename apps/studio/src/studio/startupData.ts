@@ -174,3 +174,24 @@ export async function loadAnalyticsStartup(
     missing,
   };
 }
+
+// Analytics start-up was requested for `startedFor`. If the person switched stream meanwhile, the
+// stream-level reports (events, viewers, latency, cost) belong to the wrong stream: drop them and ask
+// for a re-read for the stream now selected. Tenant-level reports are unaffected.
+export function partitionAnalyticsForStream<
+  T extends { events: unknown; viewers: unknown; latency: unknown; cost: unknown },
+>(result: T, startedFor: string, currentStreamID: string) {
+  const same = startedFor === currentStreamID;
+  return {
+    same,
+    refetch: !same,
+    streamLevel: same
+      ? {
+          events: result.events,
+          viewers: result.viewers,
+          latency: result.latency,
+          cost: result.cost,
+        }
+      : null,
+  };
+}

@@ -6,6 +6,7 @@ import {
   createRequestGate,
   loadAnalyticsStartup,
   loadOptional,
+  partitionAnalyticsForStream,
   optionalLabels,
   realtimeLossNotice,
   settle,
@@ -130,4 +131,33 @@ test("console metadata is limited to area and error class", () => {
   assert.equal(errorKind(odd), "UnknownError");
   assert.equal(errorKind("a string with SECRET"), "UnknownError");
   assert.equal(STUDIO_START_ERROR.includes("500"), false);
+});
+
+test("analytics for a stream the person has left are dropped and re-read", async () => {
+  // Stream-level reports for s1 answer late, after the person switched to s2.
+  let release: (v: unknown) => void = () => undefined;
+  const lateViewers = new Promise((resolve) => (release = resolve));
+  const report = async () => ({ ok: true });
+  const api = {
+    listStreamEvents: report,
+    getAnalyticsOverview: report,
+    getAnalyticsTimeSeries: report,
+    getAnalyticsUsage: report,
+    getAnalyticsPlatforms: report,
+    getAnalyticsViewers: () => lateViewers,
+    getAnalyticsLatency: report,
+    getAnalyticsCost: report,
+    getAnalyticsWebTraffic: report,
+  };
+  const pending = loadAnalyticsStartup(api as never, "t1", "s1", 1000);
+  release({ summary: { latest_viewers: 777 } });
+  const result = await pending;
+  const switched = partitionAnalyticsForStream(result, "s1", "s2");
+  assert.equal(switched.refetch, true);
+  assert.equal(switched.streamLevel, null, "s1 reports must not be written for s2");
+  const unchanged = partitionAnalyticsForStream(result, "s1", "s1");
+  assert.equal(unchanged.refetch, false);
+  assert.deepEqual((unchanged.streamLevel?.viewers as { summary: unknown }).summary, {
+    latest_viewers: 777,
+  });
 });

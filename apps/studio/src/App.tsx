@@ -61,6 +61,7 @@ import {
   realtimeLossNotice,
   type OptionalKey,
   type StartupKey,
+  partitionAnalyticsForStream,
   type StartupState,
 } from "./studio/startupData";
 import { createAnalyticsActions } from "./features/studio-actions/analytics";
@@ -379,6 +380,8 @@ function MerchantApp() {
     body: Partial<StreamSession>;
   } | null>(null);
 
+  const selectedStreamIDRef = useRef(selectedStreamID);
+  selectedStreamIDRef.current = selectedStreamID;
   const selectedStream = streams.find((stream) => stream.id === selectedStreamID) || streams[0];
   const activeHost = hosts.find((host) => host.id === selectedStream.ai_host_id) || hosts[0];
   const activeConfig =
@@ -738,6 +741,12 @@ function MerchantApp() {
     setOptionalState((known) => ({ ...known, analytics: "loading" }));
     void loadAnalyticsStartup(api, tenantID, streamID).then((r) => {
       if (!current()) return;
+      const part = partitionAnalyticsForStream(r, streamID, selectedStreamIDRef.current);
+      if (part.refetch) {
+        // The person switched stream while this was loading: re-read for the stream now selected.
+        runAnalyticsStartup(tenantID, selectedStreamIDRef.current);
+        return;
+      }
       if (r.events) setStreamEvents(r.events);
       if (r.overview) setAnalyticsOverview(r.overview);
       if (r.series) setAnalyticsSeries(r.series);

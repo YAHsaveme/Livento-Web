@@ -21,12 +21,17 @@ const tenant = data.workspaces[0].id;
 const stream = {...data.streams[0], id:'s1', tenant_id:tenant, platform:'facebook', status:new URL(location.href).searchParams.has('live')?'live':'ready', metadata:{ai_host_ids:[data.aiHosts[0].id]}};
 window.fixtureCalls=[];
 for (const name of Object.keys(api)) if(typeof api[name]==='function') api[name]=async()=>{throw new Error('Unconfigured fixture: '+name)};
-const mocks={listWorkspaces:data.workspaces,listMembers:[{...data.members[0],user_id:'owner-test',role:'owner'}],listAIHosts:data.aiHosts,listAIConfigs:data.aiConfigs,listStreams:[stream],listModerationQueue:{items:[]},getBudgetSummary:data.budgetSummary,listPlatformIntegrations:{items:[]},listInvitations:[],getAIRuntimeHealth:{ok:true},listAIRuntimeAvatars:[],listLiveKitEgress:[],listBroadcastDestinations:[],listCommentRelayGrants:[],getLiveAvatarHealth:null,getLiveAvatarSession:null,listStudioMedia:[],listSessionAssets:[],mintAIRuntimeMediaSources:{sources:[]},listTTSVoiceProfiles:[],listStreamEvents:[],getAnalyticsOverview:data.analyticsOverview,getAnalyticsTimeSeries:data.analyticsTimeSeries,getAnalyticsUsage:data.analyticsUsage,getAnalyticsPlatforms:data.analyticsPlatforms,getAnalyticsViewers:data.analyticsViewers,getAnalyticsLatency:data.analyticsLatency,getAnalyticsCost:data.analyticsCost,getAnalyticsWebTraffic:null,getLiveCreditSummary:{kind:'off'}};
+const mocks={listWorkspaces:data.workspaces,listMembers:[{...data.members[0],user_id:'owner-test',role:'owner'}],listAIHosts:data.aiHosts,listAIConfigs:data.aiConfigs,listStreams:new URL(location.href).searchParams.has('switch')?[stream,{...stream,id:'s2',title:'Phiên thứ hai'}]:[stream],listProducts:[],getSessionProducts:{session_id:'s1',product_ids:[]},listModerationQueue:{items:[]},getBudgetSummary:data.budgetSummary,listPlatformIntegrations:{items:[]},listInvitations:[],getAIRuntimeHealth:{ok:true},listAIRuntimeAvatars:[],listLiveKitEgress:[],listBroadcastDestinations:[],listCommentRelayGrants:[],getLiveAvatarHealth:null,getLiveAvatarSession:null,listStudioMedia:[],listSessionAssets:[],mintAIRuntimeMediaSources:{sources:[]},listTTSVoiceProfiles:[],listStreamEvents:[],getAnalyticsOverview:data.analyticsOverview,getAnalyticsTimeSeries:data.analyticsTimeSeries,getAnalyticsUsage:data.analyticsUsage,getAnalyticsPlatforms:data.analyticsPlatforms,getAnalyticsViewers:data.analyticsViewers,getAnalyticsLatency:data.analyticsLatency,getAnalyticsCost:data.analyticsCost,getAnalyticsWebTraffic:null,getLiveCreditSummary:{kind:'off'}};
 for(const [name,result] of Object.entries(mocks)) api[name]=async()=>result;
 const analytics500=['getAnalyticsOverview','getAnalyticsTimeSeries','getAnalyticsUsage','getAnalyticsPlatforms','getAnalyticsViewers','getAnalyticsLatency','getAnalyticsCost'];
 const wire={moderation:['listModerationQueue'],budget:['getBudgetSummary'],integrations:['listPlatformIntegrations'],analytics:analytics500};
 // A failing API recovers after window.recovered is set, so the retry path is covered too.
 window.recovered=false;
+if(new URL(location.href).searchParams.has('switch')) {
+  window.releaseS1=()=>{};
+  const gate=new Promise(r=>{window.releaseS1=()=>r(data.analyticsCost)});
+  api.getAnalyticsCost=async(t,sid)=>{window.fixtureCalls.push('cost:'+sid); return sid==='s1'?gate:data.analyticsCost};
+}
 for(const key of fail) for(const name of (wire[key]||[])) {const good=api[name]; api[name]=async(...a)=>{window.fixtureCalls.push(name); if(window.recovered) return good(...a); throw new Error('AI runtime returned HTTP 500: secret-internal-detail')}};
 if(fail.includes('panel-throw')) api.getBudgetSummary=async()=>({});
 if(fail.includes('render-secret')) api.getBudgetSummary=async()=>new Proxy({}, {get(_t,k){if(k==='then')return undefined;throw new Error('SECRET-RENDER-xyz')}});
@@ -255,6 +260,23 @@ async function go(page, label) {
       await page.screenshot({ path: path.join(shots, "hang-" + key + ".png") });
       assert.deepEqual(errors, [], key);
       results.push({ case: "hang-" + key, openedWhilePending: true, cardAfterTimeout: true });
+      await context.close();
+    }
+
+    // 3e) Stream switched while analytics start-up is still loading: the old stream's late answer is
+    // dropped and the reports are re-read for the stream now selected.
+    {
+      const { context, page, errors } = await open(browser, [], 1440, "&switch=1");
+      await go(page, "Sản phẩm");
+      await page.locator(".products-session-picker select").selectOption("s2");
+      await page.evaluate(() => window.releaseS1());
+      await page.waitForFunction(() => window.fixtureCalls.includes("cost:s2"), null, {
+        timeout: 10000,
+      });
+      await go(page, "Kết quả");
+      await page.getByText("Chưa tải được số liệu thống kê").waitFor({ state: "detached" });
+      assert.deepEqual(errors, []);
+      results.push({ case: "switch-stream", refetchedForS2: true });
       await context.close();
     }
 
