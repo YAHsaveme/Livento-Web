@@ -1,6 +1,7 @@
 import type { AvatarChoices } from "../../features/avatar-picker/logic";
 import type {
   AvatarCatalogItem,
+  TTSVoiceList,
   AIHost,
   AIHostConfig,
   AIRuntimeAvatar,
@@ -78,6 +79,7 @@ export type StudioExperienceProps = {
   avatarCatalog: AvatarCatalogItem[];
   avatarCatalogStatus: "loading" | "ready" | "error";
   onRetryAvatarCatalog: () => void;
+  ttsVoices: TTSVoiceList;
   onCreateGuidedSession: (
     hostIDs: string[],
     identity: GuidedSessionIdentity,

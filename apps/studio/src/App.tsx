@@ -132,6 +132,7 @@ import type {
   ModerationQueueEvent,
   ModerationQueueItem,
   AvatarCatalogItem,
+  TTSVoiceList,
   Platform,
   PlatformIntegrationStatus,
   PlatformOAuthConnection,
@@ -185,6 +186,7 @@ function MerchantApp() {
   const [avatarCatalogStatus, setAvatarCatalogStatus] = useState<"loading" | "ready" | "error">(
     "loading",
   );
+  const [ttsVoices, setTTSVoices] = useState<TTSVoiceList>({ voices: [], available: false });
   const [avatarCatalogAttempt, setAvatarCatalogAttempt] = useState(0);
   const [activeTenantID, setActiveTenantID] = useState(defaultTenantID);
   // The open tab lives in the browser history, so Back returns to the previous tab (not to the login
@@ -270,6 +272,19 @@ function MerchantApp() {
       current = false;
     };
   }, [studioPhase, activeTenantID, avatarCatalogAttempt]);
+  useEffect(() => {
+    // A new workspace never shows the previous workspace's voices while its own list loads.
+    setTTSVoices({ voices: [], available: false });
+    if (studioPhase !== "ready" || !activeTenantID) return;
+    let current = true;
+    api
+      .listTTSVoices(activeTenantID)
+      .then((list) => current && setTTSVoices(list))
+      .catch(() => current && setTTSVoices({ voices: [], available: false }));
+    return () => {
+      current = false;
+    };
+  }, [studioPhase, activeTenantID]);
   const [connection, setConnection] = useState<ConnectionMode>("checking");
   const [workspaces, setWorkspaces] = useState(seedWorkspaces);
   const [members, setMembers] = useState(seedMembers);
@@ -1242,6 +1257,7 @@ function MerchantApp() {
               onRefresh={() => void refreshProfessionalStudio()}
               avatarCatalog={avatarCatalog}
               avatarCatalogStatus={avatarCatalogStatus}
+              ttsVoices={ttsVoices}
               onRetryAvatarCatalog={() => setAvatarCatalogAttempt((count) => count + 1)}
               onCreateGuidedSession={(hostIDs, identity, choices) => {
                 productUsageRef.current?.trackFeature("project_create", "live-studio");

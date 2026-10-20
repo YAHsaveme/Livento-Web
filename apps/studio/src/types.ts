@@ -151,6 +151,19 @@ export interface AIHostConfig {
   created_at?: string;
 }
 
+/** One selectable TTS voice (GET /ai-runtime/tts-voices). */
+export interface TTSVoice {
+  id: string;
+  name: string;
+  language?: string;
+  gender?: string;
+}
+
+export interface TTSVoiceList {
+  voices: TTSVoice[];
+  available: boolean;
+}
+
 /** Public picker row: the API never exposes provider references, only what a merchant needs to choose. */
 export interface AvatarCatalogItem {
   id: string;

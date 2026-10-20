@@ -69,3 +69,24 @@
   color: var(--amber);
   font-size: 13px;
 }
+
+.studio-voice-choice {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+  max-width: 320px;
+
+  select {
+    min-height: 40px;
+    padding: 0 10px;
+    color: inherit;
+    font: inherit;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+  }
+
+  p {
+    margin: 0;
+  }
+}
