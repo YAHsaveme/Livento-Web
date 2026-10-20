@@ -275,9 +275,10 @@ function MerchantApp() {
   useEffect(() => {
     if (studioPhase !== "ready" || !activeTenantID) return;
     let current = true;
-    void api.listTTSVoices(activeTenantID).then((list) => {
-      if (current) setTTSVoices(list);
-    });
+    api
+      .listTTSVoices(activeTenantID)
+      .then((list) => current && setTTSVoices(list))
+      .catch(() => current && setTTSVoices({ voices: [], available: false }));
     return () => {
       current = false;
     };
