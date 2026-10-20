@@ -319,8 +319,10 @@ export function createProjectsActions(context: ProjectsContext) {
       setToast(`Mỗi phiên hỗ trợ tối đa ${maxStudioCastMembers} KOL AI.`);
       return false;
     }
+    // Nothing changed: do not re-submit a choice the server may no longer accept for new picks
+    // (a retired avatar or a lapsed plan keeps working for the session that already saved it).
+    if (sameCastChoices(selectedStream.cast, hostIDs, choices)) return true;
     if (!["draft", "scheduled"].includes(selectedStream.status)) {
-      if (sameCastChoices(selectedStream.cast, hostIDs, choices)) return true;
       setToast(
         "Phiên đã bắt đầu chuẩn bị nên không thể đổi đội hình. Hãy tạo phiên mới để chọn thêm KOL AI.",
       );

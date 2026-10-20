@@ -76,6 +76,8 @@ export type StudioExperienceProps = {
   onSelectAvatar: (id: string) => void;
   onRefresh: () => void;
   avatarCatalog: AvatarCatalogItem[];
+  avatarCatalogStatus: "loading" | "ready" | "error";
+  onRetryAvatarCatalog: () => void;
   onCreateGuidedSession: (
     hostIDs: string[],
     identity: GuidedSessionIdentity,

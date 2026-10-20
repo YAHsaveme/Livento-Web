@@ -17,19 +17,45 @@ export function defaultAvatar(catalog: AvatarCatalogItem[]): AvatarCatalogItem |
   return catalog.find((item) => item.eligible);
 }
 
-/** Picks for the selected hosts: an explicit pick wins, else the default; no catalog means no override. */
+/**
+ * Picks for the selected hosts. An explicit pick wins; the others get the first usable avatar nobody else in the cast
+ * uses, because two differently named KOLs must not look like the same presenter. No catalog means no override.
+ */
 export function effectiveChoices(
   hostIDs: string[],
   picked: AvatarChoices,
   catalog: AvatarCatalogItem[],
 ): AvatarChoices {
-  const fallback = defaultAvatar(catalog);
   const out: AvatarChoices = {};
+  const used = new Set<string>();
   for (const hostID of hostIDs) {
-    const choice = picked[hostID] ?? (fallback ? choiceFromAvatar(fallback) : undefined);
-    if (choice) out[hostID] = choice;
+    if (picked[hostID]) {
+      out[hostID] = picked[hostID];
+      used.add(picked[hostID].avatar_catalog_id);
+    }
+  }
+  for (const hostID of hostIDs) {
+    if (out[hostID]) continue;
+    const next = catalog.find((item) => item.eligible && !used.has(item.id));
+    if (!next) continue;
+    out[hostID] = choiceFromAvatar(next);
+    used.add(next.id);
   }
   return out;
+}
+
+/** Avatars already used by another selected KOL, for the picker of `hostID`: avatar id -> that host's id. */
+export function takenByOthers(hostID: string, choices: AvatarChoices): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [other, choice] of Object.entries(choices))
+    if (other !== hostID) out[choice.avatar_catalog_id] = other;
+  return out;
+}
+
+/** Every selected KOL has its own avatar; otherwise the session cannot be created from this step. */
+export function castHasDistinctAvatars(hostIDs: string[], choices: AvatarChoices): boolean {
+  const ids = hostIDs.map((hostID) => choices[hostID]?.avatar_catalog_id ?? "");
+  return ids.every(Boolean) && new Set(ids).size === ids.length;
 }
 
 /** Existing session: what each cast member already uses, so editing the step starts from the saved choice. */

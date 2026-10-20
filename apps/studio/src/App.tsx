@@ -247,19 +247,24 @@ function MerchantApp() {
   useEffect(() => {
     if (studioPhase !== "ready" || !activeTenantID) return;
     let current = true;
+    setAvatarCatalogStatus("loading");
     api
       .listAvatarCatalog(activeTenantID)
       .then((items) => {
-        if (current) setAvatarCatalog(items);
+        if (!current) return;
+        setAvatarCatalog(items);
+        setAvatarCatalogStatus("ready");
       })
       .catch(() => {
-        // The avatar step is optional: without a catalog the session falls back to the host configuration.
-        if (current) setAvatarCatalog([]);
+        // Not a silent fallback: the merchant must know which presenter the session will use.
+        if (!current) return;
+        setAvatarCatalog([]);
+        setAvatarCatalogStatus("error");
       });
     return () => {
       current = false;
     };
-  }, [studioPhase, activeTenantID]);
+  }, [studioPhase, activeTenantID, avatarCatalogAttempt]);
   const [connection, setConnection] = useState<ConnectionMode>("checking");
   const [workspaces, setWorkspaces] = useState(seedWorkspaces);
   const [members, setMembers] = useState(seedMembers);
@@ -269,6 +274,8 @@ function MerchantApp() {
   const [hosts, setHosts] = useState(seedHosts);
   const [configs, setConfigs] = useState(seedConfigs);
   const [avatarCatalog, setAvatarCatalog] = useState<AvatarCatalogItem[]>([]);
+  const [avatarCatalogStatus, setAvatarCatalogStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [avatarCatalogAttempt, setAvatarCatalogAttempt] = useState(0);
   const [streams, setStreams] = useState(seedStreams);
   const [selectedStreamID, setSelectedStreamID] = useState(defaultSessionID);
   const [streamEvents, setStreamEvents] = useState<StatusEvent[]>(seedStreamEvents);
@@ -1232,6 +1239,8 @@ function MerchantApp() {
               onSelectAvatar={setSelectedAvatarID}
               onRefresh={() => void refreshProfessionalStudio()}
               avatarCatalog={avatarCatalog}
+              avatarCatalogStatus={avatarCatalogStatus}
+              onRetryAvatarCatalog={() => setAvatarCatalogAttempt((count) => count + 1)}
               onCreateGuidedSession={(hostIDs, identity, choices) => {
                 productUsageRef.current?.trackFeature("project_create", "live-studio");
                 return createGuidedSession(hostIDs, identity, choices);

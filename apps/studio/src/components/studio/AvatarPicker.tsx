@@ -3,6 +3,9 @@ import { useRef, type KeyboardEvent } from "react";
 import { lockedReasonText, nextAvatarIndex } from "../../features/avatar-picker/logic";
 import type { AvatarCatalogItem } from "../../types";
 
+/** A catalog row plus a UI-only note shown when the card cannot be chosen (e.g. used by another KOL). */
+export type PickerItem = AvatarCatalogItem & { note?: string };
+
 /** Radio group of catalog avatars: arrow keys move between usable cards, a locked card stays focusable. */
 export function AvatarPicker({
   idPrefix,
@@ -14,7 +17,7 @@ export function AvatarPicker({
 }: {
   idPrefix: string;
   label: string;
-  items: AvatarCatalogItem[];
+  items: PickerItem[];
   value: string;
   disabled?: boolean;
   onChange: (item: AvatarCatalogItem) => void;
@@ -65,13 +68,13 @@ export function AvatarPicker({
             <strong>{item.display_name}</strong>
             <span className="avatar-card__meta">
               {item.gender === "female" ? "Nữ" : item.gender === "male" ? "Nam" : item.gender}
-              {item.suggested_voice_id ? ` · Giọng ${item.suggested_voice_id}` : ""}
+              {item.suggested_voice_id ? ` · Giọng sẽ dùng: ${item.suggested_voice_id}` : ""}
             </span>
             <q>{item.sample_line}</q>
             {!item.eligible && (
               <span className="avatar-card__lock" id={`${idPrefix}-lock-${item.id}`}>
                 <Lock size={14} aria-hidden="true" />{" "}
-                {lockedReasonText[item.locked_reason ?? ""] ?? "Cần nâng cấp gói"}
+                {item.note ?? lockedReasonText[item.locked_reason ?? ""] ?? "Cần nâng cấp gói"}
               </span>
             )}
           </button>

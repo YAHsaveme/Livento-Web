@@ -639,6 +639,8 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
               busy={busyAction === "studio-cast-save" || busyAction === "studio-session-create"}
               creatingNew={creatingNew}
               avatarCatalog={props.avatarCatalog}
+              avatarCatalogStatus={props.avatarCatalogStatus}
+              onRetryCatalog={props.onRetryAvatarCatalog}
               avatarChoices={avatarChoices}
               onAvatarChange={(hostID, item) =>
                 setPickedAvatars((current) => ({ ...current, [hostID]: choiceFromAvatar(item) }))
