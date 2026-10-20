@@ -1,0 +1,185 @@
+import type { AdminRevenueOrdersV2 } from "../contracts";
+import type { RevenueOrdersQuery } from "../query";
+import type { AdminQueryState } from "../useAdminQuery";
+import { AdminState } from "../components/AdminState";
+import { DataTable } from "../components/DataTable";
+import { vnd } from "../components/metricFormatting";
+
+const orderStatuses = {
+  paid: "Đã thanh toán",
+  pending: "Đang chờ",
+  failed: "Thất bại",
+  cancelled: "Đã hủy",
+  expired: "Hết hạn",
+} as const;
+const creditStatuses = {
+  none: "Không áp dụng",
+  pending: "Đang cộng credit",
+  granted: "Đã cộng credit",
+  failed: "Cộng credit thất bại",
+} as const;
+const productKinds = { plan: "Gói", topup: "Nạp thêm phút" } as const;
+const providerNames = { momo: "MoMo", payos: "PayOS" } as const;
+const vietnamTime = (value: string | null) =>
+  value
+    ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })
+    : "Chưa thanh toán";
+
+type Filters = Pick<RevenueOrdersQuery, "order_status" | "credit_grant">;
+export function RevenueOrdersPanel({
+  state,
+  filters,
+  onFiltersChange,
+  onPageChange,
+}: {
+  state: AdminQueryState<AdminRevenueOrdersV2>;
+  filters: Filters;
+  onFiltersChange: (filters: Filters) => void;
+  onPageChange: (offset: number) => void;
+}) {
+  const failedGrantSelected = filters.order_status === "paid" && filters.credit_grant === "failed";
+  return (
+    <section aria-labelledby="admin-revenue-orders-title">
+      <h3 id="admin-revenue-orders-title">Giao dịch gần đây</h3>
+      <p>Đơn được tạo trong khoảng thời gian đã chọn; email khách hàng luôn ở dạng đã che.</p>
+      <div className="platform-admin__filters">
+        <label>
+          Trạng thái đơn
+          <select
+            value={filters.order_status ?? ""}
+            onChange={(event) =>
+              onFiltersChange({
+                ...filters,
+                order_status: event.target.value as Filters["order_status"],
+              })
+            }
+          >
+            <option value="">Tất cả</option>
+            {Object.entries(orderStatuses).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Trạng thái cộng credit
+          <select
+            value={filters.credit_grant ?? ""}
+            onChange={(event) =>
+              onFiltersChange({
+                ...filters,
+                credit_grant: event.target.value as Filters["credit_grant"],
+              })
+            }
+          >
+            <option value="">Tất cả</option>
+            {Object.entries(creditStatuses).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className="platform-admin__ghost"
+          aria-pressed={failedGrantSelected}
+          onClick={() =>
+            onFiltersChange(
+              failedGrantSelected
+                ? { order_status: "", credit_grant: "" }
+                : { order_status: "paid", credit_grant: "failed" },
+            )
+          }
+        >
+          Đã thanh toán nhưng chưa cộng credit
+        </button>
+      </div>
+      {state.kind !== "ready" ? (
+        <AdminState kind={state.kind === "idle" ? "loading" : state.kind} />
+      ) : (
+        <>
+          <p>Tổng đơn phù hợp: {state.data.total}</p>
+          <DataTable
+            caption="Giao dịch thanh toán gần đây"
+            label="Bảng giao dịch thanh toán gần đây"
+            rows={state.data.items}
+            rowKey={(row) => row.order_id}
+            columns={[
+              {
+                key: "created",
+                label: "Tạo đơn (giờ Việt Nam)",
+                render: (row) => vietnamTime(row.created_at),
+              },
+              {
+                key: "payment",
+                label: "Thanh toán / đơn",
+                render: (row) => (
+                  <span className="platform-admin__wrap-text">
+                    {orderStatuses[row.status]} · {vnd(row.amount_vnd)}
+                    <br />
+                    {vietnamTime(row.paid_at)}
+                  </span>
+                ),
+              },
+              {
+                key: "product",
+                label: "Sản phẩm / cổng",
+                render: (row) => (
+                  <span className="platform-admin__wrap-text">
+                    {productKinds[row.product_kind]} · {row.plan_code}
+                    <br />
+                    {providerNames[row.provider]}
+                  </span>
+                ),
+              },
+              {
+                key: "credit",
+                label: "Cộng credit",
+                render: (row) => (
+                  <span className="platform-admin__wrap-text">
+                    {creditStatuses[row.credit_grant_status]}
+                    {row.paid_after_expiry ? " · Thanh toán sau hết hạn" : ""}
+                  </span>
+                ),
+              },
+              {
+                key: "merchant",
+                label: "Cửa hàng / khách hàng",
+                render: (row) => (
+                  <span className="platform-admin__wrap-text">
+                    {row.workspace_name ?? "Chưa có tên cửa hàng"}
+                    <br />
+                    {row.customer_email_masked ?? "Không có email"}
+                  </span>
+                ),
+              },
+            ]}
+          />
+          {!state.data.items.length ? <p>Không có giao dịch phù hợp.</p> : null}
+          <nav className="platform-admin__pagination" aria-label="Phân trang giao dịch gần đây">
+            <button
+              type="button"
+              disabled={state.data.offset === 0}
+              onClick={() => onPageChange(Math.max(0, state.data.offset - state.data.limit))}
+            >
+              Trang trước
+            </button>
+            <span>Trang {Math.floor(state.data.offset / state.data.limit) + 1}</span>
+            <button
+              type="button"
+              disabled={
+                state.data.offset + state.data.limit >= state.data.total ||
+                state.data.offset + state.data.limit > 10000
+              }
+              onClick={() => onPageChange(state.data.offset + state.data.limit)}
+            >
+              Trang sau
+            </button>
+          </nav>
+        </>
+      )}
+    </section>
+  );
+}
