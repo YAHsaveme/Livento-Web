@@ -1,5 +1,6 @@
 import type React from "react";
 import { api } from "../../api";
+import { withTimeout } from "../../studio/startupData";
 import type {
   AnalyticsBreakdownItem,
   AnalyticsCostReport,
@@ -79,20 +80,23 @@ export function createAnalyticsActions(context: AnalyticsContext) {
     await runAction(
       "analytics-reload",
       "Làm mới dữ liệu phân tích",
-      async () => {
-        const [overview, series, usage, platforms, viewers, latency, cost, webTraffic] =
-          await Promise.all([
-            api.getAnalyticsOverview(activeTenantID),
-            api.getAnalyticsTimeSeries(activeTenantID, metric),
-            api.getAnalyticsUsage(activeTenantID),
-            api.getAnalyticsPlatforms(activeTenantID),
-            api.getAnalyticsViewers(activeTenantID, selectedStreamID),
-            api.getAnalyticsLatency(activeTenantID, selectedStreamID),
-            api.getAnalyticsCost(activeTenantID, selectedStreamID),
-            api.getAnalyticsWebTraffic(activeTenantID).catch(() => null),
-          ]);
-        return { overview, series, usage, platforms, viewers, latency, cost, webTraffic };
-      },
+      () =>
+        withTimeout(
+          (async () => {
+            const [overview, series, usage, platforms, viewers, latency, cost, webTraffic] =
+              await Promise.all([
+                api.getAnalyticsOverview(activeTenantID),
+                api.getAnalyticsTimeSeries(activeTenantID, metric),
+                api.getAnalyticsUsage(activeTenantID),
+                api.getAnalyticsPlatforms(activeTenantID),
+                api.getAnalyticsViewers(activeTenantID, selectedStreamID),
+                api.getAnalyticsLatency(activeTenantID, selectedStreamID),
+                api.getAnalyticsCost(activeTenantID, selectedStreamID),
+                api.getAnalyticsWebTraffic(activeTenantID).catch(() => null),
+              ]);
+            return { overview, series, usage, platforms, viewers, latency, cost, webTraffic };
+          })(),
+        ),
       (result) => {
         setAnalyticsOverview(result.overview);
         setAnalyticsSeries(result.series);

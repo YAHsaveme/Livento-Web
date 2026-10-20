@@ -1,6 +1,7 @@
 // M7 7.2: fault isolation for Studio. A render error is confined to the nearest boundary and the
 // customer only sees a short Vietnamese card; the technical detail is never shown.
 import { Component, type ReactNode } from "react";
+import { faultLogLine } from "./faultLog";
 import "./studioFaults.scss";
 
 export function FaultCard({
@@ -46,6 +47,14 @@ export function OptionalDataCard({
   );
 }
 
+export function OptionalLoadingCard({ label }: { label: string }) {
+  return (
+    <section className="studio-fault-card" role="status">
+      <strong>Đang tải {label}</strong>
+    </section>
+  );
+}
+
 export function RealtimeLossBanner({ message }: { message: string }) {
   if (!message) return null;
   return (
@@ -70,8 +79,7 @@ export class ErrorBoundary extends Component<BoundaryProps, { failed: boolean }>
 
   componentDidCatch(error: unknown) {
     // Controlled log: area and error class only. No message, stack, URL or token.
-    const kind = error instanceof Error ? error.name : "UnknownError";
-    console.error(`[studio] lỗi hiển thị trong "${this.props.label}" (${kind})`);
+    console.error(faultLogLine(this.props.label, error));
   }
 
   render() {

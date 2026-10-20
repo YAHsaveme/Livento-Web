@@ -1,67 +1,176 @@
 // M7 7.2: Studio start-up data is split in two.
 // Essential (workspace, members, hosts, streams) decides whether Studio can open at all.
-// Optional (moderation, budget, integrations, analytics) can fail on its own: the failing part shows
-// its own "Chưa tải được ... / Thử lại" card and the rest of Studio keeps working.
+// Optional (moderation, budget, integrations, analytics) loads on its own after that: each part has
+// its own timeout, its own loading/error state and its own "Chưa tải được ... / Thử lại" card, so a
+// failing or hanging part never blocks Studio or the other parts.
 import type { LiventoApi } from "../api";
 import type { RealtimeConnectionState } from "../types";
 
 export type OptionalKey = "moderation" | "budget" | "integrations";
+export type StartupKey = OptionalKey | "analytics";
+export type StartupState = "loading" | "error";
 
-export const optionalLabels = {
+export const OPTIONAL_TIMEOUT_MS = 12_000;
+
+export const optionalLabels: Record<StartupKey, string> = {
   moderation: "hàng chờ duyệt bình luận",
   budget: "số liệu sử dụng và ngân sách",
   integrations: "danh sách kênh bán",
   analytics: "số liệu thống kê",
-} as const;
+};
+
+// Fixed customer-facing sentence for a failed essential load. Server text is never shown.
+export const STUDIO_START_ERROR = "Không thể tải dữ liệu Studio. Vui lòng thử lại sau ít phút.";
 
 type OptionalApi = Pick<
   LiventoApi,
   "listModerationQueue" | "getBudgetSummary" | "listPlatformIntegrations"
 >;
 
-type Queue = Awaited<ReturnType<OptionalApi["listModerationQueue"]>>;
-type Budget = Awaited<ReturnType<OptionalApi["getBudgetSummary"]>>;
-type Integrations = Awaited<ReturnType<OptionalApi["listPlatformIntegrations"]>>;
+export type OptionalOutcome<T> = { ok: true; value: T } | { ok: false };
 
-export interface OptionalStartup {
-  queue?: Queue;
-  budget?: Budget;
-  integrations?: Integrations;
-  failed: OptionalKey[];
+// A request that never answers counts as a failure after timeoutMs (the request itself cannot be
+// cancelled through the shared client, its late answer is simply ignored).
+export function withTimeout<T>(request: Promise<T>, timeoutMs = OPTIONAL_TIMEOUT_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), timeoutMs);
+    request.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
 }
 
-// Never rejects: an optional read that fails is reported in `failed`, not thrown.
-export async function loadOptionalStartup(
+// Never rejects.
+export async function settle<T>(
+  request: () => Promise<T>,
+  timeoutMs = OPTIONAL_TIMEOUT_MS,
+): Promise<OptionalOutcome<T>> {
+  try {
+    return { ok: true, value: await withTimeout(request(), timeoutMs) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export function loadOptional(
   api: OptionalApi,
   tenantID: string,
-  only: OptionalKey[] = ["moderation", "budget", "integrations"],
-): Promise<OptionalStartup> {
-  const wants = (key: OptionalKey) => only.includes(key);
-  const [queue, budget, integrations] = await Promise.allSettled([
-    wants("moderation") ? api.listModerationQueue(tenantID) : Promise.reject(new Error("skip")),
-    wants("budget") ? api.getBudgetSummary(tenantID) : Promise.reject(new Error("skip")),
-    wants("integrations")
-      ? api.listPlatformIntegrations(tenantID)
-      : Promise.reject(new Error("skip")),
-  ]);
-  const result: OptionalStartup = { failed: [] };
-  if (queue.status === "fulfilled") result.queue = queue.value;
-  else if (wants("moderation")) result.failed.push("moderation");
-  if (budget.status === "fulfilled") result.budget = budget.value;
-  else if (wants("budget")) result.failed.push("budget");
-  if (integrations.status === "fulfilled") result.integrations = integrations.value;
-  else if (wants("integrations")) result.failed.push("integrations");
-  return result;
+  key: "moderation",
+  timeoutMs?: number,
+): Promise<OptionalOutcome<Awaited<ReturnType<OptionalApi["listModerationQueue"]>>>>;
+export function loadOptional(
+  api: OptionalApi,
+  tenantID: string,
+  key: "budget",
+  timeoutMs?: number,
+): Promise<OptionalOutcome<Awaited<ReturnType<OptionalApi["getBudgetSummary"]>>>>;
+export function loadOptional(
+  api: OptionalApi,
+  tenantID: string,
+  key: "integrations",
+  timeoutMs?: number,
+): Promise<OptionalOutcome<Awaited<ReturnType<OptionalApi["listPlatformIntegrations"]>>>>;
+export function loadOptional(
+  api: OptionalApi,
+  tenantID: string,
+  key: OptionalKey,
+  timeoutMs = OPTIONAL_TIMEOUT_MS,
+): Promise<OptionalOutcome<unknown>> {
+  if (key === "moderation") return settle(() => api.listModerationQueue(tenantID), timeoutMs);
+  if (key === "budget") return settle(() => api.getBudgetSummary(tenantID), timeoutMs);
+  return settle(() => api.listPlatformIntegrations(tenantID), timeoutMs);
 }
 
-// Shown only when the live event feed drops while Studio itself is alive; the broadcast does not
-// depend on this feed and the feed reconnects by itself.
+// Latest-request-wins per key: a slow answer from an older attempt (first load or an earlier retry)
+// never overwrites the result of a newer one. invalidate() drops everything (unmount).
+export function createRequestGate() {
+  const latest = new Map<string, number>();
+  let epoch = 0;
+  let counter = 0;
+  return {
+    begin(key: string): () => boolean {
+      const mine = ++counter;
+      const myEpoch = epoch;
+      latest.set(key, mine);
+      return () => myEpoch === epoch && latest.get(key) === mine;
+    },
+    invalidate() {
+      epoch++;
+    },
+  };
+}
+
+// Shown only when the live event feed drops while Studio itself is alive. "Vẫn đang chạy" is claimed
+// only for a stream that is actually live; otherwise the sentence stays neutral.
 export function realtimeLossNotice(
   state: RealtimeConnectionState,
   mode: string,
   ready: boolean,
+  streamLive = false,
 ): string {
   if (!ready || mode === "mock") return "";
   if (state !== "reconnecting" && state !== "error") return "";
-  return "Mất kết nối cập nhật trực tiếp. Phiên phát vẫn đang chạy; Studio đang tự nối lại và một số cập nhật có thể đến chậm.";
+  const tail = streamLive
+    ? "Phiên phát vẫn đang chạy; Studio đang tự nối lại và một số cập nhật có thể đến chậm."
+    : "Studio đang tự nối lại và một số cập nhật có thể đến chậm.";
+  return `Mất kết nối cập nhật trực tiếp. ${tail}`;
+}
+
+type AnalyticsApi = Pick<
+  LiventoApi,
+  | "listStreamEvents"
+  | "getAnalyticsOverview"
+  | "getAnalyticsTimeSeries"
+  | "getAnalyticsUsage"
+  | "getAnalyticsPlatforms"
+  | "getAnalyticsViewers"
+  | "getAnalyticsLatency"
+  | "getAnalyticsCost"
+  | "getAnalyticsWebTraffic"
+>;
+
+// Reports are secondary. Each read has its own timeout; `missing` is true when any of the seven
+// reports behind the analytics screen could not be read.
+export async function loadAnalyticsStartup(
+  api: AnalyticsApi,
+  tenantID: string,
+  streamID: string,
+  timeoutMs = OPTIONAL_TIMEOUT_MS,
+) {
+  const value = async <T>(request: () => Promise<T>) => {
+    const outcome = await settle(request, timeoutMs);
+    return outcome.ok ? outcome.value : null;
+  };
+  const [events, overview, series, usage, platforms, viewers, latency, cost, webTraffic] =
+    await Promise.all([
+      value(() => api.listStreamEvents(tenantID, streamID)),
+      value(() => api.getAnalyticsOverview(tenantID)),
+      value(() => api.getAnalyticsTimeSeries(tenantID, "engagements")),
+      value(() => api.getAnalyticsUsage(tenantID)),
+      value(() => api.getAnalyticsPlatforms(tenantID)),
+      value(() => api.getAnalyticsViewers(tenantID, streamID)),
+      value(() => api.getAnalyticsLatency(tenantID, streamID)),
+      value(() => api.getAnalyticsCost(tenantID, streamID)),
+      value(() => api.getAnalyticsWebTraffic(tenantID)),
+    ]);
+  const missing = [overview, series, usage, platforms, viewers, latency, cost].some((r) => !r);
+  return {
+    events,
+    overview,
+    series,
+    usage,
+    platforms,
+    viewers,
+    latency,
+    cost,
+    webTraffic,
+    missing,
+  };
 }

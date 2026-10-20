@@ -13,12 +13,12 @@ const origin = "http://127.0.0.1:" + port;
 const html = `<!doctype html><html lang="vi"><body><div id="root"></div><script type="module">
 import React from 'react'; import {createRoot} from 'react-dom/client';
 import {api} from '/src/api.ts'; import * as data from '/src/mockData.ts';
-import App from '/src/App.tsx';
+import App from '/src/App.tsx'; import {rootErrorOptions} from '/src/studio/faultLog.ts';
 await import('/src/styles.scss'); await import('/src/studio-experience.scss');
 await import('/src/components/studio/guided-studio.scss');
 const fail = (new URL(location.href).searchParams.get('fail')||'').split(',').filter(Boolean);
 const tenant = data.workspaces[0].id;
-const stream = {...data.streams[0], id:'s1', tenant_id:tenant, platform:'facebook', status:'ready', metadata:{ai_host_ids:[data.aiHosts[0].id]}};
+const stream = {...data.streams[0], id:'s1', tenant_id:tenant, platform:'facebook', status:new URL(location.href).searchParams.has('live')?'live':'ready', metadata:{ai_host_ids:[data.aiHosts[0].id]}};
 window.fixtureCalls=[];
 for (const name of Object.keys(api)) if(typeof api[name]==='function') api[name]=async()=>{throw new Error('Unconfigured fixture: '+name)};
 const mocks={listWorkspaces:data.workspaces,listMembers:[{...data.members[0],user_id:'owner-test',role:'owner'}],listAIHosts:data.aiHosts,listAIConfigs:data.aiConfigs,listStreams:[stream],listModerationQueue:{items:[]},getBudgetSummary:data.budgetSummary,listPlatformIntegrations:{items:[]},listInvitations:[],getAIRuntimeHealth:{ok:true},listAIRuntimeAvatars:[],listLiveKitEgress:[],listBroadcastDestinations:[],listCommentRelayGrants:[],getLiveAvatarHealth:null,getLiveAvatarSession:null,listStudioMedia:[],listSessionAssets:[],mintAIRuntimeMediaSources:{sources:[]},listTTSVoiceProfiles:[],listStreamEvents:[],getAnalyticsOverview:data.analyticsOverview,getAnalyticsTimeSeries:data.analyticsTimeSeries,getAnalyticsUsage:data.analyticsUsage,getAnalyticsPlatforms:data.analyticsPlatforms,getAnalyticsViewers:data.analyticsViewers,getAnalyticsLatency:data.analyticsLatency,getAnalyticsCost:data.analyticsCost,getAnalyticsWebTraffic:null,getLiveCreditSummary:{kind:'off'}};
@@ -29,12 +29,15 @@ const wire={moderation:['listModerationQueue'],budget:['getBudgetSummary'],integ
 window.recovered=false;
 for(const key of fail) for(const name of (wire[key]||[])) {const good=api[name]; api[name]=async(...a)=>{window.fixtureCalls.push(name); if(window.recovered) return good(...a); throw new Error('AI runtime returned HTTP 500: secret-internal-detail')}};
 if(fail.includes('panel-throw')) api.getBudgetSummary=async()=>({});
+if(fail.includes('render-secret')) api.getBudgetSummary=async()=>new Proxy({}, {get(_t,k){if(k==='then')return undefined;throw new Error('SECRET-RENDER-xyz')}});
+if(fail.includes('essential500')) api.listStreams=async()=>{throw new Error('HTTP 500 SECRET-ESSENTIAL-xyz at https://api.internal/x?token=abc')};
+for(const key of fail) if(key.startsWith('hang-')) for(const name of (wire[key.slice(5)]||[])) api[name]=()=>new Promise(()=>{});
 api.getAIRuntimeSession=async()=>{throw new Error('none')};
 api.getSessionCommentReadiness=async()=>null; api.getMerchantPreparation=async()=>null;
 api.getStreamReadiness=async()=>{throw new Error('none')};
 api.checkGateway=async()=>{api.mode='connected';return 'connected'};
 api.setTokens({access_token:'h.'+btoa(JSON.stringify({sub:'owner-test',exp:Math.floor(Date.now()/1000)+3600}))+'.s',expires_in:3600});
-createRoot(document.getElementById('root')).render(React.createElement(App));
+createRoot(document.getElementById('root'), rootErrorOptions).render(React.createElement(App));
 </script></body></html>`;
 let output = "";
 const preview = path.join(studio, "tools/.fault-isolation-preview.html");
@@ -56,7 +59,7 @@ server.stderr.on("data", (chunk) => (output += chunk));
 const shots = path.resolve(studio, "../../output/playwright/fault-isolation");
 const results = [];
 
-async function open(browser, fail, width = 1440) {
+async function open(browser, fail, width = 1440, extra = "", clock = false) {
   const context = await browser.newContext({ viewport: { width, height: 900 } });
   const page = await context.newPage();
   const errors = [];
@@ -74,10 +77,12 @@ async function open(browser, fail, width = 1440) {
       return route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
     return route.continue();
   });
-  await page.goto(origin + "/studio?fail=" + fail.join(","));
-  await page.getByRole("navigation", { name: "Điều hướng Studio LIVENTO" }).waitFor({
-    timeout: 15000,
-  });
+  if (clock) await page.clock.install();
+  await page.goto(origin + "/studio?fail=" + fail.join(",") + extra);
+  if (!fail.includes("essential500"))
+    await page.getByRole("navigation", { name: "Điều hướng Studio LIVENTO" }).waitFor({
+      timeout: 15000,
+    });
   return { context, page, errors, logs };
 }
 
@@ -190,17 +195,82 @@ async function go(page, label) {
       await context.close();
     }
 
-    // 4) Realtime feed lost (fixture API answers 503): a notice appears, Studio stays open.
+    // 3b) Render error carrying a secret: not on screen, not in the console (React default logging
+    // is replaced by the approved root handlers).
     {
-      const { context, page, errors } = await open(browser, []);
-      await page
-        .getByRole("status")
-        .filter({ hasText: "Mất kết nối cập nhật trực tiếp" })
-        .waitFor({ timeout: 15000 });
+      const { context, page, errors, logs } = await open(browser, ["render-secret"]);
+      await go(page, "Chi phí & hạn mức");
+      await page.getByText("Có lỗi, thử lại", { exact: true }).waitFor();
+      const body = await page.locator("body").innerText();
+      // Vite dev-client chatter (websocket blocked in this sandbox) is dev tooling, not app output.
+      const consoleText = logs.filter((line) => !/vite/i.test(line)).join("\n");
+      assert.equal(body.includes("SECRET-RENDER"), false, "secret on screen");
+      assert.equal(consoleText.includes("SECRET-RENDER"), false, "secret in console");
+      assert.equal(
+        /\n\s+at /.test(consoleText),
+        false,
+        "stack frame in console: " + consoleText.slice(0, 1500),
+      );
+      assert.equal(/The above error occurred|component stack/i.test(consoleText), false);
+      assert.equal(consoleText.includes("[studio] lỗi hiển thị"), true);
+      assert.equal(
+        errors.some((e) => e.includes("SECRET-RENDER")),
+        false,
+      );
+      results.push({ case: "render-secret", screenClean: true, consoleClean: true });
+      await context.close();
+    }
+
+    // 3c) Essential API failing with a secret in its text: fixed friendly sentence only.
+    {
+      const { context, page, logs } = await open(browser, ["essential500"]);
+      await page.getByText("Không thể tải dữ liệu Studio. Vui lòng thử lại sau ít phút.").waitFor();
+      const body = await page.locator("body").innerText();
+      assert.equal(body.includes("SECRET-ESSENTIAL"), false, "secret on screen");
+      assert.equal(body.includes("api.internal"), false);
+      assert.equal(logs.join("\n").includes("SECRET-ESSENTIAL"), false, "secret in console");
+      await page.screenshot({ path: path.join(shots, "essential-error.png") });
+      results.push({ case: "essential500", fixedSentence: true });
+      await context.close();
+    }
+
+    // 3d) Optional requests that never answer: Studio opens at once, then the card appears.
+    for (const [key, label, card] of [
+      ["moderation", "Kiểm duyệt", "hàng chờ duyệt bình luận"],
+      ["budget", "Chi phí & hạn mức", "số liệu sử dụng và ngân sách"],
+      ["integrations", "Nền tảng livestream", "danh sách kênh bán"],
+      ["analytics", "Kết quả", "số liệu thống kê"],
+    ]) {
+      const { context, page, errors } = await open(browser, ["hang-" + key], 1440, "", true);
+      assert.equal(await page.getByText("Studio tạm thời chưa sẵn sàng").count(), 0, key);
+      await go(page, label);
+      await page.getByText("Đang tải " + card, { exact: true }).waitFor();
+      // Other parts do not wait for the hanging one.
+      await go(page, "Sản phẩm");
+      await page.locator("main.content-grid").waitFor();
+      await go(page, label);
+      await page.clock.fastForward(13000);
+      await page.getByText("Chưa tải được " + card, { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Thử lại" }).first().waitFor();
+      await page.screenshot({ path: path.join(shots, "hang-" + key + ".png") });
+      assert.deepEqual(errors, [], key);
+      results.push({ case: "hang-" + key, openedWhilePending: true, cardAfterTimeout: true });
+      await context.close();
+    }
+
+    // 4) Realtime feed lost (fixture API answers 503). Not live: neutral sentence. Live: "vẫn đang chạy".
+    for (const live of [false, true]) {
+      const { context, page, errors } = await open(browser, [], 1440, live ? "&live=1" : "");
+      const notice = page.getByRole("status").filter({ hasText: "Mất kết nối cập nhật trực tiếp" });
+      await notice.waitFor({ timeout: 15000 });
+      const text = await notice.innerText();
+      assert.equal(/vẫn đang chạy/.test(text), live, "live claim only when live: " + text);
       assert.equal(await page.getByText("Studio tạm thời chưa sẵn sàng").count(), 0);
-      await page.screenshot({ path: path.join(shots, "realtime-lost.png") });
+      await page.screenshot({
+        path: path.join(shots, "realtime-lost-" + (live ? "live" : "ready") + ".png"),
+      });
       assert.deepEqual(errors, []);
-      results.push({ case: "realtime-lost", notice: true });
+      results.push({ case: "realtime-lost", live, notice: true });
       await context.close();
     }
     console.log(JSON.stringify(results));

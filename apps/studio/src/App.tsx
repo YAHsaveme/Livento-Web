@@ -46,13 +46,22 @@ import { StreamPanel } from "./components/StreamPanel";
 import { UsagePanel } from "./components/UsagePanel";
 import { WorkspacePanel } from "./components/WorkspacePanel";
 import { readOpenSession } from "./studio/openSession";
-import { ErrorBoundary, OptionalDataCard, RealtimeLossBanner } from "./studio/StudioFaults";
 import {
-  loadOptionalStartup,
+  ErrorBoundary,
+  OptionalDataCard,
+  OptionalLoadingCard,
+  RealtimeLossBanner,
+} from "./studio/StudioFaults";
+import {
+  STUDIO_START_ERROR,
+  createRequestGate,
+  loadAnalyticsStartup,
+  loadOptional,
   optionalLabels,
   realtimeLossNotice,
   type OptionalKey,
-  type OptionalStartup,
+  type StartupKey,
+  type StartupState,
 } from "./studio/startupData";
 import { createAnalyticsActions } from "./features/studio-actions/analytics";
 import { createBroadcastActions } from "./features/studio-actions/broadcast";
@@ -303,7 +312,6 @@ function MerchantApp() {
   // Data read for another workspace reads as loading until this workspace answers.
   const liveCredit = liveCreditForTenant(liveCreditEntry, activeTenantID);
   // True when the reports could not be read, so demo numbers are never shown as the shop's own.
-  const [analyticsMissing, setAnalyticsMissing] = useState(false);
   // No demo numbers as initial state: until a report is read it is null ("chưa có dữ liệu").
   const [analyticsOverview, setAnalyticsOverview] = useState<AnalyticsOverview | null>(null);
   const [analyticsSeries, setAnalyticsSeries] = useState<AnalyticsTimeSeries | null>(null);
@@ -314,7 +322,9 @@ function MerchantApp() {
   const [analyticsViewers, setAnalyticsViewers] = useState<AnalyticsViewerReport | null>(null);
   const [analyticsLatency, setAnalyticsLatency] = useState<AnalyticsLatencyReport | null>(null);
   const [analyticsCost, setAnalyticsCost] = useState<AnalyticsCostReport | null>(null);
-  const [optionalFailed, setOptionalFailed] = useState<OptionalKey[]>([]);
+  // Per optional part: "loading" until it answers, "error" when it failed or timed out, absent = ready.
+  const [optionalState, setOptionalState] = useState<Partial<Record<StartupKey, StartupState>>>({});
+  const optionalGate = useRef(createRequestGate());
   const [analyticsWebTraffic, setAnalyticsWebTraffic] = useState<WebTrafficReport | null>(null);
   const [analyticsMetric, setAnalyticsMetric] = useState<AnalyticsMetric>("engagements");
   const [activity, setActivity] = useState<ActivityEvent[]>(seedActivity);
@@ -495,8 +505,10 @@ function MerchantApp() {
           return;
         }
         setActiveTenantID(tenantID);
-        // Essential: Studio cannot open without these. Optional reads never reject and never block.
-        const optionalRequest = loadOptionalStartup(api, tenantID);
+        // Essential: Studio cannot open without these. Optional parts load on their own (see
+        // runOptional) and never block opening.
+        for (const key of ["moderation", "budget", "integrations"] as const)
+          runOptional(key, tenantID);
         const [memberList, hostList, streamList] = await Promise.all([
           api.listMembers(tenantID),
           api.listAIHosts(tenantID),
@@ -538,40 +550,10 @@ function MerchantApp() {
         setStreams(streamList);
         setSelectedStreamID(firstStream.id);
         setArtifacts([]);
-        applyOptionalStartup(await optionalRequest, ["moderation", "budget", "integrations"]);
-        if (!mounted) return;
-        // Reports are secondary: when analytics cannot be read the studio still opens, with the
-        // reports left empty, instead of failing the whole screen.
-        const soft = <T,>(request: Promise<T>) => request.catch(() => null);
-        const [events, overview, series, usage, platforms, viewers, latency, cost, webTraffic] =
-          await Promise.all([
-            soft(api.listStreamEvents(tenantID, firstStream.id)),
-            soft(api.getAnalyticsOverview(tenantID)),
-            soft(api.getAnalyticsTimeSeries(tenantID, "engagements")),
-            soft(api.getAnalyticsUsage(tenantID)),
-            soft(api.getAnalyticsPlatforms(tenantID)),
-            soft(api.getAnalyticsViewers(tenantID, firstStream.id)),
-            soft(api.getAnalyticsLatency(tenantID, firstStream.id)),
-            soft(api.getAnalyticsCost(tenantID, firstStream.id)),
-            soft(api.getAnalyticsWebTraffic(tenantID)),
-          ]);
-        if (!mounted) return;
-        setAnalyticsMissing(
-          api.mode !== "mock" &&
-            [overview, series, usage, platforms, viewers, latency, cost].some((report) => !report),
-        );
-        if (events) setStreamEvents(events);
-        if (overview) setAnalyticsOverview(overview);
-        if (series) setAnalyticsSeries(series);
-        if (usage) setAnalyticsUsage(usage);
-        if (platforms) setAnalyticsPlatforms(platforms);
-        if (viewers) setAnalyticsViewers(viewers);
-        if (latency) setAnalyticsLatency(latency);
-        if (cost) setAnalyticsCost(cost);
-        setAnalyticsWebTraffic(webTraffic);
         setActivity([]);
         setConnection(api.mode);
         setStudioPhase("ready");
+        runAnalyticsStartup(tenantID, firstStream.id);
         addActivity(
           "Đồng bộ bảng điều phối",
           "Dữ liệu quản lý đã được cập nhật.",
@@ -580,7 +562,7 @@ function MerchantApp() {
         );
       } catch (error) {
         if (!mounted) return;
-        setStudioError(error instanceof Error ? error.message : "Không thể tải dữ liệu Studio.");
+        setStudioError(STUDIO_START_ERROR);
         setConnection("error");
         setStudioPhase("error");
       }
@@ -588,6 +570,7 @@ function MerchantApp() {
     void loadInitialState();
     return () => {
       mounted = false;
+      optionalGate.current.invalidate();
     };
   }, []);
 
@@ -725,33 +708,60 @@ function MerchantApp() {
     return subscription.close;
   }, [studioPhase, connection, activeTenantID, selectedStreamID]);
 
-  function applyOptionalStartup(result: OptionalStartup, retried: OptionalKey[]) {
-    if (result.queue) setModerationItems(result.queue.items);
-    if (result.budget) setBudgetSummary(result.budget);
-    if (result.integrations) setPlatformIntegrations(result.integrations.items);
-    setOptionalFailed((known) => [
-      ...known.filter((key) => !retried.includes(key)),
-      ...result.failed,
-    ]);
+  function runOptional(key: OptionalKey, tenantID: string) {
+    const current = optionalGate.current.begin(key);
+    setOptionalState((known) => ({ ...known, [key]: "loading" }));
+    const done = (ok: boolean) =>
+      setOptionalState((known) => ({ ...known, [key]: ok ? undefined : "error" }));
+    if (key === "moderation")
+      void loadOptional(api, tenantID, key).then((r) => {
+        if (!current()) return;
+        if (r.ok) setModerationItems(r.value.items);
+        done(r.ok);
+      });
+    else if (key === "budget")
+      void loadOptional(api, tenantID, key).then((r) => {
+        if (!current()) return;
+        if (r.ok) setBudgetSummary(r.value);
+        done(r.ok);
+      });
+    else
+      void loadOptional(api, tenantID, key).then((r) => {
+        if (!current()) return;
+        if (r.ok) setPlatformIntegrations(r.value.items);
+        done(r.ok);
+      });
   }
 
-  async function retryOptional(key: OptionalKey) {
-    setBusyAction(`optional-${key}`);
-    try {
-      applyOptionalStartup(await loadOptionalStartup(api, activeTenantID, [key]), [key]);
-    } finally {
-      setBusyAction(null);
-    }
+  function runAnalyticsStartup(tenantID: string, streamID: string) {
+    const current = optionalGate.current.begin("analytics");
+    setOptionalState((known) => ({ ...known, analytics: "loading" }));
+    void loadAnalyticsStartup(api, tenantID, streamID).then((r) => {
+      if (!current()) return;
+      if (r.events) setStreamEvents(r.events);
+      if (r.overview) setAnalyticsOverview(r.overview);
+      if (r.series) setAnalyticsSeries(r.series);
+      if (r.usage) setAnalyticsUsage(r.usage);
+      if (r.platforms) setAnalyticsPlatforms(r.platforms);
+      if (r.viewers) setAnalyticsViewers(r.viewers);
+      if (r.latency) setAnalyticsLatency(r.latency);
+      if (r.cost) setAnalyticsCost(r.cost);
+      setAnalyticsWebTraffic(r.webTraffic);
+      setOptionalState((known) => ({
+        ...known,
+        analytics: api.mode !== "mock" && r.missing ? "error" : undefined,
+      }));
+    });
+  }
+
+  function retryOptional(key: OptionalKey) {
+    runOptional(key, activeTenantID);
   }
 
   function optionalCard(key: OptionalKey) {
-    return (
-      <OptionalDataCard
-        label={optionalLabels[key]}
-        busy={busyAction === `optional-${key}`}
-        onRetry={() => void retryOptional(key)}
-      />
-    );
+    if (optionalState[key] === "loading")
+      return <OptionalLoadingCard label={optionalLabels[key]} />;
+    return <OptionalDataCard label={optionalLabels[key]} onRetry={() => retryOptional(key)} />;
   }
 
   function addActivity(
@@ -1065,7 +1075,7 @@ function MerchantApp() {
       setAnalyticsCost,
       setAnalyticsWebTraffic,
       setAnalyticsMetric,
-      markAnalyticsLoaded: () => setAnalyticsMissing(false),
+      markAnalyticsLoaded: () => setOptionalState((known) => ({ ...known, analytics: undefined })),
     });
   // P0-FB-016 F3: remember the execution state shown to the operator so on-air
   // controls pin that generation; reload when the stream or runtime changes.
@@ -1390,7 +1400,7 @@ function MerchantApp() {
           />
         );
       case "platform":
-        if (optionalFailed.includes("integrations")) return optionalCard("integrations");
+        if (optionalState.integrations) return optionalCard("integrations");
         return (
           <PlatformPanel
             tenantID={activeTenantID}
@@ -1414,7 +1424,7 @@ function MerchantApp() {
           />
         );
       case "moderation":
-        if (optionalFailed.includes("moderation")) return optionalCard("moderation");
+        if (optionalState.moderation) return optionalCard("moderation");
         return (
           <ModerationPanel
             items={moderationItems}
@@ -1449,7 +1459,7 @@ function MerchantApp() {
           <RealtimePanel events={activity} streamEvents={streamEvents} connection={connection} />
         );
       case "usage":
-        if (!budgetSummary) return optionalCard("budget");
+        if (!budgetSummary || optionalState.budget === "loading") return optionalCard("budget");
         return (
           <UsagePanel
             summary={budgetSummary}
@@ -1461,8 +1471,10 @@ function MerchantApp() {
           />
         );
       case "analytics":
+        if (optionalState.analytics === "loading")
+          return <OptionalLoadingCard label={optionalLabels.analytics} />;
         if (
-          analyticsMissing ||
+          optionalState.analytics === "error" ||
           !analyticsOverview ||
           !analyticsSeries ||
           !analyticsUsage ||
@@ -1605,7 +1617,12 @@ function MerchantApp() {
           onPreferenceChange={() => setAnalyticsPreference(readStudioAnalyticsPreference())}
         />
         <RealtimeLossBanner
-          message={realtimeLossNotice(realtimeState, connection, studioPhase === "ready")}
+          message={realtimeLossNotice(
+            realtimeState,
+            connection,
+            studioPhase === "ready",
+            selectedStream.status === "live",
+          )}
         />
         <TopBar
           connection={connection}
