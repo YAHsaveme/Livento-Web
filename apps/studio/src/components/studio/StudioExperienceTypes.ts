@@ -1,4 +1,6 @@
+import type { AvatarChoices } from "../../features/avatar-picker/logic";
 import type {
+  AvatarCatalogItem,
   AIHost,
   AIHostConfig,
   AIRuntimeAvatar,
@@ -73,9 +75,11 @@ export type StudioExperienceProps = {
   onSelectStream: (id: string) => void;
   onSelectAvatar: (id: string) => void;
   onRefresh: () => void;
+  avatarCatalog: AvatarCatalogItem[];
   onCreateGuidedSession: (
     hostIDs: string[],
     identity: GuidedSessionIdentity,
+    choices: AvatarChoices,
   ) => Promise<string | null>;
   onDuplicateProject: (sourceID: string) => Promise<string | null>;
   onSaveProject: (input: {
@@ -90,7 +94,7 @@ export type StudioExperienceProps = {
     playbackConfig: PlaybackConfig,
   ) => Promise<boolean>;
   onDetachMedia: (attachmentID: string) => Promise<boolean>;
-  onSaveCast: (hostIDs: string[]) => Promise<boolean>;
+  onSaveCast: (hostIDs: string[], choices: AvatarChoices) => Promise<boolean>;
   onLaunchGuided: (destinationIDs: string[]) => Promise<boolean>;
   onLaunchFacebook: () => Promise<boolean>;
   onStartOpening: () => void;

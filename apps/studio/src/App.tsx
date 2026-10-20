@@ -131,6 +131,7 @@ import type {
   LiveMetric,
   ModerationQueueEvent,
   ModerationQueueItem,
+  AvatarCatalogItem,
   Platform,
   PlatformIntegrationStatus,
   PlatformOAuthConnection,
@@ -243,6 +244,22 @@ function MerchantApp() {
   useEffect(() => {
     productUsageRef.current?.trackScreen(activeModule);
   }, [activeModule, studioPhase, activeTenantID, analyticsPreference]);
+  useEffect(() => {
+    if (studioPhase !== "ready" || !activeTenantID) return;
+    let current = true;
+    api
+      .listAvatarCatalog(activeTenantID)
+      .then((items) => {
+        if (current) setAvatarCatalog(items);
+      })
+      .catch(() => {
+        // The avatar step is optional: without a catalog the session falls back to the host configuration.
+        if (current) setAvatarCatalog([]);
+      });
+    return () => {
+      current = false;
+    };
+  }, [studioPhase, activeTenantID]);
   const [connection, setConnection] = useState<ConnectionMode>("checking");
   const [workspaces, setWorkspaces] = useState(seedWorkspaces);
   const [members, setMembers] = useState(seedMembers);
@@ -251,6 +268,7 @@ function MerchantApp() {
   const [firstRunError, setFirstRunError] = useState("");
   const [hosts, setHosts] = useState(seedHosts);
   const [configs, setConfigs] = useState(seedConfigs);
+  const [avatarCatalog, setAvatarCatalog] = useState<AvatarCatalogItem[]>([]);
   const [streams, setStreams] = useState(seedStreams);
   const [selectedStreamID, setSelectedStreamID] = useState(defaultSessionID);
   const [streamEvents, setStreamEvents] = useState<StatusEvent[]>(seedStreamEvents);
@@ -1213,9 +1231,10 @@ function MerchantApp() {
               onSelectStream={setSelectedStreamID}
               onSelectAvatar={setSelectedAvatarID}
               onRefresh={() => void refreshProfessionalStudio()}
-              onCreateGuidedSession={(hostIDs, identity) => {
+              avatarCatalog={avatarCatalog}
+              onCreateGuidedSession={(hostIDs, identity, choices) => {
                 productUsageRef.current?.trackFeature("project_create", "live-studio");
-                return createGuidedSession(hostIDs, identity);
+                return createGuidedSession(hostIDs, identity, choices);
               }}
               onDuplicateProject={duplicateStudioProject}
               onSaveProject={saveStudioProject}

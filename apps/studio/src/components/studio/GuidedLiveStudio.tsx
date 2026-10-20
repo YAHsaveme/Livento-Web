@@ -18,6 +18,12 @@ import { StudioVoiceCommand } from "./StudioVoiceCommand";
 import type { StudioVoiceAction } from "./studioVoiceCommands";
 import { isMerchantPreparationReady } from "../../features/studio-actions/merchantPreparationReadiness";
 import { avatarCreditMessage } from "../../features/studio-actions/avatarCreditMessage";
+import {
+  choiceFromAvatar,
+  choicesFromCast,
+  effectiveChoices,
+  type AvatarChoices,
+} from "../../features/avatar-picker/logic";
 
 import { forgetOpenSession, readOpenSession, rememberOpenSession } from "../../studio/openSession";
 
@@ -111,6 +117,11 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   const [selectedHostIDs, setSelectedHostIDs] = useState<string[]>(() =>
     castFromStream(selectedStream, activeHost.id),
   );
+  const [pickedAvatars, setPickedAvatars] = useState<AvatarChoices>(() =>
+    choicesFromCast(selectedStream.cast),
+  );
+  // What will be saved: an explicit pick, else the default avatar, so the merchant always sees a real choice.
+  const avatarChoices = effectiveChoices(selectedHostIDs, pickedAvatars, props.avatarCatalog);
   const [voiceFeedback, setVoiceFeedback] = useState("");
   const castDisplayName =
     selectedHostIDs.length > 1
@@ -142,6 +153,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     setCreatedSessionID("");
     const savedDestinationIDs = destinationIDsFromStream(selectedStream, destinations);
     setSelectedHostIDs(castFromStream(selectedStream, activeHost.id));
+    setPickedAvatars(choicesFromCast(selectedStream.cast));
     setSelectedDestinationIDs(savedDestinationIDs);
     setStep(
       continuesCreatedJourney
@@ -289,7 +301,11 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   async function continueFromKolStep() {
     if (creatingNew) {
       if (!creationIdentity) return;
-      const sessionID = await props.onCreateGuidedSession(selectedHostIDs, creationIdentity);
+      const sessionID = await props.onCreateGuidedSession(
+        selectedHostIDs,
+        creationIdentity,
+        avatarChoices,
+      );
       if (!sessionID) return;
       freshJourneyStreamID.current = sessionID;
       setCreatedSessionID(sessionID);
@@ -297,7 +313,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
       setStep(1);
       return;
     }
-    if (await props.onSaveCast(selectedHostIDs)) setStep(1);
+    if (await props.onSaveCast(selectedHostIDs, avatarChoices)) setStep(1);
   }
 
   const connectedChannelCount =
@@ -620,6 +636,11 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
               canOperate={canOperate && (!creatingNew || Boolean(creationIdentity))}
               busy={busyAction === "studio-cast-save" || busyAction === "studio-session-create"}
               creatingNew={creatingNew}
+              avatarCatalog={props.avatarCatalog}
+              avatarChoices={avatarChoices}
+              onAvatarChange={(hostID, item) =>
+                setPickedAvatars((current) => ({ ...current, [hostID]: choiceFromAvatar(item) }))
+              }
               onChange={setSelectedHostIDs}
               onContinue={() => void continueFromKolStep()}
               onManageHosts={props.onOpenHosts}

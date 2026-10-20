@@ -46,10 +46,12 @@ export function guidedCreateSignature(
   tenantID: string,
   hostIDs: string[],
   identity: GuidedSessionIdentity,
+  choices: Record<string, { avatar_catalog_id: string; voice_id: string }> = {},
 ) {
   return JSON.stringify([
     tenantID,
     hostIDs,
+    hostIDs.map((id) => [choices[id]?.avatar_catalog_id ?? "", choices[id]?.voice_id ?? ""]),
     identity.platform,
     identity.platform_account_id,
     identity.platform === "facebook" ? identity.platform_connection_id : "",

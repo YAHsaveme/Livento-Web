@@ -1,6 +1,8 @@
 import { Bot, Check, Plus, Users } from "lucide-react";
 import grahamPortrait from "../../../assets/liveavatar-graham-black-suit.webp";
-import type { AIHost, AIHostConfig } from "../../types";
+import type { AIHost, AIHostConfig, AvatarCatalogItem } from "../../types";
+import type { AvatarChoices } from "../../features/avatar-picker/logic";
+import { AvatarPicker } from "./AvatarPicker";
 
 const maxCastSize = 4;
 const demoPortraitByHostID: Record<string, string> = {
@@ -14,7 +16,10 @@ export function StudioKolStep({
   canOperate,
   busy,
   creatingNew,
+  avatarCatalog,
+  avatarChoices,
   onChange,
+  onAvatarChange,
   onContinue,
   onManageHosts,
 }: {
@@ -24,7 +29,11 @@ export function StudioKolStep({
   canOperate: boolean;
   busy: boolean;
   creatingNew: boolean;
+  avatarCatalog: AvatarCatalogItem[];
+  /** Effective pick per selected host (explicit pick or the default). */
+  avatarChoices: AvatarChoices;
   onChange: (ids: string[]) => void;
+  onAvatarChange: (hostID: string, item: AvatarCatalogItem) => void;
   onContinue: () => void;
   onManageHosts: () => void;
 }) {
@@ -114,6 +123,30 @@ export function StudioKolStep({
           </button>
         </div>
       )}
+
+      {avatarCatalog.length > 0 &&
+        selectedIDs.map((hostID) => {
+          const host = hosts.find((item) => item.id === hostID);
+          if (!host) return null;
+          return (
+            <section
+              className="studio-avatar-choice"
+              key={hostID}
+              aria-labelledby={`studio-avatar-title-${hostID}`}
+            >
+              <h2 id={`studio-avatar-title-${hostID}`}>Nhân vật AI cho {host.name}</h2>
+              <p>Nhân vật và giọng nói chỉ áp dụng cho phiên này. Mỗi phiên có thể chọn khác nhau.</p>
+              <AvatarPicker
+                idPrefix={`studio-avatar-${hostID}`}
+                label={`Nhân vật AI cho ${host.name}`}
+                items={avatarCatalog}
+                value={avatarChoices[hostID]?.avatar_catalog_id ?? ""}
+                disabled={!canOperate}
+                onChange={(item) => onAvatarChange(hostID, item)}
+              />
+            </section>
+          );
+        })}
 
       <footer className="studio-step-footer">
         <div className="studio-step-footer-copy">

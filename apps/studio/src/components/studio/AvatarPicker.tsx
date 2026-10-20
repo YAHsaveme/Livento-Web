@@ -1,0 +1,82 @@
+import { Lock, UserRound } from "lucide-react";
+import { useRef, type KeyboardEvent } from "react";
+import { lockedReasonText, nextAvatarIndex } from "../../features/avatar-picker/logic";
+import type { AvatarCatalogItem } from "../../types";
+
+/** Radio group of catalog avatars: arrow keys move between usable cards, a locked card stays focusable. */
+export function AvatarPicker({
+  idPrefix,
+  label,
+  items,
+  value,
+  disabled,
+  onChange,
+}: {
+  idPrefix: string;
+  label: string;
+  items: AvatarCatalogItem[];
+  value: string;
+  disabled?: boolean;
+  onChange: (item: AvatarCatalogItem) => void;
+}) {
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const tabStop = Math.max(
+    0,
+    items.findIndex((item) => item.id === value && item.eligible),
+  );
+
+  function move(event: KeyboardEvent, index: number) {
+    const target = nextAvatarIndex(items, index, event.key);
+    if (target === null || disabled) return;
+    event.preventDefault();
+    onChange(items[target]);
+    refs.current[target]?.focus();
+  }
+
+  return (
+    <div className="avatar-picker" role="radiogroup" aria-label={label}>
+      {items.map((item, index) => {
+        const selected = value === item.id;
+        return (
+          <button
+            key={item.id}
+            ref={(node) => {
+              refs.current[index] = node;
+            }}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            aria-disabled={!item.eligible || disabled}
+            aria-describedby={item.eligible ? undefined : `${idPrefix}-lock-${item.id}`}
+            tabIndex={index === tabStop ? 0 : -1}
+            className={`avatar-card${selected ? " is-selected" : ""}${item.eligible ? "" : " is-locked"}`}
+            onClick={() => {
+              if (item.eligible && !disabled) onChange(item);
+            }}
+            onKeyDown={(event) => move(event, index)}
+          >
+            {item.thumbnail_url ? (
+              <img src={item.thumbnail_url} alt="" loading="lazy" />
+            ) : (
+              <span className="avatar-card__placeholder" aria-hidden="true">
+                <UserRound size={32} />
+              </span>
+            )}
+            <strong>{item.display_name}</strong>
+            <span className="avatar-card__meta">
+              {item.gender === "female" ? "Nữ" : item.gender === "male" ? "Nam" : item.gender}
+              {item.suggested_voice_id ? ` · Giọng ${item.suggested_voice_id}` : ""}
+            </span>
+            <q>{item.sample_line}</q>
+            {!item.eligible && (
+              <span className="avatar-card__lock" id={`${idPrefix}-lock-${item.id}`}>
+                <Lock size={14} aria-hidden="true" />{" "}
+                {lockedReasonText[item.locked_reason ?? ""] ?? "Cần nâng cấp gói"}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
