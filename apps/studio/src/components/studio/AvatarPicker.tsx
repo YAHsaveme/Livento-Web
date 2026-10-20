@@ -23,10 +23,10 @@ export function AvatarPicker({
   onChange: (item: AvatarCatalogItem) => void;
 }) {
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
-  const tabStop = Math.max(
-    0,
-    items.findIndex((item) => item.id === value && item.eligible),
-  );
+  // The selected card is the tab stop even if it became locked (a saved choice), so keyboard users can reach it.
+  const selectedIndex = items.findIndex((item) => item.id === value);
+  const firstUsable = items.findIndex((item) => item.eligible);
+  const tabStop = selectedIndex >= 0 ? selectedIndex : Math.max(0, firstUsable);
 
   function move(event: KeyboardEvent, index: number) {
     const target = nextAvatarIndex(items, index, event.key);

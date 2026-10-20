@@ -20,7 +20,7 @@ export const statusOrder = [
   "ended",
 ];
 
-export const maxStudioCastMembers = 4;
+export const maxStudioCastMembers = 1;
 
 export const voiceProfileStoragePrefix = "livento.voice-profile";
 

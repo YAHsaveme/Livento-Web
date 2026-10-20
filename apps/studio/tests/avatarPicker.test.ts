@@ -160,3 +160,19 @@ test("a new session clears earlier picks and the picker is locked while saving",
   );
   assert.match(step, /disabled=\{!canOperate \|\| busy\}/);
 });
+
+test("the wizard is single-KOL and shows loading and the current choice in plain words", () => {
+  const step = readFileSync(
+    new URL("../src/components/studio/StudioKolStep.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(step, /const maxCastSize = 1;/);
+  assert.match(step, /role="status"/);
+  assert.match(step, /Đang chọn:/);
+  assert.doesNotMatch(step, /Mặc định cho phiên này|Đồng dẫn/);
+  const picker = readFileSync(
+    new URL("../src/components/studio/AvatarPicker.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(picker, /selectedIndex >= 0 \? selectedIndex/);
+});

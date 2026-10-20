@@ -8,7 +8,8 @@ import {
 } from "../../features/avatar-picker/logic";
 import { AvatarPicker, type PickerItem } from "./AvatarPicker";
 
-const maxCastSize = 4;
+// One KOL presents a session: a channel streams one session at a time with one presenter.
+const maxCastSize = 1;
 const demoPortraitByHostID: Record<string, string> = {
   "host-mai-001": grahamPortrait,
 };
@@ -50,12 +51,9 @@ export function StudioKolStep({
       (config) => config.ai_host_id === hostID && config.status === "active",
     );
     if (!canOperate || !hasConfig) return;
-    if (!selectedIDs.includes(hostID) && selectedIDs.length >= maxCastSize) return;
-    onChange(
-      selectedIDs.includes(hostID)
-        ? selectedIDs.filter((id) => id !== hostID)
-        : [...selectedIDs, hostID],
-    );
+    // Choosing another KOL replaces the current one; the KOL of a session cannot be cleared.
+    if (selectedIDs.includes(hostID)) return;
+    onChange([hostID]);
   }
 
   return (
@@ -66,9 +64,8 @@ export function StudioKolStep({
         </span>
         <h1 id="studio-kol-title">Chọn KOL AI</h1>
         <p>
-          KOL AI là người dẫn bán hàng ảo của bạn. Chọn người dẫn chính và tối đa ba người dẫn phụ,
-          rồi chọn nhân vật hiển thị cho từng người. Tín hiệu live hiện do người dẫn chính điều
-          khiển.
+          KOL AI là người dẫn bán hàng ảo của bạn. Mỗi phiên có một người dẫn; chọn KOL rồi chọn
+          nhân vật hiển thị. Chúng tôi đã chọn sẵn một nhân vật, bạn có thể đổi nếu muốn.
         </p>
       </header>
 
@@ -90,10 +87,7 @@ export function StudioKolStep({
                 aria-checked={selected}
                 onClick={() => toggleHost(host.id)}
                 disabled={
-                  !canOperate ||
-                  busy ||
-                  !hasConfig ||
-                  (!selected && selectedIDs.length >= maxCastSize)
+                  !canOperate || busy || !hasConfig
                 }
               >
                 <span className="studio-kol-portrait">
@@ -112,13 +106,7 @@ export function StudioKolStep({
                   </span>
                   <small>{host.description || "KOL AI của doanh nghiệp"}</small>
                   <span className={hasConfig ? "studio-readiness ready" : "studio-readiness"}>
-                    {primary
-                      ? "KOL chính"
-                      : selected
-                        ? "Đồng dẫn"
-                        : hasConfig
-                          ? "Sẵn sàng"
-                          : "Cần cấu hình"}
+                    {primary ? "Đang chọn" : hasConfig ? "Sẵn sàng" : "Cần cấu hình"}
                   </span>
                 </span>
               </button>
@@ -136,6 +124,11 @@ export function StudioKolStep({
         </div>
       )}
 
+      {avatarCatalogStatus === "loading" && (
+        <p className="studio-step-status" role="status">
+          Đang tải danh sách nhân vật AI...
+        </p>
+      )}
       {avatarCatalogStatus === "error" && (
         <div className="studio-step-alert" role="alert">
           <p>Không tải được danh sách nhân vật AI. Bạn cần chọn nhân vật trước khi tạo phiên.</p>
@@ -173,7 +166,7 @@ export function StudioKolStep({
               <h2 id={`studio-avatar-title-${hostID}`}>Nhân vật AI cho {host.name}</h2>
               <p>
                 {known
-                  ? `Mặc định cho phiên này: ${known.display_name}${
+                  ? `Đang chọn: ${known.display_name}${
                       known.suggested_voice_id ? ` · giọng ${known.suggested_voice_id}` : ""
                     }. Bạn có thể đổi bên dưới; lựa chọn chỉ áp dụng cho phiên này.`
                   : chosen
@@ -195,8 +188,8 @@ export function StudioKolStep({
       <footer className="studio-step-footer">
         <div className="studio-step-footer-copy">
           <p>
-            {selectedIDs.length}/{maxCastSize} KOL đã chọn. KOL đầu tiên sẽ là người dẫn chính; bạn
-            có thể thay toàn bộ đội hình khi phiên còn chỉnh sửa được.
+            Phiên này sẽ do KOL đang chọn dẫn. Bạn có thể đổi KOL hoặc nhân vật khi phiên còn chỉnh sửa
+            được.
           </p>
         </div>
         <button
