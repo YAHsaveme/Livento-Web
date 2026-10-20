@@ -30,6 +30,7 @@ import {
 } from "./executionOutcome";
 import { refreshExecutionState, sendExecutionCommand } from "./runtime";
 import { maxStudioCastMembers, studioCastFromHosts, waitForActiveEgress } from "./support";
+import { sameCastChoices, type AvatarChoices } from "../avatar-picker/logic";
 import {
   guidedCreateSignature,
   requireFacebookMediaReady,
@@ -258,13 +259,14 @@ export function createProjectsActions(context: ProjectsContext) {
   async function createGuidedSession(
     hostIDs: string[],
     identity: GuidedSessionIdentity,
+    choices: AvatarChoices,
   ): Promise<string | null> {
     if (hostIDs.length > maxStudioCastMembers) {
       setToast(`Mỗi phiên hỗ trợ tối đa ${maxStudioCastMembers} KOL AI.`);
       return null;
     }
     const primaryHostID = hostIDs[0];
-    const { members: cast, missingHostIDs } = studioCastFromHosts(hostIDs, configs);
+    const { members: cast, missingHostIDs } = studioCastFromHosts(hostIDs, configs, [], choices);
     const config = cast[0];
     if (!primaryHostID || !config || missingHostIDs.length > 0) {
       setToast(
@@ -272,7 +274,7 @@ export function createProjectsActions(context: ProjectsContext) {
       );
       return null;
     }
-    const signature = guidedCreateSignature(activeTenantID, hostIDs, identity);
+    const signature = guidedCreateSignature(activeTenantID, hostIDs, identity, choices);
     let attempt = guidedCreateAttemptRef.current;
     if (!attempt || attempt.signature !== signature) {
       const now = new Date();
@@ -312,17 +314,15 @@ export function createProjectsActions(context: ProjectsContext) {
     return created?.id || null;
   }
 
-  async function saveStudioCast(hostIDs: string[]): Promise<boolean> {
+  async function saveStudioCast(hostIDs: string[], choices: AvatarChoices): Promise<boolean> {
     if (hostIDs.length > maxStudioCastMembers) {
       setToast(`Mỗi phiên hỗ trợ tối đa ${maxStudioCastMembers} KOL AI.`);
       return false;
     }
+    // Nothing changed: do not re-submit a choice the server may no longer accept for new picks
+    // (a retired avatar or a lapsed plan keeps working for the session that already saved it).
+    if (sameCastChoices(selectedStream.cast, hostIDs, choices)) return true;
     if (!["draft", "scheduled"].includes(selectedStream.status)) {
-      const existingIDs = (selectedStream.cast || []).map((member) => member.ai_host_id);
-      const unchanged =
-        existingIDs.length === hostIDs.length &&
-        existingIDs.every((id, index) => id === hostIDs[index]);
-      if (unchanged) return true;
       setToast(
         "Phiên đã bắt đầu chuẩn bị nên không thể đổi đội hình. Hãy tạo phiên mới để chọn thêm KOL AI.",
       );
@@ -332,6 +332,7 @@ export function createProjectsActions(context: ProjectsContext) {
       hostIDs,
       configs,
       selectedStream.cast || [],
+      choices,
     );
     if (missingHostIDs.length > 0) {
       setToast("Mỗi KOL trong đội hình cần một cấu hình đang hoạt động trước khi lưu.");

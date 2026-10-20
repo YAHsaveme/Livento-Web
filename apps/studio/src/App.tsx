@@ -131,6 +131,7 @@ import type {
   LiveMetric,
   ModerationQueueEvent,
   ModerationQueueItem,
+  AvatarCatalogItem,
   Platform,
   PlatformIntegrationStatus,
   PlatformOAuthConnection,
@@ -180,6 +181,11 @@ function MerchantApp() {
     "loading",
   );
   const [studioError, setStudioError] = useState("");
+  const [avatarCatalog, setAvatarCatalog] = useState<AvatarCatalogItem[]>([]);
+  const [avatarCatalogStatus, setAvatarCatalogStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
+  const [avatarCatalogAttempt, setAvatarCatalogAttempt] = useState(0);
   const [activeTenantID, setActiveTenantID] = useState(defaultTenantID);
   // The open tab lives in the browser history, so Back returns to the previous tab (not to the login
   // page) and a reload stays on the same tab.
@@ -243,6 +249,27 @@ function MerchantApp() {
   useEffect(() => {
     productUsageRef.current?.trackScreen(activeModule);
   }, [activeModule, studioPhase, activeTenantID, analyticsPreference]);
+  useEffect(() => {
+    if (studioPhase !== "ready" || !activeTenantID) return;
+    let current = true;
+    setAvatarCatalogStatus("loading");
+    api
+      .listAvatarCatalog(activeTenantID)
+      .then((items) => {
+        if (!current) return;
+        setAvatarCatalog(items);
+        setAvatarCatalogStatus("ready");
+      })
+      .catch(() => {
+        // Not a silent fallback: the merchant must know which presenter the session will use.
+        if (!current) return;
+        setAvatarCatalog([]);
+        setAvatarCatalogStatus("error");
+      });
+    return () => {
+      current = false;
+    };
+  }, [studioPhase, activeTenantID, avatarCatalogAttempt]);
   const [connection, setConnection] = useState<ConnectionMode>("checking");
   const [workspaces, setWorkspaces] = useState(seedWorkspaces);
   const [members, setMembers] = useState(seedMembers);
@@ -1213,9 +1240,12 @@ function MerchantApp() {
               onSelectStream={setSelectedStreamID}
               onSelectAvatar={setSelectedAvatarID}
               onRefresh={() => void refreshProfessionalStudio()}
-              onCreateGuidedSession={(hostIDs, identity) => {
+              avatarCatalog={avatarCatalog}
+              avatarCatalogStatus={avatarCatalogStatus}
+              onRetryAvatarCatalog={() => setAvatarCatalogAttempt((count) => count + 1)}
+              onCreateGuidedSession={(hostIDs, identity, choices) => {
                 productUsageRef.current?.trackFeature("project_create", "live-studio");
-                return createGuidedSession(hostIDs, identity);
+                return createGuidedSession(hostIDs, identity, choices);
               }}
               onDuplicateProject={duplicateStudioProject}
               onSaveProject={saveStudioProject}

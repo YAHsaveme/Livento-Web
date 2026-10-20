@@ -1,8 +1,15 @@
 import { Bot, Check, Plus, Users } from "lucide-react";
 import grahamPortrait from "../../../assets/liveavatar-graham-black-suit.webp";
-import type { AIHost, AIHostConfig } from "../../types";
+import type { AIHost, AIHostConfig, AvatarCatalogItem } from "../../types";
+import {
+  castHasDistinctAvatars,
+  takenByOthers,
+  type AvatarChoices,
+} from "../../features/avatar-picker/logic";
+import { AvatarPicker, type PickerItem } from "./AvatarPicker";
 
-const maxCastSize = 4;
+// One KOL presents a session: a channel streams one session at a time with one presenter.
+const maxCastSize = 1;
 const demoPortraitByHostID: Record<string, string> = {
   "host-mai-001": grahamPortrait,
 };
@@ -14,7 +21,12 @@ export function StudioKolStep({
   canOperate,
   busy,
   creatingNew,
+  avatarCatalog,
+  avatarCatalogStatus,
+  avatarChoices,
   onChange,
+  onAvatarChange,
+  onRetryCatalog,
   onContinue,
   onManageHosts,
 }: {
@@ -24,7 +36,13 @@ export function StudioKolStep({
   canOperate: boolean;
   busy: boolean;
   creatingNew: boolean;
+  avatarCatalog: AvatarCatalogItem[];
+  avatarCatalogStatus: "loading" | "ready" | "error";
+  /** Effective pick per selected host (explicit pick or the default). */
+  avatarChoices: AvatarChoices;
   onChange: (ids: string[]) => void;
+  onAvatarChange: (hostID: string, item: AvatarCatalogItem) => void;
+  onRetryCatalog: () => void;
   onContinue: () => void;
   onManageHosts: () => void;
 }) {
@@ -33,12 +51,9 @@ export function StudioKolStep({
       (config) => config.ai_host_id === hostID && config.status === "active",
     );
     if (!canOperate || !hasConfig) return;
-    if (!selectedIDs.includes(hostID) && selectedIDs.length >= maxCastSize) return;
-    onChange(
-      selectedIDs.includes(hostID)
-        ? selectedIDs.filter((id) => id !== hostID)
-        : [...selectedIDs, hostID],
-    );
+    // Choosing another KOL replaces the current one; the KOL of a session cannot be cleared.
+    if (selectedIDs.includes(hostID)) return;
+    onChange([hostID]);
   }
 
   return (
@@ -49,8 +64,8 @@ export function StudioKolStep({
         </span>
         <h1 id="studio-kol-title">Chọn KOL AI</h1>
         <p>
-          Chọn KOL chính và lưu tối đa ba đồng dẫn cho kịch bản, bố cục hoặc video. Tín hiệu live
-          hiện do KOL chính điều khiển.
+          KOL AI là người dẫn bán hàng ảo của bạn. Mỗi phiên có một người dẫn; chọn KOL rồi chọn
+          nhân vật hiển thị. Chúng tôi đã chọn sẵn một nhân vật, bạn có thể đổi nếu muốn.
         </p>
       </header>
 
@@ -71,9 +86,7 @@ export function StudioKolStep({
                 role="checkbox"
                 aria-checked={selected}
                 onClick={() => toggleHost(host.id)}
-                disabled={
-                  !canOperate || !hasConfig || (!selected && selectedIDs.length >= maxCastSize)
-                }
+                disabled={!canOperate || busy || !hasConfig}
               >
                 <span className="studio-kol-portrait">
                   {portrait ? (
@@ -91,13 +104,7 @@ export function StudioKolStep({
                   </span>
                   <small>{host.description || "KOL AI của doanh nghiệp"}</small>
                   <span className={hasConfig ? "studio-readiness ready" : "studio-readiness"}>
-                    {primary
-                      ? "KOL chính"
-                      : selected
-                        ? "Đồng dẫn"
-                        : hasConfig
-                          ? "Sẵn sàng"
-                          : "Cần cấu hình"}
+                    {primary ? "Đang chọn" : hasConfig ? "Sẵn sàng" : "Cần cấu hình"}
                   </span>
                 </span>
               </button>
@@ -115,18 +122,85 @@ export function StudioKolStep({
         </div>
       )}
 
+      {avatarCatalogStatus === "loading" && (
+        <p className="studio-step-status" role="status">
+          Đang tải danh sách nhân vật AI...
+        </p>
+      )}
+      {avatarCatalogStatus === "error" && (
+        <div className="studio-step-alert" role="alert">
+          <p>Không tải được danh sách nhân vật AI. Bạn cần chọn nhân vật trước khi tạo phiên.</p>
+          <button type="button" className="studio-secondary-button" onClick={onRetryCatalog}>
+            Thử lại
+          </button>
+        </div>
+      )}
+      {avatarCatalogStatus === "ready" && !avatarCatalog.some((item) => item.eligible) && (
+        <div className="studio-step-alert" role="alert">
+          <p>
+            Chưa có nhân vật AI nào khả dụng cho gói hiện tại. Hãy liên hệ hỗ trợ hoặc nâng cấp gói.
+          </p>
+        </div>
+      )}
+      {avatarCatalog.length > 0 &&
+        selectedIDs.map((hostID) => {
+          const host = hosts.find((item) => item.id === hostID);
+          if (!host) return null;
+          const taken = takenByOthers(hostID, avatarChoices);
+          const chosen = avatarChoices[hostID];
+          const items: PickerItem[] = avatarCatalog.map((item) => {
+            const holder = taken[item.id] && hosts.find((entry) => entry.id === taken[item.id]);
+            return holder
+              ? { ...item, eligible: false, note: `Đang dùng cho ${holder.name}` }
+              : item;
+          });
+          const known = avatarCatalog.find((item) => item.id === chosen?.avatar_catalog_id);
+          return (
+            <section
+              className="studio-avatar-choice"
+              key={hostID}
+              aria-labelledby={`studio-avatar-title-${hostID}`}
+            >
+              <h2 id={`studio-avatar-title-${hostID}`}>Nhân vật AI cho {host.name}</h2>
+              <p>
+                {known
+                  ? `Đang chọn: ${known.display_name}${
+                      known.suggested_voice_id ? ` · giọng ${known.suggested_voice_id}` : ""
+                    }. Bạn có thể đổi bên dưới; lựa chọn chỉ áp dụng cho phiên này.`
+                  : chosen
+                    ? "Nhân vật đã chọn trước đây không còn trong danh sách. Phiên này vẫn dùng được; chọn nhân vật khác nếu muốn đổi."
+                    : "Chưa có nhân vật khả dụng cho KOL này."}
+              </p>
+              <AvatarPicker
+                idPrefix={`studio-avatar-${hostID}`}
+                label={`Nhân vật AI cho ${host.name}`}
+                items={items}
+                value={chosen?.avatar_catalog_id ?? ""}
+                disabled={!canOperate || busy}
+                onChange={(item) => onAvatarChange(hostID, item)}
+              />
+            </section>
+          );
+        })}
+
       <footer className="studio-step-footer">
         <div className="studio-step-footer-copy">
           <p>
-            {selectedIDs.length}/{maxCastSize} KOL đã chọn. KOL đầu tiên sẽ là người dẫn chính; bạn
-            có thể thay toàn bộ đội hình khi phiên còn chỉnh sửa được.
+            Phiên này sẽ do KOL đang chọn dẫn. Bạn có thể đổi KOL hoặc nhân vật khi phiên còn chỉnh
+            sửa được.
           </p>
         </div>
         <button
           type="button"
           className="studio-primary-button"
           onClick={onContinue}
-          disabled={!canOperate || selectedIDs.length === 0 || busy}
+          disabled={
+            !canOperate ||
+            selectedIDs.length === 0 ||
+            busy ||
+            avatarCatalogStatus !== "ready" ||
+            !castHasDistinctAvatars(selectedIDs, avatarChoices)
+          }
         >
           {busy ? "Đang lưu..." : creatingNew ? "Tạo phiên và tiếp tục" : "Lưu và tiếp tục"}
         </button>

@@ -151,6 +151,21 @@ export interface AIHostConfig {
   created_at?: string;
 }
 
+/** Public picker row: the API never exposes provider references, only what a merchant needs to choose. */
+export interface AvatarCatalogItem {
+  id: string;
+  slug: string;
+  display_name: string;
+  gender: string;
+  language: string;
+  thumbnail_url?: string;
+  sample_line: string;
+  tier: "standard" | "premium";
+  suggested_voice_id?: string;
+  eligible: boolean;
+  locked_reason?: string;
+}
+
 export type StreamCastRole = "primary" | "cohost";
 
 export interface StreamCastMember {
@@ -159,6 +174,9 @@ export interface StreamCastMember {
   stream_session_id?: string;
   ai_host_id: string;
   ai_host_config_id: string;
+  /** The merchant's avatar and voice for this session; absent falls back to the host config. */
+  avatar_catalog_id?: string;
+  voice_id?: string;
   role: StreamCastRole;
   position: number;
   created_by?: string;
