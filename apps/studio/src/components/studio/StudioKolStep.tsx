@@ -86,9 +86,7 @@ export function StudioKolStep({
                 role="checkbox"
                 aria-checked={selected}
                 onClick={() => toggleHost(host.id)}
-                disabled={
-                  !canOperate || busy || !hasConfig
-                }
+                disabled={!canOperate || busy || !hasConfig}
               >
                 <span className="studio-kol-portrait">
                   {portrait ? (
@@ -188,8 +186,8 @@ export function StudioKolStep({
       <footer className="studio-step-footer">
         <div className="studio-step-footer-copy">
           <p>
-            Phiên này sẽ do KOL đang chọn dẫn. Bạn có thể đổi KOL hoặc nhân vật khi phiên còn chỉnh sửa
-            được.
+            Phiên này sẽ do KOL đang chọn dẫn. Bạn có thể đổi KOL hoặc nhân vật khi phiên còn chỉnh
+            sửa được.
           </p>
         </div>
         <button
