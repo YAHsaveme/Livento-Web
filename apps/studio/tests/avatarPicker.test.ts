@@ -76,5 +76,8 @@ test("creating a config pins the avatar only when one is chosen", () => {
     new URL("../src/features/studio-actions/hosts.ts", import.meta.url),
     "utf8",
   );
-  assert.match(source, /\.\.\.\(avatarCatalogID \? \{ avatar_catalog_id: avatarCatalogID \} : \{\}\)/);
+  assert.match(
+    source,
+    /\.\.\.\(avatarCatalogID \? \{ avatar_catalog_id: avatarCatalogID \} : \{\}\)/,
+  );
 });
