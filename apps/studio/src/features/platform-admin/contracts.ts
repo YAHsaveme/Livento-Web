@@ -1019,9 +1019,7 @@ export function parseAdminRevenueOrders(value: unknown): AdminRevenueOrdersV2 {
     nullableDate(item.paid_at) &&
     oneOf(item.status, ["paid", "pending", "failed", "cancelled", "expired"]) &&
     nonNegativeNumber(item.amount_vnd) &&
-    typeof item.currency === "string" &&
-    item.currency.length > 0 &&
-    item.currency.length <= 16 &&
+    item.currency === "VND" &&
     oneOf(item.provider, ["momo", "payos"]) &&
     typeof item.plan_code === "string" &&
     item.plan_code.length > 0 &&
