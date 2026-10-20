@@ -135,7 +135,9 @@ export function StudioKolStep({
               aria-labelledby={`studio-avatar-title-${hostID}`}
             >
               <h2 id={`studio-avatar-title-${hostID}`}>Nhân vật AI cho {host.name}</h2>
-              <p>Nhân vật và giọng nói chỉ áp dụng cho phiên này. Mỗi phiên có thể chọn khác nhau.</p>
+              <p>
+                Nhân vật và giọng nói chỉ áp dụng cho phiên này. Mỗi phiên có thể chọn khác nhau.
+              </p>
               <AvatarPicker
                 idPrefix={`studio-avatar-${hostID}`}
                 label={`Nhân vật AI cho ${host.name}`}
