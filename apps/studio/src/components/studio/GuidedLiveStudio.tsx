@@ -572,8 +572,8 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
           events={props.realtimeEvents}
           realtimeState={props.realtimeState}
           realtimeDetail={props.realtimeDetail}
-          viewerCount={props.viewers.summary?.latest_viewers || 0}
-          peakViewerCount={props.viewers.summary?.peak_viewers || 0}
+          viewerCount={props.viewers?.summary?.latest_viewers || 0}
+          peakViewerCount={props.viewers?.summary?.peak_viewers || 0}
           moderationItems={props.moderationItems}
           integrations={integrations}
           egress={egress}
