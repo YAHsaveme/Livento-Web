@@ -66,8 +66,7 @@ test("picker panel is an accessible radio group that disables locked avatars", (
   assert.match(source, /aria-checked=\{selected\}/);
   assert.match(source, /aria-disabled=\{!item\.eligible\}/);
   assert.match(source, /Cần nâng cấp gói/);
-  // an unchanged pick must not send a catalog id (the API then keeps the active pin)
-  assert.match(source, /pickedAvatar\.id !== currentAvatarID/);
+  assert.match(source, /avatarPinForCreate\(pickedAvatar, currentAvatarID\)/);
   assert.doesNotMatch(source, /dangerouslySetInnerHTML/);
 });
 
@@ -89,7 +88,8 @@ import {
   pendingConfig,
 } from "../src/features/avatar-picker/logic.ts";
 
-const item = (id: string, eligible = true) => parseAvatarCatalog({ avatars: [{ ...row, id, eligible }] })[0];
+const item = (id: string, eligible = true) =>
+  parseAvatarCatalog({ avatars: [{ ...row, id, eligible }] })[0];
 const cfg = (id: string, version: number, status: string, host = "h1", avatar?: string) =>
   ({ id, ai_host_id: host, version, status, avatar_catalog_id: avatar }) as never;
 
