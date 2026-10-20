@@ -60,7 +60,7 @@ export type StudioExperienceProps = {
   realtimeEvents: RealtimeEvent[];
   realtimeState: RealtimeConnectionState;
   realtimeDetail: string;
-  viewers: AnalyticsViewerReport;
+  viewers: AnalyticsViewerReport | null;
   moderationItems: ModerationQueueItem[];
   integrations: PlatformIntegrationStatus[];
   egress: LiveKitEgress[];

@@ -1,0 +1,22 @@
+.studio-fault-card {
+  margin: 16px;
+  padding: 16px;
+  border: 1px solid rgba(255, 190, 90, 0.4);
+  border-radius: 10px;
+  background: rgba(90, 60, 10, 0.2);
+  color: inherit;
+}
+
+.studio-fault-card p {
+  margin: 6px 0 12px;
+  opacity: 0.85;
+}
+
+.studio-realtime-notice {
+  margin: 8px 16px 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 190, 90, 0.4);
+  border-radius: 8px;
+  background: rgba(90, 60, 10, 0.2);
+  font-size: 0.9rem;
+}

@@ -21,16 +21,16 @@ interface AnalyticsContext {
     onSuccess?: (result: T) => void,
   ) => Promise<T | undefined>;
   activeTenantID: string;
-  setBudgetSummary: React.Dispatch<React.SetStateAction<BudgetSummary>>;
+  setBudgetSummary: React.Dispatch<React.SetStateAction<BudgetSummary | null>>;
   analyticsMetric: AnalyticsMetric;
   selectedStreamID: string;
-  setAnalyticsOverview: React.Dispatch<React.SetStateAction<AnalyticsOverview>>;
-  setAnalyticsSeries: React.Dispatch<React.SetStateAction<AnalyticsTimeSeries>>;
-  setAnalyticsUsage: React.Dispatch<React.SetStateAction<AnalyticsBreakdownItem[]>>;
-  setAnalyticsPlatforms: React.Dispatch<React.SetStateAction<AnalyticsBreakdownItem[]>>;
-  setAnalyticsViewers: React.Dispatch<React.SetStateAction<AnalyticsViewerReport>>;
-  setAnalyticsLatency: React.Dispatch<React.SetStateAction<AnalyticsLatencyReport>>;
-  setAnalyticsCost: React.Dispatch<React.SetStateAction<AnalyticsCostReport>>;
+  setAnalyticsOverview: React.Dispatch<React.SetStateAction<AnalyticsOverview | null>>;
+  setAnalyticsSeries: React.Dispatch<React.SetStateAction<AnalyticsTimeSeries | null>>;
+  setAnalyticsUsage: React.Dispatch<React.SetStateAction<AnalyticsBreakdownItem[] | null>>;
+  setAnalyticsPlatforms: React.Dispatch<React.SetStateAction<AnalyticsBreakdownItem[] | null>>;
+  setAnalyticsViewers: React.Dispatch<React.SetStateAction<AnalyticsViewerReport | null>>;
+  setAnalyticsLatency: React.Dispatch<React.SetStateAction<AnalyticsLatencyReport | null>>;
+  setAnalyticsCost: React.Dispatch<React.SetStateAction<AnalyticsCostReport | null>>;
   setAnalyticsWebTraffic: React.Dispatch<React.SetStateAction<WebTrafficReport | null>>;
   setAnalyticsMetric: React.Dispatch<React.SetStateAction<AnalyticsMetric>>;
   // Reports loaded: the screen may show them (until then it shows an explanation, not demo numbers).
@@ -70,7 +70,7 @@ export function createAnalyticsActions(context: AnalyticsContext) {
       "Lưu chính sách ngân sách",
       () => api.updateBudgetPolicy(activeTenantID, update),
       (policy) => {
-        setBudgetSummary((current) => ({ ...current, policy }));
+        setBudgetSummary((current) => (current ? { ...current, policy } : current));
       },
     );
   }

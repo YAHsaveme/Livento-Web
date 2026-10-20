@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { SiteRouter } from "./site/SiteRouter";
+import { ErrorBoundary } from "./studio/StudioFaults";
 import "@livento/web-contract/tokens.scss";
 import "./styles.scss";
 import "./studio-experience.scss";
@@ -14,6 +15,8 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <SiteRouter />
+    <ErrorBoundary label="LIVENTO" fullPage>
+      <SiteRouter />
+    </ErrorBoundary>
   </StrictMode>,
 );

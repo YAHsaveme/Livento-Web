@@ -46,6 +46,14 @@ import { StreamPanel } from "./components/StreamPanel";
 import { UsagePanel } from "./components/UsagePanel";
 import { WorkspacePanel } from "./components/WorkspacePanel";
 import { readOpenSession } from "./studio/openSession";
+import { ErrorBoundary, OptionalDataCard, RealtimeLossBanner } from "./studio/StudioFaults";
+import {
+  loadOptionalStartup,
+  optionalLabels,
+  realtimeLossNotice,
+  type OptionalKey,
+  type OptionalStartup,
+} from "./studio/startupData";
 import { createAnalyticsActions } from "./features/studio-actions/analytics";
 import { createBroadcastActions } from "./features/studio-actions/broadcast";
 import { createHostsActions } from "./features/studio-actions/hosts";
@@ -83,21 +91,10 @@ import {
   defaultTenantID,
   modules,
   activityEvents as seedActivity,
-  analyticsCost as seedAnalyticsCost,
-  analyticsLatency as seedAnalyticsLatency,
-  analyticsOverview as seedAnalyticsOverview,
-  analyticsPlatforms as seedAnalyticsPlatforms,
-  analyticsTimeSeries as seedAnalyticsTimeSeries,
-  analyticsUsage as seedAnalyticsUsage,
-  analyticsViewers as seedAnalyticsViewers,
   artifacts as seedArtifacts,
-  budgetSummary as seedBudgetSummary,
   aiConfigs as seedConfigs,
   aiHosts as seedHosts,
   members as seedMembers,
-  moderationItems as seedModeration,
-  platformIntegrations as seedPlatformIntegrations,
-  streamEvents as seedStreamEvents,
   streams as seedStreams,
   workspaces as seedWorkspaces,
 } from "./mockData";
@@ -295,11 +292,11 @@ function MerchantApp() {
   const [configs, setConfigs] = useState(seedConfigs);
   const [streams, setStreams] = useState(seedStreams);
   const [selectedStreamID, setSelectedStreamID] = useState(defaultSessionID);
-  const [streamEvents, setStreamEvents] = useState<StatusEvent[]>(seedStreamEvents);
-  const [moderationItems, setModerationItems] = useState<ModerationQueueItem[]>(seedModeration);
+  const [streamEvents, setStreamEvents] = useState<StatusEvent[]>([]);
+  const [moderationItems, setModerationItems] = useState<ModerationQueueItem[]>([]);
   const [approvalEvents, setApprovalEvents] = useState<Record<string, ModerationQueueEvent[]>>({});
   const [artifacts, setArtifacts] = useState<Artifact[]>(seedArtifacts);
-  const [budgetSummary, setBudgetSummary] = useState<BudgetSummary>(seedBudgetSummary);
+  const [budgetSummary, setBudgetSummary] = useState<BudgetSummary | null>(null);
   // P0-FB-021 D1: new behavior needs the Web flag AND the backend capability merchant.outcomes.v1
   // seen on this stream's execution read. Anything else keeps the pre-021 behavior.
   const [liveCreditEntry, setLiveCreditEntry] = useState<LiveCreditEntry | null>(null);
@@ -307,19 +304,17 @@ function MerchantApp() {
   const liveCredit = liveCreditForTenant(liveCreditEntry, activeTenantID);
   // True when the reports could not be read, so demo numbers are never shown as the shop's own.
   const [analyticsMissing, setAnalyticsMissing] = useState(false);
-  const [analyticsOverview, setAnalyticsOverview] =
-    useState<AnalyticsOverview>(seedAnalyticsOverview);
-  const [analyticsSeries, setAnalyticsSeries] =
-    useState<AnalyticsTimeSeries>(seedAnalyticsTimeSeries);
-  const [analyticsUsage, setAnalyticsUsage] =
-    useState<AnalyticsBreakdownItem[]>(seedAnalyticsUsage);
-  const [analyticsPlatforms, setAnalyticsPlatforms] =
-    useState<AnalyticsBreakdownItem[]>(seedAnalyticsPlatforms);
-  const [analyticsViewers, setAnalyticsViewers] =
-    useState<AnalyticsViewerReport>(seedAnalyticsViewers);
-  const [analyticsLatency, setAnalyticsLatency] =
-    useState<AnalyticsLatencyReport>(seedAnalyticsLatency);
-  const [analyticsCost, setAnalyticsCost] = useState<AnalyticsCostReport>(seedAnalyticsCost);
+  // No demo numbers as initial state: until a report is read it is null ("chưa có dữ liệu").
+  const [analyticsOverview, setAnalyticsOverview] = useState<AnalyticsOverview | null>(null);
+  const [analyticsSeries, setAnalyticsSeries] = useState<AnalyticsTimeSeries | null>(null);
+  const [analyticsUsage, setAnalyticsUsage] = useState<AnalyticsBreakdownItem[] | null>(null);
+  const [analyticsPlatforms, setAnalyticsPlatforms] = useState<AnalyticsBreakdownItem[] | null>(
+    null,
+  );
+  const [analyticsViewers, setAnalyticsViewers] = useState<AnalyticsViewerReport | null>(null);
+  const [analyticsLatency, setAnalyticsLatency] = useState<AnalyticsLatencyReport | null>(null);
+  const [analyticsCost, setAnalyticsCost] = useState<AnalyticsCostReport | null>(null);
+  const [optionalFailed, setOptionalFailed] = useState<OptionalKey[]>([]);
   const [analyticsWebTraffic, setAnalyticsWebTraffic] = useState<WebTrafficReport | null>(null);
   const [analyticsMetric, setAnalyticsMetric] = useState<AnalyticsMetric>("engagements");
   const [activity, setActivity] = useState<ActivityEvent[]>(seedActivity);
@@ -327,8 +322,7 @@ function MerchantApp() {
   const [toast, setToast] = useState("Bảng điều phối LIVENTO đã sẵn sàng.");
   const [moderationResult, setModerationResult] = useState<RuleEvaluationResult | null>(null);
   const [platformResult, setPlatformResult] = useState<PlatformRouteResponse | null>(null);
-  const [platformIntegrations, setPlatformIntegrations] =
-    useState<PlatformIntegrationStatus[]>(seedPlatformIntegrations);
+  const [platformIntegrations, setPlatformIntegrations] = useState<PlatformIntegrationStatus[]>([]);
   const [platformConnections, setPlatformConnections] = useState<PlatformOAuthConnection[]>([]);
   const [platformConnectionsLoading, setPlatformConnectionsLoading] = useState(false);
   const [platformConnectionsError, setPlatformConnectionsError] = useState("");
@@ -501,15 +495,13 @@ function MerchantApp() {
           return;
         }
         setActiveTenantID(tenantID);
-        const [memberList, hostList, streamList, queue, budget, integrationCatalog] =
-          await Promise.all([
-            api.listMembers(tenantID),
-            api.listAIHosts(tenantID),
-            api.listStreams(tenantID),
-            api.listModerationQueue(tenantID),
-            api.getBudgetSummary(tenantID),
-            api.listPlatformIntegrations(tenantID),
-          ]);
+        // Essential: Studio cannot open without these. Optional reads never reject and never block.
+        const optionalRequest = loadOptionalStartup(api, tenantID);
+        const [memberList, hostList, streamList] = await Promise.all([
+          api.listMembers(tenantID),
+          api.listAIHosts(tenantID),
+          api.listStreams(tenantID),
+        ]);
         const firstHost = hostList[0];
         const rememberedID = readOpenSession();
         const firstStream =
@@ -545,10 +537,9 @@ function MerchantApp() {
         setConfigs(configList);
         setStreams(streamList);
         setSelectedStreamID(firstStream.id);
-        setModerationItems(queue.items);
         setArtifacts([]);
-        setBudgetSummary(budget);
-        setPlatformIntegrations(integrationCatalog.items);
+        applyOptionalStartup(await optionalRequest, ["moderation", "budget", "integrations"]);
+        if (!mounted) return;
         // Reports are secondary: when analytics cannot be read the studio still opens, with the
         // reports left empty, instead of failing the whole screen.
         const soft = <T,>(request: Promise<T>) => request.catch(() => null);
@@ -733,6 +724,35 @@ function MerchantApp() {
     });
     return subscription.close;
   }, [studioPhase, connection, activeTenantID, selectedStreamID]);
+
+  function applyOptionalStartup(result: OptionalStartup, retried: OptionalKey[]) {
+    if (result.queue) setModerationItems(result.queue.items);
+    if (result.budget) setBudgetSummary(result.budget);
+    if (result.integrations) setPlatformIntegrations(result.integrations.items);
+    setOptionalFailed((known) => [
+      ...known.filter((key) => !retried.includes(key)),
+      ...result.failed,
+    ]);
+  }
+
+  async function retryOptional(key: OptionalKey) {
+    setBusyAction(`optional-${key}`);
+    try {
+      applyOptionalStartup(await loadOptionalStartup(api, activeTenantID, [key]), [key]);
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  function optionalCard(key: OptionalKey) {
+    return (
+      <OptionalDataCard
+        label={optionalLabels[key]}
+        busy={busyAction === `optional-${key}`}
+        onRetry={() => void retryOptional(key)}
+      />
+    );
+  }
 
   function addActivity(
     title: string,
@@ -1370,6 +1390,7 @@ function MerchantApp() {
           />
         );
       case "platform":
+        if (optionalFailed.includes("integrations")) return optionalCard("integrations");
         return (
           <PlatformPanel
             tenantID={activeTenantID}
@@ -1393,6 +1414,7 @@ function MerchantApp() {
           />
         );
       case "moderation":
+        if (optionalFailed.includes("moderation")) return optionalCard("moderation");
         return (
           <ModerationPanel
             items={moderationItems}
@@ -1427,6 +1449,7 @@ function MerchantApp() {
           <RealtimePanel events={activity} streamEvents={streamEvents} connection={connection} />
         );
       case "usage":
+        if (!budgetSummary) return optionalCard("budget");
         return (
           <UsagePanel
             summary={budgetSummary}
@@ -1438,7 +1461,16 @@ function MerchantApp() {
           />
         );
       case "analytics":
-        if (analyticsMissing)
+        if (
+          analyticsMissing ||
+          !analyticsOverview ||
+          !analyticsSeries ||
+          !analyticsUsage ||
+          !analyticsPlatforms ||
+          !analyticsViewers ||
+          !analyticsLatency ||
+          !analyticsCost
+        )
           return (
             <section className="studio-content-summary">
               <strong>Chưa tải được số liệu thống kê</strong>
@@ -1572,6 +1604,9 @@ function MerchantApp() {
           apiBaseURL={api.baseURL}
           onPreferenceChange={() => setAnalyticsPreference(readStudioAnalyticsPreference())}
         />
+        <RealtimeLossBanner
+          message={realtimeLossNotice(realtimeState, connection, studioPhase === "ready")}
+        />
         <TopBar
           connection={connection}
           toast={toast}
@@ -1590,7 +1625,9 @@ function MerchantApp() {
             }
           >
             {activeModule !== "live-studio" && <ModuleHeader module={activeModuleMeta} />}
-            {renderActiveModule()}
+            <ErrorBoundary key={activeModule} label={activeModuleMeta.label}>
+              {renderActiveModule()}
+            </ErrorBoundary>
           </section>
         </main>
       </div>
