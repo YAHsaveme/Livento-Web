@@ -1460,6 +1460,7 @@ test("M8 synthetic route fixtures satisfy the real delivered contracts for every
     dashboard: contracts.parseDashboard,
     overview: contracts.parseAdminOverview,
     revenue: contracts.parseAdminRevenue,
+    "revenue/orders": contracts.parseAdminRevenueOrders,
     users: contracts.parseAdminUsers,
     merchants: contracts.parseAdminMerchants,
     "feedback/summary": contracts.parseFeedbackSummary,
