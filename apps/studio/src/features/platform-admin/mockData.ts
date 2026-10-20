@@ -1,11 +1,7 @@
 // Synthetic UI samples only; no transport, credentials, PII or contract parsing.
 import type * as C from "./contracts.ts";
 import type { Communications } from "./operationsContracts.ts";
-import type {
-  AdminRangeQuery as Q,
-  AdminPagedQuery as P,
-  RevenueOrdersQuery,
-} from "./query.ts";
+import type { AdminRangeQuery as Q, AdminPagedQuery as P, RevenueOrdersQuery } from "./query.ts";
 const m = (value: number): C.MeasuredValue => ({ availability: "available", value });
 const business = (value: number): C.BusinessMeasuredValue => ({
   availability: "available",

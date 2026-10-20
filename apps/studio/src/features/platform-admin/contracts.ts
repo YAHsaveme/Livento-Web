@@ -1035,7 +1035,8 @@ export function parseAdminRevenueOrders(value: unknown): AdminRevenueOrdersV2 {
       (typeof item.customer_email_masked === "string" &&
         item.customer_email_masked.length <= 320 &&
         maskedEmailForm.test(item.customer_email_masked))) &&
-    (!("customer_id" in item) && !("email" in item));
+    !("customer_id" in item) &&
+    !("email" in item);
   if (
     !record(value) ||
     Object.keys(value).some((key) => !allowedRoot.has(key)) ||
