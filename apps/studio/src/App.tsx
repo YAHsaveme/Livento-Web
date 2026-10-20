@@ -182,7 +182,9 @@ function MerchantApp() {
   );
   const [studioError, setStudioError] = useState("");
   const [avatarCatalog, setAvatarCatalog] = useState<AvatarCatalogItem[]>([]);
-  const [avatarCatalogStatus, setAvatarCatalogStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [avatarCatalogStatus, setAvatarCatalogStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
   const [avatarCatalogAttempt, setAvatarCatalogAttempt] = useState(0);
   const [activeTenantID, setActiveTenantID] = useState(defaultTenantID);
   // The open tab lives in the browser history, so Back returns to the previous tab (not to the login
