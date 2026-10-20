@@ -1,4 +1,4 @@
-import type { AvatarCatalogItem, StreamCastMember } from "../../types";
+import type { AvatarCatalogItem, StreamCastMember, TTSVoice } from "../../types";
 
 /** What a merchant picked for one host in one session: the avatar and the voice that goes with it. */
 export interface AvatarChoice {
@@ -10,6 +10,24 @@ export type AvatarChoices = Record<string, AvatarChoice>;
 
 export function choiceFromAvatar(item: AvatarCatalogItem): AvatarChoice {
   return { avatar_catalog_id: item.id, voice_id: item.suggested_voice_id ?? "" };
+}
+
+/** The merchant overrides the voice of a choice; picking another avatar resets it via choiceFromAvatar. */
+export function withVoice(choice: AvatarChoice, voiceID: string): AvatarChoice {
+  return { ...choice, voice_id: voiceID };
+}
+
+export interface VoiceOption {
+  id: string;
+  label: string;
+}
+
+/** Select options; a current voice missing from the loaded list stays selectable as the first option. */
+export function voiceOptions(voices: TTSVoice[], current: string): VoiceOption[] {
+  const options = voices.map((voice) => ({ id: voice.id, label: voice.name }));
+  if (current && !voices.some((voice) => voice.id === current))
+    options.unshift({ id: current, label: `${current} (đang dùng)` });
+  return options;
 }
 
 /** The pre-selected avatar: the first one the workspace may use, so a session always shows an explicit choice. */

@@ -274,6 +274,7 @@ export function GuidedFacebookFixture() {
     ],
     avatarCatalogStatus: "ready",
     onRetryAvatarCatalog: () => undefined,
+    ttsVoices: { voices: [], available: false },
     onCreateGuidedSession: projects.createGuidedSession,
     onSaveProject: projects.saveStudioProject,
     onSaveCast: projects.saveStudioCast,

@@ -1,9 +1,16 @@
 import { workspaces } from "../mockData";
-import type { AIRuntimeAvatar, AvatarCatalogItem } from "../types";
+import type { AIRuntimeAvatar, AvatarCatalogItem, TTSVoiceList } from "../types";
 import { parseAvatarCatalog } from "./avatarCatalog";
+import { noVoices, parseTTSVoices } from "./ttsVoices";
 import { mockAvatarCatalog } from "../mockAvatarCatalog";
 import type { ApiTransport } from "./transport";
 import { asArray } from "./helpers";
+
+const mockTTSVoices = [
+  { id: "Hải Đăng", name: "Hải Đăng", language: "vi", gender: "male" },
+  { id: "Trúc Ly", name: "Trúc Ly", language: "vi", gender: "female" },
+  { id: "Minh Khang", name: "Minh Khang", language: "vi", gender: "male" },
+];
 
 export function createAvatarsApi(transport: ApiTransport) {
   const actions = {
@@ -13,6 +20,19 @@ export function createAvatarsApi(transport: ApiTransport) {
         { mock: { avatars: mockAvatarCatalog } },
       );
       return parseAvatarCatalog(result);
+    },
+
+    /** Voices the TTS server offers; an error or an off server is "unavailable", never a thrown failure. */
+    async listTTSVoices(tenantID: string): Promise<TTSVoiceList> {
+      try {
+        const result = await transport.request<unknown>(
+          `/workspaces/${tenantID}/ai-runtime/tts-voices`,
+          { mock: { available: true, voices: mockTTSVoices }, fallbackOnError: false },
+        );
+        return parseTTSVoices(result);
+      } catch {
+        return noVoices;
+      }
     },
 
     async createAIRuntimeAvatar(

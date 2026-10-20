@@ -1,9 +1,10 @@
 import { Bot, Check, Plus, Users } from "lucide-react";
 import grahamPortrait from "../../../assets/liveavatar-graham-black-suit.webp";
-import type { AIHost, AIHostConfig, AvatarCatalogItem } from "../../types";
+import type { AIHost, AIHostConfig, AvatarCatalogItem, TTSVoiceList } from "../../types";
 import {
   castHasDistinctAvatars,
   takenByOthers,
+  voiceOptions,
   type AvatarChoices,
 } from "../../features/avatar-picker/logic";
 import { AvatarPicker, type PickerItem } from "./AvatarPicker";
@@ -24,8 +25,10 @@ export function StudioKolStep({
   avatarCatalog,
   avatarCatalogStatus,
   avatarChoices,
+  ttsVoices,
   onChange,
   onAvatarChange,
+  onVoiceChange,
   onRetryCatalog,
   onContinue,
   onManageHosts,
@@ -40,8 +43,10 @@ export function StudioKolStep({
   avatarCatalogStatus: "loading" | "ready" | "error";
   /** Effective pick per selected host (explicit pick or the default). */
   avatarChoices: AvatarChoices;
+  ttsVoices: TTSVoiceList;
   onChange: (ids: string[]) => void;
   onAvatarChange: (hostID: string, item: AvatarCatalogItem) => void;
+  onVoiceChange: (hostID: string, voiceID: string) => void;
   onRetryCatalog: () => void;
   onContinue: () => void;
   onManageHosts: () => void;
@@ -179,6 +184,33 @@ export function StudioKolStep({
                 disabled={!canOperate || busy}
                 onChange={(item) => onAvatarChange(hostID, item)}
               />
+              {chosen && (
+                <div className="studio-voice-choice">
+                  {ttsVoices.available && ttsVoices.voices.length > 0 ? (
+                    <>
+                      <label htmlFor={`studio-voice-${hostID}`}>Giọng nói</label>
+                      <select
+                        id={`studio-voice-${hostID}`}
+                        value={chosen.voice_id}
+                        disabled={!canOperate || busy}
+                        onChange={(event) => onVoiceChange(hostID, event.target.value)}
+                      >
+                        {chosen.voice_id === "" && <option value="">Mặc định của nhân vật</option>}
+                        {voiceOptions(ttsVoices.voices, chosen.voice_id).map((option) => (
+                          <option key={option.id} value={option.id}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  ) : (
+                    <>
+                      <p>Giọng sẽ dùng: {chosen.voice_id || "mặc định của nhân vật"}</p>
+                      <small role="status">Danh sách giọng chưa tải được</small>
+                    </>
+                  )}
+                </div>
+              )}
             </section>
           );
         })}

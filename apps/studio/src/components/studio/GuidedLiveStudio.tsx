@@ -23,6 +23,7 @@ import {
   choicesFromCast,
   effectiveChoices,
   type AvatarChoices,
+  withVoice,
 } from "../../features/avatar-picker/logic";
 
 import { forgetOpenSession, readOpenSession, rememberOpenSession } from "../../studio/openSession";
@@ -641,9 +642,16 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
               avatarCatalog={props.avatarCatalog}
               avatarCatalogStatus={props.avatarCatalogStatus}
               onRetryCatalog={props.onRetryAvatarCatalog}
+              ttsVoices={props.ttsVoices}
               avatarChoices={avatarChoices}
               onAvatarChange={(hostID, item) =>
                 setPickedAvatars((current) => ({ ...current, [hostID]: choiceFromAvatar(item) }))
+              }
+              onVoiceChange={(hostID, voiceID) =>
+                setPickedAvatars((current) => ({
+                  ...current,
+                  [hostID]: withVoice(avatarChoices[hostID] ?? current[hostID], voiceID),
+                }))
               }
               onChange={setSelectedHostIDs}
               onContinue={() => void continueFromKolStep()}
