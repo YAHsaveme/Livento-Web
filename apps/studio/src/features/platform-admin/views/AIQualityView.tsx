@@ -4,6 +4,12 @@ import {
 } from "./LegacyOperationalMetricGrid";
 
 const metrics = [
+  {
+    id: "comment_to_speech_ms",
+    label: "Độ trễ bình luận đến giọng nói",
+    helper:
+      "Runtime có log từng giai đoạn source_lag_ms / decision_to_start_ms, nhưng chưa có phép đo đầu cuối được liên kết và lưu bền vững cho Admin. Chưa có p95 đầu cuối.",
+  },
   { id: "moderation_approved", label: "Nội dung được duyệt" },
   { id: "moderation_blocked", label: "Nội dung bị chặn" },
   { id: "moderation_rejected", label: "Nội dung bị từ chối" },

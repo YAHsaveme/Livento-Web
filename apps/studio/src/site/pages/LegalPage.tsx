@@ -7,7 +7,7 @@ const content = {
   privacy: {
     eyebrow: "Bảo mật và quyền riêng tư",
     title: "LIVENTO bảo vệ dữ liệu của bạn như thế nào",
-    updated: "Có hiệu lực từ ngày 23/07/2026. Cập nhật lần cuối ngày 04/09/2026.",
+    updated: "Có hiệu lực từ ngày 23/07/2026. Cập nhật lần cuối ngày 09/10/2026.",
     sections: [
       [
         "Dữ liệu chúng tôi xử lý",
@@ -19,7 +19,7 @@ const content = {
       ],
       [
         "Đo lường website có chấp thuận",
-        "LIVENTO chỉ ghi nhận lượt xem trang và thao tác liên kết sau khi bạn đồng ý. Hệ thống không đọc nội dung biểu mẫu, không lưu địa chỉ IP thô, không fingerprint thiết bị và không gửi chuỗi truy vấn hoặc nội dung sau dấu #. Mã nhận diện trình duyệt được tạo ngẫu nhiên, lưu bằng cookie HttpOnly tối đa 90 ngày và được băm trước khi lưu báo cáo.",
+        "Khi bạn đồng ý, LIVENTO có thể ghi nhận lượt xem trang, thao tác liên kết, thời gian sử dụng đang hoạt động, loại thiết bị, nguồn truy cập và khu vực gần đúng (tỉnh/thành phố khi có dữ liệu). Hệ thống không đọc hoặc lưu nội dung biểu mẫu, không lưu địa chỉ IP thô, không fingerprint thiết bị và không gửi chuỗi truy vấn hoặc nội dung sau dấu #. Mã nhận diện trình duyệt được tạo ngẫu nhiên, lưu bằng cookie HttpOnly tối đa 90 ngày và được băm trước khi lưu báo cáo.",
       ],
       [
         "Quyền từ chối đo lường",

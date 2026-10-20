@@ -2,6 +2,7 @@ import {
   LegacyOperationalMetricGrid,
   type LegacyDashboardViewState,
 } from "./LegacyOperationalMetricGrid";
+import { ManualCreditPanel } from "./ManualCreditPanel";
 
 const metrics = [
   {
@@ -10,7 +11,7 @@ const metrics = [
     helper: "Số phút ghi nợ ròng sau hiệu chỉnh.",
   },
   {
-    id: "credit_granted_minutes",
+    id: "live_credit_minutes_sold",
     label: "Live Credit đã cấp",
     helper: "Cấp credit không đồng nghĩa doanh thu đã thanh toán.",
   },
@@ -36,7 +37,17 @@ const metrics = [
   },
 ] as const;
 
-export function CreditCostsView({ state }: { state: LegacyDashboardViewState }) {
+export function CreditCostsView({
+  state,
+  token = "",
+  preview = false,
+  initialTenant = "",
+}: {
+  state: LegacyDashboardViewState;
+  token?: string;
+  preview?: boolean;
+  initialTenant?: string;
+}) {
   return (
     <section aria-labelledby="admin-costs-title">
       <h2 id="admin-costs-title">Chi phí & tín dụng</h2>
@@ -45,6 +56,12 @@ export function CreditCostsView({ state }: { state: LegacyDashboardViewState }) 
         doanh thu từ lượng credit.
       </p>
       <LegacyOperationalMetricGrid state={state} items={metrics} />
+      <ManualCreditPanel
+        key={`${token}|${preview}|${initialTenant}`}
+        token={token}
+        preview={preview}
+        initialTenant={initialTenant}
+      />
     </section>
   );
 }

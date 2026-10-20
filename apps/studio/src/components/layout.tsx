@@ -1,4 +1,12 @@
-import { Bell, ChevronDown, Cloud, MoreHorizontal, RefreshCcw, Wifi } from "lucide-react";
+import {
+  Bell,
+  ChevronDown,
+  Cloud,
+  MessageSquareText,
+  MoreHorizontal,
+  RefreshCcw,
+  Wifi,
+} from "lucide-react";
 import liventoLogo from "../../assets/livento-logo.png";
 import { moduleIcons } from "../icons";
 import { connectionLabel } from "../labels";
@@ -108,10 +116,12 @@ export function Sidebar({
 export function TopBar({
   connection,
   toast,
+  onFeedback,
   onRefresh,
 }: {
   connection: ConnectionMode;
   toast: string;
+  onFeedback: () => void;
   onRefresh: () => void;
 }) {
   return (
@@ -121,6 +131,16 @@ export function TopBar({
         <span>{toast}</span>
       </div>
       <div className="top-actions">
+        <button
+          className="feedback-topbar-action"
+          type="button"
+          onClick={onFeedback}
+          aria-label="Góp ý cho LIVENTO"
+          title="Góp ý cho LIVENTO"
+        >
+          <MessageSquareText size={17} />
+          <span>Góp ý cho LIVENTO</span>
+        </button>
         <button
           className="icon-action"
           type="button"

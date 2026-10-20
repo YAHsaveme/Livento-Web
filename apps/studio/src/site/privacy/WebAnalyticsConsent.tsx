@@ -2,6 +2,7 @@ import {
   applyWebAnalyticsPreference,
   createWebAnalyticsCollector,
   readWebAnalyticsPreference,
+  shouldCollectWebsiteAnalytics,
 } from "@livento/web-contract/analytics";
 import { ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -12,6 +13,7 @@ import type {
 
 export function WebAnalyticsConsent({ path }: { path: string }) {
   const [preference, setPreference] = useState<WebAnalyticsPreference>("blocked");
+  const websiteAnalyticsEnabled = shouldCollectWebsiteAnalytics(path);
   const collector = useRef<WebAnalyticsCollector | null>(null);
   const initialPath = useRef(path);
 
@@ -26,7 +28,7 @@ export function WebAnalyticsConsent({ path }: { path: string }) {
           : stored;
       if (!active) return;
       setPreference(effective);
-      if (effective === "granted") {
+      if (effective === "granted" && shouldCollectWebsiteAnalytics(initialPath.current)) {
         collector.current ??= createWebAnalyticsCollector();
         collector.current.trackPageView(initialPath.current);
       }
@@ -40,10 +42,15 @@ export function WebAnalyticsConsent({ path }: { path: string }) {
   }, []);
 
   useEffect(() => {
+    if (!websiteAnalyticsEnabled) {
+      collector.current?.destroy();
+      collector.current = null;
+      return;
+    }
     if (preference !== "granted") return;
     collector.current ??= createWebAnalyticsCollector();
     collector.current.trackPageView(path);
-  }, [path, preference]);
+  }, [path, preference, websiteAnalyticsEnabled]);
 
   async function choose(value: "granted" | "denied") {
     const effective = await applyWebAnalyticsPreference(value);
@@ -54,7 +61,7 @@ export function WebAnalyticsConsent({ path }: { path: string }) {
     setPreference(effective);
   }
 
-  if (preference !== "unset") return null;
+  if (preference !== "unset" || !websiteAnalyticsEnabled) return null;
   return (
     <aside className="analytics-consent" aria-labelledby="analytics-consent-title">
       <span className="analytics-consent-icon" aria-hidden="true">
@@ -63,8 +70,9 @@ export function WebAnalyticsConsent({ path }: { path: string }) {
       <div>
         <strong id="analytics-consent-title">Đo lường để cải thiện trải nghiệm</strong>
         <p>
-          LIVENTO chỉ ghi lượt xem trang và thao tác chính sau khi bạn đồng ý. Không fingerprint,
-          không lưu nội dung biểu mẫu.
+          Khi bạn đồng ý, LIVENTO có thể đo lượt xem, thao tác chính, thời gian sử dụng đang hoạt
+          động, loại thiết bị, nguồn truy cập và khu vực gần đúng (tỉnh/thành phố khi có dữ liệu).
+          Không fingerprint, không lưu nội dung biểu mẫu.
         </p>
         <a href="/quyen-rieng-tu">Xem cách bảo vệ dữ liệu</a>
       </div>

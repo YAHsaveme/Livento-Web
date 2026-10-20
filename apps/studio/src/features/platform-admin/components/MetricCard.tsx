@@ -1,33 +1,5 @@
-import { sparklineGeometry, type SparklinePoint } from "./sparkline";
 import { formatAdminMetric, type AdminUIAvailability } from "./metricFormatting";
-
-const pointList = (points: readonly SparklinePoint[]) =>
-  points.map((point) => `${point.x},${point.y}`).join(" ");
-
-function Sparkline({ values }: { values: readonly (number | null)[] }) {
-  const { segments, dots } = sparklineGeometry(values);
-  if (!segments.length && !dots.length) return null;
-  return (
-    <svg
-      className="platform-admin__metric-card-spark"
-      viewBox="0 0 100 28"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {segments.map((points) => (
-        <polyline key={`s${points[0].x}`} points={pointList(points)} />
-      ))}
-      {dots.map((point) => (
-        <polyline
-          key={`d${point.x}`}
-          className="platform-admin__metric-card-spark-dot"
-          points={pointList([point, point])}
-        />
-      ))}
-    </svg>
-  );
-}
+import { sparklineGeometry } from "./sparkline";
 
 export function MetricCard({
   label,
@@ -50,19 +22,42 @@ export function MetricCard({
     availability === "available" && value !== null && format
       ? format(value)
       : formatAdminMetric(availability, value);
+  const sparkline = sparklineGeometry(availability === "available" ? (trend ?? []) : []);
   return (
-    <article
-      className="platform-admin__metric-card tw:relative tw:min-w-0 tw:overflow-hidden"
-      data-availability={availability}
-    >
+    <article className="platform-admin__metric-card" data-availability={availability}>
       <div className="platform-admin__metric-card-head">
         <h3>{label}</h3>
       </div>
       <p className="platform-admin__metric-card-value">
-        <span className="platform-admin__metric-number">{shown}</span>
+        {shown}
         {availability === "available" && unit ? <span> {unit}</span> : null}
       </p>
-      {availability === "available" && trend ? <Sparkline values={trend} /> : null}
+      {sparkline.measured >= 2 ? (
+        <svg
+          className="platform-admin__metric-card-spark"
+          viewBox="0 0 100 28"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          focusable="false"
+        >
+          {sparkline.segments.map((points, index) => (
+            <polyline
+              key={index}
+              points={points.map((point) => `${point.x},${point.y}`).join(" ")}
+            />
+          ))}
+          {sparkline.dots.map((point) => (
+            <line
+              key={point.x}
+              className="platform-admin__metric-card-spark-dot"
+              x1={point.x}
+              x2={point.x}
+              y1={point.y}
+              y2={point.y}
+            />
+          ))}
+        </svg>
+      ) : null}
       {helper ? <p className="platform-admin__metric-card-helper">{helper}</p> : null}
     </article>
   );
