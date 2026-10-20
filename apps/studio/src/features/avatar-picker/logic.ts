@@ -56,3 +56,19 @@ export function nextAvatarIndex(
 export const lockedReasonText: Record<string, string> = {
   plan_required: "Cần nâng cấp gói để dùng nhân vật này",
 };
+
+/** Request body for a new version: cloned from the host's live version, never from a stale stream config. */
+export function newConfigBody(
+  base: AIHostConfig,
+  audio: { backgroundMusic: boolean; volume: number },
+  avatarCatalogID?: string,
+): Partial<AIHostConfig> {
+  return {
+    media_profile: {
+      ...base.media_profile,
+      audio_settings: { background_music: audio.backgroundMusic, volume_level: audio.volume },
+    },
+    prompt_config: base.prompt_config,
+    ...(avatarCatalogID ? { avatar_catalog_id: avatarCatalogID } : {}),
+  };
+}

@@ -48,7 +48,7 @@ export function AIHostPanel({
   onVolume: (value: number) => void;
   onBackgroundMusic: (value: boolean) => void;
   onCreateHost: (name: string, description: string) => void;
-  onCreateConfig: (avatarCatalogID?: string) => Promise<boolean>;
+  onCreateConfig: (avatarCatalogID?: string, base?: AIHostConfig) => Promise<boolean>;
   onActivateConfig: (config?: AIHostConfig) => void;
 }) {
   const [hostName, setHostName] = useState("");
@@ -75,7 +75,7 @@ export function AIHostPanel({
   }
 
   async function createConfig() {
-    const created = await onCreateConfig(avatarPinForCreate(pickedAvatar, currentAvatarID));
+    const created = await onCreateConfig(avatarPinForCreate(pickedAvatar, currentAvatarID), liveConfig);
     // Keep the pick when the server refused it, so the user can correct or retry.
     if (created) setPickedAvatarID(null);
   }
@@ -187,7 +187,7 @@ export function AIHostPanel({
         <div className="control-grid">
           <label>
             Độ phân giải
-            <select value={activeConfig.media_profile.resolution} disabled>
+            <select value={liveConfig.media_profile.resolution} disabled>
               <option>1080p</option>
               <option>720p</option>
               <option>4k</option>
@@ -195,7 +195,7 @@ export function AIHostPanel({
           </label>
           <label>
             Nhà cung cấp giọng
-            <input value={activeConfig.media_profile.voice_provider} readOnly />
+            <input value={liveConfig.media_profile.voice_provider} readOnly />
           </label>
           <label className="range-field">
             Âm lượng {volume}
@@ -234,9 +234,9 @@ export function AIHostPanel({
       </Panel>
 
       <Panel title="Chính sách lời dẫn" icon={FileText}>
-        <p className="policy-copy">{activeConfig.prompt_config.system_prompt}</p>
+        <p className="policy-copy">{liveConfig.prompt_config.system_prompt}</p>
         <div className="tag-row">
-          {activeConfig.prompt_config.banned_keywords?.map((keyword) => (
+          {liveConfig.prompt_config.banned_keywords?.map((keyword) => (
             <span key={keyword}>{keyword}</span>
           ))}
         </div>

@@ -1,6 +1,7 @@
 import type React from "react";
 import { api } from "../../api";
 import type { AIHost, AIHostConfig } from "../../types";
+import { newConfigBody } from "../avatar-picker/logic";
 
 interface HostsContext {
   runAction: <T>(
@@ -44,19 +45,16 @@ export function createHostsActions(context: HostsContext) {
    * avatarCatalogID: undefined keeps the host's current avatar, a value pins that catalog avatar. The API
    * re-suggests the avatar's voice when the pick changes, so the voice is sent unchanged.
    */
-  async function createAIConfig(avatarCatalogID?: string): Promise<boolean> {
+  async function createAIConfig(avatarCatalogID?: string, base?: AIHostConfig): Promise<boolean> {
     const created = await runAction(
       "ai-config-create",
       "Tạo phiên bản cấu hình",
       () =>
-        api.createAIConfig(activeTenantID, activeHost.id, {
-          media_profile: {
-            ...activeConfig.media_profile,
-            audio_settings: { background_music: backgroundMusic, volume_level: volume },
-          },
-          prompt_config: activeConfig.prompt_config,
-          ...(avatarCatalogID ? { avatar_catalog_id: avatarCatalogID } : {}),
-        } as Partial<AIHostConfig>),
+        api.createAIConfig(
+          activeTenantID,
+          activeHost.id,
+          newConfigBody(base ?? activeConfig, { backgroundMusic, volume }, avatarCatalogID),
+        ),
       (config) => setConfigs((current) => [config, ...current]),
     );
     return created !== undefined;

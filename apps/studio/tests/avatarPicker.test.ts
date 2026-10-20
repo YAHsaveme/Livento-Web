@@ -84,6 +84,7 @@ test("creating a config pins the avatar only when one is chosen", () => {
 import {
   avatarPinForCreate,
   hostActiveConfig,
+  newConfigBody,
   nextAvatarIndex,
   pendingConfig,
 } from "../src/features/avatar-picker/logic.ts";
@@ -125,4 +126,29 @@ test("arrow keys move between eligible cards, skip locked ones and wrap", () => 
   assert.equal(nextAvatarIndex(items, 2, "Home"), 0);
   assert.equal(nextAvatarIndex(items, 0, "a"), null);
   assert.equal(nextAvatarIndex([item("x", false)], 0, "ArrowRight"), null);
+});
+
+test("a new version is cloned from the live host config, not from a stale stream config", () => {
+  const stale = {
+    ...cfg("v1", 1, "archived"),
+    media_profile: { resolution: "720p", voice_id: "old" },
+    prompt_config: { system_prompt: "old prompt" },
+  } as never;
+  const live = {
+    ...cfg("v2", 2, "active", "h1", "a"),
+    media_profile: { resolution: "1080p", voice_id: "new" },
+    prompt_config: { system_prompt: "new prompt" },
+  } as never;
+  const audio = { backgroundMusic: true, volume: 40 };
+  const body = newConfigBody(live, audio, "b") as never as {
+    media_profile: { resolution: string; voice_id: string; audio_settings: unknown };
+    prompt_config: { system_prompt: string };
+    avatar_catalog_id?: string;
+  };
+  assert.equal(body.media_profile.resolution, "1080p");
+  assert.equal(body.media_profile.voice_id, "new");
+  assert.equal(body.prompt_config.system_prompt, "new prompt");
+  assert.deepEqual(body.media_profile.audio_settings, { background_music: true, volume_level: 40 });
+  assert.equal(body.avatar_catalog_id, "b");
+  assert.equal("avatar_catalog_id" in (newConfigBody(stale, audio) as object), false);
 });
