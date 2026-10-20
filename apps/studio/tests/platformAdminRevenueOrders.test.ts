@@ -112,6 +112,38 @@ test("revenue orders client serializes the exact allowlisted query and validates
   );
 });
 
+test("revenue orders client rejects rows that do not satisfy the echoed filters", async () => {
+  for (const wrong of [
+    { ...order, status: "failed" },
+    { ...order, credit_grant_status: "granted" },
+  ]) {
+    globalThis.fetch = async () => Response.json({ ...response, items: [wrong] });
+    await assert.rejects(
+      () => readAdminRevenueOrders(jwt(), query, new AbortController().signal),
+      /MISMATCHED_RESPONSE_SCOPE/,
+    );
+  }
+  globalThis.fetch = async () =>
+    Response.json({ ...response, order_status: "", credit_grant: "", items: [order] });
+  await readAdminRevenueOrders(
+    jwt(),
+    { ...query, order_status: "", credit_grant: "" },
+    new AbortController().signal,
+  );
+});
+
+test("revenue orders parser rejects out-of-enum values and bad dates", () => {
+  for (const malformed of [
+    { ...response, items: [{ ...order, status: "refunded" }] },
+    { ...response, items: [{ ...order, credit_grant_status: "maybe" }] },
+    { ...response, items: [{ ...order, product_kind: "gift" }] },
+    { ...response, items: [{ ...order, currency: "USD" }] },
+    { ...response, items: [{ ...order, created_at: "yesterday" }] },
+    { ...response, order_status: "refunded" },
+  ])
+    assert.throws(() => parseAdminRevenueOrders(malformed), /INVALID_RESPONSE/);
+});
+
 test("revenue orders panel renders semantic table controls, Vietnamese labels and inert text", () => {
   const source = readFileSync(
     new URL("../src/features/platform-admin/views/RevenueOrdersPanel.tsx", import.meta.url),

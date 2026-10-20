@@ -501,6 +501,15 @@ export async function readAdminRevenueOrders(
     data.credit_grant !== (query.credit_grant ?? "")
   )
     throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  // The echoed filter is not enough: every returned row must itself satisfy it.
+  if (
+    data.items.some(
+      (item) =>
+        (data.order_status !== "" && item.status !== data.order_status) ||
+        (data.credit_grant !== "" && item.credit_grant_status !== data.credit_grant),
+    )
+  )
+    throw new Error("MISMATCHED_RESPONSE_SCOPE");
   return data;
 }
 export async function readAdminUsers(
