@@ -1,6 +1,6 @@
 import type React from "react";
 import { api } from "../../api";
-import { withTimeout } from "../../studio/startupData";
+import { analyticsAnswerAction, withTimeout } from "../../studio/startupData";
 import type {
   AnalyticsBreakdownItem,
   AnalyticsCostReport,
@@ -36,6 +36,12 @@ interface AnalyticsContext {
   setAnalyticsMetric: React.Dispatch<React.SetStateAction<AnalyticsMetric>>;
   // Reports loaded: the screen may show them (until then it shows an explanation, not demo numbers).
   markAnalyticsLoaded?: () => void;
+  // Same gate and stream partition as the start-up read: a result for a stream the person has left,
+  // or from a superseded attempt, is dropped instead of written, and the reports are re-read for the
+  // stream now selected.
+  beginAnalytics: () => () => boolean;
+  currentStreamID: () => string;
+  refetchForCurrentStream: () => void;
 }
 
 export function createAnalyticsActions(context: AnalyticsContext) {
@@ -55,6 +61,9 @@ export function createAnalyticsActions(context: AnalyticsContext) {
     setAnalyticsWebTraffic,
     setAnalyticsMetric,
     markAnalyticsLoaded,
+    beginAnalytics,
+    currentStreamID,
+    refetchForCurrentStream,
   } = context;
   async function reloadBudget() {
     await runAction(
@@ -77,6 +86,8 @@ export function createAnalyticsActions(context: AnalyticsContext) {
   }
 
   async function reloadAnalytics(metric = analyticsMetric) {
+    const startedFor = selectedStreamID;
+    const current = beginAnalytics();
     await runAction(
       "analytics-reload",
       "Làm mới dữ liệu phân tích",
@@ -98,6 +109,9 @@ export function createAnalyticsActions(context: AnalyticsContext) {
           })(),
         ),
       (result) => {
+        const action = analyticsAnswerAction(current(), startedFor, currentStreamID());
+        if (action === "refetch") refetchForCurrentStream();
+        if (action !== "apply") return;
         setAnalyticsOverview(result.overview);
         setAnalyticsSeries(result.series);
         setAnalyticsUsage(result.usage);

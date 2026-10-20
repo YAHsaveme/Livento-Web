@@ -3,6 +3,7 @@ import test from "node:test";
 import { errorKind, faultLogLine } from "../src/studio/faultLog.ts";
 import {
   STUDIO_START_ERROR,
+  analyticsAnswerAction,
   createRequestGate,
   loadAnalyticsStartup,
   loadOptional,
@@ -160,4 +161,26 @@ test("analytics for a stream the person has left are dropped and re-read", async
   assert.deepEqual((unchanged.streamLevel?.viewers as { summary: unknown }).summary, {
     latest_viewers: 777,
   });
+});
+
+test("retry then stream switch: late results from the old stream or a superseded attempt never write", async () => {
+  const gate = createRequestGate();
+  // Start-up read failed for s1 (error card). The person presses "Thử lại" for s1 ...
+  const startup = gate.begin("analytics");
+  const retry = gate.begin("analytics");
+  let selected = "s1";
+  // ... and switches to s2 before the retry answers.
+  selected = "s2";
+  assert.equal(analyticsAnswerAction(startup(), "s1", selected), "drop", "superseded attempt");
+  assert.equal(
+    analyticsAnswerAction(retry(), "s1", selected),
+    "refetch",
+    "s1 retry must not write nor clear the error; re-read for s2",
+  );
+  // The re-read for s2 supersedes the retry, so the s1 answer arriving now is dropped as well.
+  const reread = gate.begin("analytics");
+  assert.equal(analyticsAnswerAction(retry(), "s1", selected), "drop");
+  assert.equal(analyticsAnswerAction(reread(), "s2", selected), "apply");
+  gate.invalidate();
+  assert.equal(analyticsAnswerAction(reread(), "s2", selected), "drop", "nothing after unmount");
 });

@@ -179,7 +179,7 @@ export async function loadAnalyticsStartup(
 // stream-level reports (events, viewers, latency, cost) belong to the wrong stream: drop them and ask
 // for a re-read for the stream now selected. Tenant-level reports are unaffected.
 export function partitionAnalyticsForStream<
-  T extends { events: unknown; viewers: unknown; latency: unknown; cost: unknown },
+  T extends { events?: unknown; viewers: unknown; latency: unknown; cost: unknown },
 >(result: T, startedFor: string, currentStreamID: string) {
   const same = startedFor === currentStreamID;
   return {
@@ -194,4 +194,16 @@ export function partitionAnalyticsForStream<
         }
       : null,
   };
+}
+
+// What to do with an analytics answer (start-up read or a "Thử lại" read): "drop" when a newer
+// attempt superseded it, "refetch" when the person switched stream meanwhile, otherwise "apply".
+// Dropped and refetched answers never write state nor clear an error.
+export function analyticsAnswerAction(
+  isCurrentAttempt: boolean,
+  startedFor: string,
+  currentStreamID: string,
+): "apply" | "refetch" | "drop" {
+  if (!isCurrentAttempt) return "drop";
+  return startedFor === currentStreamID ? "apply" : "refetch";
 }

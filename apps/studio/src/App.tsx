@@ -61,7 +61,7 @@ import {
   realtimeLossNotice,
   type OptionalKey,
   type StartupKey,
-  partitionAnalyticsForStream,
+  analyticsAnswerAction,
   type StartupState,
 } from "./studio/startupData";
 import { createAnalyticsActions } from "./features/studio-actions/analytics";
@@ -552,6 +552,7 @@ function MerchantApp() {
         setConfigs(configList);
         setStreams(streamList);
         setSelectedStreamID(firstStream.id);
+        selectedStreamIDRef.current = firstStream.id; // the start-up read below compares against it before the next render
         setArtifacts([]);
         setActivity([]);
         setConnection(api.mode);
@@ -740,9 +741,9 @@ function MerchantApp() {
     const current = optionalGate.current.begin("analytics");
     setOptionalState((known) => ({ ...known, analytics: "loading" }));
     void loadAnalyticsStartup(api, tenantID, streamID).then((r) => {
-      if (!current()) return;
-      const part = partitionAnalyticsForStream(r, streamID, selectedStreamIDRef.current);
-      if (part.refetch) {
+      const action = analyticsAnswerAction(current(), streamID, selectedStreamIDRef.current);
+      if (action === "drop") return;
+      if (action === "refetch") {
         // The person switched stream while this was loading: re-read for the stream now selected.
         runAnalyticsStartup(tenantID, selectedStreamIDRef.current);
         return;
@@ -1084,6 +1085,10 @@ function MerchantApp() {
       setAnalyticsCost,
       setAnalyticsWebTraffic,
       setAnalyticsMetric,
+      beginAnalytics: () => optionalGate.current.begin("analytics"),
+      currentStreamID: () => selectedStreamIDRef.current,
+      refetchForCurrentStream: () =>
+        runAnalyticsStartup(activeTenantID, selectedStreamIDRef.current),
       markAnalyticsLoaded: () => setOptionalState((known) => ({ ...known, analytics: undefined })),
     });
   // P0-FB-016 F3: remember the execution state shown to the operator so on-air
