@@ -176,9 +176,9 @@ export function AIHostPanel({
             })}
           </div>
           <p className="policy-copy">
-            Chọn nhân vật, bấm “Tạo cấu hình”, rồi “Kích hoạt phiên bản mới”. Giọng nói gợi ý của nhân
-            vật được gán sẵn. Phiên trực tiếp đã tạo vẫn giữ cấu hình cũ; phiên tạo sau sẽ dùng phiên
-            bản đang kích hoạt.
+            Chọn nhân vật, bấm “Tạo cấu hình”, rồi “Kích hoạt phiên bản mới”. Giọng nói gợi ý của
+            nhân vật được gán sẵn. Phiên trực tiếp đã tạo vẫn giữ cấu hình cũ; phiên tạo sau sẽ dùng
+            phiên bản đang kích hoạt.
           </p>
         </Panel>
       )}

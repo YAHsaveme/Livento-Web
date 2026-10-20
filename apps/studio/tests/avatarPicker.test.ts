@@ -64,7 +64,7 @@ test("picker panel is an accessible radio group that disables locked avatars", (
   assert.match(source, /role="radiogroup"/);
   assert.match(source, /role="radio"/);
   assert.match(source, /aria-checked=\{selected\}/);
-  assert.match(source, /disabled=\{!item\.eligible\}/);
+  assert.match(source, /aria-disabled=\{!item\.eligible\}/);
   assert.match(source, /Cần nâng cấp gói/);
   // an unchanged pick must not send a catalog id (the API then keeps the active pin)
   assert.match(source, /pickedAvatar\.id !== currentAvatarID/);
