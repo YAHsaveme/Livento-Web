@@ -147,3 +147,16 @@ test("the KOL step offers the picker per selected host", () => {
   assert.match(picker, /role="radiogroup"/);
   assert.match(picker, /aria-disabled=\{!item\.eligible \|\| disabled\}/);
 });
+
+test("a new session clears earlier picks and the picker is locked while saving", () => {
+  const studio = readFileSync(
+    new URL("../src/components/studio/GuidedLiveStudio.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.equal((studio.match(/setPickedAvatars\(\{\}\)/g) ?? []).length, 2);
+  const step = readFileSync(
+    new URL("../src/components/studio/StudioKolStep.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(step, /disabled=\{!canOperate \|\| busy\}/);
+});

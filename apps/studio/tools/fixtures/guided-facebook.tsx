@@ -259,6 +259,7 @@ export function GuidedFacebookFixture() {
     busyAction,
     merchantPreparation,
     merchantPreparationBinding,
+    avatarCatalog: [],
     onCreateGuidedSession: projects.createGuidedSession,
     onSaveProject: projects.saveStudioProject,
     onSaveCast: projects.saveStudioCast,

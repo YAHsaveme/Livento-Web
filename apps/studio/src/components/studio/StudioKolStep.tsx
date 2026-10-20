@@ -81,7 +81,10 @@ export function StudioKolStep({
                 aria-checked={selected}
                 onClick={() => toggleHost(host.id)}
                 disabled={
-                  !canOperate || !hasConfig || (!selected && selectedIDs.length >= maxCastSize)
+                  !canOperate ||
+                  busy ||
+                  !hasConfig ||
+                  (!selected && selectedIDs.length >= maxCastSize)
                 }
               >
                 <span className="studio-kol-portrait">
@@ -143,7 +146,7 @@ export function StudioKolStep({
                 label={`Nhân vật AI cho ${host.name}`}
                 items={avatarCatalog}
                 value={avatarChoices[hostID]?.avatar_catalog_id ?? ""}
-                disabled={!canOperate}
+                disabled={!canOperate || busy}
                 onChange={(item) => onAvatarChange(hostID, item)}
               />
             </section>

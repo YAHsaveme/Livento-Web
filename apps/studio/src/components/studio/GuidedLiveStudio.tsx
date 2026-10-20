@@ -244,6 +244,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
       setEntryMode("studio");
       setCreatingNew(true);
       setCreatedSessionID("");
+      setPickedAvatars({});
       setSelectedHostIDs([activeHost.id]);
       setSelectedDestinationIDs([]);
       setStep(0);
@@ -293,6 +294,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     setEntryMode("studio");
     setCreatingNew(true);
     setCreatedSessionID("");
+    setPickedAvatars({});
     setSelectedHostIDs([activeHost.id]);
     setSelectedDestinationIDs([]);
     setStep(0);
