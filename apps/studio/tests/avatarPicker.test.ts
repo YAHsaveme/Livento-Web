@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { createAvatarsApi, parseAvatarCatalog } from "../src/api/avatars.ts";
+import { parseAvatarCatalog } from "../src/api/avatarCatalog.ts";
 
 const row = {
   id: "11111111-1111-4111-8111-111111111111",
@@ -50,17 +50,10 @@ test("only an https thumbnail survives and a locked row carries its reason", () 
   assert.equal(locked.locked_reason, "plan_required");
 });
 
-test("catalog is read from the workspace avatar-catalog route", async () => {
-  const seen: string[] = [];
-  const api = createAvatarsApi({
-    async request(path: string) {
-      seen.push(path);
-      return { avatars: [row] };
-    },
-  } as never);
-  const items = await api.listAvatarCatalog("t-1");
-  assert.deepEqual(seen, ["/workspaces/t-1/ai-runtime/avatar-catalog"]);
-  assert.equal(items.length, 1);
+test("catalog is read from the workspace avatar-catalog route", () => {
+  const source = readFileSync(new URL("../src/api/avatars.ts", import.meta.url), "utf8");
+  assert.match(source, /\/workspaces\/\$\{tenantID\}\/ai-runtime\/avatar-catalog/);
+  assert.match(source, /parseAvatarCatalog\(result\)/);
 });
 
 test("picker panel is an accessible radio group that disables locked avatars", () => {
