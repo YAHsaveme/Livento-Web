@@ -61,6 +61,7 @@ const views = [
   "ai-quality",
   "credit-costs",
   "data-quality",
+  "avatars",
   "audit-security",
 ];
 const detailView = { users: "users", feedback: "feedback", "survey-contacts": "feedback" };
@@ -79,6 +80,7 @@ const headingIDs = {
   "ai-quality": "admin-ai-quality-title",
   "credit-costs": "admin-costs-title",
   "data-quality": "admin-data-quality-title",
+  avatars: "admin-avatars-title",
   "audit-security": "admin-audit-title",
 };
 async function check(name, run) {
@@ -692,7 +694,7 @@ async function routeMatrix(enabled) {
           await state.page.locator(".platform-admin__navigation-groups h2").allTextContents(),
           ["Kinh doanh", "Tăng trưởng", "Sản phẩm & vận hành", "Quản trị"],
         );
-        assert.equal(await state.page.locator("[data-admin-view]").count(), 15);
+        assert.equal(await state.page.locator("[data-admin-view]").count(), 16);
         assert.ok(
           (await state.page.locator(".platform-admin__navigation").boundingBox()).x <
             (await state.page.locator("#admin-content").boundingBox()).x,

@@ -60,6 +60,8 @@ import { AdminNavigation, fullNavigationItems, type AdminViewID } from "./AdminN
 import { AdminState } from "./components/AdminState";
 import { AIQualityView } from "./views/AIQualityView";
 import { AuditSecurityView } from "./views/AuditSecurityView";
+import { AvatarsView } from "./views/AvatarsView";
+import { ErrorBoundary } from "../../studio/StudioFaults";
 import { CommunicationsPanel } from "./views/CommunicationsPanel";
 import { CreditCostsView } from "./views/CreditCostsView";
 import { DataQualityView } from "./views/DataQualityView";
@@ -1327,6 +1329,11 @@ export function PlatformAdminDashboard() {
               <DataQualityView state={dataQualityState} />
               <CommunicationsPanel state={communicationsState} />
             </>
+          ) : null}
+          {activeView === "avatars" ? (
+            <ErrorBoundary label="Avatar">
+              <AvatarsView key={token} token={token} mock={Boolean(mock)} />
+            </ErrorBoundary>
           ) : null}
           {activeView === "audit-security" ? (
             <AuditSecurityView state={auditState} onPageChange={setAuditOffset} />

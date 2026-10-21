@@ -13,6 +13,7 @@ export const adminNavigationItems = [
   ["ai-quality", "Chất lượng AI"],
   ["credit-costs", "Chi phí & tín dụng"],
   ["data-quality", "Chất lượng dữ liệu"],
+  ["avatars", "Avatar"],
   ["audit-security", "Nhật ký & bảo mật"],
 ] as const;
 

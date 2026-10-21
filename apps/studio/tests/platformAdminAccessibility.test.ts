@@ -1272,6 +1272,7 @@ function navigationKeyboardHarness(
     "ai-quality",
     "credit-costs",
     "data-quality",
+    "avatars",
     "audit-security",
   ]);
   assert.match(

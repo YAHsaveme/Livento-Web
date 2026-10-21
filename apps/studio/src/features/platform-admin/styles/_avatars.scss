@@ -1,0 +1,116 @@
+.platform-admin__avatars {
+  display: grid;
+  gap: 1rem;
+
+  .platform-admin__avatar-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.75rem;
+  }
+  .platform-admin__avatar-thumb {
+    display: block;
+    border-radius: 0.5rem;
+    object-fit: cover;
+    background: var(--pa-surface-raised);
+  }
+  .platform-admin__avatar-thumb--empty {
+    display: grid;
+    place-items: center;
+    border: 1px dashed var(--pa-line-strong);
+    color: var(--pa-text-muted);
+    font-size: 0.6875rem;
+    line-height: 1.2;
+    text-align: center;
+  }
+  .platform-admin__avatar-badge {
+    display: inline-block;
+    padding: 0.125rem 0.625rem;
+    border: 1px solid currentcolor;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    white-space: nowrap;
+    &--active {
+      color: var(--pa-success);
+    }
+    &--hidden {
+      color: var(--pa-warning);
+    }
+    &--retired {
+      color: var(--pa-text-muted);
+    }
+  }
+  .platform-admin__avatar-empty {
+    padding: 1rem;
+    border: 1px dashed var(--pa-line-strong);
+    border-radius: 0.75rem;
+    color: var(--pa-text-muted);
+  }
+  .platform-admin__avatar-editor {
+    display: grid;
+    gap: 1rem;
+    max-width: 44rem;
+    padding: 1.25rem;
+    border: 1px solid var(--pa-line);
+    border-radius: 1rem;
+    background: var(--pa-surface);
+    color: var(--pa-text);
+
+    form {
+      display: grid;
+      gap: 1rem;
+    }
+    input,
+    select,
+    textarea {
+      width: 100%;
+      min-height: 2.75rem;
+      box-sizing: border-box;
+      border: 1px solid var(--pa-line-strong);
+      border-radius: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      background: var(--pa-surface-raised);
+      color: var(--pa-text);
+      font: inherit;
+    }
+    [aria-invalid="true"] {
+      border-color: var(--pa-danger);
+    }
+    small {
+      color: var(--pa-text-muted);
+    }
+    .platform-admin__avatar-error,
+    small.platform-admin__avatar-error {
+      color: var(--pa-danger);
+    }
+  }
+  .platform-admin__avatar-field {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+  .platform-admin__avatar-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: 1rem;
+  }
+  .platform-admin__avatar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .platform-admin__avatar-actions button,
+  .platform-admin__avatar-toolbar button {
+    min-height: 2.75rem;
+  }
+  .platform-admin__avatar-status form {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .platform-admin__avatar-history {
+    padding-left: 1.25rem;
+    color: var(--pa-text-muted);
+    overflow-wrap: anywhere;
+  }
+}
