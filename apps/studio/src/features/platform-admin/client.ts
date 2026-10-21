@@ -9,10 +9,12 @@ import {
 } from "./creditContracts.ts";
 import {
   AvatarApiError,
+  avatarErrorFields,
   isAvatarUUID,
   parseAvatarDetail,
   parseAvatarEnvelope,
   parseAvatarList,
+  type AvatarErrorField,
   type AvatarStatusBody,
   type AvatarWriteBody,
 } from "./avatarContracts.ts";
@@ -686,33 +688,55 @@ async function avatarRequest(
 ): Promise<unknown> {
   if (!hasPlatformClaim(token)) throw new AvatarApiError(403);
   signal.throwIfAborted();
-  const response = await fetch(`${adminBase()}/platform-admin/${path}`, {
-    method,
-    signal,
-    credentials: "omit",
-    cache: "no-store",
-    redirect: "error",
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "X-Livento-Client": "web",
-      ...(write ? { "Content-Type": "application/json", "Idempotency-Key": write.key } : {}),
-    },
-    ...(write ? { body: JSON.stringify(write.body) } : {}),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${adminBase()}/platform-admin/${path}`, {
+      method,
+      signal,
+      credentials: "omit",
+      cache: "no-store",
+      redirect: "error",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "X-Livento-Client": "web",
+        ...(write ? { "Content-Type": "application/json", "Idempotency-Key": write.key } : {}),
+      },
+      ...(write ? { body: JSON.stringify(write.body) } : {}),
+    });
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") throw error;
+    throw new AvatarApiError(0);
+  }
   if (!response.ok) {
     let code = "";
+    let fields: Partial<Record<AvatarErrorField, string>> = {};
     try {
       const body: unknown = await response.json();
-      const raw =
-        body && typeof body === "object"
-          ? ((body as { error?: { code?: unknown } }).error?.code ??
-            (body as { code?: unknown }).code)
-          : "";
-      if (typeof raw === "string") code = raw;
+      const error =
+        body && typeof body === "object" && !Array.isArray(body)
+          ? (body as { error?: unknown }).error
+          : null;
+      if (error && typeof error === "object" && !Array.isArray(error)) {
+        const raw = (error as { code?: unknown }).code;
+        if (typeof raw === "string") code = raw;
+        const rawFields = (error as { fields?: unknown }).fields;
+        if (rawFields && typeof rawFields === "object" && !Array.isArray(rawFields)) {
+          const entries = Object.entries(rawFields);
+          if (
+            entries.every(
+              ([name, value]) =>
+                (avatarErrorFields as readonly string[]).includes(name) &&
+                typeof value === "string" &&
+                /^[A-Z][A-Z0-9_]{2,63}$/.test(value),
+            )
+          )
+            fields = Object.fromEntries(entries) as Partial<Record<AvatarErrorField, string>>;
+        }
+      }
     } catch {
       // Body is optional; the status alone decides the message.
     }
-    throw new AvatarApiError(response.status, code);
+    throw new AvatarApiError(response.status, code, fields);
   }
   return response.json();
 }
@@ -720,9 +744,17 @@ const avatarPath = (id: string) => {
   if (!isAvatarUUID(id)) throw new Error("INVALID_AVATAR_ID");
   return `avatars/${id.toLowerCase()}`;
 };
-export async function readAvatars(token: string, signal: AbortSignal) {
+export type AvatarListFilter = "" | "active" | "hidden" | "retired" | "all";
+export async function readAvatars(
+  token: string,
+  signal: AbortSignal,
+  status: AvatarListFilter = "",
+) {
   if (!isVerifiedReadRoute("avatars")) throw new AvatarApiError(404);
-  return parseAvatarList(await avatarRequest(token, "avatars", "GET", signal));
+  if (!["", "active", "hidden", "retired", "all"].includes(status))
+    throw new Error("INVALID_AVATAR_LIST_FILTER");
+  const path = status ? `avatars?status=${encodeURIComponent(status)}` : "avatars";
+  return parseAvatarList(await avatarRequest(token, path, "GET", signal));
 }
 export async function readAvatar(token: string, id: string, signal: AbortSignal) {
   const detail = parseAvatarDetail(await avatarRequest(token, avatarPath(id), "GET", signal));

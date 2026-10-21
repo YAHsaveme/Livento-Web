@@ -28,7 +28,6 @@ const base = (n: number, patch: Partial<Avatar>): Avatar => ({
   status: "active",
   sort_order: n * 10,
   min_plan_code: null,
-  in_use: false,
   created_at: at(0),
   updated_at: at(n),
   ...patch,
@@ -38,7 +37,6 @@ export const mockAvatarSeed = (): Avatar[] => [
     slug: "nhat-anh",
     display_name: "Nhật Anh",
     gender: "male",
-    in_use: true,
     suggested_voice_id: "hai-dang",
   }),
   base(2, { slug: "mai-linh", display_name: "Mai Linh", tier: "premium", min_plan_code: "growth" }),
@@ -53,20 +51,20 @@ export const mockAvatarSeed = (): Avatar[] => [
     slug: "thu-ha",
     display_name: "Thu Hà",
     status: "hidden",
-    thumbnail_url: "http://insecure.example.test/x.png" as string,
+    thumbnail_url: null,
   }),
   base(5, {
     slug: "old-kol",
     display_name: "KOL cũ",
     status: "retired",
     gender: "male",
-    in_use: true,
   }),
 ];
 const knownPlans = new Set(["starter", "growth", "pro"]);
 
 export function createMockAvatarApi(seed: Avatar[] = mockAvatarSeed()): AvatarApi {
   const rows = new Map(seed.map((a) => [a.id, a]));
+  const referencedAvatarIDs = new Set([id(1), id(5)]);
   const history = new Map<string, AvatarHistoryEntry[]>();
   let tick = 100;
   const note = (aid: string, action: AvatarHistoryEntry["action"], reason: string) =>
@@ -83,7 +81,8 @@ export function createMockAvatarApi(seed: Avatar[] = mockAvatarSeed()): AvatarAp
     if (body.min_plan_code && !knownPlans.has(body.min_plan_code))
       throw new AvatarApiError(400, "AVATAR_PLAN_UNKNOWN");
     if (
-      current?.in_use &&
+      current &&
+      referencedAvatarIDs.has(current.id) &&
       (body.kind !== current.kind || body.provider_ref !== current.provider_ref)
     )
       throw new AvatarApiError(409, "AVATAR_REFERENCED_IMMUTABLE");
@@ -91,8 +90,18 @@ export function createMockAvatarApi(seed: Avatar[] = mockAvatarSeed()): AvatarAp
   const stamp = () => at(++tick);
   const tooMany = () => [...rows.values()].filter((a) => a.status === "active").length;
   return {
-    async list() {
-      return [...rows.values()].map((a) => ({ ...a }));
+    async list(_signal, status = "") {
+      const statuses =
+        status === "active"
+          ? ["active"]
+          : status === "hidden"
+            ? ["hidden"]
+            : status === "retired"
+              ? ["retired"]
+              : status === "all"
+                ? ["active", "hidden", "retired"]
+                : ["active", "hidden"];
+      return [...rows.values()].filter((a) => statuses.includes(a.status)).map((a) => ({ ...a }));
     },
     async read(aid): Promise<AvatarDetail> {
       return { avatar: { ...must(aid) }, history: history.get(aid) ?? [] };
@@ -118,7 +127,6 @@ export function createMockAvatarApi(seed: Avatar[] = mockAvatarSeed()): AvatarAp
         status: "hidden",
         sort_order: body.sort_order,
         min_plan_code: body.min_plan_code,
-        in_use: false,
         created_at: stamp(),
         updated_at: at(tick),
       };
@@ -154,8 +162,11 @@ export function createMockAvatarApi(seed: Avatar[] = mockAvatarSeed()): AvatarAp
       const row = must(aid);
       if (row.updated_at !== body.expected_updated_at)
         throw new AvatarApiError(409, "AVATAR_CHANGED");
+      if (body.status === row.status) throw new AvatarApiError(409, "AVATAR_STATUS_UNCHANGED");
       if (body.status === "active" && avatarActivationBlocker(row))
-        throw new AvatarApiError(400, "AVATAR_NOT_ACTIVATABLE");
+        throw new AvatarApiError(400, "AVATAR_INVALID", {
+          thumbnail_url: "AVATAR_THUMBNAIL_REQUIRED_TO_ACTIVATE",
+        });
       if (row.status === "active" && body.status !== "active" && tooMany() <= 1)
         throw new AvatarApiError(409, "AVATAR_LAST_ACTIVE");
       const next = { ...row, status: body.status, updated_at: stamp() };

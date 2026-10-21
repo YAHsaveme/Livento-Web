@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AvatarApiError,
   avatarErrorMessage,
+  avatarFieldErrorMessage,
   avatarFormErrors,
   avatarGenderLabel,
   avatarLanguageLabel,
@@ -23,7 +24,6 @@ import { AvatarStatusPanel } from "./AvatarStatusPanel";
 
 type Workflow = ReturnType<typeof createAvatarWorkflow>;
 const actionLabel = { create: "Tạo", update: "Sửa", status: "Đổi trạng thái" } as const;
-const lockedHint = "Đã có phiên dùng avatar này nên không đổi được. Hãy nhân bản sang avatar mới.";
 
 function Field({
   name,
@@ -79,9 +79,9 @@ export function AvatarEditorPanel({
   const [attempted, setAttempted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
+  const [serverErrors, setServerErrors] = useState<Partial<Record<AvatarFormField, string>>>({});
   const [notice, setNotice] = useState("");
   const [history, setHistory] = useState<AvatarHistoryEntry[]>([]);
-  const [lockedByServer, setLockedByServer] = useState(false);
   const alive = useRef(true);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -107,24 +107,37 @@ export function AvatarEditorPanel({
   }, [api, id, avatar?.updated_at]);
 
   const errors = avatarFormErrors(form, mode);
-  const shown: Partial<Record<AvatarFormField, string>> = attempted ? errors : {};
+  const shown: Partial<Record<AvatarFormField, string>> = {
+    ...(attempted ? errors : {}),
+    ...serverErrors,
+  };
   const set = (name: AvatarFormField, value: string) => {
     setForm((current) => ({ ...current, [name]: value }));
+    setServerErrors((current) => {
+      const { [name]: _discarded, ...remaining } = current;
+      return remaining;
+    });
     setNotice("");
   };
-  const locked = mode === "edit" && Boolean(avatar?.in_use || lockedByServer);
 
   async function run<T>(work: (signal: AbortSignal) => Promise<T>, after: (value: T) => void) {
     setBusy(true);
     setFailure(null);
+    setServerErrors({});
     setNotice("");
     try {
       const value = await work(new AbortController().signal);
       if (alive.current) after(value);
     } catch (error) {
       if (!alive.current) return;
-      if (error instanceof AvatarApiError && error.code === "AVATAR_REFERENCED_IMMUTABLE")
-        setLockedByServer(true);
+      if (error instanceof AvatarApiError) {
+        const fields: Partial<Record<AvatarFormField, string>> = {};
+        for (const [name, code] of Object.entries(error.fields)) {
+          if (Object.hasOwn(form, name))
+            fields[name as AvatarFormField] = avatarFieldErrorMessage(code);
+        }
+        setServerErrors(fields);
+      }
       setFailure(error);
     } finally {
       if (alive.current) setBusy(false);
@@ -269,12 +282,8 @@ export function AvatarEditorPanel({
             </select>
           </Field>
         </div>
-        <Field name="kind" label="Loại" error={shown.kind} hint={locked ? lockedHint : undefined}>
-          <select
-            {...field("kind")}
-            disabled={busy || locked}
-            aria-describedby={describe("kind", locked)}
-          >
+        <Field name="kind" label="Loại" error={shown.kind}>
+          <select {...field("kind")} aria-describedby={describe("kind")}>
             <option value="lemonslice_agent">Agent LemonSlice</option>
             <option value="lemonslice_image">Ảnh LemonSlice</option>
           </select>
@@ -288,16 +297,13 @@ export function AvatarEditorPanel({
           }
           error={shown.provider_ref}
           hint={
-            locked
-              ? lockedHint
-              : form.kind === "lemonslice_agent"
-                ? "Dạng agent_ và 16 ký tự hex. Không hiển thị ở nơi nào khác."
-                : undefined
+            form.kind === "lemonslice_agent"
+              ? "Dạng agent_ và 16 ký tự hex. Không hiển thị ở nơi nào khác."
+              : undefined
           }
         >
           <input
             {...field("provider_ref")}
-            disabled={busy || locked}
             autoComplete="off"
             spellCheck={false}
             aria-describedby={describe("provider_ref", true)}

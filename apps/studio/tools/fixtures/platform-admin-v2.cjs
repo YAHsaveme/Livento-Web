@@ -70,8 +70,11 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
   if (endpoint === "avatars") {
     const at = "2026-10-20T03:00:00.000Z";
     const empty = scenario === "empty" || scenario === "measured-zero";
+    const avatarStatus = ["active", "hidden", "retired"].includes(params.get("status"))
+      ? params.get("status")
+      : "active";
     return {
-      items: empty
+      avatars: empty
         ? []
         : [
             {
@@ -86,10 +89,9 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
               suggested_voice_id: null,
               sample_line: "Xin chào cả nhà",
               tier: "standard",
-              status: "active",
+              status: avatarStatus,
               sort_order: 10,
               min_plan_code: null,
-              in_use: true,
               created_at: at,
               updated_at: at,
             },

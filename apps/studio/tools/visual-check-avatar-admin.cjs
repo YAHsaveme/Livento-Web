@@ -56,14 +56,14 @@ const noOverflow = async (page) =>
       assert.ok((await page.getByText("Chưa có ảnh").count()) >= 2);
       await noOverflow(page);
       await shot("1-list");
-      // Edit an avatar that sessions already use: kind and agent are locked.
+      // The API decides whether a referenced avatar can change kind/provider_ref on save.
       await page.getByRole("button", { name: "Sửa Nhật Anh" }).click();
       await page.getByRole("heading", { name: /Sửa avatar/ }).waitFor();
-      assert.equal(await page.locator('[data-field="kind"] select').isDisabled(), true);
-      assert.equal(await page.locator('[data-field="provider_ref"] input').isDisabled(), true);
+      assert.equal(await page.locator('[data-field="kind"] select').isDisabled(), false);
+      assert.equal(await page.locator('[data-field="provider_ref"] input').isDisabled(), false);
       assert.equal(await page.locator('[data-field="slug"] input').isDisabled(), true);
       await noOverflow(page);
-      await shot("2-edit-locked");
+      await shot("2-edit");
       // Retire needs a reason and the slug typed back.
       await page.getByRole("button", { name: "Gỡ avatar" }).click();
       const confirm = page.getByRole("button", { name: /Xác nhận: Gỡ avatar/ });

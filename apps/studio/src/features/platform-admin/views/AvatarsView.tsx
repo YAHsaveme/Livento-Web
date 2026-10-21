@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   avatarGenderLabel,
   avatarLanguageLabel,
@@ -34,6 +34,7 @@ export function AvatarsView({ token, mock }: { token: string; mock: boolean }) {
   const [reload, setReload] = useState(0);
   const [filter, setFilter] = useState<Filter>("open");
   const [panel, setPanel] = useState<Panel>(null);
+  const panelTrigger = useRef<HTMLButtonElement | null>(null);
   const api = useMemo(() => (mock ? createMockAvatarApi() : realAvatarApi(token)), [mock, token]);
   const workflow = useMemo(
     () =>
@@ -45,23 +46,19 @@ export function AvatarsView({ token, mock }: { token: string; mock: boolean }) {
   );
   const state = useAdminQuery({
     token,
-    key: `avatars|${mock}|${reload}`,
-    load: (signal) => api.list(signal),
+    key: `avatars|${mock}|${filter}|${reload}`,
+    load: (signal) => api.list(signal, filter === "open" ? "" : filter),
   });
   const refresh = () => setReload((n) => n + 1);
   const rows =
     state.kind === "ready"
-      ? state.data
-          .filter((a) =>
-            filter === "all"
-              ? true
-              : filter === "open"
-                ? a.status !== "retired"
-                : a.status === filter,
-          )
-          .sort((a, b) => a.sort_order - b.sort_order || a.slug.localeCompare(b.slug))
+      ? [...state.data].sort((a, b) => a.sort_order - b.sort_order || a.slug.localeCompare(b.slug))
       : [];
   const panelKey = panel ? (panel.kind === "edit" ? panel.avatar.id : `new-${panel.nonce}`) : "";
+  const closePanel = () => {
+    setPanel(null);
+    requestAnimationFrame(() => panelTrigger.current?.focus());
+  };
 
   return (
     <section aria-labelledby="admin-avatars-title" className="platform-admin__avatars">
@@ -103,7 +100,10 @@ export function AvatarsView({ token, mock }: { token: string; mock: boolean }) {
             <button
               type="button"
               className="platform-admin__primary"
-              onClick={() => setPanel({ kind: "new", nonce: Date.now() })}
+              onClick={(event) => {
+                panelTrigger.current = event.currentTarget;
+                setPanel({ kind: "new", nonce: Date.now() });
+              }}
             >
               Thêm avatar
             </button>
@@ -175,7 +175,10 @@ export function AvatarsView({ token, mock }: { token: string; mock: boolean }) {
                       type="button"
                       className="platform-admin__ghost"
                       aria-label={`Sửa ${row.display_name}`}
-                      onClick={() => setPanel({ kind: "edit", avatar: row })}
+                      onClick={(event) => {
+                        panelTrigger.current = event.currentTarget;
+                        setPanel({ kind: "edit", avatar: row });
+                      }}
                     >
                       Sửa
                     </button>
@@ -194,7 +197,7 @@ export function AvatarsView({ token, mock }: { token: string; mock: boolean }) {
           initial={panel.kind === "edit" ? panel.avatar : null}
           template={panel.kind === "new" ? panel.template : undefined}
           onSaved={refresh}
-          onClose={() => setPanel(null)}
+          onClose={closePanel}
           onDuplicate={(source) =>
             setPanel({
               kind: "new",

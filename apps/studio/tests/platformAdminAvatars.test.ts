@@ -5,6 +5,8 @@ import * as client from "../src/features/platform-admin/client.ts";
 import {
   AvatarApiError,
   avatarErrorMessage,
+  avatarFieldErrorMessage,
+  avatarOutcomeUncertain,
   avatarFormErrors,
   avatarStatusBody,
   avatarWriteBody,
@@ -35,7 +37,6 @@ const avatar = (patch: Record<string, unknown> = {}) => ({
   status: "active",
   sort_order: 10,
   min_plan_code: null,
-  in_use: false,
   created_at: at,
   updated_at: at,
   ...patch,
@@ -63,9 +64,9 @@ const token = () =>
 const source = (name: string) =>
   readFileSync(new URL(`../src/features/platform-admin/${name}`, import.meta.url), "utf8");
 
-test("parser is strict and projects only known fields", () => {
-  assert.equal(parseAvatar(avatar({ extra: "drop me" })).slug, "nhat-anh");
-  assert.ok(!("extra" in parseAvatar(avatar({ extra: "x" }))));
+test("parser is strict and accepts only the real API shapes", () => {
+  assert.equal(parseAvatar(avatar()).slug, "nhat-anh");
+  assert.throws(() => parseAvatar(avatar({ extra: "x" })), /INVALID_AVATAR/);
   for (const patch of [
     { id: "not-a-uuid" },
     { slug: "Bad Slug" },
@@ -76,22 +77,31 @@ test("parser is strict and projects only known fields", () => {
     { tier: "gold" },
     { sort_order: 10000 },
     { sort_order: 1.5 },
-    { in_use: "yes" },
     { provider_ref: "" },
     { updated_at: "yesterday" },
     { thumbnail_url: 5 },
   ])
     assert.throws(() => parseAvatar(avatar(patch)), /INVALID_AVATAR/, JSON.stringify(patch));
   assert.throws(() => parseAvatar(null));
-  assert.throws(() => parseAvatarList({ items: [avatar(), avatar()] }), /INVALID_AVATAR_LIST/);
-  assert.throws(() => parseAvatarList({ items: "x" }));
-  assert.equal(parseAvatarList({ items: [avatar()] }).length, 1);
+  assert.throws(() => parseAvatarList({ avatars: [avatar(), avatar()] }), /INVALID_AVATAR_LIST/);
+  assert.throws(() => parseAvatarList({ avatars: "x" }));
+  assert.equal(parseAvatarList({ avatars: [avatar()] }).length, 1);
   assert.throws(() => parseAvatarEnvelope(avatar()));
   assert.equal(parseAvatarEnvelope({ avatar: avatar() }).id, avatar().id);
   assert.throws(() =>
     parseAvatarDetail({
       avatar: avatar(),
-      history: [{ action: "drop", operator: "a", reason: "b", created_at: at }],
+      history: [
+        {
+          id: 1,
+          action: "drop",
+          operator: "a",
+          reason: "b",
+          created_at: at,
+          before: null,
+          after: {},
+        },
+      ],
     }),
   );
 });
@@ -107,6 +117,9 @@ test("thumbnail is only ever an https URL without credentials", () => {
     "data:image/png;base64,AAAA",
     "//cdn.example.test/a.png",
     "https://user:pw@cdn.example.test/a.png",
+    "https://@cdn.example.test/a.png",
+    "https://cdn.example.test:443/a.png",
+    "https://cdn.example.test/a.png#fragment",
     "https://" + "a".repeat(2100),
     "",
     null,
@@ -129,11 +142,15 @@ test("form rules match the server rules", () => {
     "provider_ref",
   ]);
   assert.deepEqual(bad({ kind: "lemonslice_image", provider_ref: "https://a.test/x.png" }), []);
+  assert.deepEqual(bad({ kind: "lemonslice_image", provider_ref: "https://a.test:443/x.png" }), [
+    "provider_ref",
+  ]);
   assert.deepEqual(bad({ thumbnail_url: "http://a.test/x.png" }), ["thumbnail_url"]);
   assert.deepEqual(bad({ thumbnail_url: "" }), []);
   assert.deepEqual(bad({ sample_line: "  " }), ["sample_line"]);
   assert.deepEqual(bad({ sample_line: "x".repeat(1001) }), ["sample_line"]);
   assert.deepEqual(bad({ sample_line: "bad\u0007line" }), ["sample_line"]);
+  assert.deepEqual(bad({ sample_line: "bad\nline" }), ["sample_line"]);
   assert.deepEqual(bad({ suggested_voice_id: "v".repeat(129) }), ["suggested_voice_id"]);
   assert.deepEqual(bad({ gender: "x" }), ["gender"]);
   assert.deepEqual(bad({ language: "fr" }), ["language"]);
@@ -141,6 +158,9 @@ test("form rules match the server rules", () => {
   assert.deepEqual(bad({ sort_order: "10000" }), ["sort_order"]);
   assert.deepEqual(bad({ sort_order: "-1" }), ["sort_order"]);
   assert.deepEqual(bad({ min_plan_code: "has space" }), ["min_plan_code"]);
+  assert.deepEqual(bad({ min_plan_code: "A-plan" }), ["min_plan_code"]);
+  assert.deepEqual(bad({ min_plan_code: "a" }), ["min_plan_code"]);
+  assert.deepEqual(bad({ min_plan_code: "a" + "x".repeat(50) }), ["min_plan_code"]);
   assert.deepEqual(bad({ reason: "ab" }), ["reason"]);
   assert.deepEqual(bad({ reason: "x".repeat(65) }), ["reason"]);
   // The slug is locked after creation, so edit mode does not validate it.
@@ -216,6 +236,33 @@ test("workflow keeps the Idempotency-Key only while the outcome is unknown", asy
   assert.notEqual(seen[6], seen[7]);
 });
 
+test("aborted and no-response avatar writes keep their Idempotency-Key", async () => {
+  assert.equal(avatarOutcomeUncertain(new DOMException("aborted", "AbortError")), true);
+  assert.equal(avatarOutcomeUncertain(new AvatarApiError(0)), true);
+  const seen: string[] = [];
+  let aborted = false;
+  const api = {
+    create: async (_body: unknown, key: string) => {
+      seen.push(key);
+      if (!aborted) {
+        aborted = true;
+        throw new DOMException("aborted", "AbortError");
+      }
+      return parseAvatar(avatar());
+    },
+  } as never;
+  const workflow = createAvatarWorkflow(
+    api,
+    () => {},
+    () => "same-key",
+  );
+  const op = { kind: "create" as const, body: avatarWriteBody(valid(), "create") };
+  const signal = new AbortController().signal;
+  await assert.rejects(workflow.submit(op, signal), { name: "AbortError" });
+  await workflow.submit(op, signal);
+  assert.deepEqual(seen, ["same-key", "same-key"]);
+});
+
 test("workflow refuses a second write while one is in flight and re-checks the session", async () => {
   let release!: () => void;
   const gate = new Promise<void>((resolve) => (release = resolve));
@@ -252,10 +299,12 @@ test("client sends Idempotency-Key on every write, never DELETE, and never echoe
   const key = "11111111-1111-4111-8111-111111111111";
   const id = avatar().id;
   try {
-    reply = () => Response.json({ items: [avatar()] });
+    reply = () => Response.json({ avatars: [avatar()] });
     assert.equal((await client.readAvatars(token(), signal)).length, 1);
     assert.equal(calls[0].init.method, "GET");
     assert.ok(calls[0].url.endsWith("/platform-admin/avatars"));
+    await client.readAvatars(token(), signal, "retired");
+    assert.ok(calls[1].url.endsWith("/platform-admin/avatars?status=retired"));
     reply = () => Response.json({ avatar: avatar(), history: [] });
     await client.readAvatar(token(), id, signal);
     reply = () => Response.json({ avatar: avatar({ slug: "mai-linh" }) });
@@ -270,7 +319,7 @@ test("client sends Idempotency-Key on every write, never DELETE, and never echoe
       key,
       signal,
     );
-    const writes = calls.slice(2);
+    const writes = calls.slice(3);
     assert.deepEqual(
       writes.map((c) => c.init.method),
       ["POST", "PUT", "POST"],
@@ -288,18 +337,25 @@ test("client sends Idempotency-Key on every write, never DELETE, and never echoe
       client.createAvatar(token(), avatarWriteBody(valid(), "create"), key, signal),
       /MISMATCHED_RESPONSE_SCOPE/,
     );
-    // Error bodies reduce to a status and a safe code; nothing else (e.g. provider_ref) survives.
+    // Error bodies retain only safe, allowlisted field codes; messages never survive.
     reply = () =>
       Response.json(
-        { error: { code: "AVATAR_CHANGED", message: "agent_0123456789abcdef leaked" } },
-        { status: 409 },
+        {
+          error: {
+            code: "AVATAR_INVALID",
+            message: "agent_0123456789abcdef leaked",
+            fields: { thumbnail_url: "AVATAR_THUMBNAIL_REQUIRED_TO_ACTIVATE" },
+          },
+        },
+        { status: 400 },
       );
     const error = await client
       .updateAvatar(token(), id, avatarWriteBody(valid(), "edit", at), key, signal)
       .catch((e: unknown) => e);
     assert.ok(error instanceof AvatarApiError);
-    assert.equal(error.status, 409);
-    assert.equal(error.code, "AVATAR_CHANGED");
+    assert.equal(error.status, 400);
+    assert.equal(error.code, "AVATAR_INVALID");
+    assert.equal(error.fields.thumbnail_url, "AVATAR_THUMBNAIL_REQUIRED_TO_ACTIVATE");
     assert.ok(!JSON.stringify(error).includes("agent_"));
     assert.ok(!avatarErrorMessage(error).includes("agent_"));
     await assert.rejects(client.readAvatars("bad-token", signal), /AVATAR_REQUEST_FAILED/);
@@ -315,7 +371,7 @@ test("client sends Idempotency-Key on every write, never DELETE, and never echoe
 test("server errors map to specific Vietnamese messages", () => {
   const msg = (status: number, code = "") => avatarErrorMessage(new AvatarApiError(status, code));
   assert.match(msg(409, "AVATAR_CHANGED"), /Tải lại trước khi lưu/);
-  assert.match(msg(409, "AVATAR_REFERENCED_IMMUTABLE"), /nhân bản/);
+  assert.match(msg(409, "AVATAR_REFERENCED_IMMUTABLE"), /Nhân bản/);
   assert.match(msg(409, "AVATAR_LAST_ACTIVE"), /cuối cùng/);
   assert.match(msg(409, "AVATAR_SLUG_TAKEN"), /đã có/);
   assert.match(msg(400, "AVATAR_PLAN_UNKNOWN"), /Mã gói không tồn tại/);
@@ -326,13 +382,14 @@ test("server errors map to specific Vietnamese messages", () => {
   assert.match(msg(503), /không tạo trùng/);
   assert.match(avatarErrorMessage(new TypeError("net")), /không tạo trùng/);
   assert.equal(new AvatarApiError(500, "<script>").code, "");
+  assert.match(avatarFieldErrorMessage("AVATAR_THUMBNAIL_REQUIRED_TO_ACTIVATE"), /ảnh đại diện/);
 });
 
 test("mock enforces the same rules as the server", async () => {
   const api = createMockAvatarApi(mockAvatarSeed());
   const signal = new AbortController().signal;
   const list = await api.list(signal);
-  const referenced = list.find((a) => a.in_use && a.status === "active")!;
+  const referenced = list.find((a) => a.status === "active")!;
   const body = (patch: Record<string, unknown>, updated = referenced.updated_at) => ({
     ...avatarWriteBody(
       {
@@ -400,4 +457,7 @@ test("the screen is wired for every admin, hides provider_ref outside the form, 
   assert.match(thumb, /referrerPolicy="no-referrer"/);
   assert.match(thumb, /onError=/);
   assert.match(thumb, /safeThumbnailUrl/);
+  const avatarsView = source("views/AvatarsView.tsx");
+  assert.match(avatarsView, /panelTrigger/);
+  assert.match(avatarsView, /panelTrigger\.current\?\.focus\(\)/);
 });

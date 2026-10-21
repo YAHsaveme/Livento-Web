@@ -26,8 +26,6 @@ export interface Avatar {
   status: AvatarStatus;
   sort_order: number;
   min_plan_code: string | null;
-  // True once a host config or a session cast member points at this avatar (server-computed).
-  in_use: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -62,8 +60,12 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
 const runes = (v: string) => [...v].length;
 const hasControl = (v: string) => /[\p{C}\p{Zl}\p{Zp}]/u.test(v);
+const printable = (v: string, min: number, max: number) =>
+  runes(v) >= min && runes(v) <= max && !hasControl(v);
 const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T =>
   typeof v === "string" && (list as readonly string[]).includes(v);
+const hasExactKeys = (value: Record<string, unknown>, keys: readonly string[]) =>
+  Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
 
 export const avatarSlugPattern = /^[a-z][a-z0-9-]{1,79}$/;
 export const avatarAgentPattern = /^agent_[0-9a-f]{16}$/;
@@ -74,9 +76,24 @@ export const isAvatarUUID = (v: unknown): v is string =>
 // Only https, no credentials, bounded length. Anything else is never given to an <img>.
 export function safeThumbnailUrl(value: unknown): string | null {
   if (typeof value !== "string" || value.length === 0 || value.length > 2048) return null;
+  if (/[\s\p{C}]/u.test(value)) return null;
   try {
     const url = new URL(value);
-    if (url.protocol !== "https:" || url.username || url.password || !url.hostname) return null;
+    const authority = value.slice("https://".length).split(/[/?#]/, 1)[0] ?? "";
+    const host = authority.slice(authority.lastIndexOf("@") + 1);
+    const hasPort = host.startsWith("[")
+      ? host.slice(host.indexOf("]") + 1).startsWith(":")
+      : host.includes(":");
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      authority.includes("@") ||
+      !url.hostname ||
+      url.hash ||
+      hasPort
+    )
+      return null;
     return url.href;
   } catch {
     return null;
@@ -88,7 +105,7 @@ export function avatarFormErrors(
   mode: "create" | "edit",
 ): Partial<Record<AvatarFormField, string>> {
   const errors: Partial<Record<AvatarFormField, string>> = {};
-  if (mode === "create" && !avatarSlugPattern.test(form.slug))
+  if (mode === "create" && !avatarSlugPattern.test(form.slug.trim()))
     errors.slug =
       "Mã định danh gồm 2–80 ký tự: chữ thường, số, dấu gạch ngang; bắt đầu bằng chữ cái.";
   const name = form.display_name.trim();
@@ -97,30 +114,24 @@ export function avatarFormErrors(
   if (!oneOf(avatarGenders, form.gender)) errors.gender = "Chọn giới tính.";
   if (!oneOf(avatarLanguages, form.language)) errors.language = "Chọn ngôn ngữ.";
   if (!oneOf(avatarKinds, form.kind)) errors.kind = "Chọn loại avatar.";
-  else if (form.kind === "lemonslice_agent" && !avatarAgentPattern.test(form.provider_ref))
+  else if (form.kind === "lemonslice_agent" && !avatarAgentPattern.test(form.provider_ref.trim()))
     errors.provider_ref = "Mã agent có dạng agent_ và 16 ký tự hex (0-9, a-f).";
-  else if (
-    form.kind === "lemonslice_image" &&
-    (form.provider_ref.length > 2048 || !safeThumbnailUrl(form.provider_ref))
-  )
+  else if (form.kind === "lemonslice_image" && !safeThumbnailUrl(form.provider_ref.trim()))
     errors.provider_ref = "Địa chỉ ảnh phải là đường dẫn https hợp lệ, không quá 2048 ký tự.";
   const voice = form.suggested_voice_id.trim();
   if (voice && (runes(voice) > 128 || hasControl(voice)))
     errors.suggested_voice_id = "Giọng gợi ý tối đa 128 ký tự, không có ký tự điều khiển.";
   const line = form.sample_line.trim();
-  if (
-    runes(line) < 1 ||
-    runes(line) > 1000 ||
-    /[\p{Cc}\p{Zl}\p{Zp}]/u.test(line.replace(/\n/g, " "))
-  )
+  if (runes(line) < 1 || runes(line) > 1000 || hasControl(line) || /[\r\n\t]/.test(line))
     errors.sample_line = "Câu mẫu từ 1 đến 1000 ký tự, không chứa ký tự điều khiển.";
   if (form.thumbnail_url.trim() && !safeThumbnailUrl(form.thumbnail_url.trim()))
     errors.thumbnail_url = "Ảnh đại diện phải là đường dẫn https hợp lệ, không quá 2048 ký tự.";
   if (!oneOf(avatarTiers, form.tier)) errors.tier = "Chọn hạng.";
-  if (!/^\d{1,4}$/.test(form.sort_order.trim()))
+  const sortOrder = form.sort_order.trim();
+  if (!/^\d+$/.test(sortOrder) || Number(sortOrder) > 9999)
     errors.sort_order = "Thứ tự là số nguyên từ 0 đến 9999.";
   const plan = form.min_plan_code.trim();
-  if (plan && (runes(plan) > 64 || /[\s\p{C}]/u.test(plan)))
+  if (plan && !/^[a-z][a-z0-9_-]{1,49}$/.test(plan))
     errors.min_plan_code =
       "Mã gói không chứa khoảng trắng, tối đa 64 ký tự. Để trống nếu áp dụng mọi gói.";
   const reason = form.reason.trim();
@@ -196,7 +207,7 @@ export function avatarWriteBody(
     gender: form.gender,
     language: form.language,
     kind: form.kind,
-    provider_ref: form.provider_ref,
+    provider_ref: form.provider_ref.trim(),
     suggested_voice_id: form.suggested_voice_id.trim() || null,
     sample_line: form.sample_line.trim(),
     thumbnail_url: form.thumbnail_url.trim() || null,
@@ -205,7 +216,7 @@ export function avatarWriteBody(
     min_plan_code: form.min_plan_code.trim() || null,
     reason: form.reason.trim(),
   };
-  if (mode === "create") body.slug = form.slug;
+  if (mode === "create") body.slug = form.slug.trim();
   else {
     if (!expectedUpdatedAt || !isAdminTimestamp(expectedUpdatedAt))
       throw new Error("AVATAR_FORM_INVALID");
@@ -240,31 +251,53 @@ export function parseAvatar(value: unknown): Avatar {
   if (!isObject(value)) throw new Error("INVALID_AVATAR");
   const v = value;
   if (
+    !hasExactKeys(v, [
+      "id",
+      "slug",
+      "display_name",
+      "gender",
+      "language",
+      "thumbnail_url",
+      "kind",
+      "provider_ref",
+      "suggested_voice_id",
+      "sample_line",
+      "tier",
+      "status",
+      "sort_order",
+      "min_plan_code",
+      "created_at",
+      "updated_at",
+    ]) ||
     !isAvatarUUID(v.id) ||
     typeof v.slug !== "string" ||
     !avatarSlugPattern.test(v.slug) ||
     typeof v.display_name !== "string" ||
-    !v.display_name ||
+    !printable(v.display_name, 1, 120) ||
     !oneOf(avatarGenders, v.gender) ||
     !oneOf(avatarLanguages, v.language) ||
     !nullableString(v.thumbnail_url) ||
+    (v.thumbnail_url !== null && !safeThumbnailUrl(v.thumbnail_url)) ||
     !oneOf(avatarKinds, v.kind) ||
     typeof v.provider_ref !== "string" ||
-    !v.provider_ref ||
+    (v.kind === "lemonslice_agent" && !avatarAgentPattern.test(v.provider_ref)) ||
+    (v.kind === "lemonslice_image" && !safeThumbnailUrl(v.provider_ref)) ||
     !nullableString(v.suggested_voice_id) ||
+    (v.suggested_voice_id !== null && !printable(v.suggested_voice_id, 1, 128)) ||
     typeof v.sample_line !== "string" ||
+    !printable(v.sample_line, 1, 1000) ||
+    /[\r\n\t]/.test(v.sample_line) ||
     !oneOf(avatarTiers, v.tier) ||
     !oneOf(avatarStatuses, v.status) ||
     !Number.isSafeInteger(v.sort_order) ||
     (v.sort_order as number) < 0 ||
     (v.sort_order as number) > 9999 ||
     !nullableString(v.min_plan_code) ||
-    typeof v.in_use !== "boolean" ||
+    (v.min_plan_code !== null && !/^[a-z][a-z0-9_-]{1,49}$/.test(v.min_plan_code)) ||
     !isAdminTimestamp(v.created_at) ||
     !isAdminTimestamp(v.updated_at)
   )
     throw new Error("INVALID_AVATAR");
-  // Project known fields only; anything else the server adds never reaches the UI.
   return {
     id: v.id.toLowerCase(),
     slug: v.slug,
@@ -280,29 +313,41 @@ export function parseAvatar(value: unknown): Avatar {
     status: v.status,
     sort_order: v.sort_order as number,
     min_plan_code: v.min_plan_code,
-    in_use: v.in_use,
     created_at: v.created_at,
     updated_at: v.updated_at,
   };
 }
 // Single-avatar write responses: {avatar: {...}}.
 export function parseAvatarEnvelope(value: unknown): Avatar {
-  if (!isObject(value) || !("avatar" in value)) throw new Error("INVALID_AVATAR");
+  if (!isObject(value) || !hasExactKeys(value, ["avatar"])) throw new Error("INVALID_AVATAR");
   return parseAvatar(value.avatar);
 }
 export function parseAvatarList(value: unknown): Avatar[] {
-  if (!isObject(value) || !Array.isArray(value.items) || value.items.length > 500)
+  if (
+    !isObject(value) ||
+    !hasExactKeys(value, ["avatars"]) ||
+    !Array.isArray(value.avatars) ||
+    value.avatars.length > 500
+  )
     throw new Error("INVALID_AVATAR_LIST");
-  const items = value.items.map(parseAvatar);
+  const items = value.avatars.map(parseAvatar);
   if (new Set(items.map((a) => a.id)).size !== items.length) throw new Error("INVALID_AVATAR_LIST");
   return items;
 }
 export function parseAvatarDetail(value: unknown): AvatarDetail {
-  if (!isObject(value) || !Array.isArray(value.history) || value.history.length > 100)
+  if (
+    !isObject(value) ||
+    !hasExactKeys(value, ["avatar", "history"]) ||
+    !Array.isArray(value.history) ||
+    value.history.length > 20
+  )
     throw new Error("INVALID_AVATAR");
   const history = value.history.map((h): AvatarHistoryEntry => {
     if (
       !isObject(h) ||
+      !hasExactKeys(h, ["id", "action", "operator", "reason", "created_at", "before", "after"]) ||
+      !Number.isSafeInteger(h.id) ||
+      (h.id as number) < 1 ||
       !oneOf(["create", "update", "status"] as const, h.action) ||
       typeof h.operator !== "string" ||
       typeof h.reason !== "string" ||
@@ -330,24 +375,68 @@ export function avatarActivationBlocker(a: Avatar): string {
 }
 
 // ----- Errors -----
+export type AvatarErrorField = AvatarFormField | "expected_updated_at" | "status";
+export const avatarErrorFields = [
+  "slug",
+  "display_name",
+  "gender",
+  "language",
+  "kind",
+  "provider_ref",
+  "suggested_voice_id",
+  "sample_line",
+  "thumbnail_url",
+  "tier",
+  "sort_order",
+  "min_plan_code",
+  "reason",
+  "expected_updated_at",
+  "status",
+] as const satisfies readonly AvatarErrorField[];
 export class AvatarApiError extends Error {
   public readonly status: number;
   public readonly code: string;
-  constructor(status: number, code = "") {
+  public readonly fields: Readonly<Partial<Record<AvatarErrorField, string>>>;
+  constructor(status: number, code = "", fields: Partial<Record<AvatarErrorField, string>> = {}) {
     super("AVATAR_REQUEST_FAILED");
     this.status = status;
     this.code = /^[A-Z][A-Z0-9_]{2,63}$/.test(code) ? code : "";
+    this.fields = { ...fields };
   }
 }
+const fieldCodeMessages: Record<string, string> = {
+  AVATAR_SLUG_INVALID: "Mã định danh không đúng định dạng.",
+  AVATAR_SLUG_TAKEN: "Mã định danh này đã có.",
+  AVATAR_DISPLAY_NAME_INVALID: "Tên hiển thị không hợp lệ.",
+  AVATAR_GENDER_INVALID: "Chọn giới tính hợp lệ.",
+  AVATAR_LANGUAGE_INVALID: "Chọn ngôn ngữ hợp lệ.",
+  AVATAR_TIER_INVALID: "Chọn hạng hợp lệ.",
+  AVATAR_KIND_INVALID: "Chọn loại avatar hợp lệ.",
+  AVATAR_PROVIDER_REF_INVALID: "Mã nhà cung cấp hoặc đường dẫn ảnh nguồn không hợp lệ.",
+  AVATAR_SAMPLE_LINE_INVALID:
+    "Câu mẫu không hợp lệ; không được chứa dòng mới, tab hoặc ký tự điều khiển.",
+  AVATAR_THUMBNAIL_INVALID: "Đường dẫn ảnh đại diện không hợp lệ.",
+  AVATAR_THUMBNAIL_REQUIRED_TO_ACTIVATE: "Cần có ảnh đại diện trước khi bật avatar.",
+  AVATAR_VOICE_INVALID: "Giọng gợi ý không hợp lệ.",
+  AVATAR_SORT_ORDER_INVALID: "Thứ tự phải là số nguyên từ 0 đến 9999.",
+  AVATAR_PLAN_UNKNOWN: "Mã gói không tồn tại hoặc không hợp lệ.",
+  AVATAR_REASON_INVALID: "Lý do phải có từ 3 đến 64 ký tự hợp lệ.",
+  AVATAR_EXPECTED_REQUIRED: "Thiếu mốc cập nhật; hãy tải lại avatar.",
+  AVATAR_STATUS_INVALID: "Trạng thái không hợp lệ.",
+  AVATAR_IMMUTABLE_FIELD: "Trường này không được thay đổi sau khi tạo.",
+};
+export const avatarFieldErrorMessage = (code: string) =>
+  fieldCodeMessages[code] ?? "Giá trị này bị máy chủ từ chối.";
 const codeMessages: Record<string, string> = {
   AVATAR_CHANGED: "Avatar vừa được người khác sửa. Tải lại trước khi lưu.",
   AVATAR_REFERENCED_IMMUTABLE:
-    "Avatar này đã được phiên dùng nên không đổi được loại và mã agent. Hãy nhân bản sang avatar mới, chuyển sang dùng, rồi gỡ avatar cũ.",
+    "Avatar này đang được cấu hình hoặc phiên đã lưu tham chiếu nên không thể đổi loại và mã nhà cung cấp. Hãy nhấn “Nhân bản” để tạo avatar thay thế, chuyển sang dùng rồi gỡ avatar cũ.",
   AVATAR_LAST_ACTIVE:
     "Không thể gỡ avatar đang hoạt động cuối cùng. Hãy bật một avatar khác trước.",
   AVATAR_SLUG_TAKEN: "Mã định danh này đã có. Hãy chọn mã khác.",
   AVATAR_PLAN_UNKNOWN: "Mã gói không tồn tại.",
-  AVATAR_NOT_ACTIVATABLE: "Cần có ảnh đại diện và câu mẫu trước khi bật.",
+  AVATAR_STATUS_UNCHANGED: "Avatar đã ở trạng thái này. Tải lại danh sách trước khi thao tác.",
+  AVATAR_IMMUTABLE_FIELD: "Mã định danh không được thay đổi sau khi tạo.",
   IDEMPOTENCY_CONFLICT:
     "Yêu cầu này trùng mã thao tác nhưng nội dung đã khác. Tải lại danh sách rồi làm lại.",
   AVATAR_ADMIN_UNAVAILABLE: "Quản lý avatar chưa được bật trên máy chủ.",
@@ -371,6 +460,7 @@ export function avatarErrorMessage(error: unknown): string {
 }
 // Retry keeps the same Idempotency-Key only while the outcome may be unknown.
 export const avatarOutcomeUncertain = (error: unknown): boolean => {
+  if (error instanceof Error && error.name === "AbortError") return true;
   if (!(error instanceof AvatarApiError)) return error instanceof TypeError;
   return error.status === 0 || error.status === 408 || error.status === 429 || error.status >= 500;
 };
