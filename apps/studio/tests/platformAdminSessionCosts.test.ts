@@ -229,6 +229,13 @@ test("day filter maps Vietnam days to a bounded UTC window", () => {
   );
 });
 
+test("day filter window is stable with a captured reference time", () => {
+  const capturedNow = Date.parse("2026-10-21T10:00:00Z");
+  const first = costDayWindow("2026-10-21", "2026-10-21", capturedNow);
+
+  assert.deepEqual(costDayWindow("2026-10-21", "2026-10-21", capturedNow), first);
+});
+
 test("session costs UI uses the shared fault cards and renders no raw zero fallback", () => {
   const read = (p: string) =>
     readFileSync(new URL(`../src/features/platform-admin/${p}`, import.meta.url), "utf8");

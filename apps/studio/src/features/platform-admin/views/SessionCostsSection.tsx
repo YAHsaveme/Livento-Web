@@ -25,8 +25,9 @@ export function SessionCostsSection({
   onRetry: () => void;
 }) {
   const [days, setDays] = useState({ from: "", to: "" });
+  const [filterNow, setFilterNow] = useState(() => Date.now());
   const [offset, setOffset] = useState(0);
-  const custom = days.from && days.to ? costDayWindow(days.from, days.to) : null;
+  const custom = days.from && days.to ? costDayWindow(days.from, days.to, filterNow) : null;
   const range = custom ?? globalWindow;
   const query = { ...range, limit, offset };
   const read = mock ? mockData.readAdminSessionCosts : readAdminSessionCosts;
@@ -46,6 +47,7 @@ export function SessionCostsSection({
         }
         onDaysChange={(from, to) => {
           setDays({ from, to });
+          setFilterNow(Date.now());
           setOffset(0);
         }}
         onPageChange={setOffset}
