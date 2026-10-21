@@ -112,7 +112,7 @@ describe("frontend strangler contract", () => {
     const dockerfile = readFileSync("../../deployments/studio/Dockerfile", "utf8");
     for (const required of [
       "node:24.19.0-alpine3.24@sha256:d32cdf619f63fe0471182d08996dd516c6275bb5fd31ae06e55a570bd9e1ad43",
-      "nginx:1.30.4-alpine3.24@sha256:97d490c12ba55b4946b01546d1c3ed324e8d41ab1c9fcb2a616aa470620e5b46",
+      "nginx:1.30.5-alpine3.24@sha256:0985e772fb9f729e6fa0980da05fca5d9c468e870eed43071545afa9d2e27d94",
       "USER nginx",
       "s#^pid[[:space:]].*;#pid /tmp/nginx.pid;#",
     ])
