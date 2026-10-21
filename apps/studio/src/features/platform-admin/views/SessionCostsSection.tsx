@@ -41,7 +41,9 @@ export function SessionCostsSection({
         state={state}
         fromDay={days.from}
         toDay={days.to}
-        rangeProblem={Boolean(days.from && days.to && !custom)}
+        rangeProblem={
+          days.from && days.to ? (custom ? "" : "invalid") : days.from || days.to ? "missing" : ""
+        }
         onDaysChange={(from, to) => {
           setDays({ from, to });
           setOffset(0);

@@ -52,7 +52,7 @@ function sessionCosts({ from, to, limit, offset }, scenario) {
         {
           tenant_id: id(2),
           stream_session_id: id(31),
-          started_at: to,
+          started_at: new Date((Date.parse(from) + Date.parse(to)) / 2).toISOString(),
           live_seconds: { availability: "available", reason: "recorded_source_value", value: 1860 },
           kinds: {
             LLM: unmeasured

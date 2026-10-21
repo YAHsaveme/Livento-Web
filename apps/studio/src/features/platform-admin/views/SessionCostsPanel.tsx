@@ -25,7 +25,7 @@ export function SessionCostsPanel({
   state: AdminQueryState<AdminSessionCosts>;
   fromDay: string;
   toDay: string;
-  rangeProblem: boolean;
+  rangeProblem: "" | "missing" | "invalid";
   onDaysChange: (fromDay: string, toDay: string) => void;
   onPageChange: (offset: number) => void;
   onRetry: () => void;
@@ -67,8 +67,9 @@ export function SessionCostsPanel({
       </div>
       {rangeProblem ? (
         <p role="alert">
-          Khoảng ngày chưa hợp lệ (cần đủ hai ngày, tối đa 31 ngày). Đang dùng khoảng thời gian
-          chung ở phía trên.
+          {rangeProblem === "missing"
+            ? "Cần nhập cả hai ngày (từ ngày và đến ngày). Đang dùng khoảng thời gian chung ở phía trên."
+            : "Khoảng ngày chưa hợp lệ (ngày phải có thật, tối đa 31 ngày). Đang dùng khoảng thời gian chung ở phía trên."}
         </p>
       ) : null}
       {state.kind === "loading" || state.kind === "idle" ? (

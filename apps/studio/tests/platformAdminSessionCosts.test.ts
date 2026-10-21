@@ -182,6 +182,14 @@ test("session costs client sends only from/to/limit/offset and checks echoed sco
   );
 });
 
+test("session costs parser rejects rows started outside [from, to)", () => {
+  bad((r) => (r.sessions[0].started_at = to)); // to is exclusive
+  bad((r) => (r.sessions[0].started_at = "2026-09-30T23:59:59.999Z"));
+  const ok: any = response();
+  ok.sessions[0].started_at = from; // from is inclusive
+  assert.equal(parseAdminSessionCosts(ok).sessions.length, 1);
+});
+
 test("usdState never shows a number for unknown or partial values", () => {
   assert.match(
     usdState({ availability: "available", reason: "r", value: 1.5 }),
@@ -212,6 +220,13 @@ test("day filter maps Vietnam days to a bounded UTC window", () => {
   assert.equal(costDayWindow("2026-10-25", "2026-10-26", now), null); // all in the future
   assert.equal(costDayWindow("", "2026-10-01", now), null);
   assert.equal(costDayWindow("2026-13-01", "2026-13-02", now), null);
+  assert.equal(costDayWindow("2026-02-30", "2026-03-01", now), null); // would roll into March
+  assert.equal(costDayWindow("2026-10-01", "2026-04-31", now), null);
+  assert.equal(costDayWindow("2025-02-29", "2025-03-01", now), null); // 2025 is not a leap year
+  assert.notEqual(
+    costDayWindow("2024-02-29", "2024-02-29", Date.parse("2024-03-05T00:00:00Z")),
+    null,
+  );
 });
 
 test("session costs UI uses the shared fault cards and renders no raw zero fallback", () => {
@@ -222,6 +237,7 @@ test("session costs UI uses the shared fault cards and renders no raw zero fallb
   assert.match(panel, /OptionalDataCard/);
   assert.match(panel, /OptionalLoadingCard/);
   assert.match(section, /ErrorBoundary/);
+  assert.match(panel, /Cần nhập cả hai ngày/);
   assert.match(panel, /ước tính từ đơn giá cấu hình/);
   assert.match(panel, /Chưa có dữ liệu/);
   assert.doesNotMatch(panel, /\|\| 0|\?\? 0/);

@@ -1201,7 +1201,7 @@ export async function readAdminSessionCosts(
       // Priced: LLM, TTS and avatar known; LiveKit USD is never measured, so the total is only partial.
       tenant_id: "82000000-0000-4000-8000-000000000001",
       stream_session_id: "83000000-0000-4000-8000-000000000001",
-      started_at: q.to,
+      started_at: new Date((Date.parse(q.from) + Date.parse(q.to)) / 2).toISOString(),
       live_seconds: { availability: "available", reason: "recorded_source_value", value: 1860 },
       kinds: {
         LLM: kindOf(

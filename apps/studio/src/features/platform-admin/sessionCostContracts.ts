@@ -1,6 +1,6 @@
 // Strict parser for GET /platform-admin/costs/sessions (platform-admin-costs.openapi.yaml 1.0.0).
 // Anything the API did not measure is "unknown" with value null; it is never turned into 0 here.
-import { isAdminTimestamp } from "./contracts.ts";
+import { adminTimestampNanos, isAdminTimestamp } from "./contracts.ts";
 
 export const costKinds = ["LLM", "TTS", "AVATAR", "LIVEKIT"] as const;
 export type CostKind = (typeof costKinds)[number];
@@ -144,6 +144,12 @@ function summary(v: unknown): v is SessionCostSummary {
   );
 }
 
+// Contract: one row per session started in [from, to).
+function inWindow(startedAt: string, w: { from: string; to: string }): boolean {
+  const t = adminTimestampNanos(startedAt);
+  return t >= adminTimestampNanos(w.from) && t < adminTimestampNanos(w.to);
+}
+
 export function parseAdminSessionCosts(value: unknown): AdminSessionCosts {
   const v = value;
   if (
@@ -180,6 +186,9 @@ export function parseAdminSessionCosts(value: unknown): AdminSessionCosts {
     !int(v.offset) ||
     v.offset > 10000 ||
     v.sessions.length > v.limit ||
+    !v.sessions.every((row) =>
+      inWindow(row.started_at, v.window as { from: string; to: string }),
+    ) ||
     v.summary.sessions !== v.sessions.length ||
     !nullable(int)(v.next_offset) ||
     !isAdminTimestamp(v.observed_at)
@@ -189,14 +198,21 @@ export function parseAdminSessionCosts(value: unknown): AdminSessionCosts {
 }
 
 const day = 86_400_000;
+/** Real Gregorian calendar day: Date.parse would silently roll 2026-02-30 into March. */
+function realDay(value: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!m) return false;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const probe = new Date(Date.UTC(y, mo - 1, d));
+  return probe.getUTCFullYear() === y && probe.getUTCMonth() === mo - 1 && probe.getUTCDate() === d;
+}
 /** Date filter (Vietnam calendar days, both inclusive) -> API window; null when the pair is unusable. */
 export function costDayWindow(
   fromDay: string,
   toDay: string,
   now = Date.now(),
 ): { from: string; to: string } | null {
-  const re = /^\d{4}-\d{2}-\d{2}$/;
-  if (!re.test(fromDay) || !re.test(toDay)) return null;
+  if (!realDay(fromDay) || !realDay(toDay)) return null;
   const start = Date.parse(`${fromDay}T00:00:00+07:00`);
   const end = Date.parse(`${toDay}T00:00:00+07:00`) + day;
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
