@@ -1325,12 +1325,10 @@ export function PlatformAdminDashboard() {
           ) : null}
           {activeView === "credit-costs" ? (
             <SessionCostsSection
-              key={`${windowRange.from}|${windowRange.to}`}
               token={token}
               mock={Boolean(mock)}
               window={windowRange}
               revision={revision}
-              onRetry={refresh}
             />
           ) : null}
           {activeView === "data-quality" ? (

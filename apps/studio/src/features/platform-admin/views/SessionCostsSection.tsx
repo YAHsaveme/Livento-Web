@@ -1,57 +1,65 @@
-import { useState } from "react";
+import { useReducer } from "react";
 import { readAdminSessionCosts } from "../client";
 import * as mockData from "../mockData";
-import { costDayWindow } from "../sessionCostContracts";
+import {
+  createSessionCostsQueryState,
+  resolveSessionCostsQuery,
+  sessionCostsCustomWindow,
+  sessionCostsQueryKey,
+  sessionCostsQueryReducer,
+} from "../sessionCostsQuery";
 import { useAdminQuery } from "../useAdminQuery";
 import { ErrorBoundary } from "../../../studio/StudioFaults";
 import { SessionCostsPanel } from "./SessionCostsPanel";
 
-const limit = 25;
 /**
- * Owns its own query so the dashboard only mounts it. Remount (key) on a new global window resets the page.
- * An optional day filter overrides the global window; an unusable filter falls back to it.
+ * Owns its filter and request identity. A retry changes only the request identity, preserving a valid
+ * custom window, page offset, and its captured reference time.
  */
 export function SessionCostsSection({
   token,
   mock,
   window: globalWindow,
   revision,
-  onRetry,
 }: {
   token: string;
   mock: boolean;
   window: { from: string; to: string };
   revision: number;
-  onRetry: () => void;
 }) {
-  const [days, setDays] = useState({ from: "", to: "" });
-  const [filterNow, setFilterNow] = useState(() => Date.now());
-  const [offset, setOffset] = useState(0);
-  const custom = days.from && days.to ? costDayWindow(days.from, days.to, filterNow) : null;
-  const range = custom ?? globalWindow;
-  const query = { ...range, limit, offset };
+  const [queryState, dispatch] = useReducer(
+    sessionCostsQueryReducer,
+    Date.now(),
+    createSessionCostsQueryState,
+  );
+  const query = resolveSessionCostsQuery(queryState, globalWindow);
+  const custom = sessionCostsCustomWindow(queryState);
   const read = mock ? mockData.readAdminSessionCosts : readAdminSessionCosts;
   const state = useAdminQuery({
     token,
-    key: `session-costs|${query.from}|${query.to}|${offset}|${revision}`,
+    key: sessionCostsQueryKey(query, revision, queryState.retry),
     load: (signal) => read(token, query, signal),
   });
   return (
     <ErrorBoundary label="Chi phí theo phiên">
       <SessionCostsPanel
         state={state}
-        fromDay={days.from}
-        toDay={days.to}
+        fromDay={queryState.days.from}
+        toDay={queryState.days.to}
         rangeProblem={
-          days.from && days.to ? (custom ? "" : "invalid") : days.from || days.to ? "missing" : ""
+          queryState.days.from && queryState.days.to
+            ? custom
+              ? ""
+              : "invalid"
+            : queryState.days.from || queryState.days.to
+              ? "missing"
+              : ""
         }
         onDaysChange={(from, to) => {
-          setDays({ from, to });
-          setFilterNow(Date.now());
-          setOffset(0);
+          dispatch({ type: "daysChanged", from, to, now: Date.now() });
         }}
-        onPageChange={setOffset}
-        onRetry={onRetry}
+        onPageChange={(offset) => dispatch({ type: "pageChanged", offset })}
+        onRetry={() => dispatch({ type: "retry" })}
       />
     </ErrorBoundary>
   );

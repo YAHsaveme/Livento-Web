@@ -7,6 +7,12 @@ import {
 } from "../src/features/platform-admin/sessionCostContracts.ts";
 import { usdState } from "../src/features/platform-admin/sessionCostFormat.ts";
 import { readAdminSessionCosts } from "../src/features/platform-admin/client.ts";
+import {
+  createSessionCostsQueryState,
+  resolveSessionCostsQuery,
+  sessionCostsQueryReducer,
+  sessionCostsQueryKey,
+} from "../src/features/platform-admin/sessionCostsQuery.ts";
 
 const originalFetch = globalThis.fetch;
 const from = "2026-10-01T00:00:00.000Z";
@@ -234,6 +240,35 @@ test("day filter window is stable with a captured reference time", () => {
   const first = costDayWindow("2026-10-21", "2026-10-21", capturedNow);
 
   assert.deepEqual(costDayWindow("2026-10-21", "2026-10-21", capturedNow), first);
+});
+
+test("retry keeps the active custom session-cost query and captured reference time", () => {
+  const capturedNow = Date.parse("2026-10-21T10:00:00Z");
+  const globalWindow = {
+    from: "2026-10-20T17:00:00.000Z",
+    to: "2026-10-21T10:00:00.000Z",
+  };
+  const filtered = sessionCostsQueryReducer(createSessionCostsQueryState(capturedNow), {
+    type: "daysChanged",
+    from: "2026-10-20",
+    to: "2026-10-21",
+    now: capturedNow,
+  });
+  const paged = sessionCostsQueryReducer(filtered, { type: "pageChanged", offset: 25 });
+  const beforeRetry = resolveSessionCostsQuery(paged, globalWindow);
+  const retried = sessionCostsQueryReducer(paged, { type: "retry" });
+  const refreshedGlobalWindow = {
+    from: "2026-10-21T09:00:00.000Z",
+    to: "2026-10-21T10:00:00.000Z",
+  };
+
+  assert.deepEqual(resolveSessionCostsQuery(retried, globalWindow), beforeRetry);
+  assert.deepEqual(resolveSessionCostsQuery(retried, refreshedGlobalWindow), beforeRetry);
+  assert.equal(retried.filterNow, capturedNow);
+  assert.notEqual(
+    sessionCostsQueryKey(beforeRetry, 7, paged.retry),
+    sessionCostsQueryKey(beforeRetry, 7, retried.retry),
+  );
 });
 
 test("session costs UI uses the shared fault cards and renders no raw zero fallback", () => {
