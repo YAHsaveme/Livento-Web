@@ -143,6 +143,7 @@ const endpoints = [
   "data-quality",
   "operations/communications",
   "audit-security",
+  "avatars",
   "support-cases",
   "support-cases/summary",
   "support-cases/71000000-0000-4000-8000-000000000001",
@@ -161,6 +162,37 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
   const limit = Number(params.get("limit") || 25);
   const offset = Number(params.get("offset") || 0);
   const paged = { limit, offset };
+  if (endpoint === "avatars") {
+    const at = "2026-10-20T03:00:00.000Z";
+    const empty = scenario === "empty" || scenario === "measured-zero";
+    const avatarStatus = ["active", "hidden", "retired"].includes(params.get("status"))
+      ? params.get("status")
+      : "active";
+    return {
+      avatars: empty
+        ? []
+        : [
+            {
+              id: "a0000000-0000-4000-8000-000000000001",
+              slug: "nhat-anh",
+              display_name: "Nhật Anh",
+              gender: "male",
+              language: "vi",
+              thumbnail_url: null,
+              kind: "lemonslice_agent",
+              provider_ref: "agent_0123456789abcdef",
+              suggested_voice_id: null,
+              sample_line: "Xin chào cả nhà",
+              tier: "standard",
+              status: avatarStatus,
+              sort_order: 10,
+              min_plan_code: null,
+              created_at: at,
+              updated_at: at,
+            },
+          ],
+    };
+  }
   // Synthetic metadata matching M4 OpenAPI; no source message/contact store.
   if (endpoint.startsWith("support-cases")) {
     const at = "2026-10-01T20:30:00Z";

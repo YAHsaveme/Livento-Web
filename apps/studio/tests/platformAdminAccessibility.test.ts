@@ -1,3 +1,4 @@
+import { parseAvatarList } from "../src/features/platform-admin/avatarContracts.ts";
 import assert from "node:assert/strict";
 import { parseAdminSessionCosts } from "../src/features/platform-admin/sessionCostContracts.ts";
 import { readFileSync } from "node:fs";
@@ -1273,6 +1274,7 @@ function navigationKeyboardHarness(
     "ai-quality",
     "credit-costs",
     "data-quality",
+    "avatars",
     "audit-security",
   ]);
   assert.match(
@@ -1475,6 +1477,7 @@ test("M8 synthetic route fixtures satisfy the real delivered contracts for every
     "data-quality": contracts.parseDataQuality,
     "operations/communications": operationsContracts.parseCommunications,
     "audit-security": contracts.parseAuditSecurity,
+    avatars: parseAvatarList,
     "support-cases": supportContracts.parseSupportPage,
     "support-cases/summary": supportContracts.parseSupportSummary,
     [supportCase]: supportContracts.parseSupportCase,

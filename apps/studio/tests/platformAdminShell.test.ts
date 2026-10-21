@@ -138,6 +138,7 @@ test("navigation uses stable business-readable ids, aria-current and a native co
     "ai-quality",
     "credit-costs",
     "data-quality",
+    "avatars",
     "audit-security",
   ])
     assert.ok(navigation.includes(`\"${id}\"`), `missing nav id ${id}`);
