@@ -1,3 +1,4 @@
+import { parseAvatarList } from "../src/features/platform-admin/avatarContracts.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -1474,6 +1475,7 @@ test("M8 synthetic route fixtures satisfy the real delivered contracts for every
     "data-quality": contracts.parseDataQuality,
     "operations/communications": operationsContracts.parseCommunications,
     "audit-security": contracts.parseAuditSecurity,
+    avatars: parseAvatarList,
     "support-cases": supportContracts.parseSupportPage,
     "support-cases/summary": supportContracts.parseSupportSummary,
     [supportCase]: supportContracts.parseSupportCase,
