@@ -12,6 +12,7 @@ import {
   resolveSessionCostsQuery,
   sessionCostsQueryReducer,
   sessionCostsQueryKey,
+  sessionCostsWindowKey,
 } from "../src/features/platform-admin/sessionCostsQuery.ts";
 
 const originalFetch = globalThis.fetch;
@@ -254,7 +255,11 @@ test("retry keeps the active custom session-cost query and captured reference ti
     to: "2026-10-21",
     now: capturedNow,
   });
-  const paged = sessionCostsQueryReducer(filtered, { type: "pageChanged", offset: 25 });
+  const paged = sessionCostsQueryReducer(filtered, {
+    type: "pageChanged",
+    offset: 25,
+    windowKey: sessionCostsWindowKey(globalWindow),
+  });
   const beforeRetry = resolveSessionCostsQuery(paged, globalWindow);
   const retried = sessionCostsQueryReducer(paged, { type: "retry" });
   const refreshedGlobalWindow = {
@@ -269,6 +274,42 @@ test("retry keeps the active custom session-cost query and captured reference ti
     sessionCostsQueryKey(beforeRetry, 7, paged.retry),
     sessionCostsQueryKey(beforeRetry, 7, retried.retry),
   );
+});
+
+test("the page offset resets when the shared default window moves on (no custom filter)", () => {
+  const now = Date.parse("2026-10-21T10:00:00Z");
+  const oldWindow = { from: "2026-10-20T10:00:00.000Z", to: "2026-10-21T10:00:00.000Z" };
+  const newWindow = { from: "2026-10-20T11:00:00.000Z", to: "2026-10-21T11:00:00.000Z" };
+  const paged = sessionCostsQueryReducer(createSessionCostsQueryState(now), {
+    type: "pageChanged",
+    offset: 25,
+    windowKey: sessionCostsWindowKey(oldWindow),
+  });
+
+  assert.equal(resolveSessionCostsQuery(paged, oldWindow).offset, 25);
+  assert.equal(resolveSessionCostsQuery(paged, newWindow).offset, 0);
+  // the same default window keeps the page across re-renders and after a retry
+  const retried = sessionCostsQueryReducer(paged, { type: "retry" });
+  assert.equal(resolveSessionCostsQuery(retried, oldWindow).offset, 25);
+});
+
+test("a custom window keeps its page offset even when the shared window moves on", () => {
+  const now = Date.parse("2026-10-21T10:00:00Z");
+  const oldWindow = { from: "2026-10-20T10:00:00.000Z", to: "2026-10-21T10:00:00.000Z" };
+  const newWindow = { from: "2026-10-20T11:00:00.000Z", to: "2026-10-21T11:00:00.000Z" };
+  const filtered = sessionCostsQueryReducer(createSessionCostsQueryState(now), {
+    type: "daysChanged",
+    from: "2026-10-01",
+    to: "2026-10-05",
+    now,
+  });
+  const paged = sessionCostsQueryReducer(filtered, {
+    type: "pageChanged",
+    offset: 50,
+    windowKey: sessionCostsWindowKey(oldWindow),
+  });
+
+  assert.equal(resolveSessionCostsQuery(paged, newWindow).offset, 50);
 });
 
 test("session costs UI uses the shared fault cards and renders no raw zero fallback", () => {

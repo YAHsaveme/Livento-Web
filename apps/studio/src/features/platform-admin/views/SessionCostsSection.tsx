@@ -7,6 +7,7 @@ import {
   sessionCostsCustomWindow,
   sessionCostsQueryKey,
   sessionCostsQueryReducer,
+  sessionCostsWindowKey,
 } from "../sessionCostsQuery";
 import { useAdminQuery } from "../useAdminQuery";
 import { ErrorBoundary } from "../../../studio/StudioFaults";
@@ -58,7 +59,9 @@ export function SessionCostsSection({
         onDaysChange={(from, to) => {
           dispatch({ type: "daysChanged", from, to, now: Date.now() });
         }}
-        onPageChange={(offset) => dispatch({ type: "pageChanged", offset })}
+        onPageChange={(offset) =>
+          dispatch({ type: "pageChanged", offset, windowKey: sessionCostsWindowKey(globalWindow) })
+        }
         onRetry={() => dispatch({ type: "retry" })}
       />
     </ErrorBoundary>

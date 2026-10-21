@@ -6,16 +6,18 @@ export type SessionCostsQueryState = {
   days: { from: string; to: string };
   filterNow: number;
   offset: number;
+  /** Shared-window key the page offset belongs to; the offset is dropped when that window moves on. */
+  offsetWindowKey: string;
   retry: number;
 };
 
 export type SessionCostsQueryAction =
   | { type: "daysChanged"; from: string; to: string; now: number }
-  | { type: "pageChanged"; offset: number }
+  | { type: "pageChanged"; offset: number; windowKey: string }
   | { type: "retry" };
 
 export function createSessionCostsQueryState(filterNow = Date.now()): SessionCostsQueryState {
-  return { days: { from: "", to: "" }, filterNow, offset: 0, retry: 0 };
+  return { days: { from: "", to: "" }, filterNow, offset: 0, offsetWindowKey: "", retry: 0 };
 }
 
 export function sessionCostsQueryReducer(
@@ -29,9 +31,10 @@ export function sessionCostsQueryReducer(
         days: { from: action.from, to: action.to },
         filterNow: action.now,
         offset: 0,
+        offsetWindowKey: "",
       };
     case "pageChanged":
-      return { ...state, offset: action.offset };
+      return { ...state, offset: action.offset, offsetWindowKey: action.windowKey };
     case "retry":
       return { ...state, retry: state.retry + 1 };
   }
@@ -42,7 +45,15 @@ export function resolveSessionCostsQuery(
   globalWindow: { from: string; to: string },
 ): SessionCostsQuery {
   const custom = sessionCostsCustomWindow(state);
-  return { ...(custom ?? globalWindow), limit, offset: state.offset };
+  // A custom window is stable, so its page offset stays. The shared default window moves on every global
+  // refresh: an offset chosen under an older window would point past the new data, so start at page 1.
+  const offset =
+    custom || state.offsetWindowKey === sessionCostsWindowKey(globalWindow) ? state.offset : 0;
+  return { ...(custom ?? globalWindow), limit, offset };
+}
+
+export function sessionCostsWindowKey(window: { from: string; to: string }): string {
+  return `${window.from}|${window.to}`;
 }
 
 export function sessionCostsCustomWindow(
