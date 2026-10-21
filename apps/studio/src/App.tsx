@@ -1,3 +1,5 @@
+import { VerificationPage } from "./site/auth/VerificationPage";
+import { needsAccountVerification } from "./auth/accountVerification";
 import { platformAdminMockFlag } from "./features/platform-admin/mockMode";
 import { normalizeRoutePath, readStudioEntryIntent, routePaths } from "@livento/web-contract";
 import { readAccessToken, subscribeAccessToken } from "./api/transport";
@@ -181,6 +183,11 @@ function App() {
       </main>
     );
   }
+  if (
+    new URLSearchParams(window.location.search).get("verify") === "1" ||
+    needsAccountVerification(token)
+  )
+    return <VerificationPage />;
   return <MerchantApp />;
 }
 

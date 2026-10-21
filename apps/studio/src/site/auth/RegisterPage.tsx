@@ -1,3 +1,4 @@
+import { verificationReturnPath } from "../../auth/accountVerification";
 import { ArrowRight, Check, LoaderCircle } from "lucide-react";
 import { FormEvent, useMemo, useState } from "react";
 import { api } from "../../api";
@@ -6,7 +7,7 @@ import { AuthShell } from "./AuthShell";
 import { GoogleButton } from "./GoogleButton";
 import { PasswordField } from "./PasswordField";
 import { passwordStrength, readableAuthError, validateEmail } from "./authValidation";
-import { safeReturnPath, workspaceSlug } from "../../customer/format";
+import { safeReturnPath } from "../../customer/format";
 
 export function RegisterPage() {
   useDocumentTitle("Đăng ký LIVENTO");
@@ -41,8 +42,8 @@ export function RegisterPage() {
       await api.register(email.trim(), password, fullName.trim());
       await api.login(email.trim(), password, true);
       if (!joiningWorkspace)
-        await api.createWorkspace(workspaceName.trim(), workspaceSlug(workspaceName));
-      window.location.assign(returnTo);
+        sessionStorage.setItem("livento.pending_workspace_name", workspaceName.trim());
+      window.location.assign(verificationReturnPath(returnTo));
     } catch (submitError) {
       setError(readableAuthError(submitError));
     } finally {

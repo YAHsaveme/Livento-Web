@@ -3,6 +3,7 @@ import { Mail, PhoneCall } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
+import { AccountAccessGate } from "@/components/auth/AccountAccessGate";
 import { ProjectLauncher } from "@/components/studio/ProjectLauncher";
 
 export const metadata: Metadata = {
@@ -35,7 +36,9 @@ export default function StudioLauncherPage() {
           </a>
         </nav>
       </header>
-      <ProjectLauncher />
+      <AccountAccessGate>
+        <ProjectLauncher />
+      </AccountAccessGate>
     </main>
   );
 }

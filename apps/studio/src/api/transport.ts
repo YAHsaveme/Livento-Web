@@ -135,7 +135,7 @@ export class ApiTransport {
   async register(email: string, password: string, fullName: string): Promise<User> {
     return this.request<User>("/auth/register", {
       method: "POST",
-      body: { email, password, full_name: fullName },
+      body: { email, password, full_name: fullName, legal_version: "2026-10-21" },
       mock: {
         id: "user-demo-001",
         email,
@@ -320,6 +320,14 @@ export class ApiTransport {
             message = typedErrorMessage(code) || errorPayload.error.message || message;
             errorData = errorPayload.data;
           }
+        }
+        if (
+          code === "ACCOUNT_VERIFICATION_REQUIRED" &&
+          !window.location.search.includes("verify=1")
+        ) {
+          const destination =
+            window.location.pathname + window.location.search + window.location.hash;
+          window.location.assign(`/studio?verify=1&returnTo=${encodeURIComponent(destination)}`);
         }
         const failure = new ApiError(message, code, response.status);
         failure.data = errorData;

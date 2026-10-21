@@ -8,12 +8,18 @@ const output = await mkdtemp(join(tmpdir(), "livento-api-test-"));
 try {
   const suites = [
     "apiClient",
+    "customerExport",
     "executionOutcome",
     "studioActions",
     "merchantOutcomes",
     "commandEntryPoints",
     "platformAdmin",
   ];
+  for (const requested of process.argv.slice(2)) {
+    const match = /^tests\/([A-Za-z0-9]+)\.test\.ts$/.exec(requested);
+    if (!match) throw new Error(`Expected a test file inside tests/: ${requested}`);
+    if (!suites.includes(match[1])) suites.push(match[1]);
+  }
   for (const suite of suites)
     await build({
       configFile: false,
