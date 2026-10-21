@@ -62,6 +62,7 @@ import { AIQualityView } from "./views/AIQualityView";
 import { AuditSecurityView } from "./views/AuditSecurityView";
 import { CommunicationsPanel } from "./views/CommunicationsPanel";
 import { CreditCostsView } from "./views/CreditCostsView";
+import { SessionCostsSection } from "./views/SessionCostsSection";
 import { DataQualityView } from "./views/DataQualityView";
 import { FeedbackView } from "./views/FeedbackView";
 import { GeographyView } from "./views/GeographyView";
@@ -1320,6 +1321,14 @@ export function PlatformAdminDashboard() {
               token={token}
               preview={Boolean(mock)}
               initialTenant={creditTenant}
+            />
+          ) : null}
+          {activeView === "credit-costs" ? (
+            <SessionCostsSection
+              token={token}
+              mock={Boolean(mock)}
+              window={windowRange}
+              revision={revision}
             />
           ) : null}
           {activeView === "data-quality" ? (

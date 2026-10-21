@@ -1,5 +1,10 @@
 import { hasPlatformClaim } from "./session.ts";
 import {
+  parseAdminSessionCosts,
+  type AdminSessionCosts,
+  type SessionCostsQuery,
+} from "./sessionCostContracts.ts";
+import {
   creditUUID,
   parseCreditCommand,
   parseCreditInput,
@@ -69,6 +74,7 @@ import {
 } from "./contracts.ts";
 import {
   analyticsQueryString,
+  operationalQueryString,
   businessQueryString,
   feedbackSummaryQueryString,
   feedbackListQueryString,
@@ -243,6 +249,7 @@ for (const path of [
   "overview",
   "revenue",
   "revenue/orders",
+  "costs/sessions",
   "users",
   "merchants",
   "feedback/summary",
@@ -510,6 +517,22 @@ export async function readAdminRevenueOrders(
     )
   )
     throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  return data;
+}
+export async function readAdminSessionCosts(
+  token: string,
+  query: SessionCostsQuery,
+  signal: AbortSignal,
+): Promise<AdminSessionCosts> {
+  const data = await adminRead(
+    token,
+    "costs/sessions",
+    operationalQueryString(query),
+    signal,
+    parseAdminSessionCosts,
+  );
+  assertWindow(data.window, query);
+  assertPage(data, query);
   return data;
 }
 export async function readAdminUsers(
