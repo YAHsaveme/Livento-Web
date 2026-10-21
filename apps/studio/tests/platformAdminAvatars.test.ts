@@ -107,15 +107,13 @@ test("parser is strict and accepts only the real API shapes", () => {
 });
 
 test("thumbnail is only ever an https URL without credentials", () => {
-  assert.equal(
-    safeThumbnailUrl("https://cdn.example.test/a.png"),
-    "https://cdn.example.test/a.png",
-  );
+  assert.equal(safeThumbnailUrl("https://x.test/a.png"), "https://x.test/a.png");
   for (const bad of [
     "http://cdn.example.test/a.png",
     "javascript:alert(1)",
     "data:image/png;base64,AAAA",
     "//cdn.example.test/a.png",
+    "https:/x.test/a.png",
     "https://user:pw@cdn.example.test/a.png",
     "https://@cdn.example.test/a.png",
     "https://cdn.example.test:443/a.png",

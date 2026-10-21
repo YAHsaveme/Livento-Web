@@ -77,6 +77,7 @@ export const isAvatarUUID = (v: unknown): v is string =>
 export function safeThumbnailUrl(value: unknown): string | null {
   if (typeof value !== "string" || value.length === 0 || value.length > 2048) return null;
   if (/[\s\p{C}]/u.test(value)) return null;
+  if (!/^https:\/\/[^/?#\s]/i.test(value)) return null;
   try {
     const url = new URL(value);
     const authority = value.slice("https://".length).split(/[/?#]/, 1)[0] ?? "";
