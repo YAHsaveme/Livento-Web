@@ -31,11 +31,106 @@ const prohibited = {
   source_ip: "PROHIBITED_RAW_IP",
   access_token: "PROHIBITED_CREDENTIAL",
 };
+const unk = (reason) => ({ availability: "unknown", reason, value: null });
+const usd = (value) => ({ availability: "available", reason: "recorded_source_value", value });
+const noQty = {
+  events: 0,
+  input_tokens: null,
+  output_tokens: null,
+  characters: null,
+  audio_ms: null,
+  seconds: null,
+};
+const kind = (m, q, src) => ({ ...m, quantities: { ...noQty, ...q }, usage_source: src });
+function sessionCosts({ from, to, limit, offset }, scenario) {
+  const none = scenario === "measured-zero" || scenario === "empty";
+  const unmeasured = scenario === "unknown" || scenario === "unsupported";
+  const livekit = unk("livekit_usd_not_measured");
+  const all = none
+    ? []
+    : [
+        {
+          tenant_id: id(2),
+          stream_session_id: id(31),
+          started_at: new Date((Date.parse(from) + Date.parse(to)) / 2).toISOString(),
+          live_seconds: { availability: "available", reason: "recorded_source_value", value: 1860 },
+          kinds: {
+            LLM: unmeasured
+              ? kind(unk("no_cost_evidence"), {}, null)
+              : kind(
+                  usd(0.4821),
+                  { events: 42, input_tokens: 182000, output_tokens: 24100 },
+                  "provider",
+                ),
+            TTS: unmeasured
+              ? kind(unk("no_cost_evidence"), {}, null)
+              : kind(usd(0.3), { events: 40, characters: 21000, audio_ms: 1500000 }, "measured"),
+            AVATAR: unmeasured
+              ? kind(unk("no_cost_evidence"), {}, null)
+              : kind(usd(1.55), { events: 1, seconds: 1860 }, "measured"),
+            LIVEKIT: kind(livekit, { events: 1, seconds: 1860 }, "measured"),
+          },
+          total_usd: unmeasured
+            ? unk("kinds_missing")
+            : { availability: "partial", reason: "kinds_missing", value: null },
+          known_usd: unmeasured ? null : 2.3321,
+          per_live_minute_usd: unk("total_cost_incomplete"),
+          missing_kinds: unmeasured ? ["LLM", "TTS", "AVATAR", "LIVEKIT"] : ["LIVEKIT"],
+        },
+        {
+          tenant_id: id(3),
+          stream_session_id: id(32),
+          started_at: from,
+          live_seconds: unk("session_not_ended"),
+          kinds: {
+            LLM: kind(
+              unk("rate_not_configured"),
+              { events: 12, input_tokens: 50400, output_tokens: 6200 },
+              "provider",
+            ),
+            TTS: kind(unk("rate_not_configured"), { events: 11, characters: 7300 }, "measured"),
+            AVATAR: kind(unk("no_cost_evidence"), {}, null),
+            LIVEKIT: kind(livekit, {}, null),
+          },
+          total_usd: unk("kinds_missing"),
+          known_usd: null,
+          per_live_minute_usd: unk("live_seconds_zero"),
+          missing_kinds: ["LLM", "TTS", "AVATAR", "LIVEKIT"],
+        },
+      ];
+  const sessions = all.slice(offset, offset + limit);
+  const known = sessions.reduce((sum, row) => sum + (row.known_usd ?? 0), 0);
+  return {
+    window: { from, to },
+    rates_version: unmeasured ? null : "mau-2026-10",
+    currency: "USD",
+    summary: {
+      sessions: sessions.length,
+      total_usd: unk("sessions_incomplete"),
+      known_usd: sessions.some((row) => row.known_usd !== null) ? known : null,
+      per_live_minute_usd: unk("page_incomplete"),
+      by_kind: {
+        LLM: unk("page_incomplete"),
+        TTS: unk("page_incomplete"),
+        AVATAR: unk("page_incomplete"),
+        LIVEKIT: livekit,
+      },
+      margin: unk("plan_price_basis_not_configured"),
+    },
+    sessions,
+    total: all.length,
+    limit,
+    offset,
+    next_offset: offset + limit < all.length ? offset + limit : null,
+    observed_at: to,
+  };
+}
 const endpoints = [
   "dashboard",
   "overview",
   "revenue",
   "revenue/orders",
+  "costs/sessions",
   "users",
   "merchants",
   "feedback/summary",
@@ -392,6 +487,7 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
         observed_at: to,
       };
     },
+    "costs/sessions": () => sessionCosts({ from, to, limit, offset }, scenario),
     users: () => ({ ...paged, total: zero ? 0 : 26, items: zero ? [] : [customer] }),
     merchants: () => ({
       ...paged,

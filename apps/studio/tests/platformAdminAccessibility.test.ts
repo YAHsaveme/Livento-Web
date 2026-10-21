@@ -1,5 +1,6 @@
 import { parseAvatarList } from "../src/features/platform-admin/avatarContracts.ts";
 import assert from "node:assert/strict";
+import { parseAdminSessionCosts } from "../src/features/platform-admin/sessionCostContracts.ts";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createRequire, stripTypeScriptTypes } from "node:module";
@@ -1463,6 +1464,7 @@ test("M8 synthetic route fixtures satisfy the real delivered contracts for every
     overview: contracts.parseAdminOverview,
     revenue: contracts.parseAdminRevenue,
     "revenue/orders": contracts.parseAdminRevenueOrders,
+    "costs/sessions": parseAdminSessionCosts,
     users: contracts.parseAdminUsers,
     merchants: contracts.parseAdminMerchants,
     "feedback/summary": contracts.parseFeedbackSummary,

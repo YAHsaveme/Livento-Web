@@ -2,6 +2,7 @@
 import type * as C from "./contracts.ts";
 import type { Communications } from "./operationsContracts.ts";
 import type { AdminRangeQuery as Q, AdminPagedQuery as P, RevenueOrdersQuery } from "./query.ts";
+import type * as SC from "./sessionCostContracts.ts";
 const m = (value: number): C.MeasuredValue => ({ availability: "available", value });
 const business = (value: number): C.BusinessMeasuredValue => ({
   availability: "available",
@@ -1164,5 +1165,124 @@ export async function readTenantCreditSummary(_token: string, _tenant: string) {
     granted_ms: 120 * 60000,
     used_ms: 30 * 60000,
     outstanding_lease_ms: 0,
+  };
+}
+
+const unk = (reason: string): SC.CostMeasured => ({ availability: "unknown", reason, value: null });
+const usd = (value: number): SC.CostMeasured => ({
+  availability: "available",
+  reason: "recorded_source_value",
+  value,
+});
+const noQty: SC.CostQuantities = {
+  events: 0,
+  input_tokens: null,
+  output_tokens: null,
+  characters: null,
+  audio_ms: null,
+  seconds: null,
+};
+const kindOf = (m: SC.CostMeasured, q: Partial<SC.CostQuantities>, src: string | null) => ({
+  ...m,
+  quantities: { ...noQty, ...q },
+  usage_source: src,
+});
+export async function readAdminSessionCosts(
+  _t: string,
+  q: SC.SessionCostsQuery,
+): Promise<SC.AdminSessionCosts> {
+  const partialTotal: SC.CostMeasured = {
+    availability: "partial",
+    reason: "kinds_missing",
+    value: null,
+  };
+  const all: SC.SessionCost[] = [
+    {
+      // Priced: LLM, TTS and avatar known; LiveKit USD is never measured, so the total is only partial.
+      tenant_id: "82000000-0000-4000-8000-000000000001",
+      stream_session_id: "83000000-0000-4000-8000-000000000001",
+      started_at: new Date((Date.parse(q.from) + Date.parse(q.to)) / 2).toISOString(),
+      live_seconds: { availability: "available", reason: "recorded_source_value", value: 1860 },
+      kinds: {
+        LLM: kindOf(
+          usd(0.4821),
+          { events: 42, input_tokens: 182000, output_tokens: 24100 },
+          "provider",
+        ),
+        TTS: kindOf(usd(0.3), { events: 40, characters: 21000, audio_ms: 1500000 }, "measured"),
+        AVATAR: kindOf(usd(1.55), { events: 1, seconds: 1860 }, "measured"),
+        LIVEKIT: kindOf(unk("livekit_usd_not_measured"), { events: 1, seconds: 1860 }, "measured"),
+      },
+      total_usd: partialTotal,
+      known_usd: 2.3321,
+      per_live_minute_usd: unk("total_cost_incomplete"),
+      missing_kinds: ["LIVEKIT"],
+    },
+    {
+      // Quantities were measured but no price is configured: USD unknown, never 0.
+      tenant_id: "82000000-0000-4000-8000-000000000002",
+      stream_session_id: "83000000-0000-4000-8000-000000000002",
+      started_at: q.from,
+      live_seconds: { availability: "available", reason: "recorded_source_value", value: 600 },
+      kinds: {
+        LLM: kindOf(
+          unk("rate_not_configured"),
+          { events: 12, input_tokens: 50400, output_tokens: 6200 },
+          "provider",
+        ),
+        TTS: kindOf(unk("rate_not_configured"), { events: 11, characters: 7300 }, "measured"),
+        AVATAR: kindOf(unk("rate_not_configured"), { events: 1, seconds: 600 }, "measured"),
+        LIVEKIT: kindOf(unk("livekit_usd_not_measured"), { events: 1, seconds: 600 }, "measured"),
+      },
+      total_usd: unk("kinds_missing"),
+      known_usd: null,
+      per_live_minute_usd: unk("total_cost_incomplete"),
+      missing_kinds: ["LLM", "TTS", "AVATAR", "LIVEKIT"],
+    },
+    {
+      // No evidence at all (session still running or nothing reported).
+      tenant_id: "82000000-0000-4000-8000-000000000003",
+      stream_session_id: "83000000-0000-4000-8000-000000000003",
+      started_at: q.from,
+      live_seconds: unk("session_not_ended"),
+      kinds: {
+        LLM: kindOf(unk("no_cost_evidence"), {}, null),
+        TTS: kindOf(unk("no_cost_evidence"), {}, null),
+        AVATAR: kindOf(unk("no_cost_evidence"), {}, null),
+        LIVEKIT: kindOf(unk("livekit_usd_not_measured"), {}, null),
+      },
+      total_usd: unk("kinds_missing"),
+      known_usd: null,
+      per_live_minute_usd: unk("live_seconds_zero"),
+      missing_kinds: ["LLM", "TTS", "AVATAR", "LIVEKIT"],
+    },
+  ];
+  const sessions = all.slice(q.offset, q.offset + q.limit);
+  const known = sessions.reduce((a, s) => a + (s.known_usd ?? 0), 0);
+  const anyKnown = sessions.some((s) => s.known_usd !== null);
+  const next = q.offset + q.limit < all.length ? q.offset + q.limit : null;
+  return {
+    window: win(q),
+    rates_version: "mau-2026-10",
+    currency: "USD",
+    summary: {
+      sessions: sessions.length,
+      total_usd: unk("sessions_incomplete"),
+      known_usd: anyKnown ? known : null,
+      per_live_minute_usd: unk("page_incomplete"),
+      by_kind: {
+        LLM: unk("page_incomplete"),
+        TTS: unk("page_incomplete"),
+        AVATAR: unk("page_incomplete"),
+        LIVEKIT: unk("livekit_usd_not_measured"),
+      },
+      margin: unk("plan_price_basis_not_configured"),
+    },
+    sessions,
+    total: all.length,
+    limit: q.limit,
+    offset: q.offset,
+    next_offset: next,
+    observed_at: now(),
   };
 }
