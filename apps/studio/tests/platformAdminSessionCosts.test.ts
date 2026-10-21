@@ -1,0 +1,229 @@
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import { readFileSync } from "node:fs";
+import {
+  costDayWindow,
+  parseAdminSessionCosts,
+} from "../src/features/platform-admin/sessionCostContracts.ts";
+import { usdState } from "../src/features/platform-admin/sessionCostFormat.ts";
+import { readAdminSessionCosts } from "../src/features/platform-admin/client.ts";
+
+const originalFetch = globalThis.fetch;
+const from = "2026-10-01T00:00:00.000Z";
+const to = "2026-10-08T00:00:00.000Z";
+const unknown = (reason: string) => ({ availability: "unknown", reason, value: null });
+const qty = (over = {}) => ({
+  events: 0,
+  input_tokens: null,
+  output_tokens: null,
+  characters: null,
+  audio_ms: null,
+  seconds: null,
+  ...over,
+});
+const kind = (m: object, q = {}) => ({ ...m, quantities: qty(q), usage_source: null });
+const row = () => ({
+  tenant_id: "82000000-0000-4000-8000-000000000001",
+  stream_session_id: "83000000-0000-4000-8000-000000000001",
+  started_at: "2026-10-06T11:20:00.000Z",
+  live_seconds: { availability: "available", reason: "recorded_source_value", value: 600 },
+  kinds: {
+    LLM: kind(
+      { availability: "available", reason: "recorded_source_value", value: 0.5 },
+      { events: 3, input_tokens: 1000, output_tokens: 200 },
+    ),
+    TTS: kind(unknown("rate_not_configured"), { events: 2, characters: 500 }),
+    AVATAR: kind(unknown("no_cost_evidence")),
+    LIVEKIT: kind(unknown("livekit_usd_not_measured")),
+  },
+  total_usd: { availability: "partial", reason: "kinds_missing", value: null },
+  known_usd: 0.5,
+  per_live_minute_usd: unknown("total_cost_incomplete"),
+  missing_kinds: ["TTS", "AVATAR", "LIVEKIT"],
+});
+const response = () => ({
+  window: { from, to },
+  rates_version: null,
+  currency: "USD",
+  summary: {
+    sessions: 1,
+    total_usd: unknown("sessions_incomplete"),
+    known_usd: 0.5,
+    per_live_minute_usd: unknown("page_incomplete"),
+    by_kind: {
+      LLM: unknown("page_incomplete"),
+      TTS: unknown("page_incomplete"),
+      AVATAR: unknown("page_incomplete"),
+      LIVEKIT: unknown("livekit_usd_not_measured"),
+    },
+    margin: unknown("plan_price_basis_not_configured"),
+  },
+  sessions: [row()],
+  total: 1,
+  limit: 25,
+  offset: 0,
+  next_offset: null,
+  observed_at: to,
+});
+function jwt() {
+  return `h.${Buffer.from(
+    JSON.stringify({
+      role: "platform_admin",
+      token_type: "platform_admin",
+      iss: "livento-platform-admin",
+      aud: "livento-platform-admin-api",
+      sub: "operator-a",
+      exp: Math.floor(Date.now() / 1000) + 600,
+    }),
+  ).toString("base64url")}.s`;
+}
+const bad = (mutate: (r: any) => void) => {
+  const r: any = response();
+  mutate(r);
+  assert.throws(() => parseAdminSessionCosts(r), /INVALID_RESPONSE/);
+};
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+test("session costs parser keeps unknown and partial as null, never 0", () => {
+  const parsed = parseAdminSessionCosts(response());
+  const s = parsed.sessions[0];
+  assert.equal(s.kinds.TTS.value, null);
+  assert.equal(s.kinds.AVATAR.quantities.seconds, null);
+  assert.equal(s.total_usd.value, null);
+  assert.equal(s.total_usd.availability, "partial");
+  assert.equal(s.kinds.LLM.value, 0.5);
+  assert.equal(parsed.rates_version, null);
+});
+
+test("session costs parser is strict about fields, types and states", () => {
+  bad((r) => (r.extra = 1));
+  bad((r) => (r.sessions[0].customer_email = "a@b.c"));
+  bad((r) => (r.sessions[0].kinds.LLM.provider_payload = {}));
+  bad((r) => delete r.sessions[0].kinds.LIVEKIT);
+  bad((r) => (r.sessions[0].kinds.TTS.value = 0)); // unknown must carry null
+  bad((r) => (r.sessions[0].total_usd.value = 1)); // partial must carry null
+  bad((r) => (r.sessions[0].total_usd = { availability: "available", reason: "x", value: null }));
+  bad((r) => (r.sessions[0].total_usd.availability = "known"));
+  bad((r) => (r.sessions[0].kinds.LLM.quantities.input_tokens = "1000"));
+  bad((r) => (r.sessions[0].kinds.LLM.quantities.input_tokens = -1));
+  bad((r) => (r.sessions[0].kinds.AVATAR.quantities.seconds = Number.NaN));
+  bad((r) => (r.sessions[0].known_usd = -0.1));
+  bad((r) => (r.sessions[0].tenant_id = "tenant-1"));
+  bad((r) => (r.sessions[0].missing_kinds = ["LLM", "LLM"]));
+  bad((r) => (r.sessions[0].missing_kinds = ["CDN"]));
+  bad((r) => (r.currency = "VND"));
+  bad((r) => (r.next_offset = "25"));
+  bad((r) => (r.limit = 101));
+  bad((r) => (r.summary.sessions = 2));
+  bad((r) => (r.summary.margin = { availability: "available", reason: "x", value: -1 }));
+  bad((r) => (r.rates_version = 7));
+  assert.throws(() => parseAdminSessionCosts(null), /INVALID_RESPONSE/);
+  assert.throws(() => parseAdminSessionCosts([]), /INVALID_RESPONSE/);
+});
+
+test("session costs client sends only from/to/limit/offset and checks echoed scope", async () => {
+  const seen: string[] = [];
+  globalThis.fetch = async (url, init) => {
+    seen.push(String(url));
+    assert.equal(init?.method, "GET");
+    assert.equal(init?.credentials, "omit");
+    return Response.json(response());
+  };
+  await readAdminSessionCosts(
+    jwt(),
+    { from, to, limit: 25, offset: 0 },
+    new AbortController().signal,
+  );
+  assert.deepEqual(seen, [
+    `/api/v1/platform-admin/costs/sessions?${new URLSearchParams({ from, to, limit: "25", offset: "0" })}`,
+  ]);
+  // Window over 31 days is refused before any request.
+  await assert.rejects(
+    () =>
+      readAdminSessionCosts(
+        jwt(),
+        { from: "2026-08-01T00:00:00.000Z", to, limit: 25, offset: 0 },
+        new AbortController().signal,
+      ),
+    /INVALID_QUERY/,
+  );
+  assert.equal(seen.length, 1);
+  // Echoed page that differs from the request is rejected.
+  await assert.rejects(
+    () =>
+      readAdminSessionCosts(
+        jwt(),
+        { from, to, limit: 25, offset: 25 },
+        new AbortController().signal,
+      ),
+    /MISMATCHED_RESPONSE_SCOPE/,
+  );
+  await assert.rejects(
+    () =>
+      readAdminSessionCosts(
+        jwt(),
+        { from, to: "2026-10-07T00:00:00.000Z", limit: 25, offset: 0 },
+        new AbortController().signal,
+      ),
+    /MISMATCHED_RESPONSE_SCOPE/,
+  );
+  globalThis.fetch = async () => new Response("{}", { status: 503 });
+  await assert.rejects(
+    () =>
+      readAdminSessionCosts(
+        jwt(),
+        { from, to, limit: 25, offset: 0 },
+        new AbortController().signal,
+      ),
+    { status: 503 },
+  );
+});
+
+test("usdState never shows a number for unknown or partial values", () => {
+  assert.match(
+    usdState({ availability: "available", reason: "r", value: 1.5 }),
+    /1,50 USD \(ước tính\)/,
+  );
+  assert.equal(
+    usdState({ availability: "available", reason: "r", value: 0 }).includes("0,00 USD"),
+    true,
+  );
+  const u = usdState(unknown("rate_not_configured") as never);
+  assert.match(u, /^Chưa có dữ liệu · chưa cấu hình đơn giá$/);
+  assert.doesNotMatch(u, /\d/);
+  const p = usdState({ availability: "partial", reason: "kinds_missing", value: null }, 0.5);
+  assert.match(p, /^Một phần · đã biết 0,50 USD/);
+  assert.match(usdState({ availability: "partial", reason: "zzz", value: null }), /^Một phần$/);
+});
+
+test("day filter maps Vietnam days to a bounded UTC window", () => {
+  const now = Date.parse("2026-10-21T10:00:00Z");
+  assert.deepEqual(costDayWindow("2026-10-01", "2026-10-02", now), {
+    from: "2026-09-30T17:00:00.000Z",
+    to: "2026-10-02T17:00:00.000Z",
+  });
+  // Today: end is clamped to now, never the future.
+  assert.equal(costDayWindow("2026-10-21", "2026-10-21", now)?.to, "2026-10-21T10:00:00.000Z");
+  assert.equal(costDayWindow("2026-10-02", "2026-10-01", now), null);
+  assert.equal(costDayWindow("2026-09-01", "2026-10-21", now), null); // > 31 days
+  assert.equal(costDayWindow("2026-10-25", "2026-10-26", now), null); // all in the future
+  assert.equal(costDayWindow("", "2026-10-01", now), null);
+  assert.equal(costDayWindow("2026-13-01", "2026-13-02", now), null);
+});
+
+test("session costs UI uses the shared fault cards and renders no raw zero fallback", () => {
+  const read = (p: string) =>
+    readFileSync(new URL(`../src/features/platform-admin/${p}`, import.meta.url), "utf8");
+  const panel = read("views/SessionCostsPanel.tsx");
+  const section = read("views/SessionCostsSection.tsx");
+  assert.match(panel, /OptionalDataCard/);
+  assert.match(panel, /OptionalLoadingCard/);
+  assert.match(section, /ErrorBoundary/);
+  assert.match(panel, /ước tính từ đơn giá cấu hình/);
+  assert.match(panel, /Chưa có dữ liệu/);
+  assert.doesNotMatch(panel, /\|\| 0|\?\? 0/);
+  assert.doesNotMatch(panel, /dangerouslySetInnerHTML/);
+});
