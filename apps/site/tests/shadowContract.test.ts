@@ -42,9 +42,9 @@ describe("Next shadow runtime contract", () => {
 
   it("pins the researched framework versions", () => {
     const manifest = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
-    assert.equal(manifest.dependencies.next, "16.3.8");
-    assert.equal(manifest.dependencies.react, "19.2.8");
-    assert.equal(manifest.dependencies["react-dom"], "19.2.8");
+    assert.equal(manifest.dependencies.next, "16.4.2");
+    assert.equal(manifest.dependencies.react, "19.3.1");
+    assert.equal(manifest.dependencies["react-dom"], "19.3.1");
     assert.equal(manifest.devDependencies.typescript, "6.0.3");
   });
 
