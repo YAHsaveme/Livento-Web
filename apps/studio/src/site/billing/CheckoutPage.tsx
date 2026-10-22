@@ -26,6 +26,7 @@ function periodLabel(plan: ServicePlan) {
 export function CheckoutPage() {
   useDocumentTitle("Thanh toán gói LIVENTO");
   const planCode = new URLSearchParams(window.location.search).get("plan") || "";
+  const requestedWorkspace = new URLSearchParams(window.location.search).get("workspace") || "";
   const [plan, setPlan] = useState<ServicePlan | null>(null);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [tenantID, setTenantID] = useState("");
@@ -71,7 +72,14 @@ export function CheckoutPage() {
         const items = await api.listWorkspaces();
         if (!active) return;
         setWorkspaces(items);
-        setTenantID(items[0]?.id || "");
+        const preferred =
+          requestedWorkspace || window.sessionStorage.getItem("livento.studio.workspace") || "";
+        const selected = items.find((item) => item.id === preferred);
+        setTenantID(selected?.id || (requestedWorkspace ? "" : items[0]?.id || ""));
+        if (requestedWorkspace && !selected)
+          setError(
+            "Bạn không còn quyền truy cập doanh nghiệp đã chọn. Vui lòng chọn lại doanh nghiệp trước khi thanh toán.",
+          );
       } catch (loadError) {
         if (active) setLoadError(checkoutErrorText(loadError));
       } finally {
@@ -82,7 +90,7 @@ export function CheckoutPage() {
     return () => {
       active = false;
     };
-  }, [planCode, attempt]);
+  }, [planCode, requestedWorkspace, attempt]);
 
   async function createWorkspace(event: FormEvent) {
     event.preventDefault();
@@ -217,6 +225,7 @@ export function CheckoutPage() {
                   <label>
                     <span>Doanh nghiệp thanh toán</span>
                     <select value={tenantID} onChange={(event) => setTenantID(event.target.value)}>
+                      {!tenantID && <option value="">Chọn doanh nghiệp</option>}
                       {workspaces.map((workspace) => (
                         <option key={workspace.id} value={workspace.id}>
                           {workspace.name}
@@ -243,6 +252,15 @@ export function CheckoutPage() {
                       <Building2 size={17} /> Tạo doanh nghiệp và tiếp tục
                     </button>
                   </form>
+                )}
+                {tenantID && (
+                  <p role="status">
+                    Bạn đang thanh toán cho doanh nghiệp{" "}
+                    <strong>
+                      {workspaces.find((workspace) => workspace.id === tenantID)?.name}
+                    </strong>
+                    .
+                  </p>
                 )}
                 {error && (
                   <div className="billing-error" role="alert">

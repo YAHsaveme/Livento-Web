@@ -45,6 +45,11 @@ import type {
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
 import { isMerchantPreparationReady } from "../../features/studio-actions/merchantPreparationReadiness";
 import { StudioVoicePanel } from "./StudioVoicePanel";
+import {
+  persistProjectDraft,
+  PROJECT_DRAFT_LEAVE_NOTICE,
+  restoreProjectDraft,
+} from "../../features/studio-actions/projectDraft";
 
 type LibraryFilter = "all" | "image" | "video" | "audio";
 type PreviewHost = { id: string; name: string; portrait?: string };
@@ -156,13 +161,27 @@ export function StudioProjectEditor({
   const projectEditable = ["draft", "scheduled"].includes(stream.status);
   const attachmentCountRef = useRef(sessionAssets.length);
   const [filter, setFilter] = useState<LibraryFilter>("all");
-  const [title, setTitle] = useState(stream.title);
-  const [script, setScript] = useState(
-    typeof stream.metadata?.studio_script === "string" ? stream.metadata.studio_script : "",
-  );
-  const [canvasFormat, setCanvasFormat] = useState<StudioCanvasFormat>(
-    readStudioCanvasFormat(stream.metadata),
-  );
+  const editorRef = useRef<HTMLElement>(null);
+  const serverScript =
+    typeof stream.metadata?.studio_script === "string" ? stream.metadata.studio_script : "";
+  const serverCanvasFormat = readStudioCanvasFormat(stream.metadata);
+  const [saved, setSaved] = useState({
+    title: stream.title,
+    script: serverScript,
+    canvasFormat: serverCanvasFormat,
+  });
+  const [draft, setDraft] = useState(() => restoreProjectDraft(stream.tenant_id, stream.id, saved));
+  const { title, script } = draft;
+  const canvasFormat = draft.canvasFormat as StudioCanvasFormat;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  const latestDraft = useRef(draft);
+  latestDraft.current = draft;
+  const updateDraft = (patch: Partial<typeof draft>) => {
+    const next = { ...latestDraft.current, ...patch };
+    latestDraft.current = next;
+    persistProjectDraft(stream.tenant_id, stream.id, saved, next);
+    setDraft(next);
+  };
   const [selectedAttachmentID, setSelectedAttachmentID] = useState(sessionAssets.at(-1)?.id || "");
   const [playbackDraft, setPlaybackDraft] = useState<PlaybackConfig>({});
   const selectedAttachment = sessionAssets.find((item) => item.id === selectedAttachmentID) || null;
@@ -175,12 +194,35 @@ export function StudioProjectEditor({
   const busy = Boolean(busyAction);
 
   useEffect(() => {
-    setTitle(stream.title);
-    setScript(
-      typeof stream.metadata?.studio_script === "string" ? stream.metadata.studio_script : "",
-    );
-    setCanvasFormat(readStudioCanvasFormat(stream.metadata));
-  }, [stream.id, stream.metadata, stream.title]);
+    // Polling unrelated metadata must not replace what the merchant is typing.
+    if (dirty) return;
+    const next = { title: stream.title, script: serverScript, canvasFormat: serverCanvasFormat };
+    setSaved(next);
+    setDraft(next);
+  }, [stream.title, serverScript, serverCanvasFormat]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const beforeNavigation = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || editorRef.current?.contains(target)) return;
+      if (!target.closest("button, a, [role='tab']")) return;
+      if (!window.confirm(PROJECT_DRAFT_LEAVE_NOTICE)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    document.addEventListener("click", beforeNavigation, true);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      document.removeEventListener("click", beforeNavigation, true);
+    };
+  }, [dirty]);
 
   useEffect(() => {
     setPlaybackDraft(selectedAttachment?.playback_config || {});
@@ -249,8 +291,16 @@ export function StudioProjectEditor({
             : ""
     : "";
 
-  function saveProject() {
-    return onSave({ title: title.trim(), script, canvasFormat });
+  async function saveProject() {
+    const submitted = { title: title.trim(), script, canvasFormat };
+    if (!(await onSave(submitted))) return false;
+    setSaved(submitted);
+    const current = latestDraft.current;
+    const next = JSON.stringify(current) === JSON.stringify(draft) ? submitted : current;
+    latestDraft.current = next;
+    setDraft(next);
+    persistProjectDraft(stream.tenant_id, stream.id, submitted, next);
+    return true;
   }
 
   async function saveAndContinue() {
@@ -264,7 +314,7 @@ export function StudioProjectEditor({
   }
 
   return (
-    <section className="studio-editor" aria-labelledby="studio-editor-title">
+    <section ref={editorRef} className="studio-editor" aria-labelledby="studio-editor-title">
       <header className="studio-editor-header">
         <div>
           <span>
@@ -276,7 +326,7 @@ export function StudioProjectEditor({
           <span>Tên phiên</span>
           <input
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(event) => updateDraft({ title: event.target.value })}
             disabled={!canOperate || busy || !projectEditable}
             maxLength={180}
           />
@@ -291,6 +341,7 @@ export function StudioProjectEditor({
         </button>
       </header>
 
+      {dirty && <p role="status">Có thay đổi chưa lưu. Bản nháp được giữ trong trình duyệt này.</p>}
       <div className="studio-editor-workspace">
         <aside className="studio-media-browser" aria-label="Thư viện media">
           <div className="studio-editor-panel-heading">
@@ -373,7 +424,7 @@ export function StudioProjectEditor({
                     role="radio"
                     aria-checked={canvasFormat === format.id}
                     className={canvasFormat === format.id ? "is-active" : ""}
-                    onClick={() => setCanvasFormat(format.id)}
+                    onClick={() => updateDraft({ canvasFormat: format.id })}
                     disabled={!canOperate || busy || !projectEditable}
                     title={format.detail}
                   >
@@ -434,7 +485,9 @@ export function StudioProjectEditor({
             canEdit={canOperate && projectEditable}
             preparing={runtimeActive}
             busy={busy}
-            onManage={onManageProducts}
+            onManage={() => {
+              if (!dirty || window.confirm(PROJECT_DRAFT_LEAVE_NOTICE)) onManageProducts();
+            }}
             onState={setProductsState}
           />
           <div className="studio-editor-panel-heading">
@@ -587,7 +640,7 @@ export function StudioProjectEditor({
             </span>
             <textarea
               value={script}
-              onChange={(event) => setScript(event.target.value)}
+              onChange={(event) => updateDraft({ script: event.target.value })}
               placeholder="Ví dụ: Chào khách, giới thiệu ưu đãi, trả lời câu hỏi..."
               rows={6}
               disabled={!canOperate || busy || !projectEditable}

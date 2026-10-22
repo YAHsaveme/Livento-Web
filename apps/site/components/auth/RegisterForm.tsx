@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  meetsServerPasswordRule,
+  passwordRuleMessage,
   passwordStrength,
   readableAuthError,
   routePaths,
@@ -26,7 +28,7 @@ export function RegisterForm() {
     event.preventDefault();
     if (fullName.trim().length < 2) return setError("Hãy nhập tên người phụ trách.");
     if (!validateEmail(email)) return setError("Hãy nhập một địa chỉ email hợp lệ.");
-    if (strength < 4) return setError("Mật khẩu chưa đáp ứng đủ bốn điều kiện bảo mật.");
+    if (!meetsServerPasswordRule(password)) return setError(passwordRuleMessage);
     if (!accepted) return setError("Bạn cần đồng ý Điều khoản và Chính sách bảo mật.");
     setBusy(true);
     setError("");
@@ -82,7 +84,7 @@ export function RegisterForm() {
         value={password}
         onChange={setPassword}
         autoComplete="new-password"
-        hint="Từ 12 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt."
+        hint={passwordRuleMessage}
       />
       <div className="password-meter" aria-label={`Mức bảo mật ${strength} trên 4`}>
         {[1, 2, 3, 4].map((level) => (

@@ -9,6 +9,7 @@ try {
   const suites = [
     "apiClient",
     "customerExport",
+    "customerCheckout",
     "executionOutcome",
     "studioActions",
     "merchantOutcomes",

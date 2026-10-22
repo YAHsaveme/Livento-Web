@@ -5,8 +5,10 @@ import { BudgetOverview } from "./budget/BudgetOverview";
 import { BudgetPolicyForm } from "./budget/BudgetPolicyForm";
 import { BudgetProtection } from "./budget/BudgetProtection";
 import { LiveCreditBlock } from "./budget/LiveCreditBlock";
+import { TopupPacks } from "../customer/TopupPacks";
 
 export function UsagePanel({
+  tenantID,
   summary,
   liveCredit,
   busyAction,
@@ -14,6 +16,7 @@ export function UsagePanel({
   onSave,
   merchantOutcomes,
 }: {
+  tenantID: string;
   summary: BudgetSummary;
   liveCredit: LiveCreditState;
   busyAction: string | null;
@@ -25,6 +28,7 @@ export function UsagePanel({
     <div className="budget-layout">
       <BudgetOverview summary={summary} busy={busyAction === "budget-reload"} onReload={onReload} />
       <LiveCreditBlock state={liveCredit} merchantOutcomes={merchantOutcomes} />
+      <TopupPacks tenantID={tenantID} />
       <Panel title="Chính sách bảo vệ" icon={Gauge}>
         <BudgetPolicyForm
           policy={summary.policy}

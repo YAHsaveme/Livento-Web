@@ -1,6 +1,7 @@
 import { api, ApiError } from "../api";
 import type { ApiEnvelope } from "../types";
 import { CHECKOUT_PROVIDER } from "./checkoutProvider";
+import { checkoutAttempt, saveCheckoutAttempt } from "./checkoutAttempt";
 import type {
   CheckoutSession,
   Inquiry,
@@ -74,15 +75,28 @@ export class CustomerApi {
     planCode: string,
     provider: PaymentProvider = CHECKOUT_PROVIDER,
   ): Promise<CheckoutSession> {
-    return this.request<CheckoutSession>(
+    const identity = JSON.stringify([api.userID, tenantID, planCode, provider]);
+    const storage = window.sessionStorage;
+    let attempt = checkoutAttempt(storage, identity);
+    if (attempt.orderID) {
+      // Only a confirmed terminal order permits a new purchase. A failed lookup keeps the old key.
+      const order = await this.getPaymentOrder(tenantID, attempt.orderID);
+      if (["paid", "failed", "cancelled", "expired"].includes(order.status)) {
+        saveCheckoutAttempt(storage, identity, null);
+        attempt = checkoutAttempt(storage, identity);
+      }
+    }
+    const session = await this.request<CheckoutSession>(
       `/workspaces/${encodeURIComponent(tenantID)}/billing/checkout`,
       {
         method: "POST",
         body: { plan_code: planCode, provider },
-        headers: { "Idempotency-Key": `checkout-${crypto.randomUUID()}` },
+        headers: { "Idempotency-Key": attempt.key },
         authenticated: true,
       },
     );
+    saveCheckoutAttempt(storage, identity, { ...attempt, orderID: session.order_id });
+    return session;
   }
 
   async getPaymentOrder(tenantID: string, orderID: string): Promise<PaymentOrder> {
