@@ -1,3 +1,4 @@
+import { NotificationInbox } from "./features/notifications/NotificationInbox";
 import { VerificationPage } from "./site/auth/VerificationPage";
 import { SessionHistoryPanel } from "./features/session-history/SessionHistoryPanel";
 import { needsAccountVerification } from "./auth/accountVerification";
@@ -1649,6 +1650,26 @@ function MerchantApp() {
         <TopBar
           connection={connection}
           toast={toast}
+          notifications={
+            import.meta.env.VITE_NOTIFICATION_INBOX_ENABLED === "true" &&
+            activeTenantID && (
+              <ErrorBoundary key={`inbox-${activeTenantID}-${api.userID}`} label="Thông báo">
+                <NotificationInbox
+                  key={`${activeTenantID}-${api.userID}`}
+                  tenantID={activeTenantID}
+                  onNavigate={(action) => {
+                    const target = {
+                      billing: "usage",
+                      usage: "usage",
+                      history: "analytics",
+                      connections: "platform",
+                    } as const;
+                    setActiveModule(target[action.kind]);
+                  }}
+                />
+              </ErrorBoundary>
+            )
+          }
           onFeedback={() => setFeedbackOpen(true)}
           onRefresh={() => void api.checkGateway().then(setConnection)}
         />

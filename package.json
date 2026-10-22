@@ -12,7 +12,7 @@
     "lint": "npm run lint --prefix apps/site",
     "test:pwa": "npm run test:pwa --prefix apps/studio",
     "audit": "npm audit --prefix apps/studio --audit-level=high && npm audit --prefix apps/site --audit-level=high",
-    "check:structure": "node tools/verify-repository-structure.mjs",
+    "check:structure": "node tools/verify-repository-structure.mjs && node tools/generate-inbox-contracts.mjs --check",
     "typecheck": "npm run typecheck --prefix apps/studio && npm run typecheck --prefix apps/site",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
