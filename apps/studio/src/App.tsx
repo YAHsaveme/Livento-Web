@@ -1659,7 +1659,7 @@ function MerchantApp() {
                   tenantID={activeTenantID}
                   onNavigate={(action) => {
                     const target = {
-                      billing: "usage",
+                      billing: "workspace",
                       usage: "usage",
                       history: "analytics",
                       connections: "platform",
