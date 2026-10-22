@@ -49,6 +49,9 @@ const AboutPage = lazy(() =>
 const ContactPage = lazy(() =>
   import("./pages/ContactPage").then((module) => ({ default: module.ContactPage })),
 );
+const HelpPage = lazy(() =>
+  import("./pages/HelpPage").then((module) => ({ default: module.HelpPage })),
+);
 const DownloadPage = lazy(() =>
   import("./pages/DownloadPage").then((module) => ({ default: module.DownloadPage })),
 );
@@ -101,6 +104,9 @@ export function SiteRouter() {
       break;
     case routePaths.contact:
       page = <ContactPage />;
+      break;
+    case routePaths.help:
+      page = <HelpPage />;
       break;
     case routePaths.download:
       page = <DownloadPage />;

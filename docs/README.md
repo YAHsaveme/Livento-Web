@@ -14,6 +14,8 @@
 
 ## features
 
+- [Trung tâm trợ giúp khách hàng](features/customer-help.md)
+
 - [Facebook trong Livento Studio — ưu tiên hiện tại](features/facebook-integration.md)
 - [Lộ trình thực thi Facebook và công cụ local](features/facebook-delivery-roadmap.md)
 - [Rà soát nguồn Facebook ngày 21/09/2026](features/platform-source-review-2026-09-21.md)
