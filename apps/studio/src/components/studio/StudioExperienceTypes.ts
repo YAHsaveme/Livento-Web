@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { AvatarChoices } from "../../features/avatar-picker/logic";
 import type {
   AvatarCatalogItem,
@@ -47,6 +48,7 @@ export type StudioExperienceProps = {
   runtimeSession: AIRuntimeSession | null;
   avatarNotice?: string;
   p0Execution: boolean;
+  executionControls?: ReactNode;
   avatars: AIRuntimeAvatar[];
   runtimeCatalog: AIRuntimeCatalogPreparation | null;
   selectedAvatarID: string;

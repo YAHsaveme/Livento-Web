@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import {
   meetsServerPasswordRule,
   resetFailureMessage,
@@ -19,6 +20,18 @@ test("password rule mirrors the server: runes and three of four groups", () => {
   assert.equal(meetsServerPasswordRule("😀".repeat(9) + "aA1"), true); // 12 runes, but 21 units
   assert.equal(meetsServerPasswordRule("aA1!" + "x".repeat(125)), false); // 129 runes
   assert.equal(meetsServerPasswordRule("aA1!" + "x".repeat(124)), true); // 128 runes
+});
+
+test("both registration forms submit server-valid Unicode passwords independently of the strength meter", () => {
+  assert.equal(meetsServerPasswordRule("ĐẸỖđẹỗ!!!!!!"), true);
+  for (const relative of [
+    "../src/site/auth/RegisterPage.tsx",
+    "../../site/components/auth/RegisterForm.tsx",
+  ]) {
+    const source = readFileSync(new URL(relative, import.meta.url), "utf8");
+    assert.match(source, /if \(!meetsServerPasswordRule\(password\)\)/);
+    assert.doesNotMatch(source, /if \([^\n]*strength\s*</);
+  }
 });
 
 test("reset form validates code, password rule and confirmation in order", () => {

@@ -211,7 +211,12 @@ function MerchantApp() {
   // page) and a reload stays on the same tab.
   const [activeModule, setActiveModuleState] = useState<BackendModuleKey>(() => {
     const saved = (window.history.state as { livento_module?: string } | null)?.livento_module;
-    return modules.find((item) => item.key === saved)?.key ?? "live-studio";
+    const requested = new URLSearchParams(window.location.search).get("module");
+    return (
+      modules.find((item) => item.key === requested)?.key ??
+      modules.find((item) => item.key === saved)?.key ??
+      "live-studio"
+    );
   });
   const moduleRef = useRef(activeModule);
   const setActiveModule = useCallback((next: BackendModuleKey, replace = false) => {
@@ -224,7 +229,10 @@ function MerchantApp() {
     setActiveModuleState(next);
   }, []);
   useEffect(() => {
-    window.history.replaceState({ livento_module: activeModule }, "");
+    // The entry hint chooses the first tab; subsequent navigation is owned by history state.
+    const entryURL = new URL(window.location.href);
+    entryURL.searchParams.delete("module");
+    window.history.replaceState({ livento_module: activeModule }, "", entryURL);
     const onPopState = (event: PopStateEvent) => {
       const saved = (event.state as { livento_module?: string } | null)?.livento_module;
       const key = modules.find((item) => item.key === saved)?.key;
@@ -1292,6 +1300,22 @@ function MerchantApp() {
               runtimeSession={runtimeSession}
               avatarNotice={avatarNotice.key === avatarNoticeKey ? avatarNotice.message : ""}
               p0Execution={p0Execution}
+              executionControls={
+                p0Execution ? (
+                  <RescueControls
+                    key={`${activeTenantID}:${selectedStream.id}`}
+                    tenantID={activeTenantID}
+                    stream={selectedStream}
+                    runtimeKey={runtimeSession?.id}
+                    canOperate={canManageStreams}
+                    busyAction={busyAction}
+                    onCommand={runRescueCommand}
+                    onForceEmergencyStop={() =>
+                      void transitionStream("emergency-stop", "Dừng khẩn cấp từ phòng live")
+                    }
+                  />
+                ) : null
+              }
               avatars={runtimeAvatars}
               runtimeCatalog={runtimeCatalog}
               selectedAvatarID={selectedAvatarID}
@@ -1498,6 +1522,7 @@ function MerchantApp() {
         if (!budgetSummary || optionalState.budget === "loading") return optionalCard("budget");
         return (
           <UsagePanel
+            tenantID={activeTenantID}
             summary={budgetSummary}
             liveCredit={liveCredit}
             merchantOutcomes={outcomesLive}
@@ -1558,6 +1583,7 @@ function MerchantApp() {
       default:
         return (
           <CommandCenter
+            tenantID={activeTenantID}
             metrics={studioMetrics}
             selectedStream={selectedStream}
             activeHost={activeHost}

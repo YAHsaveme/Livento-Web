@@ -8,6 +8,7 @@ import { GoogleButton } from "./GoogleButton";
 import { PasswordField } from "./PasswordField";
 import { passwordStrength, readableAuthError, validateEmail } from "./authValidation";
 import { safeReturnPath } from "../../customer/format";
+import { meetsServerPasswordRule, passwordRuleMessage } from "@livento/web-contract";
 
 export function RegisterPage() {
   useDocumentTitle("Đăng ký LIVENTO");
@@ -30,10 +31,7 @@ export function RegisterPage() {
     if (!validateEmail(email)) return setError("Vui lòng nhập địa chỉ email hợp lệ.");
     if (!joiningWorkspace && workspaceName.trim().length < 2)
       return setError("Vui lòng nhập tên doanh nghiệp.");
-    if (password.length < 12 || strength < 3)
-      return setError(
-        "Mật khẩu cần 12-128 ký tự và ít nhất ba nhóm: chữ thường, chữ hoa, số hoặc ký hiệu.",
-      );
+    if (!meetsServerPasswordRule(password)) return setError(passwordRuleMessage);
     if (password !== confirmation) return setError("Mật khẩu xác nhận chưa khớp.");
     if (!accepted) return setError("Bạn cần đồng ý với Điều khoản và Chính sách bảo mật.");
     setLoading(true);

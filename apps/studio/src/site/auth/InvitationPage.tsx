@@ -11,6 +11,7 @@ export function InvitationPage() {
   useDocumentTitle("Lời mời tham gia LIVENTO");
   const [state, setState] = useState<InvitationState>("checking");
   const [error, setError] = useState("");
+  const [acceptedTenant, setAcceptedTenant] = useState("");
   const token = new URLSearchParams(window.location.search).get("token")?.trim() || "";
   const returnPath = window.location.pathname + window.location.search;
   const authQuery = `?returnTo=${encodeURIComponent(returnPath)}`;
@@ -47,7 +48,10 @@ export function InvitationPage() {
     setState("accepting");
     setError("");
     try {
-      await api.acceptWorkspaceInvitation(token);
+      const member = await api.acceptWorkspaceInvitation(token);
+      if (!member.tenant_id?.trim())
+        throw Error("Chưa xác định được doanh nghiệp vừa tham gia. Vui lòng thử lại lời mời.");
+      setAcceptedTenant(member.tenant_id);
       setState("success");
     } catch (acceptError) {
       setError(readableAuthError(acceptError));
@@ -112,7 +116,10 @@ export function InvitationPage() {
           <CheckCircle2 size={28} />
           <h2>Đã tham gia thành công</h2>
           <p>Tài khoản của bạn đã có quyền truy cập mới.</p>
-          <a className="site-button site-button-primary" href="/studio">
+          <a
+            className="site-button site-button-primary"
+            href={`/studio?workspace=${encodeURIComponent(acceptedTenant)}`}
+          >
             Mở Studio <ArrowRight size={17} />
           </a>
         </div>

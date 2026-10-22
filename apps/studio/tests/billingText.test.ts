@@ -9,6 +9,7 @@ import {
   orderLookupErrorView,
 } from "../src/customer/billingText.ts";
 import type { PaymentOrder } from "../src/customer/types.ts";
+import "./checkoutRecovery.test.ts";
 
 function order(patch: Partial<PaymentOrder>): PaymentOrder {
   return {

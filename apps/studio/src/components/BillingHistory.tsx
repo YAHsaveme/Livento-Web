@@ -2,6 +2,8 @@ import { FileText } from "lucide-react";
 import { Panel } from "./common";
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { creditGrantText } from "../customer/billingText";
+import type { PaymentOrder } from "../customer/types";
 import { formatVND } from "../customer/format";
 import { downloadOwnData } from "../customer/download";
 import { exportPaymentsCSV, exportWorkspaceData } from "../customer/exportData";
@@ -10,11 +12,11 @@ type Order = {
   id: string;
   plan: string;
   amount_vnd: number;
-  status: string;
+  status: PaymentOrder["status"];
   created_at: string;
   paid_at: string | null;
   credit_grant_ms: number;
-  credit_grant_status: string;
+  credit_grant_status: PaymentOrder["credit_grant_status"];
 };
 type Page = { orders: Order[]; has_more: boolean };
 const labels: Record<string, string> = {
@@ -83,7 +85,7 @@ export function BillingHistory({
     }
   }
   return (
-    <div className="billing-history">
+    <div className="billing-history" id="billing-history">
       <Panel title="Lịch sử thanh toán" icon={FileText}>
         <p>
           Biên nhận giao dịch không phải hóa đơn VAT. Hiệu chỉnh credit không phải hoàn tiền mặt.
@@ -115,6 +117,11 @@ export function BillingHistory({
                     <p>
                       Mã giao dịch: <code>{order.id}</code>
                     </p>
+                    <p>{creditGrantText(order)}</p>
+                    {order.status === "paid" &&
+                      ["pending", "failed"].includes(order.credit_grant_status) && (
+                        <a href="/lien-he">Liên hệ hỗ trợ đối soát</a>
+                      )}
                     {order.status === "paid" && order.paid_at && (
                       <button
                         type="button"
@@ -135,6 +142,9 @@ export function BillingHistory({
               </ul>
             )}
             <div className="button-row">
+              <button type="button" onClick={() => setAttempt((value) => value + 1)}>
+                Kiểm tra lại giao dịch
+              </button>
               <button
                 type="button"
                 disabled={offset === 0}

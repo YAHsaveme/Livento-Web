@@ -88,3 +88,6 @@ export function parseCreditSummary(value: unknown): CreditSummary {
 }
 export const creditGranted = (c: CreditCommand) =>
   c.status === "granted" || c.status === "replayed";
+// These source statuses release the backend's one-unresolved-command constraint.
+export const creditCommandFinished = (c: CreditCommand) =>
+  creditGranted(c) || c.status === "rejected" || c.status === "failed";

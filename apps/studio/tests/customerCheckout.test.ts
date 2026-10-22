@@ -1,0 +1,216 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, test } from "node:test";
+import { api } from "../src/api";
+import { CustomerApi } from "../src/customer/api";
+import { CHECKOUT_KEY_TTL_MS, forgetCheckoutOrder } from "../src/customer/checkoutAttempt";
+
+const originalWindow = globalThis.window;
+const originalFetch = globalThis.fetch;
+beforeEach(() => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) || null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+    get length() {
+      return values.size;
+    },
+    key: (index: number) => [...values.keys()][index] ?? null,
+    names: () => [...values.keys()],
+  };
+  globalThis.window = {
+    localStorage: storage,
+    sessionStorage: storage,
+    atob: globalThis.atob,
+    location: { pathname: "/thanh-toan", origin: "http://web.test", search: "" },
+  } as unknown as Window & typeof globalThis;
+});
+afterEach(() => {
+  globalThis.window = originalWindow;
+  globalThis.fetch = originalFetch;
+});
+
+test("lost checkout response retries the same tenant and pack with the same key across client reloads", async () => {
+  const calls: { url: string; key: string | null }[] = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), key: new Headers(init?.headers).get("Idempotency-Key") });
+    if (calls.length === 1) throw new TypeError("response lost after order creation");
+    return Response.json({ order_id: "order-1", checkout_url: "https://pay.payos.vn/order-1" });
+  };
+  await assert.rejects(new CustomerApi().createCheckout("tenant-b", "topup_60"), /response lost/);
+  await new CustomerApi().createCheckout("tenant-b", "topup_60");
+  assert.ok(calls.every((call) => call.url.endsWith("/workspaces/tenant-b/billing/checkout")));
+  assert.equal(calls[0].key, calls[1].key);
+  await new CustomerApi().createCheckout("tenant-a", "topup_60");
+  await new CustomerApi().createCheckout("tenant-b", "topup_120");
+  assert.notEqual(calls[2].key, calls[0].key);
+  assert.notEqual(calls[3].key, calls[0].key);
+});
+
+test("a dead key (API 400) rotates immediately, once; unknown outcome keeps the key; fresh starts a new intention", async () => {
+  const keys: string[] = [];
+  let mode: "ok" | "dead" | "lost" = "lost";
+  globalThis.fetch = async (_url, init) => {
+    const key = new Headers(init?.headers).get("Idempotency-Key") || "";
+    keys.push(key);
+    if (mode === "lost") throw new TypeError("network");
+    if (mode === "dead" && key === keys[0])
+      return Response.json({ success: false, error: { code: "BAD_REQUEST" } }, { status: 400 });
+    return Response.json({ order_id: "order-1" });
+  };
+  const customer = new CustomerApi();
+  await assert.rejects(customer.createCheckout("tenant-b", "topup_60"));
+  await assert.rejects(customer.createCheckout("tenant-b", "topup_60"));
+  assert.equal(keys[0], keys[1], "lost response keeps the key (no duplicate order)");
+  mode = "dead";
+  await customer.createCheckout("tenant-b", "topup_60");
+  assert.equal(keys.length, 4);
+  assert.equal(keys[2], keys[0]);
+  assert.notEqual(keys[3], keys[0], "the key the API rejected is replaced at once, one retry");
+  mode = "ok";
+  await customer.createCheckout("tenant-b", "topup_60", undefined, true);
+  assert.notEqual(keys[4], keys[3], "an entry point starts a new purchase intention");
+});
+
+test("a key past the 10 minute TTL, or an attempt without createdAt, is never reused", async () => {
+  const keys: string[] = [];
+  globalThis.fetch = async (_url, init) => {
+    keys.push(new Headers(init?.headers).get("Idempotency-Key") || "");
+    return Response.json({ order_id: "order-1" });
+  };
+  const customer = new CustomerApi();
+  await customer.createCheckout("tenant-b", "topup_60");
+  await customer.createCheckout("tenant-b", "topup_60");
+  assert.equal(keys[0], keys[1]);
+  const realNow = Date.now;
+  Date.now = () => realNow() + CHECKOUT_KEY_TTL_MS + 1;
+  try {
+    await customer.createCheckout("tenant-b", "topup_60");
+  } finally {
+    Date.now = realNow;
+  }
+  assert.notEqual(keys[2], keys[0]);
+  const storage = window.sessionStorage as unknown as { names: () => string[] } & Storage;
+  const name = storage.names()[0];
+  storage.setItem(name, JSON.stringify({ key: "checkout-legacy" }));
+  await customer.createCheckout("tenant-b", "topup_60");
+  assert.notEqual(keys[3], "checkout-legacy");
+});
+
+test("a hung checkout request is aborted after the timeout and releases the in-flight lock, keeping the key", async () => {
+  const keys: string[] = [];
+  let hang = true;
+  const realSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = ((fn: () => void, ms?: number) =>
+    realSetTimeout(fn, ms === 30_000 ? 5 : ms)) as typeof setTimeout;
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    keys.push(new Headers(init?.headers).get("Idempotency-Key") || "");
+    if (!hang) return Response.json({ order_id: "order-1" });
+    return new Promise((_resolve, reject) =>
+      init?.signal?.addEventListener("abort", () =>
+        reject(Object.assign(new Error("aborted"), { name: "AbortError" })),
+      ),
+    );
+  }) as typeof fetch;
+  try {
+    const customer = new CustomerApi();
+    await assert.rejects(customer.createCheckout("tenant-b", "topup_60"), { name: "AbortError" });
+    hang = false;
+    await customer.createCheckout("tenant-b", "topup_60");
+    assert.equal(keys.length, 2);
+    assert.equal(keys[0], keys[1], "lock released and key kept for a safe retry");
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+  }
+});
+
+test("topups are loaded from the separate public catalog", async () => {
+  let requested = "";
+  globalThis.fetch = async (url) => {
+    requested = String(url);
+    return Response.json([
+      { code: "topup_60", product_kind: "topup", checkout_enabled: true, live_credit_minutes: 60 },
+    ]);
+  };
+  assert.equal((await new CustomerApi().listTopups())[0].live_credit_minutes, 60);
+  assert.ok(requested.endsWith("/customer/topups"));
+});
+
+test("concurrent calls with one key share a single request, and a final order forgets its key", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    await gate;
+    return Response.json({ order_id: "order-9" });
+  };
+  const customer = new CustomerApi();
+  const first = customer.createCheckout("tenant-b", "plan_x");
+  const second = customer.createCheckout("tenant-b", "plan_x");
+  release();
+  assert.equal((await first).order_id, (await second).order_id);
+  assert.equal(calls, 1);
+  const storage = window.sessionStorage as Storage;
+  const names = (storage as unknown as { names: () => string[] }).names();
+  assert.equal(names.length, 1);
+  forgetCheckoutOrder(storage, "order-9");
+  assert.equal((storage as unknown as { names: () => string[] }).names().length, 0);
+});
+
+test("a hung sign-in refresh cannot keep checkout busy: the deadline rejects and frees the lock", async () => {
+  const realSetTimeout = globalThis.setTimeout;
+  const realRefresh = api.refreshSession;
+  globalThis.setTimeout = ((fn: () => void, ms?: number) =>
+    realSetTimeout(fn, ms === 30_000 ? 5 : ms)) as typeof setTimeout;
+  let refresh = 0;
+  let unauthorized = true;
+  api.refreshSession = () => {
+    refresh++;
+    return new Promise<boolean>(() => {});
+  };
+  const sent: string[] = [];
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    sent.push(new Headers(init?.headers).get("Idempotency-Key") || "");
+    return unauthorized
+      ? Response.json({ success: false, error: { code: "UNAUTHORIZED" } }, { status: 401 })
+      : Response.json({ order_id: "order-1" });
+  }) as typeof fetch;
+  try {
+    const customer = new CustomerApi();
+    await assert.rejects(customer.createCheckout("tenant-b", "topup_60"), { name: "AbortError" });
+    assert.equal(refresh, 1);
+    unauthorized = false;
+    await customer.createCheckout("tenant-b", "topup_60");
+    assert.equal(sent.length, 2);
+    assert.equal(sent[0], sent[1], "key kept for a safe retry");
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+    api.refreshSession = realRefresh;
+  }
+});
+
+test("two concurrent callers on a dead key rotate once: at most two requests and two keys", async () => {
+  const seen: string[] = [];
+  let dead = "";
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    const key = new Headers(init?.headers).get("Idempotency-Key") || "";
+    seen.push(key);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    return key === dead
+      ? Response.json({ success: false, error: { code: "BAD_REQUEST" } }, { status: 400 })
+      : Response.json({ order_id: "order-1" });
+  }) as typeof fetch;
+  const customer = new CustomerApi();
+  await customer.createCheckout("tenant-b", "topup_60");
+  dead = seen[0];
+  seen.length = 0;
+  const [first, second] = await Promise.all([
+    customer.createCheckout("tenant-b", "topup_60"),
+    customer.createCheckout("tenant-b", "topup_60"),
+  ]);
+  assert.equal(first.order_id, second.order_id);
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0], dead);
+  assert.notEqual(seen[1], dead);
+});
