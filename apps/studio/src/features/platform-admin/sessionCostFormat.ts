@@ -19,6 +19,17 @@ const money = new Intl.NumberFormat("vi-VN", {
   maximumFractionDigits: 4,
 });
 export const usdText = (value: number) => `${money.format(value)} USD`;
+export function avatarUpperBoundNote(
+  ratesVersion: string | null,
+  avatar: CostMeasured,
+): string | null {
+  return ratesVersion &&
+    avatar.availability === "available" &&
+    avatar.value !== null &&
+    avatar.value > 0
+    ? "Avatar tính theo giá vượt gói $0.19/phút cho mọi phút (cận trên), không phải hóa đơn tháng; phần lớn phút nằm trong gói đã trả"
+    : null;
+}
 /** USD of one measured value: a number only when it is really available. */
 export function usdState(value: CostMeasured, knownUsd?: number | null): string {
   if (value.availability === "available" && value.value !== null)
