@@ -1,4 +1,5 @@
 import { VerificationPage } from "./site/auth/VerificationPage";
+import { SessionHistoryPanel } from "./features/session-history/SessionHistoryPanel";
 import { needsAccountVerification } from "./auth/accountVerification";
 import { platformAdminMockFlag } from "./features/platform-admin/mockMode";
 import { normalizeRoutePath, readStudioEntryIntent, routePaths } from "@livento/web-contract";
@@ -1663,6 +1664,12 @@ function MerchantApp() {
             }
           >
             {activeModule !== "live-studio" && <ModuleHeader module={activeModuleMeta} />}
+            {activeModule === "analytics" &&
+              import.meta.env.VITE_SESSION_HISTORY_ENABLED === "true" && (
+                <ErrorBoundary key={`history-${activeTenantID}`} label="Lịch sử live">
+                  <SessionHistoryPanel key={activeTenantID} tenantID={activeTenantID} />
+                </ErrorBoundary>
+              )}
             <ErrorBoundary key={activeModule} label={activeModuleMeta.label}>
               {renderActiveModule()}
             </ErrorBoundary>
