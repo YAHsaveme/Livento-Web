@@ -25,10 +25,10 @@ export function HelpCenterContent() {
   }, [linkedArticle]);
   const articles = findHelpArticles(query, category);
   return (
-    <main className="help-center" id="noi-dung-tro-giup">
+    <section className="help-center" id="noi-dung-tro-giup" aria-labelledby="help-title">
       <header className="help-center-heading">
         <p className="help-eyebrow">Hướng dẫn sử dụng Livento</p>
-        <h1>Trung tâm trợ giúp</h1>
+        <h1 id="help-title">Trung tâm trợ giúp</h1>
         <p>
           Từ lần đăng nhập đầu tiên đến khi kết thúc buổi live. Tìm hướng dẫn bạn cần, theo từng
           bước.
@@ -123,6 +123,6 @@ export function HelpCenterContent() {
           Liên hệ đội Livento <span aria-hidden="true">→</span>
         </a>
       </aside>
-    </main>
+    </section>
   );
 }
