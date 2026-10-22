@@ -1,20 +1,43 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resetErrorMessage, validateResetForm } from "../src/auth/passwordReset.ts";
+import {
+  meetsServerPasswordRule,
+  resetFailureMessage,
+  validateResetForm,
+} from "@livento/web-contract";
 
-test("reset form validates code, length and confirmation in order", () => {
-  const ok = { code: "123456", password: "New-Password-2026!", confirmation: "New-Password-2026!" };
+const fail = (status: number) => Object.assign(new Error("English server text"), { status });
+const ok = { code: "123456", password: "New-Password-2026!", confirmation: "New-Password-2026!" };
+
+test("password rule mirrors the server: runes and three of four groups", () => {
+  assert.equal(meetsServerPasswordRule("abcdefghijkl"), false); // 12 chars, 1 group
+  assert.equal(meetsServerPasswordRule("abcdefgh1234"), false); // 2 groups
+  assert.equal(meetsServerPasswordRule("Abcdefgh1234"), true);
+  assert.equal(meetsServerPasswordRule("Ab1!"), false);
+  assert.equal(meetsServerPasswordRule("😀".repeat(11) + "aA1"), true); // 14 runes, 28 UTF-16 units
+  assert.equal(meetsServerPasswordRule("😀".repeat(8) + "aA1"), false); // 11 runes, 19 UTF-16 units
+  assert.equal(meetsServerPasswordRule("😀".repeat(9) + "aA1"), true); // 12 runes, but 21 units
+  assert.equal(meetsServerPasswordRule("aA1!" + "x".repeat(125)), false); // 129 runes
+  assert.equal(meetsServerPasswordRule("aA1!" + "x".repeat(124)), true); // 128 runes
+});
+
+test("reset form validates code, password rule and confirmation in order", () => {
   assert.equal(validateResetForm(ok), "");
   assert.match(validateResetForm({ ...ok, code: "12345" }), /6 chữ số/);
   assert.match(
-    validateResetForm({ ...ok, password: "short", confirmation: "short" }),
-    /12 đến 128/,
+    validateResetForm({ ...ok, password: "abcdefghijkl", confirmation: "abcdefghijkl" }),
+    /ba nhóm/,
   );
   assert.match(validateResetForm({ ...ok, confirmation: "other" }), /chưa khớp/);
 });
 
-test("only invalid-code statuses become the expired-code message", () => {
-  assert.match(resetErrorMessage(401, "x"), /hết hạn/);
-  assert.equal(resetErrorMessage(503, "tạm thời"), "tạm thời");
-  assert.equal(resetErrorMessage(undefined, "mạng"), "mạng");
+test("reset failures map by status and never claim a wrong code for 400", () => {
+  assert.match(resetFailureMessage(fail(401)), /Mã không đúng hoặc đã hết hạn/);
+  assert.doesNotMatch(resetFailureMessage(fail(400)), /Mã không đúng/);
+  assert.match(resetFailureMessage(fail(400)), /ba nhóm/);
+  assert.match(resetFailureMessage(fail(404)), /Gửi lại mã/);
+  assert.match(resetFailureMessage(fail(429)), /đợi một phút/);
+  assert.match(resetFailureMessage(fail(503)), /tạm thời/);
+  assert.match(resetFailureMessage(new TypeError("network")), /tạm thời/);
+  assert.doesNotMatch(resetFailureMessage(fail(503)), /English/);
 });

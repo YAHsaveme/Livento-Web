@@ -2,10 +2,14 @@ export { liventoBrand } from "./brand.ts";
 export { helpArticles, helpCategories, findHelpArticles, normalizeHelpSearch } from "./help.ts";
 export type { HelpArticle, HelpCategory } from "./help.ts";
 export {
+  meetsServerPasswordRule,
+  passwordRuleMessage,
   passwordStrength,
   readableAuthError,
+  resetFailureMessage,
   safeReturnPath,
   validateEmail,
+  validateResetForm,
   workspaceSlug,
 } from "./auth.ts";
 export { footerNavigation, primaryNavigation } from "./navigation.ts";

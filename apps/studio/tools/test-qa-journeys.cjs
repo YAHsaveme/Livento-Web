@@ -61,6 +61,7 @@ const jwt = () =>
         refreshFails = false,
         refresh401 = false,
         resetDown = false,
+        resetStatus = 0,
         logoutAborts = true;
       const plan = {
         id: "qa",
@@ -83,9 +84,9 @@ const jwt = () =>
           return ok({ sent: true });
         }
         if (p.endsWith("/auth/reset-password")) {
-          if (resetDown)
+          if (resetDown || resetStatus)
             return route.fulfill({
-              status: 503,
+              status: resetStatus || 503,
               json: { success: false, error: { code: "UNAVAILABLE", message: "temporary" } },
             });
           resetCalls++;
@@ -142,6 +143,24 @@ const jwt = () =>
       await page.locator("#reset-confirmation").fill("New-Password-2026!");
       await page.getByRole("button", { name: "Đặt lại mật khẩu", exact: true }).click();
       await page.getByRole("alert").filter({ hasText: "Mã không đúng" }).waitFor();
+      // Weak password: client blocks it (no request), message is about the password rule.
+      await page.locator("#reset-password").fill("alllowercase12");
+      await page.locator("#reset-confirmation").fill("alllowercase12");
+      await page.getByRole("button", { name: "Đặt lại mật khẩu", exact: true }).click();
+      await page.getByRole("alert").filter({ hasText: "ba nhóm" }).waitFor();
+      assert.equal(resetCalls, 1);
+      await page.locator("#reset-password").fill("New-Password-2026!");
+      await page.locator("#reset-confirmation").fill("New-Password-2026!");
+      // Server 400 must not be shown as a wrong code; 429 keeps the entered data.
+      resetStatus = 400;
+      await page.getByRole("button", { name: "Đặt lại mật khẩu", exact: true }).click();
+      await page.getByRole("alert").filter({ hasText: "ba nhóm" }).waitFor();
+      assert.doesNotMatch(await page.getByRole("alert").innerText(), /Mã không đúng/);
+      resetStatus = 429;
+      await page.getByRole("button", { name: "Đặt lại mật khẩu", exact: true }).click();
+      await page.getByRole("alert").filter({ hasText: "đợi một phút" }).waitFor();
+      assert.equal(await page.locator("#reset-password").inputValue(), "New-Password-2026!");
+      resetStatus = 0;
       resetDown = true;
       await page.getByRole("button", { name: "Đặt lại mật khẩu", exact: true }).click();
       await page.getByRole("alert").waitFor();

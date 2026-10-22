@@ -3,7 +3,12 @@ import { useRef, useState, type FormEvent } from "react";
 import { requestPasswordReset, resetPassword } from "@/lib/api";
 
 import { PasswordField } from "./PasswordField";
-import { readableAuthError, validateEmail } from "@livento/web-contract";
+import {
+  readableAuthError,
+  resetFailureMessage,
+  validateEmail,
+  validateResetForm,
+} from "@livento/web-contract";
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
@@ -11,11 +16,17 @@ export function ForgotPasswordForm() {
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [stage, setStage] = useState<"request" | "reset" | "done">("request");
+  function isRateLimited(e: unknown) {
+    return e instanceof Error && "status" in e && Number(e.status) === 429;
+  }
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
   const lock = useRef(false);
-  async function act(task: () => Promise<void>) {
+  async function act(
+    task: () => Promise<void>,
+    mapError: (e: unknown) => string = readableAuthError,
+  ) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -24,7 +35,7 @@ export function ForgotPasswordForm() {
     try {
       await task();
     } catch (e) {
-      setError(readableAuthError(e));
+      setError(mapError(e));
     } finally {
       lock.current = false;
       setBusy(false);
@@ -35,13 +46,16 @@ export function ForgotPasswordForm() {
       setError("Vui lòng nhập địa chỉ email hợp lệ.");
       return;
     }
-    await act(async () => {
-      await requestPasswordReset(email.trim());
-      setStage("reset");
-      setMessage(
-        "Nếu email tồn tại, mã xác nhận sẽ được gửi tới hộp thư của bạn. Mã có hiệu lực trong 5 phút.",
-      );
-    });
+    await act(
+      async () => {
+        await requestPasswordReset(email.trim());
+        setStage("reset");
+        setMessage(
+          "Nếu email tồn tại, mã xác nhận sẽ được gửi tới hộp thư của bạn. Mã có hiệu lực trong 5 phút.",
+        );
+      },
+      (e) => (isRateLimited(e) ? resetFailureMessage(e) : readableAuthError(e)),
+    );
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -62,18 +76,12 @@ export function ForgotPasswordForm() {
       return;
     }
     await act(async () => {
-      try {
-        await resetPassword({ email: email.trim(), otp: code, new_password: password });
-      } catch (e) {
-        if (e instanceof Error && "status" in e && e.status === 401)
-          throw new Error("Mã không đúng hoặc đã hết hạn. Hãy kiểm tra mã hoặc gửi lại.");
-        throw e;
-      }
+      await resetPassword({ email: email.trim(), otp: code, new_password: password });
       setPassword("");
       setConfirmation("");
       setCode("");
       setStage("done");
-    });
+    }, resetFailureMessage);
   }
   return (
     <div>

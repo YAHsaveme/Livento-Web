@@ -37,7 +37,7 @@ export const helpArticles: readonly HelpArticle[] = [
     title: "Quên mật khẩu hoặc không nhận được mã",
     summary: "Dùng đúng email tài khoản và kiểm tra hộp thư rác trước khi yêu cầu mã mới.",
     steps: [
-      "Chọn Quên mật khẩu ở màn hình đăng nhập, nhập email rồi nhận mã 6 chữ số. Màn hình sẽ chuyển sang bước nhập mã, mật khẩu mới và xác nhận mật khẩu.",
+      "Chọn Quên mật khẩu ở màn hình đăng nhập, nhập email rồi nhận mã 6 chữ số. Màn hình sẽ chuyển sang bước nhập mã, mật khẩu mới (12-128 ký tự, ít nhất ba nhóm: chữ thường, chữ hoa, số hoặc ký hiệu) và xác nhận mật khẩu.",
       "Mã đặt lại mật khẩu và mã xác minh email là hai loại riêng. Nhập mã đặt lại ở bước Đặt lại mật khẩu; nếu mã sai hoặc hết hạn, chọn Gửi lại mã (mã mới thay thế mã cũ). Sau khi đổi xong, đăng nhập lại bằng mật khẩu mới.",
       "Nếu vẫn chưa nhận được thư, liên hệ hỗ trợ; không gửi mật khẩu, mã xác nhận hay ảnh chứa mã cho bất kỳ ai.",
     ],
