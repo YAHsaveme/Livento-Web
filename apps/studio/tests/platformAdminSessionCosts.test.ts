@@ -5,7 +5,10 @@ import {
   costDayWindow,
   parseAdminSessionCosts,
 } from "../src/features/platform-admin/sessionCostContracts.ts";
-import { usdState } from "../src/features/platform-admin/sessionCostFormat.ts";
+import {
+  avatarUpperBoundNote,
+  usdState,
+} from "../src/features/platform-admin/sessionCostFormat.ts";
 import { readAdminSessionCosts } from "../src/features/platform-admin/client.ts";
 import {
   createSessionCostsQueryState,
@@ -212,6 +215,29 @@ test("usdState never shows a number for unknown or partial values", () => {
   const p = usdState({ availability: "partial", reason: "kinds_missing", value: null }, 0.5);
   assert.match(p, /^Một phần · đã biết 0,50 USD/);
   assert.match(usdState({ availability: "partial", reason: "zzz", value: null }), /^Một phần$/);
+});
+
+test("avatar upper-bound note requires a rate card and a positive available avatar cost", () => {
+  const paid = { availability: "available" as const, reason: "rate_applied", value: 1.9 };
+  const before = structuredClone(paid);
+  assert.equal(
+    avatarUpperBoundNote("2026-10-22.1-lemonslice-overage", paid),
+    "Avatar tính theo giá vượt gói $0.19/phút cho mọi phút (cận trên), không phải hóa đơn tháng; phần lớn phút nằm trong gói đã trả",
+  );
+  assert.equal(avatarUpperBoundNote(null, paid), null);
+  assert.equal(avatarUpperBoundNote("", paid), null);
+  assert.equal(avatarUpperBoundNote("card", { ...paid, value: 0 }), null);
+  assert.equal(avatarUpperBoundNote("card", { ...paid, value: null }), null);
+  assert.equal(
+    avatarUpperBoundNote("card", { ...paid, availability: "unknown", value: null }),
+    null,
+  );
+  assert.equal(
+    avatarUpperBoundNote("card", { ...paid, availability: "partial", value: null }),
+    null,
+  );
+  assert.deepEqual(paid, before);
+  assert.equal(usdState(paid), "1,90 USD (ước tính)");
 });
 
 test("day filter maps Vietnam days to a bounded UTC window", () => {

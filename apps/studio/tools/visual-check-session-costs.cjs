@@ -129,6 +129,15 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
         assert.match(body, /21\.000 ký tự/);
         assert.match(body, /1\.860 giây/);
         assert.match(body, /Bảng đơn giá: mau-2026-10/);
+        assert.match(
+          body,
+          /Avatar tính theo giá vượt gói \$0\.19\/phút cho mọi phút \(cận trên\), không phải hóa đơn tháng; phần lớn phút nằm trong gói đã trả/,
+        );
+        const avatarCells = page.getByRole("region", { name: "Bảng chi phí theo phiên live" });
+        assert.equal(
+          await avatarCells.getByText("Cận trên theo giá vượt gói", { exact: true }).count(),
+          1,
+        );
         assert.ok(!/US\$|NaN|undefined/.test(body), "no stray formatting");
         assert.equal(await overflow(page), true, `overflow at ${tag}`);
         // Exactly the four allowed query keys.
@@ -158,6 +167,7 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
       scenario: "empty",
     });
     await empty.page.getByText("Không có phiên live nào trong khoảng thời gian này.").waitFor();
+    assert.equal(await empty.page.getByText(/Avatar tính theo giá vượt gói/).count(), 0);
     await empty.page.screenshot({ path: path.join(output, "costs-empty.png"), fullPage: true });
     await empty.page.close();
     const unknown = await open(browser, base, {
@@ -168,6 +178,7 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
     await unknown.page.getByText(/Chưa cấu hình bảng đơn giá/).waitFor();
     const unknownText = await unknown.page.locator("#admin-content").innerText();
     assert.ok(!/\b0,00 USD/.test(unknownText), "unknown must not render as 0 USD");
+    assert.doesNotMatch(unknownText, /Avatar tính theo giá vượt gói|Cận trên theo giá vượt gói/);
     await unknown.page.screenshot({ path: path.join(output, "costs-unknown.png"), fullPage: true });
     await unknown.page.close();
     const failed = await open(browser, base, {
