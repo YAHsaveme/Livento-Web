@@ -1,5 +1,5 @@
 import type { AdminSessionCosts } from "../sessionCostContracts";
-import { usdState, usdText } from "../sessionCostFormat";
+import { avatarUpperBoundNote, usdState, usdText } from "../sessionCostFormat";
 import type { AdminQueryState } from "../useAdminQuery";
 import { DataTable } from "../components/DataTable";
 import { MetricCard } from "../components/MetricCard";
@@ -91,6 +91,9 @@ function Ready({
   onPageChange: (offset: number) => void;
 }) {
   const { summary } = data;
+  const avatarNote = data.sessions
+    .map((row) => avatarUpperBoundNote(data.rates_version, row.kinds.AVATAR))
+    .find(Boolean);
   return (
     <>
       <p>
@@ -99,6 +102,7 @@ function Ready({
           ? `Bảng đơn giá: ${data.rates_version}.`
           : "Chưa cấu hình bảng đơn giá: chỉ hiển thị số đo (token, ký tự, giây), chưa quy ra tiền."}
       </p>
+      {avatarNote ? <p>{avatarNote}</p> : null}
       <div className="platform-admin__metric-grid">
         <MetricCard
           label="Phiên trong khoảng thời gian"
@@ -185,6 +189,12 @@ function Ready({
                 {qty(row.kinds.AVATAR.quantities.seconds, "giây")}
                 <br />
                 {usdState(row.kinds.AVATAR)}
+                {avatarUpperBoundNote(data.rates_version, row.kinds.AVATAR) ? (
+                  <>
+                    <br />
+                    <small>Cận trên theo giá vượt gói</small>
+                  </>
+                ) : null}
               </span>
             ),
           },
