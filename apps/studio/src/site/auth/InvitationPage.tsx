@@ -15,7 +15,10 @@ export function InvitationPage() {
   const returnPath = window.location.pathname + window.location.search;
   const authQuery = `?returnTo=${encodeURIComponent(returnPath)}`;
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setState("checking");
+    setError("");
     let active = true;
     async function checkSession() {
       if (!token) {
@@ -29,11 +32,16 @@ export function InvitationPage() {
         setState("guest");
       }
     }
-    void checkSession();
+    void checkSession().catch((e) => {
+      if (active) {
+        setError(readableAuthError(e));
+        setState("error");
+      }
+    });
     return () => {
       active = false;
     };
-  }, [token]);
+  }, [token, attempt]);
 
   async function accept() {
     setState("accepting");
@@ -112,7 +120,14 @@ export function InvitationPage() {
       {state === "error" && (
         <div className="auth-success" role="alert">
           <ShieldCheck size={28} />
-          <h2>Không thể chấp nhận lời mời</h2>
+          <h2>Chưa thể tiếp tục lời mời</h2>
+          <button
+            type="button"
+            className="site-button site-button-primary"
+            onClick={() => setAttempt((value) => value + 1)}
+          >
+            Thử lại lời mời
+          </button>
           <p>{error}</p>
           <a className="site-button site-button-outline" href={`/dang-nhap${authQuery}`}>
             Đăng nhập bằng email được mời

@@ -1,0 +1,49 @@
+.account-controls {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  label {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 12px;
+  }
+  select,
+  button {
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid #547697;
+    border-radius: 8px;
+    background: #11365b;
+    color: #f0f7ff;
+    font: inherit;
+    max-width: 100%;
+  }
+  select {
+    max-width: 260px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled,
+  select:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  p,
+  small {
+    flex-basis: 100%;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  :focus-visible {
+    outline: 3px solid #5ce1e6;
+    outline-offset: 3px;
+  }
+}
+.topbar {
+  flex-wrap: wrap;
+}

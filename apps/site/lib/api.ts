@@ -168,6 +168,12 @@ export function requestPasswordReset(email: string) {
   });
 }
 
+export async function resetPassword(input: { email: string; otp: string; new_password: string }) {
+  const result = await apiRequest("/auth/reset-password", { method: "POST", body: input });
+  accessToken = "";
+  return result;
+}
+
 export async function refreshSession() {
   try {
     const tokens = await apiRequest<TokenResponse>("/auth/refresh", { method: "POST", body: {} });

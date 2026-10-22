@@ -4,8 +4,8 @@ import { readableAuthError, routePaths, validateEmail } from "@livento/web-contr
 import { ArrowRight, LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
-import { login } from "@/lib/api";
+import { FormEvent, useEffect, useState } from "react";
+import { login, refreshSession } from "@/lib/api";
 import { PasswordField } from "./PasswordField";
 
 export function LoginForm({ returnTo }: { returnTo: string }) {
@@ -16,6 +16,26 @@ export function LoginForm({ returnTo }: { returnTo: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("oauth") !== "complete") return;
+    let active = true;
+    setBusy(true);
+    void refreshSession()
+      .then((ok) => {
+        if (!active) return;
+        if (!ok) throw new Error("Phiên Google đã hết hạn. Vui lòng đăng nhập lại.");
+        router.replace(returnTo);
+      })
+      .catch((e) => {
+        if (active) setError(readableAuthError(e));
+      })
+      .finally(() => {
+        if (active) setBusy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [returnTo, router]);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!validateEmail(email)) return setError("Hãy nhập một địa chỉ email hợp lệ.");
@@ -76,7 +96,7 @@ export function LoginForm({ returnTo }: { returnTo: string }) {
       </button>
       <a
         className="button button-secondary button-large auth-google"
-        href="/api/v1/auth/google/login"
+        href={`/api/v1/auth/google/login?returnTo=${encodeURIComponent(returnTo)}`}
       >
         Tiếp tục với Google
       </a>

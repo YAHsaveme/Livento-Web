@@ -37,7 +37,10 @@ export function CheckoutPage() {
     [],
   );
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setLoading(true);
+    setError("");
     let active = true;
     async function load() {
       try {
@@ -69,7 +72,7 @@ export function CheckoutPage() {
     return () => {
       active = false;
     };
-  }, [planCode]);
+  }, [planCode, attempt]);
 
   async function createWorkspace(event: FormEvent) {
     event.preventDefault();
@@ -126,6 +129,18 @@ export function CheckoutPage() {
           {loading && (
             <div className="billing-state">
               <LoaderCircle className="spin" size={24} /> Đang tải dữ liệu từ hệ thống
+            </div>
+          )}
+          {!loading && error && authenticated !== true && (
+            <div className="billing-state" role="alert">
+              <p>{error}</p>
+              <button
+                type="button"
+                className="site-button site-button-primary"
+                onClick={() => setAttempt((value) => value + 1)}
+              >
+                Thử tải lại thanh toán
+              </button>
             </div>
           )}
           {!loading && !plan && (

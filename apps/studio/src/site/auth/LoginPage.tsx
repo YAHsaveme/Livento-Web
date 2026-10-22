@@ -1,6 +1,6 @@
 import { needsAccountVerification, verificationReturnPath } from "../../auth/accountVerification";
 import { ArrowRight, LoaderCircle } from "lucide-react";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { api } from "../../api";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { AuthShell } from "./AuthShell";
@@ -18,6 +18,30 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false);
   const returnTo = safeReturnPath(new URLSearchParams(window.location.search).get("returnTo"));
   const registerURL = `/dang-ky?returnTo=${encodeURIComponent(returnTo)}`;
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("oauth") !== "complete") return;
+    let active = true;
+    setLoading(true);
+    void api
+      .refreshSession()
+      .then((ok) => {
+        if (!active) return;
+        if (!ok) throw new Error("Phiên Google đã hết hạn. Vui lòng đăng nhập lại.");
+        window.location.replace(
+          needsAccountVerification(api.token) ? verificationReturnPath(returnTo) : returnTo,
+        );
+      })
+      .catch((e) => {
+        if (active) setError(readableAuthError(e));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [returnTo]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
