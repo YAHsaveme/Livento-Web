@@ -54,6 +54,8 @@ const item = (title, read = false) => ({
         slow = false,
         release;
       let pending = new Promise((r) => (release = r));
+      let releaseDeniedRead;
+      const deniedRead = new Promise((r) => (releaseDeniedRead = r));
       await page.route("**/api/v1/**", async (route) => {
         const request = route.request(),
           url = new URL(request.url());
@@ -67,6 +69,7 @@ const item = (title, read = false) => ({
           puts++;
           assert.equal(request.postData(), null);
           if (denyRead) {
+            await deniedRead;
             await route.fulfill({
               status: 403,
               json: { success: false, error: { code: "FORBIDDEN", message: "denied" } },
@@ -161,10 +164,11 @@ const item = (title, read = false) => ({
       held = 0;
       slow = true;
       denyRead = true;
+      await page.getByRole("button", { name: "Đánh dấu đã đọc: Thông báo A" }).click();
       await page.getByRole("button", { name: "Làm mới từ trang đầu" }).click();
       for (let i = 0; i < 100 && held === 0; i++) await page.waitForTimeout(20);
       assert.ok(held > 0, "deferred list request must be in flight before read denial");
-      await page.getByRole("button", { name: "Đánh dấu đã đọc: Thông báo A" }).click();
+      releaseDeniedRead();
       await page.getByText("Bạn không còn quyền xem thông báo trong workspace này.").waitFor();
       release();
       await page.waitForTimeout(150);
