@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import * as client from "../src/features/platform-admin/client.ts";
 import {
   AvatarApiError,
@@ -62,7 +63,7 @@ const token = () =>
     }),
   ).toString("base64url")}.s`;
 const source = (name: string) =>
-  readFileSync(new URL(`../src/features/platform-admin/${name}`, import.meta.url), "utf8");
+  readFileSync(resolve(process.cwd(), "src/features/platform-admin", name), "utf8");
 
 test("parser is strict and accepts only the real API shapes", () => {
   assert.equal(parseAvatar(avatar()).slug, "nhat-anh");

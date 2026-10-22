@@ -1,3 +1,4 @@
+import { needsAccountVerification, verificationReturnPath } from "../../auth/accountVerification";
 import { ArrowRight, LoaderCircle } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { api } from "../../api";
@@ -28,7 +29,9 @@ export function LoginPage() {
     setError("");
     try {
       await api.login(email.trim(), password, remember);
-      window.location.assign(returnTo);
+      window.location.assign(
+        needsAccountVerification(api.token) ? verificationReturnPath(returnTo) : returnTo,
+      );
     } catch (submitError) {
       setError(readableAuthError(submitError));
     } finally {

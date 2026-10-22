@@ -19,6 +19,7 @@ export function RegisterForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [complete, setComplete] = useState(false);
+  const [accepted, setAccepted] = useState(false);
   const strength = passwordStrength(password);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -26,6 +27,7 @@ export function RegisterForm() {
     if (fullName.trim().length < 2) return setError("Hãy nhập tên người phụ trách.");
     if (!validateEmail(email)) return setError("Hãy nhập một địa chỉ email hợp lệ.");
     if (strength < 4) return setError("Mật khẩu chưa đáp ứng đủ bốn điều kiện bảo mật.");
+    if (!accepted) return setError("Bạn cần đồng ý Điều khoản và Chính sách bảo mật.");
     setBusy(true);
     setError("");
     try {
@@ -43,7 +45,7 @@ export function RegisterForm() {
       <div className="auth-success" role="status">
         <CheckCircle2 size={28} aria-hidden="true" />
         <strong>Tài khoản đã được tạo.</strong>
-        <p>Đăng nhập để mở không gian làm việc và bắt đầu dự án đầu tiên.</p>
+        <p>Đăng nhập và xác minh email để mở không gian làm việc.</p>
         <Link className="button button-primary button-large" href={routePaths.login}>
           Đăng nhập ngay
         </Link>
@@ -87,6 +89,17 @@ export function RegisterForm() {
           <span key={level} className={strength >= level ? "active" : ""} />
         ))}
       </div>
+      <label className="check-field">
+        <input
+          type="checkbox"
+          checked={accepted}
+          onChange={(event) => setAccepted(event.target.checked)}
+        />
+        <span>
+          Tôi đồng ý <Link href={routePaths.terms}>Điều khoản</Link> và{" "}
+          <Link href={routePaths.privacy}>Chính sách bảo mật</Link>, phiên bản 2026-10-21.
+        </span>
+      </label>
       {error && (
         <p className="form-message form-error" role="alert">
           {error}

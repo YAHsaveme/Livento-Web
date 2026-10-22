@@ -7,6 +7,7 @@ import type {
 import { MemberManagement } from "./workspace/MemberManagement";
 import { WorkspaceSummary } from "./workspace/WorkspaceSummary";
 import { CustomerContactSettings } from "./CustomerContactSettings";
+import { BillingHistory } from "./BillingHistory";
 
 export function WorkspacePanel({
   workspaces,
@@ -55,6 +56,11 @@ export function WorkspacePanel({
         onRevoke={onRevoke}
       />
       <CustomerContactSettings />
+      <BillingHistory
+        key={activeTenantID}
+        tenantID={activeTenantID}
+        canExportWorkspace={members.some((m) => m.user_id === currentUserID && m.role === "owner")}
+      />
     </div>
   );
 }
