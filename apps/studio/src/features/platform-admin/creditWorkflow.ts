@@ -2,6 +2,7 @@ import {
   creditUUID,
   parseCreditInput,
   creditGranted,
+  creditCommandFinished,
   type CreditCommand,
   type CreditInput,
   type CreditSummary,
@@ -125,6 +126,17 @@ export function createCreditWorkflow(
     sink(state);
   }
   return {
+    async startNew() {
+      if (
+        preview ||
+        state.busy ||
+        state.uncertain ||
+        !state.command ||
+        !creditCommandFinished(state.command)
+      )
+        throw Error("CREDIT_COMMAND_UNRESOLVED");
+      cancel();
+    },
     async lookup(tenant: string) {
       tenant = creditUUID(tenant);
       if (state.command || state.uncertain) throw Error("CREDIT_COMMAND_UNRESOLVED");

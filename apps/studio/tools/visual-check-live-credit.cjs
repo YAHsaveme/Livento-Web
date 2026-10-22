@@ -50,6 +50,10 @@ createRoot(document.getElementById('fixture')).render(el);
         });
         const errors = [];
         page.on("pageerror", (error) => errors.push(error.message));
+        // This summary fixture has no packs for sale; purchase journeys have their own fixture.
+        await page.route("**/customer/topups", (route) =>
+          route.fulfill({ json: { success: true, data: [] } }),
+        );
         await page.goto(base + "/tools/.018-preview.html?case=" + name);
         await page.locator("#fixture > *").first().waitFor();
         const body = await page.locator("#fixture").innerText();

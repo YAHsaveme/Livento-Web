@@ -10,6 +10,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import pricingStudioImage from "../../../assets/livento-pricing-studio.webp";
 import { customerApi } from "../../customer/api";
+import { TopupPacks } from "../../customer/TopupPacks";
 import { formatVND } from "../../customer/format";
 import type { PlanEntitlementDefinition, ServicePlan } from "../../customer/types";
 
@@ -355,6 +356,7 @@ export function PricingSection() {
             </section>
           </>
         )}
+        <TopupPacks />
       </div>
     </section>
   );

@@ -6,7 +6,7 @@ import {
   readTenantCreditSummary,
   reconcileCreditCommand,
 } from "../client";
-import { creditGranted, type CreditSummary } from "../creditContracts";
+import { creditCommandFinished, creditGranted, type CreditSummary } from "../creditContracts";
 import { createCreditWorkflow, creditActionError, emptyCreditState } from "../creditWorkflow";
 import { hasPlatformClaim, platformSession } from "../session";
 
@@ -223,6 +223,22 @@ export function ManualCreditPanel({
           >
             Đọc lại trạng thái và số dư
           </button>
+          {creditCommandFinished(command) && !state.uncertain ? (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() =>
+                perform(async () => {
+                  await workflow.startNew();
+                  setMinutes("");
+                  setReason("");
+                  setConfirmed(false);
+                })
+              }
+            >
+              Tạo lần cấp mới
+            </button>
+          ) : null}
         </section>
       ) : null}
       {state.after ? (

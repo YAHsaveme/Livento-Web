@@ -14,6 +14,7 @@ import { LivePreview } from "./LivePreview";
 import { ActionButton, MetricTile, Panel, StatusPill } from "./common";
 
 export function CommandCenter({
+  tenantID,
   metrics,
   selectedStream,
   activeHost,
@@ -32,6 +33,7 @@ export function CommandCenter({
   entitlementExhausted = false,
   merchantOutcomes = false,
 }: {
+  tenantID?: string;
   metrics: LiveMetric[];
   selectedStream: StreamSession;
   activeHost: AIHost;
@@ -117,6 +119,9 @@ export function CommandCenter({
               <StatusPill label="Đã dừng" tone="danger" /> Phiên live đã dừng vì hết thời gian Live
               Credit. Thông tin này lấy từ bản ghi của hệ thống.
             </>
+          )}
+          {tenantID && (
+            <a href={`/?workspace=${encodeURIComponent(tenantID)}#nap-them-phut`}>Nạp thêm phút</a>
           )}
         </div>
       )}

@@ -2,14 +2,19 @@ import { ArrowRight, Building2, Check, LoaderCircle, ShieldCheck } from "lucide-
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
 import { customerApi } from "../../customer/api";
-import { checkoutErrorText, creditMinutes, minutesLabel } from "../../customer/billingText";
+import {
+  checkoutErrorText,
+  checkoutOrderDiffers,
+  creditMinutes,
+  minutesLabel,
+} from "../../customer/billingText";
 import { CHECKOUT_PROVIDER, isTrustedCheckoutURL } from "../../customer/checkoutProvider";
 import { formatVND } from "../../customer/format";
 import {
   workspaceCreateAttempt,
   type WorkspaceCreateAttempt,
 } from "../../customer/workspaceCreateAttempt";
-import type { ServicePlan } from "../../customer/types";
+import type { CheckoutSession, PaymentOrder, ServicePlan } from "../../customer/types";
 import type { Workspace } from "../../types";
 import { SiteFrame } from "../components/SiteFrame";
 import { useDocumentTitle } from "../useDocumentTitle";
@@ -26,6 +31,7 @@ function periodLabel(plan: ServicePlan) {
 export function CheckoutPage() {
   useDocumentTitle("Thanh toán gói LIVENTO");
   const planCode = new URLSearchParams(window.location.search).get("plan") || "";
+  const requestedWorkspace = new URLSearchParams(window.location.search).get("workspace") || "";
   const [plan, setPlan] = useState<ServicePlan | null>(null);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [tenantID, setTenantID] = useState("");
@@ -34,6 +40,12 @@ export function CheckoutPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [stale, setStale] = useState<{
+    session: CheckoutSession;
+    order: PaymentOrder;
+    tenant: string;
+    planCode: string;
+  } | null>(null);
   // Initial load failures (plans/session/workspaces) block the page: never show the create form
   // for a user whose workspace list could not be read.
   const [loadError, setLoadError] = useState("");
@@ -71,7 +83,14 @@ export function CheckoutPage() {
         const items = await api.listWorkspaces();
         if (!active) return;
         setWorkspaces(items);
-        setTenantID(items[0]?.id || "");
+        const preferred =
+          requestedWorkspace || window.sessionStorage.getItem("livento.studio.workspace") || "";
+        const selected = items.find((item) => item.id === preferred);
+        setTenantID(selected?.id || (requestedWorkspace ? "" : items[0]?.id || ""));
+        if (requestedWorkspace && !selected)
+          setError(
+            "Bạn không còn quyền truy cập doanh nghiệp đã chọn. Vui lòng chọn lại doanh nghiệp trước khi thanh toán.",
+          );
       } catch (loadError) {
         if (active) setLoadError(checkoutErrorText(loadError));
       } finally {
@@ -82,7 +101,7 @@ export function CheckoutPage() {
     return () => {
       active = false;
     };
-  }, [planCode, attempt]);
+  }, [planCode, requestedWorkspace, attempt]);
 
   async function createWorkspace(event: FormEvent) {
     event.preventDefault();
@@ -104,18 +123,48 @@ export function CheckoutPage() {
     }
   }
 
-  async function checkout() {
+  function go(session: CheckoutSession, tenant: string) {
+    if (!isTrustedCheckoutURL(session.checkout_url, CHECKOUT_PROVIDER)) {
+      throw new Error("Địa chỉ thanh toán không thuộc cổng thanh toán được tin cậy.");
+    }
+    window.sessionStorage.setItem(paymentOrderKey, session.order_id);
+    window.sessionStorage.setItem(paymentTenantKey, tenant);
+    window.location.assign(session.checkout_url);
+  }
+
+  // The warning belongs to one workspace and plan; changing either discards it.
+  useEffect(() => {
+    setStale((current) =>
+      current && (current.tenant !== tenantID || current.planCode !== planCode) ? null : current,
+    );
+  }, [tenantID, planCode]);
+
+  // The first click after opening this page is a new purchase intention (new key); only retries
+  // inside the same page-open and workspace/plan reuse the key.
+  const intent = useRef("");
+  async function checkout(forceFresh = false) {
     if (!plan || !tenantID) return;
+    const identity = `${tenantID}:${plan.code}`;
+    const fresh = forceFresh || intent.current !== identity;
+    intent.current = identity;
     setSubmitting(true);
     setError("");
+    setStale(null);
     try {
-      const session = await customerApi.createCheckout(tenantID, plan.code);
-      if (!isTrustedCheckoutURL(session.checkout_url, CHECKOUT_PROVIDER)) {
-        throw new Error("Địa chỉ thanh toán không thuộc cổng thanh toán được tin cậy.");
+      const session = await customerApi.createCheckout(
+        tenantID,
+        plan.code,
+        CHECKOUT_PROVIDER,
+        fresh,
+      );
+      // A pending order is reused with the price and minutes frozen when it was made.
+      const order = await customerApi.getPaymentOrder(tenantID, session.order_id);
+      if (checkoutOrderDiffers(order, plan)) {
+        setStale({ session, order, tenant: tenantID, planCode: plan.code });
+        setSubmitting(false);
+        return;
       }
-      window.sessionStorage.setItem(paymentOrderKey, session.order_id);
-      window.sessionStorage.setItem(paymentTenantKey, tenantID);
-      window.location.assign(session.checkout_url);
+      go(session, tenantID);
     } catch (checkoutError) {
       setError(checkoutErrorText(checkoutError));
       setSubmitting(false);
@@ -217,6 +266,7 @@ export function CheckoutPage() {
                   <label>
                     <span>Doanh nghiệp thanh toán</span>
                     <select value={tenantID} onChange={(event) => setTenantID(event.target.value)}>
+                      {!tenantID && <option value="">Chọn doanh nghiệp</option>}
                       {workspaces.map((workspace) => (
                         <option key={workspace.id} value={workspace.id}>
                           {workspace.name}
@@ -244,6 +294,62 @@ export function CheckoutPage() {
                     </button>
                   </form>
                 )}
+                {tenantID && (
+                  <p role="status">
+                    Bạn đang thanh toán cho doanh nghiệp{" "}
+                    <strong>
+                      {workspaces.find((workspace) => workspace.id === tenantID)?.name}
+                    </strong>
+                    .
+                  </p>
+                )}
+                {stale && (
+                  <div className="billing-error" role="alert">
+                    <p>
+                      Đơn đã tạo trước đó có giá và số phút khác với thông tin vừa hiển thị: đơn ghi{" "}
+                      <strong>{formatVND(stale.order.amount_vnd)}</strong>
+                      {stale.order.credit_grant_ms > 0 && (
+                        <>
+                          ,{" "}
+                          <strong>
+                            {minutesLabel(Math.floor(stale.order.credit_grant_ms / 60_000))}
+                          </strong>
+                        </>
+                      )}
+                      ; hiện tại là <strong>{formatVND(plan.amount_vnd)}</strong>
+                      {creditMinutes(plan) !== null && (
+                        <>
+                          , <strong>{minutesLabel(creditMinutes(plan) as number)}</strong>
+                        </>
+                      )}
+                      . Chưa có khoản nào bị trừ. Hãy chọn một cách tiếp tục.
+                    </p>
+                    <button
+                      className="site-button site-button-outline"
+                      type="button"
+                      onClick={() => {
+                        try {
+                          if (stale.tenant !== tenantID || stale.planCode !== plan.code) {
+                            setStale(null);
+                            return;
+                          }
+                          go(stale.session, stale.tenant);
+                        } catch (e) {
+                          setError(checkoutErrorText(e));
+                        }
+                      }}
+                    >
+                      Thanh toán theo đơn cũ
+                    </button>{" "}
+                    <button
+                      className="site-button site-button-primary"
+                      type="button"
+                      onClick={() => void checkout(true)}
+                    >
+                      Tạo đơn mới theo giá hiện tại
+                    </button>
+                  </div>
+                )}
                 {error && (
                   <div className="billing-error" role="alert">
                     {error}
@@ -252,7 +358,7 @@ export function CheckoutPage() {
                 <button
                   className="site-button site-button-primary site-button-large"
                   type="button"
-                  onClick={checkout}
+                  onClick={() => void checkout()}
                   disabled={submitting || !tenantID}
                 >
                   {submitting ? (

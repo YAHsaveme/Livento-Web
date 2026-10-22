@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Bot,
   ChevronDown,
@@ -60,6 +60,7 @@ export function StudioOnAirRoom({
   onNarrate,
   onSay,
   directInputDisabled,
+  executionControls,
   onInterrupt,
   onTransition,
   onOpenModeration,
@@ -96,6 +97,7 @@ export function StudioOnAirRoom({
   onSay: (text: string) => void;
   // P0-FB-015: P0 sessions accept no direct text; the API answers 409 DIRECT_INPUT_DISABLED.
   directInputDisabled: boolean;
+  executionControls?: ReactNode;
   onInterrupt: () => void;
   onTransition: (action: string, reason: string) => void;
   onOpenModeration: () => void;
@@ -313,25 +315,28 @@ export function StudioOnAirRoom({
         </div>
       )}
 
+      {directInputDisabled && executionControls}
       <div className="studio-broadcast-dock" aria-label="Điều khiển phiên trực tiếp">
-        <button
-          type="button"
-          className="studio-dock-button"
-          onClick={() =>
-            onTransition(
-              stream.status === "paused" ? "resume" : "pause",
-              stream.status === "paused"
-                ? "Tiếp tục phiên live từ Studio"
-                : "Tạm dừng phiên live từ Studio",
-            )
-          }
-          disabled={
-            !canOperate || Boolean(busyAction) || !["live", "paused"].includes(stream.status)
-          }
-        >
-          {stream.status === "paused" ? <Play size={20} /> : <Pause size={20} />}
-          {stream.status === "paused" ? "Tiếp tục" : "Tạm dừng"}
-        </button>
+        {!directInputDisabled && (
+          <button
+            type="button"
+            className="studio-dock-button"
+            onClick={() =>
+              onTransition(
+                stream.status === "paused" ? "resume" : "pause",
+                stream.status === "paused"
+                  ? "Tiếp tục phiên live từ Studio"
+                  : "Tạm dừng phiên live từ Studio",
+              )
+            }
+            disabled={
+              !canOperate || Boolean(busyAction) || !["live", "paused"].includes(stream.status)
+            }
+          >
+            {stream.status === "paused" ? <Play size={20} /> : <Pause size={20} />}
+            {stream.status === "paused" ? "Tiếp tục" : "Tạm dừng"}
+          </button>
+        )}
         <button
           type="button"
           className="studio-dock-button primary"

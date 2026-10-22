@@ -66,6 +66,13 @@ const jwt = () =>
         workspacesDown = false,
         logoutOk = 0;
       const clientHeaders = [];
+      const checkoutKeys = [];
+      const tenantB = "22222222-2222-4222-8222-222222222222";
+      const orderID = "33333333-3333-4333-8333-333333333333";
+      let grantStatus = "pending";
+      let staleCheckout = false;
+      let staleStatus = "pending";
+      const staleID = "72000000-0000-4000-8000-0000000000aa";
       const plan = {
         id: "qa",
         code: "qa",
@@ -126,14 +133,63 @@ const jwt = () =>
               })
             : (logoutOk++, ok({ message: "logged out" }));
         if (p.endsWith("/customer/plans")) return ok([plan]);
-        if (p.endsWith("/customer/topups")) return ok([]);
+        if (p.endsWith("/customer/topups"))
+          return ok([
+            {
+              ...plan,
+              code: "topup-qa",
+              name: "Nạp 60 phút",
+              product_kind: "topup",
+              live_credit_minutes: 60,
+            },
+          ]);
+        if (p.endsWith("/invitations/accept"))
+          return ok({ tenant_id: tenantB, user_id: "owner-test", role: "operator" });
         if (p.endsWith("/tenants/workspaces/") && workspacesDown)
           return route.fulfill({
             status: 503,
             json: { success: false, error: { code: "UNAVAILABLE", message: "temporary" } },
           });
         if (p.endsWith("/tenants/workspaces/"))
-          return ok([{ id: "tenant-fixture", name: "Workspace fixture" }]);
+          return ok([
+            { id: "tenant-fixture", name: "Workspace fixture" },
+            { id: tenantB, name: "Doanh nghiệp B" },
+          ]);
+        if (p.endsWith("/billing/checkout")) {
+          assert.ok(p.includes(tenantB), "checkout must purchase for selected workspace B");
+          assert.equal(req.postDataJSON().plan_code, "topup-qa");
+          checkoutKeys.push(req.headers()["idempotency-key"]);
+          if (staleCheckout)
+            return ok({
+              order_id: staleID,
+              provider: "payos",
+              checkout_url: "https://pay.payos.vn/web/stale",
+              amount_vnd: 1,
+              currency: "VND",
+              expires_at: "2099-01-01T00:00:00Z",
+            });
+          return route.abort("failed");
+        }
+        if (p.endsWith(`/billing/orders/${staleID}`))
+          return ok({
+            id: staleID,
+            tenant_id: tenantB,
+            plan_code: "topup-qa",
+            status: staleStatus,
+            amount_vnd: 1,
+            credit_grant_ms: 60000,
+            credit_grant_status: "pending",
+          });
+        if (p.endsWith(`/billing/orders/${orderID}`))
+          return ok({
+            id: orderID,
+            tenant_id: tenantB,
+            plan_code: "topup-qa",
+            status: "paid",
+            amount_vnd: 10000,
+            credit_grant_ms: 3600000,
+            credit_grant_status: grantStatus,
+          });
         if (p.includes("/billing/orders")) return ok({ orders: [], has_more: false });
         if (p.includes("/notifications/"))
           return ok({ items: [], next_cursor: "", unread_count: 0 });
@@ -201,6 +257,12 @@ const jwt = () =>
         { waitUntil: "networkidle" },
       );
       await page.getByRole("heading", { name: "Xác nhận tham gia", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Chấp nhận lời mời", exact: true }).click();
+      await page.getByRole("heading", { name: "Đã tham gia thành công" }).waitFor();
+      assert.equal(
+        await page.getByRole("link", { name: "Mở Studio" }).getAttribute("href"),
+        `/studio?workspace=${tenantB}`,
+      );
       await page.goto(origin + "/tham-gia", { waitUntil: "networkidle" });
       await page.getByRole("alert").waitFor();
       assert.equal(await page.getByRole("button", { name: "Thử lại lời mời" }).count(), 0);
@@ -234,6 +296,103 @@ const jwt = () =>
       workspacesDown = false;
       await page.getByRole("button", { name: "Thử tải lại thanh toán", exact: true }).click();
       await page.getByLabel("Doanh nghiệp thanh toán").waitFor();
+      // Retry after a lost checkout response keeps the same attempt and workspace.
+      await page.goto(origin + `/thanh-toan?plan=topup-qa&workspace=${tenantB}`, {
+        waitUntil: "networkidle",
+      });
+      await page.getByRole("heading", { name: "Xác nhận nạp thêm phút" }).waitFor();
+      assert.equal(await page.getByLabel("Doanh nghiệp thanh toán").inputValue(), tenantB);
+      await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).click();
+      await page.getByRole("alert").waitFor();
+      await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).click();
+      await page.getByRole("alert").waitFor();
+      assert.equal(checkoutKeys.length, 2);
+      assert.ok(checkoutKeys[0]);
+      assert.equal(checkoutKeys[0], checkoutKeys[1]);
+      await page.reload({ waitUntil: "networkidle" });
+      await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).click();
+      await page.getByRole("alert").waitFor();
+      assert.equal(checkoutKeys[0], checkoutKeys[1], "retry inside one page-open keeps the key");
+      assert.notEqual(
+        checkoutKeys[0],
+        checkoutKeys[2],
+        "a reopened page is a new purchase intention",
+      );
+      // A reused pending order with a frozen, different price must not jump to the gateway.
+      staleCheckout = true;
+      await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).click();
+      await page
+        .getByText("Đơn đã tạo trước đó có giá và số phút khác", { exact: false })
+        .waitFor();
+      await page.getByRole("button", { name: "Thanh toán theo đơn cũ", exact: true }).waitFor();
+      await page
+        .getByRole("button", { name: "Tạo đơn mới theo giá hiện tại", exact: true })
+        .waitFor();
+      assert.match(page.url(), /thanh-toan/, "no redirect before the customer confirms");
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+        true,
+        "stale-order notice must not overflow horizontally",
+      );
+      // The warning is bound to workspace A/plan: switching workspace discards it.
+      await page.getByLabel("Doanh nghiệp thanh toán").selectOption("tenant-fixture");
+      await page
+        .getByText("Đơn đã tạo trước đó có giá và số phút khác", { exact: false })
+        .waitFor({ state: "detached" });
+      staleCheckout = false;
+      // Result page: ?status=cancel with a still-pending order keeps the key; a paid order frees it.
+      const keyed = () =>
+        page.evaluate((id) => {
+          let n = 0;
+          for (let i = 0; i < sessionStorage.length; i++) {
+            const name = sessionStorage.key(i);
+            if (name?.startsWith("livento.checkout.") && sessionStorage.getItem(name)?.includes(id))
+              n++;
+          }
+          return n;
+        }, staleID);
+      assert.equal(await keyed(), 1, "attempt stored with its order");
+      await page.goto(
+        origin +
+          `/thanh-toan/ket-qua?livento_order_id=${staleID}&status=cancel&workspace=${tenantB}`,
+        { waitUntil: "networkidle" },
+      );
+      assert.equal(await keyed(), 1, "cancel return with a pending order must not forget the key");
+      staleStatus = "paid";
+      await page.reload({ waitUntil: "networkidle" });
+      assert.equal(await keyed(), 0, "a paid order frees its key");
+      // Paid orders leave the bounded wait, expose reconciliation routes, and can recover.
+      await page.clock.install();
+      await page.goto(
+        origin + `/thanh-toan/ket-qua?livento_order_id=${orderID}&workspace=${tenantB}`,
+        { waitUntil: "networkidle" },
+      );
+      await page.getByRole("heading", { name: "Đã nhận thanh toán", exact: true }).waitFor();
+      await page.clock.setSystemTime(Date.now() + 190000);
+      await page.clock.runFor(3100);
+      await page
+        .getByRole("heading", { name: "Đã nhận thanh toán, đang đối soát chậm", exact: true })
+        .waitFor();
+      await page.getByText(`Mã đơn: ${orderID}`, { exact: true }).waitFor();
+      assert.match(
+        await page
+          .getByRole("link", { name: "Lịch sử thanh toán", exact: true })
+          .getAttribute("href"),
+        new RegExp(`workspace=${tenantB}`),
+      );
+      await page.getByRole("link", { name: "Liên hệ hỗ trợ", exact: true }).waitFor();
+      grantStatus = "granted";
+      await page.getByRole("button", { name: "Kiểm tra lại", exact: true }).click();
+      await page.getByRole("heading", { name: "Thanh toán thành công", exact: true }).waitFor();
+      assert.equal(
+        await page
+          .getByRole("link", { name: "Vào LIVENTO Studio", exact: true })
+          .getAttribute("href"),
+        `/studio?workspace=${tenantB}`,
+      );
+      await page.clock.resume();
       await page.route(origin + "/studio**", async (route) =>
         route.fulfill({
           response: await route.fetch({ url: origin + "/tools/fixtures/qa-journeys.html" }),

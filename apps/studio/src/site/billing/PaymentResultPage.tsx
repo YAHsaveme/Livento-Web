@@ -8,10 +8,11 @@ import { formatVND } from "../../customer/format";
 import type { PaymentOrder } from "../../customer/types";
 import { SiteFrame } from "../components/SiteFrame";
 import { useDocumentTitle } from "../useDocumentTitle";
+import { forgetCheckoutOrder } from "../../customer/checkoutAttempt";
 import { isUUID, paymentOrderKey, paymentTenantKey } from "./storage";
 
 const pollEveryMs = 3000;
-const maxPolls = 60; // 3 minutes of asking; after that the customer keeps the "you can leave this page" text
+const maxPolls = 60; // Automatic checks are bounded; manual retry remains available.
 
 const icons = {
   wait: Clock3,
@@ -61,6 +62,7 @@ export function PaymentResultPage() {
       productName: "",
     }),
   );
+  const [attempt, setAttempt] = useState(0);
   const [amount, setAmount] = useState<number | null>(null);
 
   useEffect(() => {
@@ -92,13 +94,30 @@ export function PaymentResultPage() {
         const order = await findOrder(orderID, rememberedTenant);
         if (!active) return;
         window.sessionStorage.setItem(paymentTenantKey, order.tenant_id);
+        // Only the API's own final state frees the key; "?status=cancel" alone may leave the order pending and reusable.
+        if (["paid", "failed", "expired"].includes(order.status))
+          forgetCheckoutOrder(window.sessionStorage, order.id);
         const name = await productName(order.plan_code);
         if (!active) return;
         const next = describeOrder(order, {
           cancelled,
-          waitedMs: Date.now() - startedAt,
+          waitedMs:
+            polls >= maxPolls ? Math.max(180_000, Date.now() - startedAt) : Date.now() - startedAt,
           productName: name,
         });
+        if (polls >= maxPolls && next.poll) {
+          next.poll = false;
+          next.actions = [
+            {
+              label: "Lịch sử thanh toán",
+              href:
+                "/studio?workspace=" +
+                encodeURIComponent(order.tenant_id) +
+                "&module=workspace#billing-history",
+            },
+            { label: "Liên hệ hỗ trợ", href: "/lien-he" },
+          ];
+        }
         setView(next);
         setAmount(order.amount_vnd);
         if (next.poll && polls++ < maxPolls) timer = window.setTimeout(load, pollEveryMs);
@@ -116,7 +135,7 @@ export function PaymentResultPage() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [orderID, rememberedTenant, cancelled]);
+  }, [orderID, rememberedTenant, cancelled, attempt]);
 
   const Icon = icons[view.tone];
   return (
@@ -139,6 +158,20 @@ export function PaymentResultPage() {
           )}
           <h1>{view.title}</h1>
           <p>{view.body}</p>
+          {isUUID(orderID) && (
+            <p>
+              Mã đơn: <code style={{ overflowWrap: "anywhere" }}>{orderID}</code>
+            </p>
+          )}
+          {!view.poll && isUUID(orderID) && (
+            <button
+              type="button"
+              className="site-button site-button-outline"
+              onClick={() => setAttempt((value) => value + 1)}
+            >
+              Kiểm tra lại
+            </button>
+          )}
           {view.showAmount && amount !== null && (
             <strong className="payment-amount">{formatVND(amount)}</strong>
           )}

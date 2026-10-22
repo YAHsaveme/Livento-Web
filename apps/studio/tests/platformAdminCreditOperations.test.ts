@@ -459,3 +459,88 @@ test("panel offers local-only recovery for ambiguous create and maps local error
   assert.match(panel, /state\.uncertain && !command/);
   assert.doesNotMatch(panel, /\.catch\(\(\) =>\s*setValidation\("Kiểm tra tenant UUID/);
 });
+
+test("a finished command can start a new grant with a fresh balance review and no network reset", async () => {
+  const { createCreditWorkflow } = await mod("creditWorkflow");
+  for (const status of ["granted", "replayed", "rejected", "failed"]) {
+    let state: any,
+      calls = 0;
+    const flow = createCreditWorkflow(
+      {
+        summary: async () => {
+          calls++;
+          return balance;
+        },
+        create: async () => {
+          calls++;
+          return { ...command, status };
+        },
+      },
+      (next: any) => {
+        state = next;
+      },
+    );
+    await flow.lookup(tenant);
+    await flow.create(5, command.reason);
+    const beforeReset = calls;
+    await flow.startNew();
+    assert.equal(calls, beforeReset, "reset must be local only");
+    assert.equal(state.command, null);
+    assert.equal(state.before, null, "a new grant requires fresh balance review");
+    assert.equal(state.after, null);
+    await assert.rejects(flow.create(5, command.reason), /CREDIT_REVIEW_REQUIRED/);
+    await flow.lookup(tenant);
+    await flow.create(5, command.reason);
+    assert.equal(state.command.status, status);
+  }
+});
+
+test("new grant stays blocked for unresolved, uncertain and busy commands", async () => {
+  const { createCreditWorkflow } = await mod("creditWorkflow");
+  for (const status of ["draft", "dispatching", "pending_reconciliation"]) {
+    const flow = createCreditWorkflow(
+      {
+        summary: async () => balance,
+        create: async () => ({ ...command, status }),
+      },
+      () => {},
+    );
+    await flow.lookup(tenant);
+    await flow.create(5, command.reason);
+    await assert.rejects(flow.startNew(), /CREDIT_COMMAND_UNRESOLVED/);
+  }
+  let state: any, finish: any;
+  const flow = createCreditWorkflow(
+    {
+      summary: async () => balance,
+      create: async () => ({ ...command, status: "rejected" }),
+      read: async () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    },
+    (next: any) => {
+      state = next;
+    },
+  );
+  await flow.lookup(tenant);
+  await flow.create(5, command.reason);
+  const reading = flow.refresh();
+  await assert.rejects(flow.startNew(), /CREDIT_COMMAND_UNRESOLVED/);
+  finish({ ...command, status: "rejected" });
+  await reading;
+  assert.equal(state.busy, false);
+  await flow.startNew();
+  const uncertain = createCreditWorkflow(
+    {
+      summary: async () => balance,
+      create: async () => {
+        throw Error("network");
+      },
+    },
+    () => {},
+  );
+  await uncertain.lookup(tenant);
+  await uncertain.create(5, command.reason);
+  await assert.rejects(uncertain.startNew(), /CREDIT_COMMAND_UNRESOLVED/);
+});

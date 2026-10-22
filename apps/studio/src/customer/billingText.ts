@@ -15,6 +15,18 @@ export function minutesLabel(minutes: number): string {
   return `${new Intl.NumberFormat("vi-VN").format(minutes)} phút live`;
 }
 
+/** A pending order is reused with its FROZEN price/minutes: true when it no longer matches what the page showed. */
+export function checkoutOrderDiffers(
+  order: Pick<PaymentOrder, "plan_code" | "amount_vnd" | "credit_grant_ms">,
+  plan: Pick<ServicePlan, "code" | "amount_vnd" | "live_credit_minutes">,
+): boolean {
+  return (
+    order.plan_code !== plan.code ||
+    order.amount_vnd !== plan.amount_vnd ||
+    order.credit_grant_ms !== (creditMinutes(plan) ?? 0) * 60_000
+  );
+}
+
 /** The Vietnamese text for a failed checkout or payment lookup. Never the raw server message. */
 export function checkoutErrorText(error: unknown): string {
   if (error instanceof ApiError) {
@@ -37,6 +49,9 @@ export function checkoutErrorText(error: unknown): string {
       return "Hệ thống đang bận. Bạn vui lòng thử lại sau ít phút.";
     }
     return "Chưa thể hoàn tất thanh toán. Bạn vui lòng thử lại hoặc liên hệ LIVENTO.";
+  }
+  if (error instanceof Error && error.name === "AbortError") {
+    return "Hệ thống phản hồi chậm. Bạn chưa bị trừ tiền; hãy bấm thanh toán lại sau ít giây.";
   }
   if (error instanceof TypeError) {
     return "Không kết nối được tới hệ thống. Bạn vui lòng kiểm tra mạng và thử lại.";
@@ -73,6 +88,7 @@ export interface OrderViewContext {
 }
 
 export const pendingNoticeAfterMs = 60_000;
+export const creditGrantWaitMs = 180_000;
 
 const support: OrderAction = { label: "Liên hệ hỗ trợ", href: "/lien-he" };
 
@@ -80,10 +96,20 @@ const support: OrderAction = { label: "Liên hệ hỗ trợ", href: "/lien-he" 
 export function describeOrder(order: PaymentOrder | null, context: OrderViewContext): OrderView {
   const retry: OrderAction = {
     label: "Thử lại",
-    href: order ? `/thanh-toan?plan=${encodeURIComponent(order.plan_code)}` : "/#bang-gia",
+    href: order
+      ? `/thanh-toan?plan=${encodeURIComponent(order.plan_code)}&workspace=${encodeURIComponent(order.tenant_id)}`
+      : "/#bang-gia",
     primary: true,
   };
-  const studio: OrderAction = { label: "Vào LIVENTO Studio", href: "/studio", primary: true };
+  const studio: OrderAction = {
+    label: "Vào LIVENTO Studio",
+    href: order ? `/studio?workspace=${encodeURIComponent(order.tenant_id)}` : "/studio",
+    primary: true,
+  };
+  const history: OrderAction = {
+    label: "Lịch sử thanh toán",
+    href: `${studio.href}&module=workspace#billing-history`,
+  };
 
   if (!order) {
     return {
@@ -132,6 +158,15 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
       };
     case "paid":
       if (order.credit_grant_status === "pending") {
+        if (context.waitedMs >= creditGrantWaitMs)
+          return {
+            tone: "warn",
+            title: "Đã nhận thanh toán, đang đối soát chậm",
+            body: "Việc cộng phút đang lâu hơn dự kiến. Bạn không cần thanh toán lại. Hãy kiểm tra lại hoặc gửi mã đơn cho LIVENTO để được hỗ trợ.",
+            showAmount: true,
+            actions: [history, support],
+            poll: false,
+          };
         return {
           tone: "success",
           title: "Đã nhận thanh toán",
@@ -147,7 +182,7 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
           title: "Đã nhận thanh toán, credit chưa được cộng",
           body: "Đội ngũ LIVENTO sẽ xử lý giúp bạn, bạn không cần thanh toán lại.",
           showAmount: true,
-          actions: [support, { label: "Vào LIVENTO Studio", href: "/studio" }],
+          actions: [history, support, studio],
           poll: false,
         };
       }
@@ -205,6 +240,25 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
         actions: [support],
         poll: false,
       };
+  }
+}
+
+/** Payment and minute delivery are separate outcomes in payment history. */
+export function creditGrantText(
+  order: Pick<PaymentOrder, "status" | "credit_grant_status" | "credit_grant_ms">,
+): string {
+  if (order.status !== "paid") return "Chưa cộng phút: thanh toán chưa hoàn tất.";
+  const minutes = Math.floor(order.credit_grant_ms / 60_000);
+  const amount = minutes > 0 ? minutesLabel(minutes) : "phút live";
+  switch (order.credit_grant_status) {
+    case "granted":
+      return `Đã cộng ${amount}.`;
+    case "pending":
+      return `Đang chờ cộng ${amount}. Không thanh toán lại; kiểm tra lại hoặc liên hệ hỗ trợ kèm mã giao dịch.`;
+    case "failed":
+      return `Chưa cộng được ${amount}. Không thanh toán lại; liên hệ hỗ trợ kèm mã giao dịch để đối soát.`;
+    default:
+      return "Gói này không có lần cấp phút riêng.";
   }
 }
 
