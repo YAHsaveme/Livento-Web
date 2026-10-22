@@ -49,12 +49,36 @@ export const defaultKolConfig: Partial<AIHostConfig> = {
   },
 } as Partial<AIHostConfig>;
 
+const firstRunQueues = new Map<string, Promise<void>>();
+
 export async function runFirstRunSetup(
   client: FirstRunClient,
   tenantID: string,
   input: { name: string; description: string },
   now: () => Date = () => new Date(),
-  newKey: () => string = () => crypto.randomUUID(),
+): Promise<void> {
+  const name = `livento-first-run:${tenantID}`;
+  const setup = () => setupInsideLock(client, tenantID, input, now);
+  // Web Locks serialize tabs on the same origin. All server reads must happen after acquisition.
+  if (typeof navigator !== "undefined" && navigator.locks) {
+    await navigator.locks.request(name, setup);
+    return;
+  }
+  // Older browsers retain in-memory protection only; this cannot coordinate separate tabs/devices.
+  const pending = (firstRunQueues.get(name) ?? Promise.resolve()).catch(() => {}).then(setup);
+  firstRunQueues.set(name, pending);
+  try {
+    await pending;
+  } finally {
+    if (firstRunQueues.get(name) === pending) firstRunQueues.delete(name);
+  }
+}
+
+async function setupInsideLock(
+  client: FirstRunClient,
+  tenantID: string,
+  input: { name: string; description: string },
+  now: () => Date = () => new Date(),
 ): Promise<void> {
   const host =
     (await client.listAIHosts(tenantID))[0] ??
@@ -90,7 +114,8 @@ export async function runFirstRunSetup(
         cast: [{ ai_host_id: host.id, ai_host_config_id: config.id, role: "primary", position: 0 }],
         metadata: { ai_host_ids: [host.id], studio_setup_version: 1 },
       } as Partial<StreamSession>,
-      `studio-first-run-${newKey()}`,
+      // The API rejects a different payload under this key with 409 rather than creating a duplicate.
+      `first-run-session:${tenantID}`,
     );
   }
 }

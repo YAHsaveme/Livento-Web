@@ -45,7 +45,7 @@ export function createHostsActions(context: HostsContext) {
     setHosts((current) =>
       current.map((item) =>
         item.id === activeHost.id && item.tenant_id === activeTenantID
-          ? { ...item, ...host }
+          ? { ...item, ...host, description: host.description ?? "" }
           : item,
       ),
     );

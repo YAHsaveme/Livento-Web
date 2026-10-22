@@ -66,7 +66,16 @@ server.stderr.on("data", (x) => (log += x));
         assert.deepEqual(Object.keys(body).sort(), ["description", "name"]);
         if (status) return route.fulfill({ status, json: { error: "private backend detail" } });
         await new Promise((resolve) => (release = resolve));
-        return route.fulfill({ json: { id: "host-test", tenant_id: "tenant-test", ...body } });
+        // ai-host-service omits an empty description in its response.
+        const { description, ...fields } = body;
+        return route.fulfill({
+          json: {
+            id: "host-test",
+            tenant_id: "tenant-test",
+            ...fields,
+            ...(description ? { description } : {}),
+          },
+        });
       });
       for (const role of ["owner", "admin"]) {
         await page.goto(origin + "/tools/.ai-host-profile.html?role=" + role);
@@ -99,6 +108,16 @@ server.stderr.on("data", (x) => (log += x));
         assert.equal(host.description, "Dẫn chương trình");
         assert.equal(host.avatar_url, "avatar.png");
         assert.equal(host.status, "active");
+        await page.getByRole("button", { name: "Đổi tên", exact: true }).click();
+        await page.getByLabel("Mô tả ngắn", { exact: true }).fill("");
+        await page.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
+        await saving.waitFor();
+        release();
+        await page.getByRole("status").filter({ hasText: "Đã cập nhật" }).waitFor();
+        assert.equal(await page.evaluate(() => window.hosts[0].description), "");
+        await page.getByRole("button", { name: "Đổi tên", exact: true }).click();
+        assert.equal(await page.getByLabel("Mô tả ngắn", { exact: true }).inputValue(), "");
+        await page.getByRole("button", { name: "Hủy", exact: true }).click();
       }
       for (const code of [400, 403, 503]) {
         status = code;
