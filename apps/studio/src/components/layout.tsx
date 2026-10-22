@@ -94,6 +94,9 @@ export function Sidebar({
           <a className="nav-item" href="/van-hanh-ai">
             Vận hành AI
           </a>
+          <a className="nav-item" href="/tro-giup">
+            Trung tâm trợ giúp
+          </a>
         </div>
       </details>
 

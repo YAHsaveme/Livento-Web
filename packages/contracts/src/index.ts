@@ -1,4 +1,6 @@
 export { liventoBrand } from "./brand.ts";
+export { helpArticles, helpCategories, findHelpArticles, normalizeHelpSearch } from "./help.ts";
+export type { HelpArticle, HelpCategory } from "./help.ts";
 export {
   passwordStrength,
   readableAuthError,
