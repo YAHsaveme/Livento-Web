@@ -139,8 +139,14 @@ export function CheckoutPage() {
     );
   }, [tenantID, planCode]);
 
-  async function checkout(fresh = false) {
+  // The first click after opening this page is a new purchase intention (new key); only retries
+  // inside the same page-open and workspace/plan reuse the key.
+  const intent = useRef("");
+  async function checkout(forceFresh = false) {
     if (!plan || !tenantID) return;
+    const identity = `${tenantID}:${plan.code}`;
+    const fresh = forceFresh || intent.current !== identity;
+    intent.current = identity;
     setSubmitting(true);
     setError("");
     setStale(null);

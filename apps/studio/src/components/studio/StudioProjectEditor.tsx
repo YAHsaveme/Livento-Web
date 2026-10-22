@@ -50,8 +50,10 @@ import {
   changedProjectFields,
   persistProjectDraft,
   PROJECT_CONFLICT_NOTICE,
+  PROJECT_UNVERIFIED_NOTICE,
   PROJECT_DRAFT_LEAVE_NOTICE,
   restoreProjectDraft,
+  readLatestStream,
   serverChangedEditedField,
 } from "../../features/studio-actions/projectDraft";
 
@@ -300,16 +302,21 @@ export function StudioProjectEditor({
   async function saveProject() {
     const submitted = { title: title.trim(), script, canvasFormat };
     const changed = changedProjectFields(saved, submitted);
-    // Re-read the session right before saving: the polled copy can be seconds old. If the read
-    // fails we fall back to the polled values.
-    const latest = await api.getStream(stream.tenant_id, stream.id).catch(() => stream);
+    // Re-read the session right before saving (bounded). If that fails we do not save silently:
+    // the draft stays and the merchant retries or explicitly overwrites.
+    const latest = await readLatestStream(stream.tenant_id, stream.id, (t, id, signal) =>
+      api.getStream(t, id, signal),
+    );
+    if (!latest && !window.confirm(PROJECT_UNVERIFIED_NOTICE)) return false;
+    const source = latest ?? stream;
     const server = {
-      title: latest.title,
+      title: source.title,
       script:
-        typeof latest.metadata?.studio_script === "string" ? latest.metadata.studio_script : "",
-      canvasFormat: readStudioCanvasFormat(latest.metadata),
+        typeof source.metadata?.studio_script === "string" ? source.metadata.studio_script : "",
+      canvasFormat: readStudioCanvasFormat(source.metadata),
     };
     if (
+      latest &&
       serverChangedEditedField(saved, changed, server) &&
       !window.confirm(PROJECT_CONFLICT_NOTICE)
     )

@@ -19,8 +19,13 @@ import { asArray } from "./helpers";
 
 export function createStreamsApi(transport: ApiTransport) {
   const actions = {
-    async getStream(tenantID: string, sessionID: string): Promise<StreamSession> {
+    async getStream(
+      tenantID: string,
+      sessionID: string,
+      signal?: AbortSignal,
+    ): Promise<StreamSession> {
       return transport.request(`/workspaces/${tenantID}/streams/${sessionID}/`, {
+        signal,
         mock: streams.find((stream) => stream.id === sessionID) || {
           ...streams[0],
           id: sessionID,

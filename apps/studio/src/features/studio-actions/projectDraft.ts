@@ -1,5 +1,7 @@
 import { readScriptDraft, removeScriptDraft, writeScriptDraft } from "./scriptDraftStorage.ts";
 
+import type { StreamSession } from "../../types.ts";
+
 export type ProjectDraft = { title: string; script: string; canvasFormat: string };
 // The account is part of the scope: a session that expired under user A must never hand A's
 // unsaved text to user B on the same tab/workspace/session. No user (signed out) = no draft.
@@ -65,3 +67,31 @@ export function serverChangedEditedField(
 
 export const PROJECT_CONFLICT_NOTICE =
   "Người khác vừa thay đổi chính phần bạn đang sửa trong phiên này. Lưu bây giờ sẽ ghi đè thay đổi đó. Bạn vẫn muốn lưu?";
+
+export const PROJECT_UNVERIFIED_NOTICE =
+  "Không kiểm tra được thay đổi mới từ máy chủ. Bản nháp của bạn vẫn được giữ. Chọn OK để lưu và ghi đè mà không đối chiếu, hoặc Hủy để thử lại sau.";
+
+export const PRE_SAVE_READ_TIMEOUT_MS = 8_000;
+
+/** Latest copy of the session, or null when it cannot be read within the timeout. */
+export async function readLatestStream(
+  tenantID: string,
+  sessionID: string,
+  read: (tenantID: string, sessionID: string, signal: AbortSignal) => Promise<StreamSession>,
+  timeoutMs = PRE_SAVE_READ_TIMEOUT_MS,
+) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await Promise.race([
+      read(tenantID, sessionID, controller.signal),
+      new Promise<null>((resolve) =>
+        controller.signal.addEventListener("abort", () => resolve(null)),
+      ),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}

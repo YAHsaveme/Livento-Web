@@ -71,6 +71,8 @@ const jwt = () =>
       const orderID = "33333333-3333-4333-8333-333333333333";
       let grantStatus = "pending";
       let staleCheckout = false;
+      let staleStatus = "pending";
+      const staleID = "72000000-0000-4000-8000-0000000000aa";
       const plan = {
         id: "qa",
         code: "qa",
@@ -159,7 +161,7 @@ const jwt = () =>
           checkoutKeys.push(req.headers()["idempotency-key"]);
           if (staleCheckout)
             return ok({
-              order_id: "stale-order",
+              order_id: staleID,
               provider: "payos",
               checkout_url: "https://pay.payos.vn/web/stale",
               amount_vnd: 1,
@@ -168,12 +170,12 @@ const jwt = () =>
             });
           return route.abort("failed");
         }
-        if (p.endsWith("/billing/orders/stale-order"))
+        if (p.endsWith(`/billing/orders/${staleID}`))
           return ok({
-            id: "stale-order",
+            id: staleID,
             tenant_id: tenantB,
             plan_code: "topup-qa",
-            status: "pending",
+            status: staleStatus,
             amount_vnd: 1,
             credit_grant_ms: 60000,
             credit_grant_status: "pending",
@@ -310,7 +312,12 @@ const jwt = () =>
       await page.reload({ waitUntil: "networkidle" });
       await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).click();
       await page.getByRole("alert").waitFor();
-      assert.equal(checkoutKeys[0], checkoutKeys[2], "retry survives reload");
+      assert.equal(checkoutKeys[0], checkoutKeys[1], "retry inside one page-open keeps the key");
+      assert.notEqual(
+        checkoutKeys[0],
+        checkoutKeys[2],
+        "a reopened page is a new purchase intention",
+      );
       // A reused pending order with a frozen, different price must not jump to the gateway.
       staleCheckout = true;
       await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).click();
@@ -335,6 +342,27 @@ const jwt = () =>
         .getByText("Đơn đã tạo trước đó có giá và số phút khác", { exact: false })
         .waitFor({ state: "detached" });
       staleCheckout = false;
+      // Result page: ?status=cancel with a still-pending order keeps the key; a paid order frees it.
+      const keyed = () =>
+        page.evaluate((id) => {
+          let n = 0;
+          for (let i = 0; i < sessionStorage.length; i++) {
+            const name = sessionStorage.key(i);
+            if (name?.startsWith("livento.checkout.") && sessionStorage.getItem(name)?.includes(id))
+              n++;
+          }
+          return n;
+        }, staleID);
+      assert.equal(await keyed(), 1, "attempt stored with its order");
+      await page.goto(
+        origin +
+          `/thanh-toan/ket-qua?livento_order_id=${staleID}&status=cancel&workspace=${tenantB}`,
+        { waitUntil: "networkidle" },
+      );
+      assert.equal(await keyed(), 1, "cancel return with a pending order must not forget the key");
+      staleStatus = "paid";
+      await page.reload({ waitUntil: "networkidle" });
+      assert.equal(await keyed(), 0, "a paid order frees its key");
       // Paid orders leave the bounded wait, expose reconciliation routes, and can recover.
       await page.clock.install();
       await page.goto(

@@ -94,8 +94,8 @@ export function PaymentResultPage() {
         const order = await findOrder(orderID, rememberedTenant);
         if (!active) return;
         window.sessionStorage.setItem(paymentTenantKey, order.tenant_id);
-        // A final order (or a cancel return) must never be reused by the next purchase's key.
-        if (cancelled || ["paid", "failed", "cancelled", "expired"].includes(order.status))
+        // Only the API's own final state frees the key; "?status=cancel" alone may leave the order pending and reusable.
+        if (["paid", "failed", "expired"].includes(order.status))
           forgetCheckoutOrder(window.sessionStorage, order.id);
         const name = await productName(order.plan_code);
         if (!active) return;

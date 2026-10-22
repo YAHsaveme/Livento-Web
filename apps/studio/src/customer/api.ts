@@ -1,7 +1,7 @@
 import { api, ApiError } from "../api";
 import type { ApiEnvelope } from "../types";
 import { CHECKOUT_PROVIDER } from "./checkoutProvider";
-import { checkoutAttempt, keyIsOldEnoughToRotate, saveCheckoutAttempt } from "./checkoutAttempt";
+import { checkoutAttempt, saveCheckoutAttempt } from "./checkoutAttempt";
 import type {
   CheckoutSession,
   Inquiry,
@@ -18,7 +18,9 @@ const legacySupportTokenKey = "livento.support_token";
 const conversationKey = "livento.support_conversation";
 let supportAccessToken = "";
 
-const inflightKeys = new Set<string>();
+const CHECKOUT_TIMEOUT_MS = 30_000;
+// One request per key at a time in this tab; a second caller shares the first one's result.
+const inflight = new Map<string, Promise<CheckoutSession>>();
 
 export class CustomerApi {
   async listPlans(): Promise<ServicePlan[]> {
@@ -81,39 +83,39 @@ export class CustomerApi {
     const identity = JSON.stringify([api.userID, tenantID, planCode, provider]);
     const storage = window.sessionStorage;
     if (fresh) saveCheckoutAttempt(storage, identity, null);
-    const send = (key: string) =>
-      this.request<CheckoutSession>(
+    const send = (key: string) => {
+      const existing = inflight.get(key);
+      if (existing) return existing;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), CHECKOUT_TIMEOUT_MS);
+      const flight = this.request<CheckoutSession>(
         `/workspaces/${encodeURIComponent(tenantID)}/billing/checkout`,
         {
           method: "POST",
           body: { plan_code: planCode, provider },
           headers: { "Idempotency-Key": key },
           authenticated: true,
+          signal: controller.signal,
         },
-      );
+      ).finally(() => {
+        clearTimeout(timer);
+        inflight.delete(key);
+      });
+      inflight.set(key, flight);
+      return flight;
+    };
     let attempt = checkoutAttempt(storage, identity);
-    // One request per key at a time in this tab: a second one would race the first order's link creation.
-    if (inflightKeys.has(attempt.key))
-      throw new ApiError("Order is being created", "CHECKOUT_IN_PROGRESS", 409);
-    inflightKeys.add(attempt.key);
     let session: CheckoutSession;
     try {
-      try {
-        session = await send(attempt.key);
-      } catch (error) {
-        // 400 also covers "order exists but its link is not ready yet", so a young key is never
-        // replaced (that could create a duplicate order). Only an old key is treated as dead.
-        // ponytail: needs a dedicated API error code to tell "dead" from "still creating".
-        if (!(error instanceof ApiError) || error.status !== 400) throw error;
-        if (!keyIsOldEnoughToRotate(attempt))
-          throw new ApiError("Order is being created", "CHECKOUT_IN_PROGRESS", 409);
-        saveCheckoutAttempt(storage, identity, null);
-        attempt = checkoutAttempt(storage, identity);
-        inflightKeys.add(attempt.key);
-        session = await send(attempt.key);
-      }
-    } finally {
-      inflightKeys.delete(attempt.key);
+      session = await send(attempt.key);
+    } catch (error) {
+      // 400 = the key's order is failed/expired/cancelled or has no link: it can never succeed,
+      // so start over once with a new key. Network/5xx/timeout keep the key (outcome unknown).
+      // ponytail: 400 is not exclusive to dead keys; a dedicated API error code would be exact.
+      if (!(error instanceof ApiError) || error.status !== 400) throw error;
+      saveCheckoutAttempt(storage, identity, null);
+      attempt = checkoutAttempt(storage, identity);
+      session = await send(attempt.key);
     }
     saveCheckoutAttempt(storage, identity, { ...attempt, orderID: session.order_id });
     return session;
@@ -140,6 +142,7 @@ export class CustomerApi {
       body?: unknown;
       headers?: Record<string, string>;
       authenticated?: boolean;
+      signal?: AbortSignal;
     } = {},
   ): Promise<T> {
     const execute = () => {
@@ -154,6 +157,7 @@ export class CustomerApi {
         credentials: "include",
         headers,
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        signal: options.signal,
       });
     };
 

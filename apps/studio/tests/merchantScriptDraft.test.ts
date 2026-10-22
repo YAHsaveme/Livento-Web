@@ -7,6 +7,7 @@ import {
 } from "../src/features/studio-actions/projectDraft.ts";
 import {
   changedProjectFields,
+  readLatestStream,
   serverChangedEditedField,
 } from "../src/features/studio-actions/projectDraft.ts";
 import { scriptStateLabels } from "../src/features/studio-actions/merchantScriptDraft.ts";
@@ -134,4 +135,14 @@ test("saving sends only edited fields and flags a server change to the same fiel
   assert.equal(serverChangedEditedField(saved, changed, { ...saved, title: "T khác" }), false);
   // Someone else edited the script we are overwriting: conflict.
   assert.equal(serverChangedEditedField(saved, changed, { ...saved, script: "S khác" }), true);
+});
+
+test("pre-save read: success returns the session, failure or timeout returns null (never saves silently)", async () => {
+  const live = { title: "T" } as never;
+  assert.equal(await readLatestStream("t", "s", async () => live, 50), live);
+  assert.equal(
+    await readLatestStream("t", "s", async () => Promise.reject(new Error("net")), 50),
+    null,
+  );
+  assert.equal(await readLatestStream("t", "s", () => new Promise(() => {}), 20), null);
 });
