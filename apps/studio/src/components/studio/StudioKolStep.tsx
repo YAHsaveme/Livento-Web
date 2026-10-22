@@ -121,9 +121,9 @@ export function StudioKolStep({
         <div className="studio-step-empty">
           <Bot size={28} />
           <h2>Chưa có KOL AI</h2>
-          <p>Tạo KOL đầu tiên rồi quay lại bước này.</p>
+          <p>Chưa có hồ sơ người dẫn. Hãy nhờ chủ sở hữu kiểm tra thiết lập doanh nghiệp.</p>
           <button type="button" className="studio-secondary-button" onClick={onManageHosts}>
-            Tạo KOL AI
+            Quản lý KOL AI
           </button>
         </div>
       )}

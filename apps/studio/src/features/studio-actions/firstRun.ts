@@ -27,6 +27,11 @@ export interface FirstRunClient {
   ): Promise<StreamSession>;
 }
 
+export const defaultFirstRunHost = {
+  name: "Trúc Ly",
+  description: "KOL AI bán hàng livestream",
+};
+
 export const defaultKolConfig: Partial<AIHostConfig> = {
   media_profile: {
     style_preset: "demo sản phẩm",
@@ -54,9 +59,10 @@ export async function runFirstRunSetup(
   const host =
     (await client.listAIHosts(tenantID))[0] ??
     (await client.createAIHost(tenantID, input.name, input.description));
-  let config = (await client.listAIConfigs(tenantID, host.id)).find(
-    (item) => item.status !== "archived",
-  );
+  const configs = await client.listAIConfigs(tenantID, host.id);
+  let config =
+    configs.find((item) => item.status === "active") ??
+    configs.find((item) => item.status !== "archived");
   if (!config) config = await client.createAIConfig(tenantID, host.id, defaultKolConfig);
   if (config.status === "draft") {
     await client.updateAIConfigStatus(tenantID, host.id, config.id, "approved");

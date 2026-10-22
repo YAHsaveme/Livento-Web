@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { runFirstRunSetup, type FirstRunClient } from "../src/features/studio-actions/firstRun.ts";
+import {
+  defaultFirstRunHost,
+  runFirstRunSetup,
+  type FirstRunClient,
+} from "../src/features/studio-actions/firstRun.ts";
 import type { AIHost, AIHostConfig, StreamSession } from "../src/types.ts";
 
 function server(
@@ -52,12 +56,13 @@ function server(
 }
 
 const now = () => new Date("2026-10-08T10:00:00Z");
-const input = { name: "Trúc Ly", description: "d" };
+const input = defaultFirstRunHost;
 
 test("a brand-new workspace gets a host, an approved then active config and a placeholder draft session", async () => {
   const s = server();
   await runFirstRunSetup(s.client, "t1", input, now, () => "k1");
   assert.deepEqual(s.calls, ["host", "config", "status:approved", "status:active", "stream"]);
+  assert.equal((await s.client.listAIHosts("t1"))[0].name, "Trúc Ly");
   const body = s.bodies[0];
   assert.equal(body.platform, "tiktok");
   assert.equal(body.platform_account_id, "pending-connection");
@@ -95,4 +100,55 @@ test("an archived config is never reused", async () => {
   const s = server({ host, config: archived, streams: 1 });
   await runFirstRunSetup(s.client, "t1", input, now);
   assert.deepEqual(s.calls, ["config", "status:approved", "status:active"]);
+});
+
+test("a failure after host creation keeps the host and a retry completes only missing parts", async () => {
+  const s = server();
+  const createConfig = s.client.createAIConfig;
+  s.client.createAIConfig = async () => {
+    throw new Error("temporary");
+  };
+  await assert.rejects(runFirstRunSetup(s.client, "t1", input), /temporary/);
+  assert.deepEqual(s.calls, ["host"]);
+  s.client.createAIConfig = createConfig;
+  await runFirstRunSetup(s.client, "t1", input);
+  assert.deepEqual(s.calls, ["host", "config", "status:approved", "status:active", "stream"]);
+});
+
+test("an existing ready workspace is unchanged, including its name", async () => {
+  const s = server({
+    host: { id: "h1", name: "Tên riêng" } as AIHost,
+    config: { id: "c1", status: "active" } as AIHostConfig,
+    streams: 1,
+  });
+  await runFirstRunSetup(s.client, "t1", input);
+  assert.deepEqual(s.calls, []);
+  assert.equal((await s.client.listAIHosts("t1"))[0].name, "Tên riêng");
+});
+
+test("a lost session response is recovered without creating another session", async () => {
+  const s = server();
+  const createStream = s.client.createStream;
+  s.client.createStream = async (...args) => {
+    await createStream(...args);
+    throw new Error("response lost");
+  };
+  await assert.rejects(runFirstRunSetup(s.client, "t1", input), /response lost/);
+  s.client.createStream = createStream;
+  await runFirstRunSetup(s.client, "t1", input);
+  assert.deepEqual(s.calls, ["host", "config", "status:approved", "status:active", "stream"]);
+});
+
+test("an active config is reused even if a draft comes first", async () => {
+  const s = server({
+    host: { id: "h1" } as AIHost,
+    config: { id: "c1", status: "draft" } as AIHostConfig,
+    streams: 1,
+  });
+  (await s.client.listAIConfigs("t1", "h1")).push({
+    id: "active",
+    status: "active",
+  } as AIHostConfig);
+  await runFirstRunSetup(s.client, "t1", input);
+  assert.deepEqual(s.calls, []);
 });
