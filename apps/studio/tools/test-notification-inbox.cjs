@@ -48,6 +48,8 @@ const item = (title, read = false) => ({
       let read = false,
         puts = 0,
         deny = false,
+        denyRead = false,
+        held = 0,
         fail = false,
         slow = false,
         release;
@@ -64,6 +66,13 @@ const item = (title, read = false) => ({
         if (request.method() === "PUT") {
           puts++;
           assert.equal(request.postData(), null);
+          if (denyRead) {
+            await route.fulfill({
+              status: 403,
+              json: { success: false, error: { code: "FORBIDDEN", message: "denied" } },
+            });
+            return;
+          }
           read = true;
           await route.fulfill({
             json: {
@@ -73,7 +82,10 @@ const item = (title, read = false) => ({
           });
           return;
         }
-        if (slow && !isB) await pending;
+        if (slow && !isB) {
+          held++;
+          await pending;
+        }
         try {
           await route.fulfill(
             deny || fail
@@ -139,6 +151,31 @@ const item = (title, read = false) => ({
         .waitFor();
       await page.getByRole("button", { name: "Chuyển người dùng" }).click();
       assert.equal(await page.locator(".notification-dialog").count(), 0);
+      deny = false;
+      read = false;
+      slow = false;
+      await page.reload({ waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Thông báo, 1 chưa đọc", exact: true }).click();
+      await page.getByText("Thông báo A", { exact: true }).waitFor();
+      pending = new Promise((r) => (release = r));
+      held = 0;
+      slow = true;
+      denyRead = true;
+      await page.getByRole("button", { name: "Làm mới từ trang đầu" }).click();
+      for (let i = 0; i < 100 && held === 0; i++) await page.waitForTimeout(20);
+      assert.ok(held > 0, "deferred list request must be in flight before read denial");
+      await page.getByRole("button", { name: "Đánh dấu đã đọc: Thông báo A" }).click();
+      await page.getByText("Bạn không còn quyền xem thông báo trong workspace này.").waitFor();
+      release();
+      await page.waitForTimeout(150);
+      assert.equal(
+        await page.getByText("Thông báo A", { exact: true }).count(),
+        0,
+        "old list must not restore denied private data",
+      );
+      await page
+        .getByRole("button", { name: "Thông báo, chưa tải được số chưa đọc", exact: true })
+        .waitFor();
       await page.close();
       console.log(
         `PASS inbox ${width}: explicit read, finite action, retry, tenant race, revoked permission, identity reset, focus and overflow`,

@@ -31,6 +31,18 @@ export function NotificationInbox({
     shell = useRef<HTMLDivElement>(null);
   const requestVersion = useRef(0);
   const reads = useRef(new Map<string, AbortController>());
+  const listing = useRef<AbortController | null>(null);
+  function denyAccess() {
+    requestVersion.current++;
+    listing.current?.abort();
+    for (const controller of reads.current.values()) controller.abort();
+    reads.current.clear();
+    setMarking(new Set());
+    setBusy(false);
+    setPage(null);
+    setNotice("");
+    setError("Bạn không còn quyền xem thông báo trong workspace này.");
+  }
   const cursor = cursors.at(-1) || "";
   function refresh() {
     requestVersion.current++;
@@ -51,6 +63,7 @@ export function NotificationInbox({
   useEffect(() => {
     if (!tenantID) return;
     const controller = new AbortController();
+    listing.current = controller;
     const version = ++requestVersion.current;
     setBusy(true);
     setError("");
@@ -66,9 +79,7 @@ export function NotificationInbox({
       .catch((cause) => {
         if (controller.signal.aborted || version !== requestVersion.current) return;
         if (cause instanceof ApiError && (cause.status === 401 || cause.status === 403)) {
-          setBusy(false);
-          setPage(null);
-          setError("Bạn không còn quyền xem thông báo trong workspace này.");
+          denyAccess();
         } else if (cause instanceof ApiError && cause.code === "INBOX_DISABLED") {
           setPage(null);
           setError("Thông báo trong ứng dụng chưa được bật.");
@@ -133,9 +144,7 @@ export function NotificationInbox({
     } catch (cause) {
       if (controller.signal.aborted) return;
       if (cause instanceof ApiError && (cause.status === 401 || cause.status === 403)) {
-        setBusy(false);
-        setPage(null);
-        setError("Bạn không còn quyền xem thông báo trong workspace này.");
+        denyAccess();
       } else {
         setNotice(
           "Chưa đánh dấu được thông báo. Không có thay đổi nào được xác nhận trên màn hình.",
