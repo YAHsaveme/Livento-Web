@@ -12,7 +12,8 @@
     "./routes": "./src/routes.ts",
     "./studio": "./src/studio.ts",
     "./analytics": "./src/analytics.ts",
-    "./tokens.scss": "./styles/tokens.scss"
+    "./tokens.scss": "./styles/tokens.scss",
+    "./help.scss": "./styles/help.scss"
   },
   "files": [
     "src",

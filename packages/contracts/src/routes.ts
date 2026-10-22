@@ -10,6 +10,7 @@ export const routePaths = {
   invitation: "/tham-gia",
   forgotPassword: "/quen-mat-khau",
   contact: "/lien-he",
+  help: "/tro-giup",
   download: "/tai-ung-dung",
   checkout: "/thanh-toan",
   paymentResult: "/thanh-toan/ket-qua",
@@ -37,6 +38,7 @@ export const shadowRouteStatus = {
   invitation: { status: "planned", scope: "auth-invitation" },
   forgotPassword: { status: "ready", scope: "auth-password-reset" },
   contact: { status: "planned", scope: "marketing-contact" },
+  help: { status: "ready", scope: "customer-help" },
   download: { status: "planned", scope: "pwa-install" },
   checkout: { status: "planned", scope: "commerce-checkout" },
   paymentResult: { status: "planned", scope: "commerce-result" },
@@ -104,6 +106,12 @@ export const routeManifest = [
     path: routePaths.contact,
     wave: "marketing",
     nextTarget: "app/(marketing)/lien-he/page.tsx",
+  },
+  {
+    id: "help",
+    path: routePaths.help,
+    wave: "marketing",
+    nextTarget: "app/(marketing)/tro-giup/page.tsx",
   },
   {
     id: "download",

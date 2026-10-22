@@ -1,5 +1,5 @@
 import { liventoBrand } from "@livento/web-contract";
-import { Mail, PhoneCall } from "lucide-react";
+import { BookOpen, Mail, PhoneCall } from "lucide-react";
 import { SupportChat } from "./SupportChat";
 
 const { email, hotlineHref, hotlineLabel } = liventoBrand.support;
@@ -8,6 +8,15 @@ export function SupportDock() {
   return (
     <div className="support-dock" aria-label="Kênh tư vấn LIVENTO">
       <SupportChat />
+      <a
+        className="email-contact-button"
+        href="/tro-giup"
+        aria-label="Trung tâm trợ giúp"
+        title="Trung tâm trợ giúp"
+      >
+        <BookOpen size={20} aria-hidden="true" />
+        <small>Hướng dẫn sử dụng</small>
+      </a>
       <a
         className="email-contact-button"
         href={`mailto:${email}`}

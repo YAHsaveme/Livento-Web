@@ -25,6 +25,7 @@ export const footerNavigation = [
     links: [
       { label: "Về LIVENTO", href: routePaths.about },
       { label: "Liên hệ", href: routePaths.contact },
+      { label: "Trung tâm trợ giúp", href: routePaths.help },
       { label: "Đăng nhập", href: routePaths.login },
       { label: "Tạo tài khoản", href: routePaths.register },
     ],
