@@ -37,8 +37,19 @@ export function WorkspaceOnboarding() {
         LIVENTO
       </a>
       <section>
-        <h1>Tạo workspace đầu tiên</h1>
-        <p>Đặt tên doanh nghiệp, sau đó tạo KOL AI và kết nối kênh bán để mở phiên đầu tiên.</p>
+        <ol className="studio-gate-steps" aria-label="Các bước thiết lập">
+          {["Tạo doanh nghiệp", "Kết nối kênh bán", "Tạo phiên livestream"].map((label, index) => (
+            <li key={label} aria-current={index === 0 ? "step" : undefined}>
+              <b>{index + 1}</b>
+              {label}
+            </li>
+          ))}
+        </ol>
+        <h1>Tạo doanh nghiệp đầu tiên</h1>
+        <p>
+          Đặt tên doanh nghiệp, kết nối kênh bán, rồi tạo phiên livestream và chọn avatar, giọng nói
+          cho từng phiên.
+        </p>
         <form
           className="studio-gate-form"
           onSubmit={(e) => {
@@ -58,7 +69,7 @@ export function WorkspaceOnboarding() {
           </label>
           {error && <p role="alert">{error}</p>}
           <button type="submit" disabled={busy || name.trim().length < 2}>
-            {busy ? "Đang tạo…" : "Tạo workspace và tiếp tục"}
+            {busy ? "Đang tạo…" : "Tạo doanh nghiệp và tiếp tục"}
           </button>
         </form>
         <AccountControls />

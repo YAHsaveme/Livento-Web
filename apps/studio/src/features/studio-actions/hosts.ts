@@ -40,6 +40,17 @@ export function createHostsActions(context: HostsContext) {
     );
   }
 
+  async function updateAIHost(name: string, description: string) {
+    const host = await api.updateAIHost(activeTenantID, activeHost.id, name, description);
+    setHosts((current) =>
+      current.map((item) =>
+        item.id === activeHost.id && item.tenant_id === activeTenantID
+          ? { ...item, ...host, description: host.description ?? "" }
+          : item,
+      ),
+    );
+  }
+
   async function createAIConfig() {
     await runAction(
       "ai-config-create",
@@ -70,5 +81,5 @@ export function createHostsActions(context: HostsContext) {
       },
     );
   }
-  return { createAIHost, createAIConfig, activateAIConfig };
+  return { updateAIHost, createAIHost, createAIConfig, activateAIConfig };
 }

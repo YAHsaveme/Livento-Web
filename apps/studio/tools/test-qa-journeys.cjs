@@ -399,16 +399,53 @@ const jwt = () =>
         }),
       );
       await page.goto(origin + "/studio?empty=1", { waitUntil: "networkidle" });
-      await page.getByRole("heading", { name: "Tạo workspace đầu tiên" }).waitFor();
+      await page.getByRole("heading", { name: "Tạo doanh nghiệp đầu tiên" }).waitFor();
       await page.getByLabel("Tên doanh nghiệp", { exact: true }).fill("Workspace mới");
       await page.evaluate(() => sessionStorage.removeItem("qa-create-calls"));
-      await page.getByRole("button", { name: "Tạo workspace và tiếp tục", exact: true }).dblclick();
+      await Promise.all([
+        page.getByRole("heading", { name: "Đang chuẩn bị doanh nghiệp của bạn…" }).waitFor(),
+        page.getByRole("button", { name: "Tạo doanh nghiệp và tiếp tục", exact: true }).dblclick(),
+      ]);
+      assert.equal(await page.getByLabel("Tên KOL AI", { exact: true }).count(), 0);
+      await page.getByRole("heading", { name: "Các nền tảng livestream" }).waitFor();
+      const setupCount = (name) =>
+        page.evaluate((key) => Number(sessionStorage.getItem("qa-setup-" + key) || 0), name);
+      assert.equal(await setupCount("host"), 1);
+      assert.equal(await setupCount("config"), 1);
+      assert.equal(await setupCount("stream"), 1);
+      await page.reload({ waitUntil: "networkidle" });
+      await page.getByRole("heading", { name: "Các nền tảng livestream" }).waitFor();
+      assert.equal(await setupCount("host"), 1, "ready workspace never creates a duplicate");
       await page.getByLabel("Workspace đang sử dụng", { exact: true }).waitFor();
       assert.equal(await page.evaluate(() => sessionStorage.getItem("qa-create-calls")), "1");
       assert.match(
         await page.evaluate(() => sessionStorage.getItem("qa-create-key")),
         /^web-workspace-/,
       );
+      const clearSetup = () =>
+        page.evaluate(() => {
+          for (const key of Object.keys(sessionStorage))
+            if (key.startsWith("qa-setup-")) sessionStorage.removeItem(key);
+        });
+      await clearSetup();
+      await page.goto(origin + "/studio?setup=retry", { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Thử lại", exact: true }).waitFor();
+      assert.match(await page.getByRole("alert").innerText(), /Phần đã chuẩn bị sẽ được giữ lại/);
+      await page.waitForTimeout(700);
+      assert.equal(await setupCount("config"), 1, "failure must not retry automatically");
+      await page.getByRole("button", { name: "Thử lại", exact: true }).dblclick();
+      await page.getByRole("heading", { name: "Các nền tảng livestream" }).waitFor();
+      assert.equal(await setupCount("host"), 1, "retry reuses partial host");
+      assert.equal(await setupCount("config"), 2);
+      assert.equal(await setupCount("stream"), 1);
+      await clearSetup();
+      await page.goto(origin + "/studio?setup=member", { waitUntil: "networkidle" });
+      await page.getByText("Workspace này chưa có KOL AI.", { exact: false }).waitFor();
+      assert.equal(await setupCount("host"), 0);
+      assert.equal(await page.getByRole("button", { name: "Thử lại", exact: true }).count(), 0);
+      await page.goto(origin + "/studio?setup=admin", { waitUntil: "networkidle" });
+      await page.getByRole("heading", { name: "Các nền tảng livestream" }).waitFor();
+      assert.equal(await setupCount("host"), 1, "admin can prepare an older empty workspace");
       await page
         .getByLabel("Workspace đang sử dụng", { exact: true })
         .selectOption("tenant-fashion-002");

@@ -26,6 +26,26 @@ export function createHostsApi(transport: ApiTransport) {
       });
     },
 
+    async updateAIHost(
+      tenantID: string,
+      hostID: string,
+      name: string,
+      description: string,
+    ): Promise<AIHost> {
+      return transport.request<AIHost>(`/workspaces/${tenantID}/ai-hosts/${hostID}`, {
+        method: "PUT",
+        body: { name, description },
+        mock: {
+          ...aiHosts.find((host) => host.id === hostID),
+          id: hostID,
+          tenant_id: tenantID,
+          name,
+          description,
+          updated_at: new Date().toISOString(),
+        },
+      });
+    },
+
     async listAIConfigs(tenantID: string, hostID: string): Promise<AIHostConfig[]> {
       const result = await transport.request<AIHostConfig[] | null>(
         `/workspaces/${tenantID}/ai-hosts/${hostID}/configs`,

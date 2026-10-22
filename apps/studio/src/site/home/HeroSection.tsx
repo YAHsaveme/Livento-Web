@@ -16,7 +16,8 @@ export function HeroSection() {
           <h1>LIVENTO</h1>
           <p className="hero-lead">KOL AI livestream bán hàng, vận hành như một đội ngũ thật.</p>
           <p className="hero-description">
-            Tạo người dẫn, chuẩn bị nội dung, kết nối kênh bán và theo dõi hiệu quả tại một nơi.
+            Tạo doanh nghiệp, kết nối kênh bán rồi tạo phiên livestream với avatar và giọng nói bạn
+            chọn.
           </p>
           <div className="hero-actions">
             <a className="site-button site-button-primary site-button-large" href="/dang-ky">
