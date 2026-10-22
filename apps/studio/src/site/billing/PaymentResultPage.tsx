@@ -8,6 +8,7 @@ import { formatVND } from "../../customer/format";
 import type { PaymentOrder } from "../../customer/types";
 import { SiteFrame } from "../components/SiteFrame";
 import { useDocumentTitle } from "../useDocumentTitle";
+import { forgetCheckoutOrder } from "../../customer/checkoutAttempt";
 import { isUUID, paymentOrderKey, paymentTenantKey } from "./storage";
 
 const pollEveryMs = 3000;
@@ -93,6 +94,9 @@ export function PaymentResultPage() {
         const order = await findOrder(orderID, rememberedTenant);
         if (!active) return;
         window.sessionStorage.setItem(paymentTenantKey, order.tenant_id);
+        // A final order (or a cancel return) must never be reused by the next purchase's key.
+        if (cancelled || ["paid", "failed", "cancelled", "expired"].includes(order.status))
+          forgetCheckoutOrder(window.sessionStorage, order.id);
         const name = await productName(order.plan_code);
         if (!active) return;
         const next = describeOrder(order, {

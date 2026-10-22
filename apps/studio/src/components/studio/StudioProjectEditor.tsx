@@ -300,7 +300,15 @@ export function StudioProjectEditor({
   async function saveProject() {
     const submitted = { title: title.trim(), script, canvasFormat };
     const changed = changedProjectFields(saved, submitted);
-    const server = { title: stream.title, script: serverScript, canvasFormat: serverCanvasFormat };
+    // Re-read the session right before saving: the polled copy can be seconds old. If the read
+    // fails we fall back to the polled values.
+    const latest = await api.getStream(stream.tenant_id, stream.id).catch(() => stream);
+    const server = {
+      title: latest.title,
+      script:
+        typeof latest.metadata?.studio_script === "string" ? latest.metadata.studio_script : "",
+      canvasFormat: readStudioCanvasFormat(latest.metadata),
+    };
     if (
       serverChangedEditedField(saved, changed, server) &&
       !window.confirm(PROJECT_CONFLICT_NOTICE)

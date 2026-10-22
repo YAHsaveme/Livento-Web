@@ -40,9 +40,12 @@ export function CheckoutPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [stale, setStale] = useState<{ session: CheckoutSession; order: PaymentOrder } | null>(
-    null,
-  );
+  const [stale, setStale] = useState<{
+    session: CheckoutSession;
+    order: PaymentOrder;
+    tenant: string;
+    planCode: string;
+  } | null>(null);
   // Initial load failures (plans/session/workspaces) block the page: never show the create form
   // for a user whose workspace list could not be read.
   const [loadError, setLoadError] = useState("");
@@ -129,6 +132,13 @@ export function CheckoutPage() {
     window.location.assign(session.checkout_url);
   }
 
+  // The warning belongs to one workspace and plan; changing either discards it.
+  useEffect(() => {
+    setStale((current) =>
+      current && (current.tenant !== tenantID || current.planCode !== planCode) ? null : current,
+    );
+  }, [tenantID, planCode]);
+
   async function checkout(fresh = false) {
     if (!plan || !tenantID) return;
     setSubmitting(true);
@@ -144,7 +154,7 @@ export function CheckoutPage() {
       // A pending order is reused with the price and minutes frozen when it was made.
       const order = await customerApi.getPaymentOrder(tenantID, session.order_id);
       if (checkoutOrderDiffers(order, plan)) {
-        setStale({ session, order });
+        setStale({ session, order, tenant: tenantID, planCode: plan.code });
         setSubmitting(false);
         return;
       }
@@ -313,7 +323,11 @@ export function CheckoutPage() {
                       type="button"
                       onClick={() => {
                         try {
-                          go(stale.session, tenantID);
+                          if (stale.tenant !== tenantID || stale.planCode !== plan.code) {
+                            setStale(null);
+                            return;
+                          }
+                          go(stale.session, stale.tenant);
                         } catch (e) {
                           setError(checkoutErrorText(e));
                         }

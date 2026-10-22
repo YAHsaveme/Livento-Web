@@ -54,3 +54,12 @@ test("a reused pending order with a frozen price or minutes that differ from the
   assert.equal(checkoutOrderDiffers({ ...order, credit_grant_ms: 1_800_000 }, plan), true);
   assert.equal(checkoutOrderDiffers({ ...order, plan_code: "topup_30" }, plan), true);
 });
+
+test("payment result page forgets the checkout key of a final order", async () => {
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(
+    new URL("../src/site/billing/PaymentResultPage.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(page, /forgetCheckoutOrder\(window\.sessionStorage, order\.id\)/);
+});

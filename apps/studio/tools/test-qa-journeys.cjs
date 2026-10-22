@@ -329,6 +329,11 @@ const jwt = () =>
         true,
         "stale-order notice must not overflow horizontally",
       );
+      // The warning is bound to workspace A/plan: switching workspace discards it.
+      await page.getByLabel("Doanh nghiệp thanh toán").selectOption("tenant-fixture");
+      await page
+        .getByText("Đơn đã tạo trước đó có giá và số phút khác", { exact: false })
+        .waitFor({ state: "detached" });
       staleCheckout = false;
       // Paid orders leave the bounded wait, expose reconciliation routes, and can recover.
       await page.clock.install();

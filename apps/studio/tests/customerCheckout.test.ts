@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { CustomerApi } from "../src/customer/api";
+import { forgetCheckoutOrder } from "../src/customer/checkoutAttempt";
 
 const originalWindow = globalThis.window;
 const originalFetch = globalThis.fetch;
@@ -10,6 +11,11 @@ beforeEach(() => {
     getItem: (key: string) => values.get(key) || null,
     setItem: (key: string, value: string) => values.set(key, value),
     removeItem: (key: string) => values.delete(key),
+    get length() {
+      return values.size;
+    },
+    key: (index: number) => [...values.keys()][index] ?? null,
+    names: () => [...values.keys()],
   };
   globalThis.window = {
     localStorage: storage,
@@ -59,7 +65,20 @@ test("a dead key (API 400 for failed/expired/cancelled order) rotates once; unkn
   await assert.rejects(customer.createCheckout("tenant-b", "topup_60"));
   assert.equal(keys[0], keys[1], "lost response keeps the key (no duplicate order)");
   mode = "dead";
-  await customer.createCheckout("tenant-b", "topup_60");
+  // A young key answered with 400 may still be creating its link: keep it, never duplicate.
+  await assert.rejects(
+    customer.createCheckout("tenant-b", "topup_60"),
+    (e: { code?: string }) => e.code === "CHECKOUT_IN_PROGRESS",
+  );
+  assert.equal(keys.at(-1), keys[0]);
+  keys.length = 2;
+  const realNow = Date.now;
+  Date.now = () => realNow() + 100_000;
+  try {
+    await customer.createCheckout("tenant-b", "topup_60");
+  } finally {
+    Date.now = realNow;
+  }
   assert.equal(keys.length, 4);
   assert.equal(keys[2], keys[0]);
   assert.notEqual(keys[3], keys[0], "a key the API rejected is replaced by a new one, once");
@@ -78,4 +97,29 @@ test("topups are loaded from the separate public catalog", async () => {
   };
   assert.equal((await new CustomerApi().listTopups())[0].live_credit_minutes, 60);
   assert.ok(requested.endsWith("/customer/topups"));
+});
+
+test("a second request with the same key while one is in flight is refused, and a final order forgets its key", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    await gate;
+    return Response.json({ order_id: "order-9" });
+  };
+  const customer = new CustomerApi();
+  const first = customer.createCheckout("tenant-b", "plan_x");
+  await assert.rejects(
+    customer.createCheckout("tenant-b", "plan_x"),
+    (e: { code?: string }) => e.code === "CHECKOUT_IN_PROGRESS",
+  );
+  release();
+  await first;
+  assert.equal(calls, 1);
+  const storage = window.sessionStorage as Storage;
+  const names = (storage as unknown as { names: () => string[] }).names();
+  assert.equal(names.length, 1);
+  forgetCheckoutOrder(storage, "order-9");
+  assert.equal((storage as unknown as { names: () => string[] }).names().length, 0);
 });

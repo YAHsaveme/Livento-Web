@@ -1,7 +1,7 @@
 import { api, ApiError } from "../api";
 import type { ApiEnvelope } from "../types";
 import { CHECKOUT_PROVIDER } from "./checkoutProvider";
-import { checkoutAttempt, saveCheckoutAttempt } from "./checkoutAttempt";
+import { checkoutAttempt, keyIsOldEnoughToRotate, saveCheckoutAttempt } from "./checkoutAttempt";
 import type {
   CheckoutSession,
   Inquiry,
@@ -17,6 +17,8 @@ import type {
 const legacySupportTokenKey = "livento.support_token";
 const conversationKey = "livento.support_conversation";
 let supportAccessToken = "";
+
+const inflightKeys = new Set<string>();
 
 export class CustomerApi {
   async listPlans(): Promise<ServicePlan[]> {
@@ -90,17 +92,28 @@ export class CustomerApi {
         },
       );
     let attempt = checkoutAttempt(storage, identity);
+    // One request per key at a time in this tab: a second one would race the first order's link creation.
+    if (inflightKeys.has(attempt.key))
+      throw new ApiError("Order is being created", "CHECKOUT_IN_PROGRESS", 409);
+    inflightKeys.add(attempt.key);
     let session: CheckoutSession;
     try {
-      session = await send(attempt.key);
-    } catch (error) {
-      // The API answers 400 for a key whose order is failed/expired/cancelled or has no link:
-      // that key can never succeed, so start over once with a new key. Network/5xx keep the key
-      // (outcome unknown, the order may exist and must be reused, not duplicated).
-      if (!(error instanceof ApiError) || error.status !== 400) throw error;
-      saveCheckoutAttempt(storage, identity, null);
-      attempt = checkoutAttempt(storage, identity);
-      session = await send(attempt.key);
+      try {
+        session = await send(attempt.key);
+      } catch (error) {
+        // 400 also covers "order exists but its link is not ready yet", so a young key is never
+        // replaced (that could create a duplicate order). Only an old key is treated as dead.
+        // ponytail: needs a dedicated API error code to tell "dead" from "still creating".
+        if (!(error instanceof ApiError) || error.status !== 400) throw error;
+        if (!keyIsOldEnoughToRotate(attempt))
+          throw new ApiError("Order is being created", "CHECKOUT_IN_PROGRESS", 409);
+        saveCheckoutAttempt(storage, identity, null);
+        attempt = checkoutAttempt(storage, identity);
+        inflightKeys.add(attempt.key);
+        session = await send(attempt.key);
+      }
+    } finally {
+      inflightKeys.delete(attempt.key);
     }
     saveCheckoutAttempt(storage, identity, { ...attempt, orderID: session.order_id });
     return session;

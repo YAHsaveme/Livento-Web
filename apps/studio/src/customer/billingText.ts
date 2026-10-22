@@ -33,6 +33,9 @@ export function checkoutErrorText(error: unknown): string {
     if (error.code === "PAYMENT_NOT_CONFIGURED" || (error.status === 503 && !error.code)) {
       return "Thanh toán trực tuyến đang tạm đóng. Bạn vui lòng liên hệ LIVENTO để được hỗ trợ.";
     }
+    if (error.code === "CHECKOUT_IN_PROGRESS") {
+      return "Đơn đang được tạo, vui lòng thử lại sau ít giây. Bạn không bị trừ tiền.";
+    }
     if (error.code === "PAYMENT_UNCONFIRMED") {
       return "Chưa xác nhận được khoản thanh toán. Bạn vui lòng thử lại sau ít phút.";
     }
