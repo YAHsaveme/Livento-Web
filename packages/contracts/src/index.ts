@@ -36,3 +36,10 @@ export type {
   WebAnalyticsEvent,
   WebAnalyticsPreference,
 } from "./analytics.ts";
+
+export type {
+  InboxAction,
+  InboxNotification,
+  InboxPage,
+  InboxReadResult,
+} from "./notifications.ts";

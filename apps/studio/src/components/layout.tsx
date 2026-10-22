@@ -1,5 +1,5 @@
+import type { ReactNode } from "react";
 import {
-  Bell,
   ChevronDown,
   Cloud,
   MessageSquareText,
@@ -121,9 +121,11 @@ export function TopBar({
   toast,
   onFeedback,
   onRefresh,
+  notifications,
 }: {
   connection: ConnectionMode;
   toast: string;
+  notifications?: ReactNode;
   onFeedback: () => void;
   onRefresh: () => void;
 }) {
@@ -153,9 +155,7 @@ export function TopBar({
         >
           <RefreshCcw size={18} />
         </button>
-        <button className="icon-action" type="button" aria-label="Thông báo" title="Thông báo">
-          <Bell size={18} />
-        </button>
+        {notifications}
         <StatusPill
           label={connectionLabel(connection)}
           tone={connection === "connected" ? "good" : "warn"}
