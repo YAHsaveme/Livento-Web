@@ -82,6 +82,7 @@ export class ApiTransport {
     window.sessionStorage.removeItem(tokenKey);
     if (explicitLogout) {
       window.sessionStorage.removeItem("livento.studio.open-session");
+      window.sessionStorage.removeItem("livento.studio.workspace");
       clearScriptDrafts();
     }
     window.localStorage.removeItem(refreshTokenKey);
@@ -89,8 +90,8 @@ export class ApiTransport {
     tokenListeners.forEach((listener) => listener());
   }
 
-  getGoogleLoginURL() {
-    return `${this.baseURL}/auth/google/login`;
+  getGoogleLoginURL(returnTo = "/studio") {
+    return `${this.baseURL}/auth/google/login?returnTo=${encodeURIComponent(returnTo)}`;
   }
 
   async checkGateway(): Promise<ConnectionMode> {

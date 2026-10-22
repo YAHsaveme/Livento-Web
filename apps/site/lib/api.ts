@@ -47,6 +47,11 @@ export interface ProjectSummary extends StreamSummary {
   host_names: string[];
 }
 
+// Studio hosts the account verification screen.
+export function openVerification(returnTo: string) {
+  window.location.assign(`/studio?verify=1&returnTo=${encodeURIComponent(returnTo)}`);
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -111,8 +116,7 @@ async function apiRequest<T>(
       error?.code === "ACCOUNT_VERIFICATION_REQUIRED" &&
       !window.location.search.includes("verify=1")
     ) {
-      const returnTo = window.location.pathname + window.location.search;
-      window.location.assign(`/studio?verify=1&returnTo=${encodeURIComponent(returnTo)}`);
+      openVerification(window.location.pathname + window.location.search);
     }
     throw new ApiError(
       error?.message || fallbackMessage(response.status),
@@ -166,6 +170,12 @@ export function requestPasswordReset(email: string) {
     method: "POST",
     body: { email: email.trim() },
   });
+}
+
+export async function resetPassword(input: { email: string; otp: string; new_password: string }) {
+  const result = await apiRequest("/auth/reset-password", { method: "POST", body: input });
+  accessToken = "";
+  return result;
 }
 
 export async function refreshSession() {

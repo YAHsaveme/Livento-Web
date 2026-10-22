@@ -1,3 +1,5 @@
+import { AccountControls } from "./components/AccountControls";
+import { WorkspaceOnboarding } from "./components/WorkspaceOnboarding";
 import { NotificationInbox } from "./features/notifications/NotificationInbox";
 import { VerificationPage } from "./site/auth/VerificationPage";
 import { SessionHistoryPanel } from "./features/session-history/SessionHistoryPanel";
@@ -511,12 +513,17 @@ function MerchantApp() {
         const entryContext = readStudioEntryIntent(window.location.search);
         const tenantID =
           workspaceList.find((workspace) => workspace.id === entryContext.workspaceID)?.id ||
+          workspaceList.find(
+            (workspace) =>
+              workspace.id === window.sessionStorage.getItem("livento.studio.workspace"),
+          )?.id ||
           workspaceList[0]?.id;
         if (!tenantID) {
           setStudioPhase("empty");
           return;
         }
         setActiveTenantID(tenantID);
+        window.sessionStorage.setItem("livento.studio.workspace", tenantID);
         // Essential: Studio cannot open without these. Optional parts load on their own (see
         // runOptional) and never block opening.
         for (const key of ["moderation", "budget", "integrations"] as const)
@@ -1247,7 +1254,13 @@ function MerchantApp() {
           invitations={invitations}
           currentUserID={api.userID}
           busyAction={busyAction}
-          onCreateWorkspace={createWorkspace}
+          onCreateWorkspace={async (name) => {
+            if (sessionActive) {
+              setToast("Kết thúc phiên hiện tại trước khi tạo và chuyển workspace.");
+              return;
+            }
+            await createWorkspace(name);
+          }}
           onInvite={inviteWorkspaceMember}
           onRole={updateWorkspaceMemberRole}
           onRemove={removeWorkspaceMember}
@@ -1584,14 +1597,30 @@ function MerchantApp() {
     }
   }
 
+  const sessionActive =
+    studioPhase === "ready" &&
+    streams.some((stream) =>
+      ["preparing", "ready", "live", "paused", "ending"].includes(stream.status),
+    );
+  const accountControls = (
+    <AccountControls
+      workspaces={workspaces}
+      activeTenantID={activeTenantID}
+      sessionActive={sessionActive}
+    />
+  );
+  if (studioPhase === "empty") return <WorkspaceOnboarding />;
   if (studioPhase === "setup") {
     return (
-      <FirstRunSetup
-        busy={busyAction === "first-run-setup"}
-        canCreate={canFirstRun}
-        error={firstRunError}
-        onStart={startFirstRun}
-      />
+      <>
+        <div className="studio-account-strip">{accountControls}</div>
+        <FirstRunSetup
+          busy={busyAction === "first-run-setup"}
+          canCreate={canFirstRun}
+          error={firstRunError}
+          onStart={startFirstRun}
+        />
+      </>
     );
   }
 
@@ -1606,17 +1635,9 @@ function MerchantApp() {
           <LiventoLoader compact label="Đang chuẩn bị dữ liệu vận hành" />
         ) : (
           <section>
-            <span>
-              {studioPhase === "empty" ? "Chưa có phiên livestream" : "Không thể mở Studio"}
-            </span>
-            <h1>
-              {studioPhase === "empty" ? "Tài khoản đã sẵn sàng" : "Studio tạm thời chưa sẵn sàng"}
-            </h1>
-            <p>
-              {studioPhase === "empty"
-                ? "Hãy thiết lập KOL AI, kênh bán và phiên livestream đầu tiên."
-                : studioError}
-            </p>
+            <span>Không thể mở Studio</span>
+            <h1>Studio tạm thời chưa sẵn sàng</h1>
+            <p>{studioError}</p>
             <div>
               <a className="studio-gate-primary" href="/lien-he">
                 Liên hệ triển khai
@@ -1649,6 +1670,7 @@ function MerchantApp() {
         />
         <TopBar
           connection={connection}
+          accountControls={accountControls}
           toast={toast}
           notifications={
             import.meta.env.VITE_NOTIFICATION_INBOX_ENABLED === "true" &&

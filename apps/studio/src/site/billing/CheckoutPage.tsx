@@ -1,10 +1,14 @@
 import { ArrowRight, Building2, Check, LoaderCircle, ShieldCheck } from "lucide-react";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
 import { customerApi } from "../../customer/api";
 import { checkoutErrorText, creditMinutes, minutesLabel } from "../../customer/billingText";
 import { CHECKOUT_PROVIDER, isTrustedCheckoutURL } from "../../customer/checkoutProvider";
-import { formatVND, workspaceSlug } from "../../customer/format";
+import { formatVND } from "../../customer/format";
+import {
+  workspaceCreateAttempt,
+  type WorkspaceCreateAttempt,
+} from "../../customer/workspaceCreateAttempt";
 import type { ServicePlan } from "../../customer/types";
 import type { Workspace } from "../../types";
 import { SiteFrame } from "../components/SiteFrame";
@@ -30,6 +34,11 @@ export function CheckoutPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  // Initial load failures (plans/session/workspaces) block the page: never show the create form
+  // for a user whose workspace list could not be read.
+  const [loadError, setLoadError] = useState("");
+  const createLock = useRef(false);
+  const createAttempt = useRef<WorkspaceCreateAttempt | null>(null);
 
   const loginURL = useMemo(
     () =>
@@ -37,7 +46,11 @@ export function CheckoutPage() {
     [],
   );
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    setLoading(true);
+    setError("");
+    setLoadError("");
     let active = true;
     async function load() {
       try {
@@ -60,7 +73,7 @@ export function CheckoutPage() {
         setWorkspaces(items);
         setTenantID(items[0]?.id || "");
       } catch (loadError) {
-        if (active) setError(checkoutErrorText(loadError));
+        if (active) setLoadError(checkoutErrorText(loadError));
       } finally {
         if (active) setLoading(false);
       }
@@ -69,23 +82,24 @@ export function CheckoutPage() {
     return () => {
       active = false;
     };
-  }, [planCode]);
+  }, [planCode, attempt]);
 
   async function createWorkspace(event: FormEvent) {
     event.preventDefault();
-    if (workspaceName.trim().length < 2) return;
+    if (workspaceName.trim().length < 2 || createLock.current) return;
+    createLock.current = true;
     setSubmitting(true);
     setError("");
     try {
-      const workspace = await api.createWorkspace(
-        workspaceName.trim(),
-        workspaceSlug(workspaceName),
-      );
+      createAttempt.current = workspaceCreateAttempt(createAttempt.current, workspaceName);
+      const { name, slug, idempotencyKey } = createAttempt.current;
+      const workspace = await api.createWorkspace(name, slug, idempotencyKey);
       setWorkspaces([workspace]);
       setTenantID(workspace.id);
     } catch (createError) {
       setError(checkoutErrorText(createError));
     } finally {
+      createLock.current = false;
       setSubmitting(false);
     }
   }
@@ -128,7 +142,19 @@ export function CheckoutPage() {
               <LoaderCircle className="spin" size={24} /> Đang tải dữ liệu từ hệ thống
             </div>
           )}
-          {!loading && !plan && (
+          {!loading && loadError && (
+            <div className="billing-state" role="alert">
+              <p>{loadError}</p>
+              <button
+                type="button"
+                className="site-button site-button-primary"
+                onClick={() => setAttempt((value) => value + 1)}
+              >
+                Thử tải lại thanh toán
+              </button>
+            </div>
+          )}
+          {!loading && !loadError && !plan && (
             <div className="billing-state">
               <strong>Gói dịch vụ chưa sẵn sàng để thanh toán.</strong>
               <p>Vui lòng quay lại bảng giá hoặc liên hệ đội ngũ LIVENTO.</p>
@@ -140,7 +166,7 @@ export function CheckoutPage() {
               </a>
             </div>
           )}
-          {!loading && plan && authenticated === false && (
+          {!loading && !loadError && plan && authenticated === false && (
             <div className="billing-state">
               <strong>Đăng nhập để tiếp tục</strong>
               <p>Vui lòng đăng nhập để thanh toán cho doanh nghiệp của bạn.</p>
@@ -152,7 +178,7 @@ export function CheckoutPage() {
               </p>
             </div>
           )}
-          {!loading && plan && authenticated && (
+          {!loading && !loadError && plan && authenticated && (
             <div className="billing-grid">
               <article className="billing-plan">
                 <span>Gói đã chọn</span>

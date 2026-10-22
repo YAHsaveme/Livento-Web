@@ -122,10 +122,12 @@ export function TopBar({
   onFeedback,
   onRefresh,
   notifications,
+  accountControls,
 }: {
   connection: ConnectionMode;
   toast: string;
   notifications?: ReactNode;
+  accountControls?: ReactNode;
   onFeedback: () => void;
   onRefresh: () => void;
 }) {
@@ -156,6 +158,7 @@ export function TopBar({
           <RefreshCcw size={18} />
         </button>
         {notifications}
+        {accountControls}
         <StatusPill
           label={connectionLabel(connection)}
           tone={connection === "connected" ? "good" : "warn"}

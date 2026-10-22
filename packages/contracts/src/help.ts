@@ -37,8 +37,8 @@ export const helpArticles: readonly HelpArticle[] = [
     title: "Quên mật khẩu hoặc không nhận được mã",
     summary: "Dùng đúng email tài khoản và kiểm tra hộp thư rác trước khi yêu cầu mã mới.",
     steps: [
-      "Chọn Quên mật khẩu ở màn hình đăng nhập để làm theo hướng dẫn đặt lại.",
-      "Mã đặt lại mật khẩu và mã xác minh email là hai loại riêng. Nhập mã vào đúng màn hình đã yêu cầu mã.",
+      "Chọn Quên mật khẩu ở màn hình đăng nhập, nhập email rồi nhận mã 6 chữ số. Màn hình sẽ chuyển sang bước nhập mã, mật khẩu mới (12-128 ký tự, ít nhất ba nhóm: chữ thường, chữ hoa, số hoặc ký hiệu) và xác nhận mật khẩu.",
+      "Mã đặt lại mật khẩu và mã xác minh email là hai loại riêng. Nhập mã đặt lại ở bước Đặt lại mật khẩu; nếu mã sai hoặc hết hạn, chọn Gửi lại mã (mã mới thay thế mã cũ). Sau khi đổi xong, đăng nhập lại bằng mật khẩu mới.",
       "Nếu vẫn chưa nhận được thư, liên hệ hỗ trợ; không gửi mật khẩu, mã xác nhận hay ảnh chứa mã cho bất kỳ ai.",
     ],
     action: { label: "Đặt lại mật khẩu", href: routePaths.forgotPassword },
@@ -50,7 +50,7 @@ export const helpArticles: readonly HelpArticle[] = [
     summary: "Workspace là nơi nhóm cùng quản lý sản phẩm, KOL và phiên live.",
     steps: [
       "Sau khi xác minh tài khoản, vào Studio và hoàn tất tạo workspace đầu tiên.",
-      "Trong Cài đặt, chọn đúng workspace trước khi mời thành viên hoặc đổi quyền.",
+      "Nếu tài khoản chưa có workspace, Studio sẽ mở bước tạo workspace. Nếu có nhiều workspace, chọn ở ô Workspace đang sử dụng trên thanh đầu Studio (cần kết thúc phiên đang chạy trước khi chuyển), rồi mời thành viên hoặc đổi quyền trong Cài đặt. Nút Đăng xuất nằm cạnh ô này.",
       "Một số thao tác chỉ dành cho chủ sở hữu. Nếu không thấy quyền cần dùng, nhờ chủ workspace kiểm tra lời mời và vai trò của bạn.",
     ],
     action: { label: "Vào Studio", href: routePaths.studio },
@@ -133,7 +133,7 @@ export const helpArticles: readonly HelpArticle[] = [
     title: "Tải biên nhận và CSV thanh toán",
     summary: "Các đơn đã thanh toán có biên nhận để bạn tải về và đối chiếu.",
     steps: [
-      "Trong Cài đặt, chọn đúng workspace rồi mở Lịch sử thanh toán.",
+      "Chọn workspace ở ô Workspace đang sử dụng trên thanh đầu Studio, rồi vào Cài đặt và mở Lịch sử thanh toán.",
       "Chọn tải biên nhận ở đơn đã thanh toán, hoặc xuất CSV để xem danh sách đơn.",
       "Biên nhận Livento không phải hóa đơn VAT. Với yêu cầu hoàn tiền hoặc điều chỉnh, liên hệ hỗ trợ để được kiểm tra trường hợp cụ thể.",
     ],
