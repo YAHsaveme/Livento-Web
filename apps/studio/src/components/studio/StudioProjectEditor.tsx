@@ -42,13 +42,17 @@ import type {
   StreamSession,
   TTSVoiceProfile,
 } from "../../types";
+import { api } from "../../api";
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
 import { isMerchantPreparationReady } from "../../features/studio-actions/merchantPreparationReadiness";
 import { StudioVoicePanel } from "./StudioVoicePanel";
 import {
+  changedProjectFields,
   persistProjectDraft,
+  PROJECT_CONFLICT_NOTICE,
   PROJECT_DRAFT_LEAVE_NOTICE,
   restoreProjectDraft,
+  serverChangedEditedField,
 } from "../../features/studio-actions/projectDraft";
 
 type LibraryFilter = "all" | "image" | "video" | "audio";
@@ -170,7 +174,9 @@ export function StudioProjectEditor({
     script: serverScript,
     canvasFormat: serverCanvasFormat,
   });
-  const [draft, setDraft] = useState(() => restoreProjectDraft(stream.tenant_id, stream.id, saved));
+  const [draft, setDraft] = useState(() =>
+    restoreProjectDraft(api.userID, stream.tenant_id, stream.id, saved),
+  );
   const { title, script } = draft;
   const canvasFormat = draft.canvasFormat as StudioCanvasFormat;
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
@@ -179,7 +185,7 @@ export function StudioProjectEditor({
   const updateDraft = (patch: Partial<typeof draft>) => {
     const next = { ...latestDraft.current, ...patch };
     latestDraft.current = next;
-    persistProjectDraft(stream.tenant_id, stream.id, saved, next);
+    persistProjectDraft(api.userID, stream.tenant_id, stream.id, saved, next);
     setDraft(next);
   };
   const [selectedAttachmentID, setSelectedAttachmentID] = useState(sessionAssets.at(-1)?.id || "");
@@ -293,13 +299,25 @@ export function StudioProjectEditor({
 
   async function saveProject() {
     const submitted = { title: title.trim(), script, canvasFormat };
-    if (!(await onSave(submitted))) return false;
-    setSaved(submitted);
+    const changed = changedProjectFields(saved, submitted);
+    const server = { title: stream.title, script: serverScript, canvasFormat: serverCanvasFormat };
+    if (
+      serverChangedEditedField(saved, changed, server) &&
+      !window.confirm(PROJECT_CONFLICT_NOTICE)
+    )
+      return false;
+    // Untouched fields are not sent: the API replaces what it receives, so sending stale ones
+    // would silently undo another person's edit.
+    if (!(await onSave(changed as Parameters<typeof onSave>[0]))) return false;
+    const merged = { ...server, ...changed } as typeof saved;
+    setSaved(merged);
     const current = latestDraft.current;
-    const next = JSON.stringify(current) === JSON.stringify(draft) ? submitted : current;
+    const next = (
+      JSON.stringify(current) === JSON.stringify(draft) ? merged : current
+    ) as typeof draft;
     latestDraft.current = next;
     setDraft(next);
-    persistProjectDraft(stream.tenant_id, stream.id, submitted, next);
+    persistProjectDraft(api.userID, stream.tenant_id, stream.id, merged, next);
     return true;
   }
 

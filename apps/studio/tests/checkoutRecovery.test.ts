@@ -1,6 +1,10 @@
 ﻿import assert from "node:assert/strict";
 import test from "node:test";
-import { creditGrantText, describeOrder } from "../src/customer/billingText.ts";
+import {
+  checkoutOrderDiffers,
+  creditGrantText,
+  describeOrder,
+} from "../src/customer/billingText.ts";
 import type { PaymentOrder } from "../src/customer/types.ts";
 
 test("payment result retains the paid workspace and a bounded grant wait", () => {
@@ -40,4 +44,13 @@ test("history distinguishes payment from delivery and shows the purchased minute
     "Đã cộng 60 phút live.",
   );
   assert.match(creditGrantText({ ...paid, status: "pending" }), /thanh toán chưa hoàn tất/);
+});
+
+test("a reused pending order with a frozen price or minutes that differ from the shown plan is flagged", () => {
+  const plan = { code: "topup_60", amount_vnd: 100_000, live_credit_minutes: 60 };
+  const order = { plan_code: "topup_60", amount_vnd: 100_000, credit_grant_ms: 3_600_000 };
+  assert.equal(checkoutOrderDiffers(order, plan), false);
+  assert.equal(checkoutOrderDiffers({ ...order, amount_vnd: 90_000 }, plan), true);
+  assert.equal(checkoutOrderDiffers({ ...order, credit_grant_ms: 1_800_000 }, plan), true);
+  assert.equal(checkoutOrderDiffers({ ...order, plan_code: "topup_30" }, plan), true);
 });

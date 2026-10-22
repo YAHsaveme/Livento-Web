@@ -70,6 +70,7 @@ const jwt = () =>
       const tenantB = "22222222-2222-4222-8222-222222222222";
       const orderID = "33333333-3333-4333-8333-333333333333";
       let grantStatus = "pending";
+      let staleCheckout = false;
       const plan = {
         id: "qa",
         code: "qa",
@@ -156,8 +157,27 @@ const jwt = () =>
           assert.ok(p.includes(tenantB), "checkout must purchase for selected workspace B");
           assert.equal(req.postDataJSON().plan_code, "topup-qa");
           checkoutKeys.push(req.headers()["idempotency-key"]);
+          if (staleCheckout)
+            return ok({
+              order_id: "stale-order",
+              provider: "payos",
+              checkout_url: "https://pay.payos.vn/web/stale",
+              amount_vnd: 1,
+              currency: "VND",
+              expires_at: "2099-01-01T00:00:00Z",
+            });
           return route.abort("failed");
         }
+        if (p.endsWith("/billing/orders/stale-order"))
+          return ok({
+            id: "stale-order",
+            tenant_id: tenantB,
+            plan_code: "topup-qa",
+            status: "pending",
+            amount_vnd: 1,
+            credit_grant_ms: 60000,
+            credit_grant_status: "pending",
+          });
         if (p.endsWith(`/billing/orders/${orderID}`))
           return ok({
             id: orderID,
@@ -291,6 +311,25 @@ const jwt = () =>
       await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).click();
       await page.getByRole("alert").waitFor();
       assert.equal(checkoutKeys[0], checkoutKeys[2], "retry survives reload");
+      // A reused pending order with a frozen, different price must not jump to the gateway.
+      staleCheckout = true;
+      await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).click();
+      await page
+        .getByText("Đơn đã tạo trước đó có giá và số phút khác", { exact: false })
+        .waitFor();
+      await page.getByRole("button", { name: "Thanh toán theo đơn cũ", exact: true }).waitFor();
+      await page
+        .getByRole("button", { name: "Tạo đơn mới theo giá hiện tại", exact: true })
+        .waitFor();
+      assert.match(page.url(), /thanh-toan/, "no redirect before the customer confirms");
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+        ),
+        true,
+        "stale-order notice must not overflow horizontally",
+      );
+      staleCheckout = false;
       // Paid orders leave the bounded wait, expose reconciliation routes, and can recover.
       await page.clock.install();
       await page.goto(

@@ -40,21 +40,32 @@ test("lost checkout response retries the same tenant and pack with the same key 
   assert.notEqual(calls[3].key, calls[0].key);
 });
 
-test("a confirmed terminal order starts a new purchase, unknown status preserves the existing attempt", async () => {
+test("a dead key (API 400 for failed/expired/cancelled order) rotates once; unknown outcome keeps the key", async () => {
   const keys: string[] = [];
-  let status = "pending";
-  globalThis.fetch = async (url, init) => {
-    if (String(url).includes("/orders/")) return Response.json({ status });
-    keys.push(new Headers(init?.headers).get("Idempotency-Key") || "");
+  let mode: "ok" | "dead" | "lost" = "lost";
+  globalThis.fetch = async (_url, init) => {
+    const key = new Headers(init?.headers).get("Idempotency-Key") || "";
+    keys.push(key);
+    if (mode === "lost") throw new TypeError("network");
+    if (mode === "dead" && keys.filter((k) => k === keys[0]).length > 0 && key === keys[0])
+      return Response.json(
+        { success: false, error: { code: "BAD_REQUEST", message: "x" } },
+        { status: 400 },
+      );
     return Response.json({ order_id: "order-1" });
   };
   const customer = new CustomerApi();
+  await assert.rejects(customer.createCheckout("tenant-b", "topup_60"));
+  await assert.rejects(customer.createCheckout("tenant-b", "topup_60"));
+  assert.equal(keys[0], keys[1], "lost response keeps the key (no duplicate order)");
+  mode = "dead";
   await customer.createCheckout("tenant-b", "topup_60");
-  await customer.createCheckout("tenant-b", "topup_60");
-  assert.equal(keys[0], keys[1]);
-  status = "paid";
-  await customer.createCheckout("tenant-b", "topup_60");
-  assert.notEqual(keys[0], keys[2]);
+  assert.equal(keys.length, 4);
+  assert.equal(keys[2], keys[0]);
+  assert.notEqual(keys[3], keys[0], "a key the API rejected is replaced by a new one, once");
+  mode = "ok";
+  await customer.createCheckout("tenant-b", "topup_60", undefined, true);
+  assert.notEqual(keys[4], keys[3], "explicit fresh purchase uses a new key");
 });
 
 test("topups are loaded from the separate public catalog", async () => {

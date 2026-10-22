@@ -5,6 +5,10 @@ import {
   persistProjectDraft,
   restoreProjectDraft,
 } from "../src/features/studio-actions/projectDraft.ts";
+import {
+  changedProjectFields,
+  serverChangedEditedField,
+} from "../src/features/studio-actions/projectDraft.ts";
 import { scriptStateLabels } from "../src/features/studio-actions/merchantScriptDraft.ts";
 import {
   readScriptDraft,
@@ -61,16 +65,22 @@ test("project title and script prompt survive remount and refresh without leakin
   try {
     const saved = { title: "Phiên đã lưu", script: "Gợi ý đã lưu", canvasFormat: "portrait" };
     const draft = { title: "Tên đang soạn", script: "Gợi ý chưa lưu", canvasFormat: "landscape" };
-    persistProjectDraft("tenant-A", "session-A", saved, draft);
-    assert.deepEqual(restoreProjectDraft("tenant-A", "session-A", saved), draft);
-    assert.deepEqual(restoreProjectDraft("tenant-B", "session-A", saved), saved);
-    assert.deepEqual(restoreProjectDraft("tenant-A", "session-B", saved), saved);
+    persistProjectDraft("user-A", "tenant-A", "session-A", saved, draft);
+    assert.deepEqual(
+      restoreProjectDraft("user-B", "tenant-A", "session-A", saved),
+      saved,
+      "another account on the same tab must not receive the draft",
+    );
+    assert.deepEqual(restoreProjectDraft("", "tenant-A", "session-A", saved), saved);
+    assert.deepEqual(restoreProjectDraft("user-A", "tenant-A", "session-A", saved), draft);
+    assert.deepEqual(restoreProjectDraft("user-A", "tenant-B", "session-A", saved), saved);
+    assert.deepEqual(restoreProjectDraft("user-A", "tenant-A", "session-B", saved), saved);
     const changedByServer = { ...saved, title: "Tên mới từ máy chủ" };
     assert.deepEqual(
-      restoreProjectDraft("tenant-A", "session-A", changedByServer),
+      restoreProjectDraft("user-A", "tenant-A", "session-A", changedByServer),
       changedByServer,
     );
-    persistProjectDraft("tenant-A", "session-A", draft, draft);
+    persistProjectDraft("user-A", "tenant-A", "session-A", draft, draft);
     assert.equal(values.size, 0, "successful save removes the recovered draft");
   } finally {
     globalThis.window = original;
@@ -82,8 +92,11 @@ test("content editor guards external navigation and refresh, preserving drafts t
     new URL("../src/components/studio/StudioProjectEditor.tsx", import.meta.url),
     "utf8",
   );
-  assert.match(editor, /restoreProjectDraft\(stream.tenant_id, stream.id, saved\)/);
-  assert.match(editor, /persistProjectDraft\(stream.tenant_id, stream.id, saved, next\)/);
+  assert.match(editor, /restoreProjectDraft\(api.userID, stream.tenant_id, stream.id, saved\)/);
+  assert.match(
+    editor,
+    /persistProjectDraft\(api.userID, stream.tenant_id, stream.id, saved, next\)/,
+  );
   assert.match(editor, /if \(dirty\) return;/);
   assert.match(editor, /addEventListener\("beforeunload", beforeUnload\)/);
   assert.match(editor, /addEventListener\("click", beforeNavigation, true\)/);
@@ -111,4 +124,14 @@ test("Facebook P0 on-air room replaces business pause with the existing capabili
   assert.match(controls, /canRunCommand\(shown\?\.capabilities, command\)/);
   assert.match(controls, /tín hiệu Facebook Live vẫn tiếp tục phát và credit/);
   assert.match(controls, /vẫn được tính khi phiên hoạt động/);
+});
+
+test("saving sends only edited fields and flags a server change to the same field", () => {
+  const saved = { title: "T", script: "S", canvasFormat: "portrait" };
+  const changed = changedProjectFields(saved, { ...saved, script: "S mới" });
+  assert.deepEqual(changed, { script: "S mới" });
+  // Someone else edited the title meanwhile: not our field, no conflict, and we do not send it.
+  assert.equal(serverChangedEditedField(saved, changed, { ...saved, title: "T khác" }), false);
+  // Someone else edited the script we are overwriting: conflict.
+  assert.equal(serverChangedEditedField(saved, changed, { ...saved, script: "S khác" }), true);
 });

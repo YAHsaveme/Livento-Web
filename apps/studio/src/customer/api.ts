@@ -74,27 +74,34 @@ export class CustomerApi {
     tenantID: string,
     planCode: string,
     provider: PaymentProvider = CHECKOUT_PROVIDER,
+    fresh = false,
   ): Promise<CheckoutSession> {
     const identity = JSON.stringify([api.userID, tenantID, planCode, provider]);
     const storage = window.sessionStorage;
+    if (fresh) saveCheckoutAttempt(storage, identity, null);
+    const send = (key: string) =>
+      this.request<CheckoutSession>(
+        `/workspaces/${encodeURIComponent(tenantID)}/billing/checkout`,
+        {
+          method: "POST",
+          body: { plan_code: planCode, provider },
+          headers: { "Idempotency-Key": key },
+          authenticated: true,
+        },
+      );
     let attempt = checkoutAttempt(storage, identity);
-    if (attempt.orderID) {
-      // Only a confirmed terminal order permits a new purchase. A failed lookup keeps the old key.
-      const order = await this.getPaymentOrder(tenantID, attempt.orderID);
-      if (["paid", "failed", "cancelled", "expired"].includes(order.status)) {
-        saveCheckoutAttempt(storage, identity, null);
-        attempt = checkoutAttempt(storage, identity);
-      }
+    let session: CheckoutSession;
+    try {
+      session = await send(attempt.key);
+    } catch (error) {
+      // The API answers 400 for a key whose order is failed/expired/cancelled or has no link:
+      // that key can never succeed, so start over once with a new key. Network/5xx keep the key
+      // (outcome unknown, the order may exist and must be reused, not duplicated).
+      if (!(error instanceof ApiError) || error.status !== 400) throw error;
+      saveCheckoutAttempt(storage, identity, null);
+      attempt = checkoutAttempt(storage, identity);
+      session = await send(attempt.key);
     }
-    const session = await this.request<CheckoutSession>(
-      `/workspaces/${encodeURIComponent(tenantID)}/billing/checkout`,
-      {
-        method: "POST",
-        body: { plan_code: planCode, provider },
-        headers: { "Idempotency-Key": attempt.key },
-        authenticated: true,
-      },
-    );
     saveCheckoutAttempt(storage, identity, { ...attempt, orderID: session.order_id });
     return session;
   }

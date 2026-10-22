@@ -2,14 +2,19 @@ import { ArrowRight, Building2, Check, LoaderCircle, ShieldCheck } from "lucide-
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
 import { customerApi } from "../../customer/api";
-import { checkoutErrorText, creditMinutes, minutesLabel } from "../../customer/billingText";
+import {
+  checkoutErrorText,
+  checkoutOrderDiffers,
+  creditMinutes,
+  minutesLabel,
+} from "../../customer/billingText";
 import { CHECKOUT_PROVIDER, isTrustedCheckoutURL } from "../../customer/checkoutProvider";
 import { formatVND } from "../../customer/format";
 import {
   workspaceCreateAttempt,
   type WorkspaceCreateAttempt,
 } from "../../customer/workspaceCreateAttempt";
-import type { ServicePlan } from "../../customer/types";
+import type { CheckoutSession, PaymentOrder, ServicePlan } from "../../customer/types";
 import type { Workspace } from "../../types";
 import { SiteFrame } from "../components/SiteFrame";
 import { useDocumentTitle } from "../useDocumentTitle";
@@ -35,6 +40,9 @@ export function CheckoutPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [stale, setStale] = useState<{ session: CheckoutSession; order: PaymentOrder } | null>(
+    null,
+  );
   // Initial load failures (plans/session/workspaces) block the page: never show the create form
   // for a user whose workspace list could not be read.
   const [loadError, setLoadError] = useState("");
@@ -112,18 +120,35 @@ export function CheckoutPage() {
     }
   }
 
-  async function checkout() {
+  function go(session: CheckoutSession, tenant: string) {
+    if (!isTrustedCheckoutURL(session.checkout_url, CHECKOUT_PROVIDER)) {
+      throw new Error("Địa chỉ thanh toán không thuộc cổng thanh toán được tin cậy.");
+    }
+    window.sessionStorage.setItem(paymentOrderKey, session.order_id);
+    window.sessionStorage.setItem(paymentTenantKey, tenant);
+    window.location.assign(session.checkout_url);
+  }
+
+  async function checkout(fresh = false) {
     if (!plan || !tenantID) return;
     setSubmitting(true);
     setError("");
+    setStale(null);
     try {
-      const session = await customerApi.createCheckout(tenantID, plan.code);
-      if (!isTrustedCheckoutURL(session.checkout_url, CHECKOUT_PROVIDER)) {
-        throw new Error("Địa chỉ thanh toán không thuộc cổng thanh toán được tin cậy.");
+      const session = await customerApi.createCheckout(
+        tenantID,
+        plan.code,
+        CHECKOUT_PROVIDER,
+        fresh,
+      );
+      // A pending order is reused with the price and minutes frozen when it was made.
+      const order = await customerApi.getPaymentOrder(tenantID, session.order_id);
+      if (checkoutOrderDiffers(order, plan)) {
+        setStale({ session, order });
+        setSubmitting(false);
+        return;
       }
-      window.sessionStorage.setItem(paymentOrderKey, session.order_id);
-      window.sessionStorage.setItem(paymentTenantKey, tenantID);
-      window.location.assign(session.checkout_url);
+      go(session, tenantID);
     } catch (checkoutError) {
       setError(checkoutErrorText(checkoutError));
       setSubmitting(false);
@@ -262,6 +287,49 @@ export function CheckoutPage() {
                     .
                   </p>
                 )}
+                {stale && (
+                  <div className="billing-error" role="alert">
+                    <p>
+                      Đơn đã tạo trước đó có giá và số phút khác với thông tin vừa hiển thị: đơn ghi{" "}
+                      <strong>{formatVND(stale.order.amount_vnd)}</strong>
+                      {stale.order.credit_grant_ms > 0 && (
+                        <>
+                          ,{" "}
+                          <strong>
+                            {minutesLabel(Math.floor(stale.order.credit_grant_ms / 60_000))}
+                          </strong>
+                        </>
+                      )}
+                      ; hiện tại là <strong>{formatVND(plan.amount_vnd)}</strong>
+                      {creditMinutes(plan) !== null && (
+                        <>
+                          , <strong>{minutesLabel(creditMinutes(plan) as number)}</strong>
+                        </>
+                      )}
+                      . Chưa có khoản nào bị trừ. Hãy chọn một cách tiếp tục.
+                    </p>
+                    <button
+                      className="site-button site-button-outline"
+                      type="button"
+                      onClick={() => {
+                        try {
+                          go(stale.session, tenantID);
+                        } catch (e) {
+                          setError(checkoutErrorText(e));
+                        }
+                      }}
+                    >
+                      Thanh toán theo đơn cũ
+                    </button>{" "}
+                    <button
+                      className="site-button site-button-primary"
+                      type="button"
+                      onClick={() => void checkout(true)}
+                    >
+                      Tạo đơn mới theo giá hiện tại
+                    </button>
+                  </div>
+                )}
                 {error && (
                   <div className="billing-error" role="alert">
                     {error}
@@ -270,7 +338,7 @@ export function CheckoutPage() {
                 <button
                   className="site-button site-button-primary site-button-large"
                   type="button"
-                  onClick={checkout}
+                  onClick={() => void checkout()}
                   disabled={submitting || !tenantID}
                 >
                   {submitting ? (

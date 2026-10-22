@@ -15,6 +15,18 @@ export function minutesLabel(minutes: number): string {
   return `${new Intl.NumberFormat("vi-VN").format(minutes)} phút live`;
 }
 
+/** A pending order is reused with its FROZEN price/minutes: true when it no longer matches what the page showed. */
+export function checkoutOrderDiffers(
+  order: Pick<PaymentOrder, "plan_code" | "amount_vnd" | "credit_grant_ms">,
+  plan: Pick<ServicePlan, "code" | "amount_vnd" | "live_credit_minutes">,
+): boolean {
+  return (
+    order.plan_code !== plan.code ||
+    order.amount_vnd !== plan.amount_vnd ||
+    order.credit_grant_ms !== (creditMinutes(plan) ?? 0) * 60_000
+  );
+}
+
 /** The Vietnamese text for a failed checkout or payment lookup. Never the raw server message. */
 export function checkoutErrorText(error: unknown): string {
   if (error instanceof ApiError) {
