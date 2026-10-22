@@ -122,7 +122,14 @@
         },
       };
       for (const [name, result] of Object.entries(mocks)) api[name] = async () => result;
-      api.createWorkspace = async () => {
+      api.createWorkspace = async (name, slug, key) => {
+        // The fixture stubs this method, so only call count and stable arguments are observable.
+        sessionStorage.setItem(
+          "qa-create-calls",
+          String(Number(sessionStorage.getItem("qa-create-calls") || 0) + 1),
+        );
+        sessionStorage.setItem("qa-create-key", String(key || ""));
+        await new Promise((r) => setTimeout(r, 400));
         sessionStorage.setItem("qa-created-workspace", "1");
         return data.workspaces[0];
       };

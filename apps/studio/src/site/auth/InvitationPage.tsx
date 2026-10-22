@@ -121,13 +121,15 @@ export function InvitationPage() {
         <div className="auth-success" role="alert">
           <ShieldCheck size={28} />
           <h2>Chưa thể tiếp tục lời mời</h2>
-          <button
-            type="button"
-            className="site-button site-button-primary"
-            onClick={() => setAttempt((value) => value + 1)}
-          >
-            Thử lại lời mời
-          </button>
+          {token && (
+            <button
+              type="button"
+              className="site-button site-button-primary"
+              onClick={() => setAttempt((value) => value + 1)}
+            >
+              Thử lại lời mời
+            </button>
+          )}
           <p>{error}</p>
           <a className="site-button site-button-outline" href={`/dang-nhap${authQuery}`}>
             Đăng nhập bằng email được mời

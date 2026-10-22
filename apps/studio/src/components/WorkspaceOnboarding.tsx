@@ -1,6 +1,9 @@
 import { useRef, useState } from "react";
 import { api } from "../api";
-import { workspaceSlug } from "../customer/format";
+import {
+  workspaceCreateAttempt,
+  type WorkspaceCreateAttempt,
+} from "../customer/workspaceCreateAttempt";
 import { AccountControls, openWorkspace } from "./AccountControls";
 
 export function WorkspaceOnboarding() {
@@ -8,13 +11,16 @@ export function WorkspaceOnboarding() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const lock = useRef(false);
+  const attempt = useRef<WorkspaceCreateAttempt | null>(null);
   async function create() {
     if (lock.current || name.trim().length < 2) return;
     lock.current = true;
     setBusy(true);
     setError("");
     try {
-      const workspace = await api.createWorkspace(name.trim(), workspaceSlug(name));
+      attempt.current = workspaceCreateAttempt(attempt.current, name);
+      const { name: cleanName, slug, idempotencyKey } = attempt.current;
+      const workspace = await api.createWorkspace(cleanName, slug, idempotencyKey);
       openWorkspace(workspace.id);
     } catch {
       setError(

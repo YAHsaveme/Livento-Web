@@ -62,7 +62,10 @@ const jwt = () =>
         refresh401 = false,
         resetDown = false,
         resetStatus = 0,
-        logoutAborts = true;
+        logoutAborts = true,
+        workspacesDown = false,
+        logoutOk = 0;
+      const clientHeaders = [];
       const plan = {
         id: "qa",
         code: "qa",
@@ -100,6 +103,8 @@ const jwt = () =>
                 json: { success: false, error: { code: "UNAUTHORIZED", message: "invalid otp" } },
               });
         }
+        if (p.endsWith("/auth/refresh") || p.endsWith("/auth/logout"))
+          clientHeaders.push(req.headers()["x-livento-client"]);
         if (p.endsWith("/auth/refresh") && refresh401)
           return route.fulfill({
             status: 401,
@@ -119,9 +124,14 @@ const jwt = () =>
                 status: 503,
                 json: { success: false, error: { code: "UNAVAILABLE", message: "temporary" } },
               })
-            : ok({ message: "logged out" });
+            : (logoutOk++, ok({ message: "logged out" }));
         if (p.endsWith("/customer/plans")) return ok([plan]);
         if (p.endsWith("/customer/topups")) return ok([]);
+        if (p.endsWith("/tenants/workspaces/") && workspacesDown)
+          return route.fulfill({
+            status: 503,
+            json: { success: false, error: { code: "UNAVAILABLE", message: "temporary" } },
+          });
         if (p.endsWith("/tenants/workspaces/"))
           return ok([{ id: "tenant-fixture", name: "Workspace fixture" }]);
         if (p.includes("/billing/orders")) return ok({ orders: [], has_more: false });
@@ -173,6 +183,16 @@ const jwt = () =>
       await page.getByRole("button", { name: "Đặt lại mật khẩu", exact: true }).click();
       await page.getByRole("heading", { name: "Đã đặt lại mật khẩu" }).waitFor();
       assert.equal(resetCalls, 2);
+      // API redirects failed Google callbacks to /dang-nhap?error=oauth_failed.
+      await page.goto(origin + "/dang-nhap?error=oauth_failed&returnTo=%2Fstudio", {
+        waitUntil: "networkidle",
+      });
+      await page
+        .getByRole("alert")
+        .filter({ hasText: "Đăng nhập Google chưa thành công" })
+        .waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("error"), null);
+      assert.equal(new URL(page.url()).searchParams.get("returnTo"), "/studio");
       // Successful OAuth browser landing refreshes cookies and preserves invitation return path.
       await page.goto(
         origin +
@@ -181,6 +201,9 @@ const jwt = () =>
         { waitUntil: "networkidle" },
       );
       await page.getByRole("heading", { name: "Xác nhận tham gia", exact: true }).waitFor();
+      await page.goto(origin + "/tham-gia", { waitUntil: "networkidle" });
+      await page.getByRole("alert").waitFor();
+      assert.equal(await page.getByRole("button", { name: "Thử lại lời mời" }).count(), 0);
       refreshFails = true;
       await page.goto(origin + "/tham-gia?token=fixture", { waitUntil: "networkidle" });
       await page.getByRole("button", { name: "Thử lại lời mời", exact: true }).waitFor();
@@ -200,6 +223,17 @@ const jwt = () =>
       refreshFails = false;
       await page.getByRole("button", { name: "Thử tải lại thanh toán", exact: true }).click();
       await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).waitFor();
+      // Workspace list 503 after a valid session: retry only, no create-business form.
+      workspacesDown = true;
+      await page.goto(origin + "/thanh-toan?plan=qa", { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Thử tải lại thanh toán", exact: true }).waitFor();
+      assert.equal(
+        await page.getByRole("button", { name: "Tạo doanh nghiệp và tiếp tục" }).count(),
+        0,
+      );
+      workspacesDown = false;
+      await page.getByRole("button", { name: "Thử tải lại thanh toán", exact: true }).click();
+      await page.getByLabel("Doanh nghiệp thanh toán").waitFor();
       await page.route(origin + "/studio**", async (route) =>
         route.fulfill({
           response: await route.fetch({ url: origin + "/tools/fixtures/qa-journeys.html" }),
@@ -208,8 +242,14 @@ const jwt = () =>
       await page.goto(origin + "/studio?empty=1", { waitUntil: "networkidle" });
       await page.getByRole("heading", { name: "Tạo workspace đầu tiên" }).waitFor();
       await page.getByLabel("Tên doanh nghiệp", { exact: true }).fill("Workspace mới");
-      await page.getByRole("button", { name: "Tạo workspace và tiếp tục", exact: true }).click();
+      await page.evaluate(() => sessionStorage.removeItem("qa-create-calls"));
+      await page.getByRole("button", { name: "Tạo workspace và tiếp tục", exact: true }).dblclick();
       await page.getByLabel("Workspace đang sử dụng", { exact: true }).waitFor();
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("qa-create-calls")), "1");
+      assert.match(
+        await page.evaluate(() => sessionStorage.getItem("qa-create-key")),
+        /^web-workspace-/,
+      );
       await page
         .getByLabel("Workspace đang sử dụng", { exact: true })
         .selectOption("tenant-fashion-002");
@@ -239,6 +279,9 @@ const jwt = () =>
       logoutFails = false;
       await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
       await page.waitForURL("**/dang-nhap");
+      assert.equal(logoutOk, 1);
+      assert.ok(clientHeaders.length >= 2);
+      assert.ok(clientHeaders.every((h) => h === "web"));
       assert.equal(
         await page.evaluate(() => sessionStorage.getItem("livento.studio.workspace")),
         null,
