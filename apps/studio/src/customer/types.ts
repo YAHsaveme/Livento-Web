@@ -20,6 +20,10 @@ export interface ServicePlan {
   catalog_version: number;
   featured: boolean;
   checkout_enabled: boolean;
+  /** Live minutes a purchase delivers; absent when the plan carries no credit. */
+  live_credit_minutes?: number;
+  /** "plan" is a subscription period, "topup" is credit minutes only (never changes the plan). */
+  product_kind?: "plan" | "topup";
 }
 
 export interface PlanBenefitGroup {
@@ -87,9 +91,11 @@ export interface SupportSession {
   human_handoff_required: boolean;
 }
 
+export type PaymentProvider = "momo" | "payos";
+
 export interface CheckoutSession {
   order_id: string;
-  provider: "momo";
+  provider: PaymentProvider;
   checkout_url: string;
   amount_vnd: number;
   currency: "VND";
@@ -100,10 +106,14 @@ export interface PaymentOrder {
   id: string;
   tenant_id: string;
   plan_code: string;
-  provider: "momo";
+  provider: PaymentProvider;
   amount_vnd: number;
   currency: "VND";
   status: "pending" | "paid" | "failed" | "cancelled" | "expired";
   paid_at?: string;
   created_at: string;
+  /** Credit this order delivers, frozen at checkout (milliseconds; shown to customers as minutes). */
+  credit_grant_ms: number;
+  credit_grant_status: "none" | "pending" | "granted" | "failed";
+  credit_granted_at?: string;
 }

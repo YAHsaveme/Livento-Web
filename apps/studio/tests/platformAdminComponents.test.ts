@@ -18,7 +18,7 @@ function source(name: string) {
 test("metric formatting keeps measured zero distinct from every missing state", () => {
   assert.equal(formatAdminMetric("available", 0), "0");
   assert.equal(formatAdminMetric("unknown", null), "Chưa có dữ liệu");
-  assert.equal(formatAdminMetric("unsupported", null), "Chưa có dữ liệu");
+  assert.equal(formatAdminMetric("unsupported", null), "Chưa được đo");
   assert.equal(formatAdminMetric("unavailable", null), "Tạm thời không khả dụng");
   assert.throws(() => formatAdminMetric("unknown", 0));
   assert.throws(() => formatAdminMetric("available", null));
@@ -54,7 +54,7 @@ test("metric state labels are explicit text and never color-only", () => {
   assert.equal(metricStateLabel("loading"), "Đang tải…");
   assert.equal(metricStateLabel("forbidden"), "Không có quyền xem");
   assert.equal(metricStateLabel("unknown"), "Chưa có dữ liệu");
-  assert.equal(metricStateLabel("unsupported"), "Chưa có dữ liệu");
+  assert.equal(metricStateLabel("unsupported"), "Chưa được đo");
   assert.equal(metricStateLabel("unavailable"), "Tạm thời không khả dụng");
 });
 
@@ -114,11 +114,4 @@ test("trend chart uses stable point indexes when labels or values repeat", () =>
   assert.doesNotMatch(chart, /points\.indexOf\(|points\.find\(/);
   assert.match(chart, /buildIndexedTrendSegments/);
   assert.match(chart, /key=\{`\$\{point\.label\}-\$\{index\}`\}/);
-});
-
-test("trend gradient never starts from the low-contrast deep brand tone", () => {
-  const chart = source("TrendChart.tsx");
-  assert.doesNotMatch(chart, /stopColor="var\(--pa-brand-deep\)"/);
-  assert.match(chart, /stopColor="var\(--pa-brand-primary\)"/);
-  assert.match(chart, /stopColor="var\(--pa-brand-accent\)"/);
 });

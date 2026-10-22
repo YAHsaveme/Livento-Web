@@ -19,12 +19,7 @@ export function DataTable<T>({
   rowKey: (row: T) => string;
 }) {
   return (
-    <div
-      className="platform-admin__table-scroll tw:relative tw:overflow-auto"
-      tabIndex={0}
-      aria-label={label}
-      role="region"
-    >
+    <div className="platform-admin__table-scroll" tabIndex={0} aria-label={label} role="region">
       <table>
         <caption>{caption}</caption>
         <thead>

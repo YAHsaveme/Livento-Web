@@ -84,3 +84,16 @@ test("preview banner and reader isolation leave production contract gate intact"
   assert.doesNotMatch(source("client.ts"), /mockData|mockMode/);
   assert.doesNotMatch(source("mockData.ts"), /fetch\(|\bemail:|\bphone:|\bmessage:|Authorization/);
 });
+
+test("preview comment_to_speech_ms stays unsupported without a correlated speech producer", async () => {
+  const q = { ...rangeQuery("7d"), limit: 25, offset: 0 };
+  const metric = (await mock.readDashboard("", q)).metrics.find(
+    (item) => item.id === "comment_to_speech_ms",
+  );
+  assert.ok(metric);
+  assert.equal(metric.availability, "unsupported");
+  assert.equal(metric.value, null);
+  assert.equal(metric.unit, "ms");
+  assert.ok(metric.reason && /producer/.test(metric.reason));
+  assert.notEqual(metric.reason, "synthetic_preview");
+});

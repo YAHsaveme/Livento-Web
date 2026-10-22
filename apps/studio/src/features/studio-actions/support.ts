@@ -1,4 +1,5 @@
 import { api } from "../../api";
+import { withAvatarChoices, type AvatarChoices } from "../avatar-picker/logic";
 import type {
   AIHostConfig,
   AIRuntimeCatalogPreparation,
@@ -19,7 +20,7 @@ export const statusOrder = [
   "ended",
 ];
 
-export const maxStudioCastMembers = 4;
+export const maxStudioCastMembers = 1;
 
 export const voiceProfileStoragePrefix = "livento.voice-profile";
 
@@ -116,6 +117,7 @@ export function studioCastFromHosts(
   hostIDs: string[],
   configs: AIHostConfig[],
   pinnedCast: StreamCastMember[] = [],
+  choices: AvatarChoices = {},
 ): { members: StreamCastMember[]; missingHostIDs: string[] } {
   const members: StreamCastMember[] = [];
   const missingHostIDs: string[] = [];
@@ -140,7 +142,7 @@ export function studioCastFromHosts(
       position,
     });
   });
-  return { members, missingHostIDs };
+  return { members: withAvatarChoices(members, choices), missingHostIDs };
 }
 
 export function resolveCommentRelayIngestURL() {

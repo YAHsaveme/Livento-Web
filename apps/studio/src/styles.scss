@@ -3,6 +3,7 @@
 @use "./styles/platform-section-heading-h2";
 @use "./styles/form-grid-label";
 @use "./styles/host-profile-img";
+@use "./styles/avatar-picker";
 @use "./styles/budget-preserve-row";
 @use "./styles/livekit-stage";
 @use "./styles/destination-list-label-span";
@@ -10,3 +11,10 @@
 @use "./styles/analytics-operational-card-header";
 @use "./styles/studio-gate-section";
 @use "./styles/products";
+
+@use "./styles/billing-history";
+@use "./styles/session-history";
+
+@use "./styles/notification-inbox";
+
+@use "./styles/account-controls";

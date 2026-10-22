@@ -1,8 +1,8 @@
-export type AdminThemePreference = "light" | "dark";
+export type AdminThemePreference = "system" | "light" | "dark";
 export type ResolvedAdminTheme = "light" | "dark";
 
 const storageKey = "livento.platform_admin.theme";
-const preferences = new Set<AdminThemePreference>(["light", "dark"]);
+const preferences = new Set<AdminThemePreference>(["system", "light", "dark"]);
 
 function isPreference(value: unknown): value is AdminThemePreference {
   return typeof value === "string" && preferences.has(value as AdminThemePreference);
@@ -11,9 +11,9 @@ function isPreference(value: unknown): value is AdminThemePreference {
 export function readAdminThemePreference(): AdminThemePreference {
   try {
     const value = window.localStorage.getItem(storageKey);
-    return isPreference(value) ? value : "light";
+    return isPreference(value) ? value : "system";
   } catch {
-    return "light";
+    return "system";
   }
 }
 
@@ -26,6 +26,10 @@ export function setAdminThemePreference(value: AdminThemePreference): void {
   }
 }
 
-export function resolveAdminTheme(preference: AdminThemePreference): ResolvedAdminTheme {
-  return preference;
+export function resolveAdminTheme(
+  preference: AdminThemePreference,
+  systemDark: boolean,
+): ResolvedAdminTheme {
+  if (preference === "light" || preference === "dark") return preference;
+  return systemDark ? "dark" : "light";
 }

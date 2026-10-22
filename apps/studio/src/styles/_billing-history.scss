@@ -1,0 +1,26 @@
+.billing-history {
+  min-width: 0;
+  p,
+  code {
+    overflow-wrap: anywhere;
+  }
+  button {
+    min-height: 44px;
+    padding: 10px 14px;
+  }
+  .button-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-block: 20px;
+  }
+  &-list {
+    list-style: none;
+    padding: 0;
+    margin: 20px 0;
+  }
+  &-list li {
+    padding-block: 16px;
+    border-bottom: 1px solid var(--line, #d9dde3);
+  }
+}

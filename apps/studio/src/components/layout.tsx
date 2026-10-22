@@ -1,4 +1,12 @@
-import { Bell, ChevronDown, Cloud, MoreHorizontal, RefreshCcw, Wifi } from "lucide-react";
+import type { ReactNode } from "react";
+import {
+  ChevronDown,
+  Cloud,
+  MessageSquareText,
+  MoreHorizontal,
+  RefreshCcw,
+  Wifi,
+} from "lucide-react";
 import liventoLogo from "../../assets/livento-logo.png";
 import { moduleIcons } from "../icons";
 import { connectionLabel } from "../labels";
@@ -86,6 +94,9 @@ export function Sidebar({
           <a className="nav-item" href="/van-hanh-ai">
             Vận hành AI
           </a>
+          <a className="nav-item" href="/tro-giup">
+            Trung tâm trợ giúp
+          </a>
         </div>
       </details>
 
@@ -108,10 +119,16 @@ export function Sidebar({
 export function TopBar({
   connection,
   toast,
+  onFeedback,
   onRefresh,
+  notifications,
+  accountControls,
 }: {
   connection: ConnectionMode;
   toast: string;
+  notifications?: ReactNode;
+  accountControls?: ReactNode;
+  onFeedback: () => void;
   onRefresh: () => void;
 }) {
   return (
@@ -122,6 +139,16 @@ export function TopBar({
       </div>
       <div className="top-actions">
         <button
+          className="feedback-topbar-action"
+          type="button"
+          onClick={onFeedback}
+          aria-label="Góp ý cho LIVENTO"
+          title="Góp ý cho LIVENTO"
+        >
+          <MessageSquareText size={17} />
+          <span>Góp ý cho LIVENTO</span>
+        </button>
+        <button
           className="icon-action"
           type="button"
           aria-label="Làm mới trạng thái hệ thống"
@@ -130,9 +157,8 @@ export function TopBar({
         >
           <RefreshCcw size={18} />
         </button>
-        <button className="icon-action" type="button" aria-label="Thông báo" title="Thông báo">
-          <Bell size={18} />
-        </button>
+        {notifications}
+        {accountControls}
         <StatusPill
           label={connectionLabel(connection)}
           tone={connection === "connected" ? "good" : "warn"}

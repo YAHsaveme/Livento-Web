@@ -12,10 +12,11 @@ export function createWorkspacesApi(transport: ApiTransport) {
       return asArray(result);
     },
 
-    async createWorkspace(name: string, slug: string): Promise<Workspace> {
+    async createWorkspace(name: string, slug: string, idempotencyKey?: string): Promise<Workspace> {
       const workspace = await transport.request<Workspace>("/tenants/workspaces/", {
         method: "POST",
         body: { name, slug },
+        idempotencyKey,
         mock: {
           id: `tenant-${Date.now()}`,
           name,

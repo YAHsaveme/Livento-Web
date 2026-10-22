@@ -1,0 +1,89 @@
+// Contain wide data regions without clipping page content or focus indicators.
+.platform-admin__body,
+.platform-admin__body > *,
+.platform-admin__chart,
+.platform-admin__chart-data,
+.platform-admin__table-scroll {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.platform-admin__body {
+  scroll-margin-block: 12px;
+}
+
+.platform-admin__body:focus {
+  outline: 3px solid var(--pa-focus);
+  outline-offset: -4px;
+}
+
+.platform-admin__table-scroll,
+.platform-admin__chart-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--pa-line);
+  border-radius: 8px;
+}
+
+.platform-admin__chart {
+  margin: 20px 0;
+}
+
+.platform-admin__chart figcaption {
+  font-weight: 700;
+}
+
+.platform-admin__chart svg {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+}
+
+.platform-admin summary {
+  min-height: 44px;
+  padding-block: 10px;
+  cursor: pointer;
+}
+
+.platform-admin__pagination {
+  flex-wrap: wrap;
+  margin-block: 16px;
+}
+
+.platform-admin__metric-card-head {
+  flex-wrap: wrap;
+}
+
+.platform-admin__metric-card-state {
+  white-space: normal;
+}
+
+.platform-admin__brand {
+  min-height: 44px;
+}
+
+.platform-admin__table-scroll td,
+.platform-admin__table-scroll th,
+.platform-admin__chart-scroll td,
+.platform-admin__chart-scroll th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .platform-admin *,
+  .platform-admin *::before,
+  .platform-admin *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .platform-admin__navigation-groups button[aria-current="page"] {
+    border-color: Highlight;
+  }
+  .platform-admin__body:focus {
+    outline-color: Highlight;
+  }
+}

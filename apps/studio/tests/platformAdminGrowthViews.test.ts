@@ -94,13 +94,19 @@ test("empty Studio retention cohort is missing, never an available null metric",
   );
   assert.match(studio, /value:\s*retention\.rate === null \? null : retention\.rate \* 100/);
 });
-test("Studio product-usage keeps consent-only disclosure in its dedicated view while Overview stays core-only", () => {
+test("Studio product-usage copy discloses consent-only coverage without relabeling realtime", () => {
   const studio = view("ProductUsageView");
   const overview = readFileSync(
     new URL("../src/features/platform-admin/views/overviewModel.ts", import.meta.url),
     "utf8",
   );
   assert.match(studio, /chỉ[^.\n]*người dùng[^.\n]*đồng ý[^.\n]*đo lường Studio/i);
-  assert.doesNotMatch(overview, /id:\s*"studio_active_users"/);
-  assert.doesNotMatch(overview, /id:\s*"studio_online"/);
+  assert.match(
+    overview,
+    /id:\s*"studio_active_users"[\s\S]{0,300}helper:\s*"[^"]*đồng ý[^"]*đo lường Studio/i,
+  );
+  assert.doesNotMatch(
+    overview,
+    /id:\s*"studio_online"[\s\S]{0,240}helper:\s*"[^"]*đồng ý[^"]*đo lường Studio/i,
+  );
 });

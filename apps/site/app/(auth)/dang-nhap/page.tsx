@@ -9,11 +9,17 @@ export const metadata: Metadata = { title: "Đăng nhập" };
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ returnTo?: string | string[] }>;
+  searchParams: Promise<{
+    returnTo?: string | string[];
+    error?: string | string[];
+    oauth?: string | string[];
+  }>;
 }) {
   const query = await searchParams;
   const requested = Array.isArray(query.returnTo) ? query.returnTo[0] : query.returnTo;
   const returnTo = safeReturnPath(requested ?? null);
+  const oauthFailed = [query.error].flat()[0] === "oauth_failed";
+  const oauthComplete = [query.oauth].flat()[0] === "complete";
   return (
     <AuthShell
       eyebrow="Chào mừng trở lại"
@@ -25,7 +31,7 @@ export default async function LoginPage({
         </p>
       }
     >
-      <LoginForm returnTo={returnTo} />
+      <LoginForm returnTo={returnTo} oauthFailed={oauthFailed} oauthComplete={oauthComplete} />
     </AuthShell>
   );
 }

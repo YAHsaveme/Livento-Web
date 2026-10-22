@@ -1,4 +1,7 @@
+import type { AvatarChoices } from "../../features/avatar-picker/logic";
 import type {
+  AvatarCatalogItem,
+  TTSVoiceList,
   AIHost,
   AIHostConfig,
   AIRuntimeAvatar,
@@ -57,7 +60,7 @@ export type StudioExperienceProps = {
   realtimeEvents: RealtimeEvent[];
   realtimeState: RealtimeConnectionState;
   realtimeDetail: string;
-  viewers: AnalyticsViewerReport;
+  viewers: AnalyticsViewerReport | null;
   moderationItems: ModerationQueueItem[];
   integrations: PlatformIntegrationStatus[];
   egress: LiveKitEgress[];
@@ -73,9 +76,14 @@ export type StudioExperienceProps = {
   onSelectStream: (id: string) => void;
   onSelectAvatar: (id: string) => void;
   onRefresh: () => void;
+  avatarCatalog: AvatarCatalogItem[];
+  avatarCatalogStatus: "loading" | "ready" | "error";
+  onRetryAvatarCatalog: () => void;
+  ttsVoices: TTSVoiceList;
   onCreateGuidedSession: (
     hostIDs: string[],
     identity: GuidedSessionIdentity,
+    choices: AvatarChoices,
   ) => Promise<string | null>;
   onDuplicateProject: (sourceID: string) => Promise<string | null>;
   onSaveProject: (input: {
@@ -90,7 +98,7 @@ export type StudioExperienceProps = {
     playbackConfig: PlaybackConfig,
   ) => Promise<boolean>;
   onDetachMedia: (attachmentID: string) => Promise<boolean>;
-  onSaveCast: (hostIDs: string[]) => Promise<boolean>;
+  onSaveCast: (hostIDs: string[], choices: AvatarChoices) => Promise<boolean>;
   onLaunchGuided: (destinationIDs: string[]) => Promise<boolean>;
   onLaunchFacebook: () => Promise<boolean>;
   onStartOpening: () => void;

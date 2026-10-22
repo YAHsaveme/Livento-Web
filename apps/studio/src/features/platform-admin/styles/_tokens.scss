@@ -1,4 +1,12 @@
+.platform-admin {
+  --pa-care-gap: 1rem;
+  --pa-care-count-width: 7rem;
+  --pa-care-padding: 0.75rem;
+  --pa-care-radius: 0.5rem;
+}
+
 .platform-admin[data-theme="light"] {
+  color-scheme: light;
   --pa-canvas: #f4f8ff;
   --pa-surface: #ffffff;
   --pa-surface-raised: #eaf2fc;
@@ -49,6 +57,7 @@
 }
 
 .platform-admin[data-theme="dark"] {
+  color-scheme: dark;
   --pa-canvas: #070d16;
   --pa-surface: #0e1622;
   --pa-surface-raised: #152030;

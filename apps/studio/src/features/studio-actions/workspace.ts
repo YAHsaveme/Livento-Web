@@ -1,3 +1,4 @@
+import { openWorkspace } from "../../components/AccountControls";
 import type React from "react";
 import { api } from "../../api";
 import { workspaceSlug } from "../../customer/format";
@@ -25,6 +26,7 @@ export function createWorkspaceActions(context: WorkspaceContext) {
       () => api.createWorkspace(name, workspaceSlug(name)),
       (workspace) => {
         setWorkspaces((current) => [workspace, ...current]);
+        openWorkspace(workspace.id);
       },
     );
   }

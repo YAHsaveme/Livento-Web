@@ -1,0 +1,154 @@
+import type { AvatarCatalogItem, StreamCastMember, TTSVoice } from "../../types";
+
+/** What a merchant picked for one host in one session: the avatar and the voice that goes with it. */
+export interface AvatarChoice {
+  avatar_catalog_id: string;
+  voice_id: string;
+}
+
+export type AvatarChoices = Record<string, AvatarChoice>;
+
+export function choiceFromAvatar(item: AvatarCatalogItem): AvatarChoice {
+  return { avatar_catalog_id: item.id, voice_id: item.suggested_voice_id ?? "" };
+}
+
+/** The merchant overrides the voice of a choice; picking another avatar resets it via choiceFromAvatar. */
+export function withVoice(choice: AvatarChoice, voiceID: string): AvatarChoice {
+  return { ...choice, voice_id: voiceID };
+}
+
+export interface VoiceOption {
+  id: string;
+  label: string;
+}
+
+export const defaultVoiceLabel = "Giọng mặc định của KOL";
+
+/**
+ * Select options. The first one ("") clears the per-session voice so the cast omits voice_id and the API falls back
+ * (KOL config voice, then the avatar's suggestion). A current voice missing from the list stays selectable.
+ */
+export function voiceOptions(voices: TTSVoice[], current: string): VoiceOption[] {
+  const options = voices.map((voice) => ({ id: voice.id, label: voice.name }));
+  if (current && !voices.some((voice) => voice.id === current))
+    options.unshift({ id: current, label: `${current} (đang dùng)` });
+  options.unshift({ id: "", label: defaultVoiceLabel });
+  return options;
+}
+
+/** The pre-selected avatar: the first one the workspace may use, so a session always shows an explicit choice. */
+export function defaultAvatar(catalog: AvatarCatalogItem[]): AvatarCatalogItem | undefined {
+  return catalog.find((item) => item.eligible);
+}
+
+/**
+ * Picks for the selected hosts. An explicit pick wins; the others get the first usable avatar nobody else in the cast
+ * uses, because two differently named KOLs must not look like the same presenter. No catalog means no override.
+ */
+export function effectiveChoices(
+  hostIDs: string[],
+  picked: AvatarChoices,
+  catalog: AvatarCatalogItem[],
+): AvatarChoices {
+  const out: AvatarChoices = {};
+  const used = new Set<string>();
+  for (const hostID of hostIDs) {
+    if (picked[hostID]) {
+      out[hostID] = picked[hostID];
+      used.add(picked[hostID].avatar_catalog_id);
+    }
+  }
+  for (const hostID of hostIDs) {
+    if (out[hostID]) continue;
+    const next = catalog.find((item) => item.eligible && !used.has(item.id));
+    if (!next) continue;
+    out[hostID] = choiceFromAvatar(next);
+    used.add(next.id);
+  }
+  return out;
+}
+
+/** Avatars already used by another selected KOL, for the picker of `hostID`: avatar id -> that host's id. */
+export function takenByOthers(hostID: string, choices: AvatarChoices): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [other, choice] of Object.entries(choices))
+    if (other !== hostID) out[choice.avatar_catalog_id] = other;
+  return out;
+}
+
+/** Every selected KOL has its own avatar; otherwise the session cannot be created from this step. */
+export function castHasDistinctAvatars(hostIDs: string[], choices: AvatarChoices): boolean {
+  const ids = hostIDs.map((hostID) => choices[hostID]?.avatar_catalog_id ?? "");
+  return ids.every(Boolean) && new Set(ids).size === ids.length;
+}
+
+/** Existing session: what each cast member already uses, so editing the step starts from the saved choice. */
+export function choicesFromCast(cast: StreamCastMember[] | undefined): AvatarChoices {
+  const out: AvatarChoices = {};
+  for (const member of cast ?? []) {
+    if (member.avatar_catalog_id)
+      out[member.ai_host_id] = {
+        avatar_catalog_id: member.avatar_catalog_id,
+        voice_id: member.voice_id ?? "",
+      };
+  }
+  return out;
+}
+
+/** Cast members carrying the merchant's choices (a host without a choice keeps the host-config fallback). */
+export function withAvatarChoices(
+  members: StreamCastMember[],
+  choices: AvatarChoices,
+): StreamCastMember[] {
+  return members.map((member) => {
+    const choice = choices[member.ai_host_id];
+    if (!choice) return member;
+    return {
+      ...member,
+      avatar_catalog_id: choice.avatar_catalog_id,
+      ...(choice.voice_id ? { voice_id: choice.voice_id } : {}),
+    };
+  });
+}
+
+/** True when the saved cast already matches host order and choices, so nothing needs saving. */
+export function sameCastChoices(
+  cast: StreamCastMember[] | undefined,
+  hostIDs: string[],
+  choices: AvatarChoices,
+): boolean {
+  const existing = cast ?? [];
+  return (
+    existing.length === hostIDs.length &&
+    existing.every((member, index) => {
+      const choice = choices[member.ai_host_id];
+      return (
+        member.ai_host_id === hostIDs[index] &&
+        (member.avatar_catalog_id ?? "") === (choice?.avatar_catalog_id ?? "") &&
+        (member.voice_id ?? "") === (choice?.voice_id ?? "")
+      );
+    })
+  );
+}
+
+/** Roving-focus target for a radio group: arrow keys skip locked cards, Home/End jump to the ends. */
+export function nextAvatarIndex(
+  items: AvatarCatalogItem[],
+  from: number,
+  key: string,
+): number | null {
+  const enabled = items.map((item, index) => (item.eligible ? index : -1)).filter((i) => i >= 0);
+  if (enabled.length === 0) return null;
+  if (key === "Home") return enabled[0];
+  if (key === "End") return enabled[enabled.length - 1];
+  const forward = key === "ArrowRight" || key === "ArrowDown";
+  const backward = key === "ArrowLeft" || key === "ArrowUp";
+  if (!forward && !backward) return null;
+  const position = enabled.indexOf(from);
+  const next = position < 0 ? 0 : (position + (forward ? 1 : -1) + enabled.length) % enabled.length;
+  return enabled[next];
+}
+
+export const lockedReasonText: Record<string, string> = {
+  plan_required: "Cần nâng cấp gói để dùng nhân vật này",
+};

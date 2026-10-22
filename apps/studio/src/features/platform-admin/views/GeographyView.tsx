@@ -9,7 +9,7 @@ function GeographySurface({ title, data }: { title: string; data: AnalyticsGeogr
     <section aria-label={title}>
       <h3>{title}</h3>
       <p>Khu vực gần đúng theo cấp quốc gia/tỉnh hoặc vùng mà nguồn đo hỗ trợ.</p>
-      <div className="platform-admin__metric-grid tw:grid tw:gap-4">
+      <div className="platform-admin__metric-grid">
         <MetricCard label="Độ phủ khu vực" {...data.region_coverage_percent} unit="%" />
         <MetricCard
           label="Tổng sự kiện"

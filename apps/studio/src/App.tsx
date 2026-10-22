@@ -1,3 +1,9 @@
+import { AccountControls } from "./components/AccountControls";
+import { WorkspaceOnboarding } from "./components/WorkspaceOnboarding";
+import { NotificationInbox } from "./features/notifications/NotificationInbox";
+import { VerificationPage } from "./site/auth/VerificationPage";
+import { SessionHistoryPanel } from "./features/session-history/SessionHistoryPanel";
+import { needsAccountVerification } from "./auth/accountVerification";
 import { platformAdminMockFlag } from "./features/platform-admin/mockMode";
 import { normalizeRoutePath, readStudioEntryIntent, routePaths } from "@livento/web-contract";
 import { readAccessToken, subscribeAccessToken } from "./api/transport";
@@ -46,6 +52,24 @@ import { StreamPanel } from "./components/StreamPanel";
 import { UsagePanel } from "./components/UsagePanel";
 import { WorkspacePanel } from "./components/WorkspacePanel";
 import { readOpenSession } from "./studio/openSession";
+import {
+  ErrorBoundary,
+  OptionalDataCard,
+  OptionalLoadingCard,
+  RealtimeLossBanner,
+} from "./studio/StudioFaults";
+import {
+  STUDIO_START_ERROR,
+  createRequestGate,
+  loadAnalyticsStartup,
+  loadOptional,
+  optionalLabels,
+  realtimeLossNotice,
+  type OptionalKey,
+  type StartupKey,
+  analyticsAnswerAction,
+  type StartupState,
+} from "./studio/startupData";
 import { createAnalyticsActions } from "./features/studio-actions/analytics";
 import { createBroadcastActions } from "./features/studio-actions/broadcast";
 import { createHostsActions } from "./features/studio-actions/hosts";
@@ -71,27 +95,22 @@ import { createVoicesActions } from "./features/studio-actions/voices";
 import { createWorkspaceActions } from "./features/studio-actions/workspace";
 import { runFirstRunSetup } from "./features/studio-actions/firstRun";
 import { FirstRunSetup } from "./components/FirstRunSetup";
+import { StudioAnalyticsConsent } from "./components/StudioAnalyticsConsent";
+import { CustomerFeedbackDialog } from "./components/CustomerFeedbackDialog";
+import {
+  createProductUsageCollector,
+  readStudioAnalyticsPreference,
+} from "./analytics/productUsage";
 import { ProductsPanel } from "./components/ProductsPanel";
 import {
   defaultSessionID,
   defaultTenantID,
   modules,
   activityEvents as seedActivity,
-  analyticsCost as seedAnalyticsCost,
-  analyticsLatency as seedAnalyticsLatency,
-  analyticsOverview as seedAnalyticsOverview,
-  analyticsPlatforms as seedAnalyticsPlatforms,
-  analyticsTimeSeries as seedAnalyticsTimeSeries,
-  analyticsUsage as seedAnalyticsUsage,
-  analyticsViewers as seedAnalyticsViewers,
   artifacts as seedArtifacts,
-  budgetSummary as seedBudgetSummary,
   aiConfigs as seedConfigs,
   aiHosts as seedHosts,
   members as seedMembers,
-  moderationItems as seedModeration,
-  platformIntegrations as seedPlatformIntegrations,
-  streamEvents as seedStreamEvents,
   streams as seedStreams,
   workspaces as seedWorkspaces,
 } from "./mockData";
@@ -125,6 +144,8 @@ import type {
   LiveMetric,
   ModerationQueueEvent,
   ModerationQueueItem,
+  AvatarCatalogItem,
+  TTSVoiceList,
   Platform,
   PlatformIntegrationStatus,
   PlatformOAuthConnection,
@@ -166,6 +187,11 @@ function App() {
       </main>
     );
   }
+  if (
+    new URLSearchParams(window.location.search).get("verify") === "1" ||
+    needsAccountVerification(token)
+  )
+    return <VerificationPage />;
   return <MerchantApp />;
 }
 
@@ -174,6 +200,12 @@ function MerchantApp() {
     "loading",
   );
   const [studioError, setStudioError] = useState("");
+  const [avatarCatalog, setAvatarCatalog] = useState<AvatarCatalogItem[]>([]);
+  const [avatarCatalogStatus, setAvatarCatalogStatus] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
+  const [ttsVoices, setTTSVoices] = useState<TTSVoiceList>({ voices: [], available: false });
+  const [avatarCatalogAttempt, setAvatarCatalogAttempt] = useState(0);
   const [activeTenantID, setActiveTenantID] = useState(defaultTenantID);
   // The open tab lives in the browser history, so Back returns to the previous tab (not to the login
   // page) and a reload stays on the same tab.
@@ -204,6 +236,73 @@ function MerchantApp() {
     return () => window.removeEventListener("popstate", onPopState);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const [analyticsPreference, setAnalyticsPreference] = useState(readStudioAnalyticsPreference);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const productUsageRef = useRef<ReturnType<typeof createProductUsageCollector> | null>(null);
+  const analyticsRouteRef = useRef(activeModule);
+  analyticsRouteRef.current = activeModule;
+  useEffect(() => {
+    const update = () => setAnalyticsPreference(readStudioAnalyticsPreference());
+    window.addEventListener("storage", update);
+    window.addEventListener("livento:studio-analytics-preference", update);
+    return () => {
+      window.removeEventListener("storage", update);
+      window.removeEventListener("livento:studio-analytics-preference", update);
+    };
+  }, []);
+  useEffect(() => {
+    if (studioPhase !== "ready" || !activeTenantID || analyticsPreference !== "granted") return;
+    const collector = createProductUsageCollector({
+      initialRouteKey: analyticsRouteRef.current,
+      send: (events) =>
+        api.request(`/workspaces/${activeTenantID}/analytics/product-usage/events`, {
+          method: "POST",
+          body: { events },
+        }),
+    });
+    productUsageRef.current = collector;
+    return () => {
+      collector.destroy();
+      productUsageRef.current = null;
+    };
+  }, [studioPhase, activeTenantID, analyticsPreference]);
+  useEffect(() => {
+    productUsageRef.current?.trackScreen(activeModule);
+  }, [activeModule, studioPhase, activeTenantID, analyticsPreference]);
+  useEffect(() => {
+    if (studioPhase !== "ready" || !activeTenantID) return;
+    let current = true;
+    setAvatarCatalogStatus("loading");
+    api
+      .listAvatarCatalog(activeTenantID)
+      .then((items) => {
+        if (!current) return;
+        setAvatarCatalog(items);
+        setAvatarCatalogStatus("ready");
+      })
+      .catch(() => {
+        // Not a silent fallback: the merchant must know which presenter the session will use.
+        if (!current) return;
+        setAvatarCatalog([]);
+        setAvatarCatalogStatus("error");
+      });
+    return () => {
+      current = false;
+    };
+  }, [studioPhase, activeTenantID, avatarCatalogAttempt]);
+  useEffect(() => {
+    // A new workspace never shows the previous workspace's voices while its own list loads.
+    setTTSVoices({ voices: [], available: false });
+    if (studioPhase !== "ready" || !activeTenantID) return;
+    let current = true;
+    api
+      .listTTSVoices(activeTenantID)
+      .then((list) => current && setTTSVoices(list))
+      .catch(() => current && setTTSVoices({ voices: [], available: false }));
+    return () => {
+      current = false;
+    };
+  }, [studioPhase, activeTenantID]);
   const [connection, setConnection] = useState<ConnectionMode>("checking");
   const [workspaces, setWorkspaces] = useState(seedWorkspaces);
   const [members, setMembers] = useState(seedMembers);
@@ -214,31 +313,30 @@ function MerchantApp() {
   const [configs, setConfigs] = useState(seedConfigs);
   const [streams, setStreams] = useState(seedStreams);
   const [selectedStreamID, setSelectedStreamID] = useState(defaultSessionID);
-  const [streamEvents, setStreamEvents] = useState<StatusEvent[]>(seedStreamEvents);
-  const [moderationItems, setModerationItems] = useState<ModerationQueueItem[]>(seedModeration);
+  const [streamEvents, setStreamEvents] = useState<StatusEvent[]>([]);
+  const [moderationItems, setModerationItems] = useState<ModerationQueueItem[]>([]);
   const [approvalEvents, setApprovalEvents] = useState<Record<string, ModerationQueueEvent[]>>({});
   const [artifacts, setArtifacts] = useState<Artifact[]>(seedArtifacts);
-  const [budgetSummary, setBudgetSummary] = useState<BudgetSummary>(seedBudgetSummary);
+  const [budgetSummary, setBudgetSummary] = useState<BudgetSummary | null>(null);
   // P0-FB-021 D1: new behavior needs the Web flag AND the backend capability merchant.outcomes.v1
   // seen on this stream's execution read. Anything else keeps the pre-021 behavior.
   const [liveCreditEntry, setLiveCreditEntry] = useState<LiveCreditEntry | null>(null);
   // Data read for another workspace reads as loading until this workspace answers.
   const liveCredit = liveCreditForTenant(liveCreditEntry, activeTenantID);
   // True when the reports could not be read, so demo numbers are never shown as the shop's own.
-  const [analyticsMissing, setAnalyticsMissing] = useState(false);
-  const [analyticsOverview, setAnalyticsOverview] =
-    useState<AnalyticsOverview>(seedAnalyticsOverview);
-  const [analyticsSeries, setAnalyticsSeries] =
-    useState<AnalyticsTimeSeries>(seedAnalyticsTimeSeries);
-  const [analyticsUsage, setAnalyticsUsage] =
-    useState<AnalyticsBreakdownItem[]>(seedAnalyticsUsage);
-  const [analyticsPlatforms, setAnalyticsPlatforms] =
-    useState<AnalyticsBreakdownItem[]>(seedAnalyticsPlatforms);
-  const [analyticsViewers, setAnalyticsViewers] =
-    useState<AnalyticsViewerReport>(seedAnalyticsViewers);
-  const [analyticsLatency, setAnalyticsLatency] =
-    useState<AnalyticsLatencyReport>(seedAnalyticsLatency);
-  const [analyticsCost, setAnalyticsCost] = useState<AnalyticsCostReport>(seedAnalyticsCost);
+  // No demo numbers as initial state: until a report is read it is null ("chưa có dữ liệu").
+  const [analyticsOverview, setAnalyticsOverview] = useState<AnalyticsOverview | null>(null);
+  const [analyticsSeries, setAnalyticsSeries] = useState<AnalyticsTimeSeries | null>(null);
+  const [analyticsUsage, setAnalyticsUsage] = useState<AnalyticsBreakdownItem[] | null>(null);
+  const [analyticsPlatforms, setAnalyticsPlatforms] = useState<AnalyticsBreakdownItem[] | null>(
+    null,
+  );
+  const [analyticsViewers, setAnalyticsViewers] = useState<AnalyticsViewerReport | null>(null);
+  const [analyticsLatency, setAnalyticsLatency] = useState<AnalyticsLatencyReport | null>(null);
+  const [analyticsCost, setAnalyticsCost] = useState<AnalyticsCostReport | null>(null);
+  // Per optional part: "loading" until it answers, "error" when it failed or timed out, absent = ready.
+  const [optionalState, setOptionalState] = useState<Partial<Record<StartupKey, StartupState>>>({});
+  const optionalGate = useRef(createRequestGate());
   const [analyticsWebTraffic, setAnalyticsWebTraffic] = useState<WebTrafficReport | null>(null);
   const [analyticsMetric, setAnalyticsMetric] = useState<AnalyticsMetric>("engagements");
   const [activity, setActivity] = useState<ActivityEvent[]>(seedActivity);
@@ -246,8 +344,7 @@ function MerchantApp() {
   const [toast, setToast] = useState("Bảng điều phối LIVENTO đã sẵn sàng.");
   const [moderationResult, setModerationResult] = useState<RuleEvaluationResult | null>(null);
   const [platformResult, setPlatformResult] = useState<PlatformRouteResponse | null>(null);
-  const [platformIntegrations, setPlatformIntegrations] =
-    useState<PlatformIntegrationStatus[]>(seedPlatformIntegrations);
+  const [platformIntegrations, setPlatformIntegrations] = useState<PlatformIntegrationStatus[]>([]);
   const [platformConnections, setPlatformConnections] = useState<PlatformOAuthConnection[]>([]);
   const [platformConnectionsLoading, setPlatformConnectionsLoading] = useState(false);
   const [platformConnectionsError, setPlatformConnectionsError] = useState("");
@@ -294,6 +391,8 @@ function MerchantApp() {
     body: Partial<StreamSession>;
   } | null>(null);
 
+  const selectedStreamIDRef = useRef(selectedStreamID);
+  selectedStreamIDRef.current = selectedStreamID;
   const selectedStream = streams.find((stream) => stream.id === selectedStreamID) || streams[0];
   const activeHost = hosts.find((host) => host.id === selectedStream.ai_host_id) || hosts[0];
   const activeConfig =
@@ -414,21 +513,26 @@ function MerchantApp() {
         const entryContext = readStudioEntryIntent(window.location.search);
         const tenantID =
           workspaceList.find((workspace) => workspace.id === entryContext.workspaceID)?.id ||
+          workspaceList.find(
+            (workspace) =>
+              workspace.id === window.sessionStorage.getItem("livento.studio.workspace"),
+          )?.id ||
           workspaceList[0]?.id;
         if (!tenantID) {
           setStudioPhase("empty");
           return;
         }
         setActiveTenantID(tenantID);
-        const [memberList, hostList, streamList, queue, budget, integrationCatalog] =
-          await Promise.all([
-            api.listMembers(tenantID),
-            api.listAIHosts(tenantID),
-            api.listStreams(tenantID),
-            api.listModerationQueue(tenantID),
-            api.getBudgetSummary(tenantID),
-            api.listPlatformIntegrations(tenantID),
-          ]);
+        window.sessionStorage.setItem("livento.studio.workspace", tenantID);
+        // Essential: Studio cannot open without these. Optional parts load on their own (see
+        // runOptional) and never block opening.
+        for (const key of ["moderation", "budget", "integrations"] as const)
+          runOptional(key, tenantID);
+        const [memberList, hostList, streamList] = await Promise.all([
+          api.listMembers(tenantID),
+          api.listAIHosts(tenantID),
+          api.listStreams(tenantID),
+        ]);
         const firstHost = hostList[0];
         const rememberedID = readOpenSession();
         const firstStream =
@@ -464,42 +568,12 @@ function MerchantApp() {
         setConfigs(configList);
         setStreams(streamList);
         setSelectedStreamID(firstStream.id);
-        setModerationItems(queue.items);
+        selectedStreamIDRef.current = firstStream.id; // the start-up read below compares against it before the next render
         setArtifacts([]);
-        setBudgetSummary(budget);
-        setPlatformIntegrations(integrationCatalog.items);
-        // Reports are secondary: when analytics cannot be read the studio still opens, with the
-        // reports left empty, instead of failing the whole screen.
-        const soft = <T,>(request: Promise<T>) => request.catch(() => null);
-        const [events, overview, series, usage, platforms, viewers, latency, cost, webTraffic] =
-          await Promise.all([
-            soft(api.listStreamEvents(tenantID, firstStream.id)),
-            soft(api.getAnalyticsOverview(tenantID)),
-            soft(api.getAnalyticsTimeSeries(tenantID, "engagements")),
-            soft(api.getAnalyticsUsage(tenantID)),
-            soft(api.getAnalyticsPlatforms(tenantID)),
-            soft(api.getAnalyticsViewers(tenantID, firstStream.id)),
-            soft(api.getAnalyticsLatency(tenantID, firstStream.id)),
-            soft(api.getAnalyticsCost(tenantID, firstStream.id)),
-            soft(api.getAnalyticsWebTraffic(tenantID)),
-          ]);
-        if (!mounted) return;
-        setAnalyticsMissing(
-          api.mode !== "mock" &&
-            [overview, series, usage, platforms, viewers, latency, cost].some((report) => !report),
-        );
-        if (events) setStreamEvents(events);
-        if (overview) setAnalyticsOverview(overview);
-        if (series) setAnalyticsSeries(series);
-        if (usage) setAnalyticsUsage(usage);
-        if (platforms) setAnalyticsPlatforms(platforms);
-        if (viewers) setAnalyticsViewers(viewers);
-        if (latency) setAnalyticsLatency(latency);
-        if (cost) setAnalyticsCost(cost);
-        setAnalyticsWebTraffic(webTraffic);
         setActivity([]);
         setConnection(api.mode);
         setStudioPhase("ready");
+        runAnalyticsStartup(tenantID, firstStream.id);
         addActivity(
           "Đồng bộ bảng điều phối",
           "Dữ liệu quản lý đã được cập nhật.",
@@ -508,7 +582,7 @@ function MerchantApp() {
         );
       } catch (error) {
         if (!mounted) return;
-        setStudioError(error instanceof Error ? error.message : "Không thể tải dữ liệu Studio.");
+        setStudioError(STUDIO_START_ERROR);
         setConnection("error");
         setStudioPhase("error");
       }
@@ -516,6 +590,7 @@ function MerchantApp() {
     void loadInitialState();
     return () => {
       mounted = false;
+      optionalGate.current.invalidate();
     };
   }, []);
 
@@ -652,6 +727,68 @@ function MerchantApp() {
     });
     return subscription.close;
   }, [studioPhase, connection, activeTenantID, selectedStreamID]);
+
+  function runOptional(key: OptionalKey, tenantID: string) {
+    const current = optionalGate.current.begin(key);
+    setOptionalState((known) => ({ ...known, [key]: "loading" }));
+    const done = (ok: boolean) =>
+      setOptionalState((known) => ({ ...known, [key]: ok ? undefined : "error" }));
+    if (key === "moderation")
+      void loadOptional(api, tenantID, key).then((r) => {
+        if (!current()) return;
+        if (r.ok) setModerationItems(r.value.items);
+        done(r.ok);
+      });
+    else if (key === "budget")
+      void loadOptional(api, tenantID, key).then((r) => {
+        if (!current()) return;
+        if (r.ok) setBudgetSummary(r.value);
+        done(r.ok);
+      });
+    else
+      void loadOptional(api, tenantID, key).then((r) => {
+        if (!current()) return;
+        if (r.ok) setPlatformIntegrations(r.value.items);
+        done(r.ok);
+      });
+  }
+
+  function runAnalyticsStartup(tenantID: string, streamID: string) {
+    const current = optionalGate.current.begin("analytics");
+    setOptionalState((known) => ({ ...known, analytics: "loading" }));
+    void loadAnalyticsStartup(api, tenantID, streamID).then((r) => {
+      const action = analyticsAnswerAction(current(), streamID, selectedStreamIDRef.current);
+      if (action === "drop") return;
+      if (action === "refetch") {
+        // The person switched stream while this was loading: re-read for the stream now selected.
+        runAnalyticsStartup(tenantID, selectedStreamIDRef.current);
+        return;
+      }
+      if (r.events) setStreamEvents(r.events);
+      if (r.overview) setAnalyticsOverview(r.overview);
+      if (r.series) setAnalyticsSeries(r.series);
+      if (r.usage) setAnalyticsUsage(r.usage);
+      if (r.platforms) setAnalyticsPlatforms(r.platforms);
+      if (r.viewers) setAnalyticsViewers(r.viewers);
+      if (r.latency) setAnalyticsLatency(r.latency);
+      if (r.cost) setAnalyticsCost(r.cost);
+      setAnalyticsWebTraffic(r.webTraffic);
+      setOptionalState((known) => ({
+        ...known,
+        analytics: api.mode !== "mock" && r.missing ? "error" : undefined,
+      }));
+    });
+  }
+
+  function retryOptional(key: OptionalKey) {
+    runOptional(key, activeTenantID);
+  }
+
+  function optionalCard(key: OptionalKey) {
+    if (optionalState[key] === "loading")
+      return <OptionalLoadingCard label={optionalLabels[key]} />;
+    return <OptionalDataCard label={optionalLabels[key]} onRetry={() => retryOptional(key)} />;
+  }
 
   function addActivity(
     title: string,
@@ -964,7 +1101,11 @@ function MerchantApp() {
       setAnalyticsCost,
       setAnalyticsWebTraffic,
       setAnalyticsMetric,
-      markAnalyticsLoaded: () => setAnalyticsMissing(false),
+      beginAnalytics: () => optionalGate.current.begin("analytics"),
+      currentStreamID: () => selectedStreamIDRef.current,
+      refetchForCurrentStream: () =>
+        runAnalyticsStartup(activeTenantID, selectedStreamIDRef.current),
+      markAnalyticsLoaded: () => setOptionalState((known) => ({ ...known, analytics: undefined })),
     });
   // P0-FB-016 F3: remember the execution state shown to the operator so on-air
   // controls pin that generation; reload when the stream or runtime changes.
@@ -1105,20 +1246,34 @@ function MerchantApp() {
 
   function workspacePanel() {
     return (
-      <WorkspacePanel
-        workspaces={workspaces}
-        activeTenantID={activeTenantID}
-        members={members}
-        invitations={invitations}
-        currentUserID={api.userID}
-        busyAction={busyAction}
-        onCreateWorkspace={createWorkspace}
-        onInvite={inviteWorkspaceMember}
-        onRole={updateWorkspaceMemberRole}
-        onRemove={removeWorkspaceMember}
-        onTransfer={transferWorkspaceOwnership}
-        onRevoke={revokeWorkspaceInvitation}
-      />
+      <>
+        <WorkspacePanel
+          workspaces={workspaces}
+          activeTenantID={activeTenantID}
+          members={members}
+          invitations={invitations}
+          currentUserID={api.userID}
+          busyAction={busyAction}
+          onCreateWorkspace={async (name) => {
+            if (sessionActive) {
+              setToast("Kết thúc phiên hiện tại trước khi tạo và chuyển workspace.");
+              return;
+            }
+            await createWorkspace(name);
+          }}
+          onInvite={inviteWorkspaceMember}
+          onRole={updateWorkspaceMemberRole}
+          onRemove={removeWorkspaceMember}
+          onTransfer={transferWorkspaceOwnership}
+          onRevoke={revokeWorkspaceInvitation}
+        />
+        <StudioAnalyticsConsent
+          mode="settings"
+          preference={analyticsPreference}
+          apiBaseURL={api.baseURL}
+          onPreferenceChange={() => setAnalyticsPreference(readStudioAnalyticsPreference())}
+        />
+      </>
     );
   }
 
@@ -1166,7 +1321,14 @@ function MerchantApp() {
               onSelectStream={setSelectedStreamID}
               onSelectAvatar={setSelectedAvatarID}
               onRefresh={() => void refreshProfessionalStudio()}
-              onCreateGuidedSession={createGuidedSession}
+              avatarCatalog={avatarCatalog}
+              avatarCatalogStatus={avatarCatalogStatus}
+              ttsVoices={ttsVoices}
+              onRetryAvatarCatalog={() => setAvatarCatalogAttempt((count) => count + 1)}
+              onCreateGuidedSession={(hostIDs, identity, choices) => {
+                productUsageRef.current?.trackFeature("project_create", "live-studio");
+                return createGuidedSession(hostIDs, identity, choices);
+              }}
               onDuplicateProject={duplicateStudioProject}
               onSaveProject={saveStudioProject}
               onUploadMedia={uploadStudioMedia}
@@ -1181,7 +1343,10 @@ function MerchantApp() {
               onStopRuntime={() => void stopAIRuntime()}
               onInterruptRuntime={() => void interruptAIRuntime()}
               onSay={(text) => void sayWithAIRuntime(text)}
-              onPrepareCatalog={prepareAIRuntimeCatalog}
+              onPrepareCatalog={() => {
+                productUsageRef.current?.trackFeature("live_prepare", "live-studio");
+                return prepareAIRuntimeCatalog();
+              }}
               merchantPreparation={merchantPreparation}
               merchantPreparationBinding={merchantPreparationBinding}
               onCreateMerchantPreparation={createMerchantPreparation}
@@ -1259,9 +1424,10 @@ function MerchantApp() {
             busyAction={busyAction}
             onSelect={setSelectedStreamID}
             onTransition={transitionStream}
-            onCreateStream={(title, platform, accountID) =>
-              void createStream(title, platform, accountID)
-            }
+            onCreateStream={(title, platform, accountID) => {
+              productUsageRef.current?.trackFeature("project_create", "stream");
+              void createStream(title, platform, accountID);
+            }}
             onEnsureRoom={() =>
               runAction("livekit-room", "Đảm bảo phòng LiveKit", () =>
                 api.ensureLiveKitRoom(activeTenantID, selectedStream.id),
@@ -1270,6 +1436,7 @@ function MerchantApp() {
           />
         );
       case "platform":
+        if (optionalState.integrations) return optionalCard("integrations");
         return (
           <PlatformPanel
             tenantID={activeTenantID}
@@ -1293,6 +1460,7 @@ function MerchantApp() {
           />
         );
       case "moderation":
+        if (optionalState.moderation) return optionalCard("moderation");
         return (
           <ModerationPanel
             items={moderationItems}
@@ -1327,6 +1495,7 @@ function MerchantApp() {
           <RealtimePanel events={activity} streamEvents={streamEvents} connection={connection} />
         );
       case "usage":
+        if (!budgetSummary || optionalState.budget === "loading") return optionalCard("budget");
         return (
           <UsagePanel
             summary={budgetSummary}
@@ -1338,7 +1507,18 @@ function MerchantApp() {
           />
         );
       case "analytics":
-        if (analyticsMissing)
+        if (optionalState.analytics === "loading")
+          return <OptionalLoadingCard label={optionalLabels.analytics} />;
+        if (
+          optionalState.analytics === "error" ||
+          !analyticsOverview ||
+          !analyticsSeries ||
+          !analyticsUsage ||
+          !analyticsPlatforms ||
+          !analyticsViewers ||
+          !analyticsLatency ||
+          !analyticsCost
+        )
           return (
             <section className="studio-content-summary">
               <strong>Chưa tải được số liệu thống kê</strong>
@@ -1417,14 +1597,30 @@ function MerchantApp() {
     }
   }
 
+  const sessionActive =
+    studioPhase === "ready" &&
+    streams.some((stream) =>
+      ["preparing", "ready", "live", "paused", "ending"].includes(stream.status),
+    );
+  const accountControls = (
+    <AccountControls
+      workspaces={workspaces}
+      activeTenantID={activeTenantID}
+      sessionActive={sessionActive}
+    />
+  );
+  if (studioPhase === "empty") return <WorkspaceOnboarding />;
   if (studioPhase === "setup") {
     return (
-      <FirstRunSetup
-        busy={busyAction === "first-run-setup"}
-        canCreate={canFirstRun}
-        error={firstRunError}
-        onStart={startFirstRun}
-      />
+      <>
+        <div className="studio-account-strip">{accountControls}</div>
+        <FirstRunSetup
+          busy={busyAction === "first-run-setup"}
+          canCreate={canFirstRun}
+          error={firstRunError}
+          onStart={startFirstRun}
+        />
+      </>
     );
   }
 
@@ -1439,17 +1635,9 @@ function MerchantApp() {
           <LiventoLoader compact label="Đang chuẩn bị dữ liệu vận hành" />
         ) : (
           <section>
-            <span>
-              {studioPhase === "empty" ? "Chưa có phiên livestream" : "Không thể mở Studio"}
-            </span>
-            <h1>
-              {studioPhase === "empty" ? "Tài khoản đã sẵn sàng" : "Studio tạm thời chưa sẵn sàng"}
-            </h1>
-            <p>
-              {studioPhase === "empty"
-                ? "Hãy thiết lập KOL AI, kênh bán và phiên livestream đầu tiên."
-                : studioError}
-            </p>
+            <span>Không thể mở Studio</span>
+            <h1>Studio tạm thời chưa sẵn sàng</h1>
+            <p>{studioError}</p>
             <div>
               <a className="studio-gate-primary" href="/lien-he">
                 Liên hệ triển khai
@@ -1466,10 +1654,51 @@ function MerchantApp() {
     <div className={activeModule === "live-studio" ? "app-shell app-shell-studio" : "app-shell"}>
       <Sidebar activeModule={activeModule} onSelect={setActiveModule} connection={connection} />
       <div className="app-main">
+        <StudioAnalyticsConsent
+          mode="prompt"
+          preference={analyticsPreference}
+          apiBaseURL={api.baseURL}
+          onPreferenceChange={() => setAnalyticsPreference(readStudioAnalyticsPreference())}
+        />
+        <RealtimeLossBanner
+          message={realtimeLossNotice(
+            realtimeState,
+            connection,
+            studioPhase === "ready",
+            selectedStream.status === "live",
+          )}
+        />
         <TopBar
           connection={connection}
+          accountControls={accountControls}
           toast={toast}
+          notifications={
+            import.meta.env.VITE_NOTIFICATION_INBOX_ENABLED === "true" &&
+            activeTenantID && (
+              <ErrorBoundary key={`inbox-${activeTenantID}-${api.userID}`} label="Thông báo">
+                <NotificationInbox
+                  key={`${activeTenantID}-${api.userID}`}
+                  tenantID={activeTenantID}
+                  onNavigate={(action) => {
+                    const target = {
+                      billing: "workspace",
+                      usage: "usage",
+                      history: "analytics",
+                      connections: "platform",
+                    } as const;
+                    setActiveModule(target[action.kind]);
+                  }}
+                />
+              </ErrorBoundary>
+            )
+          }
+          onFeedback={() => setFeedbackOpen(true)}
           onRefresh={() => void api.checkGateway().then(setConnection)}
+        />
+        <CustomerFeedbackDialog
+          open={feedbackOpen}
+          tenantID={activeTenantID}
+          onClose={() => setFeedbackOpen(false)}
         />
         <main className="content-grid" aria-live="polite">
           <section
@@ -1478,7 +1707,15 @@ function MerchantApp() {
             }
           >
             {activeModule !== "live-studio" && <ModuleHeader module={activeModuleMeta} />}
-            {renderActiveModule()}
+            {activeModule === "analytics" &&
+              import.meta.env.VITE_SESSION_HISTORY_ENABLED === "true" && (
+                <ErrorBoundary key={`history-${activeTenantID}`} label="Lịch sử live">
+                  <SessionHistoryPanel key={activeTenantID} tenantID={activeTenantID} />
+                </ErrorBoundary>
+              )}
+            <ErrorBoundary key={activeModule} label={activeModuleMeta.label}>
+              {renderActiveModule()}
+            </ErrorBoundary>
           </section>
         </main>
       </div>

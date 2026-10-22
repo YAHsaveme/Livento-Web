@@ -134,6 +134,7 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/api\/v1\/usage/, ""),
       },
       "/api/v1/analytics/web-traffic": { target: "http://127.0.0.1:8009" },
+      "/api/v1/analytics/product-usage": { target: "http://127.0.0.1:8009" },
       "^/api/v1/workspaces/[^/]+/analytics": { target: "http://127.0.0.1:8009" },
       "^/api/v1/workspaces/[^/]+/moderation": { target: "http://127.0.0.1:8010" },
       "/api/v1/moderation": {
@@ -145,6 +146,7 @@ export default defineConfig({
         rewrite: (path) => path.replace(/^\/api\/v1\/audit/, ""),
       },
       "^/api/v1/workspaces/[^/]+/billing": { target: "http://127.0.0.1:8012" },
+      "^/api/v1/workspaces/[^/]+/customer/feedback": { target: "http://127.0.0.1:8012" },
       "/api/v1/customer": { target: "http://127.0.0.1:8012" },
     },
   },

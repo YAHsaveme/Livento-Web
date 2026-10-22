@@ -47,6 +47,11 @@ export interface ProjectSummary extends StreamSummary {
   host_names: string[];
 }
 
+// Studio hosts the account verification screen.
+export function openVerification(returnTo: string) {
+  window.location.assign(`/studio?verify=1&returnTo=${encodeURIComponent(returnTo)}`);
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -107,6 +112,12 @@ async function apiRequest<T>(
 
   if (!response.ok) {
     const error = payload && isEnvelope(payload) ? payload.error : undefined;
+    if (
+      error?.code === "ACCOUNT_VERIFICATION_REQUIRED" &&
+      !window.location.search.includes("verify=1")
+    ) {
+      openVerification(window.location.pathname + window.location.search);
+    }
     throw new ApiError(
       error?.message || fallbackMessage(response.status),
       response.status,
@@ -145,7 +156,12 @@ export async function login(email: string, password: string, remember: boolean) 
 export function register(email: string, password: string, fullName: string) {
   return apiRequest<User>("/auth/register", {
     method: "POST",
-    body: { email: email.trim(), password, full_name: fullName.trim() },
+    body: {
+      email: email.trim(),
+      password,
+      full_name: fullName.trim(),
+      legal_version: "2026-10-21",
+    },
   });
 }
 
@@ -154,6 +170,12 @@ export function requestPasswordReset(email: string) {
     method: "POST",
     body: { email: email.trim() },
   });
+}
+
+export async function resetPassword(input: { email: string; otp: string; new_password: string }) {
+  const result = await apiRequest("/auth/reset-password", { method: "POST", body: input });
+  accessToken = "";
+  return result;
 }
 
 export async function refreshSession() {
@@ -211,4 +233,35 @@ export async function loadProjectLibrary(): Promise<{
     }),
   );
   return { workspaces, projects: projectGroups.flat() };
+}
+
+export interface AccountState {
+  email: string;
+  email_verified: boolean;
+  legal_version: string;
+  required_legal_version: string;
+}
+export async function getAccountState() {
+  if (!accessToken && !(await refreshSession()))
+    throw new ApiError("Vui lòng đăng nhập lại.", 401, "UNAUTHORIZED");
+  return apiRequest<AccountState>("/auth/me");
+}
+export async function requestEmailVerification() {
+  return apiRequest("/auth/me/verification", { method: "POST", body: {} });
+}
+export async function finishEmailVerification(code: string) {
+  const pair = await apiRequest<TokenResponse>("/auth/me/verify-email", {
+    method: "POST",
+    body: { code },
+  });
+  accessToken = pair.access_token;
+  return getAccountState();
+}
+export async function acceptCurrentLegal(version: string) {
+  const pair = await apiRequest<TokenResponse>("/auth/me/legal-consent", {
+    method: "POST",
+    body: { version },
+  });
+  accessToken = pair.access_token;
+  return getAccountState();
 }
