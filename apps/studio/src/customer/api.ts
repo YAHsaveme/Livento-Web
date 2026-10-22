@@ -19,7 +19,7 @@ const conversationKey = "livento.support_conversation";
 let supportAccessToken = "";
 
 const CHECKOUT_TIMEOUT_MS = 30_000;
-// One request per key at a time in this tab; a second caller shares the first one's result.
+// One checkout chain per purchase identity at a time in this tab; later callers share its result.
 const inflight = new Map<string, Promise<CheckoutSession>>();
 
 export class CustomerApi {
@@ -83,12 +83,21 @@ export class CustomerApi {
     const identity = JSON.stringify([api.userID, tenantID, planCode, provider]);
     const storage = window.sessionStorage;
     if (fresh) saveCheckoutAttempt(storage, identity, null);
-    const send = (key: string) => {
-      const existing = inflight.get(key);
-      if (existing) return existing;
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), CHECKOUT_TIMEOUT_MS);
-      const flight = this.request<CheckoutSession>(
+    // Concurrent callers for one purchase share the WHOLE chain (send, key rotation, one retry),
+    // so a dead key is rotated once for the group.
+    const shared = inflight.get(identity);
+    if (shared) return shared;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // The deadline covers everything, including a hung sign-in refresh that fetch's signal cannot reach.
+    const deadline = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(Object.assign(new Error("Checkout timed out"), { name: "AbortError" }));
+      }, CHECKOUT_TIMEOUT_MS);
+    });
+    const send = (key: string) =>
+      this.request<CheckoutSession>(
         `/workspaces/${encodeURIComponent(tenantID)}/billing/checkout`,
         {
           method: "POST",
@@ -97,28 +106,35 @@ export class CustomerApi {
           authenticated: true,
           signal: controller.signal,
         },
-      ).finally(() => {
-        clearTimeout(timer);
-        inflight.delete(key);
-      });
-      inflight.set(key, flight);
-      return flight;
+      );
+    const run = async (): Promise<CheckoutSession> => {
+      let attempt = checkoutAttempt(storage, identity);
+      let session: CheckoutSession;
+      try {
+        session = await send(attempt.key);
+      } catch (error) {
+        // 400 = the key's order is failed/expired/cancelled or has no link: it can never succeed,
+        // so start over once with a new key. Network/5xx/timeout keep the key (outcome unknown).
+        // ponytail: 400 is not exclusive to dead keys; a dedicated API error code would be exact.
+        if (!(error instanceof ApiError) || error.status !== 400 || controller.signal.aborted)
+          throw error;
+        saveCheckoutAttempt(storage, identity, null);
+        attempt = checkoutAttempt(storage, identity);
+        session = await send(attempt.key);
+      }
+      // A chain that already timed out must not write state or look successful.
+      if (controller.signal.aborted) throw new DOMException("Checkout timed out", "AbortError");
+      saveCheckoutAttempt(storage, identity, { ...attempt, orderID: session.order_id });
+      return session;
     };
-    let attempt = checkoutAttempt(storage, identity);
-    let session: CheckoutSession;
-    try {
-      session = await send(attempt.key);
-    } catch (error) {
-      // 400 = the key's order is failed/expired/cancelled or has no link: it can never succeed,
-      // so start over once with a new key. Network/5xx/timeout keep the key (outcome unknown).
-      // ponytail: 400 is not exclusive to dead keys; a dedicated API error code would be exact.
-      if (!(error instanceof ApiError) || error.status !== 400) throw error;
-      saveCheckoutAttempt(storage, identity, null);
-      attempt = checkoutAttempt(storage, identity);
-      session = await send(attempt.key);
-    }
-    saveCheckoutAttempt(storage, identity, { ...attempt, orderID: session.order_id });
-    return session;
+    const chain = run();
+    chain.catch(() => {}); // a loser of the race must not become an unhandled rejection
+    const flight = Promise.race([chain, deadline]).finally(() => {
+      clearTimeout(timer);
+      inflight.delete(identity);
+    });
+    inflight.set(identity, flight);
+    return flight;
   }
 
   async getPaymentOrder(tenantID: string, orderID: string): Promise<PaymentOrder> {
