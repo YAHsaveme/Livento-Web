@@ -1,3 +1,4 @@
+import { canEditAIHost } from "./components/aiHostProfileRules";
 import { AccountControls } from "./components/AccountControls";
 import { WorkspaceOnboarding } from "./components/WorkspaceOnboarding";
 import { NotificationInbox } from "./features/notifications/NotificationInbox";
@@ -972,7 +973,7 @@ function MerchantApp() {
     setInvitations,
     setMembers,
   });
-  const { createAIHost, createAIConfig, activateAIConfig } = createHostsActions({
+  const { updateAIHost, createAIHost, createAIConfig, activateAIConfig } = createHostsActions({
     runAction,
     activeTenantID,
     setHosts,
@@ -1429,6 +1430,8 @@ function MerchantApp() {
       case "ai-host":
         return (
           <AIHostPanel
+            canEdit={canEditAIHost(currentRole)}
+            onUpdateHost={updateAIHost}
             hosts={hosts}
             configs={configs}
             activeHost={activeHost}

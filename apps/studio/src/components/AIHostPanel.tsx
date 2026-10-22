@@ -1,3 +1,4 @@
+import { AIHostProfileEditor } from "./AIHostProfileEditor";
 import { Archive, BadgeCheck, Bot, Cpu, FileText, Save, SlidersHorizontal } from "lucide-react";
 import aiHostAsset from "../../assets/livento-ai-host.svg";
 import { useState } from "react";
@@ -6,6 +7,8 @@ import type { AIHost, AIHostConfig } from "../types";
 import { ActionButton, ListRow, Panel, StatusPill } from "./common";
 
 export function AIHostPanel({
+  canEdit,
+  onUpdateHost,
   hosts,
   configs,
   activeHost,
@@ -19,6 +22,8 @@ export function AIHostPanel({
   onCreateConfig,
   onActivateConfig,
 }: {
+  canEdit: boolean;
+  onUpdateHost: (name: string, description: string) => Promise<void>;
   hosts: AIHost[];
   configs: AIHostConfig[];
   activeHost: AIHost;
@@ -45,35 +50,43 @@ export function AIHostPanel({
   return (
     <div className="ai-host-layout">
       <Panel title="Hồ sơ KOL AI" icon={Bot}>
-        <div className="form-grid">
-          <label>
-            Tên nhân vật
-            <input
-              value={hostName}
-              onChange={(event) => setHostName(event.target.value)}
-              maxLength={120}
-              placeholder="Tên KOL AI"
-            />
-          </label>
-          <label>
-            Mô tả
-            <input
-              value={hostDescription}
-              onChange={(event) => setHostDescription(event.target.value)}
-              maxLength={500}
-              placeholder="Vai trò và lĩnh vực"
-            />
-          </label>
-        </div>
-        <div className="button-row">
-          <ActionButton
-            icon={Bot}
-            label="Tạo KOL AI"
-            busy={busyAction === "ai-host-create"}
-            onClick={createHost}
-            compact
-          />
-        </div>
+        {canEdit && (
+          <>
+            <div className="form-grid">
+              <label>
+                Tên nhân vật
+                <input
+                  value={hostName}
+                  onChange={(event) => setHostName(event.target.value)}
+                  maxLength={120}
+                  placeholder="Tên KOL AI"
+                />
+              </label>
+              <label>
+                Mô tả
+                <input
+                  value={hostDescription}
+                  onChange={(event) => setHostDescription(event.target.value)}
+                  maxLength={500}
+                  placeholder="Vai trò và lĩnh vực"
+                />
+              </label>
+            </div>
+            <div className="button-row">
+              <ActionButton
+                icon={Bot}
+                label="Tạo KOL AI"
+                busy={busyAction === "ai-host-create"}
+                onClick={createHost}
+                compact
+              />
+            </div>
+          </>
+        )}
+        <p>
+          Tên này là tên người dẫn livestream của bạn. Hình ảnh và giọng đọc chọn riêng cho từng
+          phiên.
+        </p>
         <div className="host-profile">
           <img src={aiHostAsset} alt="Bản xem trước nhân vật AI LIVENTO" />
           <div>
@@ -82,6 +95,13 @@ export function AIHostPanel({
             <StatusPill label={`${hosts.length} KOL AI`} tone="info" />
           </div>
         </div>
+        {canEdit && (
+          <AIHostProfileEditor
+            key={`${activeHost.tenant_id}:${activeHost.id}`}
+            host={activeHost}
+            onSave={onUpdateHost}
+          />
+        )}
       </Panel>
 
       <Panel title="Hình ảnh và giọng nói" icon={SlidersHorizontal}>
@@ -102,6 +122,7 @@ export function AIHostPanel({
             Âm lượng {volume}
             <input
               type="range"
+              disabled={!canEdit}
               min="0"
               max="100"
               value={volume}
@@ -112,26 +133,29 @@ export function AIHostPanel({
             Nhạc nền
             <input
               type="checkbox"
+              disabled={!canEdit}
               checked={backgroundMusic}
               onChange={(event) => onBackgroundMusic(event.target.checked)}
             />
           </label>
         </div>
-        <div className="button-row">
-          <ActionButton
-            icon={Save}
-            label="Tạo cấu hình"
-            busy={busyAction === "ai-config-create"}
-            onClick={onCreateConfig}
-          />
-          <ActionButton
-            icon={BadgeCheck}
-            label="Kích hoạt"
-            busy={busyAction === "ai-config-active"}
-            onClick={onActivateConfig}
-            variant="secondary"
-          />
-        </div>
+        {canEdit && (
+          <div className="button-row">
+            <ActionButton
+              icon={Save}
+              label="Tạo cấu hình"
+              busy={busyAction === "ai-config-create"}
+              onClick={onCreateConfig}
+            />
+            <ActionButton
+              icon={BadgeCheck}
+              label="Kích hoạt"
+              busy={busyAction === "ai-config-active"}
+              onClick={onActivateConfig}
+              variant="secondary"
+            />
+          </div>
+        )}
       </Panel>
 
       <Panel title="Chính sách lời dẫn" icon={FileText}>
