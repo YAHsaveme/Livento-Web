@@ -1,0 +1,132 @@
+.session-history {
+  p {
+    margin-bottom: 12px;
+    line-height: 1.6;
+  }
+  .muted {
+    color: #b2c4df;
+    font-size: 13px;
+  }
+  button,
+  input,
+  select {
+    min-height: 44px;
+    font: inherit;
+  }
+  button {
+    border: 1px solid #617c9e;
+    border-radius: 8px;
+    padding: 8px 14px;
+    background: #16355a;
+    color: #f3f7ff;
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  :is(button, input, select):focus-visible {
+    outline: 3px solid #9bc2ff;
+    outline-offset: 3px;
+  }
+  .session-history-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: end;
+    margin: 20px 0;
+  }
+  label {
+    display: grid;
+    gap: 6px;
+    font-size: 13px;
+  }
+  input,
+  select {
+    width: 100%;
+    border: 1px solid #a7b4c7;
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: #fff;
+    color: #18263d;
+  }
+  dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 16px;
+    margin: 20px 0;
+  }
+  dt {
+    color: #b2c4df;
+    font-size: 13px;
+  }
+  dd {
+    margin: 4px 0 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .session-history-stats dd {
+    font-size: 20px;
+  }
+  .session-history-list {
+    list-style: none;
+    padding: 0;
+  }
+  .session-history-list > li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    border-top: 1px solid #d3dce8;
+    padding: 16px 0;
+  }
+  .session-history-list p {
+    font-size: 13px;
+    margin: 4px 0 0;
+  }
+  .session-history-list strong {
+    overflow-wrap: anywhere;
+  }
+  .session-history-list button {
+    flex-shrink: 0;
+  }
+  .session-history-pagination {
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+    align-items: center;
+    margin: 20px 0;
+  }
+  .session-history-detail {
+    border: 1px solid #a7b4c7;
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 20px;
+  }
+  .session-history-detail header {
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+    align-items: start;
+  }
+  h3 {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  code {
+    overflow-wrap: anywhere;
+  }
+  .session-history-detail li {
+    margin-bottom: 10px;
+  }
+  @media (max-width: 600px) {
+    .session-history-list > li,
+    .session-history-detail header {
+      align-items: stretch;
+      flex-direction: column;
+    }
+    .session-history-filters label {
+      flex: 1 1 140px;
+    }
+  }
+}
