@@ -393,13 +393,43 @@
   display: grid;
   gap: 6px;
   margin-bottom: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.merchant-script-part .studio-script-field > span {
+  display: grid;
+  gap: 4px;
+}
+.merchant-script-part small {
+  color: var(--muted);
+}
+.merchant-script-part .studio-script-field small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.merchant-script-part .studio-script-field strong {
+  font-size: 14px;
+}
+.merchant-script-part .studio-script-field textarea {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  box-sizing: border-box;
+  color: var(--paper);
+  background: var(--ink-980);
+  font-size: 16px;
+  line-height: 1.55;
 }
 .merchant-script-part-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .merchant-script-part-actions button {
-  min-height: 32px;
+  min-height: 44px;
   padding: 0 10px;
   color: var(--soft);
   background: transparent;

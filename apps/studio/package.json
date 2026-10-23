@@ -13,7 +13,7 @@
     "test:visual:avatar-thumbnails": "node tools/visual-check-avatar-thumbnails.cjs",
     "test:visual:comments": "node tools/visual-check-comment-readiness.cjs",
     "test:visual:surfaces": "node tools/visual-check-surfaces.cjs",
-    "test:visual:qa-journeys": "node tools/test-qa-journeys.cjs && node tools/test-review-auth-admin.cjs && node tools/test-review-studio.cjs && node tools/test-review-billing.cjs && node tools/test-ai-host-profile.cjs",
+    "test:visual:qa-journeys": "node tools/test-script-blocks.cjs && node tools/test-qa-journeys.cjs && node tools/test-review-auth-admin.cjs && node tools/test-review-studio.cjs && node tools/test-review-billing.cjs && node tools/test-ai-host-profile.cjs",
     "test:visual:guided-facebook": "node tools/visual-check-guided-facebook.cjs && node tools/test-session-recovery.cjs && node tools/test-auth-return-path.cjs && node tools/test-account-completion.cjs && node tools/test-help-center.cjs && node tools/test-session-report.cjs && node tools/test-notification-inbox.cjs && node tools/test-qa-journeys.cjs",
     "test:visual:live-credit": "node tools/visual-check-live-credit.cjs",
     "test:visual:merchant-outcomes": "node tools/visual-check-merchant-outcomes.cjs",
