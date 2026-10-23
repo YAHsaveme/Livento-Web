@@ -250,6 +250,8 @@ export function createProjectsActions(context: ProjectsContext) {
           platform_account_id: platformAccountID,
           priority: 78,
           auto_start: false,
+          // Without a status the API makes it "scheduled", which would present the placeholder start as a real plan.
+          status: "draft",
           scheduled_start_at: new Date(Date.now() + 30 * 60_000).toISOString(),
         }),
       (stream) => setStreams((current) => [stream, ...current]),

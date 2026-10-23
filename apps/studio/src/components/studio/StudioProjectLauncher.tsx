@@ -10,6 +10,7 @@ import {
   isFinished,
   listTime,
   sessionPageSize,
+  sessionReadLimit,
   sessionTabs,
   type SessionTab,
 } from "../../features/session-list/model";
@@ -94,13 +95,31 @@ export function StudioProjectLauncher({
           </span>
         </div>
         <div className="studio-project-filters">
-          <div role="tablist" aria-label="Lọc phiên">
+          <div
+            role="tablist"
+            aria-label="Lọc phiên"
+            onKeyDown={(event) => {
+              const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+              if (!step) return;
+              event.preventDefault();
+              const index = sessionTabs.findIndex((item) => item.id === tab);
+              const next = sessionTabs[(index + step + sessionTabs.length) % sessionTabs.length];
+              setTab(next.id);
+              setShown(sessionPageSize);
+              requestAnimationFrame(() =>
+                document.getElementById(`session-tab-${next.id}`)?.focus(),
+              );
+            }}
+          >
             {sessionTabs.map((item) => (
               <button
                 key={item.id}
+                id={`session-tab-${item.id}`}
                 type="button"
                 role="tab"
                 aria-selected={tab === item.id}
+                aria-controls="session-tabpanel"
+                tabIndex={tab === item.id ? 0 : -1}
                 className={tab === item.id ? "is-active" : undefined}
                 onClick={() => {
                   setTab(item.id);
@@ -123,7 +142,12 @@ export function StudioProjectLauncher({
           />
         </div>
       </div>
-      <div className="studio-project-grid">
+      <div
+        className="studio-project-grid"
+        id="session-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`session-tab-${tab}`}
+      >
         {visible.map((project) => {
           const castIDs = project.cast?.map((member) => member.ai_host_id) || [project.ai_host_id];
           const castNames = castIDs
@@ -202,6 +226,11 @@ export function StudioProjectLauncher({
           </button>
         )}
       </div>
+      {streams.length >= sessionReadLimit && (
+        <p className="studio-project-none" role="status">
+          Danh sách rất dài, một số phiên có thể chưa hiển thị.
+        </p>
+      )}
       {projects.length > shown && (
         <button
           type="button"

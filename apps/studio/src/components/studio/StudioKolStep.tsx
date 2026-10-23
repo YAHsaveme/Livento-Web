@@ -7,6 +7,7 @@ import {
   takenByOthers,
   voiceOptions,
   defaultVoiceLabel,
+  needsVoiceQuestion,
   type AvatarChoices,
 } from "../../features/avatar-picker/logic";
 import { AvatarPicker, type PickerItem } from "./AvatarPicker";
@@ -47,7 +48,7 @@ export function StudioKolStep({
   avatarChoices: AvatarChoices;
   ttsVoices: TTSVoiceList;
   onChange: (ids: string[]) => void;
-  onAvatarChange: (hostID: string, item: AvatarCatalogItem) => void;
+  onAvatarChange: (hostID: string, item: AvatarCatalogItem, keepVoice?: string) => void;
   onVoiceChange: (hostID: string, voiceID: string) => void;
   onRetryCatalog: () => void;
   onContinue: () => void;
@@ -171,9 +172,7 @@ export function StudioKolStep({
           const pendingItem = pending?.hostID === hostID ? pending.item : null;
           // Changing the look keeps a voice the shop chose on purpose unless the shop says otherwise.
           function pickAvatar(item: AvatarCatalogItem) {
-            const current = chosen?.voice_id ?? "";
-            const customised = Boolean(current) && current !== (known?.suggested_voice_id ?? "");
-            if (customised && item.suggested_voice_id && item.suggested_voice_id !== current) {
+            if (needsVoiceQuestion(chosen, known, item)) {
               setPending({ hostID, item });
               return;
             }
@@ -255,9 +254,7 @@ export function StudioKolStep({
                     type="button"
                     className="studio-secondary-button"
                     onClick={() => {
-                      const keep = chosen.voice_id;
-                      onAvatarChange(hostID, pendingItem);
-                      onVoiceChange(hostID, keep);
+                      onAvatarChange(hostID, pendingItem, chosen.voice_id);
                       setPending(null);
                     }}
                   >

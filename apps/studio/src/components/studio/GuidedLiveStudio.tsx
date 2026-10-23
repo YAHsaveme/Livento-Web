@@ -19,7 +19,7 @@ import type { StudioVoiceAction } from "./studioVoiceCommands";
 import { isMerchantPreparationReady } from "../../features/studio-actions/merchantPreparationReadiness";
 import { avatarCreditMessage } from "../../features/studio-actions/avatarCreditMessage";
 import {
-  choiceFromAvatar,
+  choiceForAvatar,
   choicesFromCast,
   effectiveChoices,
   type AvatarChoices,
@@ -646,8 +646,11 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
               onRetryCatalog={props.onRetryAvatarCatalog}
               ttsVoices={props.ttsVoices}
               avatarChoices={avatarChoices}
-              onAvatarChange={(hostID, item) =>
-                setPickedAvatars((current) => ({ ...current, [hostID]: choiceFromAvatar(item) }))
+              onAvatarChange={(hostID, item, keepVoice) =>
+                setPickedAvatars((current) => ({
+                  ...current,
+                  [hostID]: choiceForAvatar(item, keepVoice),
+                }))
               }
               onVoiceChange={(hostID, voiceID) =>
                 setPickedAvatars((current) => ({

@@ -8,6 +8,8 @@ export const sessionTabs: { id: SessionTab; label: string }[] = [
   { id: "ended", label: "Đã kết thúc" },
 ];
 export const sessionPageSize = 12;
+/** listStreams reads at most this many sessions (5 pages of 200); more may exist. */
+export const sessionReadLimit = 1000;
 
 export const isFinished = (status: string) => ["ended", "canceled", "failed"].includes(status);
 const isOnAir = (status: string) => ["live", "paused"].includes(status);
