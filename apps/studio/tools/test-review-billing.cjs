@@ -91,25 +91,28 @@ server.stderr.on("data", (value) => {
         return route.fulfill({ status: 404, json: { error: "unexpected fixture route" } });
       });
       await page.goto(origin + "/tools/fixtures/review-billing.html", { waitUntil: "networkidle" });
-      const topup = page.getByRole("link", { name: "Nạp thêm phút — Nạp 60 phút", exact: true });
+      const topup = page
+        .locator("#nap-them-credit")
+        .getByRole("link", { name: "Nạp thêm", exact: true });
       await topup.waitFor();
       assert.equal(
         await topup.getAttribute("href"),
         `/thanh-toan?plan=topup_60&workspace=${tenantID}`,
       );
       const history = page.locator("#billing-history");
-      await history.getByText("Đang chờ cộng 60 phút live.", { exact: false }).waitFor();
-      await history.getByText("Chưa cộng được 60 phút live.", { exact: false }).waitFor();
-      await history.getByText("Đã cộng 60 phút live.", { exact: true }).waitFor();
+      await history.getByText("Đang chờ cộng 60 credit.", { exact: false }).waitFor();
+      await history.getByText("Chưa cộng được 60 credit.", { exact: false }).waitFor();
+      await history.getByText("Đã cộng 60 credit.", { exact: true }).waitFor();
       assert.equal(await history.getByRole("link", { name: "Liên hệ hỗ trợ đối soát" }).count(), 2);
       assert.equal(await history.getByText(/Không thanh toán lại/).count(), 2);
+      const initialHistoryReads = historyReads;
       await history.getByRole("button", { name: "Kiểm tra lại giao dịch", exact: true }).click();
       await page.waitForFunction(
         () =>
           !document.querySelector('[role="status"]')?.textContent?.includes("Đang tải giao dịch"),
       );
-      await history.getByText("Đã cộng 60 phút live.", { exact: true }).waitFor();
-      assert.equal(historyReads, 2);
+      await history.getByText("Đã cộng 60 credit.", { exact: true }).waitFor();
+      assert.equal(historyReads, initialHistoryReads + 1);
       assert.deepEqual(errors, []);
       await page.screenshot({
         path: path.join(cwd, `artifacts/review-billing/billing-${width}.png`),

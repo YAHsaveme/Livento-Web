@@ -1,3 +1,4 @@
+import { formatCredit } from "@livento/web-contract";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { History } from "lucide-react";
 import { api } from "../../api";
@@ -198,7 +199,7 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
               </div>
               <div>
                 <dt>Credit đã ghi nhận</dt>
-                <dd>{minutesText(summary.credit_used_ms)}</dd>
+                <dd>{formatCredit(summary.credit_used_ms) + " credit"}</dd>
               </div>
               <div>
                 <dt>Kết thúc bình thường</dt>
@@ -232,7 +233,7 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
                 </p>
                 <p>
                   {item.page_name ?? "Chưa có dữ liệu Page"} · {minutesText(item.duration_ms)} ·
-                  Credit: {minutesText(item.credit_used_ms)}
+                  Credit: {formatCredit(item.credit_used_ms) + " credit"}
                 </p>
               </div>
               <button
@@ -313,7 +314,7 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
               </div>
               <div>
                 <dt>Credit</dt>
-                <dd>{minutesText(selected.credit_used_ms)}</dd>
+                <dd>{formatCredit(selected.credit_used_ms) + " credit"}</dd>
               </div>
               <div>
                 <dt>Kết quả</dt>

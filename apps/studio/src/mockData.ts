@@ -131,9 +131,8 @@ export const modules: BackendModule[] = [
   },
   {
     key: "usage",
-    label: "Chi phí & hạn mức",
-    description:
-      "Ngân sách, đo mức sử dụng, ngưỡng bảo vệ chi phí và hạn mức theo từng không gian khách hàng.",
+    label: "Credit & sử dụng",
+    description: "Xem số dư, nạp thêm và theo dõi credit đã dùng.",
     readiness: 94,
     risk: "medium",
     endpoints: [

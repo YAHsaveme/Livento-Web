@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { LogOut } from "lucide-react";
 import { api } from "../api";
 import type { Workspace } from "../types";
 
@@ -66,8 +67,14 @@ export function AccountControls({
       {sessionActive && workspaces.length > 1 && (
         <small>Kết thúc phiên đang chuẩn bị hoặc phát trước khi chuyển workspace.</small>
       )}
-      <button type="button" disabled={busy} onClick={() => void logout()}>
-        {busy ? "Đang đăng xuất…" : "Đăng xuất"}
+      <button
+        type="button"
+        disabled={busy}
+        aria-label={busy ? "Đang đăng xuất…" : "Đăng xuất"}
+        onClick={() => void logout()}
+      >
+        <LogOut size={16} aria-hidden="true" />
+        <span>{busy ? "Đang đăng xuất…" : "Đăng xuất"}</span>
       </button>
       {error && <p role="alert">{error}</p>}
     </div>

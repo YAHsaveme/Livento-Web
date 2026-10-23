@@ -305,3 +305,25 @@ test("the interval stops itself once the API says off or forbidden", async () =>
     assert.equal(t.timers.size, 0, kind);
   }
 });
+
+test("unexpected balance reader rejection is unavailable and can retry", async () => {
+  const t = fakeTimers();
+  const seen: string[] = [];
+  let count = 0;
+  const stop = startLiveCreditReads({
+    read: async () => {
+      if (count++ === 0) throw new Error("offline");
+      return { kind: "off" };
+    },
+    onState: (s) => seen.push(s.kind),
+    intervalMs: 15000,
+    setTimer: t.setTimer,
+    clearTimer: t.clearTimer,
+  });
+  await flush();
+  assert.deepEqual(seen, ["unavailable"]);
+  t.fire();
+  await flush();
+  assert.deepEqual(seen, ["unavailable", "off"]);
+  stop();
+});

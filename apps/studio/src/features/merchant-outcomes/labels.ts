@@ -5,7 +5,7 @@ const reasons: Record<string, string> = {
   normal_end: "Kết thúc bình thường theo yêu cầu của bạn",
   merchant_emergency_end: "Bạn đã dừng khẩn cấp",
   pre_live_cancel: "Đã hủy trước khi phát cho người xem",
-  entitlement_exhausted: "Hết thời gian Live Credit",
+  entitlement_exhausted: "Hết credit",
   execution_failed: "Phiên AI gặp sự cố và đã dừng",
 };
 

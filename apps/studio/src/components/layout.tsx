@@ -123,11 +123,13 @@ export function TopBar({
   onRefresh,
   notifications,
   accountControls,
+  credit,
 }: {
   connection: ConnectionMode;
   toast: string;
   notifications?: ReactNode;
   accountControls?: ReactNode;
+  credit?: ReactNode;
   onFeedback: () => void;
   onRefresh: () => void;
 }) {
@@ -157,8 +159,22 @@ export function TopBar({
         >
           <RefreshCcw size={18} />
         </button>
+        {credit}
         {notifications}
         {accountControls}
+        <details className="mobile-topbar-actions">
+          <summary aria-label="Thêm thao tác">
+            <MoreHorizontal size={20} />
+          </summary>
+          <div>
+            <button type="button" onClick={onFeedback}>
+              Góp ý cho LIVENTO
+            </button>
+            <button type="button" onClick={onRefresh}>
+              Làm mới trạng thái
+            </button>
+          </div>
+        </details>
         <StatusPill
           label={connectionLabel(connection)}
           tone={connection === "connected" ? "good" : "warn"}
