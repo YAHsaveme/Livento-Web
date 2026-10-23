@@ -5,6 +5,27 @@ import {
 import type { BackendModuleKey } from "../types.ts";
 
 const preferenceKey = "livento.studio.analytics.preference";
+const policyVersion = "1";
+// Consent belongs to the signed-in account, so every stored choice is scoped by user id.
+const scoped = (key: string, userID: string) => `${key}.${userID}`;
+const consentPath = "/analytics/product-usage/consent";
+
+export interface ProductUsageClient {
+  userID: string;
+  request<T>(
+    path: string,
+    options: { method?: string; body?: unknown; optional?: boolean },
+  ): Promise<T>;
+}
+
+// "off": API disabled/missing or the session may not use it (silent, never retried);
+// "ignore": transient/validation failure of one batch.
+export function productUsageErrorKind(error: unknown): "off" | "ignore" {
+  const { code, status } = (error ?? {}) as { code?: string; status?: number };
+  return code === "PRODUCT_USAGE_DISABLED" || status === 404 || status === 401 || status === 403
+    ? "off"
+    : "ignore";
+}
 export function productUsageEnabled(value = import.meta.env?.VITE_LIVENTO_PRODUCT_USAGE_ENABLED) {
   return value === "true";
 }
@@ -40,13 +61,14 @@ export interface ProductUsageEvent {
   occurred_at: string;
 }
 
-export function readStudioAnalyticsPreference(): WebAnalyticsPreference {
+export function readStudioAnalyticsPreference(userID: string): WebAnalyticsPreference {
   if (browserRequestsPrivacy()) return "blocked";
+  if (!userID) return "unset";
   try {
     if (typeof window === "undefined") return "unset";
-    const value = window.localStorage.getItem(preferenceKey);
+    const value = window.localStorage.getItem(scoped(preferenceKey, userID));
     if (value === "denied") return "denied";
-    return value === "granted" && window.localStorage.getItem(versionKey) === "1"
+    return value === "granted" && window.localStorage.getItem(scoped(versionKey, userID)) === "1"
       ? "granted"
       : "unset";
   } catch {
@@ -54,120 +76,141 @@ export function readStudioAnalyticsPreference(): WebAnalyticsPreference {
   }
 }
 
-function storeStudioAnalyticsPreference(value: "granted" | "denied") {
+function storeStudioAnalyticsPreference(userID: string, value: "granted" | "denied" | null) {
   try {
-    window.localStorage.setItem(preferenceKey, value);
-    window.localStorage.setItem(versionKey, "1");
+    if (value) {
+      window.localStorage.setItem(scoped(preferenceKey, userID), value);
+      window.localStorage.setItem(scoped(versionKey, userID), "1");
+    } else {
+      window.localStorage.removeItem(scoped(preferenceKey, userID));
+      window.localStorage.removeItem(scoped(versionKey, userID));
+    }
   } catch {
     // Unavailable storage fails closed for Studio collection.
   }
   if (typeof window !== "undefined") window.dispatchEvent?.(new Event(preferenceChanged));
 }
 
-function studioConsentEndpoint(apiBaseURL = "/api/v1") {
-  return `${apiBaseURL.replace(/\/$/, "")}/analytics/product-usage/consent`;
-}
-
-function clearStudioAnalyticsPreference() {
-  try {
-    window.localStorage.removeItem(preferenceKey);
-    window.localStorage.removeItem(versionKey);
-  } catch {
-    // Unavailable storage already fails closed.
-  }
-  if (typeof window !== "undefined") window.dispatchEvent?.(new Event(preferenceChanged));
-}
-
-function beginPreferenceMutation(intent: "granted" | "denied") {
+function beginPreferenceMutation(userID: string, intent: "granted" | "denied") {
   const token = crypto.randomUUID();
   try {
-    window.localStorage.setItem(preferenceMutationKey, token);
-    window.localStorage.setItem(preferenceIntentKey, intent);
+    window.localStorage.setItem(scoped(preferenceMutationKey, userID), token);
+    window.localStorage.setItem(scoped(preferenceIntentKey, userID), intent);
   } catch {
     // Same-tab sequencing still protects the preference when storage is unavailable.
   }
   return token;
 }
 
-function preferenceMutationIsCurrent(operation: number, token: string) {
+function preferenceMutationIsCurrent(userID: string, operation: number, token: string) {
   if (operation !== preferenceMutationSequence) return false;
   try {
-    const stored = window.localStorage.getItem(preferenceMutationKey);
+    const stored = window.localStorage.getItem(scoped(preferenceMutationKey, userID));
     return stored === null || stored === token;
   } catch {
     return true;
   }
 }
 
-function currentPreferenceIntent(): "granted" | "denied" | null {
+function currentPreferenceIntent(userID: string): "granted" | "denied" | null {
   try {
-    const value = window.localStorage.getItem(preferenceIntentKey);
+    const value = window.localStorage.getItem(scoped(preferenceIntentKey, userID));
     return value === "granted" || value === "denied" ? value : null;
   } catch {
     return null;
   }
 }
 
-function alignPreferenceIntentWithStoredChoice() {
+function alignPreferenceIntentWithStoredChoice(userID: string) {
   try {
-    const current = readStudioAnalyticsPreference();
+    const current = readStudioAnalyticsPreference(userID);
     if (current === "granted" || current === "denied")
-      window.localStorage.setItem(preferenceIntentKey, current);
-    else window.localStorage.removeItem(preferenceIntentKey);
+      window.localStorage.setItem(scoped(preferenceIntentKey, userID), current);
+    else window.localStorage.removeItem(scoped(preferenceIntentKey, userID));
   } catch {
     // Storage failure already leaves analytics collection closed unless a grant is readable.
   }
 }
 
-async function syncStudioAnalyticsPreference(status: "granted" | "denied", apiBaseURL?: string) {
+// Authenticated (Bearer + refresh-on-401) through the Studio API client. Never raw fetch.
+async function postConsent(
+  client: ProductUsageClient,
+  status: "granted" | "denied",
+  onUnavailable?: () => void,
+) {
   try {
-    const response = await fetch(studioConsentEndpoint(apiBaseURL), {
+    await client.request(consentPath, {
       method: "POST",
-      signal: AbortSignal.timeout(10000),
-      credentials: "include",
-      keepalive: true,
-      headers: { "Content-Type": "application/json", "X-Livento-Client": "studio-analytics" },
-      body: JSON.stringify({ status }),
+      body: { status, policy_version: policyVersion },
+      optional: true,
     });
-    return response.ok;
-  } catch {
-    // Analytics is optional. Server-side cookie enforcement remains authoritative.
+    return true;
+  } catch (error) {
+    // Analytics is optional: disabled/unauthorised hides the prompt, anything else stays silent.
+    if (productUsageErrorKind(error) === "off") onUnavailable?.();
     return false;
   }
 }
 
 export async function applyStudioAnalyticsPreference(
   requested: "granted" | "denied",
-  apiBaseURL?: string,
+  client: ProductUsageClient,
   enabled = productUsageEnabled(),
+  onUnavailable?: () => void,
 ): Promise<WebAnalyticsPreference> {
-  if (!enabled) return readStudioAnalyticsPreference();
+  const user = client.userID;
+  if (!enabled || !user) return readStudioAnalyticsPreference(user);
   const operation = ++preferenceMutationSequence;
   const effective = browserRequestsPrivacy() ? "denied" : requested;
-  const mutationToken = beginPreferenceMutation(effective);
+  const mutationToken = beginPreferenceMutation(user, effective);
   if (effective === "denied") {
-    storeStudioAnalyticsPreference("denied");
-    await syncStudioAnalyticsPreference("denied", apiBaseURL);
-    return preferenceMutationIsCurrent(operation, mutationToken)
+    // Withdrawal stops collection locally first, then tells the server (re-sent on next sync).
+    storeStudioAnalyticsPreference(user, "denied");
+    await postConsent(client, "denied", onUnavailable);
+    return preferenceMutationIsCurrent(user, operation, mutationToken)
       ? "denied"
-      : readStudioAnalyticsPreference();
+      : readStudioAnalyticsPreference(user);
   }
-  const synced = await syncStudioAnalyticsPreference("granted", apiBaseURL);
-  if (!preferenceMutationIsCurrent(operation, mutationToken)) {
-    if (currentPreferenceIntent() === "denied")
-      await syncStudioAnalyticsPreference("denied", apiBaseURL);
-    return readStudioAnalyticsPreference();
+  const synced = await postConsent(client, "granted", onUnavailable);
+  if (!preferenceMutationIsCurrent(user, operation, mutationToken)) {
+    if (currentPreferenceIntent(user) === "denied")
+      await postConsent(client, "denied", onUnavailable);
+    return readStudioAnalyticsPreference(user);
   }
   if (!synced) {
-    alignPreferenceIntentWithStoredChoice();
-    return readStudioAnalyticsPreference();
+    alignPreferenceIntentWithStoredChoice(user);
+    return readStudioAnalyticsPreference(user);
   }
-  storeStudioAnalyticsPreference("granted");
+  storeStudioAnalyticsPreference(user, "granted");
   return "granted";
+}
+
+// Reads the account's server-side choice once per Studio session. The local value is only a
+// cache: collection starts after this resolves "on". Any failure resolves "off" (no retry loop).
+export async function syncStudioAnalyticsConsent(
+  client: ProductUsageClient,
+  enabled = productUsageEnabled(),
+): Promise<"on" | "off"> {
+  const user = client.userID;
+  if (!enabled || !user || browserRequestsPrivacy()) return "off";
+  try {
+    const server = await client.request<{ status?: string }>(consentPath, { optional: true });
+    const local = readStudioAnalyticsPreference(user);
+    if (server?.status === "granted") {
+      // A local denial whose server write failed is still pending: finish the withdrawal.
+      if (local === "denied") await postConsent(client, "denied");
+      else storeStudioAnalyticsPreference(user, "granted");
+    } else if (server?.status === "denied") storeStudioAnalyticsPreference(user, "denied");
+    else if (local === "granted") storeStudioAnalyticsPreference(user, null);
+    return "on";
+  } catch {
+    return "off";
+  }
 }
 
 export interface ProductUsageCollectorOptions {
   enabled?: boolean;
+  userID: string;
   initialRouteKey: string;
   heartbeatIntervalMs?: number;
   flushDelayMs?: number;
@@ -207,7 +250,7 @@ export function createProductUsageCollector(options: ProductUsageCollectorOption
       return false;
     }
     if (stopped) return false;
-    if (readStudioAnalyticsPreference() !== "granted") {
+    if (readStudioAnalyticsPreference(options.userID) !== "granted") {
       stopped = true;
       discard();
       return false;
