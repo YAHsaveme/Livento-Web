@@ -221,7 +221,7 @@ export function ProductsPanel({
               </select>
             </label>
             <p className="products-help">
-              Tích các sản phẩm KOL AI sẽ giới thiệu trong phiên này rồi bấm lưu. Hãy chọn{" "}
+              Tích các sản phẩm người dẫn AI sẽ giới thiệu trong phiên này rồi bấm lưu. Hãy chọn{" "}
               <strong>trước khi bắt đầu chuẩn bị nội dung</strong>; sau đó danh sách của phiên được
               giữ nguyên để nội dung đã duyệt luôn khớp.
             </p>
@@ -331,7 +331,7 @@ export function ProductsPanel({
         {products && listed.length === 0 && (
           <div className="empty-state">
             <strong>Chưa có sản phẩm</strong>
-            <span>Thêm sản phẩm đầu tiên để KOL AI có gì để giới thiệu.</span>
+            <span>Thêm sản phẩm đầu tiên để người dẫn AI có gì để giới thiệu.</span>
           </div>
         )}
         {products && all.some((product) => product.status === "archived") && (
@@ -353,7 +353,7 @@ export function ProductsPanel({
                   <th scope="col">Giá</th>
                   <th scope="col">Tồn kho</th>
                   <th scope="col">Trạng thái</th>
-                  <th scope="col">KOL AI được nói</th>
+                  <th scope="col">Người dẫn AI được nói</th>
                   <th scope="col">
                     <span className="sr-only">Thao tác</span>
                   </th>

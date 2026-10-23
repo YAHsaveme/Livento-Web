@@ -3,7 +3,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { lockedReasonText, nextAvatarIndex } from "../../features/avatar-picker/logic";
 import type { AvatarCatalogItem } from "../../types";
 
-/** A catalog row plus a UI-only note shown when the card cannot be chosen (e.g. used by another KOL). */
+/** A catalog row plus a UI-only note shown when the card cannot be chosen (e.g. used by another host). */
 export type PickerItem = AvatarCatalogItem & { note?: string };
 
 function AvatarImage({ item }: { item: PickerItem }) {
@@ -81,8 +81,9 @@ export function AvatarPicker({
             <strong>{item.display_name}</strong>
             <span className="avatar-card__meta">
               {item.gender === "female" ? "Nữ" : item.gender === "male" ? "Nam" : item.gender}
-              {item.suggested_voice_id ? ` · Giọng sẽ dùng: ${item.suggested_voice_id}` : ""}
+              {item.suggested_voice_id ? ` · Giọng gợi ý: ${item.suggested_voice_id}` : ""}
             </span>
+            <small className="avatar-card__sample">Câu mẫu</small>
             <q>{item.sample_line}</q>
             {!item.eligible && (
               <span className="avatar-card__lock" id={`${idPrefix}-lock-${item.id}`}>

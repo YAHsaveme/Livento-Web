@@ -106,7 +106,7 @@ const roleLabels: Record<string, string> = {
 
 const sourceLabels: Record<string, string> = {
   frontend: "Giao diện",
-  "ai-host": "Nhân vật AI",
+  "ai-host": "Người dẫn AI",
   "platform-connector": "Kết nối nền tảng",
   moderation: "Kiểm duyệt",
   "stream-service": "Phiên livestream",

@@ -250,6 +250,8 @@ export function createProjectsActions(context: ProjectsContext) {
           platform_account_id: platformAccountID,
           priority: 78,
           auto_start: false,
+          // Without a status the API makes it "scheduled", which would present the placeholder start as a real plan.
+          status: "draft",
           scheduled_start_at: new Date(Date.now() + 30 * 60_000).toISOString(),
         }),
       (stream) => setStreams((current) => [stream, ...current]),
@@ -262,7 +264,7 @@ export function createProjectsActions(context: ProjectsContext) {
     choices: AvatarChoices,
   ): Promise<string | null> {
     if (hostIDs.length > maxStudioCastMembers) {
-      setToast(`Mỗi phiên hỗ trợ tối đa ${maxStudioCastMembers} KOL AI.`);
+      setToast(`Mỗi phiên hỗ trợ tối đa ${maxStudioCastMembers} người dẫn AI.`);
       return null;
     }
     const primaryHostID = hostIDs[0];
@@ -270,7 +272,7 @@ export function createProjectsActions(context: ProjectsContext) {
     const config = cast[0];
     if (!primaryHostID || !config || missingHostIDs.length > 0) {
       setToast(
-        "Mỗi KOL trong đội hình cần một cấu hình đang hoạt động. Hãy hoàn tất cấu hình trước khi tạo phiên.",
+        "Mỗi người dẫn trong đội hình cần một cấu hình đang hoạt động. Hãy hoàn tất cấu hình trước khi tạo phiên.",
       );
       return null;
     }
@@ -316,7 +318,7 @@ export function createProjectsActions(context: ProjectsContext) {
 
   async function saveStudioCast(hostIDs: string[], choices: AvatarChoices): Promise<boolean> {
     if (hostIDs.length > maxStudioCastMembers) {
-      setToast(`Mỗi phiên hỗ trợ tối đa ${maxStudioCastMembers} KOL AI.`);
+      setToast(`Mỗi phiên hỗ trợ tối đa ${maxStudioCastMembers} người dẫn AI.`);
       return false;
     }
     // Nothing changed: do not re-submit a choice the server may no longer accept for new picks
@@ -324,7 +326,7 @@ export function createProjectsActions(context: ProjectsContext) {
     if (sameCastChoices(selectedStream.cast, hostIDs, choices)) return true;
     if (!["draft", "scheduled"].includes(selectedStream.status)) {
       setToast(
-        "Phiên đã bắt đầu chuẩn bị nên không thể đổi đội hình. Hãy tạo phiên mới để chọn thêm KOL AI.",
+        "Phiên đã bắt đầu chuẩn bị nên không thể đổi đội hình. Hãy tạo phiên mới để chọn thêm người dẫn AI.",
       );
       return false;
     }
@@ -335,7 +337,7 @@ export function createProjectsActions(context: ProjectsContext) {
       choices,
     );
     if (missingHostIDs.length > 0) {
-      setToast("Mỗi KOL trong đội hình cần một cấu hình đang hoạt động trước khi lưu.");
+      setToast("Mỗi người dẫn trong đội hình cần một cấu hình đang hoạt động trước khi lưu.");
       return false;
     }
     const runtimeNeedsStop =
@@ -346,7 +348,7 @@ export function createProjectsActions(context: ProjectsContext) {
       !["stopped", "failed"].includes(liveAvatarSession.status);
     const updated = await runAction(
       "studio-cast-save",
-      "Lưu đội hình KOL AI",
+      "Lưu đội hình người dẫn AI",
       async () => {
         if (liveAvatarNeedsStop) await api.stopLiveAvatar(activeTenantID, selectedStream.id);
         if (runtimeNeedsStop) await api.stopAIRuntime(activeTenantID, selectedStream.id);

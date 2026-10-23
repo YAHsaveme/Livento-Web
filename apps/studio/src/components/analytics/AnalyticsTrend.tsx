@@ -5,7 +5,7 @@ const metricLabels: Record<AnalyticsMetric, string> = {
   engagements: "Tương tác",
   ai_requests: "Lượt AI",
   ai_failures: "Lỗi AI",
-  gpu_seconds: "Thời lượng KOL AI",
+  gpu_seconds: "Thời lượng người dẫn AI",
   tokens: "Lượt xử lý nội dung",
   moderation_flags: "Nội dung cần kiểm tra",
   usage: "Mức sử dụng",

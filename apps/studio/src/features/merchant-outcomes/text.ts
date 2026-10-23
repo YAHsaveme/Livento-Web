@@ -8,7 +8,7 @@ export function broadcastText(e: ExecutionData): string {
     return "Đang chuẩn bị: chưa phát cho người xem.";
   if (e.phase === "warming" || e.phase === "selling")
     return e.first_ai_broadcast
-      ? "KOL AI đã phát (ghi nhận nội bộ). Chưa xác nhận người xem trên Facebook."
+      ? "Người dẫn AI đã phát (ghi nhận nội bộ). Chưa xác nhận người xem trên Facebook."
       : "Đang khởi động: chưa ghi nhận phát sóng AI.";
   return phaseLabel(e.phase);
 }

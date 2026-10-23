@@ -88,6 +88,7 @@ export type StudioExperienceProps = {
     choices: AvatarChoices,
   ) => Promise<string | null>;
   onDuplicateProject: (sourceID: string) => Promise<string | null>;
+  onViewResult?: (sessionID: string) => void;
   onSaveProject: (input: {
     title?: string;
     script?: string;
