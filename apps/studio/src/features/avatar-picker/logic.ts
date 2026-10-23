@@ -12,6 +12,27 @@ export function choiceFromAvatar(item: AvatarCatalogItem): AvatarChoice {
   return { avatar_catalog_id: item.id, voice_id: item.suggested_voice_id ?? "" };
 }
 
+/** New avatar for a host: its suggested voice, or the voice the merchant already chose when `keepVoice` is set. */
+export function choiceForAvatar(item: AvatarCatalogItem, keepVoice?: string): AvatarChoice {
+  const choice = choiceFromAvatar(item);
+  return keepVoice === undefined ? choice : { ...choice, voice_id: keepVoice };
+}
+
+/** Changing the look of a host whose voice was customised needs a question first. */
+export function needsVoiceQuestion(
+  current: AvatarChoice | undefined,
+  currentAvatar: AvatarCatalogItem | undefined,
+  next: AvatarCatalogItem,
+): boolean {
+  const voice = current?.voice_id ?? "";
+  return (
+    Boolean(voice) &&
+    voice !== (currentAvatar?.suggested_voice_id ?? "") &&
+    Boolean(next.suggested_voice_id) &&
+    next.suggested_voice_id !== voice
+  );
+}
+
 /** The merchant overrides the voice of a choice; picking another avatar resets it via choiceFromAvatar. */
 export function withVoice(choice: AvatarChoice, voiceID: string): AvatarChoice {
   return { ...choice, voice_id: voiceID };
@@ -22,7 +43,7 @@ export interface VoiceOption {
   label: string;
 }
 
-export const defaultVoiceLabel = "Giọng mặc định của KOL";
+export const defaultVoiceLabel = "Giọng mặc định của người dẫn";
 
 /**
  * Select options. The first one ("") clears the per-session voice so the cast omits voice_id and the API falls back
@@ -150,5 +171,5 @@ export function nextAvatarIndex(
 }
 
 export const lockedReasonText: Record<string, string> = {
-  plan_required: "Cần nâng cấp gói để dùng nhân vật này",
+  plan_required: "Cần nâng cấp gói để dùng diện mạo này",
 };

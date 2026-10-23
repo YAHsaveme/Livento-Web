@@ -48,8 +48,8 @@ export function FirstRunSetup({
         ) : (
           <>
             <p>
-              Workspace này chưa có KOL AI. Chỉ chủ sở hữu hoặc quản trị viên mới tạo được. Hãy nhờ
-              họ thiết lập, hoặc đăng nhập bằng tài khoản có quyền đó.
+              Workspace này chưa có người dẫn AI. Chỉ chủ sở hữu hoặc quản trị viên mới tạo được.
+              Hãy nhờ họ thiết lập, hoặc đăng nhập bằng tài khoản có quyền đó.
             </p>
             <a href="/">Về trang chủ</a>
           </>

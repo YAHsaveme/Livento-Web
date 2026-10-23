@@ -49,17 +49,17 @@ export function AIHostPanel({
 
   return (
     <div className="ai-host-layout">
-      <Panel title="Hồ sơ KOL AI" icon={Bot}>
+      <Panel title="Hồ sơ người dẫn AI" icon={Bot}>
         {canEdit && (
           <>
             <div className="form-grid">
               <label>
-                Tên nhân vật
+                Tên người dẫn mới
                 <input
                   value={hostName}
                   onChange={(event) => setHostName(event.target.value)}
                   maxLength={120}
-                  placeholder="Tên KOL AI"
+                  placeholder="Tên người dẫn AI"
                 />
               </label>
               <label>
@@ -75,7 +75,7 @@ export function AIHostPanel({
             <div className="button-row">
               <ActionButton
                 icon={Bot}
-                label="Tạo KOL AI"
+                label="Tạo người dẫn AI"
                 busy={busyAction === "ai-host-create"}
                 onClick={createHost}
                 compact
@@ -84,15 +84,15 @@ export function AIHostPanel({
           </>
         )}
         <p>
-          Tên này là tên người dẫn livestream của bạn. Hình ảnh và giọng đọc chọn riêng cho từng
+          Tên này dùng trong lời giới thiệu của người dẫn. Diện mạo và giọng nói chọn riêng cho từng
           phiên.
         </p>
         <div className="host-profile">
-          <img src={aiHostAsset} alt="Bản xem trước nhân vật AI LIVENTO" />
+          <img src={aiHostAsset} alt="Bản xem trước người dẫn AI LIVENTO" />
           <div>
             <h3>{activeHost.name}</h3>
             <p>{activeHost.description}</p>
-            <StatusPill label={`${hosts.length} KOL AI`} tone="info" />
+            <StatusPill label={`${hosts.length} người dẫn AI`} tone="info" />
           </div>
         </div>
         {canEdit && (

@@ -54,10 +54,10 @@ export function AIHostProfileEditor({
           Đổi tên
         </button>
       ) : (
-        <form onSubmit={save} aria-label="Sửa hồ sơ KOL" noValidate>
+        <form onSubmit={save} aria-label="Sửa hồ sơ người dẫn" noValidate>
           <div className="form-grid">
             <label>
-              Tên KOL
+              Tên người dẫn
               <input
                 autoFocus
                 value={name}
@@ -94,7 +94,7 @@ export function AIHostProfileEditor({
           </div>
         </form>
       )}
-      {saved && <p role="status">Đã cập nhật hồ sơ KOL.</p>}
+      {saved && <p role="status">Đã cập nhật hồ sơ người dẫn.</p>}
     </>
   );
 }

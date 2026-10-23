@@ -156,7 +156,7 @@ export function StudioVoicePanel({
           <Mic2 size={17} />
         </span>
         <div>
-          <strong id="studio-voice-title">Giọng KOL</strong>
+          <strong id="studio-voice-title">Giọng người dẫn</strong>
           <small>Dùng cho lời dẫn và trả lời trực tiếp</small>
         </div>
         <button
@@ -178,7 +178,7 @@ export function StudioVoicePanel({
           onChange={(event) => onSelect(event.target.value)}
           disabled={state === "loading" || busy}
         >
-          <option value="">Giọng mặc định của KOL</option>
+          <option value="">Giọng mặc định của người dẫn</option>
           {profiles.map((profile) => (
             <option key={profile.id} value={profile.id}>
               {profile.display_name} · {voiceKindLabel(profile)}

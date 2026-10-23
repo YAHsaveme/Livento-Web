@@ -265,7 +265,7 @@ const cases = {
     config: { ...withRoutes(ok(fixtures[ENDED])), flag: false },
     check: async (body, page) => {
       assert.equal(await page.getByTestId("merchant-outcomes").count(), 0);
-      assert.match(body, /Điều khiển cứu hộ KOL AI/);
+      assert.match(body, /Điều khiển cứu hộ người dẫn AI/);
     },
     after: (requests) =>
       assert.equal(

@@ -161,7 +161,7 @@ test("the KOL step offers the picker per selected host", () => {
     "utf8",
   );
   assert.match(source, /<AvatarPicker/);
-  assert.match(source, /Nhân vật AI cho/);
+  assert.match(source, /Người dẫn AI/);
   const picker = readFileSync(
     new URL("../src/components/studio/AvatarPicker.tsx", import.meta.url),
     "utf8",
@@ -190,7 +190,7 @@ test("the wizard is single-KOL and shows loading and the current choice in plain
   );
   assert.match(step, /const maxCastSize = 1;/);
   assert.match(step, /role="status"/);
-  assert.match(step, /Đang chọn:/);
+  assert.match(step, /Diện mạo/);
   assert.doesNotMatch(step, /Mặc định cho phiên này|Đồng dẫn/);
   const picker = readFileSync(
     new URL("../src/components/studio/AvatarPicker.tsx", import.meta.url),

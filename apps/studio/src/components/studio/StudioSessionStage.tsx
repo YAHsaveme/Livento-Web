@@ -19,7 +19,7 @@ const vinhTienCampaign = {
         "Phân tích cơ hội",
         "Thông tin tư vấn",
         "Kêu gọi hành động",
-        "Hai KOL kết phiên",
+        "Hai người dẫn kết phiên",
       ][index] || `Phần ${index + 1}`,
   })),
 };

@@ -66,8 +66,8 @@ export function CommandCenter({
           </div>
           <h2>Điều hành phiên bán hàng AI tại một nơi.</h2>
           <p>
-            Theo dõi KOL AI, kênh phát, bình luận và nội dung đã duyệt trên cùng một màn hình để đội
-            ngũ phối hợp nhanh và an toàn.
+            Theo dõi người dẫn AI, kênh phát, bình luận và nội dung đã duyệt trên cùng một màn hình
+            để đội ngũ phối hợp nhanh và an toàn.
           </p>
           <div className="command-actions">
             <ActionButton
@@ -134,7 +134,7 @@ export function CommandCenter({
 
       <section className="split-area">
         <Panel
-          title="Nội dung KOL AI"
+          title="Nội dung người dẫn AI"
           icon={FileText}
           action={<StatusPill label={configStatusLabel(activeConfig.status)} tone="info" />}
         >

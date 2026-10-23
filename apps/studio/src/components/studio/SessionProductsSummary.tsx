@@ -151,7 +151,7 @@ export function SessionProductsSummary({
     <section className="session-products-summary" aria-label="Sản phẩm của phiên">
       <div className="session-products-head">
         <strong>
-          <Package size={15} aria-hidden="true" /> Sản phẩm KOL AI sẽ giới thiệu
+          <Package size={15} aria-hidden="true" /> Sản phẩm người dẫn AI sẽ giới thiệu
           {state === "ready" ? ` (${picked.length})` : ""}
         </strong>
       </div>
@@ -166,7 +166,7 @@ export function SessionProductsSummary({
           </small>
           {picked.length === 0 && (
             <small className="session-products-empty">
-              Chưa chọn sản phẩm nào. KOL AI chưa có gì để giới thiệu trong phiên này.
+              Chưa chọn sản phẩm nào. Người dẫn AI chưa có gì để giới thiệu trong phiên này.
             </small>
           )}
           {picked.length > 0 && (

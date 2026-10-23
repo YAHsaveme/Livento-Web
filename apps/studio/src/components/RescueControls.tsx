@@ -267,7 +267,7 @@ export function RescueControls({
 
   return (
     <Panel
-      title="Điều khiển cứu hộ KOL AI"
+      title="Điều khiển cứu hộ người dẫn AI"
       icon={ShieldAlert}
       action={
         !holdKnown ? (
@@ -281,8 +281,8 @@ export function RescueControls({
     >
       <p>
         Tạm giữ AI dừng lời nói ở điểm an toàn; tín hiệu Facebook Live vẫn tiếp tục phát và credit
-        vẫn được tính khi phiên hoạt động. Chọn Tiếp tục AI để KOL nói tiếp, hoặc Kết thúc để dừng
-        phiên.
+        vẫn được tính khi phiên hoạt động. Chọn Tiếp tục AI để người dẫn nói tiếp, hoặc Kết thúc để
+        dừng phiên.
       </p>
       <div className="command-actions">
         <ActionButton

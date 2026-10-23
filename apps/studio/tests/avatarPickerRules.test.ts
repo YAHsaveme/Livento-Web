@@ -58,3 +58,19 @@ test("the picker of one KOL sees which avatars the others use", () => {
   assert.deepEqual(takenByOthers("h1", choices), { b: "h2" });
   assert.deepEqual(takenByOthers("h3", choices), { a: "h1", b: "h2" });
 });
+
+test("changing the look keeps the chosen voice in one update, or takes the suggested one", async () => {
+  const { choiceForAvatar, needsVoiceQuestion } =
+    await import("../src/features/avatar-picker/logic.ts");
+  const a = { id: "a", suggested_voice_id: "Hải Đăng" } as never;
+  const b = { id: "b", suggested_voice_id: "Trúc Ly" } as never;
+  assert.deepEqual(choiceForAvatar(b, "Hải Đăng"), {
+    avatar_catalog_id: "b",
+    voice_id: "Hải Đăng",
+  });
+  assert.deepEqual(choiceForAvatar(b), { avatar_catalog_id: "b", voice_id: "Trúc Ly" });
+  assert.equal(needsVoiceQuestion({ avatar_catalog_id: "a", voice_id: "Hải Đăng" }, a, b), false);
+  assert.equal(needsVoiceQuestion({ avatar_catalog_id: "a", voice_id: "Khác" }, a, b), true);
+  assert.equal(needsVoiceQuestion({ avatar_catalog_id: "a", voice_id: "Trúc Ly" }, a, b), false);
+  assert.equal(needsVoiceQuestion({ avatar_catalog_id: "a", voice_id: "" }, a, b), false);
+});

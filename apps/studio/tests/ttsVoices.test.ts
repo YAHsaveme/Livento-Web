@@ -77,7 +77,7 @@ test("the overridden voice is what the cast sends", () => {
 
 test("options always start with the clear-override option; a missing current voice follows it", () => {
   const voices = [{ id: "a", name: "A" }];
-  const clear = { id: "", label: "Giọng mặc định của KOL" };
+  const clear = { id: "", label: "Giọng mặc định của người dẫn" };
   assert.deepEqual(voiceOptions(voices, "a"), [clear, { id: "a", label: "A" }]);
   assert.deepEqual(voiceOptions(voices, ""), [clear, { id: "a", label: "A" }]);
   assert.deepEqual(voiceOptions(voices, "zz"), [

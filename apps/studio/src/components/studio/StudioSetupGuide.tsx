@@ -39,10 +39,10 @@ function streamActionLabel(status: StreamSession["status"]) {
 export function StudioSetupGuide(props: StudioSetupGuideProps) {
   const steps: GuideStep[] = [
     {
-      title: "Chuẩn bị KOL AI",
+      title: "Chuẩn bị người dẫn AI",
       text: "Kiểm tra hình ảnh, giọng nói và khởi động người dẫn.",
       done: props.runtimeActive,
-      actionLabel: props.runtimeActive ? "Đã sẵn sàng" : "Khởi động KOL AI",
+      actionLabel: props.runtimeActive ? "Đã sẵn sàng" : "Khởi động người dẫn AI",
       disabled:
         !props.canOperate ||
         !props.runtimeReady ||
@@ -75,7 +75,7 @@ export function StudioSetupGuide(props: StudioSetupGuideProps) {
     },
     {
       title: "Kiểm tra và phát",
-      text: "Xác nhận lần cuối trước khi đưa KOL AI lên sóng.",
+      text: "Xác nhận lần cuối trước khi đưa người dẫn AI lên sóng.",
       done: props.stream.status === "live",
       actionLabel: streamActionLabel(props.stream.status),
       disabled:
