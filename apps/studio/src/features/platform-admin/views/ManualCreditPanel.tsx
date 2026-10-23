@@ -6,12 +6,12 @@ import {
   readTenantCreditSummary,
   reconcileCreditCommand,
 } from "../client";
+import { creditsFromMs } from "../creditFormat";
 import { creditCommandFinished, creditGranted, type CreditSummary } from "../creditContracts";
 import { createCreditWorkflow, creditActionError, emptyCreditState } from "../creditWorkflow";
 import { hasPlatformClaim, platformSession } from "../session";
 
-const balance = (s: CreditSummary) =>
-  `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 3 }).format(s.balance_ms / 60000)} phút`;
+const balance = (s: CreditSummary) => `${creditsFromMs(s.balance_ms)} credit`;
 export function ManualCreditPanel({
   token,
   preview = false,
@@ -79,7 +79,7 @@ export function ManualCreditPanel({
       aria-labelledby="admin-manual-credit-title"
       aria-busy={state.busy}
     >
-      <h3 id="admin-manual-credit-title">Cấp Live Credit thủ công</h3>
+      <h3 id="admin-manual-credit-title">Cấp credit thủ công</h3>
       <p>
         Tạo lệnh để xem lại trước. Credit chỉ được gửi khi xác nhận cấp ở bước 2. Không nhập thông
         tin liên hệ riêng tư vào lý do.
@@ -130,7 +130,7 @@ export function ManualCreditPanel({
         >
           <fieldset disabled={disabled || state.uncertain}>
             <legend>Bước 1: Tạo lệnh nháp</legend>
-            <label htmlFor="admin-credit-minutes">Số phút cấp</label>
+            <label htmlFor="admin-credit-minutes">Số credit cấp</label>
             <input
               id="admin-credit-minutes"
               type="number"
@@ -163,7 +163,7 @@ export function ManualCreditPanel({
             <dd>{command.tenant_id}</dd>
             <dt>Mã lệnh</dt>
             <dd>{command.id}</dd>
-            <dt>Số phút</dt>
+            <dt>Số credit</dt>
             <dd>{command.minutes}</dd>
             <dt>Lý do</dt>
             <dd>{command.reason}</dd>
@@ -180,14 +180,14 @@ export function ManualCreditPanel({
                   disabled={disabled || state.uncertain}
                   onChange={(e) => setConfirmed(e.target.checked)}
                 />
-                Tôi xác nhận tenant, số phút và lý do; thao tác này cấp credit thật.
+                Tôi xác nhận tenant, số credit và lý do; thao tác này cấp credit thật.
               </label>
               <button
                 type="button"
                 disabled={disabled || !confirmed || state.uncertain}
                 onClick={() => perform(() => workflow.dispatch(confirmed))}
               >
-                Xác nhận cấp Live Credit
+                Xác nhận cấp credit
               </button>
             </>
           ) : null}

@@ -7,6 +7,7 @@ import {
   type ContactRevealResult,
 } from "../contracts";
 import type { CreditSummary } from "../creditContracts";
+import { creditsFromMs } from "../creditFormat";
 
 export interface CustomerDetailApi {
   read: (id: string, signal: AbortSignal) => Promise<AdminCustomerDetailV2>;
@@ -25,8 +26,7 @@ const creditReadLimit = 10;
 const datetime = (value: string) =>
   new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 const number = (value: number) => new Intl.NumberFormat("vi-VN").format(value);
-const minutes = (ms: number) =>
-  `${new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 3 }).format(ms / 60000)} phút`;
+const minutes = (ms: number) => `${creditsFromMs(ms)} credit`;
 const roleLabels: Record<string, string> = {
   owner: "Chủ doanh nghiệp",
   admin: "Quản trị",

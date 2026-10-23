@@ -356,7 +356,9 @@ function MerchantApp() {
   // Per optional part: "loading" until it answers, "error" when it failed or timed out, absent = ready.
   const [optionalState, setOptionalState] = useState<Partial<Record<StartupKey, StartupState>>>({});
   const optionalGate = useRef(createRequestGate());
-  const [analyticsWebTraffic, setAnalyticsWebTraffic] = useState<WebTrafficReport | null>(null);
+  const [analyticsWebTraffic, setAnalyticsWebTraffic] = useState<WebTrafficReport | "error" | null>(
+    null,
+  );
   const [analyticsMetric, setAnalyticsMetric] = useState<AnalyticsMetric>("engagements");
   // Activity is kept per workspace|session so A -> B -> A returns A's own timeline.
   const [activityMap, setActivityMap] = useState<Record<string, ActivityEvent[]>>({});

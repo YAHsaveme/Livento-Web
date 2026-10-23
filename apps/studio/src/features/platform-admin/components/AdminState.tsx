@@ -1,4 +1,5 @@
 export type AdminStateKind = "loading" | "forbidden" | "disabled" | "unavailable";
+type Copy = { title: string; detail?: string };
 const copy: Record<AdminStateKind, { title: string; detail: string }> = {
   loading: { title: "Đang tải dữ liệu", detail: "LIVENTO đang xác minh số liệu mới nhất." },
   forbidden: {
@@ -14,15 +15,32 @@ const copy: Record<AdminStateKind, { title: string; detail: string }> = {
     detail: "Chưa thể xác minh số liệu. Vui lòng thử lại sau.",
   },
 };
-export function AdminState({ kind }: { kind: AdminStateKind }) {
-  const message = copy[kind];
+/**
+ * `text` overrides the wording per state (each screen says what "not enabled" means for it);
+ * `onRetry` adds "Thử lại" to the failure state only.
+ */
+export function AdminState({
+  kind,
+  text,
+  onRetry,
+}: {
+  kind: AdminStateKind;
+  text?: Partial<Record<AdminStateKind, Copy>>;
+  onRetry?: () => void;
+}) {
+  const message = { ...copy[kind], ...text?.[kind] };
   return (
     <section
       className={`platform-admin__state platform-admin__state--${kind}`}
       role={kind === "loading" ? "status" : "alert"}
     >
       <h2>{message.title}</h2>
-      <p>{message.detail}</p>
+      {message.detail ? <p>{message.detail}</p> : null}
+      {kind === "unavailable" && onRetry ? (
+        <button type="button" className="platform-admin__ghost" onClick={onRetry}>
+          Thử lại
+        </button>
+      ) : null}
     </section>
   );
 }

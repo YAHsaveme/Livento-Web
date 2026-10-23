@@ -51,26 +51,33 @@ const views = [
   "revenue",
   "users",
   "merchants",
-  "feedback",
   "customer-care",
+  "feedback",
+  "survey",
   "web-analytics",
   "studio-usage",
-  "realtime",
   "geography",
   "livestream",
   "ai-quality",
+  "notifications",
   "credit-costs",
   "data-quality",
   "avatars",
   "audit-security",
 ];
-const detailView = { users: "users", feedback: "feedback", "survey-contacts": "feedback" };
+const detailView = {
+  users: "users",
+  feedback: "customer-care",
+  "survey-contacts": "customer-care",
+};
 const headingIDs = {
   overview: "admin-overview-title",
   revenue: "admin-revenue-title",
   users: "admin-users-title",
   merchants: "admin-merchants-title",
   feedback: "admin-feedback-title",
+  survey: "admin-survey-contacts-title",
+  notifications: "admin-notifications-title",
   "customer-care": "admin-customer-care-title",
   "web-analytics": "admin-web-title",
   "studio-usage": "admin-studio-usage-title",
@@ -320,6 +327,16 @@ async function communicationsPanel(state, scenario = "measured") {
 }
 async function navigate(state, view) {
   const { page } = state;
+  // "Góp ý" and "Khảo sát" are tabs inside "Chăm sóc khách hàng", which owns the menu entry.
+  const careTabs = { feedback: "Góp ý", survey: "Khảo sát" };
+  if (careTabs[view]) {
+    if (!(await page.locator("#admin-care-tab-feedback").count()))
+      await navigate(state, "customer-care");
+    await page.getByRole("tab", { name: careTabs[view], exact: true }).click();
+    await settle(state);
+    await page.locator(`#${headingIDs[view]}`).waitFor();
+    return;
+  }
   const current = await page.locator(".platform-admin__navigation-compact select").inputValue();
   if (current === view) {
     // A native select does not fire change for its already-selected option.
@@ -692,7 +709,7 @@ async function routeMatrix(enabled) {
       if (width >= 1024) {
         assert.deepEqual(
           await state.page.locator(".platform-admin__navigation-groups h2").allTextContents(),
-          ["Kinh doanh", "Tăng trưởng", "Sản phẩm & vận hành", "Quản trị"],
+          ["Kinh doanh", "Phân tích", "Vận hành", "Hệ thống"],
         );
         assert.equal(await state.page.locator("[data-admin-view]").count(), 16);
         assert.ok(
@@ -733,7 +750,7 @@ async function routeMatrix(enabled) {
             const overview = state.page.locator(".platform-admin__overview");
             const live = overview.locator(".platform-admin__metric-card").filter({
               has: state.page.getByRole("heading", {
-                name: "Phiên đang ở trạng thái live",
+                name: "Phiên đang live",
                 exact: true,
               }),
             });
@@ -767,8 +784,8 @@ async function routeMatrix(enabled) {
                 .count(),
               44,
             );
-            await communicationsPanel(state);
           }
+          if (view === "notifications") await communicationsPanel(state);
           if (view === "geography") {
             const coverage = state.page.locator(".platform-admin__metric-card").filter({
               has: state.page.getByRole("heading", { name: "Độ phủ khu vực", exact: true }),
@@ -1049,7 +1066,7 @@ async function behaviorChecks(enabled, disabled) {
         ),
       );
       await page.getByText("Thanh toán gần nhất (giờ Việt Nam)", { exact: true }).waitFor();
-      await navigate(state, "feedback");
+      await navigate(state, "survey");
       const survey = page.locator('section[aria-labelledby="admin-survey-contacts-title"]');
       assert.ok((await survey.textContent()).includes(maskedEmail));
       assert.ok(!(await survey.textContent()).includes(maskedPhone));
@@ -1085,6 +1102,7 @@ async function behaviorChecks(enabled, disabled) {
       await page.getByRole("combobox", { name: "Kênh liên hệ", exact: true }).selectOption("email");
       await page.getByText("Trang ứng viên 1", { exact: true }).waitFor();
       await settle(state);
+      await navigate(state, "feedback");
       await page
         .getByRole("navigation", { name: "Phân trang góp ý" })
         .getByRole("button", { name: "Trang sau" })
@@ -1133,13 +1151,20 @@ async function behaviorChecks(enabled, disabled) {
             .count(),
           2,
         );
-      for (const view of ["users", "feedback", "web-analytics", "data-quality", "geography"]) {
+      for (const view of [
+        "users",
+        "feedback",
+        "web-analytics",
+        "data-quality",
+        "notifications",
+        "geography",
+      ]) {
         await navigate(state, view);
         if (scenario === "empty" && view === "users")
           await page.getByText("Không có khách hàng phù hợp.", { exact: true }).waitFor();
         if (scenario === "empty" && view === "feedback")
-          await page.getByText("Không có góp ý phù hợp.", { exact: true }).waitFor();
-        if (view === "data-quality") await communicationsPanel(state, scenario);
+          await page.getByText("Chưa có góp ý.", { exact: true }).waitFor();
+        if (view === "notifications") await communicationsPanel(state, scenario);
         await noOverflow(page);
         await privacy(state);
       }

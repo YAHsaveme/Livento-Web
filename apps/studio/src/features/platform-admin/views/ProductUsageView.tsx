@@ -23,7 +23,7 @@ function retentionMetric(retention: AnalyticsRetentionV2) {
 export function ProductUsageView({ state }: { state: AdminQueryState<AnalyticsSurfaceReportV2> }) {
   return (
     <section aria-labelledby="admin-studio-usage-title">
-      <h2 id="admin-studio-usage-title">Mức sử dụng Studio</h2>
+      <h2 id="admin-studio-usage-title">Studio</h2>
       <p>
         Chỉ gồm người dùng đã đồng ý đo lường Studio, đã đăng nhập và có hoạt động; không trộn với
         khách truy cập website.

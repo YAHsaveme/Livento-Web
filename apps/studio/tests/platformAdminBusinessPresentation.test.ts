@@ -1391,7 +1391,7 @@ for (const config of [
     offsetSetter: "setSurveyOffset",
     filters: "surveySelection",
     offset: "surveyOffset",
-    view: "feedback",
+    view: "survey",
     initial: { channel: "email", cohort: "feedback_followup" },
     next: { channel: "phone", cohort: "new_customer" },
   },
