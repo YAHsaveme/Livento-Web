@@ -1,10 +1,26 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { afterEach, test } from "node:test";
-import { applyStudioAnalyticsPreference as applyPreference } from "../src/analytics/productUsage.ts";
+import {
+  applyStudioAnalyticsPreference as applyPreference,
+  type ProductUsageClient,
+} from "../src/analytics/productUsage.ts";
 
-const applyStudioAnalyticsPreference = (value: "granted" | "denied", base?: string) =>
-  applyPreference(value, base, true);
+const USER = "11111111-1111-4111-8111-111111111111";
+const requests: string[] = [];
+function client(fail?: number): ProductUsageClient {
+  return {
+    userID: USER,
+    async request(path) {
+      requests.push(path);
+      if (fail) throw Object.assign(new Error("x"), { status: fail, code: "HTTP_ERROR" });
+      return {} as never;
+    },
+  };
+}
+const applyStudioAnalyticsPreference = (value: "granted" | "denied", c = client()) =>
+  applyPreference(value, c, true);
+const prefKey = `livento.studio.analytics.preference.${USER}`;
 
 class MemoryStorage {
   #values = new Map<string, string>();
@@ -45,7 +61,7 @@ function browser(marketingGranted = false) {
     localStorage.setItem("livento.analytics.preference", "granted");
     localStorage.setItem("livento.analytics.preference.version", "2");
   }
-  const requests: string[] = [];
+  requests.length = 0;
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     value: {
@@ -59,27 +75,20 @@ function browser(marketingGranted = false) {
     configurable: true,
     value: { doNotTrack: "0", globalPrivacyControl: false },
   });
-  Object.defineProperty(globalThis, "fetch", {
-    configurable: true,
-    value: (url: string) => {
-      requests.push(url);
-      return Promise.resolve(new Response(null, { status: 204 }));
-    },
-  });
   return { localStorage, requests };
 }
 
 test("Studio consent never changes Website analytics preference", async () => {
   const fresh = browser(false);
   assert.equal(await applyStudioAnalyticsPreference("granted"), "granted");
-  assert.equal(fresh.localStorage.getItem("livento.studio.analytics.preference"), "granted");
+  assert.equal(fresh.localStorage.getItem(prefKey), "granted");
   assert.equal(fresh.localStorage.getItem("livento.analytics.preference"), null);
   assert.equal(fresh.localStorage.getItem("livento.analytics.preference.version"), null);
-  assert.deepEqual(fresh.requests, ["/api/v1/analytics/product-usage/consent"]);
+  assert.deepEqual(fresh.requests, ["/analytics/product-usage/consent"]);
 
   const marketing = browser(true);
   assert.equal(await applyStudioAnalyticsPreference("denied"), "denied");
-  assert.equal(marketing.localStorage.getItem("livento.studio.analytics.preference"), "denied");
+  assert.equal(marketing.localStorage.getItem(prefKey), "denied");
   assert.equal(marketing.localStorage.getItem("livento.analytics.preference"), "granted");
   assert.equal(marketing.localStorage.getItem("livento.analytics.preference.version"), "2");
 });
@@ -100,39 +109,23 @@ test("Studio consent endpoint is proxied to analytics-service in local developme
   );
 });
 
-test("Studio consent uses the configured API base and failed grant stays unset", async () => {
-  const crossOrigin = browser(false);
-  assert.equal(
-    await applyStudioAnalyticsPreference("granted", "https://api.livento.test/api/v1"),
-    "granted",
-  );
-  assert.deepEqual(crossOrigin.requests, [
-    "https://api.livento.test/api/v1/analytics/product-usage/consent",
-  ]);
-
+test("failed Studio grant stays unset", async () => {
   const failed = browser(false);
-  Object.defineProperty(globalThis, "fetch", {
-    configurable: true,
-    value: (url: string) => {
-      failed.requests.push(url);
-      return Promise.resolve(new Response(null, { status: 503 }));
-    },
-  });
+  assert.equal(await applyStudioAnalyticsPreference("granted", client(503)), "unset");
+  assert.equal(failed.localStorage.getItem(prefKey), null);
   assert.equal(
-    await applyStudioAnalyticsPreference("granted", "https://api.livento.test/api/v1"),
-    "unset",
+    failed.localStorage.getItem(`${prefKey.replace("preference", "preference.version")}`),
+    null,
   );
-  assert.equal(failed.localStorage.getItem("livento.studio.analytics.preference"), null);
-  assert.equal(failed.localStorage.getItem("livento.studio.analytics.preference.version"), null);
 });
 
-test("MerchantApp passes its API base into both Studio consent surfaces", async () => {
+test("MerchantApp passes its API client into both Studio consent surfaces", async () => {
   const component = await readFile(
     new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url),
     "utf8",
   );
   const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
-  assert.match(component, /apiBaseURL:\s*string/);
-  assert.match(component, /applyStudioAnalyticsPreference\(value,\s*apiBaseURL\)/);
-  assert.equal((app.match(/apiBaseURL=\{api\.baseURL\}/g) ?? []).length, 2);
+  assert.match(component, /client:\s*ProductUsageClient/);
+  assert.match(component, /applyStudioAnalyticsPreference\(value,\s*client/);
+  assert.equal((app.match(/client=\{api\}/g) ?? []).length, 2);
 });
