@@ -29,7 +29,7 @@ export interface FirstRunClient {
 
 export const defaultFirstRunHost = {
   name: "Trúc Ly",
-  description: "KOL AI bán hàng livestream",
+  description: "Người dẫn AI bán hàng livestream",
 };
 
 export const defaultKolConfig: Partial<AIHostConfig> = {
@@ -43,7 +43,7 @@ export const defaultKolConfig: Partial<AIHostConfig> = {
   },
   prompt_config: {
     system_prompt:
-      "Bạn là KOL AI livestream bán hàng. Luôn dùng thông tin sản phẩm, tồn kho, giá và chính sách đã được hệ thống cung cấp trước khi trả lời.",
+      "Bạn là người dẫn AI livestream bán hàng. Luôn dùng thông tin sản phẩm, tồn kho, giá và chính sách đã được hệ thống cung cấp trước khi trả lời.",
     max_duration_sec: 180,
     banned_keywords: ["cam kết chữa khỏi", "giá rẻ nhất thị trường", "bảo đảm lợi nhuận"],
   },

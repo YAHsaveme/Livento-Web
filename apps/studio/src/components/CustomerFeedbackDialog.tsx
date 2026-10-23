@@ -12,7 +12,7 @@ const categoryLabels: Array<{ value: CustomerFeedbackCategory; label: string }> 
   { value: "usability", label: "Dễ sử dụng" },
   { value: "product", label: "Sản phẩm LIVENTO" },
   { value: "livestream", label: "Livestream" },
-  { value: "ai_quality", label: "Chất lượng KOL AI" },
+  { value: "ai_quality", label: "Chất lượng người dẫn AI" },
   { value: "billing", label: "Thanh toán & gói dịch vụ" },
   { value: "support", label: "Hỗ trợ" },
   { value: "other", label: "Khác" },

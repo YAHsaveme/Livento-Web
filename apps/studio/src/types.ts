@@ -216,6 +216,9 @@ export interface StreamSession {
   scheduled_end_at?: string;
   actual_start_at?: string;
   actual_end_at?: string;
+  /** Meaning-aware time from the API (when present): the moment to show and what it means. */
+  display_at?: string;
+  time_kind?: "created" | "scheduled" | "started" | "ended" | "failed" | "canceled";
   metadata?: Record<string, unknown>;
   cast?: StreamCastMember[];
   created_at?: string;

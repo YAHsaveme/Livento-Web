@@ -40,7 +40,7 @@ export const modules: BackendModule[] = [
     key: "live-studio",
     label: "Live Studio",
     description:
-      "Xem KOL AI, điều hành phiên, theo dõi khách xem, bình luận, kiểm duyệt và các kênh phát tại một nơi.",
+      "Xem người dẫn AI, điều hành phiên, theo dõi khách xem, bình luận, kiểm duyệt và các kênh phát tại một nơi.",
     readiness: 90,
     risk: "high",
     endpoints: [
@@ -59,8 +59,8 @@ export const modules: BackendModule[] = [
   },
   {
     key: "ai-host",
-    label: "Nhân vật AI",
-    description: "Quản lý diện mạo, giọng nói, phong cách tư vấn và nội dung của KOL AI.",
+    label: "Người dẫn AI",
+    description: "Quản lý diện mạo, giọng nói, phong cách tư vấn và nội dung của người dẫn AI.",
     readiness: 88,
     risk: "medium",
     endpoints: ["/api/v1/workspaces/{tenantID}/ai-hosts/"],
@@ -69,7 +69,7 @@ export const modules: BackendModule[] = [
     key: "products",
     label: "Sản phẩm",
     description:
-      "Thêm sản phẩm, giá, tồn kho và các thông tin KOL AI được phép nói. AI chỉ dùng thông tin bạn đã duyệt.",
+      "Thêm sản phẩm, giá, tồn kho và các thông tin người dẫn AI được phép nói. AI chỉ dùng thông tin bạn đã duyệt.",
     readiness: 80,
     risk: "medium",
     endpoints: ["/api/v1/workspaces/{tenantID}/products/"],
@@ -97,7 +97,7 @@ export const modules: BackendModule[] = [
   },
   {
     key: "moderation",
-    label: "Kiểm duyệt",
+    label: "Bình luận cần duyệt",
     description:
       "Đánh giá quy tắc, hàng đợi kiểm duyệt, quyết định duyệt hoặc chặn và lịch sử truy vết nội dung nhạy cảm.",
     readiness: 91,
@@ -120,7 +120,7 @@ export const modules: BackendModule[] = [
   },
   {
     key: "realtime",
-    label: "Thời gian thực",
+    label: "Hoạt động phiên",
     description: "Theo dõi cập nhật mới nhất và lịch sử hoạt động của từng phiên phát.",
     readiness: 82,
     risk: "medium",
@@ -143,7 +143,7 @@ export const modules: BackendModule[] = [
   {
     key: "analytics",
     label: "Phân tích hiệu quả",
-    description: "Tổng hợp người xem, tương tác, hiệu quả KOL AI, kiểm duyệt và mức sử dụng.",
+    description: "Tổng hợp người xem, tương tác, hiệu quả người dẫn AI, kiểm duyệt và mức sử dụng.",
     readiness: 93,
     risk: "medium",
     endpoints: [
@@ -156,7 +156,7 @@ export const modules: BackendModule[] = [
   },
   {
     key: "audit",
-    label: "Lịch sử hoạt động",
+    label: "Hoạt động phiên",
     description: "Lưu lại các thao tác quan trọng để doanh nghiệp dễ kiểm tra và đối chiếu.",
     readiness: 74,
     risk: "medium",
@@ -619,7 +619,7 @@ export const aiHosts: AIHost[] = [
     tenant_id: defaultTenantID,
     name: "Graham LIVENTO",
     description:
-      "KOL AI nam phong thái chuyên nghiệp, phù hợp tư vấn bất động sản và các sản phẩm giá trị cao.",
+      "Người dẫn AI nam phong thái chuyên nghiệp, phù hợp tư vấn bất động sản và các sản phẩm giá trị cao.",
     created_at: "2026-07-02T09:00:00Z",
   },
   {
@@ -649,7 +649,7 @@ export const aiConfigs: AIHostConfig[] = [
     },
     prompt_config: {
       system_prompt:
-        "Bạn là KOL AI livestream bán hàng. Luôn dùng thông tin sản phẩm, tồn kho, giá và chính sách đã được hệ thống cung cấp trước khi trả lời.",
+        "Bạn là người dẫn AI livestream bán hàng. Luôn dùng thông tin sản phẩm, tồn kho, giá và chính sách đã được hệ thống cung cấp trước khi trả lời.",
       max_duration_sec: 180,
       banned_keywords: ["cam kết chữa khỏi", "giá rẻ nhất thị trường", "bảo đảm lợi nhuận"],
     },
@@ -672,7 +672,7 @@ export const aiConfigs: AIHostConfig[] = [
     },
     prompt_config: {
       system_prompt:
-        "Bạn là KOL AI đồng dẫn, chỉ sử dụng thông tin sản phẩm và chính sách đã được duyệt trong hệ thống.",
+        "Bạn là người dẫn AI đồng dẫn, chỉ sử dụng thông tin sản phẩm và chính sách đã được duyệt trong hệ thống.",
       max_duration_sec: 180,
       banned_keywords: ["cam kết tuyệt đối", "không có rủi ro", "bảo đảm lợi nhuận"],
     },

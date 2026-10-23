@@ -1,3 +1,4 @@
+import { platformLiveReady } from "./connectionSummary";
 import { CheckCircle2, CircleAlert, KeyRound, RadioTower, Settings2 } from "lucide-react";
 import type { Platform, PlatformIntegrationState, PlatformIntegrationStatus } from "../../types";
 
@@ -40,31 +41,67 @@ export function PlatformIntegrationCatalog({
 }) {
   return (
     <div className="platform-catalog-grid">
-      {items.map((item) => {
-        const capabilities = Object.entries(item.platform.capabilities)
-          .filter(([key, enabled]) => enabled && key !== "oauth")
-          .map(([key]) => capabilityLabels[key] || key)
-          .slice(0, 3);
-        return (
-          <button
-            type="button"
-            className={`platform-catalog-item ${selected === item.platform.id ? "active" : ""}`}
-            key={item.platform.id}
-            aria-pressed={selected === item.platform.id}
-            onClick={() => onSelect(item.platform.id)}
-          >
-            <span className={`platform-state-icon ${item.state}`}>
-              <StateIcon state={item.state} />
-            </span>
-            <span className="platform-catalog-copy">
-              <strong>{item.platform.name}</strong>
-              <small>{stateLabels[item.state]}</small>
-              <span>{capabilities.join(", ") || "Kết nối LIVENTO"}</span>
-            </span>
-            <span className="platform-connection-count">{item.active_connection_count}</span>
-          </button>
-        );
-      })}
+      {items
+        .filter(
+          (item) =>
+            item.active_connection_count > 0 || (item.configured && item.oauth_adapter_available),
+        )
+        .map((item) => {
+          const capabilities = Object.entries(item.platform.capabilities)
+            .filter(([key, enabled]) => enabled && key !== "oauth")
+            .map(([key]) => capabilityLabels[key] || key)
+            .slice(0, 3);
+          return (
+            <button
+              type="button"
+              className={`platform-catalog-item ${selected === item.platform.id ? "active" : ""}`}
+              key={item.platform.id}
+              aria-pressed={selected === item.platform.id}
+              onClick={() => onSelect(item.platform.id)}
+            >
+              <span className={`platform-state-icon ${item.state}`}>
+                <StateIcon state={item.state} />
+              </span>
+              <span className="platform-catalog-copy">
+                <strong>
+                  {item.platform.name} · {item.active_connection_count} tài khoản đã kết nối
+                </strong>
+                <small>
+                  Phát live: {platformLiveReady(item) ? "Sẵn sàng" : "Cần hoàn tất cấu hình"}
+                </small>
+                <span>{capabilities.join(", ") || "Kết nối LIVENTO"}</span>
+              </span>
+              <span className="platform-connection-count">{item.active_connection_count}</span>
+            </button>
+          );
+        })}
+      <details>
+        <summary>Kênh khác</summary>
+        {items
+          .filter(
+            (item) =>
+              !(
+                item.active_connection_count > 0 ||
+                (item.configured && item.oauth_adapter_available)
+              ),
+          )
+          .map((item) => (
+            <button
+              type="button"
+              className="platform-catalog-item"
+              key={item.platform.id}
+              aria-pressed={selected === item.platform.id}
+              onClick={() => onSelect(item.platform.id)}
+            >
+              <span className="platform-catalog-copy">
+                <strong>
+                  {item.platform.name} · {item.active_connection_count} tài khoản đã kết nối
+                </strong>
+                <small>Phát live: Cần hoàn tất cấu hình</small>
+              </span>
+            </button>
+          ))}
+      </details>
     </div>
   );
 }

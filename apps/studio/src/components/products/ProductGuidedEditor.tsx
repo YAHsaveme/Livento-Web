@@ -155,7 +155,7 @@ export function ProductGuidedEditor({
         setExtra("");
         await onSaved(fresh);
       },
-      "Đã lưu sản phẩm và thông tin cho KOL AI.",
+      "Đã lưu sản phẩm và thông tin cho người dẫn AI.",
     );
   }
 
@@ -172,8 +172,8 @@ export function ProductGuidedEditor({
       >
         {messageNode}
         <p className="products-step">
-          Điền càng đầy đủ và đúng sự thật, KOL AI càng giới thiệu sinh động. Mục nào chưa có thì bỏ
-          trống. Mỗi dòng là một thông tin riêng.
+          Điền càng đầy đủ và đúng sự thật, người dẫn AI càng giới thiệu sinh động. Mục nào chưa có
+          thì bỏ trống. Mỗi dòng là một thông tin riêng.
         </p>
 
         <fieldset className="products-group" disabled={!canManage || locked}>
@@ -245,7 +245,7 @@ export function ProductGuidedEditor({
         ))}
 
         <fieldset className="products-group" disabled={!canManage || locked}>
-          <legend>Điều khác muốn KOL AI nói</legend>
+          <legend>Điều khác muốn người dẫn AI nói</legend>
           <label className="products-field">
             <strong>Thông tin khác (không bắt buộc)</strong>
             <small>
@@ -277,8 +277,8 @@ export function ProductGuidedEditor({
               onChange={(e) => setConfirmed(e.target.checked)}
             />
             <span>
-              Tôi xác nhận các thông tin trên là đúng sự thật. KOL AI sẽ dùng những điều này khi
-              giới thiệu và trả lời. Không ghi cam kết về sức khỏe, thu nhập hay “rẻ nhất”.
+              Tôi xác nhận các thông tin trên là đúng sự thật. Người dẫn AI sẽ dùng những điều này
+              khi giới thiệu và trả lời. Không ghi cam kết về sức khỏe, thu nhập hay “rẻ nhất”.
             </span>
           </label>
         </fieldset>

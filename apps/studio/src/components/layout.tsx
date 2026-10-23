@@ -1,12 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  ChevronDown,
-  Cloud,
-  MessageSquareText,
-  MoreHorizontal,
-  RefreshCcw,
-  Wifi,
-} from "lucide-react";
+import { ChevronDown, MessageSquareText, MoreHorizontal, RefreshCcw, Wifi } from "lucide-react";
 import liventoLogo from "../../assets/livento-logo.png";
 import { moduleIcons } from "../icons";
 import { connectionLabel } from "../labels";
@@ -23,16 +16,22 @@ const primaryNavigation: Array<{ key: BackendModuleKey; label: string }> = [
 ];
 
 const primaryKeys = new Set(primaryNavigation.map((item) => item.key));
-const advancedModules = modules.filter((item) => !primaryKeys.has(item.key));
+const advancedModules = modules.filter(
+  (item) =>
+    !primaryKeys.has(item.key) &&
+    !["assets", "audit", "command", "stream", "realtime"].includes(item.key),
+);
 
 export function Sidebar({
   activeModule,
   onSelect,
   connection,
+  canOperate,
 }: {
   activeModule: BackendModuleKey;
   onSelect: (key: BackendModuleKey) => void;
   connection: ConnectionMode;
+  canOperate: boolean;
 }) {
   return (
     <aside className="sidebar">
@@ -68,7 +67,10 @@ export function Sidebar({
 
       <details
         className="advanced-nav"
-        open={advancedModules.some((item) => item.key === activeModule)}
+        open={
+          advancedModules.some((item) => item.key === activeModule) ||
+          (canOperate && ["command", "stream", "realtime"].includes(activeModule))
+        }
       >
         <summary>
           <MoreHorizontal size={18} />
@@ -87,14 +89,33 @@ export function Sidebar({
                 title={item.description}
               >
                 <Icon size={17} />
-                <span>{item.label}</span>
+                <span>{item.key === "moderation" ? "Bình luận cần duyệt" : item.label}</span>
               </button>
             );
           })}
-          <a className="nav-item" href="/van-hanh-ai">
-            Vận hành AI
-          </a>
-          <a className="nav-item" href="/tro-giup">
+          {canOperate && (
+            <details open={["command", "stream", "realtime"].includes(activeModule)}>
+              <summary>Công cụ vận hành</summary>
+              {modules
+                .filter((item) => ["command", "stream", "realtime"].includes(item.key))
+                .map((item) => (
+                  <button
+                    type="button"
+                    className="nav-item"
+                    key={item.key}
+                    onClick={() => onSelect(item.key)}
+                  >
+                    {item.key === "realtime" ? "Hoạt động phiên" : item.label}
+                  </button>
+                ))}
+            </details>
+          )}
+          {canOperate && (
+            <a className="nav-item" href="/van-hanh-ai" target="_blank" rel="noopener">
+              Vận hành AI
+            </a>
+          )}
+          <a className="nav-item" href="/tro-giup" target="_blank" rel="noopener">
             Trung tâm trợ giúp
           </a>
         </div>
@@ -118,7 +139,6 @@ export function Sidebar({
 
 export function TopBar({
   connection,
-  toast,
   onFeedback,
   onRefresh,
   notifications,
@@ -126,7 +146,6 @@ export function TopBar({
   credit,
 }: {
   connection: ConnectionMode;
-  toast: string;
   notifications?: ReactNode;
   accountControls?: ReactNode;
   credit?: ReactNode;
@@ -135,10 +154,7 @@ export function TopBar({
 }) {
   return (
     <header className="topbar">
-      <div className="search-shell">
-        <Cloud size={17} />
-        <span>{toast}</span>
-      </div>
+      <div className="search-shell">Studio</div>
       <div className="top-actions">
         <button
           className="feedback-topbar-action"

@@ -32,7 +32,7 @@ export function createHostsActions(context: HostsContext) {
   async function createAIHost(name: string, description: string) {
     await runAction(
       "ai-host-create",
-      "Tạo nhân vật AI",
+      "Tạo người dẫn AI",
       () => api.createAIHost(activeTenantID, name, description),
       (host) => {
         setHosts((current) => [host, ...current]);

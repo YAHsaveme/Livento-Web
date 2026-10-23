@@ -266,7 +266,7 @@ test("Stop (runtime): an accepted End is 'chờ xác nhận', not 'hoàn tất' 
   answer("accepted");
   await runtimeActions(true).stopAIRuntime();
   assert.match(lastToast(), /chờ xác nhận/);
-  assert.doesNotMatch(lastToast(), /hoàn tất/);
+  assert.doesNotMatch(lastToast(), /Đã gửi yêu cầu dừng|Đã xử lý/);
   assert.deepEqual(
     activities.map((a) => a.tone),
     ["warn"],
@@ -294,7 +294,7 @@ test("Studio Stop and Emergency (projects): accepted is unconfirmed and remember
     answer("accepted");
     await projectsActions(true).transitionStream(action, "r");
     assert.match(lastToast(), /chờ xác nhận/, action);
-    assert.doesNotMatch(lastToast(), /hoàn tất/, action);
+    assert.doesNotMatch(lastToast(), /Đã gửi yêu cầu dừng|Đã xử lý/, action);
     assert.equal(noGoodActivity(), true, action);
     assert.equal(pending().length, 1, action);
     assert.equal(pending()[0].command, action === "stop" ? "end" : "emergency_end");
@@ -335,7 +335,7 @@ test("applied (correlated) is still success on every entry point", async () => {
     activities = [];
     answer("applied");
     await run();
-    assert.match(lastToast(), /hoàn tất/);
+    assert.match(lastToast(), /Đã gửi yêu cầu dừng|Đã xử lý/);
     assert.equal(activities[0].tone, "good");
   }
 });
@@ -343,7 +343,7 @@ test("applied (correlated) is still success on every entry point", async () => {
 test("flag off: old behavior everywhere, nothing stored", async () => {
   answer("accepted");
   await runtimeActions(false).stopAIRuntime();
-  assert.match(lastToast(), /hoàn tất/, "pre-021: accepted resolved as before");
+  assert.match(lastToast(), /Đã gửi yêu cầu dừng|Đã xử lý/, "pre-021: accepted resolved as before");
   assert.equal(pending().length, 0);
   toasts = [];
   lose();
@@ -364,7 +364,7 @@ test("flag on, capability ABSENT: never a false success, but NO persistence (D1)
     () => {},
   );
   assert.match(lastToast(), /chờ xác nhận/);
-  assert.doesNotMatch(lastToast(), /hoàn tất/);
+  assert.doesNotMatch(lastToast(), /Đã gửi yêu cầu dừng|Đã xử lý/);
   assert.equal(noGoodActivity(), true);
   assert.equal(pending().length, 0, "no recovery pointer without the capability");
   toasts = [];
@@ -386,7 +386,7 @@ test("flag on, capability ABSENT: never a false success, but NO persistence (D1)
     () => {},
     () => {},
   );
-  assert.match(lastToast(), /hoàn tất/);
+  assert.match(lastToast(), /Đã gửi yêu cầu dừng|Đã xử lý/);
 });
 
 test("no capability information at all: an accepted End is never 'hoàn tất' (flag on), nothing stored", async () => {
@@ -431,7 +431,7 @@ test("an applied response for ANOTHER command/tenant/session/generation is never
       respond("applied", mutate);
       await run(() => forwarded++);
       assert.match(lastToast(), /không khớp/, what);
-      assert.doesNotMatch(lastToast(), /hoàn tất/, what);
+      assert.doesNotMatch(lastToast(), /Đã gửi yêu cầu dừng|Đã xử lý/, what);
       assert.equal(noGoodActivity(), true, what);
       assert.equal(
         forwarded,
@@ -509,7 +509,11 @@ test("every entry point: a late completion issued in session A writes nothing in
     release();
     await done;
     assert.deepEqual(toasts, [toasts[0]], `${name}: only the 'running' toast, no completion in B`);
-    assert.doesNotMatch(toasts.join("|"), /hoàn tất|thất bại|chờ xác nhận/, name);
+    assert.doesNotMatch(
+      toasts.join("|"),
+      /Đã gửi yêu cầu dừng|Đã xử lý|thất bại|chờ xác nhận/,
+      name,
+    );
     assert.deepEqual(activities, [], name);
   }
 });
@@ -530,7 +534,7 @@ test("Stop in A, switch to B DURING execution discovery, then A resolves: nothin
   discovery.release();
   await done;
   assert.equal(posts.length, 1, "the command still targets A");
-  assert.doesNotMatch(toasts.join("|"), /hoàn tất|thất bại|chờ xác nhận/);
+  assert.doesNotMatch(toasts.join("|"), /Đã gửi yêu cầu dừng|Đã xử lý|thất bại|chờ xác nhận/);
   assert.deepEqual(activities, []);
 });
 
@@ -543,7 +547,7 @@ test("generation moved on: a late success/unconfirmed feedback is suppressed, a 
   currentGeneration = "4"; // the session advanced to generation 4 (same session)
   g.release();
   await done;
-  assert.doesNotMatch(toasts.join("|"), /hoàn tất/);
+  assert.doesNotMatch(toasts.join("|"), /Đã gửi yêu cầu dừng|Đã xử lý/);
   assert.deepEqual(activities, []);
   // accepted (unconfirmed) belongs to the old generation as well
   currentGeneration = "3";
@@ -589,9 +593,9 @@ test("the fence follows the flag, not capability discovery (capability absent or
     currentScope = `${TENANT}|${OTHER_STREAM}`;
     release();
     await done;
-    assert.doesNotMatch(toasts.join("|"), /hoàn tất/);
+    assert.doesNotMatch(toasts.join("|"), /Đã gửi yêu cầu dừng|Đã xử lý/);
   }
-  // flag off: the pre-021 handler writes where it always did
+  // Toast scope protection applies even when the outcomes feature is off.
   toasts = [];
   currentScope = `${TENANT}|${STREAM}`;
   const g = deferred();
@@ -601,7 +605,7 @@ test("the fence follows the flag, not capability discovery (capability absent or
   currentScope = `${TENANT}|${OTHER_STREAM}`;
   g.release();
   await done;
-  assert.match(lastToast(), /hoàn tất/);
+  assert.doesNotMatch(lastToast(), /Đã gửi yêu cầu dừng|Đã xử lý/);
 });
 
 test("Stop from UNKNOWN eligibility: switch to B, discovery then confirms the capability, A's success still never shows in B", async () => {
@@ -621,7 +625,7 @@ test("Stop from UNKNOWN eligibility: switch to B, discovery then confirms the ca
   discovery.release();
   await done;
   assert.equal(posts.length, 0, "no confirmed generation at the click: nothing is sent (rule)");
-  assert.doesNotMatch(toasts.join("|"), /hoàn tất|thất bại|chờ xác nhận/);
+  assert.doesNotMatch(toasts.join("|"), /Đã gửi yêu cầu dừng|Đã xử lý|thất bại|chờ xác nhận/);
   assert.deepEqual(activities, []);
 });
 
@@ -658,7 +662,10 @@ test("Runtime fallback notice goes through the same fenced token (never shown in
   currentScope = `${TENANT}|${OTHER_STREAM}`;
   release();
   await done;
-  assert.doesNotMatch(toasts.join("|"), /Runtime không phản hồi|hoàn tất|thất bại/);
+  assert.doesNotMatch(
+    toasts.join("|"),
+    /Runtime không phản hồi|Đã gửi yêu cầu dừng|Đã xử lý|thất bại/,
+  );
   assert.deepEqual(activities, []);
 });
 
@@ -706,7 +713,11 @@ test("the shared store rejects an OLDER discovery itself: a late generation 3 ne
   observe(CAPS_WITH, "3"); // a late OLDER discovery lands afterwards
   gated.release();
   await done;
-  assert.doesNotMatch(toasts.join("|"), /hoàn tất/, "the gen-3 End must not report success");
+  assert.doesNotMatch(
+    toasts.join("|"),
+    /Đã gửi yêu cầu dừng|Đã xử lý/,
+    "the gen-3 End must not report success",
+  );
   assert.deepEqual(activities, []);
 });
 
@@ -738,7 +749,9 @@ test("sweep: nothing reachable from an issued command writes feedback outside th
   assert.equal((commands.match(/fenceFor\(/g) ?? []).length, 3, "stop, interrupt, rescue");
   // runAction is the only place that writes the toast/activity/busy of an action
   const handler = read("src/features/studio-actions/runAction.ts");
-  assert.equal((handler.match(/deps\.setToast\(/g) ?? []).length >= 4, true);
+  // every toast write goes through the sequenced showToast (showToast, plus runAction.show for follow-up tickets)
+  assert.equal((handler.match(/deps\.setToast\(/g) ?? []).length, 2);
+  assert.equal((handler.match(/showToast\(/g) ?? []).length >= 5, true);
 });
 
 test("a late completion in another context writes nothing; busy state is owned by the newest action", async () => {
@@ -765,7 +778,7 @@ test("a late completion in another context writes nothing; busy state is owned b
   current = "tenant|B";
   release();
   await done;
-  assert.deepEqual(toasts, ["Kết thúc A..."]);
+  assert.deepEqual(toasts, ["Kết thúc A…"]);
   assert.deepEqual(activities, []);
   assert.equal(succeeded, 0);
   toasts = [];
@@ -779,7 +792,7 @@ test("a late completion in another context writes nothing; busy state is owned b
     undefined,
     { fence: true },
   );
-  assert.deepEqual(toasts, ["L..."]);
+  assert.deepEqual(toasts, ["L…"]);
   const b1: Array<string | null> = [];
   const run2 = createRunAction({
     setBusyAction: (k) => b1.push(k),
@@ -940,7 +953,7 @@ test("the command target is captured at the click: Stop at gen 3, discovery paus
     await done;
     assert.deepEqual(posts, [], `${kind}: nothing is sent to generation 4`);
     assert.match(lastToast(), /thất bại: stale_generation/, kind);
-    assert.doesNotMatch(lastToast(), /hoàn tất/, kind);
+    assert.doesNotMatch(lastToast(), /Đã gửi yêu cầu dừng|Đã xử lý/, kind);
   }
 });
 
@@ -1120,7 +1133,7 @@ test("inventory: EVERY state write reachable from an issued command is accounted
   );
   // the handler itself: every toast/activity/busy write sits behind the token checks
   const handler = read("src/features/studio-actions/runAction.ts");
-  assert.deepEqual(count(handler), { setToast: 5, setBusyAction: 4, addActivity: 3 });
+  assert.deepEqual(count(handler), { setToast: 2, setBusyAction: 4, addActivity: 3 });
 });
 
 test("an action that only starts after the operator moved on does not take over the current busy ownership", async () => {
@@ -1143,7 +1156,7 @@ test("an action that only starts after the operator moved on does not take over 
     scope: `${TENANT}|${STREAM}`,
   });
   assert.equal(late, 1);
-  assert.deepEqual(toasts, ["Việc của B..."], "no startup or completion write for A in B");
+  assert.deepEqual(toasts, ["Việc của B…"], "no startup or completion write for A in B");
   assert.deepEqual(busy, ["B-action"], "A neither set nor cleared busy");
   rel.release();
   await mine;
@@ -1154,7 +1167,7 @@ test("an action that only starts after the operator moved on does not take over 
 const noPostAndStale = () => {
   assert.deepEqual(posts, [], "no POST");
   assert.match(lastToast(), /thất bại: stale_generation/);
-  assert.doesNotMatch(lastToast(), /hoàn tất/);
+  assert.doesNotMatch(lastToast(), /Đã gửi yêu cầu dừng|Đã xử lý/);
 };
 
 test("Studio Stop/Emergency: clicked at gen 3, discovery pauses, gen 4 becomes current -> NO POST", async () => {
@@ -1196,7 +1209,7 @@ test("Studio Stop with NO confirmed generation at the click: nothing is sent (Ch
   toasts = [];
   await projectsActions(true).transitionStream("stop", "r"); // discovery has now confirmed gen 3
   assert.equal(posts.length, 1);
-  assert.match(lastToast(), /hoàn tất/);
+  assert.match(lastToast(), /Đã gửi yêu cầu dừng|Đã xử lý/);
 });
 
 test("Runtime Stop/Interrupt during a read OUTAGE: the target is the last confirmed generation, never the live value", async () => {
@@ -1229,7 +1242,7 @@ test("Runtime Stop/Interrupt during a read OUTAGE: the target is the last confir
     discovery.release();
     await done;
     assert.deepEqual(posts, [], `${kind}: nothing sent to generation 4`);
-    assert.doesNotMatch(lastToast(), /hoàn tất/, kind);
+    assert.doesNotMatch(lastToast(), /Đã gửi yêu cầu dừng|Đã xử lý/, kind);
   }
 });
 
@@ -1426,7 +1439,7 @@ test("FLAG OFF restores the pre-021 behavior exactly: no confirmed generation at
   await projectsActions(false).transitionStream("stop", "r");
   assert.equal(posts.length, 1, "Stop POST sent as before");
   assert.equal(sentGeneration, "3", "pinned to what the successful discovery returned");
-  assert.match(lastToast(), /hoàn tất/);
+  assert.match(lastToast(), /Đã gửi yêu cầu dừng|Đã xử lý/);
   // same for runtime Stop / Interrupt with the flag off: the discovery result is used
   for (const run of [
     () => runtimeActions(false).stopAIRuntime(),

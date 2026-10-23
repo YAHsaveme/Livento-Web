@@ -4,7 +4,7 @@ export const liventoBrand = {
   support: {
     hotlineLabel: "0965258279",
     hotlineHref: "tel:+84965258279",
-    email: "livento495@gmail.com",
+    email: "support@livento.id.vn",
   },
 } as const;
 

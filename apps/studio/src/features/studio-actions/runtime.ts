@@ -237,14 +237,14 @@ export function createRuntimeActions(context: RuntimeContext) {
                 const session = await api.getAIRuntimeSession(activeTenantID, current.id);
                 if (session.status === "active") return { session, media_sources: [] };
                 if (session.status === "failed" || session.status === "stopped")
-                  throw new Error(session.last_error || "KOL chưa thể bắt đầu chuẩn bị.");
+                  throw new Error(session.last_error || "Người dẫn chưa thể bắt đầu chuẩn bị.");
               } catch (error) {
                 if (!(error instanceof ApiError && error.status === 404)) throw error;
               }
               await new Promise((resolve) => window.setTimeout(resolve, PREPARATION_POLL_MS));
             }
             throw new Error(
-              "KOL AI vẫn đang được chuẩn bị, lâu hơn bình thường. Bạn chưa phải làm lại từ đầu: hãy đợi thêm ít phút rồi bấm “Bắt đầu chuẩn bị” một lần nữa để xem tiến độ.",
+              "Người dẫn AI vẫn đang được chuẩn bị, lâu hơn bình thường. Bạn chưa phải làm lại từ đầu: hãy đợi thêm ít phút rồi bấm “Bắt đầu chuẩn bị” một lần nữa để xem tiến độ.",
             );
           }
           const result = await api.startAIRuntimeSession(activeTenantID, selectedStream.id, {
@@ -320,7 +320,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     const target = issueTarget();
     await runAction(
       "ai-runtime-stop",
-      "Dừng KOL AI",
+      "Dừng người dẫn AI",
       async () => {
         const session = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         // End is valid only once on air; before live use the pre-live runtime stop.
@@ -359,7 +359,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     const target = issueTarget();
     await runAction(
       "ai-runtime-interrupt",
-      "Ngắt lời KOL AI",
+      "Ngắt lời người dẫn AI",
       async () => {
         const runtimeSession = await api.getAIRuntimeSession(activeTenantID, selectedStream.id);
         if ((await isP0(runtimeSession.metadata)) && canSend("interrupt")) {
@@ -379,11 +379,11 @@ export function createRuntimeActions(context: RuntimeContext) {
   }
 
   const rescueLabels: Record<ExecutionCommand, string> = {
-    hold: "Tạm giữ KOL AI",
-    resume: "Tiếp tục KOL AI",
-    interrupt: "Ngắt lời KOL AI",
+    hold: "Tạm giữ người dẫn AI",
+    resume: "Tiếp tục người dẫn AI",
+    interrupt: "Ngắt lời người dẫn AI",
     end: "Kết thúc phiên AI ngay",
-    emergency_end: "Dừng khẩn cấp KOL AI",
+    emergency_end: "Dừng khẩn cấp người dẫn AI",
   };
 
   // P0 rescue controls (Command Center). Never touches business pause/stop.
@@ -412,14 +412,14 @@ export function createRuntimeActions(context: RuntimeContext) {
   async function startAIRuntimeOpening(): Promise<boolean> {
     const result = await runAction(
       "ai-runtime-start-opening",
-      "Bắt đầu nói (KOL AI mở lời)",
+      "Bắt đầu nói (Người dẫn AI mở lời)",
       async () => {
         const seen = captureTargetGeneration(shownExecutions, selectedStream.id); // what the owner sees, captured at the click
         const loaded = await api.getAIRuntimeExecution(activeTenantID, selectedStream.id);
         if (seen && seen !== loaded.state.generation) {
           shownExecutions.observe(activeTenantID, selectedStream.id, loaded);
           throw new Error(
-            "Phiên KOL AI đã đổi so với màn hình đang xem. Hãy kiểm tra lại rồi thử lần nữa.",
+            "Phiên người dẫn AI đã đổi so với màn hình đang xem. Hãy kiểm tra lại rồi thử lần nữa.",
           );
         }
         let response;
@@ -438,7 +438,7 @@ export function createRuntimeActions(context: RuntimeContext) {
         }
         if (response.outcome.status === "rejected")
           throw new Error(
-            `Máy chủ chưa cho KOL AI mở lời (${response.outcome.reason_code || "bị từ chối"}).`,
+            `Máy chủ chưa cho người dẫn AI mở lời (${response.outcome.reason_code || "bị từ chối"}).`,
           );
         // "accepted" means queued, not yet speaking: never reported as done.
         if (response.outcome.status !== "applied")
@@ -456,12 +456,12 @@ export function createRuntimeActions(context: RuntimeContext) {
       .getAIRuntimeSession(activeTenantID, selectedStream.id)
       .catch(() => null);
     if (await isP0(session?.metadata)) {
-      await runAction("ai-runtime-say", "Gửi lời dẫn cho KOL AI", async () => {
+      await runAction("ai-runtime-say", "Gửi lời dẫn cho người dẫn AI", async () => {
         throw new Error(DIRECT_INPUT_DISABLED_NOTICE);
       });
       return;
     }
-    await runAction("ai-runtime-say", "Gửi lời dẫn cho KOL AI", () =>
+    await runAction("ai-runtime-say", "Gửi lời dẫn cho người dẫn AI", () =>
       api.sayWithAIRuntime(activeTenantID, selectedStream.id, text),
     );
   }
@@ -718,7 +718,7 @@ export function createRuntimeActions(context: RuntimeContext) {
   async function openAIRuntimePreview() {
     await runAction(
       "ai-runtime-preview",
-      "Mở màn hình KOL AI",
+      "Mở màn hình người dẫn AI",
       () => api.mintAIRuntimeMediaSources(activeTenantID, selectedStream.id),
       (result) => setRuntimeMediaSources(result.sources),
     );

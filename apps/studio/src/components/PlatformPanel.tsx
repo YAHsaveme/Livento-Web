@@ -1,3 +1,4 @@
+import { connectedPlatformCount } from "./platform/connectionSummary";
 import { TikTokContentPanel } from "../features/tiktok/TikTokContentPanel";
 import { FacebookConnectionDetails } from "../features/facebook/FacebookConnectionDetails";
 import {
@@ -74,10 +75,7 @@ export function PlatformPanel({
             <span>Kênh bán hàng</span>
             <h2 id="platform-catalog-title">Các nền tảng livestream</h2>
           </div>
-          <p>
-            {integrations.filter((item) => item.state === "connected").length}/{integrations.length}{" "}
-            nền tảng đang có kết nối hoạt động
-          </p>
+          <p>{connectedPlatformCount(integrations)} nền tảng đã kết nối</p>
         </div>
         <PlatformIntegrationCatalog
           items={integrations}
@@ -286,7 +284,7 @@ export function PlatformPanel({
                   <strong>{result.count}</strong>
                 </div>
                 <div>
-                  <small>Đã chuyển tới KOL AI</small>
+                  <small>Đã chuyển tới người dẫn AI</small>
                   <strong>{result.routed}</strong>
                 </div>
               </div>
@@ -302,8 +300,8 @@ export function PlatformPanel({
 
         <Panel title="Bảo vệ tài khoản và dữ liệu" icon={ShieldCheck}>
           <p className="policy-copy">
-            Thông tin đăng nhập và mã phát trực tiếp luôn được bảo vệ. KOL AI chỉ nhận nội dung cần
-            thiết để tư vấn và không nhìn thấy thông tin nhạy cảm.
+            Thông tin đăng nhập và mã phát trực tiếp luôn được bảo vệ. Người dẫn AI chỉ nhận nội
+            dung cần thiết để tư vấn và không nhìn thấy thông tin nhạy cảm.
           </p>
           <p className="policy-copy">
             Những nền tảng cần phê duyệt sẽ chỉ được bật sau khi tài khoản của doanh nghiệp đáp ứng

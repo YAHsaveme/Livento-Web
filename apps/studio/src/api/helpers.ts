@@ -25,7 +25,7 @@ export function httpErrorMessage(status: number): string {
 // English text. Unknown codes keep the server message.
 const typedErrorMessages: Record<string, string> = {
   DIRECT_INPUT_DISABLED:
-    "Phiên AI P0 không nhận nội dung nhập trực tiếp. Bình luận của người xem chỉ đến KOL AI sau khi được kiểm duyệt.",
+    "Phiên AI P0 không nhận nội dung nhập trực tiếp. Bình luận của người xem chỉ đến người dẫn AI sau khi được kiểm duyệt.",
   CHAT_APPROVAL_REQUIRES_DECISION:
     "Bình luận chỉ được duyệt bằng thao tác Duyệt trong hàng đợi kiểm duyệt, không đổi trạng thái trực tiếp.",
   CHAT_APPROVAL_UNAVAILABLE:

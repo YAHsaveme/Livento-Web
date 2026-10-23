@@ -10,6 +10,7 @@ import {
   defaultHistoryFilters,
   historyQuery,
   historyTime,
+  sessionTime,
   minutesText,
   normalRate,
   type HistoryFilters,
@@ -49,9 +50,11 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
       .then((page) => {
         if (!controller.signal.aborted) setResult(page);
       })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setError("Không tải được lịch sử. Kiểm tra quyền workspace và thử lại.");
+      .catch((cause) => {
+        if (controller.signal.aborted) return;
+        if (cause instanceof ApiError && cause.status === 400 && cursor)
+          setError("Danh sách đã được cập nhật. Bấm “Làm mới lịch sử” để xem lại từ đầu.");
+        else setError("Không tải được lịch sử. Kiểm tra quyền workspace và thử lại.");
       });
     return () => controller.abort();
   }, [tenantID, filters, cursor, reload]);
@@ -228,8 +231,11 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
               <div>
                 <strong>{item.title || "Phiên chưa đặt tên"}</strong>
                 <p>
-                  {historyTime(item.started_at ?? item.scheduled_start_at)} ·{" "}
-                  {streamStatusLabel(item.status as StreamStatus)}
+                  {(() => {
+                    const time = sessionTime(item);
+                    return `${time.label} ${historyTime(time.at)}`;
+                  })()}{" "}
+                  · {streamStatusLabel(item.status as StreamStatus)}
                 </p>
                 <p>
                   {item.page_name ?? "Chưa có dữ liệu Page"} · {minutesText(item.duration_ms)} ·
@@ -302,11 +308,13 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
             <dl>
               <div>
                 <dt>Bắt đầu</dt>
-                <dd>{historyTime(selected.started_at)}</dd>
+                <dd>
+                  {selected.started_at ? historyTime(selected.started_at) : "Chưa bắt đầu phát"}
+                </dd>
               </div>
               <div>
-                <dt>Kết thúc</dt>
-                <dd>{historyTime(selected.ended_at)}</dd>
+                <dt>{selected.went_live ? "Kết thúc" : sessionTime(selected).label}</dt>
+                <dd>{historyTime(sessionTime(selected).at)}</dd>
               </div>
               <div>
                 <dt>Thời lượng</dt>

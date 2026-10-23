@@ -37,7 +37,7 @@ createRoot(document.getElementById('fixture')).render(React.createElement(Modera
       await statuses.first().waitFor();
       assert.equal(await statuses.count(), 2, "one status note per approved chat item");
       await page.getByText("Đã duyệt · chưa xác nhận đã chuyển", { exact: true }).waitFor();
-      await page.getByText("Đã duyệt · không chuyển cho KOL AI", { exact: true }).waitFor();
+      await page.getByText("Đã duyệt · không chuyển cho người dẫn AI", { exact: true }).waitFor();
       await page
         .getByText("bình luận đã quá hạn tính từ thời điểm gốc", { exact: false })
         .waitFor();

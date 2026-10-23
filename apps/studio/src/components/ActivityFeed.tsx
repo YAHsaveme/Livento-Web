@@ -28,7 +28,11 @@ export function ActivityList({
     <div className={compact ? "activity-feed compact" : "activity-feed"}>
       {events.map((event) => (
         <div key={event.id} className={`activity-row ${event.tone}`}>
-          <span>{event.at}</span>
+          <span>
+            {Number.isNaN(Date.parse(event.at))
+              ? event.at
+              : new Date(event.at).toLocaleTimeString("vi-VN")}
+          </span>
           <div>
             <strong>{event.title}</strong>
             <p>{event.detail}</p>

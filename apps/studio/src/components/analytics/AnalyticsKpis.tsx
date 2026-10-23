@@ -29,7 +29,7 @@ export function AnalyticsKpis({ overview }: { overview: AnalyticsOverview }) {
       tone: failureRate > 3 ? "warn" : "good",
     },
     {
-      label: "Thời lượng KOL AI",
+      label: "Thời lượng người dẫn AI",
       value: `${number.format(overview.gpu_seconds)} giây`,
       detail: `${number.format(overview.ai_requests)} lượt xử lý`,
       tone: "info",

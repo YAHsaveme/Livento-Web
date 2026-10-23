@@ -1,3 +1,4 @@
+import { streamStatusLabel } from "../../labels";
 import { MerchantScriptReview } from "./MerchantScriptReview";
 import { PreparationWindowNotice } from "./PreparationWindowNotice";
 import { SessionProductsSummary } from "./SessionProductsSummary";
@@ -262,7 +263,7 @@ export function StudioProjectEditor({
       const host = hosts.find((candidate) => candidate.id === id);
       return {
         id,
-        name: host?.name || (index === 0 ? hostName : `KOL AI ${index + 1}`),
+        name: host?.name || (index === 0 ? hostName : `Người dẫn AI ${index + 1}`),
         portrait: id === "host-mai-001" ? grahamPortrait : undefined,
       };
     });
@@ -354,6 +355,7 @@ export function StudioProjectEditor({
             <Layers3 size={16} /> Nội dung và hình ảnh
           </span>
           <h1 id="studio-editor-title">Dựng khung phát</h1>
+          <small>Trạng thái: {streamStatusLabel(stream.status)}</small>
         </div>
         <label className="studio-project-title">
           <span>Tên phiên</span>
@@ -440,7 +442,7 @@ export function StudioProjectEditor({
           <div className="studio-canvas-toolbar" aria-label="Chọn tỷ lệ khung phát">
             <div>
               <strong>Khung phát</strong>
-              <small>LIVENTO tự sắp KOL theo video và tỷ lệ này</small>
+              <small>LIVENTO tự sắp người dẫn theo video và tỷ lệ này</small>
             </div>
             <div role="radiogroup" aria-label="Tỷ lệ màn hình">
               {studioCanvasFormats.map((format) => {
@@ -499,7 +501,7 @@ export function StudioProjectEditor({
             />
             <TimelineLane
               icon={Sparkles}
-              label="KOL AI"
+              label="Người dẫn AI"
               fixedLabel={previewHosts.map((host) => host.name).join(" · ")}
             />
             <TimelineLane
@@ -577,7 +579,7 @@ export function StudioProjectEditor({
                 <>
                   <label className="studio-toggle-row">
                     <span>
-                      <strong>Tự hạ nhạc khi KOL nói</strong>
+                      <strong>Tự hạ nhạc khi người dẫn nói</strong>
                       <small>Giữ lời nói rõ mà nhạc vẫn liền mạch</small>
                     </span>
                     <input
@@ -596,7 +598,7 @@ export function StudioProjectEditor({
                   {(playbackDraft.ducking_enabled ?? true) && (
                     <label>
                       <span>
-                        Nhạc khi KOL đang nói{" "}
+                        Nhạc khi người dẫn đang nói{" "}
                         <strong>{Math.round((playbackDraft.ducking_level ?? 0.28) * 100)}%</strong>
                       </span>
                       <input
@@ -620,7 +622,7 @@ export function StudioProjectEditor({
                     <Volume2 size={16} />
                     <span>
                       <strong>Âm thanh thông minh</strong>
-                      <small>Nhạc tự giảm và trở lại êm khi KOL ngừng nói.</small>
+                      <small>Nhạc tự giảm và trở lại êm khi người dẫn ngừng nói.</small>
                     </span>
                   </div>
                 </>
@@ -703,10 +705,10 @@ export function StudioProjectEditor({
       <footer className="studio-editor-footer">
         <div className="studio-editor-readiness">
           <Readiness
-            label="Hình ảnh KOL"
+            label="Hình ảnh người dẫn"
             ready={Boolean(runtimeHealth?.render_backend || runtimeActive)}
           />
-          <Readiness label="KOL AI" ready={runtimeActive} />
+          <Readiness label="Người dẫn AI" ready={runtimeActive} />
           <Readiness label="Nội dung đã phê duyệt" ready={merchantReady} />
         </div>
         {runtimeActive && runtimeStartedAt && (
@@ -714,7 +716,7 @@ export function StudioProjectEditor({
         )}
         {busyAction === "ai-runtime-start" && (
           <p className="merchant-script-next" role="status">
-            Đang chuẩn bị KOL AI, thường mất 1–2 phút. Bạn đừng đóng trang.
+            Đang chuẩn bị người dẫn AI, thường mất 1–2 phút. Bạn đừng đóng trang.
           </p>
         )}
         <button
@@ -737,7 +739,7 @@ export function StudioProjectEditor({
             ? "Tiếp tục chọn kênh"
             : !runtimeActive
               ? productsBlock || "Bắt đầu chuẩn bị"
-              : "Hoàn tất phần “Soạn lời cho KOL AI” ở trên"}
+              : "Hoàn tất phần “Soạn lời cho người dẫn AI” ở trên"}
         </button>
       </footer>
     </section>
@@ -813,13 +815,13 @@ function StudioPreview({
               key={host.id}
               className="studio-preview-host"
               src={host.portrait}
-              alt={`KOL AI ${host.name}`}
+              alt={`Người dẫn AI ${host.name}`}
             />
           ) : (
             <div
               key={host.id}
               className="studio-preview-host studio-preview-host-placeholder"
-              aria-label={`Vị trí KOL AI ${host.name}`}
+              aria-label={`Vị trí người dẫn AI ${host.name}`}
             >
               <span>{initials(host.name)}</span>
             </div>
@@ -835,13 +837,13 @@ function StudioPreview({
           <span>Nhạc nền</span>
           <small>
             {(audioTrack.playback_config.ducking_enabled ?? true)
-              ? "Tự hạ khi KOL nói"
+              ? "Tự hạ khi người dẫn nói"
               : `${Math.round((audioTrack.playback_config.volume ?? 1) * 100)}%`}
           </small>
         </div>
       )}
       <div className="studio-preview-lower-third">
-        <small>KOL AI LIVENTO</small>
+        <small>Người dẫn AI LIVENTO</small>
         <strong>{title || hosts[0]?.name || "AI Livestream"}</strong>
       </div>
       <button

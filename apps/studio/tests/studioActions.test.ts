@@ -5,6 +5,7 @@ import { isTrustedOAuthURL } from "../src/features/studio-actions/support";
 import { createProjectsActions } from "../src/features/studio-actions/projects";
 import { createRuntimeActions } from "../src/features/studio-actions/runtime";
 import { createHostsActions } from "../src/features/studio-actions/hosts";
+import { createBroadcastActions } from "../src/features/studio-actions/broadcast";
 import { createRunAction } from "../src/features/studio-actions/runAction";
 import { ApiError } from "../src/api";
 import { aiConfigs, aiHosts, streams } from "../src/mockData";
@@ -680,4 +681,179 @@ test("saving an empty description clears old text when the host response omits i
   await actions.updateAIHost("Updated name", "");
   assert.equal(hosts[0].name, "Updated name");
   assert.equal(hosts[0].description, "");
+});
+
+function toastHarness(scope = () => "tenant|A") {
+  const shown: Array<{ message: string; error: boolean }> = [];
+  let error = false;
+  const runAction = createRunAction({
+    getContext: scope,
+    getGeneration: () => "",
+    setBusyAction: () => {},
+    setToast: (message) => shown.push({ message, error }),
+    setToastError: (value) => {
+      error = value;
+    },
+    addActivity: () => {},
+    setConnection: () => {},
+  });
+  return { runAction, shown };
+}
+
+test("an older success never replaces a newer unclosed error (A, B fails, A finishes)", async () => {
+  const { runAction, shown } = toastHarness();
+  let finishA!: (v: string) => void;
+  const a = runAction("a", "Lưu A", () => new Promise<string>((r) => (finishA = r)));
+  await runAction("b", "Lưu B", async () => {
+    throw new Error("hỏng");
+  });
+  finishA("ok");
+  await a;
+  const last = shown[shown.length - 1];
+  assert.match(last.message, /Lưu B thất bại/);
+  assert.equal(last.error, true);
+});
+
+test("an older failure does not replace a newer success notice", async () => {
+  const { runAction, shown } = toastHarness();
+  let failA!: (e: Error) => void;
+  const a = runAction("a", "Lưu A", () => new Promise<string>((_, rej) => (failA = rej)));
+  await runAction("b", "Lưu B", async () => "ok");
+  failA(new Error("muộn"));
+  await a;
+  assert.doesNotMatch(shown[shown.length - 1].message, /Lưu A thất bại/);
+});
+
+test("OBS source created for session A is neither copied nor shown after switching to B", async (t) => {
+  let scope = "tenant|A";
+  const { runAction, shown } = toastHarness(() => scope);
+  const written: string[] = [];
+  let finish!: (v: unknown) => void;
+  t.mock.method(api, "createOBSBrowserSource", () => new Promise((r) => (finish = r)));
+  const prompts: string[] = [];
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { clipboard: { writeText: async (v: string) => written.push(v) } },
+  });
+  (globalThis as any).window = { prompt: (_m: string, v: string) => prompts.push(v) };
+  const toasts: string[] = [];
+  const actions = createBroadcastActions({
+    runAction: runAction as any,
+    getScope: () => scope,
+    activeTenantID: "tenant",
+    selectedStream: { id: "A" } as any,
+    setBroadcastDestinations: () => {},
+    setLiveKitEgress: () => {},
+    setStudioMedia: () => {},
+    setToast: ((m: string) => toasts.push(m)) as any,
+    setCommentRelayGrants: () => {},
+  });
+  const pending = actions.copyOBSBrowserSource();
+  scope = "tenant|B";
+  finish({ url: "https://obs.example/secret-A", width: 1920, height: 1080 });
+  await pending;
+  assert.deepEqual(written, []);
+  assert.deepEqual(prompts, []);
+  assert.deepEqual(toasts, []);
+  assert.equal(
+    shown.some((item) => item.message.includes("secret-A")),
+    false,
+  );
+});
+
+test("an action issued for another scope takes no toast sequence and cannot hide a newer error", async () => {
+  let scope = "tenant|B";
+  const { runAction, shown } = toastHarness(() => scope);
+  let failB!: (e: Error) => void;
+  const b = runAction("stop-b", "Dừng B", () => new Promise<string>((_, rej) => (failB = rej)));
+  // Session A's flow (it awaited discovery first) reaches runAction with its old scope.
+  const a = runAction("stop-a", "Dừng A", async () => "ok", undefined, { scope: "tenant|A" });
+  failB(new Error("hỏng"));
+  await Promise.all([a, b]);
+  const last = shown[shown.length - 1];
+  assert.match(last.message, /Dừng B thất bại/);
+  assert.equal(last.error, true);
+  scope = "tenant|B";
+});
+
+test("OBS follow-up toast cannot overwrite a newer unclosed error", async (t) => {
+  const { runAction, shown } = toastHarness(() => "tenant|A");
+  let finishClipboard!: () => void;
+  t.mock.method(api, "createOBSBrowserSource", async () => ({
+    url: "https://obs.example/x",
+    width: 1920,
+    height: 1080,
+  }));
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {
+      clipboard: { writeText: () => new Promise<void>((r) => (finishClipboard = r)) },
+    },
+  });
+  const toasts: string[] = [];
+  const actions = createBroadcastActions({
+    runAction: runAction as any,
+    toastTicket: runAction.ticket,
+    showToast: runAction.show,
+    getScope: () => "tenant|A",
+    activeTenantID: "tenant",
+    selectedStream: { id: "A" } as any,
+    setBroadcastDestinations: () => {},
+    setLiveKitEgress: () => {},
+    setStudioMedia: () => {},
+    setToast: ((m: string) => toasts.push(m)) as any,
+    setCommentRelayGrants: () => {},
+  });
+  const pending = actions.copyOBSBrowserSource();
+  while (!finishClipboard) await new Promise((r) => setTimeout(r, 0));
+  await runAction("other", "Lưu khác", async () => {
+    throw new Error("hỏng");
+  });
+  finishClipboard();
+  await pending;
+  assert.deepEqual(toasts, []);
+  const last = shown[shown.length - 1];
+  assert.match(last.message, /Lưu khác thất bại/);
+  assert.equal(last.error, true);
+});
+
+test("an old command cannot take the toast back after the operator returns to its session", async () => {
+  let scope = "tenant|A";
+  const { runAction, shown } = toastHarness(() => scope);
+  const ticketA = runAction.ticket();
+  // Stop A was clicked, then the operator moved to B while discovery ran.
+  scope = "tenant|B";
+  let finishOldA!: (v: string) => void;
+  const oldA = runAction(
+    "stop-a",
+    "Dừng A",
+    () => new Promise<string>((r) => (finishOldA = r)),
+    undefined,
+    {
+      scope: "tenant|A",
+      ticket: ticketA,
+    },
+  );
+  // Back on A, a newer command fails and its error is still open.
+  scope = "tenant|A";
+  await runAction("stop-a2", "Dừng A lần hai", async () => {
+    throw new Error("hỏng");
+  });
+  finishOldA("ok");
+  await oldA;
+  const last = shown[shown.length - 1];
+  assert.match(last.message, /Dừng A lần hai thất bại/);
+  assert.equal(last.error, true);
+});
+
+test("an action issued for another scope takes a toast only if nothing newer appeared meanwhile", async () => {
+  let scope = "tenant|B";
+  const { runAction, shown } = toastHarness(() => scope);
+  const a = runAction("stop-a", "Dừng A", async () => "ok", undefined, { scope: "tenant|A" });
+  scope = "tenant|A";
+  await runAction("x", "Việc mới", async () => {
+    throw new Error("hỏng");
+  });
+  await a;
+  assert.match(shown[shown.length - 1].message, /Việc mới thất bại/);
 });

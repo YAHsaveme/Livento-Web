@@ -35,8 +35,7 @@ import {
 import { api, type AIRuntimeScriptSetBindingResponse } from "./api";
 import { AIHostPanel } from "./components/AIHostPanel";
 import { AnalyticsPanel } from "./components/AnalyticsPanel";
-import { AssetsPanel } from "./components/AssetsPanel";
-import { AuditPanel } from "./components/AuditPanel";
+import { ActionToast } from "./components/ActionToast";
 import { CommandCenter } from "./components/CommandCenter";
 import { RescueControls } from "./components/RescueControls";
 import {
@@ -88,6 +87,7 @@ import { createProjectsActions } from "./features/studio-actions/projects";
 import { createRuntimeActions } from "./features/studio-actions/runtime";
 import { avatarCreditMessage } from "./features/studio-actions/avatarCreditMessage";
 import { createRunAction } from "./features/studio-actions/runAction";
+import { addRealtimeEvent } from "./features/studio-actions/realtimeStore";
 import { loadBinding } from "./features/merchant-outcomes/pendingCommands";
 import {
   catalogPreparationFromSession,
@@ -103,6 +103,7 @@ import { StudioAnalyticsConsent } from "./components/StudioAnalyticsConsent";
 import { CustomerFeedbackDialog } from "./components/CustomerFeedbackDialog";
 import {
   createProductUsageCollector,
+  productUsageEnabled,
   readStudioAnalyticsPreference,
 } from "./analytics/productUsage";
 import { ProductsPanel } from "./components/ProductsPanel";
@@ -110,7 +111,6 @@ import {
   defaultSessionID,
   defaultTenantID,
   modules,
-  activityEvents as seedActivity,
   artifacts as seedArtifacts,
   aiConfigs as seedConfigs,
   aiHosts as seedHosts,
@@ -249,7 +249,9 @@ function MerchantApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [analyticsPreference, setAnalyticsPreference] = useState(readStudioAnalyticsPreference);
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(
+    new URLSearchParams(window.location.search).get("feedback") === "1",
+  );
   const productUsageRef = useRef<ReturnType<typeof createProductUsageCollector> | null>(null);
   const analyticsRouteRef = useRef(activeModule);
   analyticsRouteRef.current = activeModule;
@@ -263,7 +265,13 @@ function MerchantApp() {
     };
   }, []);
   useEffect(() => {
-    if (studioPhase !== "ready" || !activeTenantID || analyticsPreference !== "granted") return;
+    if (
+      !productUsageEnabled() ||
+      studioPhase !== "ready" ||
+      !activeTenantID ||
+      analyticsPreference !== "granted"
+    )
+      return;
     const collector = createProductUsageCollector({
       initialRouteKey: analyticsRouteRef.current,
       send: (events) =>
@@ -330,7 +338,7 @@ function MerchantApp() {
   const [streamEvents, setStreamEvents] = useState<StatusEvent[]>([]);
   const [moderationItems, setModerationItems] = useState<ModerationQueueItem[]>([]);
   const [approvalEvents, setApprovalEvents] = useState<Record<string, ModerationQueueEvent[]>>({});
-  const [artifacts, setArtifacts] = useState<Artifact[]>(seedArtifacts);
+  const [, setArtifacts] = useState<Artifact[]>(seedArtifacts);
   const [budgetSummary, setBudgetSummary] = useState<BudgetSummary | null>(null);
   // P0-FB-021 D1: new behavior needs the Web flag AND the backend capability merchant.outcomes.v1
   // seen on this stream's execution read. Anything else keeps the pre-021 behavior.
@@ -356,9 +364,37 @@ function MerchantApp() {
     null,
   );
   const [analyticsMetric, setAnalyticsMetric] = useState<AnalyticsMetric>("engagements");
-  const [activity, setActivity] = useState<ActivityEvent[]>(seedActivity);
+  // Activity is kept per workspace|session so A -> B -> A returns A's own timeline.
+  const [activityMap, setActivityMap] = useState<Record<string, ActivityEvent[]>>({});
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [toast, setToast] = useState("Bảng điều phối LIVENTO đã sẵn sàng.");
+  const [toast, setToast] = useState("");
+  const [toastError, setToastError] = useState(false);
+  useEffect(() => {
+    setToast("");
+    setToastError(false);
+  }, [activeTenantID, selectedStreamID]);
+  useEffect(() => {
+    if (studioPhase !== "ready" || !activeTenantID || !selectedStreamID) return;
+    let current = true;
+    void api
+      .listStreamEvents(activeTenantID, selectedStreamID)
+      .then((history) => {
+        if (!current) return;
+        setStreamEvents((known) => {
+          const ids = new Set(known.map((event) => event.id));
+          return [...known, ...history.filter((event) => !ids.has(event.id))];
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [studioPhase, activeTenantID, selectedStreamID]);
+  useEffect(() => {
+    const open = () => setFeedbackOpen(true);
+    window.addEventListener("livento:open-feedback", open);
+    return () => window.removeEventListener("livento:open-feedback", open);
+  }, []);
   const [moderationResult, setModerationResult] = useState<RuleEvaluationResult | null>(null);
   const [platformResult, setPlatformResult] = useState<PlatformRouteResponse | null>(null);
   const [platformIntegrations, setPlatformIntegrations] = useState<PlatformIntegrationStatus[]>([]);
@@ -372,7 +408,6 @@ function MerchantApp() {
   const [platformComment, setPlatformComment] = useState("");
   const [volume, setVolume] = useState(72);
   const [backgroundMusic, setBackgroundMusic] = useState(true);
-  const [autoModeration, setAutoModeration] = useState(true);
   const [runtimeHealth, setRuntimeHealth] = useState<AIRuntimeHealth | null>(null);
   const [runtimeSession, setRuntimeSession] = useState<AIRuntimeSession | null>(null);
   const [studioSnapshotSessionID, setStudioSnapshotSessionID] = useState("");
@@ -393,7 +428,8 @@ function MerchantApp() {
     "idle" | "loading" | "ready" | "error"
   >("idle");
   const [selectedVoiceProfileID, setSelectedVoiceProfileID] = useState("");
-  const [realtimeEvents, setRealtimeEvents] = useState<RealtimeEvent[]>([]);
+  // Kept per workspace|session: the stream resumes from last_event_id, so A -> B -> A must not drop A's.
+  const [realtimeMap, setRealtimeMap] = useState<Record<string, RealtimeEvent[]>>({});
   const [realtimeState, setRealtimeState] = useState<RealtimeConnectionState>("idle");
   const [realtimeDetail, setRealtimeDetail] = useState("");
   const [liveKitEgress, setLiveKitEgress] = useState<LiveKitEgress[]>([]);
@@ -411,6 +447,9 @@ function MerchantApp() {
   const selectedStreamIDRef = useRef(selectedStreamID);
   selectedStreamIDRef.current = selectedStreamID;
   const selectedStream = streams.find((stream) => stream.id === selectedStreamID) || streams[0];
+  const activityKey = `${activeTenantID}|${selectedStream.id}`;
+  const activity = activityMap[activityKey] ?? [];
+  const realtimeEvents = realtimeMap[activityKey] ?? [];
   const activeHost = hosts.find((host) => host.id === selectedStream.ai_host_id) || hosts[0];
   const activeConfig =
     configs.find((config) => config.id === selectedStream.ai_host_config_id) || configs[0];
@@ -432,7 +471,7 @@ function MerchantApp() {
         tone: liveCount > 0 ? "good" : "info",
       },
       {
-        label: "Nhân vật AI",
+        label: "Người dẫn AI",
         value: String(hosts.length),
         change: `${configs.length} phiên bản cấu hình`,
         tone: "info",
@@ -599,7 +638,6 @@ function MerchantApp() {
           setMembers(memberList);
           setInvitations(invitationList);
           setCanFirstRun(currentRole === "owner" || currentRole === "admin");
-          setActivity([]);
           setConnection(api.mode);
           setActiveModule("workspace", true);
           setStudioPhase("setup");
@@ -613,7 +651,6 @@ function MerchantApp() {
         setSelectedStreamID(firstStream.id);
         selectedStreamIDRef.current = firstStream.id; // the start-up read below compares against it before the next render
         setArtifacts([]);
-        setActivity([]);
         setConnection(api.mode);
         setStudioPhase("ready");
         runAnalyticsStartup(tenantID, firstStream.id);
@@ -686,7 +723,6 @@ function MerchantApp() {
     setLiveKitEgress([]);
     setCommentReadiness(null);
     setStudioSnapshotSessionID("");
-    setRealtimeEvents([]);
     void fetchStudioSnapshot(activeTenantID, selectedStreamID, activeHost.id).then((snapshot) => {
       if (!mounted) return;
       applyStudioSnapshot(snapshot);
@@ -756,10 +792,9 @@ function MerchantApp() {
         if (detail) setRealtimeDetail(detail);
       },
       onEvent: (event) => {
-        setRealtimeEvents((current) => {
-          if (current.some((item) => item.event_id === event.event_id)) return current;
-          return [event, ...current].slice(0, 250);
-        });
+        setRealtimeMap((all) =>
+          addRealtimeEvent(all, `${activeTenantID}|${selectedStreamID}`, event),
+        );
         if (event.event_type === "ai.runtime.control.event") {
           void api
             .getAIRuntimeSession(activeTenantID, selectedStreamID)
@@ -840,17 +875,21 @@ function MerchantApp() {
     tone: ActivityEvent["tone"] = "info",
   ) {
     const now = new Date();
-    setActivity((current) => [
-      {
-        id: `act-${now.getTime()}`,
-        at: now.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }),
-        title,
-        detail,
-        source,
-        tone,
-      },
-      ...current.slice(0, 8),
-    ]);
+    const key = contextRef.current;
+    setActivityMap((all) => ({
+      ...all,
+      [key]: [
+        {
+          id: `act-${now.getTime()}`,
+          at: now.toISOString(),
+          title,
+          detail,
+          source,
+          tone,
+        },
+        ...(all[key] ?? []).slice(0, 8),
+      ],
+    }));
   }
 
   // The context the operator is looking at now (workspace + session). Read live by fenced
@@ -864,6 +903,7 @@ function MerchantApp() {
     getGeneration: () => shownExecutions.generationOf(streamRef.current),
     setBusyAction,
     setToast,
+    setToastError,
     addActivity,
     setConnection: () => setConnection(api.mode),
   });
@@ -1018,6 +1058,7 @@ function MerchantApp() {
     refreshPlatformConnection,
     disconnectPlatformConnection,
   } = createPlatformsActions({
+    reloadCatalog: () => retryOptional("integrations"),
     setToast,
     platformComment,
     runAction,
@@ -1038,6 +1079,9 @@ function MerchantApp() {
     revokeCommentRelay,
   } = createBroadcastActions({
     runAction,
+    getScope: () => contextRef.current,
+    toastTicket: runAction.ticket,
+    showToast: runAction.show,
     activeTenantID,
     setBroadcastDestinations,
     selectedStream,
@@ -1388,6 +1432,11 @@ function MerchantApp() {
                 return createGuidedSession(hostIDs, identity, choices);
               }}
               onDuplicateProject={duplicateStudioProject}
+              onViewResult={
+                import.meta.env.VITE_SESSION_HISTORY_ENABLED === "true"
+                  ? () => setActiveModule("analytics")
+                  : undefined
+              }
               onSaveProject={saveStudioProject}
               onUploadMedia={uploadStudioMedia}
               onAttachMedia={attachStudioMedia}
@@ -1475,6 +1524,8 @@ function MerchantApp() {
           />
         );
       case "stream":
+        if (!canOperate)
+          return <button onClick={() => setActiveModule("live-studio")}>Về Studio</button>;
         return (
           <StreamPanel
             streams={streams}
@@ -1503,7 +1554,10 @@ function MerchantApp() {
             canOperate={canOperate}
             connectionsLoading={platformConnectionsLoading}
             connectionsError={platformConnectionsError}
-            onReloadConnections={() => setPlatformConnectionsVersion((value) => value + 1)}
+            onReloadConnections={() => {
+              setPlatformConnectionsVersion((value) => value + 1);
+              retryOptional("integrations");
+            }}
             platform={selectedPlatform}
             integrations={platformIntegrations}
             connections={platformConnections}
@@ -1527,32 +1581,25 @@ function MerchantApp() {
             approvalEvents={approvalEvents}
             text={moderationText}
             result={moderationResult}
-            autoModeration={autoModeration}
             busyAction={busyAction}
             onText={setModerationText}
-            onAutoModeration={setAutoModeration}
             onEvaluate={evaluateModeration}
             onApprove={approveModeration}
           />
         );
       case "assets":
-        return (
-          <AssetsPanel
-            artifacts={artifacts}
-            busyAction={busyAction}
-            onReload={() =>
-              runAction(
-                "assets-load",
-                "Tải lại tạo phẩm",
-                () => api.listArtifactsByJob(activeTenantID),
-                setArtifacts,
-              )
-            }
-          />
-        );
+        return <p>Ảnh và video nằm trong Thư viện của Studio.</p>;
       case "realtime":
         return (
-          <RealtimePanel events={activity} streamEvents={streamEvents} connection={connection} />
+          <RealtimePanel
+            events={activity}
+            streamEvents={streamEvents.filter((event) => event.session_id === selectedStreamID)}
+            realtimeEvents={realtimeEvents.filter(
+              (event) => !event.session_id || event.session_id === selectedStreamID,
+            )}
+            connection={connection}
+            realtimeState={realtimeState}
+          />
         );
       case "usage":
         return (
@@ -1620,47 +1667,72 @@ function MerchantApp() {
           />
         );
       case "audit":
-        return <AuditPanel events={activity} />;
+        return (
+          <RealtimePanel
+            events={activity}
+            streamEvents={streamEvents.filter((event) => event.session_id === selectedStreamID)}
+            realtimeEvents={realtimeEvents.filter(
+              (event) => !event.session_id || event.session_id === selectedStreamID,
+            )}
+            connection={connection}
+            realtimeState={realtimeState}
+          />
+        );
       case "command":
+        if (!canOperate)
+          return <button onClick={() => setActiveModule("live-studio")}>Về Studio</button>;
       default:
         return (
-          <CommandCenter
-            tenantID={activeTenantID}
-            metrics={studioMetrics}
-            selectedStream={selectedStream}
-            activeHost={activeHost}
-            activeConfig={activeConfig}
-            readiness={liveReadiness}
-            viewerCount={viewerCountForDisplay(outcomesLive, analyticsViewers, selectedStream.id)}
-            activity={activity}
-            connection={connection}
-            busyAction={busyAction}
-            onCreateStream={() => setActiveModule("stream")}
-            onMediaJob={requestMediaJob}
-            onRoutePlatform={routePlatformEvent}
-            onEvaluate={evaluateModeration}
-            scriptText={scriptText}
-            onScriptChange={setScriptText}
-            entitlementExhausted={entitlementExhausted(liveCredit, selectedStream.id)}
-            merchantOutcomes={outcomesLive}
-            rescueControls={
-              // Server signals only: readiness.preparation_mode and the runtime
-              // session's execution_contract. Buttons stay capability-driven.
-              p0Execution ? (
-                <RescueControls
-                  tenantID={activeTenantID}
-                  stream={selectedStream}
-                  runtimeKey={runtimeSession?.id}
-                  canOperate={canManageStreams}
-                  busyAction={busyAction}
-                  onCommand={runRescueCommand}
-                  onForceEmergencyStop={() =>
-                    void transitionStream("emergency-stop", "Dừng khẩn cấp từ bảng cứu hộ")
-                  }
-                />
-              ) : null
-            }
-          />
+          <>
+            <CommandCenter
+              tenantID={activeTenantID}
+              metrics={studioMetrics}
+              selectedStream={selectedStream}
+              activeHost={activeHost}
+              activeConfig={activeConfig}
+              readiness={liveReadiness}
+              viewerCount={viewerCountForDisplay(outcomesLive, analyticsViewers, selectedStream.id)}
+              activity={activity}
+              connection={connection}
+              busyAction={busyAction}
+              onCreateStream={() => setActiveModule("stream")}
+              onMediaJob={requestMediaJob}
+              onRoutePlatform={routePlatformEvent}
+              onEvaluate={evaluateModeration}
+              scriptText={scriptText}
+              onScriptChange={setScriptText}
+              entitlementExhausted={entitlementExhausted(liveCredit, selectedStream.id)}
+              merchantOutcomes={outcomesLive}
+              rescueControls={
+                // Server signals only: readiness.preparation_mode and the runtime
+                // session's execution_contract. Buttons stay capability-driven.
+                p0Execution ? (
+                  <RescueControls
+                    tenantID={activeTenantID}
+                    stream={selectedStream}
+                    runtimeKey={runtimeSession?.id}
+                    canOperate={canManageStreams}
+                    busyAction={busyAction}
+                    onCommand={runRescueCommand}
+                    onForceEmergencyStop={() =>
+                      void transitionStream("emergency-stop", "Dừng khẩn cấp từ bảng cứu hộ")
+                    }
+                  />
+                ) : null
+              }
+            />
+            <ModerationPanel
+              operations
+              items={[]}
+              approvalEvents={{}}
+              text={moderationText}
+              result={moderationResult}
+              busyAction={busyAction}
+              onText={setModerationText}
+              onEvaluate={evaluateModeration}
+              onApprove={approveModeration}
+            />
+          </>
         );
     }
   }
@@ -1748,8 +1820,14 @@ function MerchantApp() {
 
   return (
     <div className={activeModule === "live-studio" ? "app-shell app-shell-studio" : "app-shell"}>
-      <Sidebar activeModule={activeModule} onSelect={setActiveModule} connection={connection} />
+      <Sidebar
+        activeModule={activeModule}
+        onSelect={setActiveModule}
+        connection={connection}
+        canOperate={canOperate}
+      />
       <div className="app-main">
+        <ActionToast message={toast} error={toastError} onClose={() => setToast("")} />
         <StudioAnalyticsConsent
           mode="prompt"
           preference={analyticsPreference}
@@ -1764,6 +1842,15 @@ function MerchantApp() {
             selectedStream.status === "live",
           )}
         />
+        {["stream", "command", "realtime", "audit"].includes(activeModule) && (
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => setActiveModule("live-studio")}
+          >
+            Về Studio
+          </button>
+        )}
         <TopBar
           credit={
             <CreditChip
@@ -1792,7 +1879,6 @@ function MerchantApp() {
           }
           connection={connection}
           accountControls={accountControls}
-          toast={toast}
           notifications={
             import.meta.env.VITE_NOTIFICATION_INBOX_ENABLED === "true" &&
             activeTenantID && (
@@ -1814,7 +1900,10 @@ function MerchantApp() {
             )
           }
           onFeedback={() => setFeedbackOpen(true)}
-          onRefresh={() => void api.checkGateway().then(setConnection)}
+          onRefresh={() => {
+            void api.checkGateway().then(setConnection);
+            retryOptional("integrations");
+          }}
         />
         <CustomerFeedbackDialog
           open={feedbackOpen}

@@ -1,5 +1,5 @@
-import { primaryNavigation, routePaths } from "@livento/web-contract";
-import { ArrowRight } from "lucide-react";
+import { primaryNavigation } from "@livento/web-contract";
+import { SessionActions } from "./SessionActions";
 import Link from "next/link";
 import { migrationHref } from "@/lib/legacy";
 import { Brand } from "./Brand";
@@ -18,10 +18,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="site-header-actions">
-          <Link href={routePaths.login}>Đăng nhập</Link>
-          <Link className="button button-primary" href={routePaths.register}>
-            Tạo tài khoản <ArrowRight size={17} aria-hidden="true" />
-          </Link>
+          <SessionActions />
         </div>
         <MobileNavigation />
       </div>

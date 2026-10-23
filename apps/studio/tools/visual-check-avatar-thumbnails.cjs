@@ -22,17 +22,17 @@ body { padding:24px; } main { max-width:760px; margin:auto; }
 color-scheme:light; --paper:#10213f; --muted:#445b78; --panel:#fff;
 --line:#c9d9ea; --cyan:#245da8; --ink-980:#eaf2fc; --ink-950:#f4f8ff;
 } html body { background:#f4f8ff; } }
-</style></head><body><main><h1>Chọn nhân vật AI</h1><div id="root"></div></main>
+</style></head><body><main><h1>Chọn diện mạo</h1><div id="root"></div></main>
 <script type="module">
 import React from 'react'; import {createRoot} from 'react-dom/client';
 import {AvatarPicker} from '/src/components/studio/AvatarPicker.tsx';
 await import('/src/styles.scss');
 const items = ['nhat-anh','nu-mac-dinh'].map((slug,i)=>({id:slug,slug,
-display_name:i?'Nữ mặc định':'Nhật Anh',gender:i?'female':'male',language:'vi',
+display_name:i?'Trúc Ly':'Nhật Anh',gender:i?'female':'male',language:'vi',
 sample_line:'Xin chào cả nhà.',tier:'standard',eligible:true,thumbnail_url:'/avatars/'+slug+'.jpg'}));
 function Fixture(){const [value,setValue]=React.useState('nhat-anh');
 const [url,setUrl]=React.useState(items[0].thumbnail_url); window.setThumbnail=setUrl;
-return React.createElement(AvatarPicker,{idPrefix:'demo',label:'Nhân vật AI',
+return React.createElement(AvatarPicker,{idPrefix:'demo',label:'Diện mạo',
 items:[{...items[0],thumbnail_url:url},items[1]],value,onChange:item=>setValue(item.id)});}
 createRoot(document.getElementById('root')).render(React.createElement(Fixture));
 </script></body></html>`,
@@ -128,9 +128,9 @@ server.stderr.on("data", (x) => (log += x));
         await page.waitForFunction(
           () => document.querySelector(".avatar-card img")?.naturalWidth === 634,
         );
-        await page.getByRole("radio", { name: /Nữ mặc định/ }).click();
+        await page.getByRole("radio", { name: /Trúc Ly/ }).click();
         assert.equal(
-          await page.getByRole("radio", { name: /Nữ mặc định/ }).getAttribute("aria-checked"),
+          await page.getByRole("radio", { name: /Trúc Ly/ }).getAttribute("aria-checked"),
           "true",
         );
         assert.deepEqual(errors, []);

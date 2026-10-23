@@ -44,7 +44,7 @@ export function LiveKitStage({
   return (
     <section
       className={`livekit-stage livekit-stage-cast-${Math.min(Math.max(sourceCount, 1), 4)}`}
-      aria-label="Màn hình KOL AI"
+      aria-label="Màn hình người dẫn AI"
     >
       <StudioStageComposition
         assets={sessionAssets}
@@ -68,7 +68,7 @@ export function LiveKitStage({
           }
           tone={completeCast ? "good" : state === "error" ? "danger" : "warn"}
         />
-        <span>{sourceCount > 1 ? `${hostName} · ${sourceCount} KOL` : hostName}</span>
+        <span>{sourceCount > 1 ? `${hostName} · ${sourceCount} người dẫn` : hostName}</span>
         {hasAudioTrack && (
           <span className="livekit-stage-audio-state">
             <Music2 size={13} /> {isSpeaking ? "Nhạc nền đang hạ" : "Nhạc nền"}

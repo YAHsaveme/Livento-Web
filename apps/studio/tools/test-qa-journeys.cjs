@@ -402,7 +402,7 @@ const jwt = () =>
         page.getByRole("heading", { name: "Đang chuẩn bị doanh nghiệp của bạn…" }).waitFor(),
         page.getByRole("button", { name: "Tạo doanh nghiệp và tiếp tục", exact: true }).dblclick(),
       ]);
-      assert.equal(await page.getByLabel("Tên KOL AI", { exact: true }).count(), 0);
+      assert.equal(await page.getByLabel("Tên người dẫn AI", { exact: true }).count(), 0);
       await page.getByRole("heading", { name: "Các nền tảng livestream" }).waitFor();
       const setupCount = (name) =>
         page.evaluate((key) => Number(sessionStorage.getItem("qa-setup-" + key) || 0), name);
@@ -436,7 +436,7 @@ const jwt = () =>
       assert.equal(await setupCount("stream"), 1);
       await clearSetup();
       await page.goto(origin + "/studio?setup=member", { waitUntil: "networkidle" });
-      await page.getByText("Workspace này chưa có KOL AI.", { exact: false }).waitFor();
+      await page.getByText("Workspace này chưa có người dẫn AI.", { exact: false }).waitFor();
       assert.equal(await setupCount("host"), 0);
       assert.equal(await page.getByRole("button", { name: "Thử lại", exact: true }).count(), 0);
       await page.goto(origin + "/studio?setup=admin", { waitUntil: "networkidle" });

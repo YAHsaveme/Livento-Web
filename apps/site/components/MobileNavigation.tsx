@@ -1,6 +1,7 @@
 "use client";
 
-import { primaryNavigation, routePaths } from "@livento/web-contract";
+import { primaryNavigation } from "@livento/web-contract";
+import { SessionActions } from "./SessionActions";
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -28,16 +29,7 @@ export function MobileNavigation() {
               {item.label}
             </Link>
           ))}
-          <Link href={routePaths.login} onClick={() => setOpen(false)}>
-            Đăng nhập
-          </Link>
-          <Link
-            className="button button-primary"
-            href={routePaths.register}
-            onClick={() => setOpen(false)}
-          >
-            Tạo tài khoản
-          </Link>
+          <SessionActions />
         </nav>
       )}
     </div>

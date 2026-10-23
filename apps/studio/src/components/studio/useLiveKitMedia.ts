@@ -22,7 +22,7 @@ export function useLiveKitMedia(media: StudioLiveKitMedia) {
   const audioEnabledRef = useRef(false);
   const sources = useMemo(() => normalizeMediaSources(media), [media]);
   const [state, setState] = useState<LiveKitStageState>("idle");
-  const [detail, setDetail] = useState("Chưa mở màn hình KOL AI.");
+  const [detail, setDetail] = useState("Chưa mở màn hình người dẫn AI.");
   const [audioEnabled, setAudioEnabled] = useState(false);
   const [connectedSourceCount, setConnectedSourceCount] = useState(0);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -30,7 +30,7 @@ export function useLiveKitMedia(media: StudioLiveKitMedia) {
   useEffect(() => {
     if (sources.length === 0) {
       setState("idle");
-      setDetail("Chọn “Xem KOL AI” để mở màn hình.");
+      setDetail("Chọn “Xem người dẫn AI” để mở màn hình.");
       setConnectedSourceCount(0);
       setIsSpeaking(false);
       audioEnabledRef.current = false;
@@ -54,8 +54,8 @@ export function useLiveKitMedia(media: StudioLiveKitMedia) {
     setConnectedSourceCount(0);
     setDetail(
       sources.length > 1
-        ? `Đang kết nối ${sources.length} KOL AI...`
-        : "Đang kết nối màn hình KOL AI...",
+        ? `Đang kết nối ${sources.length} người dẫn AI...`
+        : "Đang kết nối màn hình người dẫn AI...",
     );
 
     const updateConnectionState = () => {
@@ -64,16 +64,16 @@ export function useLiveKitMedia(media: StudioLiveKitMedia) {
       setConnectedSourceCount(connected);
       if (connected === 0) {
         setState("idle");
-        setDetail("Màn hình KOL AI đã đóng.");
+        setDetail("Màn hình người dẫn AI đã đóng.");
         return;
       }
       setState("connected");
       setDetail(
         connected === sources.length
           ? sources.length > 1
-            ? `${connected} KOL AI đã sẵn sàng.`
-            : "Màn hình KOL AI đã sẵn sàng."
-          : `${connected}/${sources.length} KOL AI đã kết nối. Chọn thử lại để khôi phục đủ đội hình.`,
+            ? `${connected} người dẫn AI đã sẵn sàng.`
+            : "Màn hình người dẫn AI đã sẵn sàng."
+          : `${connected}/${sources.length} người dẫn AI đã kết nối. Chọn thử lại để khôi phục đủ đội hình.`,
       );
     };
 
@@ -145,7 +145,7 @@ export function useLiveKitMedia(media: StudioLiveKitMedia) {
       setDetail(
         rejected?.reason instanceof Error
           ? rejected.reason.message
-          : "Không thể mở màn hình KOL AI.",
+          : "Không thể mở màn hình người dẫn AI.",
       );
     });
 

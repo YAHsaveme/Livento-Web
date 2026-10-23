@@ -35,7 +35,7 @@ export function realtimeEventToChat(event: RealtimeEvent): LiveChatEntry | null 
     kind: isAI ? "ai" : moderated ? "moderation" : "viewer",
     platform: platformValue(payload.platform),
     author: isAI
-      ? "KOL AI"
+      ? "Người dẫn AI"
       : firstString(
           payload.author,
           payload.author_username,

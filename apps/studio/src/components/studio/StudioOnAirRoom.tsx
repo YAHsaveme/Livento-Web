@@ -1,3 +1,4 @@
+import { streamStatusLabel } from "../../labels";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Bot,
@@ -169,7 +170,7 @@ export function StudioOnAirRoom({
         <div className="studio-onair-title">
           <span className="studio-live-dot" />
           <div>
-            <span>{stream.status === "ending" ? "Đang kết thúc phiên" : "Đang phát"}</span>
+            <span>{streamStatusLabel(stream.status)}</span>
             <h1 id="studio-onair-title">{stream.title}</h1>
           </div>
         </div>
@@ -260,7 +261,7 @@ export function StudioOnAirRoom({
                       {item.platform
                         ? platformLabel(item.platform)
                         : item.kind === "ai"
-                          ? "KOL AI"
+                          ? "Người dẫn AI"
                           : "LIVENTO"}
                     </span>
                     <time>{formatTime(item.occurred_at)}</time>
@@ -293,7 +294,7 @@ export function StudioOnAirRoom({
 
       {composerOpen && !directInputDisabled && (
         <div className="studio-live-composer">
-          <label htmlFor="studio-say-now">Nội dung KOL AI cần nói ngay</label>
+          <label htmlFor="studio-say-now">Nội dung người dẫn AI cần nói ngay</label>
           <div>
             <input
               id="studio-say-now"
@@ -378,7 +379,7 @@ export function StudioOnAirRoom({
         <div>
           <ActionButton
             icon={Mic2}
-            label="Ngắt lời KOL"
+            label="Ngắt lời người dẫn"
             busy={busyAction === "ai-runtime-interrupt"}
             onClick={onInterrupt}
             disabled={!canOperate}
@@ -407,13 +408,13 @@ export function StudioOnAirRoom({
           )}
           <ActionButton
             icon={Bot}
-            label="Dừng KOL AI"
+            label="Dừng người dẫn AI"
             busy={busyAction === "ai-runtime-stop"}
             onClick={() => {
               // While live this ends the whole session, so it asks first, like "Kết thúc".
               if (
                 window.confirm(
-                  "Dừng KOL AI sẽ kết thúc phiên đang phát theo quy trình đóng phiên. Bạn chắc chắn muốn dừng?",
+                  "Dừng người dẫn AI sẽ kết thúc phiên đang phát theo quy trình đóng phiên. Bạn chắc chắn muốn dừng?",
                 )
               )
                 onStopRuntime();
