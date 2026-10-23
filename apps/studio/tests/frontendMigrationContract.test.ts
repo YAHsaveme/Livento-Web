@@ -64,7 +64,7 @@ describe("frontend strangler contract", () => {
   it("preserves the public LIVENTO support identity", () => {
     assert.equal(liventoBrand.support.hotlineLabel, "0965258279");
     assert.equal(liventoBrand.support.hotlineHref, "tel:+84965258279");
-    assert.equal(liventoBrand.support.email, "livento495@gmail.com");
+    assert.equal(liventoBrand.support.email, "support@livento.id.vn");
     assert.equal(normalizeRoutePath("/studio///"), routePaths.studio);
     assert.equal(normalizeRoutePath("/"), routePaths.home);
     assert.equal(passwordStrength("Livento!2026Secure"), 4);

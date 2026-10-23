@@ -1,3 +1,4 @@
+import { streamStatusLabel } from "../../labels";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Bot,
@@ -169,7 +170,7 @@ export function StudioOnAirRoom({
         <div className="studio-onair-title">
           <span className="studio-live-dot" />
           <div>
-            <span>{stream.status === "ending" ? "Đang kết thúc phiên" : "Đang phát"}</span>
+            <span>{streamStatusLabel(stream.status)}</span>
             <h1 id="studio-onair-title">{stream.title}</h1>
           </div>
         </div>

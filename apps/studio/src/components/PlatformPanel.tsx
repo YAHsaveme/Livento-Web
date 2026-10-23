@@ -1,3 +1,4 @@
+import { connectedPlatformCount } from "./platform/connectionSummary";
 import { TikTokContentPanel } from "../features/tiktok/TikTokContentPanel";
 import { FacebookConnectionDetails } from "../features/facebook/FacebookConnectionDetails";
 import {
@@ -74,10 +75,7 @@ export function PlatformPanel({
             <span>Kênh bán hàng</span>
             <h2 id="platform-catalog-title">Các nền tảng livestream</h2>
           </div>
-          <p>
-            {integrations.filter((item) => item.state === "connected").length}/{integrations.length}{" "}
-            nền tảng đang có kết nối hoạt động
-          </p>
+          <p>{connectedPlatformCount(integrations)} nền tảng đã kết nối</p>
         </div>
         <PlatformIntegrationCatalog
           items={integrations}

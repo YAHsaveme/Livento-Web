@@ -110,7 +110,7 @@ async function main() {
       name: "home",
       path: "/",
       selector: ".marketing-hero",
-      requiredText: ["LIVENTO", "KOL AI livestream", "0965258279", "livento495@gmail.com"],
+      requiredText: ["LIVENTO", "KOL AI livestream", "0965258279", "support@livento.id.vn"],
       action: async (page) => {
         const viewportHeight = page.viewportSize()?.height || 800;
         let documentHeight = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -129,7 +129,7 @@ async function main() {
       name: "contact",
       path: "/lien-he",
       selector: ".contact-layout",
-      requiredText: ["Hotline", "0965258279", "livento495@gmail.com", "Gửi yêu cầu tư vấn"],
+      requiredText: ["Hotline", "0965258279", "support@livento.id.vn", "Gửi yêu cầu tư vấn"],
     },
     {
       name: "download",

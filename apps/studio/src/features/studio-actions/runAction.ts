@@ -1,9 +1,11 @@
+import { actionSuccessMessage } from "./actionMessage";
 import type { ActivityEvent } from "../../types";
 import { CommandUnconfirmed } from "./executionOutcome";
 
 export interface RunActionDeps {
   setBusyAction: (key: string | null) => void;
   setToast: (message: string) => void;
+  setToastError?: (error: boolean) => void;
   addActivity: (
     title: string,
     detail: string,
@@ -56,9 +58,9 @@ export function createRunAction(deps: RunActionDeps) {
     onSuccess?: (result: T, fx: ActionFx) => void,
     options?: RunActionOptions,
   ): Promise<T | undefined> {
-    const fenced = Boolean(options?.fence) && deps.getContext !== undefined;
+    const fenced = deps.getContext !== undefined;
     const issuedScope = fenced ? (options?.scope ?? deps.getContext?.()) : undefined;
-    const issuedGeneration = !fenced
+    const issuedGeneration = !options?.fence
       ? undefined
       : options && "generation" in options
         ? options.generation
@@ -88,7 +90,8 @@ export function createRunAction(deps: RunActionDeps) {
         busyScope = issuedScope ?? deps.getContext?.() ?? "";
       }
       if (ownedToken === undefined) deps.setBusyAction(key);
-      deps.setToast(`${label}...`);
+      deps.setToastError?.(false);
+      deps.setToast(`${label}…`);
     } else if (ownedToken !== undefined && ownedToken === latest) {
       busyOwner = 0;
       deps.setBusyAction(null); // the busy taken in the old context must not linger here
@@ -97,7 +100,8 @@ export function createRunAction(deps: RunActionDeps) {
       const result = await action(fx);
       if (!fx.current()) return result;
       onSuccess?.(result, fx);
-      deps.setToast(`${label} hoàn tất.`);
+      deps.setToastError?.(false);
+      deps.setToast(actionSuccessMessage(key, label, result));
       deps.addActivity(label, "LIVENTO đã xác nhận thao tác.", "frontend", "good");
       return result;
     } catch (error) {
@@ -110,11 +114,13 @@ export function createRunAction(deps: RunActionDeps) {
             : error.kind === "uncorrelated"
               ? "Phản hồi không khớp lệnh đã gửi; chưa xác nhận kết quả."
               : "Chưa xác nhận kết quả lệnh. Hãy làm mới trạng thái trước khi thử lại; hệ thống không gửi lại tự động.";
+        deps.setToastError?.(true);
         deps.setToast(`${label}: ${note}`);
         deps.addActivity(label, note, "frontend", "warn");
         return undefined;
       }
       const message = error instanceof Error ? error.message : "Lỗi không xác định";
+      deps.setToastError?.(true);
       deps.setToast(`${label} thất bại: ${message}`);
       deps.addActivity(label, message, "frontend", "danger");
       return undefined;

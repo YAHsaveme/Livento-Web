@@ -146,10 +146,9 @@ export function createMediaApi(transport: ApiTransport) {
       return true;
     },
 
-    async listArtifactsByJob(
-      tenantID = defaultTenantID,
-      jobID = "job-media-001",
-    ): Promise<Artifact[]> {
+    async listArtifactsByJob(tenantID: string, jobID: string): Promise<Artifact[]> {
+      if (!jobID.trim() || (jobID === "job-media-001" && transport.mode !== "mock"))
+        throw new Error("Chọn tác vụ tạo nội dung trước khi tải.");
       const result = await transport.request<Artifact[] | null>(
         `/workspaces/${tenantID}/generation-jobs/${jobID}/artifacts`,
         {

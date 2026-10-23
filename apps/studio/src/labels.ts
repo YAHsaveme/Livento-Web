@@ -13,12 +13,12 @@ const streamStatusLabels: Record<StreamStatus, string> = {
   scheduled: "Đã lên lịch",
   preparing: "Đang chuẩn bị",
   ready: "Sẵn sàng",
-  live: "Đang trực tiếp",
+  live: "Đang live",
   paused: "Tạm dừng",
   ending: "Đang kết thúc",
   ended: "Đã kết thúc",
   canceled: "Đã hủy",
-  failed: "Lỗi",
+  failed: "Không thể bắt đầu",
 };
 
 const severityLabels: Record<ModerationSeverity, string> = {

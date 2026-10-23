@@ -1,42 +1,48 @@
-import { Clock3, Wifi } from "lucide-react";
+import { Wifi } from "lucide-react";
 import { streamStatusLabel } from "../labels";
-import type { ActivityEvent, ConnectionMode, StatusEvent } from "../types";
+import type { ActivityEvent, ConnectionMode, RealtimeConnectionState, StatusEvent } from "../types";
 import { ActivityList } from "./ActivityFeed";
 import { Panel, StatusPill } from "./common";
-
 export function RealtimePanel({
   events,
   streamEvents,
   connection,
+  realtimeState,
 }: {
   events: ActivityEvent[];
   streamEvents: StatusEvent[];
   connection: ConnectionMode;
+  realtimeState: RealtimeConnectionState;
 }) {
+  const timeline: ActivityEvent[] = [
+    ...events,
+    ...streamEvents.map((event) => ({
+      id: "stream-" + event.id,
+      at: event.occurred_at,
+      title: streamStatusLabel(event.to_status),
+      detail: event.reason || streamStatusLabel(event.to_status),
+      source: "stream",
+      tone: "info" as const,
+    })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
   return (
-    <div className="two-column">
-      <Panel
-        title="Hoạt động trực tiếp"
-        icon={Wifi}
-        action={
-          <StatusPill
-            label={connection === "connected" ? "Đang cập nhật" : "Chế độ xem thử"}
-            tone={connection === "connected" ? "good" : "warn"}
-          />
-        }
-      >
-        <ActivityList events={events} compact />
-      </Panel>
-      <Panel title="Lịch sử trạng thái phiên" icon={Clock3}>
-        <div className="event-stack">
-          {streamEvents.map((event) => (
-            <div key={event.id} className="event-row">
-              <span>{streamStatusLabel(event.to_status)}</span>
-              <small>{event.occurred_at}</small>
-            </div>
-          ))}
-        </div>
-      </Panel>
-    </div>
+    <Panel
+      title="Hoạt động phiên"
+      icon={Wifi}
+      action={
+        <StatusPill
+          label={
+            realtimeState === "connected" || connection === "mock" ? "Đang cập nhật" : "Mất kết nối"
+          }
+          tone={realtimeState === "connected" ? "good" : "warn"}
+        />
+      }
+    >
+      {timeline.length ? (
+        <ActivityList events={timeline} compact />
+      ) : (
+        <p>Chưa có hoạt động trong phiên này.</p>
+      )}
+    </Panel>
   );
 }
