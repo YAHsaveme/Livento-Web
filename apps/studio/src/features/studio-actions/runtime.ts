@@ -1,20 +1,7 @@
 import type React from "react";
 
 import { partRepairKey, finishPartRepair } from "./pendingPartRepair";
-const partErrorMessages: Record<string, string> = {
-  part_content_rejected:
-    "AI chưa tạo được bản sửa đáp ứng thông tin đã duyệt. Phần cũ vẫn được giữ; bạn có thể thử soạn lại riêng phần này.",
-  part_provider_timeout: "Dịch vụ AI phản hồi quá lâu. Phần cũ vẫn được giữ.",
-  part_budget_unavailable:
-    "Không kiểm tra được ngân sách soạn phần này. Chưa gọi AI; phần cũ vẫn được giữ.",
-  part_model_budget_exhausted:
-    "AI đã dùng hết số lần xử lý cho yêu cầu này. Phần cũ vẫn được giữ; bạn có thể chọn soạn lại phần này nếu còn lượt.",
-  part_provider_unavailable: "Dịch vụ AI đang lỗi kết nối. Phần cũ vẫn được giữ.",
-  part_source_changed:
-    "Kịch bản đã thay đổi trong lúc soạn. Tải lại bản hiện tại trước khi tiếp tục.",
-  part_source_missing: "Không tìm thấy bản AI gốc của phần này. Nội dung hiện tại vẫn được giữ.",
-  part_not_found: "Phần được chọn không còn trong kịch bản hiện tại. Tải lại để chọn đúng phần.",
-};
+import { partRepairMessage } from "./partRepairMessages";
 import type { ActionFx, RunActionOptions } from "./runAction";
 import { api, ApiError } from "../../api";
 import type {
@@ -614,10 +601,7 @@ export function createRuntimeActions(context: RuntimeContext) {
           if (!fx.current()) return null;
           if (status.status === "failed" || status.status === "cancelled") {
             finishPartRepair(scope, requestKey);
-            throw new Error(
-              partErrorMessages[status.error_code || ""] ||
-                "Chưa soạn lại được phần này. Nội dung hiện tại vẫn được giữ.",
-            );
+            throw new Error(partRepairMessage(status.error_code));
           }
           if (status.status === "completed") {
             const preparation = await api.getMerchantPreparation(tenantID, sessionID);
