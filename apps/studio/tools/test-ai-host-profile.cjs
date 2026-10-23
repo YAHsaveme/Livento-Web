@@ -81,21 +81,21 @@ server.stderr.on("data", (x) => (log += x));
         await page.goto(origin + "/tools/.ai-host-profile.html?role=" + role);
         await page.getByRole("button", { name: "Đổi tên", exact: true }).click();
         await page
-          .getByText("Tên này là tên người dẫn livestream của bạn.", { exact: false })
+          .getByText("Tên này dùng trong lời giới thiệu của người dẫn.", { exact: false })
           .waitFor();
         const validationCalls = calls;
-        await page.getByLabel("Tên KOL", { exact: true }).fill(" A ");
+        await page.getByLabel("Tên người dẫn", { exact: true }).fill(" A ");
         await page.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
         await page.getByRole("alert").filter({ hasText: "2 đến 120 ký tự" }).waitFor();
         assert.equal(calls, validationCalls);
-        await page.getByLabel("Tên KOL", { exact: true }).fill("  Trúc Mai  ");
+        await page.getByLabel("Tên người dẫn", { exact: true }).fill("  Trúc Mai  ");
         await page.getByLabel("Mô tả ngắn", { exact: true }).fill("  Dẫn chương trình  ");
         const before = calls;
         await page.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
         const saving = page.getByRole("button", { name: "Đang lưu…", exact: true });
         await saving.waitFor();
         assert.equal(await saving.isDisabled(), true);
-        await page.getByRole("form", { name: "Sửa hồ sơ KOL" }).evaluate((form) => {
+        await page.getByRole("form", { name: "Sửa hồ sơ người dẫn" }).evaluate((form) => {
           form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
           form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
         });
@@ -122,13 +122,13 @@ server.stderr.on("data", (x) => (log += x));
       for (const code of [400, 403, 503]) {
         status = code;
         await page.getByRole("button", { name: "Đổi tên", exact: true }).click();
-        await page.getByLabel("Tên KOL", { exact: true }).fill("Tên chưa lưu");
+        await page.getByLabel("Tên người dẫn", { exact: true }).fill("Tên chưa lưu");
         await page.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
         const alert = page.getByRole("alert");
         await alert.waitFor();
         assert.match(await alert.innerText(), code === 403 ? /quyền/ : /Chưa lưu được/);
         assert.equal(
-          await page.getByLabel("Tên KOL", { exact: true }).inputValue(),
+          await page.getByLabel("Tên người dẫn", { exact: true }).inputValue(),
           "Tên chưa lưu",
         );
         await page.getByRole("heading", { name: "Trúc Mai", exact: true }).waitFor();
@@ -141,7 +141,7 @@ server.stderr.on("data", (x) => (log += x));
         await page.goto(origin + "/tools/.ai-host-profile.html?role=" + role);
         await page.getByRole("heading", { name: "Trúc Ly", exact: true }).waitFor();
         assert.equal(await page.getByRole("button", { name: "Đổi tên", exact: true }).count(), 0);
-        assert.equal(await page.getByRole("form", { name: "Sửa hồ sơ KOL" }).count(), 0);
+        assert.equal(await page.getByRole("form", { name: "Sửa hồ sơ người dẫn" }).count(), 0);
       }
       assert.deepEqual(errors, []);
       await page.close();

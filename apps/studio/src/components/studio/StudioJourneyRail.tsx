@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import type { StudioStepIndex } from "./StudioExperienceTypes";
 
-const steps = ["KOL AI", "Nội dung", "Kênh phát", "Kiểm tra", "Lên sóng"] as const;
+const steps = ["Người dẫn AI", "Nội dung", "Kênh phát", "Kiểm tra", "Lên sóng"] as const;
 
 export function StudioJourneyRail({
   current,

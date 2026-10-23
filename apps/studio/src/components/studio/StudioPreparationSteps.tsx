@@ -90,7 +90,7 @@ export function StudioContentStep({
       <div className="studio-task-list" aria-label="Trạng thái chuẩn bị nội dung">
         <TaskStatus
           icon={Video}
-          title="Hình ảnh KOL AI"
+          title="Hình ảnh người dẫn AI"
           detail={runtimeHealth?.render_backend ? "Đã sẵn sàng" : "Đang chờ dịch vụ hình ảnh"}
           ready={Boolean(runtimeHealth?.render_backend)}
         />
@@ -116,7 +116,7 @@ export function StudioContentStep({
         <div className="studio-inline-alert" role="status">
           <CircleAlert size={20} />
           <div>
-            <strong>Dịch vụ KOL AI chưa sẵn sàng</strong>
+            <strong>Dịch vụ người dẫn AI chưa sẵn sàng</strong>
             <p>
               Hãy thử đồng bộ lại. Nếu trạng thái không đổi, quản trị viên cần kiểm tra kết nối
               backend.
@@ -154,7 +154,7 @@ export function StudioContentStep({
         {!runtimeActive ? (
           <ActionButton
             icon={Sparkles}
-            label="Khởi động KOL AI"
+            label="Khởi động người dẫn AI"
             busy={busyAction === "ai-runtime-start"}
             onClick={onStartRuntime}
             disabled={!canOperate || !runtimeAvailable || busy}
@@ -405,11 +405,11 @@ export function StudioLaunchStep({
       <div className="studio-launch-summary">
         <TaskStatus
           icon={Sparkles}
-          title="KOL AI"
+          title="Người dẫn AI"
           detail={
             hostCount > 1
-              ? `${hostCount} KOL trong đội hình; KOL chính đang điều khiển phiên`
-              : "KOL chính đang điều khiển phiên"
+              ? `${hostCount} người dẫn trong đội hình; người dẫn chính đang điều khiển phiên`
+              : "Người dẫn chính đang điều khiển phiên"
           }
           ready={hostCount > 0 && runtimeActive}
         />

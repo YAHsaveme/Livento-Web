@@ -65,7 +65,7 @@ export function StudioCommentReadiness({
         />
         <ReadinessStep
           icon={Bot}
-          label="KOL AI"
+          label="Người dẫn AI"
           ready={studioReady}
           detail={aiDeliveryDetail(readiness, runtimeActive, realtimeState)}
         />
@@ -107,7 +107,7 @@ function ReadinessStep({
 }
 
 function readinessSummary(readiness: SessionCommentReadiness, studioReady: boolean) {
-  if (studioReady) return "KOL AI đã sẵn sàng nhận bình luận";
+  if (studioReady) return "Người dẫn AI đã sẵn sàng nhận bình luận";
   if (readiness.state === "ready") return "Nguồn bình luận đã sẵn sàng";
   if (readiness.state === "provisioning") return "LIVENTO đang ghép phiên tự động";
   if (readiness.state === "degraded") return "Kết nối đang tự phục hồi";

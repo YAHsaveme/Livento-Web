@@ -12,6 +12,8 @@ export interface HistoryItem {
   end_reason_label: string;
   next_step?: string;
   credit_used_ms: number | null;
+  display_at?: string;
+  time_kind?: string;
 }
 export interface HistorySummary {
   sessions: number;
@@ -96,4 +98,49 @@ export function normalRate(value: number | null | undefined): string {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1
     ? `${(value * 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%`
     : "Chưa có dữ liệu";
+}
+export type SessionTimeKind = "created" | "scheduled" | "started" | "ended" | "failed" | "canceled";
+export const timeKindLabels: Record<SessionTimeKind, string> = {
+  created: "Tạo lúc",
+  scheduled: "Dự kiến",
+  started: "Bắt đầu",
+  ended: "Kết thúc",
+  failed: "Không thể bắt đầu",
+  canceled: "Đã hủy",
+};
+/** The clock a session shows when the API does not say: only real moments, never the placeholder planned start. */
+export function fallbackTimeKind(status: string, startedAt?: string | null): SessionTimeKind {
+  const terminal = ["ended", "failed", "canceled"].includes(status);
+  if (terminal)
+    return startedAt || status === "ended" ? "ended" : (status as "failed" | "canceled");
+  if (startedAt) return "started";
+  return status === "scheduled" ? "scheduled" : "created";
+}
+/** Label and moment for one session. `at` is empty when no trustworthy time exists. */
+export function sessionTime(input: {
+  status: string;
+  time_kind?: string | null;
+  display_at?: string | null;
+  started_at?: string | null;
+  ended_at?: string | null;
+  created_at?: string | null;
+  scheduled_start_at?: string | null;
+}): { kind: SessionTimeKind; label: string; at: string } {
+  const apiKind = input.time_kind && input.time_kind in timeKindLabels;
+  const kind = apiKind
+    ? (input.time_kind as SessionTimeKind)
+    : fallbackTimeKind(input.status, input.started_at);
+  const ready = ["preparing", "ready"].includes(input.status) && kind === "created";
+  const at =
+    (apiKind && input.display_at) ||
+    (kind === "ended" || kind === "failed" || kind === "canceled"
+      ? (input.ended_at ??
+        (kind === "ended" ? (input.started_at ?? input.created_at) : input.created_at))
+      : kind === "started"
+        ? input.started_at
+        : kind === "scheduled"
+          ? input.scheduled_start_at
+          : input.created_at) ||
+    "";
+  return { kind, label: ready ? "Chuẩn bị từ" : timeKindLabels[kind], at };
 }

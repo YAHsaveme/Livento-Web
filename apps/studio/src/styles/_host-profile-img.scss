@@ -283,3 +283,15 @@
   display: grid;
   gap: 14px;
 }
+
+.row-actions {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.row-actions .status-pill {
+  max-width: 100%;
+  padding-block: 4px;
+  text-align: center;
+  white-space: normal;
+}

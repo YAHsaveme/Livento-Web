@@ -428,7 +428,7 @@ function MerchantApp() {
         tone: liveCount > 0 ? "good" : "info",
       },
       {
-        label: "Nhân vật AI",
+        label: "Người dẫn AI",
         value: String(hosts.length),
         change: `${configs.length} phiên bản cấu hình`,
         tone: "info",
@@ -1362,6 +1362,11 @@ function MerchantApp() {
                 return createGuidedSession(hostIDs, identity, choices);
               }}
               onDuplicateProject={duplicateStudioProject}
+              onViewResult={
+                import.meta.env.VITE_SESSION_HISTORY_ENABLED === "true"
+                  ? () => setActiveModule("analytics")
+                  : undefined
+              }
               onSaveProject={saveStudioProject}
               onUploadMedia={uploadStudioMedia}
               onAttachMedia={attachStudioMedia}

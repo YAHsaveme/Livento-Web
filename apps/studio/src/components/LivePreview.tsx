@@ -18,7 +18,7 @@ export function LivePreview({
   return (
     <div className="phone-preview" aria-label="Bản xem trước livestream trên điện thoại">
       <div className="phone-stage">
-        <img src={aiHostAsset} alt="Nhân vật KOL AI LIVENTO đang livestream" />
+        <img src={aiHostAsset} alt="Người dẫn AI LIVENTO đang livestream" />
         <div className="phone-top">
           <span className="live-dot" />
           <span>{stream.status === "live" ? "TRỰC TIẾP" : streamStatusLabel(stream.status)}</span>
