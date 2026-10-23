@@ -97,7 +97,7 @@ export const modules: BackendModule[] = [
   },
   {
     key: "moderation",
-    label: "Kiểm duyệt",
+    label: "Bình luận cần duyệt",
     description:
       "Đánh giá quy tắc, hàng đợi kiểm duyệt, quyết định duyệt hoặc chặn và lịch sử truy vết nội dung nhạy cảm.",
     readiness: 91,
@@ -120,7 +120,7 @@ export const modules: BackendModule[] = [
   },
   {
     key: "realtime",
-    label: "Thời gian thực",
+    label: "Hoạt động phiên",
     description: "Theo dõi cập nhật mới nhất và lịch sử hoạt động của từng phiên phát.",
     readiness: 82,
     risk: "medium",
@@ -157,7 +157,7 @@ export const modules: BackendModule[] = [
   },
   {
     key: "audit",
-    label: "Lịch sử hoạt động",
+    label: "Hoạt động phiên",
     description: "Lưu lại các thao tác quan trọng để doanh nghiệp dễ kiểm tra và đối chiếu.",
     readiness: 74,
     risk: "medium",

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { afterEach, test } from "node:test";
-import { applyStudioAnalyticsPreference } from "../src/analytics/productUsage.ts";
+import { applyStudioAnalyticsPreference as applyPreference } from "../src/analytics/productUsage.ts";
+
+const applyStudioAnalyticsPreference = (value: "granted" | "denied", base?: string) =>
+  applyPreference(value, base, true);
 
 class MemoryStorage {
   #values = new Map<string, string>();
@@ -87,7 +90,7 @@ test("Studio consent text discloses coarse country/province region", async () =>
     "utf8",
   );
   assert.match(source, /khu vực gần đúng/i);
-  assert.match(source, /quốc gia.*tỉnh|tỉnh.*quốc gia/i);
+  assert.match(source, /quốc\s+gia[\s\S]*tỉnh|tỉnh[\s\S]*quốc\s+gia/i);
 });
 test("Studio consent endpoint is proxied to analytics-service in local development", async () => {
   const source = await readFile(new URL("../vite.config.ts", import.meta.url), "utf8");

@@ -56,6 +56,23 @@ export function WebAnalyticsConsent() {
     collector.current.trackPageView(pathname);
   }, [pathname, preference, websiteAnalyticsEnabled]);
 
+  const banner = useRef<HTMLElement>(null);
+  const showBanner = preference === "unset" && websiteAnalyticsEnabled;
+  useEffect(() => {
+    // Keep the Help button above the banner instead of hidden under it.
+    const root = document.documentElement.style;
+    const node = banner.current;
+    if (!showBanner || !node) return;
+    const sync = () => root.setProperty("--consent-h", `${node.offsetHeight}px`);
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      root.removeProperty("--consent-h");
+    };
+  }, [showBanner]);
+
   async function choose(value: "granted" | "denied") {
     const effective = await applyWebAnalyticsPreference(value);
     if (effective === "denied") {
@@ -67,7 +84,7 @@ export function WebAnalyticsConsent() {
 
   if (preference !== "unset" || !websiteAnalyticsEnabled) return null;
   return (
-    <aside className="analytics-consent" aria-labelledby="analytics-consent-title">
+    <aside ref={banner} className="analytics-consent" aria-labelledby="analytics-consent-title">
       <span className="analytics-consent-icon" aria-hidden="true">
         <ShieldCheck size={20} />
       </span>

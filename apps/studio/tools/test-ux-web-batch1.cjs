@@ -1,0 +1,206 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+const { chromium } = require("playwright");
+const cwd = path.resolve(__dirname, "..");
+const fixture = path.join(cwd, "tools/.ux-web-batch1.html");
+const output = path.resolve(cwd, "../../output/playwright/ux-web-batch1");
+const html = `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module">
+import React, {useEffect,useState} from 'react'; import {createRoot} from 'react-dom/client';
+import '/src/styles.scss'; import '/src/studio-experience.scss'; import '/src/site/site.scss';
+import {api} from '/src/api.ts'; import {ActionToast} from '/src/components/ActionToast.tsx';
+import {StudioAnalyticsConsent} from '/src/components/StudioAnalyticsConsent.tsx';
+import {readStudioAnalyticsPreference,createProductUsageCollector} from '/src/analytics/productUsage.ts';
+import {SupportDock} from '/src/site/support/SupportDock.tsx';
+import {CustomerFeedbackDialog} from '/src/components/CustomerFeedbackDialog.tsx';
+import {PlatformIntegrationCatalog} from '/src/components/platform/PlatformIntegrationCatalog.tsx';
+import {ModerationPanel} from '/src/components/ModerationPanel.tsx';
+import {Sidebar} from '/src/components/layout.tsx';
+api.setTokens({access_token:'fixture',expires_in:900});
+const item={platform:{id:'facebook',name:'Facebook',capabilities:{}},state:'requires_partner_approval',active_connection_count:1,configured:true,partner_approved:false,live_control_available:false};
+function Harness(){const [notice,setNotice]=useState('Đã lưu'),[error,setError]=useState(false),[feedback,setFeedback]=useState(false),[pref,setPref]=useState(readStudioAnalyticsPreference);
+useEffect(()=>{const open=()=>setFeedback(true); window.addEventListener('livento:open-feedback',open);return()=>window.removeEventListener('livento:open-feedback',open)},[]);
+useEffect(()=>{const collector=createProductUsageCollector({initialRouteKey:'live-studio',flushDelayMs:0,send:events=>fetch('/api/v1/product-events',{method:'POST',body:JSON.stringify({events})})});return()=>collector.destroy()},[pref]);
+return React.createElement(React.Fragment,null,React.createElement('main',{style:{padding:16,paddingBottom:90,maxWidth:'100%'}},
+React.createElement(ActionToast,{message:notice,error,onClose:()=>setNotice('')}),
+React.createElement('button',{onClick:()=>{setError(true);setNotice('Chưa lưu được. Thử lại')}},'Tạo lỗi'),
+React.createElement('button',{onClick:()=>{setNotice('');setError(false)}},'Đổi phiên'),
+React.createElement(StudioAnalyticsConsent,{preference:pref,apiBaseURL:'/api/v1',onPreferenceChange:()=>setPref(readStudioAnalyticsPreference())}),
+React.createElement(PlatformIntegrationCatalog,{items:[item],selected:'facebook',onSelect:()=>{}}),
+React.createElement(ModerationPanel,{items:[],approvalEvents:{},text:'',result:null,busyAction:null,onText:()=>{},onEvaluate:()=>{},onApprove:()=>{}})),
+React.createElement(SupportDock),React.createElement(CustomerFeedbackDialog,{open:feedback,tenantID:'fixture',onClose:()=>setFeedback(false)}),
+React.createElement('div',{hidden:true},React.createElement(Sidebar,{activeModule:'live-studio',connection:'connected',canOperate:false,onSelect:()=>{}})))}
+createRoot(document.getElementById('root')).render(React.createElement(Harness));</script>`;
+
+(async () => {
+  const servers = [];
+  let browser;
+  try {
+    fs.writeFileSync(fixture, html);
+    fs.mkdirSync(output, { recursive: true });
+    browser = await chromium.launch({ headless: true });
+    for (const enabled of [false, true]) {
+      const port = enabled ? 46231 : 46230;
+      const origin = `http://127.0.0.1:${port}`;
+      const server = spawn(
+        process.execPath,
+        [
+          "node_modules/vite/bin/vite.js",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          String(port),
+          "--strictPort",
+        ],
+        {
+          cwd,
+          windowsHide: true,
+          stdio: "ignore",
+          env: {
+            ...process.env,
+            VITE_LIVENTO_PRODUCT_USAGE_ENABLED: String(enabled),
+            VITE_LIVENTO_SUPPORT_CHAT_ENABLED: "false",
+          },
+        },
+      );
+      servers.push(server);
+      for (let i = 0; i < 100; i++) {
+        try {
+          if ((await fetch(origin)).ok) break;
+        } catch {}
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      for (const width of [390, 1280]) {
+        const page = await browser.newPage({ viewport: { width, height: 900 } });
+        let consentCalls = 0,
+          eventCalls = 0,
+          fail = true;
+        const errors = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        await page.route("**/api/v1/**", async (route) => {
+          if (route.request().url().endsWith("/analytics/product-usage/consent")) {
+            consentCalls++;
+            await new Promise((resolve) => setTimeout(resolve, 150));
+            return route.fulfill({ status: fail ? 503 : 204, body: "" });
+          }
+          if (route.request().url().endsWith("/product-events")) {
+            eventCalls++;
+            return route.fulfill({ status: 204 });
+          }
+          return route.fulfill({ status: 401, json: { success: false } });
+        });
+        await page.route(origin + "/studio?fixture", async (route) =>
+          route.fulfill({
+            response: await route.fetch({ url: origin + "/tools/.ux-web-batch1.html" }),
+          }),
+        );
+        await page.goto(origin + "/studio?fixture");
+        await page.getByText("Facebook · 1 tài khoản đã kết nối", { exact: true }).waitFor();
+        await page.getByText("Phát live: Cần hoàn tất cấu hình", { exact: true }).waitFor();
+        await page.getByText("Không có bình luận chờ duyệt.", { exact: true }).waitFor();
+        assert.equal(await page.getByText("Tự động chặn", { exact: true }).count(), 0);
+        await page.waitForTimeout(5100);
+        assert.equal(await page.locator(".action-toast").count(), 0);
+        await page.getByRole("button", { name: "Tạo lỗi", exact: true }).click();
+        await page.waitForTimeout(5100);
+        assert.equal(await page.locator(".action-toast[role=alert]").count(), 1);
+        await page
+          .locator(".action-toast")
+          .getByRole("button", { name: "Đóng", exact: true })
+          .click();
+        assert.equal(await page.locator(".action-toast").count(), 0);
+        const help = page.getByRole("button", { name: "Trợ giúp", exact: true });
+        await help.click();
+        assert.equal(
+          await page.getByRole("link", { name: "Hướng dẫn", exact: true }).getAttribute("target"),
+          "_blank",
+        );
+        assert.equal(
+          await page.getByRole("link", { name: "Email", exact: true }).getAttribute("href"),
+          "mailto:support@livento.id.vn",
+        );
+        assert.equal(await page.getByText("Hỏi trợ lý AI", { exact: false }).count(), 0);
+        await page.keyboard.press("Escape");
+        assert.equal(await help.getAttribute("aria-expanded"), "false");
+        assert.equal(await help.evaluate((el) => el === document.activeElement), true);
+        await help.click();
+        await page.getByRole("button", { name: "Góp ý", exact: true }).click();
+        await page.getByRole("dialog").waitFor();
+        await page.keyboard.press("Escape");
+        await help.click();
+        await page.locator("main").click({ position: { x: 1, y: 1 } });
+        assert.equal(await help.getAttribute("aria-expanded"), "false");
+        if (enabled) {
+          await page.getByRole("button", { name: "Cho phép", exact: true }).click();
+          await page.getByRole("button", { name: "Đang lưu…", exact: true }).waitFor();
+          await page
+            .getByRole("alert")
+            .filter({ hasText: "Chưa lưu được lựa chọn. Thử lại" })
+            .waitFor();
+          assert.equal(eventCalls, 0);
+          fail = false;
+          await page.getByRole("button", { name: "Cho phép", exact: true }).click();
+          await page.waitForFunction(
+            () => localStorage.getItem("livento.studio.analytics.preference") === "granted",
+          );
+          await page.waitForTimeout(200);
+          assert.ok(eventCalls > 0);
+        } else {
+          assert.equal(await page.getByText("Giúp cải thiện Studio", { exact: true }).count(), 0);
+          assert.equal(consentCalls, 0);
+          assert.equal(eventCalls, 0);
+        }
+        for (const theme of ["light", "dark"]) {
+          await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), theme);
+          await help.click();
+          assert.equal(
+            await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+            false,
+          );
+          await page.screenshot({
+            path: path.join(output, `${enabled ? "on" : "off"}-${width}-${theme}.png`),
+            fullPage: true,
+          });
+          await page.keyboard.press("Escape");
+        }
+        assert.deepEqual(errors, []);
+        await page.close();
+        console.log(
+          `PASS UX flag=${enabled} width=${width}: consent, toast, help keyboard/focus, connected account, empty moderation, overflow`,
+        );
+      }
+      for (const loggedIn of [true, false]) {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+        await page.route("**/api/v1/auth/refresh", (route) =>
+          route.fulfill({
+            status: loggedIn ? 200 : 401,
+            json: {
+              success: loggedIn,
+              data: loggedIn ? { access_token: "fixture", expires_in: 900 } : null,
+            },
+          }),
+        );
+        await page.goto(origin + "/tro-giup");
+        const header = page.locator(".site-header-actions");
+        if (loggedIn) await header.getByRole("link", { name: "Vào Studio", exact: true }).waitFor();
+        else {
+          const login = header.getByRole("link", { name: "Đăng nhập", exact: true });
+          await login.waitFor();
+          assert.equal(
+            new URL(await login.getAttribute("href"), origin).searchParams.get("returnTo"),
+            "/studio",
+          );
+        }
+        await page.close();
+      }
+    }
+  } finally {
+    await browser?.close();
+    for (const server of servers) server.kill();
+    if (fs.existsSync(fixture)) fs.unlinkSync(fixture);
+  }
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

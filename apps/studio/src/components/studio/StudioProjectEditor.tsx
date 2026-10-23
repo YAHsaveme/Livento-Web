@@ -1,3 +1,4 @@
+import { streamStatusLabel } from "../../labels";
 import { MerchantScriptReview } from "./MerchantScriptReview";
 import { PreparationWindowNotice } from "./PreparationWindowNotice";
 import { SessionProductsSummary } from "./SessionProductsSummary";
@@ -354,6 +355,7 @@ export function StudioProjectEditor({
             <Layers3 size={16} /> Nội dung và hình ảnh
           </span>
           <h1 id="studio-editor-title">Dựng khung phát</h1>
+          <small>Trạng thái: {streamStatusLabel(stream.status)}</small>
         </div>
         <label className="studio-project-title">
           <span>Tên phiên</span>
