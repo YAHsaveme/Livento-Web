@@ -1,5 +1,18 @@
 import type { InboxNotification, InboxPage } from "@livento/web-contract";
 
+export function creditNotificationCopy(
+  item: Pick<InboxNotification, "kind" | "title" | "plain_text">,
+) {
+  if (item.kind === "balance_low")
+    return { title: "Credit sắp hết", body: "Xem số dư và nạp thêm credit để tiếp tục live." };
+  if (item.kind === "credit_exhausted")
+    return {
+      title: "Credit đã hết",
+      body: "Nạp thêm credit để tiếp tục live. Xem trạng thái phiên trong Studio.",
+    };
+  return { title: item.title, body: item.plain_text };
+}
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const kinds = [
   "payment_received",

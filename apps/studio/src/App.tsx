@@ -1,4 +1,7 @@
 import { canEditAIHost } from "./components/aiHostProfileRules";
+import { customerApi } from "./customer/api";
+import { CreditChip } from "./components/CreditChip";
+import { CreditSessionSummary } from "./components/CreditSessionSummary";
 import { AccountControls } from "./components/AccountControls";
 import { WorkspaceOnboarding } from "./components/WorkspaceOnboarding";
 import { NotificationInbox } from "./features/notifications/NotificationInbox";
@@ -368,6 +371,7 @@ function MerchantApp() {
   // P0-FB-021 D1: new behavior needs the Web flag AND the backend capability merchant.outcomes.v1
   // seen on this stream's execution read. Anything else keeps the pre-021 behavior.
   const [liveCreditEntry, setLiveCreditEntry] = useState<LiveCreditEntry | null>(null);
+  const [creditAttempt, setCreditAttempt] = useState(0);
   // Data read for another workspace reads as loading until this workspace answers.
   const liveCredit = liveCreditForTenant(liveCreditEntry, activeTenantID);
   // True when the reports could not be read, so demo numbers are never shown as the shop's own.
@@ -515,10 +519,7 @@ function MerchantApp() {
     ];
   }, [configs.length, hosts.length, moderationItems, platformIntegrations, streams]);
 
-  // P0-FB-018: read-only Live Credit summary. Read on entering the usage or command module and
-  // on a workspace change; on the command module it is re-read every 20 s and when the tab
-  // regains focus, because the stop notice is time-sensitive. It never throws: billing is off
-  // by default and that is a quiet state.
+  // One tenant-scoped server balance for every Studio surface. Never predict consumption.
   // One shared discovery: the same store the command senders read (a second App-only fetch
   // could diverge from RescueControls and flip the slice per component).
   useSyncExternalStore(shownExecutions.subscribe, shownExecutions.version);
@@ -528,26 +529,51 @@ function MerchantApp() {
     activeTenantID,
     selectedStream.id,
   );
+  const [creditPlan, setCreditPlan] = useState<{ tenantID: string; free: boolean } | null>(null);
   useEffect(() => {
-    if ((activeModule !== "usage" && activeModule !== "command") || !activeTenantID) return;
+    if (!activeTenantID || !["ready", "setup"].includes(studioPhase)) return;
+    let current = true;
+    void customerApi
+      .getEntitlements(activeTenantID)
+      .then((plan) => {
+        if (current) setCreditPlan({ tenantID: activeTenantID, free: plan.plan_code === "free" });
+      })
+      .catch(() => {
+        if (current) setCreditPlan(null);
+      });
+    return () => {
+      current = false;
+    };
+  }, [activeTenantID, studioPhase]);
+  const creditLive = streams.some((stream) => ["live", "ending", "paused"].includes(stream.status));
+  useEffect(() => {
+    if (!activeTenantID || !["ready", "setup"].includes(studioPhase)) return;
     const tenantID = activeTenantID;
     return startLiveCreditReads({
-      read: () => api.getLiveCreditSummary(tenantID, outcomesLive),
-      onState: (state) => setLiveCreditEntry({ tenantID, state }),
-      intervalMs: activeModule === "command" ? 20_000 : undefined,
+      read: () => api.getLiveCreditSummary(tenantID, true),
+      onState: (state) =>
+        setLiveCreditEntry({ tenantID, state, updatedAt: new Date().toISOString() }),
+      intervalMs: creditLive ? 15_000 : undefined,
       listen: (refresh) => {
         const onVisible = () => {
           if (document.visibilityState === "visible") refresh();
         };
         window.addEventListener("focus", refresh);
+        window.addEventListener("livento:credit-updated", refresh);
+        const onStorage = (event: StorageEvent) => {
+          if (event.key === "livento.credit.updated") refresh();
+        };
+        window.addEventListener("storage", onStorage);
         document.addEventListener("visibilitychange", onVisible);
         return () => {
           window.removeEventListener("focus", refresh);
+          window.removeEventListener("livento:credit-updated", refresh);
+          window.removeEventListener("storage", onStorage);
           document.removeEventListener("visibilitychange", onVisible);
         };
       },
     });
-  }, [activeModule, activeTenantID, outcomesLive]);
+  }, [activeTenantID, studioPhase, creditAttempt, selectedStream.status, creditLive]);
 
   // P0-FB-015: read the audit trail of approved chat items so an approval that was
   // never delivered is shown truthfully. Re-read on each visit to the module.
@@ -1609,15 +1635,21 @@ function MerchantApp() {
           />
         );
       case "usage":
-        if (!budgetSummary || optionalState.budget === "loading") return optionalCard("budget");
         return (
           <UsagePanel
             tenantID={activeTenantID}
             summary={budgetSummary}
+            workspaceName={
+              workspaces.find((workspace) => workspace.id === activeTenantID)?.name ||
+              "workspace này"
+            }
             liveCredit={liveCredit}
             merchantOutcomes={outcomesLive}
             busyAction={busyAction}
-            onReload={() => void reloadBudget()}
+            onReload={() => {
+              setCreditAttempt((value) => value + 1);
+              void reloadBudget();
+            }}
             onSave={(update) => void saveBudgetPolicy(update)}
           />
         );
@@ -1754,13 +1786,41 @@ function MerchantApp() {
   if (studioPhase === "setup") {
     return (
       <>
-        <div className="studio-account-strip">{accountControls}</div>
-        <FirstRunSetup
-          busy={firstRunBusy}
-          canCreate={canFirstRun}
-          error={firstRunError}
-          onStart={startFirstRun}
-        />
+        <div className="studio-account-strip">
+          {accountControls}
+          <CreditChip
+            free={creditPlan?.tenantID === activeTenantID && creditPlan.free}
+            key={activeTenantID}
+            state={liveCredit}
+            updatedAt={
+              liveCreditEntry?.tenantID === activeTenantID ? liveCreditEntry.updatedAt : undefined
+            }
+            workspaceName={
+              workspaces.find((workspace) => workspace.id === activeTenantID)?.name ||
+              "workspace này"
+            }
+            onRetry={() => setCreditAttempt((value) => value + 1)}
+            onNavigate={() => {
+              setActiveModule("usage", true);
+            }}
+          />
+        </div>
+        {activeModule === "usage" ? (
+          <main className="content-grid">
+            <h1>Credit & sử dụng</h1>
+            <button type="button" onClick={() => setActiveModule("live-studio", true)}>
+              Về thiết lập Studio
+            </button>
+            {renderActiveModule()}
+          </main>
+        ) : (
+          <FirstRunSetup
+            busy={firstRunBusy}
+            canCreate={canFirstRun}
+            error={firstRunError}
+            onStart={startFirstRun}
+          />
+        )}
       </>
     );
   }
@@ -1830,6 +1890,31 @@ function MerchantApp() {
           </button>
         )}
         <TopBar
+          credit={
+            <CreditChip
+              free={creditPlan?.tenantID === activeTenantID && creditPlan.free}
+              key={activeTenantID}
+              state={liveCredit}
+              updatedAt={
+                liveCreditEntry?.tenantID === activeTenantID ? liveCreditEntry.updatedAt : undefined
+              }
+              workspaceName={
+                workspaces.find((workspace) => workspace.id === activeTenantID)?.name ||
+                "workspace này"
+              }
+              onRetry={() => setCreditAttempt((value) => value + 1)}
+              onNavigate={(target) => {
+                setActiveModule("usage", true);
+                window.setTimeout(
+                  () =>
+                    document
+                      .getElementById(target === "topup" ? "nap-them-credit" : "credit-history")
+                      ?.scrollIntoView({ block: "start" }),
+                  100,
+                );
+              }}
+            />
+          }
           connection={connection}
           accountControls={accountControls}
           notifications={
@@ -1870,6 +1955,9 @@ function MerchantApp() {
             }
           >
             {activeModule !== "live-studio" && <ModuleHeader module={activeModuleMeta} />}
+            {["live-studio", "command", "stream"].includes(activeModule) && (
+              <CreditSessionSummary state={liveCredit} stream={selectedStream} />
+            )}
             {activeModule === "analytics" &&
               import.meta.env.VITE_SESSION_HISTORY_ENABLED === "true" && (
                 <ErrorBoundary key={`history-${activeTenantID}`} label="Lịch sử live">

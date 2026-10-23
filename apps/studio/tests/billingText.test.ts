@@ -5,7 +5,8 @@ import {
   checkoutErrorText,
   creditMinutes,
   describeOrder,
-  minutesLabel,
+  creditLabel,
+  creditBenefitText,
   orderLookupErrorView,
 } from "../src/customer/billingText.ts";
 import type { PaymentOrder } from "../src/customer/types.ts";
@@ -27,7 +28,7 @@ test("credit minutes", () => {
   assert.equal(creditMinutes({ live_credit_minutes: 0 }), null);
   assert.equal(creditMinutes({}), null);
   assert.equal(creditMinutes({ live_credit_minutes: 610 }), 610);
-  assert.equal(minutesLabel(60), "60 phút live");
+  assert.equal(creditLabel(60), "60 credit");
 });
 
 test("checkout errors are Vietnamese and never raw", () => {
@@ -40,7 +41,7 @@ test("checkout errors are Vietnamese and never raw", () => {
 
 test("order states", () => {
   assert.equal(describeOrder(null, ctx).poll, true);
-  assert.equal(describeOrder(order({ status: "pending" }), ctx).title, "Đang chờ xác nhận");
+  assert.equal(describeOrder(order({ status: "pending" }), ctx).title, "Đang xác nhận thanh toán");
   assert.equal(
     describeOrder(order({ status: "pending" }), { ...ctx, waitedMs: 61_000 }).title,
     "Chưa nhận được xác nhận",
@@ -61,8 +62,8 @@ test("order states", () => {
   );
   const pending = describeOrder(order({ credit_grant_status: "pending" }), ctx);
   assert.equal(pending.poll, true);
-  assert.match(pending.body, /60 phút live/);
-  assert.match(describeOrder(order({}), ctx).body, /Credit không có hạn dùng/);
+  assert.match(pending.body, /60 credit/);
+  assert.match(describeOrder(order({}), ctx).body, /Credit không hết hạn/);
   assert.match(
     describeOrder(order({ credit_grant_status: "failed" }), ctx).title,
     /chưa được cộng/,
@@ -77,4 +78,24 @@ test("lookup errors", () => {
   const notFound = orderLookupErrorView(new ApiError("x", "NOT_FOUND", 404), "/a");
   assert.match(notFound.body, /Không tìm thấy/);
   assert.equal(notFound.actions[0].href, "/a");
+});
+
+test("frozen fractional grants use shared display, independent of catalog and workspace", () => {
+  const view = describeOrder(order({ credit_grant_ms: 299999 }), {
+    ...ctx,
+    workspaceName: "Shop mới",
+  });
+  assert.equal(view.title, "Đã cộng 4,9 credit vào Shop mới");
+  assert.equal(view.actions[0].label, "Về Studio");
+  assert.equal(creditBenefitText("60 phút AI KOL"), "60 credit");
+  assert.equal(creditBenefitText("Thời lượng 60 phút"), "Thời lượng 60 phút");
+  assert.equal(
+    creditBenefitText("Một phiên livestream trọn vẹn", { live_credit_minutes: 5 }),
+    "live thử với 5 credit",
+  );
+});
+
+test("catalog prose uses the actual purchased grant when legacy entitlement differs", () => {
+  assert.equal(creditBenefitText("999 phút AI KOL", { live_credit_minutes: 5 }), "5 credit");
+  assert.equal(creditBenefitText(undefined), "");
 });

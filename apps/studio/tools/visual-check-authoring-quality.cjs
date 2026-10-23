@@ -54,7 +54,7 @@ root.render(which==='admin'?React.createElement('div',{className:'platform-admin
             const buttons = page.getByRole("button", { name: /Soạn lại phần này/ });
             assert.equal(await buttons.count(), 3);
             await buttons.nth(1).click();
-            if (which === "part-fail") await page.getByText(/Phần đang có được giữ/).waitFor();
+            if (which === "part-fail") await page.getByText(/giữ bản hiện tại/).waitFor();
             else await page.getByText(/Đã soạn lại phần được chọn/).waitFor();
             const values = await page
               .locator("textarea")

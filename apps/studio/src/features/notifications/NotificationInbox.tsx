@@ -1,3 +1,4 @@
+import { creditNotificationCopy } from "./model";
 import { useEffect, useRef, useState } from "react";
 import { Bell, Check, X } from "lucide-react";
 import type { InboxAction, InboxPage, InboxReadResult } from "@livento/web-contract";
@@ -218,10 +219,10 @@ export function NotificationInbox({
                 className={`${item.severity} ${item.read_at ? "is-read" : "is-unread"}`}
               >
                 <div className="notification-item-heading">
-                  <strong>{item.title}</strong>
+                  <strong>{creditNotificationCopy(item).title}</strong>
                   {!item.read_at && <span className="notification-unread-label">Chưa đọc</span>}
                 </div>
-                <p>{item.plain_text}</p>
+                <p>{creditNotificationCopy(item).body}</p>
                 <time dateTime={item.created_at}>{notificationTime(item.created_at)}</time>
                 <div className="notification-item-actions">
                   <button
@@ -242,7 +243,7 @@ export function NotificationInbox({
                       type="button"
                       disabled={marking.has(item.id)}
                       onClick={() => void markRead(item.id)}
-                      aria-label={`Đánh dấu đã đọc: ${item.title}`}
+                      aria-label={`Đánh dấu đã đọc: ${creditNotificationCopy(item).title}`}
                     >
                       <Check size={16} aria-hidden="true" />
                       {marking.has(item.id) ? "Đang lưu…" : "Đã đọc"}

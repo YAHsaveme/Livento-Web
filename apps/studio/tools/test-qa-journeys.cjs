@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const { spawn } = require("node:child_process");
 const { chromium } = require("playwright");
 const cwd = path.resolve(__dirname, ".."),
-  origin = "http://127.0.0.1:46206";
+  origin = `http://127.0.0.1:${process.env.LIVENTO_QA_PORT || 46206}`;
 const server = spawn(
   process.execPath,
   [
@@ -12,7 +12,7 @@ const server = spawn(
     "--host",
     "127.0.0.1",
     "--port",
-    "46206",
+    String(process.env.LIVENTO_QA_PORT || 46206),
     "--strictPort",
   ],
   {
@@ -300,7 +300,7 @@ const jwt = () =>
       await page.goto(origin + `/thanh-toan?plan=topup-qa&workspace=${tenantB}`, {
         waitUntil: "networkidle",
       });
-      await page.getByRole("heading", { name: "Xác nhận nạp thêm phút" }).waitFor();
+      await page.getByRole("heading", { name: "Xác nhận nạp thêm credit" }).waitFor();
       assert.equal(await page.getByLabel("Doanh nghiệp thanh toán").inputValue(), tenantB);
       await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).click();
       await page.getByRole("alert").waitFor();
@@ -321,9 +321,7 @@ const jwt = () =>
       // A reused pending order with a frozen, different price must not jump to the gateway.
       staleCheckout = true;
       await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).click();
-      await page
-        .getByText("Đơn đã tạo trước đó có giá và số phút khác", { exact: false })
-        .waitFor();
+      await page.getByText("Đơn đã tạo:", { exact: false }).waitFor();
       await page.getByRole("button", { name: "Thanh toán theo đơn cũ", exact: true }).waitFor();
       await page
         .getByRole("button", { name: "Tạo đơn mới theo giá hiện tại", exact: true })
@@ -338,9 +336,7 @@ const jwt = () =>
       );
       // The warning is bound to workspace A/plan: switching workspace discards it.
       await page.getByLabel("Doanh nghiệp thanh toán").selectOption("tenant-fixture");
-      await page
-        .getByText("Đơn đã tạo trước đó có giá và số phút khác", { exact: false })
-        .waitFor({ state: "detached" });
+      await page.getByText("Đơn đã tạo:", { exact: false }).waitFor({ state: "detached" });
       staleCheckout = false;
       // Result page: ?status=cancel with a still-pending order keeps the key; a paid order frees it.
       const keyed = () =>
@@ -369,7 +365,9 @@ const jwt = () =>
         origin + `/thanh-toan/ket-qua?livento_order_id=${orderID}&workspace=${tenantB}`,
         { waitUntil: "networkidle" },
       );
-      await page.getByRole("heading", { name: "Đã nhận thanh toán", exact: true }).waitFor();
+      await page
+        .getByRole("heading", { name: /Đã nhận thanh toán · Đang cộng 60 credit/ })
+        .waitFor();
       await page.clock.setSystemTime(Date.now() + 190000);
       await page.clock.runFor(3100);
       await page
@@ -385,11 +383,9 @@ const jwt = () =>
       await page.getByRole("link", { name: "Liên hệ hỗ trợ", exact: true }).waitFor();
       grantStatus = "granted";
       await page.getByRole("button", { name: "Kiểm tra lại", exact: true }).click();
-      await page.getByRole("heading", { name: "Thanh toán thành công", exact: true }).waitFor();
+      await page.getByRole("heading", { name: /Đã cộng 60 credit vào/ }).waitFor();
       assert.equal(
-        await page
-          .getByRole("link", { name: "Vào LIVENTO Studio", exact: true })
-          .getAttribute("href"),
+        await page.getByRole("link", { name: "Về Studio", exact: true }).getAttribute("href"),
         `/studio?workspace=${tenantB}`,
       );
       await page.clock.resume();

@@ -15,6 +15,7 @@ import Link from "next/link";
 import heroImage from "../../../studio/assets/livento-ai-broadcast-hero.webp";
 import { CspImage } from "@/components/CspImage";
 import { migrationHref } from "@/lib/legacy";
+import { PlanCredits } from "@/components/PlanCredits";
 
 export const metadata: Metadata = {
   title: "KOL AI Livestream cho doanh nghiệp Việt",
@@ -171,11 +172,9 @@ export default function HomePage() {
           <div>
             <span className="eyebrow">Chi phí có kiểm soát</span>
             <h2>Chọn theo quy mô vận hành thực tế.</h2>
-            <p>
-              Bảng giá chính thức được lấy từ backend để hạn mức, quyền lợi và chu kỳ luôn đồng bộ.
-              Không hiển thị con số mẫu.
-            </p>
+            <p>Xem credit kèm theo và chọn gói phù hợp với shop của bạn.</p>
           </div>
+          <PlanCredits />
           <ul>
             <li>
               <Check size={17} aria-hidden="true" /> Biết rõ quyền lợi trước khi thanh toán

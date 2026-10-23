@@ -1,44 +1,45 @@
-import { Gauge, ShieldCheck } from "lucide-react";
 import type { BudgetPolicyUpdate, BudgetSummary, LiveCreditState } from "../types";
-import { Panel } from "./common";
-import { BudgetOverview } from "./budget/BudgetOverview";
-import { BudgetPolicyForm } from "./budget/BudgetPolicyForm";
-import { BudgetProtection } from "./budget/BudgetProtection";
 import { LiveCreditBlock } from "./budget/LiveCreditBlock";
 import { TopupPacks } from "../customer/TopupPacks";
-
+import { CreditGrantHistory } from "./budget/CreditGrantHistory";
+// USD policy editors remain in budget/* for operations; merchant views only show consequences.
 export function UsagePanel({
   tenantID,
   summary,
   liveCredit,
-  busyAction,
+  workspaceName,
   onReload,
-  onSave,
-  merchantOutcomes,
 }: {
   tenantID: string;
-  summary: BudgetSummary;
+  summary: BudgetSummary | null;
   liveCredit: LiveCreditState;
+  workspaceName?: string;
   busyAction: string | null;
   onReload: () => void;
   onSave: (update: BudgetPolicyUpdate) => void;
   merchantOutcomes?: boolean;
 }) {
   return (
-    <div className="budget-layout">
-      <BudgetOverview summary={summary} busy={busyAction === "budget-reload"} onReload={onReload} />
-      <LiveCreditBlock state={liveCredit} merchantOutcomes={merchantOutcomes} />
+    <div className="budget-layout credit-page">
+      {summary && summary.current_action !== "allow" && (
+        <div className="permission-notice" role="status">
+          <p>
+            {summary.current_action === "lock"
+              ? "Đã đạt hạn mức sử dụng. Bạn chưa thể bắt đầu live mới."
+              : "Đã đạt ngưỡng sử dụng. Một số đầu ra của phiên đang bị giới hạn."}
+          </p>
+          <a href="/lien-he">Liên hệ hỗ trợ</a>
+        </div>
+      )}
+      <LiveCreditBlock
+        state={liveCredit}
+        workspaceName={workspaceName}
+        onReload={onReload}
+        grantHistory={
+          tenantID ? <CreditGrantHistory key={tenantID} tenantID={tenantID} /> : undefined
+        }
+      />
       <TopupPacks tenantID={tenantID} />
-      <Panel title="Chính sách bảo vệ" icon={Gauge}>
-        <BudgetPolicyForm
-          policy={summary.policy}
-          busy={busyAction === "budget-save"}
-          onSave={onSave}
-        />
-      </Panel>
-      <Panel title="Đầu ra khi hạ cấp" icon={ShieldCheck}>
-        <BudgetProtection policy={summary.policy} />
-      </Panel>
     </div>
   );
 }
