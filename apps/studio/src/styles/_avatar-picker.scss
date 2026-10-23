@@ -19,8 +19,10 @@
   img,
   .avatar-card__placeholder {
     width: 100%;
+    height: auto;
     aspect-ratio: 1 / 1;
     object-fit: cover;
+    object-position: center top;
     border-radius: 6px;
     background: var(--ink-980);
   }

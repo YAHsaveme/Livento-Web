@@ -108,6 +108,10 @@ test("parser is strict and accepts only the real API shapes", () => {
 });
 
 test("thumbnail is only ever an https URL without credentials", () => {
+  for (const slug of ["nhat-anh", "nu-mac-dinh"]) {
+    const url = `https://studio.livento.id.vn/avatars/${slug}.jpg`;
+    assert.equal(safeThumbnailUrl(url), url);
+  }
   assert.equal(safeThumbnailUrl("https://x.test/a.png"), "https://x.test/a.png");
   for (const bad of [
     "http://cdn.example.test/a.png",
