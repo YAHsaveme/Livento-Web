@@ -6,7 +6,10 @@ const decimal = new Intl.NumberFormat("vi-VN", {
   maximumFractionDigits: 1,
 });
 export function formatCreditMinutes(minutes: number): string {
-  return decimal.format(Math.floor(Math.round(minutes * 100000) / 10000) / 10);
+  // Toward zero (a negative balance never shows as more negative than it is); round(...) only absorbs float noise.
+  const tenths = Math.trunc(Math.round(minutes * 100000) / 10000);
+  if (tenths === 0 && minutes !== 0) return minutes > 0 ? "<0,1" : ">-0,1";
+  return decimal.format(tenths / 10);
 }
 export const creditsFromMs = (ms: number) => formatCreditMinutes(ms / 60000);
 export const creditText = (ms: number) => `${creditsFromMs(ms)} credit`;

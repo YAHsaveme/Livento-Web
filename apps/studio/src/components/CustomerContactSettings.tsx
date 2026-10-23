@@ -1,6 +1,7 @@
 import { Phone } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { ApiError } from "../api/errors";
 import type { ContactConsent, ContactProfile } from "../api/customerProfile";
 import { Panel } from "./common";
 
@@ -17,7 +18,9 @@ function ConsentOptions() {
 // 09xx xxx xxx -> +849xx xxx xxx; anything else is left for the international-format check.
 const toInternational = (value: string) => {
   const compact = value.replace(/[\s.()-]/g, "");
-  return /^0\d{9,10}$/.test(compact) ? `+84${compact.slice(1)}` : compact;
+  // 0912…, 84912…, +840912… (stray trunk 0) all become +84912…
+  const national = compact.replace(/^\+?84(?=0?\d{9,10}$)0?/, "0");
+  return /^0\d{9,10}$/.test(national) ? `+84${national.slice(1)}` : compact;
 };
 
 export function CustomerContactSettings() {
@@ -79,8 +82,12 @@ export function CustomerContactSettings() {
       });
       applyProfile(result);
       setSaved(true);
-    } catch {
-      setError("Chưa lưu được. Thử lại.");
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError && caught.code === "PHONE_VERIFICATION_REQUIRED"
+          ? "Số điện thoại cần được xác minh trước. Hiện chưa đổi được số; email vẫn lưu bình thường."
+          : "Chưa lưu được. Thử lại.",
+      );
     } finally {
       setSaving(false);
     }

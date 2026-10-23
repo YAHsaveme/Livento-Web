@@ -95,8 +95,8 @@ const categories: [Category, string][] = [
   ["operations", "Vận hành"],
   ["live_quality", "Chất lượng livestream"],
   ["ai_quality", "Chất lượng AI"],
-  ["money", "Live Credit và chi phí"],
-  ["merchants", "Doanh nghiệp"],
+  ["money", "Credit và chi phí"],
+  ["merchants", "Cửa hàng"],
   ["business", "Chỉ số kinh doanh"],
 ];
 const labels: Record<string, string> = {
@@ -122,13 +122,13 @@ const labels: Record<string, string> = {
   llm_error_rate: "Tỷ lệ lỗi LLM",
   tts_error_rate: "Tỷ lệ lỗi giọng nói",
   lemonslice_error_rate: "Tỷ lệ lỗi LemonSlice",
-  live_credit_minutes_sold: "Phút Live Credit đã bán",
-  live_credit_minutes_used: "Phút Live Credit đã dùng ròng",
-  live_credit_minutes_refunded: "Phút Live Credit hoàn lại",
-  live_credit_adjustments: "Điều chỉnh Live Credit",
+  live_credit_minutes_sold: "Phút Credit đã bán",
+  live_credit_minutes_used: "Phút Credit đã dùng ròng",
+  live_credit_minutes_refunded: "Phút Credit hoàn lại",
+  live_credit_adjustments: "Điều chỉnh Credit",
   provider_cost_per_live_minute: "Chi phí dịch vụ mỗi phút live",
   margin: "Biên lợi nhuận",
-  active_merchants: "Doanh nghiệp có phiên được tạo trong khoảng đã chọn",
+  active_merchants: "Cửa hàng có phiên được tạo trong khoảng đã chọn",
   onboarding_completion: "Hoàn tất thiết lập",
   viewers: "Người xem",
   comments: "Bình luận",
@@ -148,7 +148,7 @@ const labels: Record<string, string> = {
   credit_utilization: "Phút dùng so với phút cấp trong kỳ",
   low_balance_merchant_share: "Tỷ lệ ví được cấp credit dưới ngưỡng",
   low_balance_threshold: "Ngưỡng số dư thấp đã cấu hình",
-  top_five_minutes_share: "Tỷ trọng phút dùng của 5 doanh nghiệp lớn nhất",
+  top_five_minutes_share: "Tỷ trọng phút dùng của 5 cửa hàng lớn nhất",
   credit_minute_price: "Giá mỗi phút credit đã cấu hình",
   estimated_cost_per_live_minute: "Ước tính cấu hình: chi phí mỗi phút live",
   estimated_cost_per_successful_live: "Ước tính cấu hình: chi phí mỗi lượt thành công",
@@ -168,8 +168,8 @@ const reasons: Record<string, string> = {
   unbilled_missing_evidence: "Chưa tính phí do thiếu bằng chứng",
   redacted_other: "Lý do khác đã ẩn chi tiết",
   normal_end: "Kết thúc bình thường",
-  merchant_emergency_end: "Doanh nghiệp dừng khẩn cấp",
-  entitlement_exhausted: "Hết Live Credit",
+  merchant_emergency_end: "Cửa hàng dừng khẩn cấp",
+  entitlement_exhausted: "Hết Credit",
   pre_live_cancel: "Hủy trước khi lên sóng",
   execution_failed: "Thực thi lỗi",
   runtime_lost: "Mất runtime",
@@ -188,7 +188,7 @@ const explanations: Record<string, string> = {
   orphan_egress_count: "Theo bản ghi chưa đóng; chưa chứng minh luồng còn phát.",
   live_credit_minutes_used:
     "Ghi nợ trừ tín dụng hiệu chỉnh được ghi trong khoảng đã chọn; có thể âm khi sửa kỳ trước.",
-  live_credit_minutes_refunded: "Hiệu chỉnh Live Credit không chứng minh hoàn tiền.",
+  live_credit_minutes_refunded: "Hiệu chỉnh Credit không chứng minh hoàn tiền.",
   margin: "Chỉ có số liệu khi mọi đầu vào chi phí đã được xác minh.",
 };
 const measurementReasons: Record<string, string> = {
@@ -214,8 +214,7 @@ const measurementReasons: Record<string, string> = {
   no_durable_fallback_producer: "Chưa có nguồn ghi nhận bền vững cho phương án dự phòng.",
   no_complete_provider_attempt_denominator:
     "Chưa ghi nhận đầy đủ tổng số lượt gọi dịch vụ để tính tỷ lệ lỗi.",
-  credit_grants_do_not_prove_paid_sales:
-    "Cấp Live Credit chưa chứng minh khách hàng đã thanh toán.",
+  credit_grants_do_not_prove_paid_sales: "Cấp Credit chưa chứng minh khách hàng đã thanh toán.",
   net_ledger_debits_minus_adjustment_credits_booked_in_window:
     explanations.live_credit_minutes_used,
   ledger_corrections_do_not_prove_customer_refunds: explanations.live_credit_minutes_refunded,
@@ -271,7 +270,7 @@ const measurementReasons: Record<string, string> = {
     "Số dư sổ credit tại cuối kỳ thấp hơn ngưỡng cấu hình; chỉ gồm ví đã được cấp credit.",
   no_usage_minute_denominator_in_window: "Không có phút ghi nợ trong kỳ để tính tỷ trọng.",
   top_five_merchants_share_of_booked_usage_debits:
-    "Theo phút ghi nợ của mọi doanh nghiệp trong kỳ, độc lập với phân trang.",
+    "Theo phút ghi nợ của mọi cửa hàng trong kỳ, độc lập với phân trang.",
   no_commerce_audience_or_per_comment_attribution_producer:
     "Chưa có nguồn đo đơn hàng, người xem và liên kết từng bình luận với kết quả.",
   operator_input_not_configured: "Chưa cấu hình đầu vào này.",
@@ -659,8 +658,10 @@ export function PlatformAdminDashboard() {
   useEffect(() => setCapable([]), [token]);
   useEffect(() => {
     const answered: CapabilityGatedView[] = [];
-    if (studioState.kind === "ready") answered.push("studio-usage");
-    if (geographyState.kind === "ready") answered.push("geography");
+    // A real failure (5xx, 403) also opens the entry so the fault can be inspected; only "not found" hides it.
+    const present = (kind: string) => ["ready", "unavailable", "forbidden"].includes(kind);
+    if (present(studioState.kind)) answered.push("studio-usage");
+    if (present(geographyState.kind)) answered.push("geography");
     if (answered.some((view) => !capable.includes(view)))
       setCapable([...new Set([...capable, ...answered])]);
   }, [studioState.kind, geographyState.kind]);
@@ -762,7 +763,7 @@ export function PlatformAdminDashboard() {
       measured: section.shown.filter((item) => item.availability === "available").length,
     })),
     ...(sections.length > 0
-      ? [{ id: "merchant-list", title: "Theo doanh nghiệp", total: 0, measured: null }]
+      ? [{ id: "merchant-list", title: "Theo cửa hàng", total: 0, measured: null }]
       : []),
   ];
   const active = tabs.some((item) => item.id === tab) ? tab : (tabs[0]?.id ?? "");
@@ -1211,11 +1212,9 @@ export function PlatformAdminDashboard() {
                                   aria-labelledby="admin-top-merchants"
                                   className="platform-admin__top-merchants"
                                 >
-                                  <h3 id="admin-top-merchants">
-                                    5 doanh nghiệp dùng nhiều phút nhất
-                                  </h3>
+                                  <h3 id="admin-top-merchants">5 cửa hàng dùng nhiều phút nhất</h3>
                                   <p className="platform-admin__explanation">
-                                    Mã doanh nghiệp và phút ghi nợ trong kỳ, trước hiệu chỉnh.
+                                    Mã cửa hàng và phút ghi nợ trong kỳ, trước hiệu chỉnh.
                                   </p>
                                   <ol>
                                     {visible.data.business_top_merchants.map((merchant) => (
@@ -1243,9 +1242,9 @@ export function PlatformAdminDashboard() {
                       id="admin-merchant-list"
                       hidden={active !== "merchant-list"}
                     >
-                      <h2>Phiên theo doanh nghiệp</h2>
+                      <h2>Phiên theo cửa hàng</h2>
                       <label className="platform-admin__perpage">
-                        Doanh nghiệp mỗi trang
+                        Cửa hàng mỗi trang
                         <select
                           value={limit}
                           onChange={(event) => {
@@ -1260,19 +1259,19 @@ export function PlatformAdminDashboard() {
                       </label>
                       {visible.data.merchants.items.length === 0 ? (
                         <p className="platform-admin__empty">
-                          Không có doanh nghiệp trong trang dữ liệu này.
+                          Không có cửa hàng trong trang dữ liệu này.
                         </p>
                       ) : (
                         <div
                           className="platform-admin__table-wrap"
                           tabIndex={0}
                           role="region"
-                          aria-label="Bảng phiên theo doanh nghiệp"
+                          aria-label="Bảng phiên theo cửa hàng"
                         >
                           <table>
                             <thead>
                               <tr>
-                                <th scope="col">Mã doanh nghiệp</th>
+                                <th scope="col">Mã cửa hàng</th>
                                 <th scope="col">Số phiên</th>
                                 <th scope="col">Biên lợi nhuận</th>
                               </tr>
@@ -1301,7 +1300,7 @@ export function PlatformAdminDashboard() {
                           </table>
                         </div>
                       )}
-                      <nav className="platform-admin__pagination" aria-label="Trang doanh nghiệp">
+                      <nav className="platform-admin__pagination" aria-label="Trang cửa hàng">
                         <button
                           type="button"
                           className="platform-admin__ghost"

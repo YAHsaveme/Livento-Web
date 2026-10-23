@@ -97,10 +97,10 @@ function count(value: number): Pick<OverviewCardModel, "availability" | "value">
   return { availability: "available", value };
 }
 
-// Studio usage and "online now" depend on a producer that may not exist yet. Until it answers, a
-// failure is "not available yet", not a fault, so the card and the notice stay out of the way.
+// Studio usage and "online now" depend on a producer that may not exist yet. Only "not found"
+// (disabled) means "not there yet"; a 5xx/network failure (unavailable) is a real fault and stays visible.
 function producerPending<T>(state: AdminQueryState<T>): boolean {
-  return state.kind === "disabled" || state.kind === "unavailable";
+  return state.kind === "disabled";
 }
 
 function sourceNotice<T>(state: AdminQueryState<T>, label: string): string | null {

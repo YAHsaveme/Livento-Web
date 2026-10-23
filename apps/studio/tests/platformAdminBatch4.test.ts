@@ -15,7 +15,10 @@ const src = (path: string) =>
 test("credit shows 1 credit = 1 minute, floored to one decimal and never rounded up", () => {
   assert.equal(creditsFromMs(90 * 60000), "90");
   assert.equal(creditsFromMs(89 * 60000 + 59000), "89,9");
-  assert.equal(creditsFromMs(5999), "0");
+  assert.equal(creditsFromMs(0), "0");
+  assert.equal(creditsFromMs(5999), "<0,1");
+  assert.equal(creditsFromMs(-5000), ">-0,1");
+  assert.equal(creditsFromMs(-270001), "-4,5");
   assert.equal(creditsFromMs(6000), "0,1");
   assert.equal(formatCreditMinutes(2.99999), "2,9");
   assert.equal(creditText(150000), "2,5 credit");
@@ -38,22 +41,26 @@ test("menu: tabs stay under their parent; Studio and regions are capability-gate
     assert.ok(nav.includes(`label: "${group}"`), group);
 });
 
-test("overview hides Studio cards and notices while their producer has not answered", () => {
+test("overview hides Studio cards only when the producer is not found; real failures stay visible", () => {
+  const disabled = { key: "k", kind: "disabled" } as const;
   const failed = { key: "k", kind: "unavailable" } as const;
   const loading = { key: "k", kind: "loading" } as const;
-  const model = buildOverviewModel({
+  const base = {
     revenue: loading,
     overview: loading,
     web: loading,
-    studio: failed,
-    realtime: failed,
     feedback: loading,
     livestreamNow: { availability: "loading", value: null },
-  });
+  } as const;
+  const hidden = buildOverviewModel({ ...base, studio: disabled, realtime: disabled });
   assert.ok(
-    !model.cards.some((card) => card.id === "studio_active_users" || card.id === "studio_online"),
+    !hidden.cards.some((card) => card.id === "studio_active_users" || card.id === "studio_online"),
   );
-  assert.ok(!model.notices.some((notice) => notice.includes("Studio")));
+  assert.ok(!hidden.notices.some((notice) => notice.includes("Studio")));
+  const fault = buildOverviewModel({ ...base, studio: failed, realtime: failed });
+  assert.ok(fault.cards.some((card) => card.id === "studio_active_users"));
+  assert.ok(fault.cards.some((card) => card.id === "studio_online"));
+  assert.ok(fault.notices.some((notice) => notice.includes("Studio")));
 });
 
 test("web analytics and contact lists say empty, not enabled, no access or retry", () => {
@@ -87,4 +94,22 @@ test("credit and cost page has three tabs and keeps the manual grant under custo
   ])
     assert.ok(view.includes(text), text);
   assert.doesNotMatch(view, /Thời gian Live Credit/);
+});
+
+test("contact settings explain unverified phone and normalise +840 numbers; web traffic splits off and error", () => {
+  const settings = readFileSync(
+    new URL("../src/components/CustomerContactSettings.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(settings, /PHONE_VERIFICATION_REQUIRED/);
+  assert.match(
+    settings,
+    /Số điện thoại cần được xác minh trước\. Hiện chưa đổi được số; email vẫn lưu bình thường\./,
+  );
+  assert.match(settings, /\+\?84\(\?=0\?/);
+  const traffic = readFileSync(
+    new URL("../src/components/analytics/WebTrafficAnalytics.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.ok(traffic.includes("Chưa bật đo lường") && traffic.includes("Không tải được dữ liệu"));
 });

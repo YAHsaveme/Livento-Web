@@ -194,6 +194,7 @@ export function FeedbackView({
           <FeedbackList
             data={page.data}
             status={status}
+            filtered={Object.values(filters).some((value) => value !== undefined && value !== "")}
             openId={openId}
             setOpenId={setOpenId}
             onPageChange={onPageChange}
@@ -207,12 +208,14 @@ export function FeedbackView({
 function FeedbackList({
   data,
   status,
+  filtered,
   openId,
   setOpenId,
   onPageChange,
 }: {
   data: FeedbackPageV2;
   status: string;
+  filtered: boolean;
   openId: string;
   setOpenId: (id: string) => void;
   onPageChange: (offset: number) => void;
@@ -333,7 +336,9 @@ function FeedbackList({
         </section>
       ) : null}
       {!items.length ? (
-        <p role="status">{data.items.length ? "Không có góp ý phù hợp." : "Chưa có góp ý."}</p>
+        <p role="status">
+          {data.items.length || filtered ? "Không có góp ý phù hợp." : "Chưa có góp ý."}
+        </p>
       ) : null}
       <nav className="platform-admin__pagination" aria-label="Phân trang góp ý">
         <button

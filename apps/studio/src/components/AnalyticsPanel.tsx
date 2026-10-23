@@ -37,7 +37,7 @@ export function AnalyticsPanel({
   viewers: AnalyticsViewerReport;
   latency: AnalyticsLatencyReport;
   cost: AnalyticsCostReport;
-  webTraffic: WebTrafficReport | null;
+  webTraffic: WebTrafficReport | "error" | null;
   metric: AnalyticsMetric;
   busy: boolean;
   onMetric: (metric: AnalyticsMetric) => void;
@@ -60,7 +60,7 @@ export function AnalyticsPanel({
           compact
         />
       </div>
-      <WebTrafficAnalytics report={webTraffic} />
+      <WebTrafficAnalytics report={webTraffic} onRetry={onReload} />
       <AnalyticsKpis overview={overview} />
       <AnalyticsOperationalMetrics viewers={viewers} latency={latency} cost={cost} />
       <Panel title="Xu hướng vận hành" icon={ChartNoAxesCombined}>

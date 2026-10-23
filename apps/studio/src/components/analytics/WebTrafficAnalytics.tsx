@@ -37,16 +37,35 @@ function Breakdown({
   );
 }
 
-export function WebTrafficAnalytics({ report }: { report: WebTrafficReport | null }) {
+export function WebTrafficAnalytics({
+  report,
+  onRetry,
+}: {
+  report: WebTrafficReport | "error" | null;
+  onRetry?: () => void;
+}) {
+  if (report === "error") {
+    return (
+      <section className="web-traffic web-traffic--unavailable" role="alert">
+        <ShieldCheck size={24} aria-hidden="true" />
+        <div>
+          <h2>Không tải được dữ liệu</h2>
+          {onRetry ? (
+            <button type="button" onClick={onRetry}>
+              Thử lại
+            </button>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
   if (!report) {
     return (
       <section className="web-traffic web-traffic--unavailable">
         <ShieldCheck size={24} aria-hidden="true" />
         <div>
-          <h2>Chưa có số liệu truy cập website</h2>
-          <p>
-            Đo lường website chưa bật hoặc chưa tải được. Chỉ tính lượt truy cập đã đồng ý đo lường.
-          </p>
+          <h2>Chưa bật đo lường</h2>
+          <p>Chỉ tính lượt truy cập đã đồng ý đo lường.</p>
         </div>
       </section>
     );
