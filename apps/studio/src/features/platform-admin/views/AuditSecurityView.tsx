@@ -13,7 +13,7 @@ export function AuditSecurityView({
 }) {
   return (
     <section aria-labelledby="admin-audit-title">
-      <h2 id="admin-audit-title">Nhật ký & bảo mật</h2>
+      <h2 id="admin-audit-title">Nhật ký quản trị</h2>
       <p>
         Chỉ hiển thị số liệu tổng hợp an toàn về các lượt đọc quản trị; không hiển thị mật khẩu,
         token hay IP nguồn.
