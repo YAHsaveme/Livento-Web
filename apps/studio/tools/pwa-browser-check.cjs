@@ -58,6 +58,9 @@ async function main() {
       return { names, urls };
     });
     assert.ok(cacheEntries.names.length > 0, "Expected at least one LIVENTO/Workbox cache");
+    for (const slug of ["nhat-anh", "nu-mac-dinh"]) {
+      assert.ok(cacheEntries.urls.some((url) => new URL(url).pathname === `/avatars/${slug}.jpg`));
+    }
     assert.ok(cacheEntries.urls.every((url) => !new URL(url).pathname.startsWith("/api/")));
     assert.ok(
       cacheEntries.urls.every((url) => !/\.(?:mp4|webm|mov|m4a|mp3|wav)(?:$|\?)/i.test(url)),
@@ -68,6 +71,32 @@ async function main() {
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.locator(".download-layout").waitFor({ state: "visible" });
     await page.locator(".pwa-status-notice.is-offline").waitFor({ state: "visible" });
+    const offlineAvatars = await page.evaluate(async () => {
+      return Promise.all(
+        ["nhat-anh", "nu-mac-dinh"].map(async (slug) => {
+          const image = new Image();
+          image.src = `/avatars/${slug}.jpg`;
+          await image.decode();
+          return [image.naturalWidth, image.naturalHeight];
+        }),
+      );
+    });
+    assert.deepEqual(offlineAvatars, [
+      [634, 1024],
+      [634, 1024],
+    ]);
+    const avatarPage = await context.newPage();
+    try {
+      const response = await avatarPage.goto(`${baseURL}/avatars/nhat-anh.jpg`);
+      assert.match(response.headers()["content-type"], /^image\/jpeg/);
+      await assert.rejects(
+        () => avatarPage.goto(`${baseURL}/avatars/missing-avatar.jpg`),
+        /ERR_INTERNET_DISCONNECTED|ERR_FAILED/,
+        "Missing avatar navigation must not receive the offline SPA shell",
+      );
+    } finally {
+      await avatarPage.close();
+    }
     const offlineState = await page.evaluate(() => ({
       browserOnlineSignal: navigator.onLine,
       notice:

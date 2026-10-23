@@ -1,10 +1,29 @@
 import { Lock, UserRound } from "lucide-react";
-import { useRef, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { lockedReasonText, nextAvatarIndex } from "../../features/avatar-picker/logic";
 import type { AvatarCatalogItem } from "../../types";
 
 /** A catalog row plus a UI-only note shown when the card cannot be chosen (e.g. used by another KOL). */
 export type PickerItem = AvatarCatalogItem & { note?: string };
+
+function AvatarImage({ item }: { item: PickerItem }) {
+  const [failed, setFailed] = useState(false);
+  return item.thumbnail_url && !failed ? (
+    <img
+      src={item.thumbnail_url}
+      alt={`Ảnh đại diện của ${item.display_name}`}
+      width={240}
+      height={240}
+      loading="lazy"
+      decoding="async"
+      onError={() => setFailed(true)}
+    />
+  ) : (
+    <span className="avatar-card__placeholder" aria-hidden="true">
+      <UserRound size={32} />
+    </span>
+  );
+}
 
 /** Radio group of catalog avatars: arrow keys move between usable cards, a locked card stays focusable. */
 export function AvatarPicker({
@@ -58,13 +77,7 @@ export function AvatarPicker({
             }}
             onKeyDown={(event) => move(event, index)}
           >
-            {item.thumbnail_url ? (
-              <img src={item.thumbnail_url} alt="" loading="lazy" />
-            ) : (
-              <span className="avatar-card__placeholder" aria-hidden="true">
-                <UserRound size={32} />
-              </span>
-            )}
+            <AvatarImage key={item.thumbnail_url ?? "placeholder"} item={item} />
             <strong>{item.display_name}</strong>
             <span className="avatar-card__meta">
               {item.gender === "female" ? "Nữ" : item.gender === "male" ? "Nam" : item.gender}
