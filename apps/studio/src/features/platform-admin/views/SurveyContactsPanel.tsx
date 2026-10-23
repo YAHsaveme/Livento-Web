@@ -5,6 +5,10 @@ import { AdminState } from "../components/AdminState";
 import { MetricCard } from "../components/MetricCard";
 import { DataTable } from "../components/DataTable";
 
+const listText = {
+  forbidden: { title: "Bạn không có quyền xem.", detail: "" },
+  unavailable: { title: "Không tải được danh sách", detail: "" },
+};
 type SurveySelection = Pick<SurveyContactsQuery, "channel" | "cohort">;
 export function SurveyContactsPanel({
   state,
@@ -12,34 +16,43 @@ export function SurveyContactsPanel({
   selection,
   onSelectionChange,
   onPageChange,
+  onRetry,
+  studioReady = false,
 }: {
   state: AdminQueryState<AdminOverviewV2>;
   contacts: AdminQueryState<SurveyContactsV2>;
   selection: SurveySelection;
   onSelectionChange: (selection: SurveySelection) => void;
   onPageChange: (offset: number) => void;
+  onRetry?: () => void;
+  /** Studio usage producer answered; until then the "active in Studio" cohort would be empty by absence. */
+  studioReady?: boolean;
 }) {
   return (
     <section
       className="platform-admin__business-data"
       aria-labelledby="admin-survey-contacts-title"
     >
-      <h2 id="admin-survey-contacts-title">Đủ điều kiện liên hệ khảo sát</h2>
+      <h2 id="admin-survey-contacts-title">Khách đồng ý nhận khảo sát</h2>
       <p>
-        Chỉ gồm khách hàng đồng ý liên hệ qua kênh đã chọn. Kênh điện thoại chỉ có số đã xác minh.
-        Số lượng tổng hợp theo toàn kỳ; nhóm khảo sát chỉ áp dụng cho danh sách bên dưới.
+        Chỉ gồm khách đã đồng ý nhận khảo sát qua kênh đã chọn; liên hệ được che. Số điện thoại phải
+        đã xác minh.
       </p>
       {state.kind !== "ready" ? (
-        <AdminState kind={state.kind === "idle" ? "loading" : state.kind} />
+        <AdminState
+          kind={state.kind === "idle" ? "loading" : state.kind}
+          text={listText}
+          onRetry={onRetry}
+        />
       ) : (
         <div className="platform-admin__metric-grid">
           <MetricCard
-            label="Đủ điều kiện qua email"
+            label="Đồng ý nhận qua email"
             availability="available"
             value={state.data.survey_email_eligible}
           />
           <MetricCard
-            label="Đủ điều kiện qua điện thoại"
+            label="Đồng ý nhận qua điện thoại"
             availability="available"
             value={state.data.survey_phone_eligible}
           />
@@ -74,25 +87,30 @@ export function SurveyContactsPanel({
           >
             <option value="feedback_followup">Đồng ý liên hệ sau góp ý</option>
             <option value="low_rating">Đánh giá thấp</option>
-            <option value="active_studio">Có hoạt động Studio</option>
+            {studioReady || selection.cohort === "active_studio" ? (
+              <option value="active_studio">Có hoạt động Studio</option>
+            ) : null}
             <option value="new_customer">Khách hàng mới</option>
             <option value="paying_customer">Khách hàng đã thanh toán</option>
           </select>
         </label>
       </div>
       {contacts.kind !== "ready" ? (
-        <AdminState kind={contacts.kind === "idle" ? "loading" : contacts.kind} />
+        <AdminState
+          kind={contacts.kind === "idle" ? "loading" : contacts.kind}
+          text={listText}
+          onRetry={onRetry}
+        />
       ) : contacts.data.availability !== "available" ? (
         <p>Chưa có dữ liệu nhóm khảo sát. {contacts.data.reason}</p>
       ) : (
         <>
           <p>
-            Đã xét {contacts.data.evaluated_candidates} ứng viên trên trang này. Đây không phải tổng
-            số liên hệ đủ điều kiện.
+            Đã xét {contacts.data.evaluated_candidates} khách trên trang này, chưa phải tổng số.
           </p>
           <DataTable
-            caption="Liên hệ khảo sát đã đồng ý theo kênh"
-            label="Bảng liên hệ khảo sát"
+            caption="Khách đồng ý nhận khảo sát theo kênh"
+            label="Bảng khách đồng ý nhận khảo sát"
             rows={contacts.data.items}
             rowKey={(row) => row.user_id}
             columns={[
@@ -146,7 +164,7 @@ export function SurveyContactsPanel({
             ]}
           />
           {!contacts.data.items.length ? (
-            <p>Không có liên hệ đủ điều kiện trên trang ứng viên này.</p>
+            <p role="status">Chưa có khách đồng ý qua kênh này.</p>
           ) : null}
           <nav className="platform-admin__pagination" aria-label="Phân trang ứng viên khảo sát">
             <button

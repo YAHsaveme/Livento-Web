@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { MetricCard } from "../components/MetricCard";
 import { TrendChart } from "../components/TrendChart";
 import { DataTable } from "../components/DataTable";
@@ -13,10 +14,13 @@ export function OverviewView({
   sources,
   range,
   clockMs,
+  activity = null,
 }: {
   sources: OverviewSources;
   range: { from: string; to: string };
   clockMs: number;
+  /** "Đang hoạt động" block; the caller renders it only when its data source answered. */
+  activity?: ReactNode;
 }) {
   const revenueTrend =
     sources.revenue.kind === "ready"
@@ -38,9 +42,6 @@ export function OverviewView({
       <header className="platform-admin__overview-heading">
         <p className="platform-admin__eyebrow">Tình hình kinh doanh</p>
         <h2 id="admin-overview-title">Tổng quan kinh doanh</h2>
-        <p>
-          Xem nhanh doanh thu, khách hàng và mức sử dụng LIVENTO trong khoảng thời gian đã chọn.
-        </p>
         <div className="platform-admin__overview-context">
           <p>
             Khoảng thời gian:{" "}
@@ -48,13 +49,11 @@ export function OverviewView({
               {datetime(range.from)} – {datetime(range.to)}
             </strong>
           </p>
-          <p>
-            Trạng thái gần thời gian thực:{" "}
-            <strong>
-              {realtimeContext}
-              {sources.realtime.kind === "ready" ? " (giờ Việt Nam)" : ""}
-            </strong>
-          </p>
+          {sources.realtime.kind === "ready" ? (
+            <p>
+              Đang hoạt động: <strong>{realtimeContext} (giờ Việt Nam)</strong>
+            </p>
+          ) : null}
           {realtimeStale ? (
             <p className="platform-admin__overview-stale">
               Dữ liệu gần thời gian thực đã cũ. Hãy tải lại để xác minh.
@@ -62,6 +61,15 @@ export function OverviewView({
           ) : null}
         </div>
       </header>
+
+      <section className="platform-admin__attention" aria-labelledby="admin-attention-title">
+        <h3 id="admin-attention-title">Cần chú ý</h3>
+        <ul>
+          {model.notices.map((notice) => (
+            <li key={notice}>{notice}</li>
+          ))}
+        </ul>
+      </section>
 
       {settled ? (
         <p className="platform-admin__sr-only" role="status">
@@ -81,6 +89,8 @@ export function OverviewView({
           />
         ))}
       </div>
+
+      {activity}
 
       <section aria-label="Xu hướng kinh doanh">
         {sources.revenue.kind === "ready" && sources.revenue.data.series.length ? (
@@ -189,15 +199,6 @@ export function OverviewView({
           </p>
         </details>
       ) : null}
-
-      <section className="platform-admin__attention" aria-labelledby="admin-attention-title">
-        <h3 id="admin-attention-title">Cần chú ý</h3>
-        <ul>
-          {model.notices.map((notice) => (
-            <li key={notice}>{notice}</li>
-          ))}
-        </ul>
-      </section>
     </section>
   );
 }

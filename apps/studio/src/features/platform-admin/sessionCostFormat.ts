@@ -30,6 +30,35 @@ export function avatarUpperBoundNote(
     ? "Avatar tính theo giá vượt gói $0.19/phút cho mọi phút (cận trên), không phải hóa đơn tháng; phần lớn phút nằm trong gói đã trả"
     : null;
 }
+export const costKindLabels = {
+  LLM: "Mô hình AI",
+  TTS: "Giọng nói",
+  AVATAR: "Avatar",
+  LIVEKIT: "LiveKit",
+} as const;
+/**
+ * One cost cell as the three separate things it can be: an estimate (measured quantity x configured
+ * rate, tagged with the rate-card version) and/or what is still "not counted" and why. Never a 0.
+ */
+export function costParts(
+  value: CostMeasured,
+  ratesVersion: string | null,
+  knownUsd?: number | null,
+): { estimate: string | null; missing: string | null } {
+  if (value.availability === "available" && value.value !== null)
+    return {
+      estimate: `${usdText(value.value)}${ratesVersion ? ` · bảng giá ${ratesVersion}` : ""}`,
+      missing: null,
+    };
+  const why = reasonText[value.reason];
+  return {
+    estimate:
+      value.availability === "partial" && knownUsd != null
+        ? `${usdText(knownUsd)} (một phần)`
+        : null,
+    missing: why ?? "chưa có dữ liệu",
+  };
+}
 /** USD of one measured value: a number only when it is really available. */
 export function usdState(value: CostMeasured, knownUsd?: number | null): string {
   if (value.availability === "available" && value.value !== null)

@@ -283,10 +283,15 @@ test("support commands send JSON/current version and canonical idempotency, hide
   }
 });
 
-test("Customer Care is a separate business destination after feedback", () => {
+test("Customer Care is one business menu entry whose tabs hold support, feedback and survey", () => {
   const nav = readFileSync(file("src/features/platform-admin/AdminNavigation.tsx"), "utf8");
-  assert.match(nav, /\["feedback", "Phản hồi"\],\s*\["customer-care", "Chăm sóc khách hàng"\]/);
-  assert.match(nav, /id: "business"[^\n]+slice\(0, 6\)/);
+  assert.match(nav, /\["merchants", "Cửa hàng"\],\s*\["customer-care", "Chăm sóc khách hàng"\]/);
+  assert.match(nav, /label: "Kinh doanh"[\s\S]*?"customer-care"/);
+  assert.doesNotMatch(nav, /Doanh nghiệp/);
+  assert.match(
+    readFileSync(file("src/features/platform-admin/PlatformAdminDashboard.tsx"), "utf8"),
+    /Hồ sơ hỗ trợ[\s\S]*Góp ý[\s\S]*Khảo sát/,
+  );
   assert.match(
     readFileSync(file("src/features/platform-admin/PlatformAdminDashboard.tsx"), "utf8"),
     /activeView === "customer-care"[\s\S]*?<CustomerCareView/,

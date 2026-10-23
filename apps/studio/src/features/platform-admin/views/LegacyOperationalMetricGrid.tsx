@@ -2,6 +2,7 @@ import type { Dashboard, Metric } from "../contracts";
 import { AdminState } from "../components/AdminState";
 import { FreshnessBadge } from "../components/FreshnessBadge";
 import { MetricCard } from "../components/MetricCard";
+import { formatCreditMinutes } from "../creditFormat";
 
 export type LegacyDashboardViewState =
   | { kind: "ready"; data: Dashboard }
@@ -11,6 +12,8 @@ export interface LegacyMetricDefinition {
   id: string;
   label: string;
   helper?: string;
+  /** The source value is minutes; show it as credit (1 credit = 1 billable live minute). */
+  credit?: boolean;
 }
 
 const units: Record<Metric["unit"], string> = {
@@ -58,7 +61,8 @@ export function LegacyOperationalMetricGrid({
               label={item.label}
               availability={metric.availability}
               value={metric.value}
-              unit={units[metric.unit] || undefined}
+              unit={item.credit ? "credit" : units[metric.unit] || undefined}
+              format={item.credit ? formatCreditMinutes : undefined}
               helper={item.helper}
             />
           );

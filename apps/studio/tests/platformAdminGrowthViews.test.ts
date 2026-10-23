@@ -82,8 +82,13 @@ test("growth views are reachable from bounded navigation and use independent rea
     assert.ok(dashboard.includes(name), `dashboard must render ${name}`);
   for (const reader of ["readWebAnalytics", "readStudioAnalytics", "readRealtime", "readGeography"])
     assert.ok(dashboard.includes(reader), `dashboard must use ${reader}`);
-  for (const id of ["web-analytics", "studio-usage", "realtime", "geography"])
+  for (const id of ["web-analytics", "studio-usage", "geography"])
     assert.match(dashboard, new RegExp(`activeView === ["']${id}["']`));
+  // "Đang hoạt động" is a block of the overview, shown only once its source answered.
+  assert.match(
+    dashboard,
+    /activity=\{[\s\S]*?realtimeState\.kind === "ready"[\s\S]*?<RealtimeView/,
+  );
   assert.match(navigation, /fullNavigationItems/);
 });
 test("empty Studio retention cohort is missing, never an available null metric", () => {
