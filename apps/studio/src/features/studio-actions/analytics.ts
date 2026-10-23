@@ -32,7 +32,7 @@ interface AnalyticsContext {
   setAnalyticsViewers: React.Dispatch<React.SetStateAction<AnalyticsViewerReport | null>>;
   setAnalyticsLatency: React.Dispatch<React.SetStateAction<AnalyticsLatencyReport | null>>;
   setAnalyticsCost: React.Dispatch<React.SetStateAction<AnalyticsCostReport | null>>;
-  setAnalyticsWebTraffic: React.Dispatch<React.SetStateAction<WebTrafficReport | null>>;
+  setAnalyticsWebTraffic: React.Dispatch<React.SetStateAction<WebTrafficReport | "error" | null>>;
   setAnalyticsMetric: React.Dispatch<React.SetStateAction<AnalyticsMetric>>;
   // Reports loaded: the screen may show them (until then it shows an explanation, not demo numbers).
   markAnalyticsLoaded?: () => void;
@@ -103,7 +103,7 @@ export function createAnalyticsActions(context: AnalyticsContext) {
                 api.getAnalyticsViewers(activeTenantID, selectedStreamID),
                 api.getAnalyticsLatency(activeTenantID, selectedStreamID),
                 api.getAnalyticsCost(activeTenantID, selectedStreamID),
-                api.getAnalyticsWebTraffic(activeTenantID).catch(() => null),
+                api.getAnalyticsWebTraffic(activeTenantID).catch(() => "error" as const),
               ]);
             return { overview, series, usage, platforms, viewers, latency, cost, webTraffic };
           })(),

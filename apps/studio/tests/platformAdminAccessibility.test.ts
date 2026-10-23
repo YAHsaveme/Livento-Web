@@ -519,7 +519,7 @@ test("M8 Users filter requires the exact named combobox and fails closed on a lo
     'await navigate(state, "users");',
     checker.indexOf("await annualRangeChecks(state);"),
   );
-  const end = checker.indexOf('await navigate(state, "feedback");', start);
+  const end = checker.indexOf('await navigate(state, "survey");', start);
   assert.ok(start >= 0 && end > start, "Users behavior block must exist");
   const run = runInNewContext(
     `(async (state) => { const { page } = state; ${checker.slice(start, end)} })`,
@@ -612,11 +612,11 @@ test("M8 Survey selectors require exact named comboboxes and fail closed on lost
     /<SurveyContactsPanel[^>]*selection=\{surveySelection\}[^>]*onSelectionChange=\{changeSurveySelection\}/,
   );
   const start = checker.indexOf(
-    'await navigate(state, "feedback");',
+    'await navigate(state, "survey");',
     checker.indexOf("await annualRangeChecks(state);"),
   );
   const end = checker.indexOf(
-    '      await page\n        .getByRole("navigation", { name: "Phân trang góp ý" })',
+    '      await navigate(state, "feedback");\n      await page\n        .getByRole("navigation", { name: "Phân trang góp ý" })',
     start,
   );
   assert.ok(start >= 0 && end > start, "Survey behavior block must exist");
@@ -630,7 +630,7 @@ test("M8 Survey selectors require exact named comboboxes and fail closed on lost
       maskedEmail,
       maskedPhone,
       settle: async () => {},
-      navigate: async (_state: object, view: string) => assert.equal(view, "feedback"),
+      navigate: async (_state: object, view: string) => assert.equal(view, "survey"),
     },
   );
   async function exercise(lostName = "", defect = "") {
@@ -886,12 +886,12 @@ test("new business tables keep contact text wrapping inside named scroll regions
   );
 });
 
-test("M6 desktop navigation groups all fourteen destinations in the approved order", () => {
+test("M6 desktop navigation groups the sixteen destinations in the approved order", () => {
   const navigation = readFileSync(
     new URL("../src/features/platform-admin/AdminNavigation.tsx", import.meta.url),
     "utf8",
   );
-  for (const group of ["Kinh doanh", "Tăng trưởng", "Sản phẩm & vận hành", "Quản trị"])
+  for (const group of ["Kinh doanh", "Phân tích", "Vận hành", "Hệ thống"])
     assert.ok(navigation.includes(group), `missing navigation group: ${group}`);
   assert.match(navigation, /aria-labelledby=/);
   assert.match(navigation, /aria-current=/);
@@ -1264,23 +1264,20 @@ function navigationKeyboardHarness(
     "revenue",
     "users",
     "merchants",
-    "feedback",
     "customer-care",
     "web-analytics",
     "studio-usage",
-    "realtime",
     "geography",
     "livestream",
     "ai-quality",
+    "notifications",
     "credit-costs",
-    "data-quality",
     "avatars",
+    "authoring-settings",
+    "data-quality",
     "audit-security",
   ]);
-  assert.match(
-    navigation,
-    /group\.items\s*\.filter\(\(\[id\]\) => items\.some\(\(\[included\]\) => included === id\)\)\s*\.map/,
-  );
+  assert.match(navigation, /items\.some\(\(\[included\]\) => included === id\)/);
   assert.match(navigation, /<option key=\{id\} value=\{id\}>\s*\{label\}/);
   assert.match(navigation, /<nav[^>]*aria-label="Khu vực quản trị"/);
   assert.match(

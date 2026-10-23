@@ -277,7 +277,7 @@ test("panel renders every section as inert text and never a raw contact before r
     "Hoạt động sử dụng",
     "Hỗ trợ và phản hồi",
     "998.000",
-    "90 phút",
+    "90 credit",
     "4 lượt bắt đầu",
     "Sao chép mã doanh nghiệp",
     "Mở màn hình cấp credit",

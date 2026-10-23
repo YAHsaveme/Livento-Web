@@ -1,5 +1,6 @@
 import type { AdminSessionCosts } from "../sessionCostContracts";
-import { avatarUpperBoundNote, usdState, usdText } from "../sessionCostFormat";
+import { avatarUpperBoundNote, costKindLabels, costParts, usdText } from "../sessionCostFormat";
+import type { CostKind, CostKindValue, CostMeasured } from "../sessionCostContracts";
 import type { AdminQueryState } from "../useAdminQuery";
 import { DataTable } from "../components/DataTable";
 import { MetricCard } from "../components/MetricCard";
@@ -11,6 +12,41 @@ const number = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 2 });
 // Never render a missing quantity as 0: null is "no data".
 const qty = (value: number | null, unit: string) =>
   value === null ? "Chưa có dữ liệu" : `${number.format(value)} ${unit}`;
+// Each cost cell says which of three things it is: measured, estimated, or not counted.
+function CostCell({
+  measured,
+  value,
+  ratesVersion,
+  knownUsd,
+}: {
+  measured: string;
+  value: CostMeasured;
+  ratesVersion: string | null;
+  knownUsd?: number | null;
+}) {
+  const { estimate, missing } = costParts(value, ratesVersion, knownUsd);
+  return (
+    <span className="platform-admin__wrap-text">
+      Đã đo: {measured}
+      <br />
+      Ước tính: {estimate ?? "chưa có"}
+      {missing ? (
+        <>
+          <br />
+          Chưa tính: {missing}
+        </>
+      ) : null}
+    </span>
+  );
+}
+const kindMeasured = (kind: CostKind, v: CostKindValue) =>
+  kind === "LLM"
+    ? `vào ${qty(v.quantities.input_tokens, "token")}, ra ${qty(v.quantities.output_tokens, "token")}`
+    : kind === "TTS"
+      ? qty(v.quantities.characters, "ký tự")
+      : kind === "AVATAR"
+        ? qty(v.quantities.seconds, "giây")
+        : "chưa đo";
 const shortId = (id: string) => `${id.slice(0, 8)}…`;
 
 export function SessionCostsPanel({
@@ -32,11 +68,11 @@ export function SessionCostsPanel({
 }) {
   return (
     <section aria-labelledby="admin-session-costs-title">
-      <h3 id="admin-session-costs-title">Chi phí theo phiên live</h3>
+      <h3 id="admin-session-costs-title">Chi phí phiên</h3>
       <p>
-        Chi phí ước tính từ đơn giá cấu hình, không phải số tiền đã trả cho nhà cung cấp. “Chưa có
-        dữ liệu” nghĩa là chưa đo hoặc chưa có đơn giá, không phải 0 đồng. Chi phí LiveKit và lợi
-        nhuận chưa được đo nên luôn là “Chưa có dữ liệu”.
+        <strong>Đã đo</strong>: số lượng thực tế. <strong>Ước tính</strong>: số đo nhân đơn giá cấu
+        hình, không phải hóa đơn nhà cung cấp. <strong>Chưa tính</strong>: thiếu số đo hoặc đơn giá,
+        không phải 0 đồng.
       </p>
       <div className="platform-admin__filters">
         <label>
@@ -94,6 +130,9 @@ function Ready({
   const avatarNote = data.sessions
     .map((row) => avatarUpperBoundNote(data.rates_version, row.kinds.AVATAR))
     .find(Boolean);
+  const notCounted = (Object.keys(costKindLabels) as CostKind[]).filter((kind) =>
+    data.sessions.some((row) => row.missing_kinds.includes(kind)),
+  );
   return (
     <>
       <p>
@@ -110,19 +149,16 @@ function Ready({
           availability="available"
         />
         <MetricCard
-          label="Chi phí đã biết (trang này)"
+          label="Chi phí đã tính được (trang này)"
           value={summary.known_usd}
           availability={summary.known_usd === null ? "unknown" : "available"}
           format={usdText}
-          helper="Chỉ cộng các loại đã có đơn giá nên chưa phải tổng chi phí; chỉ tính các phiên đang hiển thị."
-        />
-        <MetricCard
-          label="Lợi nhuận ước tính"
-          value={null}
-          availability="unknown"
-          helper="Chưa có giá gói làm cơ sở tính."
+          helper="Chỉ cộng phần đã có số đo và đơn giá; chưa phải tổng chi phí."
         />
       </div>
+      {notCounted.length ? (
+        <p>Chưa tính (trang này): {notCounted.map((kind) => costKindLabels[kind]).join(", ")}.</p>
+      ) : null}
       <DataTable
         caption="Chi phí ước tính theo phiên live"
         label="Bảng chi phí theo phiên live"
@@ -150,35 +186,40 @@ function Ready({
           },
           {
             key: "total",
-            label: "Tổng chi phí ước tính",
+            label: "Chi phí đã tính được",
             render: (row) => (
-              <span className="platform-admin__wrap-text">
-                {usdState(row.total_usd, row.known_usd)}
-              </span>
+              <CostCell
+                measured={
+                  row.live_seconds.availability === "available" && row.live_seconds.value !== null
+                    ? `${number.format(row.live_seconds.value / 60)} phút live`
+                    : "chưa có thời lượng"
+                }
+                value={row.total_usd}
+                ratesVersion={data.rates_version}
+                knownUsd={row.known_usd}
+              />
             ),
           },
           {
             key: "LLM",
             label: "Mô hình AI",
             render: (row) => (
-              <span className="platform-admin__wrap-text">
-                Vào: {qty(row.kinds.LLM.quantities.input_tokens, "token")}
-                <br />
-                Ra: {qty(row.kinds.LLM.quantities.output_tokens, "token")}
-                <br />
-                {usdState(row.kinds.LLM)}
-              </span>
+              <CostCell
+                measured={kindMeasured("LLM", row.kinds.LLM)}
+                value={row.kinds.LLM}
+                ratesVersion={data.rates_version}
+              />
             ),
           },
           {
             key: "TTS",
             label: "Giọng nói",
             render: (row) => (
-              <span className="platform-admin__wrap-text">
-                {qty(row.kinds.TTS.quantities.characters, "ký tự")}
-                <br />
-                {usdState(row.kinds.TTS)}
-              </span>
+              <CostCell
+                measured={kindMeasured("TTS", row.kinds.TTS)}
+                value={row.kinds.TTS}
+                ratesVersion={data.rates_version}
+              />
             ),
           },
           {
@@ -186,9 +227,11 @@ function Ready({
             label: "Avatar",
             render: (row) => (
               <span className="platform-admin__wrap-text">
-                {qty(row.kinds.AVATAR.quantities.seconds, "giây")}
-                <br />
-                {usdState(row.kinds.AVATAR)}
+                <CostCell
+                  measured={kindMeasured("AVATAR", row.kinds.AVATAR)}
+                  value={row.kinds.AVATAR}
+                  ratesVersion={data.rates_version}
+                />
                 {avatarUpperBoundNote(data.rates_version, row.kinds.AVATAR) ? (
                   <>
                     <br />
@@ -202,7 +245,11 @@ function Ready({
             key: "LIVEKIT",
             label: "LiveKit",
             render: (row) => (
-              <span className="platform-admin__wrap-text">{usdState(row.kinds.LIVEKIT)}</span>
+              <CostCell
+                measured={kindMeasured("LIVEKIT", row.kinds.LIVEKIT)}
+                value={row.kinds.LIVEKIT}
+                ratesVersion={data.rates_version}
+              />
             ),
           },
         ]}

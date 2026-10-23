@@ -100,10 +100,18 @@ export function createAnalyticsApi(transport: ApiTransport) {
       );
     },
 
-    async getAnalyticsWebTraffic(tenantID = defaultTenantID): Promise<WebTrafficReport> {
-      return transport.request<WebTrafficReport>(`/workspaces/${tenantID}/analytics/web-traffic`, {
-        optional: true,
-      });
+    // null = web traffic is not enabled (404); "error" = it could not be read (retry may help).
+    async getAnalyticsWebTraffic(
+      tenantID = defaultTenantID,
+    ): Promise<WebTrafficReport | "error" | null> {
+      try {
+        return await transport.request<WebTrafficReport>(
+          `/workspaces/${tenantID}/analytics/web-traffic`,
+          { optional: true },
+        );
+      } catch (error) {
+        return (error as { status?: number })?.status === 404 ? null : "error";
+      }
     },
   };
   return actions;
