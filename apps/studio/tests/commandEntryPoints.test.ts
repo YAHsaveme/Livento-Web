@@ -749,8 +749,8 @@ test("sweep: nothing reachable from an issued command writes feedback outside th
   assert.equal((commands.match(/fenceFor\(/g) ?? []).length, 3, "stop, interrupt, rescue");
   // runAction is the only place that writes the toast/activity/busy of an action
   const handler = read("src/features/studio-actions/runAction.ts");
-  // every toast write goes through the sequenced showToast (one deps.setToast call site)
-  assert.equal((handler.match(/deps\.setToast\(/g) ?? []).length, 1);
+  // every toast write goes through the sequenced showToast (showToast, plus runAction.show for follow-up tickets)
+  assert.equal((handler.match(/deps\.setToast\(/g) ?? []).length, 2);
   assert.equal((handler.match(/showToast\(/g) ?? []).length >= 5, true);
 });
 
@@ -1133,7 +1133,7 @@ test("inventory: EVERY state write reachable from an issued command is accounted
   );
   // the handler itself: every toast/activity/busy write sits behind the token checks
   const handler = read("src/features/studio-actions/runAction.ts");
-  assert.deepEqual(count(handler), { setToast: 1, setBusyAction: 4, addActivity: 3 });
+  assert.deepEqual(count(handler), { setToast: 2, setBusyAction: 4, addActivity: 3 });
 });
 
 test("an action that only starts after the operator moved on does not take over the current busy ownership", async () => {

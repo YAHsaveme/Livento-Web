@@ -59,3 +59,21 @@ test("legal pages and brand no longer carry the old contact emails", () => {
     assert.doesNotMatch(html, /anhnguyenphamnhat@gmail\.com|livento495/, file);
   }
 });
+
+import { addRealtimeEvent } from "../src/features/studio-actions/realtimeStore.ts";
+
+test("realtime events survive A -> B -> A and merge by event_id", () => {
+  const ev = (id: string) => ({ event_id: id, event_type: "x", tenant_id: "t", occurred_at: id });
+  let all = addRealtimeEvent({}, "t|A", ev("1"));
+  all = addRealtimeEvent(all, "t|B", ev("2"));
+  all = addRealtimeEvent(all, "t|A", ev("1")); // resumed stream repeats an id
+  all = addRealtimeEvent(all, "t|A", ev("3"));
+  assert.deepEqual(
+    all["t|A"].map((e) => e.event_id),
+    ["3", "1"],
+  );
+  assert.deepEqual(
+    all["t|B"].map((e) => e.event_id),
+    ["2"],
+  );
+});

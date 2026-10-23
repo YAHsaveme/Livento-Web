@@ -760,3 +760,59 @@ test("OBS source created for session A is neither copied nor shown after switchi
     false,
   );
 });
+
+test("an action issued for another scope takes no toast sequence and cannot hide a newer error", async () => {
+  let scope = "tenant|B";
+  const { runAction, shown } = toastHarness(() => scope);
+  let failB!: (e: Error) => void;
+  const b = runAction("stop-b", "Dừng B", () => new Promise<string>((_, rej) => (failB = rej)));
+  // Session A's flow (it awaited discovery first) reaches runAction with its old scope.
+  const a = runAction("stop-a", "Dừng A", async () => "ok", undefined, { scope: "tenant|A" });
+  failB(new Error("hỏng"));
+  await Promise.all([a, b]);
+  const last = shown[shown.length - 1];
+  assert.match(last.message, /Dừng B thất bại/);
+  assert.equal(last.error, true);
+  scope = "tenant|B";
+});
+
+test("OBS follow-up toast cannot overwrite a newer unclosed error", async (t) => {
+  const { runAction, shown } = toastHarness(() => "tenant|A");
+  let finishClipboard!: () => void;
+  t.mock.method(api, "createOBSBrowserSource", async () => ({
+    url: "https://obs.example/x",
+    width: 1920,
+    height: 1080,
+  }));
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {
+      clipboard: { writeText: () => new Promise<void>((r) => (finishClipboard = r)) },
+    },
+  });
+  const toasts: string[] = [];
+  const actions = createBroadcastActions({
+    runAction: runAction as any,
+    toastTicket: runAction.ticket,
+    showToast: runAction.show,
+    getScope: () => "tenant|A",
+    activeTenantID: "tenant",
+    selectedStream: { id: "A" } as any,
+    setBroadcastDestinations: () => {},
+    setLiveKitEgress: () => {},
+    setStudioMedia: () => {},
+    setToast: ((m: string) => toasts.push(m)) as any,
+    setCommentRelayGrants: () => {},
+  });
+  const pending = actions.copyOBSBrowserSource();
+  while (!finishClipboard) await new Promise((r) => setTimeout(r, 0));
+  await runAction("other", "Lưu khác", async () => {
+    throw new Error("hỏng");
+  });
+  finishClipboard();
+  await pending;
+  assert.deepEqual(toasts, []);
+  const last = shown[shown.length - 1];
+  assert.match(last.message, /Lưu khác thất bại/);
+  assert.equal(last.error, true);
+});

@@ -84,6 +84,7 @@ import { createProjectsActions } from "./features/studio-actions/projects";
 import { createRuntimeActions } from "./features/studio-actions/runtime";
 import { avatarCreditMessage } from "./features/studio-actions/avatarCreditMessage";
 import { createRunAction } from "./features/studio-actions/runAction";
+import { addRealtimeEvent } from "./features/studio-actions/realtimeStore";
 import { loadBinding } from "./features/merchant-outcomes/pendingCommands";
 import {
   catalogPreparationFromSession,
@@ -421,7 +422,8 @@ function MerchantApp() {
     "idle" | "loading" | "ready" | "error"
   >("idle");
   const [selectedVoiceProfileID, setSelectedVoiceProfileID] = useState("");
-  const [realtimeEvents, setRealtimeEvents] = useState<RealtimeEvent[]>([]);
+  // Kept per workspace|session: the stream resumes from last_event_id, so A -> B -> A must not drop A's.
+  const [realtimeMap, setRealtimeMap] = useState<Record<string, RealtimeEvent[]>>({});
   const [realtimeState, setRealtimeState] = useState<RealtimeConnectionState>("idle");
   const [realtimeDetail, setRealtimeDetail] = useState("");
   const [liveKitEgress, setLiveKitEgress] = useState<LiveKitEgress[]>([]);
@@ -441,6 +443,7 @@ function MerchantApp() {
   const selectedStream = streams.find((stream) => stream.id === selectedStreamID) || streams[0];
   const activityKey = `${activeTenantID}|${selectedStream.id}`;
   const activity = activityMap[activityKey] ?? [];
+  const realtimeEvents = realtimeMap[activityKey] ?? [];
   const activeHost = hosts.find((host) => host.id === selectedStream.ai_host_id) || hosts[0];
   const activeConfig =
     configs.find((config) => config.id === selectedStream.ai_host_config_id) || configs[0];
@@ -692,7 +695,6 @@ function MerchantApp() {
     setLiveKitEgress([]);
     setCommentReadiness(null);
     setStudioSnapshotSessionID("");
-    setRealtimeEvents([]);
     void fetchStudioSnapshot(activeTenantID, selectedStreamID, activeHost.id).then((snapshot) => {
       if (!mounted) return;
       applyStudioSnapshot(snapshot);
@@ -762,10 +764,9 @@ function MerchantApp() {
         if (detail) setRealtimeDetail(detail);
       },
       onEvent: (event) => {
-        setRealtimeEvents((current) => {
-          if (current.some((item) => item.event_id === event.event_id)) return current;
-          return [event, ...current].slice(0, 250);
-        });
+        setRealtimeMap((all) =>
+          addRealtimeEvent(all, `${activeTenantID}|${selectedStreamID}`, event),
+        );
         if (event.event_type === "ai.runtime.control.event") {
           void api
             .getAIRuntimeSession(activeTenantID, selectedStreamID)
@@ -1051,6 +1052,8 @@ function MerchantApp() {
   } = createBroadcastActions({
     runAction,
     getScope: () => contextRef.current,
+    toastTicket: runAction.ticket,
+    showToast: runAction.show,
     activeTenantID,
     setBroadcastDestinations,
     selectedStream,

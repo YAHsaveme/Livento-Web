@@ -36,6 +36,14 @@ export interface RunActionOptions {
   // Busy ownership already taken at the click (`runAction.begin`) by a caller that awaits before
   // runAction; this action then neither re-sets busy nor steals the token.
   busy?: number;
+  // Toast ownership taken at the click (`runAction.ticket`) by a caller that continues after
+  // runAction returns (e.g. clipboard); the follow-up toast uses `runAction.show` with it.
+  ticket?: ToastTicket;
+}
+
+export interface ToastTicket {
+  seq: number;
+  scope: string;
 }
 
 // What an action may show while it runs (e.g. a fallback notice). Same token, same fence.
@@ -75,8 +83,17 @@ export function createRunAction(deps: RunActionDeps) {
       issuedGeneration === "" ||
       deps.getGeneration === undefined ||
       deps.getGeneration() === issuedGeneration;
-    const mySeq = ++toastSeq;
+    // Take a toast sequence only when this action may write at all. An action issued for another
+    // scope (e.g. after a slow discovery) takes none up front, so it cannot hide a newer error;
+    // it takes one at completion only if its own scope is current again.
+    const mayWrite = () => scopeSame() && generationSame();
+    let mySeq = options?.ticket?.seq ?? (mayWrite() ? ++toastSeq : 0);
     const showToast = (message: string, isError: boolean) => {
+      if (!mySeq) {
+        // A failure of this scope stays visible even if only the generation moved on.
+        if (isError ? !scopeSame() : !mayWrite()) return;
+        mySeq = ++toastSeq;
+      }
       if (mySeq !== toastSeq) return;
       deps.setToastError?.(isError);
       deps.setToast(message);
@@ -140,6 +157,16 @@ export function createRunAction(deps: RunActionDeps) {
     }
   }
   // For callers that await before runAction (Stop discovery): take the busy state at the click.
+  // Toast ownership taken now, for a caller that shows a toast after runAction returns.
+  runAction.ticket = (): ToastTicket => ({
+    seq: ++toastSeq,
+    scope: deps.getContext?.() ?? "",
+  });
+  runAction.show = (ticket: ToastTicket, message: string, isError = false) => {
+    if (ticket.seq !== toastSeq || (deps.getContext?.() ?? "") !== ticket.scope) return;
+    deps.setToastError?.(isError);
+    deps.setToast(message);
+  };
   runAction.begin = (key: string): number => {
     const token = ++latest;
     busyOwner = token;
