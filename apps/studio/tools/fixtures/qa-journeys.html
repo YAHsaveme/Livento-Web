@@ -122,6 +122,56 @@
         },
       };
       for (const [name, result] of Object.entries(mocks)) api[name] = async () => result;
+      // Persist the fake server across the reload after workspace creation and setup success.
+      const setupCase = new URL(location.href).searchParams.get("setup");
+      const autoSetup =
+        setupCase ||
+        new URL(location.href).searchParams.has("empty") ||
+        (sessionStorage.getItem("qa-created-workspace") && tenant === data.workspaces[0].id);
+      const readSetup = () => JSON.parse(sessionStorage.getItem("qa-setup-state") || "{}");
+      const saveSetup = (state) => sessionStorage.setItem("qa-setup-state", JSON.stringify(state));
+      const countSetup = (name) => {
+        const key = "qa-setup-" + name;
+        sessionStorage.setItem(key, String(Number(sessionStorage.getItem(key) || 0) + 1));
+      };
+      if (autoSetup) {
+        api.listMembers = async () => [
+          {
+            ...data.members[0],
+            user_id: "owner-test",
+            role: setupCase === "member" ? "operator" : setupCase === "admin" ? "admin" : "owner",
+          },
+        ];
+        api.listAIHosts = async () => (readSetup().host ? [readSetup().host] : []);
+        api.listAIConfigs = async () => (readSetup().config ? [readSetup().config] : []);
+        api.listStreams = async () => (readSetup().stream ? [readSetup().stream] : []);
+      }
+      api.createAIHost = async (_tenant, name, description) => {
+        countSetup("host");
+        await new Promise((r) => setTimeout(r, 500));
+        const host = { ...data.aiHosts[0], name, description };
+        saveSetup({ ...readSetup(), host });
+        return host;
+      };
+      api.createAIConfig = async () => {
+        countSetup("config");
+        if (setupCase === "retry" && !sessionStorage.getItem("qa-setup-failed")) {
+          sessionStorage.setItem("qa-setup-failed", "1");
+          throw new Error("fixture: temporary failure after host creation");
+        }
+        const config = { ...data.aiConfigs[0], status: "draft" };
+        saveSetup({ ...readSetup(), config });
+        return config;
+      };
+      api.updateAIConfigStatus = async (_tenant, _host, _config, status) => {
+        saveSetup({ ...readSetup(), config: { ...readSetup().config, status } });
+      };
+      api.createStream = async (_tenant, body) => {
+        countSetup("stream");
+        const created = { ...data.streams[0], ...body };
+        saveSetup({ ...readSetup(), stream: created });
+        return created;
+      };
       api.createWorkspace = async (name, slug, key) => {
         // The fixture stubs this method, so only call count and stable arguments are observable.
         sessionStorage.setItem(
@@ -184,7 +234,9 @@
           ".s",
         expires_in: 3600,
       });
-      createRoot(document.getElementById("root")).render(React.createElement(App));
+      createRoot(document.getElementById("root")).render(
+        React.createElement(React.StrictMode, null, React.createElement(App)),
+      );
     </script>
   </body>
 </html>

@@ -4,6 +4,7 @@ import { api } from "../src/api";
 import { isTrustedOAuthURL } from "../src/features/studio-actions/support";
 import { createProjectsActions } from "../src/features/studio-actions/projects";
 import { createRuntimeActions } from "../src/features/studio-actions/runtime";
+import { createHostsActions } from "../src/features/studio-actions/hosts";
 import { createRunAction } from "../src/features/studio-actions/runAction";
 import { ApiError } from "../src/api";
 import { aiConfigs, aiHosts, streams } from "../src/mockData";
@@ -659,4 +660,24 @@ test("Guided preparation uses 009 then business start and adopts the consumer Ru
   assert.deepEqual(calls, ["binding", "start", "runtime-read", "refresh"]);
   assert.equal(manual.mock.callCount(), 0);
   assert.equal(installed, true);
+});
+
+test("saving an empty description clears old text when the host response omits it", async (t) => {
+  const host = { ...aiHosts[0], description: "Old description" };
+  let hosts = [host];
+  t.mock.method(api, "updateAIHost", async () => ({
+    id: host.id,
+    tenant_id: host.tenant_id,
+    name: "Updated name",
+  }));
+  const actions = createHostsActions({
+    activeTenantID: host.tenant_id,
+    activeHost: host,
+    setHosts: (update) => {
+      hosts = typeof update === "function" ? update(hosts) : update;
+    },
+  } as Parameters<typeof createHostsActions>[0]);
+  await actions.updateAIHost("Updated name", "");
+  assert.equal(hosts[0].name, "Updated name");
+  assert.equal(hosts[0].description, "");
 });

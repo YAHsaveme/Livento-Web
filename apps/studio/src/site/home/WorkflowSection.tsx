@@ -5,20 +5,20 @@ const workflow = [
   {
     step: "01",
     icon: BookOpenCheck,
-    title: "Nạp dữ liệu thật",
-    text: "Sản phẩm, tồn kho, giá, chương trình bán và chính sách thương hiệu.",
+    title: "Tạo doanh nghiệp",
+    text: "Đặt tên doanh nghiệp. LIVENTO tự chuẩn bị để bạn bắt đầu.",
   },
   {
     step: "02",
     icon: ScanLine,
-    title: "Thiết lập KOL AI",
-    text: "Chọn nhân vật, giọng nói, cách xưng hô và giới hạn được phép trả lời.",
+    title: "Kết nối kênh bán",
+    text: "Kết nối tài khoản và chọn kênh livestream đã được cấp quyền.",
   },
   {
     step: "03",
     icon: Cable,
-    title: "Kết nối kênh bán",
-    text: "Kết nối TikTok, YouTube, Facebook, Shopee Live và các kênh phù hợp.",
+    title: "Tạo phiên livestream",
+    text: "Chọn avatar và giọng nói cho từng phiên, thêm sản phẩm và chuẩn bị kịch bản.",
   },
   {
     step: "04",

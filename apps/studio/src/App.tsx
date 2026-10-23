@@ -1,3 +1,4 @@
+import { canEditAIHost } from "./components/aiHostProfileRules";
 import { AccountControls } from "./components/AccountControls";
 import { WorkspaceOnboarding } from "./components/WorkspaceOnboarding";
 import { NotificationInbox } from "./features/notifications/NotificationInbox";
@@ -93,7 +94,7 @@ import {
 } from "./features/studio-actions/support";
 import { createVoicesActions } from "./features/studio-actions/voices";
 import { createWorkspaceActions } from "./features/studio-actions/workspace";
-import { runFirstRunSetup } from "./features/studio-actions/firstRun";
+import { defaultFirstRunHost, runFirstRunSetup } from "./features/studio-actions/firstRun";
 import { FirstRunSetup } from "./components/FirstRunSetup";
 import { StudioAnalyticsConsent } from "./components/StudioAnalyticsConsent";
 import { CustomerFeedbackDialog } from "./components/CustomerFeedbackDialog";
@@ -317,6 +318,8 @@ function MerchantApp() {
   const [invitations, setInvitations] = useState<WorkspaceInvitation[]>([]);
   const [canFirstRun, setCanFirstRun] = useState(false);
   const [firstRunError, setFirstRunError] = useState("");
+  const firstRunLock = useRef(false);
+  const [firstRunBusy, setFirstRunBusy] = useState(false);
   const [hosts, setHosts] = useState(seedHosts);
   const [configs, setConfigs] = useState(seedConfigs);
   const [streams, setStreams] = useState(seedStreams);
@@ -560,7 +563,11 @@ function MerchantApp() {
             ? await api.listInvitations(tenantID)
             : [];
         if (!mounted) return;
-        if (!firstHost || !firstStream || configList.length === 0) {
+        if (
+          !firstHost ||
+          !firstStream ||
+          !configList.some((config) => config.status === "active")
+        ) {
           setMembers(memberList);
           setInvitations(invitationList);
           setCanFirstRun(currentRole === "owner" || currentRole === "admin");
@@ -966,7 +973,7 @@ function MerchantApp() {
     setInvitations,
     setMembers,
   });
-  const { createAIHost, createAIConfig, activateAIConfig } = createHostsActions({
+  const { updateAIHost, createAIHost, createAIConfig, activateAIConfig } = createHostsActions({
     runAction,
     activeTenantID,
     setHosts,
@@ -1233,23 +1240,22 @@ function MerchantApp() {
     setLiveKitEgress,
   });
 
-  function startFirstRun(name: string, description: string) {
-    void runAction(
-      "first-run-setup",
-      "Thiết lập ban đầu",
-      async () => {
-        setFirstRunError("");
-        try {
-          await runFirstRunSetup(api, activeTenantID, { name, description });
-        } catch (error) {
-          setFirstRunError(
-            `${error instanceof Error ? error.message : "Không thể tạo KOL AI."} Bạn có thể bấm Tạo KOL AI để thử lại, phần đã tạo sẽ được giữ.`,
-          );
-          throw error;
-        }
-      },
-      () => window.location.reload(),
-    );
+  async function startFirstRun() {
+    if (!canFirstRun || !activeTenantID || firstRunLock.current) return;
+    firstRunLock.current = true;
+    setFirstRunBusy(true);
+    setFirstRunError("");
+    try {
+      await runFirstRunSetup(api, activeTenantID, defaultFirstRunHost);
+      setActiveModule("platform", true);
+      window.location.reload();
+    } catch {
+      setFirstRunError(
+        "Chưa thể chuẩn bị doanh nghiệp của bạn. Vui lòng kiểm tra kết nối rồi bấm Thử lại. Phần đã chuẩn bị sẽ được giữ lại.",
+      );
+      firstRunLock.current = false;
+      setFirstRunBusy(false);
+    }
   }
 
   function workspacePanel() {
@@ -1424,6 +1430,8 @@ function MerchantApp() {
       case "ai-host":
         return (
           <AIHostPanel
+            canEdit={canEditAIHost(currentRole)}
+            onUpdateHost={updateAIHost}
             hosts={hosts}
             configs={configs}
             activeHost={activeHost}
@@ -1641,7 +1649,7 @@ function MerchantApp() {
       <>
         <div className="studio-account-strip">{accountControls}</div>
         <FirstRunSetup
-          busy={busyAction === "first-run-setup"}
+          busy={firstRunBusy}
           canCreate={canFirstRun}
           error={firstRunError}
           onStart={startFirstRun}

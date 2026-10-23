@@ -27,6 +27,39 @@ const originalWindow = globalThis.window;
 const token = `header.${Buffer.from(JSON.stringify({ sub: "user-test", exp: Math.floor(Date.now() / 1000) + 3600 })).toString("base64url")}.signature`;
 let client: LiventoApi;
 let storageWrites = 0;
+
+test("rename host PUT sends only name/description and preserves returned profile fields", async () => {
+  globalThis.fetch = async (url, options) => {
+    assert.equal(
+      String(url),
+      "http://livento.test/api/v1/workspaces/tenant-test/ai-hosts/host-test",
+    );
+    assert.equal(options?.method, "PUT");
+    assert.deepEqual(JSON.parse(String(options?.body)), { name: "Trúc Mai", description: "" });
+    return Response.json({
+      id: "host-test",
+      tenant_id: "tenant-test",
+      name: "Trúc Mai",
+      description: "",
+      avatar_url: "avatar.png",
+      status: "active",
+    });
+  };
+  const result = await client.updateAIHost("tenant-test", "host-test", "Trúc Mai", "");
+  assert.equal(result.name, "Trúc Mai");
+  assert.equal((result as unknown as { avatar_url: string }).avatar_url, "avatar.png");
+  assert.equal((result as unknown as { status: string }).status, "active");
+});
+
+test("rename host propagates 4xx and 5xx failures for inline feedback", async () => {
+  for (const status of [400, 403, 500, 503]) {
+    globalThis.fetch = async () => Response.json({ error: "private backend detail" }, { status });
+    await assert.rejects(
+      client.updateAIHost("tenant-test", "host-test", "Trúc Mai", "Mô tả"),
+      (error: unknown) => error instanceof ApiError && error.status === status,
+    );
+  }
+});
 beforeEach(() => {
   const storage = {
     getItem: () => null,

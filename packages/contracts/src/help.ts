@@ -49,7 +49,7 @@ export const helpArticles: readonly HelpArticle[] = [
     title: "Tạo workspace và mời đồng đội",
     summary: "Workspace là nơi nhóm cùng quản lý sản phẩm, KOL và phiên live.",
     steps: [
-      "Sau khi xác minh tài khoản, vào Studio và hoàn tất tạo workspace đầu tiên.",
+      "Sau khi xác minh tài khoản, vào Studio và tạo doanh nghiệp. Studio tự chuẩn bị doanh nghiệp, sau đó bạn kết nối kênh bán và tạo phiên livestream. Chọn avatar và giọng nói riêng cho từng phiên.",
       "Nếu tài khoản chưa có workspace, Studio sẽ mở bước tạo workspace. Nếu có nhiều workspace, chọn ở ô Workspace đang sử dụng trên thanh đầu Studio (cần kết thúc phiên đang chạy trước khi chuyển), rồi mời thành viên hoặc đổi quyền trong Cài đặt. Nút Đăng xuất nằm cạnh ô này.",
       "Một số thao tác chỉ dành cho chủ sở hữu. Nếu không thấy quyền cần dùng, nhờ chủ workspace kiểm tra lời mời và vai trò của bạn.",
     ],
