@@ -1,12 +1,19 @@
 import { Copy, FolderOpen, Plus, Radio, Sparkles, Video } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import projectThumbnail from "../../../assets/livento-ai-broadcast-hero.webp";
 import { streamStatusLabel } from "../../labels";
 import type { AIHost, StreamSession } from "../../types";
 import { StatusPill } from "../common";
+import { historyTime } from "../../features/session-history/model";
+import {
+  filterSessions,
+  isFinished,
+  listTime,
+  sessionPageSize,
+  sessionTabs,
+  type SessionTab,
+} from "../../features/session-list/model";
 import { avatarCreditMessage } from "../../features/studio-actions/avatarCreditMessage";
-
-const terminalStatuses = new Set(["ended", "canceled", "failed"]);
 
 export function StudioProjectLauncher({
   streams,
@@ -17,6 +24,7 @@ export function StudioProjectLauncher({
   onCreate,
   onOpen,
   onDuplicate,
+  onViewResult,
 }: {
   streams: StreamSession[];
   hosts: AIHost[];
@@ -26,24 +34,18 @@ export function StudioProjectLauncher({
   onCreate: () => void;
   onOpen: (id: string) => void;
   onDuplicate: (id: string) => Promise<string | null>;
+  /** Opens the result of a finished session; absent when the results page is not available. */
+  onViewResult?: (id: string) => void;
 }) {
-  const projects = [...streams].sort((left, right) => {
-    const liveDelta =
-      Number(["live", "paused"].includes(right.status)) -
-      Number(["live", "paused"].includes(left.status));
-    if (liveDelta) return liveDelta;
-    return (
-      Date.parse(right.updated_at || right.created_at || right.scheduled_start_at) -
-      Date.parse(left.updated_at || left.created_at || left.scheduled_start_at)
-    );
-  });
+  const [tab, setTab] = useState<SessionTab>("all");
+  const [query, setQuery] = useState("");
+  const [shown, setShown] = useState(sessionPageSize);
+  const projects = filterSessions(streams, tab, query);
+  const visible = projects.slice(0, shown);
 
-  async function openProject(project: StreamSession) {
-    if (terminalStatuses.has(project.status)) {
-      await onDuplicate(project.id);
-      return;
-    }
-    onOpen(project.id);
+  function openProject(project: StreamSession) {
+    if (isFinished(project.status)) onViewResult?.(project.id);
+    else onOpen(project.id);
   }
 
   return (
@@ -54,7 +56,9 @@ export function StudioProjectLauncher({
           <Sparkles size={17} /> Studio LIVENTO
         </span>
         <h1 id="studio-project-launcher-title">Bạn muốn bắt đầu thế nào?</h1>
-        <p>Mở lại phiên đã lưu để giữ nguyên KOL và media, hoặc tạo một phiên hoàn toàn mới.</p>
+        <p>
+          Mở lại phiên đã lưu để giữ nguyên người dẫn và media, hoặc tạo một phiên hoàn toàn mới.
+        </p>
       </header>
 
       <div className="studio-launcher-actions">
@@ -68,7 +72,7 @@ export function StudioProjectLauncher({
             <Plus size={24} />
           </span>
           <strong>Phiên mới</strong>
-          <small>Chọn KOL AI trước, LIVENTO tự chuẩn bị phần còn lại.</small>
+          <small>Chọn người dẫn AI trước, LIVENTO tự chuẩn bị phần còn lại.</small>
         </button>
         <div className="studio-launcher-promise">
           <Radio size={24} />
@@ -84,12 +88,43 @@ export function StudioProjectLauncher({
           <FolderOpen size={18} />
           <span>
             <strong>Phiên của bạn</strong>
-            <small>{projects.length} phiên đã lưu</small>
+            <small>
+              {projects.length}/{streams.length} phiên
+            </small>
           </span>
+        </div>
+        <div className="studio-project-filters">
+          <div role="tablist" aria-label="Lọc phiên">
+            {sessionTabs.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.id}
+                className={tab === item.id ? "is-active" : undefined}
+                onClick={() => {
+                  setTab(item.id);
+                  setShown(sessionPageSize);
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <input
+            type="search"
+            value={query}
+            aria-label="Tìm theo tên phiên"
+            placeholder="Tìm theo tên phiên"
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setShown(sessionPageSize);
+            }}
+          />
         </div>
       </div>
       <div className="studio-project-grid">
-        {projects.map((project) => {
+        {visible.map((project) => {
           const castIDs = project.cast?.map((member) => member.ai_host_id) || [project.ai_host_id];
           const castNames = castIDs
             .map((id) => hosts.find((host) => host.id === id)?.name)
@@ -97,6 +132,8 @@ export function StudioProjectLauncher({
           const hasSavedMedia = Boolean(
             project.metadata?.source_project_id || project.metadata?.studio_project_saved_at,
           );
+          const time = listTime(project);
+          const finished = isFinished(project.status);
           const creditNotice =
             project.status === "failed" ? avatarCreditMessage(project.failure_reason) : null;
           return (
@@ -104,10 +141,8 @@ export function StudioProjectLauncher({
               <button
                 type="button"
                 className="studio-project-card-main"
-                onClick={() => void openProject(project)}
-                disabled={
-                  Boolean(busyAction) || (terminalStatuses.has(project.status) && !canOperate)
-                }
+                onClick={() => openProject(project)}
+                disabled={Boolean(busyAction) || (finished && !onViewResult)}
               >
                 <span className="studio-project-thumb" aria-hidden="true">
                   <img src={projectThumbnail} alt="" />
@@ -124,24 +159,35 @@ export function StudioProjectLauncher({
                     {hasSavedMedia && <small>Đã lưu</small>}
                   </span>
                   <strong>{project.title}</strong>
-                  <small>{castNames.join(" · ") || "KOL AI đã gắn"}</small>
+                  <small>{castNames.join(" · ") || "Người dẫn AI đã gắn"}</small>
+                  {time.at && (
+                    <small>
+                      {time.label} {historyTime(time.at)}
+                    </small>
+                  )}
+                  {finished && onViewResult && <small>Xem kết quả</small>}
                   {creditNotice && <small>{creditNotice}</small>}
                 </span>
               </button>
-              {terminalStatuses.has(project.status) && (
+              {finished && (
                 <button
                   type="button"
                   className="studio-project-copy-button"
                   onClick={() => void onDuplicate(project.id)}
                   disabled={!canOperate || Boolean(busyAction)}
                 >
-                  <Copy size={15} /> Tạo bản chỉnh sửa
+                  <Copy size={15} /> Tạo phiên tương tự
                 </button>
               )}
             </article>
           );
         })}
-        {projects.length === 0 && (
+        {streams.length > 0 && projects.length === 0 && (
+          <p className="studio-project-none" role="status">
+            Không có phiên nào khớp.
+          </p>
+        )}
+        {streams.length === 0 && (
           <button
             type="button"
             className="studio-project-empty-card"
@@ -151,11 +197,20 @@ export function StudioProjectLauncher({
             <Plus size={22} />
             <strong>Tạo phiên đầu tiên</strong>
             <small>
-              Chọn KOL AI, sau đó thêm background, video và kịch bản trong một màn hình.
+              Chọn người dẫn AI, sau đó thêm background, video và kịch bản trong một màn hình.
             </small>
           </button>
         )}
       </div>
+      {projects.length > shown && (
+        <button
+          type="button"
+          className="studio-secondary-button"
+          onClick={() => setShown((count) => count + sessionPageSize)}
+        >
+          Xem thêm ({projects.length - shown})
+        </button>
+      )}
     </section>
   );
 }

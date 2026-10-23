@@ -9,6 +9,7 @@ import {
   defaultHistoryFilters,
   historyQuery,
   historyTime,
+  sessionTime,
   minutesText,
   normalRate,
   type HistoryFilters,
@@ -227,8 +228,11 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
               <div>
                 <strong>{item.title || "Phiên chưa đặt tên"}</strong>
                 <p>
-                  {historyTime(item.started_at ?? item.scheduled_start_at)} ·{" "}
-                  {streamStatusLabel(item.status as StreamStatus)}
+                  {(() => {
+                    const time = sessionTime(item);
+                    return `${time.label} ${historyTime(time.at)}`;
+                  })()}{" "}
+                  · {streamStatusLabel(item.status as StreamStatus)}
                 </p>
                 <p>
                   {item.page_name ?? "Chưa có dữ liệu Page"} · {minutesText(item.duration_ms)} ·
@@ -301,11 +305,13 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
             <dl>
               <div>
                 <dt>Bắt đầu</dt>
-                <dd>{historyTime(selected.started_at)}</dd>
+                <dd>
+                  {selected.started_at ? historyTime(selected.started_at) : "Chưa bắt đầu phát"}
+                </dd>
               </div>
               <div>
-                <dt>Kết thúc</dt>
-                <dd>{historyTime(selected.ended_at)}</dd>
+                <dt>{selected.went_live ? "Kết thúc" : sessionTime(selected).label}</dt>
+                <dd>{historyTime(sessionTime(selected).at)}</dd>
               </div>
               <div>
                 <dt>Thời lượng</dt>

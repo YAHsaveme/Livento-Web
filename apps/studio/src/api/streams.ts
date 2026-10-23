@@ -98,13 +98,19 @@ export function createStreamsApi(transport: ApiTransport) {
       );
     },
     async listStreams(tenantID = defaultTenantID): Promise<StreamSession[]> {
-      const result = await transport.request<StreamSession[] | null>(
-        `/workspaces/${tenantID}/streams/`,
-        {
-          mock: streams,
-        },
-      );
-      return asArray(result);
+      // The API orders by planned start and pages by offset (max 200), so read every page or the newest sessions vanish.
+      const pageSize = 200;
+      const all: StreamSession[] = [];
+      for (let page = 0; page < 5; page += 1) {
+        const result = await transport.request<StreamSession[] | null>(
+          `/workspaces/${tenantID}/streams/?limit=${pageSize}&offset=${page * pageSize}`,
+          { mock: streams },
+        );
+        const items = asArray(result);
+        all.push(...items);
+        if (items.length < pageSize) break;
+      }
+      return all;
     },
 
     async createStream(

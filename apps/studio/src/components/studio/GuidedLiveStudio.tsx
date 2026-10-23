@@ -353,7 +353,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
       case "new_project":
         if (mutationUnavailable) return explainMutationUnavailable();
         startNewJourney();
-        setVoiceFeedback("Đã mở quy trình tạo phiên mới tại bước chọn KOL AI.");
+        setVoiceFeedback("Đã mở quy trình tạo phiên mới tại bước chọn người dẫn AI.");
         return;
       case "open_latest_project": {
         const project = mostRecentProject(streams);
@@ -388,7 +388,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         setVoiceFeedback("Đang đồng bộ dữ liệu Studio.");
         return;
       case "go_to_kol":
-        navigateToStep(0, "KOL AI");
+        navigateToStep(0, "Người dẫn AI");
         return;
       case "go_to_content":
         navigateToStep(1, "Nội dung");
@@ -416,12 +416,12 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         return;
       case "interrupt_kol":
         if (!isOnAir) {
-          setVoiceFeedback("Lệnh ngắt lời KOL chỉ dùng khi phiên đang phát.");
+          setVoiceFeedback("Lệnh ngắt lời người dẫn chỉ dùng khi phiên đang phát.");
           return;
         }
         if (mutationUnavailable) return explainMutationUnavailable();
         props.onInterruptRuntime();
-        setVoiceFeedback("Đã gửi lệnh ngắt lời KOL AI.");
+        setVoiceFeedback("Đã gửi lệnh ngắt lời người dẫn AI.");
         return;
       case "pause_stream":
         // P0-FB-016 / FLAG-016-1: business pause is not an AI Hold substitute.
@@ -546,6 +546,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             setEntryMode("studio");
           }}
           onDuplicate={duplicateAndOpen}
+          onViewResult={props.onViewResult}
         />
       </div>
     );
