@@ -62,7 +62,7 @@ export default defineConfig({
         globIgnores: ["pwa/*.png"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//, /^\/healthz$/, /^\/legal\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/healthz$/, /^\/legal\//, /^\/avatars\//],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: false,

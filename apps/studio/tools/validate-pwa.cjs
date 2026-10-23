@@ -63,6 +63,15 @@ assert.equal(
 );
 assert.ok(precacheURLs.includes("index.html"));
 assert.ok(precacheURLs.includes("manifest.webmanifest"));
+for (const slug of ["nhat-anh", "nu-mac-dinh"]) {
+  const url = `avatars/${slug}.jpg`;
+  assert.ok(precacheURLs.includes(url), `Avatar must be available offline: ${url}`);
+  assert.deepEqual(
+    fs.readFileSync(path.join(distRoot, url)),
+    fs.readFileSync(path.join(frontendRoot, "public", url)),
+  );
+}
+assert.match(serviceWorker, /avatars/);
 assert.ok(precacheURLs.every((url) => !url.startsWith("api/") && url !== "healthz"));
 assert.ok(
   precacheURLs.every((url) => !/\.(?:mp4|webm|mov|m4a|mp3|wav)(?:$|\?)/i.test(url)),

@@ -43,6 +43,28 @@ test("catalog parser keeps well-formed rows and drops malformed ones", () => {
   assert.deepEqual(parseAvatarCatalog({ avatars: "nope" }), []);
 });
 
+test("platform thumbnails on the Studio origin survive the catalog filter", () => {
+  for (const slug of ["nhat-anh", "nu-mac-dinh"]) {
+    const thumbnail_url = `https://studio.livento.id.vn/avatars/${slug}.jpg`;
+    assert.equal(
+      parseAvatarCatalog({ avatars: [{ ...row, thumbnail_url }] })[0].thumbnail_url,
+      thumbnail_url,
+    );
+  }
+  for (const thumbnail_url of [
+    null,
+    "",
+    "/avatars/nhat-anh.jpg",
+    "http://studio.livento.id.vn/avatars/nhat-anh.jpg",
+    "data:image/jpeg;base64,eA==",
+  ]) {
+    assert.equal(
+      parseAvatarCatalog({ avatars: [{ ...row, thumbnail_url }] })[0].thumbnail_url,
+      undefined,
+    );
+  }
+});
+
 test("only an https thumbnail survives and a locked row carries its reason", () => {
   const [safe, unsafe, locked] = parseAvatarCatalog({
     avatars: [
