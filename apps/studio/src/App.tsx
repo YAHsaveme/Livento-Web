@@ -104,7 +104,9 @@ import { CustomerFeedbackDialog } from "./components/CustomerFeedbackDialog";
 import {
   createProductUsageCollector,
   productUsageEnabled,
+  productUsageErrorKind,
   readStudioAnalyticsPreference,
+  syncStudioAnalyticsConsent,
 } from "./analytics/productUsage";
 import { ProductsPanel } from "./components/ProductsPanel";
 import {
@@ -248,7 +250,12 @@ function MerchantApp() {
     return () => window.removeEventListener("popstate", onPopState);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [analyticsPreference, setAnalyticsPreference] = useState(readStudioAnalyticsPreference);
+  const [analyticsPreference, setAnalyticsPreference] = useState(() =>
+    readStudioAnalyticsPreference(api.userID),
+  );
+  // Server gate: "off" = API disabled/unauthorised/unreachable, so no prompt and no collection.
+  const [usageGate, setUsageGate] = useState<"checking" | "on" | "off">("checking");
+  const usageUserID = api.userID;
   const [feedbackOpen, setFeedbackOpen] = useState(
     new URLSearchParams(window.location.search).get("feedback") === "1",
   );
@@ -256,36 +263,57 @@ function MerchantApp() {
   const analyticsRouteRef = useRef(activeModule);
   analyticsRouteRef.current = activeModule;
   useEffect(() => {
-    const update = () => setAnalyticsPreference(readStudioAnalyticsPreference());
+    const update = () => setAnalyticsPreference(readStudioAnalyticsPreference(usageUserID));
     window.addEventListener("storage", update);
     window.addEventListener("livento:studio-analytics-preference", update);
     return () => {
       window.removeEventListener("storage", update);
       window.removeEventListener("livento:studio-analytics-preference", update);
     };
-  }, []);
+  }, [usageUserID]);
+  useEffect(() => {
+    setAnalyticsPreference(readStudioAnalyticsPreference(usageUserID));
+    if (!productUsageEnabled() || studioPhase !== "ready" || !usageUserID) return;
+    let current = true;
+    void syncStudioAnalyticsConsent(api).then((gate) => {
+      if (!current) return;
+      setUsageGate(gate);
+      setAnalyticsPreference(readStudioAnalyticsPreference(usageUserID));
+    });
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studioPhase, usageUserID]);
   useEffect(() => {
     if (
       !productUsageEnabled() ||
+      usageGate !== "on" ||
       studioPhase !== "ready" ||
       !activeTenantID ||
       analyticsPreference !== "granted"
     )
       return;
     const collector = createProductUsageCollector({
+      userID: usageUserID,
       initialRouteKey: analyticsRouteRef.current,
       send: (events) =>
-        api.request(`/workspaces/${activeTenantID}/analytics/product-usage/events`, {
-          method: "POST",
-          body: { events },
-        }),
+        api
+          .request(`/workspaces/${activeTenantID}/analytics/product-usage/events`, {
+            method: "POST",
+            body: { events },
+            optional: true,
+          })
+          .catch((error: unknown) => {
+            if (productUsageErrorKind(error) === "off") setUsageGate("off");
+          }),
     });
     productUsageRef.current = collector;
     return () => {
       collector.destroy();
       productUsageRef.current = null;
     };
-  }, [studioPhase, activeTenantID, analyticsPreference]);
+  }, [studioPhase, activeTenantID, analyticsPreference, usageGate, usageUserID]);
   useEffect(() => {
     productUsageRef.current?.trackScreen(activeModule);
   }, [activeModule, studioPhase, activeTenantID, analyticsPreference]);
@@ -1353,12 +1381,17 @@ function MerchantApp() {
           onTransfer={transferWorkspaceOwnership}
           onRevoke={revokeWorkspaceInvitation}
         />
-        <StudioAnalyticsConsent
-          mode="settings"
-          preference={analyticsPreference}
-          apiBaseURL={api.baseURL}
-          onPreferenceChange={() => setAnalyticsPreference(readStudioAnalyticsPreference())}
-        />
+        {usageGate === "on" && (
+          <StudioAnalyticsConsent
+            mode="settings"
+            preference={analyticsPreference}
+            client={api}
+            onUnavailable={() => setUsageGate("off")}
+            onPreferenceChange={() =>
+              setAnalyticsPreference(readStudioAnalyticsPreference(usageUserID))
+            }
+          />
+        )}
       </>
     );
   }
@@ -1828,12 +1861,17 @@ function MerchantApp() {
       />
       <div className="app-main">
         <ActionToast message={toast} error={toastError} onClose={() => setToast("")} />
-        <StudioAnalyticsConsent
-          mode="prompt"
-          preference={analyticsPreference}
-          apiBaseURL={api.baseURL}
-          onPreferenceChange={() => setAnalyticsPreference(readStudioAnalyticsPreference())}
-        />
+        {usageGate === "on" && (
+          <StudioAnalyticsConsent
+            mode="prompt"
+            preference={analyticsPreference}
+            client={api}
+            onUnavailable={() => setUsageGate("off")}
+            onPreferenceChange={() =>
+              setAnalyticsPreference(readStudioAnalyticsPreference(usageUserID))
+            }
+          />
+        )}
         <RealtimeLossBanner
           message={realtimeLossNotice(
             realtimeState,
