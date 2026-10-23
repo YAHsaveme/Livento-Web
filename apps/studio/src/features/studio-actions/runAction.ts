@@ -87,11 +87,15 @@ export function createRunAction(deps: RunActionDeps) {
     // scope (e.g. after a slow discovery) takes none up front, so it cannot hide a newer error;
     // it takes one at completion only if its own scope is current again.
     const mayWrite = () => scopeSame() && generationSame();
+    // Order is fixed when the action is issued: a late action may take a sequence at completion
+    // only if no newer notice appeared since it was issued (it can never hide a newer one).
+    const issuedAt = toastSeq;
     let mySeq = options?.ticket?.seq ?? (mayWrite() ? ++toastSeq : 0);
     const showToast = (message: string, isError: boolean) => {
       if (!mySeq) {
         // A failure of this scope stays visible even if only the generation moved on.
         if (isError ? !scopeSame() : !mayWrite()) return;
+        if (toastSeq !== issuedAt) return;
         mySeq = ++toastSeq;
       }
       if (mySeq !== toastSeq) return;

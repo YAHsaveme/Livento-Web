@@ -49,6 +49,7 @@ interface ProjectsContext {
   ) => Promise<T | undefined>) & {
     capture?: () => { scope: string; generation: string };
     begin?: (key: string) => number;
+    ticket?: () => { seq: number; scope: string };
   };
   activeTenantID: string;
   selectedStream: StreamSession;
@@ -133,7 +134,15 @@ export function createProjectsActions(context: ProjectsContext) {
       if (runAction.begin) busyToken = runAction.begin(`stream-${action}`);
       else setBusyAction?.(`stream-${action}`);
     }
-    const fenceOpts = { fence: outcomesFlag && stopFlow, scope: issuedScope, busy: busyToken };
+    // Toast order is taken at the click too, so a command that finishes after a switch (or a later
+    // command in the same session) can never replace a newer notice.
+    const ticket = stopFlow ? runAction.ticket?.() : undefined;
+    const fenceOpts = {
+      fence: outcomesFlag && stopFlow,
+      scope: issuedScope,
+      busy: busyToken,
+      ticket,
+    };
     if (stopFlow) await refreshShownExecution();
     // P0-FB-016 F2: on a P0 stream with rescue commands advertised, Stop and
     // Emergency run End / Emergency End; business pause/resume is refused. The

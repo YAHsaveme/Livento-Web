@@ -816,3 +816,44 @@ test("OBS follow-up toast cannot overwrite a newer unclosed error", async (t) =>
   assert.match(last.message, /Lưu khác thất bại/);
   assert.equal(last.error, true);
 });
+
+test("an old command cannot take the toast back after the operator returns to its session", async () => {
+  let scope = "tenant|A";
+  const { runAction, shown } = toastHarness(() => scope);
+  const ticketA = runAction.ticket();
+  // Stop A was clicked, then the operator moved to B while discovery ran.
+  scope = "tenant|B";
+  let finishOldA!: (v: string) => void;
+  const oldA = runAction(
+    "stop-a",
+    "Dừng A",
+    () => new Promise<string>((r) => (finishOldA = r)),
+    undefined,
+    {
+      scope: "tenant|A",
+      ticket: ticketA,
+    },
+  );
+  // Back on A, a newer command fails and its error is still open.
+  scope = "tenant|A";
+  await runAction("stop-a2", "Dừng A lần hai", async () => {
+    throw new Error("hỏng");
+  });
+  finishOldA("ok");
+  await oldA;
+  const last = shown[shown.length - 1];
+  assert.match(last.message, /Dừng A lần hai thất bại/);
+  assert.equal(last.error, true);
+});
+
+test("an action issued for another scope takes a toast only if nothing newer appeared meanwhile", async () => {
+  let scope = "tenant|B";
+  const { runAction, shown } = toastHarness(() => scope);
+  const a = runAction("stop-a", "Dừng A", async () => "ok", undefined, { scope: "tenant|A" });
+  scope = "tenant|A";
+  await runAction("x", "Việc mới", async () => {
+    throw new Error("hỏng");
+  });
+  await a;
+  assert.match(shown[shown.length - 1].message, /Việc mới thất bại/);
+});
