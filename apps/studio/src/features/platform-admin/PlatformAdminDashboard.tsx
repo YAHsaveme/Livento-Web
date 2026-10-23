@@ -56,8 +56,17 @@ import {
   type SurveyContactsQuery,
   type RevenueOrdersQuery,
 } from "./query";
-import { AdminNavigation, fullNavigationItems, type AdminViewID } from "./AdminNavigation";
+import {
+  AdminNavigation,
+  capabilityGatedViews,
+  fullNavigationItems,
+  navigationOwner,
+  type AdminViewID,
+  type CapabilityGatedView,
+} from "./AdminNavigation";
 import { AdminState } from "./components/AdminState";
+import { AdminTabs } from "./components/AdminTabs";
+import { AuthoringSettingsView } from "./views/AuthoringSettingsView";
 import { AIQualityView } from "./views/AIQualityView";
 import { AuditSecurityView } from "./views/AuditSecurityView";
 import { AvatarsView } from "./views/AvatarsView";
@@ -74,7 +83,7 @@ import type { LegacyDashboardViewState } from "./views/LegacyOperationalMetricGr
 import { OverviewView } from "./views/OverviewView";
 import { ProductUsageView } from "./views/ProductUsageView";
 import { RealtimeView } from "./views/RealtimeView";
-import type { OverviewSources } from "./views/overviewModel";
+import type { OverviewOperations, OverviewSources } from "./views/overviewModel";
 import { RevenueView } from "./views/RevenueView";
 import { SurveyContactsPanel } from "./views/SurveyContactsPanel";
 import { UsersView } from "./views/UsersView";
@@ -338,6 +347,11 @@ function Metrics({ items }: { items: Metric[] }) {
 function datetime(value: string) {
   return new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 }
+const careTabs = [
+  { id: "customer-care", label: "Hồ sơ hỗ trợ" },
+  { id: "feedback", label: "Góp ý" },
+  { id: "survey", label: "Khảo sát" },
+] as const;
 function operationalView(view: AdminViewID): boolean {
   return view === "livestream" || view === "ai-quality" || view === "credit-costs";
 }
@@ -416,7 +430,7 @@ export function PlatformAdminDashboard() {
   const [state, setState] = useState<ReadState | null>(null);
   const [activeView, setActiveView] = useState<AdminViewID>("overview");
   const activeNavigationLabel =
-    fullNavigationItems.find(([id]) => id === activeView)?.[1] ?? "Tổng quan";
+    fullNavigationItems.find(([id]) => id === navigationOwner(activeView))?.[1] ?? "Tổng quan";
   const [merchantOffset, setMerchantOffset] = useState(0);
   const [auditOffset, setAuditOffset] = useState(0);
   const [userOffset, setUserOffset] = useState(0);
@@ -472,6 +486,11 @@ export function PlatformAdminDashboard() {
     setRangePreset(preset);
     setV2Range(nextV2);
     setWindowRange({ from: nextOperational.from, to: nextOperational.to });
+    resetScopedOffsets();
+  }
+  // Tabs inside "Chăm sóc khách hàng": keep focus on the tab bar instead of jumping to the page.
+  function changeCareTab(view: AdminViewID) {
+    setActiveView(view);
     resetScopedOffsets();
   }
   function changeAdminView(view: AdminViewID) {
@@ -530,7 +549,7 @@ export function PlatformAdminDashboard() {
   const overviewState = useAdminQuery({
     token,
     key: `overview|${v2Key}`,
-    enabled: authorized && ["overview", "users", "feedback"].includes(activeView),
+    enabled: authorized && ["overview", "users", "survey"].includes(activeView),
     load: (signal) => readAdminOverview(token, v2Paged, signal),
   });
   const revenueState = useAdminQuery({
@@ -566,13 +585,13 @@ export function PlatformAdminDashboard() {
   const realtimeState = useAdminQuery({
     token,
     key: `realtime|${revision}`,
-    enabled: authorized && (activeView === "overview" || activeView === "realtime"),
+    enabled: authorized && activeView === "overview",
     load: (signal) => readRealtime(token, signal),
   });
   const geographyState = useAdminQuery({
     token,
     key: `geography|${v2Key}`,
-    enabled: authorized && activeView === "geography",
+    enabled: authorized && (activeView === "overview" || activeView === "geography"),
     load: (signal) => readGeography(token, v2Range, signal),
   });
   const dataQualityState = useAdminQuery({
@@ -584,7 +603,7 @@ export function PlatformAdminDashboard() {
   const communicationsState = useAdminQuery({
     token,
     key: `communications|${v2Key}`,
-    enabled: authorized && activeView === "data-quality",
+    enabled: authorized && activeView === "notifications",
     load: (signal) => readCommunications(token, v2Range, signal),
   });
   const auditQuery = { ...v2Range, limit: 25, offset: auditOffset };
@@ -623,7 +642,7 @@ export function PlatformAdminDashboard() {
   const surveyState = useAdminQuery({
     token,
     key: `survey|${v2Key}|${surveyContactsQueryString(surveyQuery)}`,
-    enabled: authorized && (typeof mock === "undefined" || !mock) && activeView === "feedback",
+    enabled: authorized && (typeof mock === "undefined" || !mock) && activeView === "survey",
     load: (signal) => readSurveyContacts(token, surveyQuery, signal),
   });
   const merchantsQuery = { ...v2Range, limit: 25, offset: merchantOffset };
@@ -633,6 +652,24 @@ export function PlatformAdminDashboard() {
     enabled: authorized && activeView === "merchants",
     load: (signal) => readAdminMerchants(token, merchantsQuery, signal),
   });
+
+  // Studio usage and regions depend on producers that may not exist yet. They stay out of the menu
+  // until the API has answered once, and stay available after that (even when the overview unmounts).
+  const [capable, setCapable] = useState<readonly CapabilityGatedView[]>([]);
+  useEffect(() => setCapable([]), [token]);
+  useEffect(() => {
+    const answered: CapabilityGatedView[] = [];
+    if (studioState.kind === "ready") answered.push("studio-usage");
+    if (geographyState.kind === "ready") answered.push("geography");
+    if (answered.some((view) => !capable.includes(view)))
+      setCapable([...new Set([...capable, ...answered])]);
+  }, [studioState.kind, geographyState.kind]);
+  const menuItems = fullNavigationItems.filter(
+    ([id]) =>
+      !(capabilityGatedViews as readonly string[]).includes(id) ||
+      capable.includes(id as CapabilityGatedView) ||
+      activeView === id,
+  );
 
   useEffect(() => {
     if (themePreference !== "system") return;
@@ -747,6 +784,29 @@ export function PlatformAdminDashboard() {
           ? { availability: "unsupported", value: null, reason: "not_available" }
           : { availability: "unavailable", value: null, reason: "temporarily_unavailable" };
 
+  const legacyMetric = (id: string): OverviewOperations["failedRuns"] => {
+    if (!visible || visible.kind === "loading") return { availability: "loading", value: null };
+    if (visible.kind !== "ready")
+      return {
+        availability:
+          visible.kind === "forbidden"
+            ? "forbidden"
+            : visible.kind === "disabled"
+              ? "unsupported"
+              : "unavailable",
+        value: null,
+      };
+    const found = visible.data.metrics.find((item) => item.id === id);
+    return found
+      ? { availability: found.availability, value: found.value }
+      : { availability: "unknown", value: null };
+  };
+  const operations: OverviewOperations = {
+    successfulLives: legacyMetric("successful_lives"),
+    failedRuns: legacyMetric("terminal_failed"),
+    stuckSessions: legacyMetric("stuck_session_count"),
+  };
+
   if (!authorized) {
     return (
       <main className="platform-admin platform-admin--login" data-theme={resolvedTheme}>
@@ -766,7 +826,7 @@ export function PlatformAdminDashboard() {
           <AdminThemeControl theme={resolvedTheme} onChange={changeTheme} />
           <h1 id="admin-login">Đăng nhập quản trị hệ thống</h1>
           <p className="platform-admin__lede">
-            Bảng theo dõi nội bộ, chỉ đọc. Quyền doanh nghiệp không mở được trang này.
+            Bảng theo dõi nội bộ. Quyền cửa hàng không mở được trang này.
           </p>
           {token && (
             <p className="platform-admin__alert" role="alert">
@@ -875,7 +935,7 @@ export function PlatformAdminDashboard() {
           </a>
           <div className="platform-admin__title">
             <h1>Quản trị hệ thống</h1>
-            <p>Bảng theo dõi nội bộ · Chỉ đọc</p>
+            <p>Bảng theo dõi nội bộ</p>
           </div>
           <div className="platform-admin__header-actions">
             <AdminThemeControl theme={resolvedTheme} onChange={changeTheme} />
@@ -917,12 +977,12 @@ export function PlatformAdminDashboard() {
           </button>
         </div>
       </div>
-      <AdminNavigation active={activeView} items={fullNavigationItems} onChange={changeAdminView} />
+      <AdminNavigation active={activeView} items={menuItems} onChange={changeAdminView} />
       <main ref={adminContentRef} id="admin-content" tabIndex={-1} className="platform-admin__body">
         <p className="platform-admin__sr-only" role="status" aria-live="polite">
           Khu vực quản trị: {activeNavigationLabel}
         </p>
-        <div className="platform-admin__view" key={activeView}>
+        <div className="platform-admin__view" key={navigationOwner(activeView)}>
           {activeView === "overview" ? (
             <>
               <OverviewView
@@ -934,9 +994,19 @@ export function PlatformAdminDashboard() {
                   realtime: realtimeState,
                   feedback: feedbackState,
                   livestreamNow,
+                  operations,
                 }}
                 range={v2Range}
                 clockMs={clock}
+                activity={
+                  realtimeState.kind === "ready" ? (
+                    <RealtimeView
+                      state={realtimeState}
+                      livestreamNow={livestreamNow}
+                      clockMs={clock}
+                    />
+                  ) : null
+                }
               />
               <section
                 className="platform-admin__legacy-detail"
@@ -1256,12 +1326,52 @@ export function PlatformAdminDashboard() {
               </section>
             </>
           ) : null}
-          {activeView === "customer-care" ? (
-            mock ? (
-              <AdminState kind="disabled" />
-            ) : (
-              <CustomerCareView key={token} token={token} revision={revision} />
-            )
+          {activeView === "customer-care" ||
+          activeView === "feedback" ||
+          activeView === "survey" ? (
+            <section aria-label="Chăm sóc khách hàng">
+              <AdminTabs
+                prefix="admin-care"
+                label="Chăm sóc khách hàng"
+                tabs={careTabs}
+                active={activeView}
+                onChange={changeCareTab}
+              />
+              <div
+                role="tabpanel"
+                id={`admin-care-panel-${activeView}`}
+                aria-labelledby={`admin-care-tab-${activeView}`}
+              >
+                {activeView === "customer-care" ? (
+                  mock ? (
+                    <AdminState kind="disabled" />
+                  ) : (
+                    <CustomerCareView key={token} token={token} revision={revision} />
+                  )
+                ) : null}
+                {activeView === "feedback" ? (
+                  <FeedbackView
+                    summary={feedbackState}
+                    page={feedbackPageState}
+                    filters={feedbackFilters}
+                    onFiltersChange={changeFeedbackFilters}
+                    onPageChange={setFeedbackOffset}
+                    onRetry={refresh}
+                  />
+                ) : null}
+                {activeView === "survey" ? (
+                  <SurveyContactsPanel
+                    state={overviewState}
+                    contacts={surveyState}
+                    selection={surveySelection}
+                    onSelectionChange={changeSurveySelection}
+                    onPageChange={setSurveyOffset}
+                    onRetry={refresh}
+                    studioReady={capable.includes("studio-usage")}
+                  />
+                ) : null}
+              </div>
+            </section>
           ) : null}
           {activeView === "revenue" ? (
             <RevenueView
@@ -1307,11 +1417,10 @@ export function PlatformAdminDashboard() {
           {activeView === "merchants" ? (
             <MerchantsView state={merchantsState} onPageChange={setMerchantOffset} />
           ) : null}
-          {activeView === "web-analytics" ? <WebAnalyticsView state={webState} /> : null}
-          {activeView === "studio-usage" ? <ProductUsageView state={studioState} /> : null}
-          {activeView === "realtime" ? (
-            <RealtimeView state={realtimeState} livestreamNow={livestreamNow} clockMs={clock} />
+          {activeView === "web-analytics" ? (
+            <WebAnalyticsView state={webState} onRetry={refresh} />
           ) : null}
+          {activeView === "studio-usage" ? <ProductUsageView state={studioState} /> : null}
           {activeView === "geography" ? <GeographyView state={geographyState} /> : null}
           {activeView === "livestream" ? (
             <LivestreamOperationsView state={legacyOperationalState} />
@@ -1323,21 +1432,27 @@ export function PlatformAdminDashboard() {
               token={token}
               preview={Boolean(mock)}
               initialTenant={creditTenant}
+              sessionCosts={
+                <SessionCostsSection
+                  token={token}
+                  mock={Boolean(mock)}
+                  window={windowRange}
+                  revision={revision}
+                />
+              }
             />
           ) : null}
-          {activeView === "credit-costs" ? (
-            <SessionCostsSection
-              token={token}
-              mock={Boolean(mock)}
-              window={windowRange}
-              revision={revision}
-            />
-          ) : null}
-          {activeView === "data-quality" ? (
-            <>
-              <DataQualityView state={dataQualityState} />
+          {activeView === "data-quality" ? <DataQualityView state={dataQualityState} /> : null}
+          {activeView === "notifications" ? (
+            <section aria-labelledby="admin-notifications-title">
+              <h2 id="admin-notifications-title">Thông báo</h2>
               <CommunicationsPanel state={communicationsState} />
-            </>
+            </section>
+          ) : null}
+          {activeView === "authoring-settings" ? (
+            <ErrorBoundary label="Cấu hình kịch bản">
+              <AuthoringSettingsView key={token} token={token} mock={Boolean(mock)} />
+            </ErrorBoundary>
           ) : null}
           {activeView === "avatars" ? (
             <ErrorBoundary label="Avatar">
@@ -1346,24 +1461,6 @@ export function PlatformAdminDashboard() {
           ) : null}
           {activeView === "audit-security" ? (
             <AuditSecurityView state={auditState} onPageChange={setAuditOffset} />
-          ) : null}
-          {activeView === "feedback" ? (
-            <>
-              <FeedbackView
-                summary={feedbackState}
-                page={feedbackPageState}
-                filters={feedbackFilters}
-                onFiltersChange={changeFeedbackFilters}
-                onPageChange={setFeedbackOffset}
-              />
-              <SurveyContactsPanel
-                state={overviewState}
-                contacts={surveyState}
-                selection={surveySelection}
-                onSelectionChange={changeSurveySelection}
-                onPageChange={setSurveyOffset}
-              />
-            </>
           ) : null}
         </div>
       </main>

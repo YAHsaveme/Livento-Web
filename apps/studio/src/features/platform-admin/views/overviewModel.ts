@@ -18,6 +18,7 @@ export type OverviewCardID =
   | "website_visitors"
   | "studio_online"
   | "livestream_live"
+  | "successful_lives"
   | "feedback_count";
 
 export interface OverviewCardModel {
@@ -27,6 +28,12 @@ export interface OverviewCardModel {
   availability: AdminUIAvailability;
   helper: string;
   format?: "vnd";
+}
+
+export interface OverviewOperations {
+  successfulLives: { availability: AdminUIAvailability; value: number | null };
+  failedRuns: { availability: AdminUIAvailability; value: number | null };
+  stuckSessions: { availability: AdminUIAvailability; value: number | null };
 }
 
 export interface OverviewSources {
@@ -41,6 +48,8 @@ export interface OverviewSources {
     value: number | null;
     reason?: string;
   };
+  /** Operational counters from the legacy dashboard; absent means "not loaded", never 0. */
+  operations?: OverviewOperations;
 }
 
 export interface OverviewModel {
@@ -88,6 +97,12 @@ function count(value: number): Pick<OverviewCardModel, "availability" | "value">
   return { availability: "available", value };
 }
 
+// Studio usage and "online now" depend on a producer that may not exist yet. Until it answers, a
+// failure is "not available yet", not a fault, so the card and the notice stay out of the way.
+function producerPending<T>(state: AdminQueryState<T>): boolean {
+  return state.kind === "disabled" || state.kind === "unavailable";
+}
+
 function sourceNotice<T>(state: AdminQueryState<T>, label: string): string | null {
   if (state.kind === "forbidden") return `Không có quyền xem ${label}.`;
   if (state.kind === "unavailable") return `Tạm thời chưa thể xác minh ${label}.`;
@@ -109,6 +124,9 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
     value: data.availability === "available" ? data.submissions : null,
   }));
 
+  const ops = sources.operations;
+  const hideStudio = producerPending(sources.studio);
+  const hideOnline = producerPending(sources.realtime);
   const cards: OverviewCardModel[] = [
     {
       id: "paid_revenue",
@@ -123,6 +141,23 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
       ...paidTransactions,
       helper: "Số giao dịch đã thanh toán thành công.",
     },
+    ...(ops
+      ? [
+          {
+            id: "successful_lives" as const,
+            label: "Phiên live thành công",
+            ...ops.successfulLives,
+            helper: "Lượt phát kết thúc thành công trong khoảng thời gian đã chọn.",
+          },
+        ]
+      : []),
+    {
+      id: "livestream_live",
+      label: "Phiên đang live",
+      availability: sources.livestreamNow.availability,
+      value: sources.livestreamNow.value,
+      helper: "Theo trạng thái kinh doanh; chưa xác nhận tín hiệu phát ra nền tảng.",
+    },
     {
       id: "total_users",
       label: "Khách hàng",
@@ -136,30 +171,10 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
       helper: "Tài khoản mới trong khoảng thời gian đã chọn.",
     },
     {
-      id: "studio_active_users",
-      label: "Khách hàng dùng Studio",
-      ...studioUsers,
-      helper:
-        "Chỉ gồm khách hàng đã đồng ý đo lường Studio và có hoạt động trong khoảng thời gian đã chọn.",
-    },
-    {
       id: "website_visitors",
       label: "Khách truy cập website",
       ...websiteVisitors,
-      helper: "Khách truy cập đã đồng ý đo lường.",
-    },
-    {
-      id: "studio_online",
-      label: "Đang dùng Studio",
-      ...studioOnline,
-      helper: "Khách hàng hoạt động trong 2 phút gần nhất.",
-    },
-    {
-      id: "livestream_live",
-      label: "Phiên đang ở trạng thái live",
-      availability: sources.livestreamNow.availability,
-      value: sources.livestreamNow.value,
-      helper: "Theo trạng thái kinh doanh; chưa xác nhận tín hiệu phát ra nền tảng.",
+      helper: "Chỉ tính lượt truy cập đã đồng ý đo lường.",
     },
     {
       id: "feedback_count",
@@ -167,14 +182,35 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
       ...feedbackCount,
       helper: "Góp ý khách hàng gửi trong khoảng thời gian đã chọn.",
     },
+    ...(hideStudio
+      ? []
+      : [
+          {
+            id: "studio_active_users" as const,
+            label: "Khách hàng dùng Studio",
+            ...studioUsers,
+            helper:
+              "Chỉ gồm khách đã đồng ý đo lường Studio và có hoạt động trong khoảng thời gian đã chọn.",
+          },
+        ]),
+    ...(hideOnline
+      ? []
+      : [
+          {
+            id: "studio_online" as const,
+            label: "Đang dùng Studio",
+            ...studioOnline,
+            helper: "Khách hàng hoạt động trong 2 phút gần nhất.",
+          },
+        ]),
   ];
 
   const primarySources = [
     sources.revenue,
     sources.overview,
     sources.web,
-    sources.studio,
-    sources.realtime,
+    ...(hideStudio ? [] : [sources.studio]),
+    ...(hideOnline ? [] : [sources.realtime]),
     sources.feedback,
   ];
   const notices: string[] = [];
@@ -185,8 +221,8 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
     sourceNotice(sources.revenue, "doanh thu"),
     sourceNotice(sources.overview, "số liệu khách hàng"),
     sourceNotice(sources.web, "lượt truy cập website"),
-    sourceNotice(sources.studio, "mức sử dụng Studio"),
-    sourceNotice(sources.realtime, "trạng thái đang dùng Studio"),
+    hideStudio ? null : sourceNotice(sources.studio, "mức sử dụng Studio"),
+    hideOnline ? null : sourceNotice(sources.realtime, "trạng thái đang dùng Studio"),
     sourceNotice(sources.feedback, "góp ý khách hàng"),
   ])
     if (notice) notices.push(notice);
@@ -210,6 +246,11 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
     (sources.feedback.data.new_unresolved ?? 0) > 0
   )
     notices.push(`${sources.feedback.data.new_unresolved} góp ý mới cần được xem xét.`);
+
+  if (ops && (ops.stuckSessions.value ?? 0) > 0)
+    notices.push(`${ops.stuckSessions.value} phiên live bị kẹt, cần xử lý.`);
+  if (ops && (ops.failedRuns.value ?? 0) > 0)
+    notices.push(`${ops.failedRuns.value} lượt phát lỗi trong khoảng thời gian đã chọn.`);
 
   const allSourcesReady = primarySources.every((state) => state.kind === "ready");
   const allCardsMeasured = cards.every((card) => card.availability === "available");
