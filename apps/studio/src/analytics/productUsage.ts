@@ -5,6 +5,9 @@ import {
 import type { BackendModuleKey } from "../types.ts";
 
 const preferenceKey = "livento.studio.analytics.preference";
+export function productUsageEnabled(value = import.meta.env?.VITE_LIVENTO_PRODUCT_USAGE_ENABLED) {
+  return value === "true";
+}
 const versionKey = "livento.studio.analytics.preference.version";
 const preferenceChanged = "livento:studio-analytics-preference";
 const preferenceMutationKey = "livento.studio.analytics.preference.mutation";
@@ -120,6 +123,7 @@ async function syncStudioAnalyticsPreference(status: "granted" | "denied", apiBa
   try {
     const response = await fetch(studioConsentEndpoint(apiBaseURL), {
       method: "POST",
+      signal: AbortSignal.timeout(10000),
       credentials: "include",
       keepalive: true,
       headers: { "Content-Type": "application/json", "X-Livento-Client": "studio-analytics" },
@@ -135,7 +139,9 @@ async function syncStudioAnalyticsPreference(status: "granted" | "denied", apiBa
 export async function applyStudioAnalyticsPreference(
   requested: "granted" | "denied",
   apiBaseURL?: string,
+  enabled = productUsageEnabled(),
 ): Promise<WebAnalyticsPreference> {
+  if (!enabled) return readStudioAnalyticsPreference();
   const operation = ++preferenceMutationSequence;
   const effective = browserRequestsPrivacy() ? "denied" : requested;
   const mutationToken = beginPreferenceMutation(effective);
@@ -161,6 +167,7 @@ export async function applyStudioAnalyticsPreference(
 }
 
 export interface ProductUsageCollectorOptions {
+  enabled?: boolean;
   initialRouteKey: string;
   heartbeatIntervalMs?: number;
   flushDelayMs?: number;
@@ -195,6 +202,10 @@ export function createProductUsageCollector(options: ProductUsageCollectorOption
     stopTimer();
   };
   const authorized = () => {
+    if (!(options.enabled ?? productUsageEnabled())) {
+      discard();
+      return false;
+    }
     if (stopped) return false;
     if (readStudioAnalyticsPreference() !== "granted") {
       stopped = true;

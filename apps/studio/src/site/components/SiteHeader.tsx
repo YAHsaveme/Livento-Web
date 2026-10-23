@@ -1,10 +1,27 @@
 import { primaryNavigation, routePaths } from "@livento/web-contract";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { useState } from "react";
+import { usePublicSession } from "./usePublicSession";
 import { Brand } from "./Brand";
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const authenticated = usePublicSession();
+  const actions =
+    authenticated === undefined ? null : authenticated ? (
+      <a className="site-button site-button-primary" href="/studio">
+        Vào Studio
+      </a>
+    ) : (
+      <>
+        <a className="site-login-link" href={`${routePaths.login}?returnTo=%2Fstudio`}>
+          Đăng nhập
+        </a>
+        <a className="site-button site-button-primary" href={routePaths.register}>
+          Tạo tài khoản <ArrowRight size={17} />
+        </a>
+      </>
+    );
 
   return (
     <header className="site-header">
@@ -16,23 +33,9 @@ export function SiteHeader() {
               {item.label}
             </a>
           ))}
-          <div className="site-nav-mobile-actions">
-            <a className="site-button site-button-ghost" href={routePaths.login}>
-              Đăng nhập
-            </a>
-            <a className="site-button site-button-primary" href={routePaths.register}>
-              Tạo tài khoản <ArrowRight size={17} />
-            </a>
-          </div>
+          <div className="site-nav-mobile-actions">{actions}</div>
         </nav>
-        <div className="site-header-actions">
-          <a className="site-login-link" href={routePaths.login}>
-            Đăng nhập
-          </a>
-          <a className="site-button site-button-primary" href={routePaths.register}>
-            Tạo tài khoản <ArrowRight size={17} />
-          </a>
-        </div>
+        <div className="site-header-actions">{actions}</div>
         <button
           className="site-menu-button"
           type="button"

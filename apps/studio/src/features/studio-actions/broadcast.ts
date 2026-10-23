@@ -1,5 +1,6 @@
 import type React from "react";
 import { api } from "../../api";
+import type { ToastTicket } from "./runAction";
 import type {
   Artifact,
   BroadcastDestination,
@@ -16,8 +17,14 @@ interface BroadcastContext {
     label: string,
     action: () => Promise<T>,
     onSuccess?: (result: T) => void,
+    options?: { ticket?: ToastTicket },
   ) => Promise<T | undefined>;
+  // Toast ownership for follow-up toasts after runAction returns (runAction.ticket/show).
+  toastTicket?: () => ToastTicket;
+  showToast?: (ticket: ToastTicket, message: string, isError?: boolean) => void;
   activeTenantID: string;
+  // Current tenant|session; lets a result that arrives after a session switch be dropped.
+  getScope?: () => string;
   setBroadcastDestinations: React.Dispatch<React.SetStateAction<BroadcastDestination[]>>;
   selectedStream: StreamSession;
   setLiveKitEgress: React.Dispatch<React.SetStateAction<LiveKitEgress[]>>;
@@ -89,22 +96,32 @@ export function createBroadcastActions(context: BroadcastContext) {
   }
 
   async function copyOBSBrowserSource() {
-    const source = await runAction("obs-browser-source", "Tạo nguồn OBS an toàn", () =>
-      api.createOBSBrowserSource(activeTenantID, selectedStream.id),
+    const scope = context.getScope?.();
+    const stale = () => context.getScope !== undefined && context.getScope() !== scope;
+    const ticket = context.toastTicket?.();
+    const say = (message: string) =>
+      ticket && context.showToast ? context.showToast(ticket, message) : setToast(message);
+    const source = await runAction(
+      "obs-browser-source",
+      "Tạo nguồn OBS an toàn",
+      () => api.createOBSBrowserSource(activeTenantID, selectedStream.id),
+      undefined,
+      ticket ? { ticket } : undefined,
     );
-    if (!source) return;
+    // The URL grants view access to session A only: never copy or show it on session B.
+    if (!source || stale()) return;
     try {
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
       await navigator.clipboard.writeText(source.url);
-      setToast(
-        `Đã sao chép nguồn OBS ${source.width}×${source.height}. Liên kết hết hạn sau 01 giờ.`,
-      );
+      if (stale()) return;
+      say(`Đã sao chép nguồn OBS ${source.width}×${source.height}. Liên kết hết hạn sau 01 giờ.`);
     } catch {
+      if (stale()) return;
       window.prompt(
         "Sao chép URL này vào OBS Browser Source. Không chia sẻ liên kết vì nó chứa quyền xem tạm thời.",
         source.url,
       );
-      setToast(`Nguồn OBS ${source.width}×${source.height} đã sẵn sàng để sao chép.`);
+      say(`Nguồn OBS ${source.width}×${source.height} đã sẵn sàng để sao chép.`);
     }
   }
 

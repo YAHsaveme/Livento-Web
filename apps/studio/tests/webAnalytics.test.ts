@@ -22,7 +22,7 @@ describe("first-party web analytics privacy contract", () => {
       "contact:telephone",
     );
     assert.equal(
-      analyticsLinkTargetKey("mailto:livento495@gmail.com", "https://livento.vn"),
+      analyticsLinkTargetKey("mailto:support@livento.id.vn", "https://livento.vn"),
       "contact:email",
     );
   });

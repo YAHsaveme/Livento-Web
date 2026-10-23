@@ -1,9 +1,11 @@
+import { actionSuccessMessage } from "./actionMessage";
 import type { ActivityEvent } from "../../types";
 import { CommandUnconfirmed } from "./executionOutcome";
 
 export interface RunActionDeps {
   setBusyAction: (key: string | null) => void;
   setToast: (message: string) => void;
+  setToastError?: (error: boolean) => void;
   addActivity: (
     title: string,
     detail: string,
@@ -34,6 +36,14 @@ export interface RunActionOptions {
   // Busy ownership already taken at the click (`runAction.begin`) by a caller that awaits before
   // runAction; this action then neither re-sets busy nor steals the token.
   busy?: number;
+  // Toast ownership taken at the click (`runAction.ticket`) by a caller that continues after
+  // runAction returns (e.g. clipboard); the follow-up toast uses `runAction.show` with it.
+  ticket?: ToastTicket;
+}
+
+export interface ToastTicket {
+  seq: number;
+  scope: string;
 }
 
 // What an action may show while it runs (e.g. a fallback notice). Same token, same fence.
@@ -47,6 +57,9 @@ export interface ActionFx {
 let latest = 0;
 let busyOwner = 0;
 let busyScope = "";
+// Toast ownership: every action takes a sequence number when it first writes a toast. A result
+// from an older action never replaces a newer notice (including an unclosed newer error).
+let toastSeq = 0;
 
 export function createRunAction(deps: RunActionDeps) {
   async function runAction<T>(
@@ -56,9 +69,9 @@ export function createRunAction(deps: RunActionDeps) {
     onSuccess?: (result: T, fx: ActionFx) => void,
     options?: RunActionOptions,
   ): Promise<T | undefined> {
-    const fenced = Boolean(options?.fence) && deps.getContext !== undefined;
+    const fenced = deps.getContext !== undefined;
     const issuedScope = fenced ? (options?.scope ?? deps.getContext?.()) : undefined;
-    const issuedGeneration = !fenced
+    const issuedGeneration = !options?.fence
       ? undefined
       : options && "generation" in options
         ? options.generation
@@ -70,9 +83,28 @@ export function createRunAction(deps: RunActionDeps) {
       issuedGeneration === "" ||
       deps.getGeneration === undefined ||
       deps.getGeneration() === issuedGeneration;
+    // Take a toast sequence only when this action may write at all. An action issued for another
+    // scope (e.g. after a slow discovery) takes none up front, so it cannot hide a newer error;
+    // it takes one at completion only if its own scope is current again.
+    const mayWrite = () => scopeSame() && generationSame();
+    // Order is fixed when the action is issued: a late action may take a sequence at completion
+    // only if no newer notice appeared since it was issued (it can never hide a newer one).
+    const issuedAt = toastSeq;
+    let mySeq = options?.ticket?.seq ?? (mayWrite() ? ++toastSeq : 0);
+    const showToast = (message: string, isError: boolean) => {
+      if (!mySeq) {
+        // A failure of this scope stays visible even if only the generation moved on.
+        if (isError ? !scopeSame() : !mayWrite()) return;
+        if (toastSeq !== issuedAt) return;
+        mySeq = ++toastSeq;
+      }
+      if (mySeq !== toastSeq) return;
+      deps.setToastError?.(isError);
+      deps.setToast(message);
+    };
     const fx: ActionFx = {
       toast: (message) => {
-        if (scopeSame() && generationSame()) deps.setToast(message);
+        if (scopeSame() && generationSame()) showToast(message, false);
       },
       current: () => scopeSame() && generationSame(),
     };
@@ -88,7 +120,7 @@ export function createRunAction(deps: RunActionDeps) {
         busyScope = issuedScope ?? deps.getContext?.() ?? "";
       }
       if (ownedToken === undefined) deps.setBusyAction(key);
-      deps.setToast(`${label}...`);
+      showToast(`${label}…`, false);
     } else if (ownedToken !== undefined && ownedToken === latest) {
       busyOwner = 0;
       deps.setBusyAction(null); // the busy taken in the old context must not linger here
@@ -97,7 +129,7 @@ export function createRunAction(deps: RunActionDeps) {
       const result = await action(fx);
       if (!fx.current()) return result;
       onSuccess?.(result, fx);
-      deps.setToast(`${label} hoàn tất.`);
+      showToast(actionSuccessMessage(key, label, result), false);
       deps.addActivity(label, "LIVENTO đã xác nhận thao tác.", "frontend", "good");
       return result;
     } catch (error) {
@@ -110,12 +142,12 @@ export function createRunAction(deps: RunActionDeps) {
             : error.kind === "uncorrelated"
               ? "Phản hồi không khớp lệnh đã gửi; chưa xác nhận kết quả."
               : "Chưa xác nhận kết quả lệnh. Hãy làm mới trạng thái trước khi thử lại; hệ thống không gửi lại tự động.";
-        deps.setToast(`${label}: ${note}`);
+        showToast(`${label}: ${note}`, true);
         deps.addActivity(label, note, "frontend", "warn");
         return undefined;
       }
       const message = error instanceof Error ? error.message : "Lỗi không xác định";
-      deps.setToast(`${label} thất bại: ${message}`);
+      showToast(`${label} thất bại: ${message}`, true);
       deps.addActivity(label, message, "frontend", "danger");
       return undefined;
     } finally {
@@ -129,6 +161,16 @@ export function createRunAction(deps: RunActionDeps) {
     }
   }
   // For callers that await before runAction (Stop discovery): take the busy state at the click.
+  // Toast ownership taken now, for a caller that shows a toast after runAction returns.
+  runAction.ticket = (): ToastTicket => ({
+    seq: ++toastSeq,
+    scope: deps.getContext?.() ?? "",
+  });
+  runAction.show = (ticket: ToastTicket, message: string, isError = false) => {
+    if (ticket.seq !== toastSeq || (deps.getContext?.() ?? "") !== ticket.scope) return;
+    deps.setToastError?.(isError);
+    deps.setToast(message);
+  };
   runAction.begin = (key: string): number => {
     const token = ++latest;
     busyOwner = token;

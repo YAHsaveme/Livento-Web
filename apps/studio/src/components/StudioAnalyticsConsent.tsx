@@ -1,7 +1,7 @@
 import type { WebAnalyticsPreference } from "@livento/web-contract/analytics";
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { applyStudioAnalyticsPreference } from "../analytics/productUsage";
+import { applyStudioAnalyticsPreference, productUsageEnabled } from "../analytics/productUsage";
 
 export function StudioAnalyticsConsent({
   preference,
@@ -15,37 +15,33 @@ export function StudioAnalyticsConsent({
   mode?: "prompt" | "settings";
 }) {
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  if (!productUsageEnabled()) return null;
 
   if (preference === "blocked") return null;
   if (mode === "prompt" && preference !== "unset") return null;
-  if (mode === "settings" && preference === "unset") return null;
 
   const choose = async (value: "granted" | "denied") => {
     setSaving(true);
+    setError("");
     const pending = applyStudioAnalyticsPreference(value, apiBaseURL);
     if (value === "denied") onPreferenceChange();
-    await pending;
+    const result = await pending;
+    if (value === "granted" && result !== "granted") setError("Chưa lưu được lựa chọn. Thử lại");
     setSaving(false);
     onPreferenceChange();
   };
 
   if (mode === "settings") {
     const granted = preference === "granted";
-    const denied = preference === "denied";
     return (
       <section
         className="studio-analytics-settings"
         aria-labelledby="studio-analytics-settings-title"
       >
         <div>
-          <strong id="studio-analytics-settings-title">Đo lường trải nghiệm Studio</strong>
-          <p>
-            {granted
-              ? "Đang cho phép đo thời gian sử dụng đang hoạt động, màn hình, tính năng và khu vực gần đúng ở cấp quốc gia/tỉnh. LIVENTO không thu thập nội dung biểu mẫu hay nội dung khách hàng."
-              : denied
-                ? "Đo lường Studio đang tắt. LIVENTO không gửi dữ liệu sử dụng sản phẩm."
-                : "Chưa có lựa chọn đo lường Studio."}
-          </p>
+          <strong id="studio-analytics-settings-title">Quyền riêng tư</strong>
+          <p>{granted ? "Đang cho phép đo cách bạn dùng Studio." : "Đo lường Studio đang tắt."}</p>
         </div>
         <button
           type="button"
@@ -55,25 +51,33 @@ export function StudioAnalyticsConsent({
           disabled={saving}
           onClick={() => void choose(granted ? "denied" : "granted")}
         >
-          {granted ? "Tắt đo lường Studio" : "Cho phép đo lường Studio"}
+          {saving ? "Đang lưu…" : granted ? "Không cho phép" : "Cho phép"}
         </button>
+        {error && <p role="alert">{error}</p>}
       </section>
     );
   }
 
   return (
-    <aside className="analytics-consent" aria-labelledby="studio-analytics-consent-title">
+    <aside
+      className="analytics-consent studio-analytics-consent"
+      aria-labelledby="studio-analytics-consent-title"
+    >
       <span className="analytics-consent-icon" aria-hidden="true">
         <ShieldCheck size={20} />
       </span>
       <div>
-        <strong id="studio-analytics-consent-title">Đo lường để cải thiện Studio</strong>
-        <p>
-          Khi bạn đồng ý, LIVENTO có thể đo thời gian sử dụng đang hoạt động, màn hình, tính năng và
-          khu vực gần đúng ở cấp quốc gia/tỉnh trong Studio. Chúng tôi không thu thập nội dung biểu
-          mẫu hay nội dung khách hàng.
-        </p>
+        <strong id="studio-analytics-consent-title">Giúp cải thiện Studio</strong>
+        <p>Cho phép đo cách bạn dùng Studio. Không thu nội dung bạn nhập.</p>
       </div>
+      <details>
+        <summary>Xem dữ liệu được thu</summary>
+        <p>
+          Thời gian hoạt động, màn hình, tính năng, loại thiết bị và khu vực gần đúng (quốc
+          gia/tỉnh). Không thu nội dung biểu mẫu hay nội dung khách hàng.
+        </p>
+      </details>
+      {error && <p role="alert">{error}</p>}
       <div className="analytics-consent-actions">
         <button
           type="button"
@@ -89,7 +93,7 @@ export function StudioAnalyticsConsent({
           disabled={saving}
           onClick={() => void choose("granted")}
         >
-          Cho phép
+          {saving ? "Đang lưu…" : "Cho phép"}
         </button>
       </div>
     </aside>

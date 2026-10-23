@@ -13,6 +13,7 @@ import type {
 import { isTrustedOAuthURL } from "./support";
 
 interface PlatformsContext {
+  reloadCatalog: () => void;
   setToast: React.Dispatch<React.SetStateAction<string>>;
   platformComment: string;
   runAction: <T>(
@@ -31,6 +32,7 @@ interface PlatformsContext {
 
 export function createPlatformsActions(context: PlatformsContext) {
   const {
+    reloadCatalog,
     setToast,
     platformComment,
     runAction,
@@ -142,13 +144,15 @@ export function createPlatformsActions(context: PlatformsContext) {
           );
         }
       },
-      (updated) =>
+      (updated) => {
+        reloadCatalog();
         setPlatformConnections((current) => {
           if (current.some((item) => item.platform !== selectedPlatform)) return current;
           return selectedPlatform === "tiktok_shop"
             ? updated
             : current.map((item) => updated.find((entry) => entry.id === item.id) ?? item);
-        }),
+        });
+      },
     );
   }
 
@@ -168,14 +172,7 @@ export function createPlatformsActions(context: PlatformsContext) {
           : api.disconnectPlatformConnection(activeTenantID, selectedPlatform, connectionID),
       () => {
         setPlatformConnections((current) => current.filter((item) => item.id !== connectionID));
-        void api
-          .getPlatformReadiness(activeTenantID, selectedPlatform)
-          .then((updated) => {
-            setPlatformIntegrations((current) =>
-              current.map((item) => (item.platform.id === updated.platform.id ? updated : item)),
-            );
-          })
-          .catch(() => undefined);
+        reloadCatalog();
       },
     );
   }
