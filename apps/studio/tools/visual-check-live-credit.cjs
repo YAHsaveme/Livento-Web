@@ -2,7 +2,7 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const base = process.env.LIVENTO_VISUAL_BASE_URL || "http://127.0.0.1:5174";
+const base = process.env.LIVENTO_VISUAL_BASE_URL || "http://127.0.0.1:4174";
 const output = path.resolve(__dirname, "../../../output/playwright/credit-batch2");
 (async () => {
   fs.mkdirSync(output, { recursive: true });
