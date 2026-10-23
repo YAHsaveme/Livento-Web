@@ -5,7 +5,41 @@ import {
   joinParts,
   partLabel,
   splitParts,
+  scriptBlocks,
+  blockNeedsConfirmation,
 } from "../src/features/studio-actions/scriptParts.ts";
+
+test("an AI segment with two paragraphs is one editable block", () => {
+  const text = "Giới thiệu sản phẩm.\n\nThanh toán khi nhận hàng.";
+  assert.deepEqual(scriptBlocks(text, [{ segment_index: 7, display_text: text }]), [
+    { text, segmentIndex: 7 },
+  ]);
+});
+
+test("edited AI blocks need confirmation; manual blocks have no AI target", () => {
+  const source = [{ segment_index: 7, display_text: "Bản AI" }];
+  const block = scriptBlocks("Bản AI", source)[0];
+  assert.equal(blockNeedsConfirmation(block, source), false);
+  assert.equal(blockNeedsConfirmation({ ...block, text: "Tôi đã sửa" }, source), true);
+  assert.deepEqual(scriptBlocks("Tôi tự viết", []), [{ text: "Tôi tự viết" }]);
+  assert.deepEqual(scriptBlocks("Bản đã lưu khác", source), [
+    { text: "Bản đã lưu khác", recovered: true },
+  ]);
+});
+
+test("multiple AI blocks keep server segment identity including zero and paragraph whitespace", () => {
+  const source = [
+    { segment_index: 0, display_text: "Mở đầu.\r\n\r\nThanh toán khi nhận hàng." },
+    { segment_index: 9, display_text: "Lời kết." },
+  ];
+  const blocks = scriptBlocks("Mở đầu.\n\nThanh toán khi nhận hàng.\n\nLời kết.", source);
+  assert.equal(blocks.length, 2);
+  assert.deepEqual(
+    blocks.map((block) => block.segmentIndex),
+    [0, 9],
+  );
+  assert.match(blocks[0].text, /Thanh toán khi nhận hàng/);
+});
 
 test("parts round-trip through the saved text", () => {
   const text = "Chào cả nhà.\n\nQuần kaki giá 199.000 đ.\n\nHẹn gặp lại.";
