@@ -1148,24 +1148,24 @@ const cases = {
     component: "lc-ready",
     config: { routes: {} },
     check: (body) => {
-      assert.match(
-        body,
-        /Điều chỉnh gần nhất của cả không gian làm việc \(không riêng phiên này\)/,
-      );
-      assert.match(body, /Đang tính \(tạm tính, chưa chốt\)/);
-      assert.match(body, /1:30:00\.500/);
+      // The adjustment is workspace-wide: the new credit panel no longer says so inline, it sits under "Dùng chung trong <workspace>".
+      assert.match(body, /Dùng chung trong [\s\S]*Điều chỉnh credit gần nhất/);
+      // Provisional (unfinalized) usage stays distinguishable from settled; balance 5 400 500 ms now shows as 90 credit.
+      assert.match(body, /Tạm tính/);
+      assert.match(body, /Đã chốt/);
+      assert.match(body, /90 credit/);
     },
   },
   "lc-disabled": {
     component: "lc-disabled",
     config: { routes: {} },
-    check: (body) => assert.match(body, /Hệ thống báo Live Credit chưa được bật/),
+    check: (body) => assert.match(body, /Credit chưa được bật cho workspace này/),
   },
   "lc-outage": {
     component: "lc-outage",
     config: { routes: {} },
     check: (body) => {
-      assert.match(body, /Chưa đọc được thời gian Live Credit/);
+      assert.match(body, /Chưa tải được số dư/);
       assert.doesNotMatch(body, /chưa được bật|chưa bật/);
     },
   },
@@ -1173,7 +1173,7 @@ const cases = {
     component: "lc-ready-flagoff",
     config: { routes: {} },
     check: (body) => {
-      assert.match(body, /Điều chỉnh gần nhất/);
+      assert.match(body, /Điều chỉnh credit gần nhất/);
       assert.doesNotMatch(body, /của cả không gian làm việc/);
     },
   },
@@ -1182,13 +1182,13 @@ const cases = {
     config: { routes: {} },
     check: (body) => {
       assert.match(body, /Quyết định dừng/);
-      assert.match(body, /lý do dừng: hết\s+thời gian Live Credit/);
+      assert.match(body, /lý do dừng: hết\s+credit/);
     },
   },
   "cmd-banner-flagoff": {
     component: "cmd-banner-flagoff",
     config: { routes: {} },
-    check: (body) => assert.match(body, /Phiên live đã dừng vì hết thời gian Live\s+Credit/),
+    check: (body) => assert.match(body, /Phiên live đã dừng vì hết credit/),
   },
 };
 
