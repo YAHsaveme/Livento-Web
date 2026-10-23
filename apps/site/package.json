@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-isolation=none tests/*.test.ts",
-    "test:visual": "node tools/visual-check-shadow.mjs"
+    "test:visual": "node tools/visual-check-shadow.mjs",
+    "test:visual:ux-navigation": "node tools/test-support-navigation.mjs"
   },
   "dependencies": {
     "@livento/web-contract": "file:../../packages/contracts",

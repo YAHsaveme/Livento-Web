@@ -40,7 +40,7 @@ export function SupportChat() {
           <header>
             <span>
               <strong>Trợ lý LIVENTO</strong>
-              <small>Giải đáp nhanh trước khi gặp chuyên viên</small>
+              <small>Giải đáp nhanh về LIVENTO</small>
             </span>
             <button type="button" onClick={() => setOpen(false)} aria-label="Đóng hỗ trợ">
               <X size={18} />
@@ -75,7 +75,7 @@ export function SupportChat() {
             )}
             {handoff && (
               <a className="support-chat-handoff" href="/lien-he">
-                Chuyển sang chuyên viên tư vấn
+                Gửi yêu cầu hỗ trợ
               </a>
             )}
           </div>

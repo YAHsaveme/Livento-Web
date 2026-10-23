@@ -23,7 +23,7 @@ LIVENTO kết hợp khu vực chuẩn bị theo từng bước với một Studi
 - Người dùng làm việc chủ yếu trên trình duyệt máy tính tại cửa hàng hoặc văn phòng; điện thoại được dùng để theo dõi và xử lý nhanh.
 - Luồng chính gồm: tạo không gian làm việc, chọn KOL AI, chuẩn bị nội dung và sản phẩm, kết nối nền tảng, kiểm tra trước khi phát, bắt đầu live, theo dõi tương tác và xem báo cáo.
 - Các nền tảng nằm trong phạm vi sản phẩm gồm TikTok, TikTok Shop, Facebook, YouTube và các điểm phát được backend hỗ trợ.
-- Hỗ trợ trực tiếp qua trợ lý chat, Hotline `0965 258 279` và email `livento495@gmail.com` là một phần của hành trình khách hàng.
+- Hỗ trợ trực tiếp qua trợ lý chat, Hotline `0965 258 279` và email `support@livento.id.vn` là một phần của hành trình khách hàng.
 
 ## Capabilities and Constraints
 
