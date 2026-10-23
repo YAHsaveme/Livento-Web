@@ -14,6 +14,12 @@ function ConsentOptions() {
   );
 }
 
+// 09xx xxx xxx -> +849xx xxx xxx; anything else is left for the international-format check.
+const toInternational = (value: string) => {
+  const compact = value.replace(/[\s.()-]/g, "");
+  return /^0\d{9,10}$/.test(compact) ? `+84${compact.slice(1)}` : compact;
+};
+
 export function CustomerContactSettings() {
   const [profile, setProfile] = useState<ContactProfile | null>(null);
   const [phone, setPhone] = useState("");
@@ -43,7 +49,7 @@ export function CustomerContactSettings() {
           if (active) applyProfile(result);
         },
         () => {
-          if (active) setError("Không thể tải thông tin liên hệ. Vui lòng thử lại.");
+          if (active) setError("Không tải được thông tin liên hệ.");
         },
       )
       .finally(() => {
@@ -56,11 +62,12 @@ export function CustomerContactSettings() {
 
   async function save() {
     if (!profile || saving) return;
-    const phoneValue = phone.trim() || null;
+    const typed = phone.trim() || null;
+    const phoneValue = typed === null ? null : toInternational(typed);
     setSaved(false);
     setError("");
     if (phoneValue !== null && !/^\+[1-9]\d{7,14}$/.test(phoneValue)) {
-      setError("Nhập số điện thoại gồm dấu + và 8–15 chữ số, bắt đầu bằng mã quốc gia.");
+      setError("Số điện thoại chưa đúng. Nhập dạng 0912345678 hoặc +84912345678.");
       return;
     }
     setSaving(true);
@@ -73,15 +80,15 @@ export function CustomerContactSettings() {
       applyProfile(result);
       setSaved(true);
     } catch {
-      setError("Không thể lưu thông tin liên hệ. Vui lòng thử lại.");
+      setError("Chưa lưu được. Thử lại.");
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <Panel title="Thông tin liên hệ và khảo sát" icon={Phone}>
-      <p>Thông tin liên hệ của tài khoản. Lựa chọn nhận khảo sát độc lập cho từng kênh.</p>
+    <Panel title="Thông tin liên hệ" icon={Phone}>
+      <p>Số điện thoại là tùy chọn. Bạn chọn nhận khảo sát riêng cho từng kênh.</p>
       {loading && <p role="status">Đang tải thông tin liên hệ…</p>}
       {error && <p role="alert">{error}</p>}
       {!loading && !profile && (
@@ -110,14 +117,12 @@ export function CustomerContactSettings() {
                 autoComplete="tel"
                 value={phone}
                 maxLength={16}
-                placeholder="+84912345678"
+                placeholder="0912345678"
                 aria-describedby="contact-phone-hint"
                 onChange={(event) => setPhone(event.target.value)}
               />
             </label>
-            <p id="contact-phone-hint">
-              Dùng định dạng quốc tế E.164. Để trống để xóa số điện thoại.
-            </p>
+            <p id="contact-phone-hint">Để trống nếu muốn xóa số điện thoại.</p>
             <label>
               Nhận khảo sát qua email
               <select

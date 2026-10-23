@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { FeedbackSummaryV2, FeedbackPageV2 } from "../contracts";
 import type { FeedbackListQuery } from "../query";
 import type { AdminQueryState } from "../useAdminQuery";
@@ -17,6 +18,16 @@ const categories: Record<string, string> = {
   other: "Khác",
 };
 
+const statuses: Record<string, string> = {
+  new: "Mới",
+  reviewed: "Đã xem",
+  closed: "Đã đóng",
+  resolved: "Đã đóng",
+};
+const stateText = {
+  forbidden: { title: "Bạn không có quyền xem.", detail: "" },
+  unavailable: { title: "Không tải được danh sách", detail: "" },
+};
 type FeedbackFilters = Pick<FeedbackListQuery, "category" | "rating" | "follow_up">;
 export function FeedbackView({
   summary,
@@ -24,22 +35,28 @@ export function FeedbackView({
   filters,
   onFiltersChange,
   onPageChange,
+  onRetry,
 }: {
   summary: AdminQueryState<FeedbackSummaryV2>;
   page: AdminQueryState<FeedbackPageV2>;
   filters: FeedbackFilters;
   onFiltersChange: (filters: FeedbackFilters) => void;
   onPageChange: (offset: number) => void;
+  onRetry?: () => void;
 }) {
+  // The list API has no status filter yet: this filters the page on screen, and says so.
+  const [status, setStatus] = useState("");
+  const [openId, setOpenId] = useState("");
   return (
     <section className="platform-admin__business-data" aria-labelledby="admin-feedback-title">
-      <h2 id="admin-feedback-title">Ý kiến khách hàng</h2>
-      <p>
-        Góp ý do khách hàng gửi cho LIVENTO. Bộ lọc dưới đây chỉ áp dụng cho danh sách; biểu đồ tổng
-        hợp theo toàn kỳ đã chọn.
-      </p>
+      <h2 id="admin-feedback-title">Góp ý</h2>
+      <p>Góp ý khách gửi cho LIVENTO. Biểu đồ tính theo cả kỳ; bộ lọc chỉ áp dụng cho danh sách.</p>
       {summary.kind !== "ready" ? (
-        <AdminState kind={summary.kind === "idle" ? "loading" : summary.kind} />
+        <AdminState
+          kind={summary.kind === "idle" ? "loading" : summary.kind}
+          text={stateText}
+          onRetry={onRetry}
+        />
       ) : summary.data.availability !== "available" ? (
         <p>Chưa có dữ liệu tổng hợp. {summary.data.reason}</p>
       ) : (
@@ -154,121 +171,187 @@ export function FeedbackView({
             <option value="false">Không đồng ý</option>
           </select>
         </label>
+        <label>
+          Trạng thái (trang này)
+          <select value={status} onChange={(event) => setStatus(event.target.value)}>
+            <option value="">Tất cả</option>
+            <option value="new">Mới</option>
+            <option value="reviewed">Đã xem</option>
+            <option value="closed">Đã đóng</option>
+          </select>
+        </label>
       </div>
       {page.kind !== "ready" ? (
-        <AdminState kind={page.kind === "idle" ? "loading" : page.kind} />
+        <AdminState
+          kind={page.kind === "idle" ? "loading" : page.kind}
+          text={stateText}
+          onRetry={onRetry}
+        />
       ) : page.data.availability !== "available" ? (
         <p>Chưa có dữ liệu góp ý. {page.data.reason}</p>
       ) : (
         <>
-          <p>
-            Tổng ý kiến phù hợp: {page.data.total === null ? "Chưa có dữ liệu" : page.data.total}
-          </p>
-          <DataTable
-            caption="Ý kiến khách hàng trong kỳ"
-            label="Bảng ý kiến khách hàng"
-            rows={page.data.items}
-            rowKey={(row) => row.id}
-            columns={[
-              {
-                key: "customer",
-                label: "Khách hàng",
-                render: (row) => (
-                  <div className="platform-admin__wrap-text">
-                    {row.customer_name ?? "Chưa có tên"}
-                    <br />
-                    {row.email_masked}
-                    {row.phone_masked ? (
-                      <>
-                        <br />
-                        {row.phone_masked}
-                      </>
-                    ) : null}
-                  </div>
-                ),
-              },
-              {
-                key: "message",
-                label: "Nội dung góp ý",
-                render: (row) => (
-                  <span className="platform-admin__wrap-text platform-admin__feedback-message">
-                    {row.message}
-                  </span>
-                ),
-              },
-              {
-                key: "category",
-                label: "Chủ đề / nguồn",
-                render: (row) => (
-                  <span className="platform-admin__wrap-text">
-                    {categories[row.category] ?? row.category} · {row.source}
-                  </span>
-                ),
-              },
-              {
-                key: "rating",
-                label: "Đánh giá",
-                render: (row) => (row.rating === null ? "Chưa đánh giá" : `${row.rating} sao`),
-              },
-              {
-                key: "status",
-                label: "Trạng thái / liên hệ lại",
-                render: (row) => (
-                  <span>
-                    {(
-                      { new: "Mới", reviewed: "Đã xem", resolved: "Đã giải quyết" } as Record<
-                        string,
-                        string
-                      >
-                    )[row.status] ?? row.status}{" "}
-                    · {row.allow_follow_up ? "Đồng ý liên hệ" : "Không đồng ý liên hệ"}
-                  </span>
-                ),
-              },
-              {
-                key: "workspace",
-                label: "Cửa hàng / gói",
-                render: (row) => (
-                  <div className="platform-admin__wrap-text">
-                    {row.workspace_name ?? "Chưa có tên"}
-                    {row.plan_summary.map((plan, index) => (
-                      <div key={index}>
-                        {plan.plan_name} · {plan.status}
-                      </div>
-                    ))}
-                  </div>
-                ),
-              },
-              {
-                key: "submitted",
-                label: "Ngày gửi (giờ Việt Nam)",
-                render: (row) =>
-                  new Date(row.submitted_at).toLocaleString("vi-VN", {
-                    timeZone: "Asia/Ho_Chi_Minh",
-                  }),
-              },
-            ]}
+          <FeedbackList
+            data={page.data}
+            status={status}
+            openId={openId}
+            setOpenId={setOpenId}
+            onPageChange={onPageChange}
           />
-          {!page.data.items.length ? <p>Không có góp ý phù hợp.</p> : null}
-          <nav className="platform-admin__pagination" aria-label="Phân trang góp ý">
-            <button
-              type="button"
-              disabled={page.data.offset === 0}
-              onClick={() => onPageChange(Math.max(0, page.data.offset - page.data.limit))}
-            >
-              Trang trước
-            </button>
-            <span>Trang {Math.floor(page.data.offset / page.data.limit) + 1}</span>
-            <button
-              type="button"
-              disabled={!page.data.has_more || page.data.offset + page.data.limit > 10000}
-              onClick={() => onPageChange(page.data.offset + page.data.limit)}
-            >
-              Trang sau
-            </button>
-          </nav>
         </>
       )}
     </section>
+  );
+}
+
+function FeedbackList({
+  data,
+  status,
+  openId,
+  setOpenId,
+  onPageChange,
+}: {
+  data: FeedbackPageV2;
+  status: string;
+  openId: string;
+  setOpenId: (id: string) => void;
+  onPageChange: (offset: number) => void;
+}) {
+  const items = data.items.filter(
+    (row) => !status || (row.status === "resolved" ? "closed" : row.status) === status,
+  );
+  const open = items.find((row) => row.id === openId);
+  return (
+    <>
+      <p>Tổng ý kiến phù hợp: {data.total === null ? "Chưa có dữ liệu" : data.total}</p>
+      <DataTable
+        caption="Ý kiến khách hàng trong kỳ"
+        label="Bảng ý kiến khách hàng"
+        rows={items}
+        rowKey={(row) => row.id}
+        columns={[
+          {
+            key: "customer",
+            label: "Khách hàng",
+            render: (row) => (
+              <div className="platform-admin__wrap-text">
+                {row.customer_name ?? "Chưa có tên"}
+                <br />
+                {row.email_masked}
+                {row.phone_masked ? (
+                  <>
+                    <br />
+                    {row.phone_masked}
+                  </>
+                ) : null}
+              </div>
+            ),
+          },
+          {
+            key: "message",
+            label: "Nội dung góp ý",
+            render: (row) => (
+              <span className="platform-admin__wrap-text platform-admin__feedback-message">
+                {row.message}
+              </span>
+            ),
+          },
+          {
+            key: "category",
+            label: "Chủ đề / nguồn",
+            render: (row) => (
+              <span className="platform-admin__wrap-text">
+                {categories[row.category] ?? row.category} · {row.source}
+              </span>
+            ),
+          },
+          {
+            key: "rating",
+            label: "Đánh giá",
+            render: (row) => (row.rating === null ? "Chưa đánh giá" : `${row.rating} sao`),
+          },
+          {
+            key: "status",
+            label: "Trạng thái / liên hệ lại",
+            render: (row) => (
+              <span>
+                {statuses[row.status] ?? row.status} ·{" "}
+                {row.allow_follow_up ? "Đồng ý liên hệ" : "Không đồng ý liên hệ"}
+              </span>
+            ),
+          },
+          {
+            key: "workspace",
+            label: "Cửa hàng / gói",
+            render: (row) => (
+              <div className="platform-admin__wrap-text">
+                {row.workspace_name ?? "Chưa có tên"}
+                {row.plan_summary.map((plan, index) => (
+                  <div key={index}>
+                    {plan.plan_name} · {plan.status}
+                  </div>
+                ))}
+              </div>
+            ),
+          },
+          {
+            key: "submitted",
+            label: "Ngày gửi (giờ Việt Nam)",
+            render: (row) =>
+              new Date(row.submitted_at).toLocaleString("vi-VN", {
+                timeZone: "Asia/Ho_Chi_Minh",
+              }),
+          },
+          {
+            key: "open",
+            label: "Chi tiết",
+            render: (row) => (
+              <button
+                type="button"
+                className="platform-admin__ghost"
+                aria-expanded={openId === row.id}
+                onClick={() => setOpenId(openId === row.id ? "" : row.id)}
+              >
+                {openId === row.id ? "Ẩn" : "Xem"}
+              </button>
+            ),
+          },
+        ]}
+      />
+      {open ? (
+        <section className="platform-admin__notice" aria-label="Chi tiết góp ý">
+          <h3>{categories[open.category] ?? open.category}</h3>
+          <p className="platform-admin__wrap-text platform-admin__feedback-message">
+            {open.message}
+          </p>
+          <p>
+            {statuses[open.status] ?? open.status} ·{" "}
+            {new Date(open.submitted_at).toLocaleString("vi-VN", {
+              timeZone: "Asia/Ho_Chi_Minh",
+            })}
+          </p>
+        </section>
+      ) : null}
+      {!items.length ? (
+        <p role="status">{data.items.length ? "Không có góp ý phù hợp." : "Chưa có góp ý."}</p>
+      ) : null}
+      <nav className="platform-admin__pagination" aria-label="Phân trang góp ý">
+        <button
+          type="button"
+          disabled={data.offset === 0}
+          onClick={() => onPageChange(Math.max(0, data.offset - data.limit))}
+        >
+          Trang trước
+        </button>
+        <span>Trang {Math.floor(data.offset / data.limit) + 1}</span>
+        <button
+          type="button"
+          disabled={!data.has_more || data.offset + data.limit > 10000}
+          onClick={() => onPageChange(data.offset + data.limit)}
+        >
+          Trang sau
+        </button>
+      </nav>
+    </>
   );
 }

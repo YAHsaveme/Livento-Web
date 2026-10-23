@@ -11,16 +11,39 @@ const label = (value: string) =>
     day: "2-digit",
     month: "2-digit",
   });
-export function WebAnalyticsView({ state }: { state: AdminQueryState<AnalyticsSurfaceReportV2> }) {
+const stateText = {
+  disabled: { title: "Chưa bật đo lường", detail: "Website chưa gửi số liệu truy cập về LIVENTO." },
+  forbidden: { title: "Bạn không có quyền xem.", detail: "" },
+  unavailable: { title: "Không tải được dữ liệu", detail: "" },
+};
+export function WebAnalyticsView({
+  state,
+  onRetry,
+}: {
+  state: AdminQueryState<AnalyticsSurfaceReportV2>;
+  onRetry?: () => void;
+}) {
+  // Measured zero visitors and zero sessions is "nothing in this period"; an unmeasured value is not 0.
+  const empty =
+    state.kind === "ready" &&
+    state.data.summary.users.availability === "available" &&
+    state.data.summary.users.value === 0 &&
+    state.data.summary.sessions.availability === "available" &&
+    state.data.summary.sessions.value === 0;
   return (
     <section aria-labelledby="admin-web-title">
       <h2 id="admin-web-title">Website</h2>
-      <p>
-        Chỉ số first-party từ các lượt truy cập đã đồng ý đo lường. Khách truy cập website không
-        được tính là người dùng Studio.
-      </p>
+      <p>Chỉ tính lượt truy cập đã đồng ý đo lường.</p>
       {state.kind !== "ready" ? (
-        <AdminState kind={state.kind === "idle" ? "loading" : state.kind} />
+        <AdminState
+          kind={state.kind === "idle" ? "loading" : state.kind}
+          text={stateText}
+          onRetry={onRetry}
+        />
+      ) : empty ? (
+        <p className="platform-admin__empty" role="status">
+          Chưa có lượt truy cập trong kỳ
+        </p>
       ) : (
         <>
           <div className="platform-admin__metric-grid">
