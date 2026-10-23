@@ -347,7 +347,11 @@ test("session costs UI uses the shared fault cards and renders no raw zero fallb
   assert.match(panel, /OptionalLoadingCard/);
   assert.match(section, /ErrorBoundary/);
   assert.match(panel, /Cần nhập cả hai ngày/);
-  assert.match(panel, /ước tính từ đơn giá cấu hình/);
+  // Three separate truths per cost cell: measured, estimated from the rate card, not counted.
+  assert.match(panel, /Đã đo[\s\S]*Ước tính[\s\S]*Chưa tính/);
+  assert.match(panel, /không phải hóa đơn nhà cung cấp/);
+  assert.match(panel, /Chi phí đã tính được/);
+  assert.doesNotMatch(panel, /Lợi nhuận ước tính/);
   assert.match(panel, /Chưa có dữ liệu/);
   assert.doesNotMatch(panel, /\|\| 0|\?\? 0/);
   assert.doesNotMatch(panel, /dangerouslySetInnerHTML/);

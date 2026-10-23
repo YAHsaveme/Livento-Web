@@ -104,7 +104,8 @@ async function open(browser, base, { width, theme, scenario, failCosts }) {
   await nav.waitFor();
   if (width >= 980) await nav.click();
   else await nav.selectOption("credit-costs");
-  await page.getByRole("heading", { name: "Chi phí theo phiên live" }).waitFor();
+  await page.getByRole("tab", { name: "Chi phí phiên", exact: true }).click();
+  await page.getByRole("heading", { name: "Chi phí phiên", exact: true }).waitFor();
   return state;
 }
 const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
@@ -122,8 +123,8 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
         const text = () => page.locator("#admin-content").innerText();
         await page.getByRole("region", { name: "Bảng chi phí theo phiên live" }).waitFor();
         const body = await text();
-        assert.match(body, /ước tính từ đơn giá cấu hình/);
-        assert.match(body, /Một phần/);
+        assert.match(body, /Đã đo[\s\S]*Ước tính[\s\S]*Chưa tính/);
+        assert.match(body, /một phần/);
         assert.match(body, /Chưa có dữ liệu/);
         assert.match(body, /182\.000 token/);
         assert.match(body, /21\.000 ký tự/);
