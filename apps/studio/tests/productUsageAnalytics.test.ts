@@ -2,11 +2,16 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { afterEach, test } from "node:test";
 import {
-  applyStudioAnalyticsPreference,
-  createProductUsageCollector,
+  applyStudioAnalyticsPreference as applyPreference,
+  createProductUsageCollector as createCollector,
   readStudioAnalyticsPreference,
   type ProductUsageEvent,
 } from "../src/analytics/productUsage.ts";
+
+const applyStudioAnalyticsPreference = (value: "granted" | "denied", base?: string) =>
+  applyPreference(value, base, true);
+const createProductUsageCollector = (options: Parameters<typeof createCollector>[0]) =>
+  createCollector({ ...options, enabled: true });
 
 const webPreferenceKey = "livento.analytics.preference";
 const webPreferenceVersionKey = "livento.analytics.preference.version";
@@ -524,9 +529,9 @@ test("Studio consent UI keeps an accessible change control after grant or denial
   );
   assert.doesNotMatch(source, /if \(preference !== "unset"\) return null/);
   assert.match(source, /preference === "granted"/);
-  assert.match(source, /preference === "denied"/);
-  assert.match(source, /Tắt đo lường Studio/i);
-  assert.match(source, /Cho phép đo lường Studio/i);
+  assert.match(source, /Không cho phép/);
+  assert.match(source, /Quyền riêng tư/i);
+  assert.match(source, /Đang lưu…/i);
   const appSource = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
   assert.match(appSource, /mode="settings"/);
 });
@@ -545,9 +550,29 @@ test("Studio consent UI states product timing and feature measurement without co
     new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url),
     "utf8",
   );
-  assert.match(source, /thời gian sử dụng đang hoạt động/i);
+  assert.match(source, /thời gian hoạt động/i);
   assert.match(source, /màn hình|tính năng/i);
   assert.match(source, /không.*nội dung/i);
   assert.match(source, /preference:\s*WebAnalyticsPreference/);
   assert.match(source, /applyStudioAnalyticsPreference/);
+});
+
+test("build flag defaults off even with a stored grant: no consent or product requests", async () => {
+  const browser = installBrowser({ studioPreference: "granted" });
+  assert.equal(await applyPreference("granted", "/api/v1"), "granted");
+  assert.equal(await applyPreference("denied", "/api/v1"), "granted");
+  const batches: ProductUsageEvent[][] = [];
+  const collector = createCollector({
+    initialRouteKey: "live-studio",
+    send: (events) => {
+      batches.push(events);
+    },
+  });
+  collector.trackScreen("products");
+  collector.trackFeature("project_create");
+  browser.runTimeouts();
+  browser.runIntervals();
+  assert.deepEqual(browser.consentRequests, []);
+  assert.deepEqual(batches, []);
+  collector.destroy();
 });
