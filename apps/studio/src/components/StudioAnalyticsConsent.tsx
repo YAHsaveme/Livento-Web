@@ -1,17 +1,23 @@
 import type { WebAnalyticsPreference } from "@livento/web-contract/analytics";
 import { ShieldCheck } from "lucide-react";
 import { useState } from "react";
-import { applyStudioAnalyticsPreference, productUsageEnabled } from "../analytics/productUsage";
+import {
+  applyStudioAnalyticsPreference,
+  productUsageEnabled,
+  type ProductUsageClient,
+} from "../analytics/productUsage";
 
 export function StudioAnalyticsConsent({
   preference,
   onPreferenceChange,
-  apiBaseURL,
+  client,
+  onUnavailable,
   mode = "prompt",
 }: {
   preference: WebAnalyticsPreference;
   onPreferenceChange(): void;
-  apiBaseURL: string;
+  client: ProductUsageClient;
+  onUnavailable(): void;
   mode?: "prompt" | "settings";
 }) {
   const [saving, setSaving] = useState(false);
@@ -24,7 +30,7 @@ export function StudioAnalyticsConsent({
   const choose = async (value: "granted" | "denied") => {
     setSaving(true);
     setError("");
-    const pending = applyStudioAnalyticsPreference(value, apiBaseURL);
+    const pending = applyStudioAnalyticsPreference(value, client, undefined, onUnavailable);
     if (value === "denied") onPreferenceChange();
     const result = await pending;
     if (value === "granted" && result !== "granted") setError("Chưa lưu được lựa chọn. Thử lại");

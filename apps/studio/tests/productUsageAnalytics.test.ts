@@ -4,21 +4,56 @@ import { afterEach, test } from "node:test";
 import {
   applyStudioAnalyticsPreference as applyPreference,
   createProductUsageCollector as createCollector,
-  readStudioAnalyticsPreference,
+  productUsageErrorKind,
+  readStudioAnalyticsPreference as readPreference,
+  syncStudioAnalyticsConsent as syncConsent,
+  type ProductUsageClient,
   type ProductUsageEvent,
 } from "../src/analytics/productUsage.ts";
 
-const applyStudioAnalyticsPreference = (value: "granted" | "denied", base?: string) =>
-  applyPreference(value, base, true);
-const createProductUsageCollector = (options: Parameters<typeof createCollector>[0]) =>
-  createCollector({ ...options, enabled: true });
+const USER = "11111111-1111-4111-8111-111111111111";
+type ClientCall = { path: string; method: string; body: unknown; optional?: boolean };
+let clientCalls: ClientCall[] = [];
+// Stands in for ApiTransport.request: it is the only way the consent flow may reach the API.
+function fakeClient(
+  handler: (call: ClientCall) => unknown = () => ({}),
+  userID = USER,
+): ProductUsageClient {
+  return {
+    userID,
+    async request<T>(
+      path: string,
+      options: { method?: string; body?: unknown; optional?: boolean },
+    ) {
+      const call = {
+        path,
+        method: options.method ?? "GET",
+        body: options.body,
+        optional: options.optional,
+      };
+      clientCalls.push(call);
+      return (await handler(call)) as T;
+    },
+  };
+}
+const apiError = (status: number, code = "HTTP_ERROR") =>
+  Object.assign(new Error(code), { status, code });
+const applyStudioAnalyticsPreference = (
+  value: "granted" | "denied",
+  client = fakeClient(),
+  onUnavailable?: () => void,
+) => applyPreference(value, client, true, onUnavailable);
+const readStudioAnalyticsPreference = () => readPreference(USER);
+const createProductUsageCollector = (
+  options: Omit<Parameters<typeof createCollector>[0], "userID">,
+) => createCollector({ ...options, enabled: true, userID: USER });
 
 const webPreferenceKey = "livento.analytics.preference";
 const webPreferenceVersionKey = "livento.analytics.preference.version";
-const studioPreferenceKey = "livento.studio.analytics.preference";
-const studioPreferenceVersionKey = "livento.studio.analytics.preference.version";
-const studioPreferenceMutationKey = "livento.studio.analytics.preference.mutation";
-const studioPreferenceIntentKey = "livento.studio.analytics.preference.intent";
+const studioPreferenceKey = `livento.studio.analytics.preference.${USER}`;
+const studioPreferenceVersionKey = `livento.studio.analytics.preference.version.${USER}`;
+const studioPreferenceMutationKey = `livento.studio.analytics.preference.mutation.${USER}`;
+const studioPreferenceIntentKey = `livento.studio.analytics.preference.intent.${USER}`;
 
 type Listener = () => void;
 type TimerRecord = { callback: () => void; delay: number };
@@ -51,7 +86,7 @@ interface FakeBrowser {
   document: { visibilityState: "visible" | "hidden" };
   intervals: Map<number, TimerRecord>;
   timeouts: Map<number, TimerRecord>;
-  consentRequests: Array<{ url: string; body: string }>;
+  consentRequests: ClientCall[];
   dispatchDocument(type: string): void;
   dispatchWindow(type: string): void;
   runIntervals(): void;
@@ -180,7 +215,8 @@ function installBrowser({
   const windowListeners = new Map<string, Set<Listener>>();
   const intervals = new Map<number, TimerRecord>();
   const timeouts = new Map<number, TimerRecord>();
-  const consentRequests: Array<{ url: string; body: string }> = [];
+  clientCalls = [];
+  const consentRequests = clientCalls;
   let nextTimer = 1;
   const on = (map: Map<string, Set<Listener>>, type: string, listener: Listener) => {
     const set = map.get(type) ?? new Set<Listener>();
@@ -236,9 +272,9 @@ function installBrowser({
   replaceGlobal("window", fakeWindow);
   replaceGlobal("document", fakeDocument);
   replaceGlobal("navigator", { doNotTrack: "0", globalPrivacyControl: false });
-  replaceGlobal("fetch", (url: string, init?: RequestInit) => {
-    consentRequests.push({ url, body: String(init?.body ?? "") });
-    return Promise.resolve(new Response(null, { status: 204 }));
+  // Raw fetch must never be used by product usage: any call fails the test.
+  replaceGlobal("fetch", () => {
+    throw new Error("product usage must go through the authenticated API client");
   });
   return {
     localStorage,
@@ -277,42 +313,48 @@ test("marketing-site consent never silently becomes Studio product-usage consent
   assert.equal(readStudioAnalyticsPreference(), "unset");
 });
 
-test("explicit Studio consent syncs the server consent contract and remains host-local", async () => {
+test("explicit Studio consent goes through the authenticated API client and stays per-user", async () => {
   const browser = installBrowser();
   assert.equal(await applyStudioAnalyticsPreference("granted"), "granted");
   assert.equal(browser.localStorage.getItem(studioPreferenceKey), "granted");
   assert.equal(browser.localStorage.getItem(studioPreferenceVersionKey), "1");
-  assert.equal(browser.consentRequests.length, 1);
-  assert.match(browser.consentRequests[0]!.url, /\/api\/v1\/analytics\/product-usage\/consent$/);
-  assert.deepEqual(JSON.parse(browser.consentRequests[0]!.body), { status: "granted" });
+  assert.equal(browser.localStorage.getItem("livento.studio.analytics.preference"), null);
+  assert.deepEqual(browser.consentRequests, [
+    {
+      path: "/analytics/product-usage/consent",
+      method: "POST",
+      body: { status: "granted", policy_version: "1" },
+      optional: true,
+    },
+  ]);
+  // Another account on the same browser starts unset.
+  assert.equal(readPreference("22222222-2222-4222-8222-222222222222"), "unset");
 });
 
 test("Studio grant stays unset until server consent sync resolves", async () => {
   const browser = installBrowser();
-  let resolveConsent: ((response: Response) => void) | undefined;
-  replaceGlobal(
-    "fetch",
+  let resolveConsent: (() => void) | undefined;
+  const client = fakeClient(
     () =>
-      new Promise<Response>((resolve) => {
+      new Promise<void>((resolve) => {
         resolveConsent = resolve;
       }),
   );
-  const pending = applyStudioAnalyticsPreference("granted");
+  const pending = applyStudioAnalyticsPreference("granted", client);
   await Promise.resolve();
   assert.equal(browser.localStorage.getItem(studioPreferenceKey), null);
   assert.equal(readStudioAnalyticsPreference(), "unset");
-  resolveConsent?.(new Response(null, { status: 204 }));
+  resolveConsent?.();
   await pending;
   assert.equal(browser.localStorage.getItem(studioPreferenceKey), "granted");
   assert.equal(readStudioAnalyticsPreference(), "granted");
 });
 test("Studio denial stops collection locally before server sync resolves", async () => {
   const browser = installBrowser({ studioPreference: "granted" });
-  let resolveConsent: ((response: Response) => void) | undefined;
-  replaceGlobal(
-    "fetch",
+  let resolveConsent: (() => void) | undefined;
+  const client = fakeClient(
     () =>
-      new Promise<Response>((resolve) => {
+      new Promise<void>((resolve) => {
         resolveConsent = resolve;
       }),
   );
@@ -321,7 +363,7 @@ test("Studio denial stops collection locally before server sync resolves", async
     send: () => undefined,
   });
   assert.equal(browser.intervals.size, 1);
-  const pending = applyStudioAnalyticsPreference("denied");
+  const pending = applyStudioAnalyticsPreference("denied", client);
   assert.equal(browser.localStorage.getItem(studioPreferenceKey), "denied");
   assert.equal(readStudioAnalyticsPreference(), "denied");
   assert.equal(
@@ -329,30 +371,29 @@ test("Studio denial stops collection locally before server sync resolves", async
     0,
     "withdrawal must stop heartbeat before network completion",
   );
-  resolveConsent?.(new Response(null, { status: 204 }));
+  resolveConsent?.();
   await pending;
   collector.destroy();
 });
 
 test("newer Studio denial wins when an older grant response resolves later", async () => {
   const browser = installBrowser();
-  let resolveGrant: ((response: Response) => void) | undefined;
-  replaceGlobal("fetch", (_url: string, init?: RequestInit) => {
-    const status = JSON.parse(String(init?.body ?? "{}"))?.status;
-    if (status === "granted")
-      return new Promise<Response>((resolve) => {
+  let resolveGrant: (() => void) | undefined;
+  const client = fakeClient((call) => {
+    if ((call.body as { status: string }).status === "granted")
+      return new Promise<void>((resolve) => {
         resolveGrant = resolve;
       });
-    return Promise.resolve(new Response(null, { status: 204 }));
+    return {};
   });
 
-  const olderGrant = applyStudioAnalyticsPreference("granted");
+  const olderGrant = applyStudioAnalyticsPreference("granted", client);
   await Promise.resolve();
-  const newerDenial = applyStudioAnalyticsPreference("denied");
+  const newerDenial = applyStudioAnalyticsPreference("denied", client);
   await newerDenial;
   assert.equal(readStudioAnalyticsPreference(), "denied");
 
-  resolveGrant?.(new Response(null, { status: 204 }));
+  resolveGrant?.();
   await olderGrant;
   assert.equal(browser.localStorage.getItem(studioPreferenceKey), "denied");
   assert.equal(readStudioAnalyticsPreference(), "denied");
@@ -360,18 +401,18 @@ test("newer Studio denial wins when an older grant response resolves later", asy
 test("cross-tab Studio denial wins over an older grant response and reasserts denial server-side", async () => {
   const browser = installBrowser();
   const statuses: string[] = [];
-  let resolveGrant: ((response: Response) => void) | undefined;
-  replaceGlobal("fetch", (_url: string, init?: RequestInit) => {
-    const status = String(JSON.parse(String(init?.body ?? "{}"))?.status ?? "");
+  let resolveGrant: (() => void) | undefined;
+  const client = fakeClient((call) => {
+    const status = String((call.body as { status?: string }).status ?? "");
     statuses.push(status);
     if (status === "granted")
-      return new Promise<Response>((resolve) => {
+      return new Promise<void>((resolve) => {
         resolveGrant = resolve;
       });
-    return Promise.resolve(new Response(null, { status: 204 }));
+    return {};
   });
 
-  const pendingGrant = applyStudioAnalyticsPreference("granted");
+  const pendingGrant = applyStudioAnalyticsPreference("granted", client);
   await Promise.resolve();
   browser.localStorage.setItem(studioPreferenceMutationKey, "other-tab-denial");
   browser.localStorage.setItem(studioPreferenceIntentKey, "denied");
@@ -379,7 +420,7 @@ test("cross-tab Studio denial wins over an older grant response and reasserts de
   browser.localStorage.setItem(studioPreferenceVersionKey, "1");
   browser.dispatchWindow("storage");
 
-  resolveGrant?.(new Response(null, { status: 204 }));
+  resolveGrant?.();
   await pendingGrant;
   assert.equal(readStudioAnalyticsPreference(), "denied");
   assert.deepEqual(statuses, ["granted", "denied"]);
@@ -387,11 +428,99 @@ test("cross-tab Studio denial wins over an older grant response and reasserts de
 
 test("failed Studio grant preserves an earlier denial instead of clearing it", async () => {
   const browser = installBrowser({ studioPreference: "denied" });
-  replaceGlobal("fetch", () => Promise.resolve(new Response(null, { status: 503 })));
-  assert.equal(await applyStudioAnalyticsPreference("granted"), "denied");
+  const client = fakeClient(() => {
+    throw apiError(500);
+  });
+  assert.equal(await applyStudioAnalyticsPreference("granted", client), "denied");
   assert.equal(browser.localStorage.getItem(studioPreferenceKey), "denied");
   assert.equal(browser.localStorage.getItem(studioPreferenceVersionKey), "1");
 });
+
+test("API disabled (503 PRODUCT_USAGE_DISABLED) or missing (404) hides the prompt without retry", async () => {
+  for (const error of [apiError(503, "PRODUCT_USAGE_DISABLED"), apiError(404)]) {
+    const browser = installBrowser();
+    let hidden = 0;
+    const client = fakeClient(() => {
+      throw error;
+    });
+    assert.equal(await applyStudioAnalyticsPreference("granted", client, () => hidden++), "unset");
+    assert.equal(hidden, 1);
+    assert.equal(browser.consentRequests.length, 1, "no retry loop");
+    assert.equal(browser.localStorage.getItem(studioPreferenceKey), null);
+    assert.equal(await syncConsent(client, true), "off");
+  }
+  assert.equal(productUsageErrorKind(apiError(401)), "off");
+  assert.equal(productUsageErrorKind(apiError(403)), "off");
+  assert.equal(productUsageErrorKind(apiError(500)), "ignore");
+});
+
+test("server consent is the authority: a stale local grant is cleared, server grant is adopted", async () => {
+  const browser = installBrowser({ studioPreference: "granted" });
+  assert.equal(
+    await syncConsent(
+      fakeClient(() => ({ status: "unset" })),
+      true,
+    ),
+    "on",
+  );
+  assert.equal(readStudioAnalyticsPreference(), "unset");
+  assert.equal(
+    await syncConsent(
+      fakeClient(() => ({ status: "granted" })),
+      true,
+    ),
+    "on",
+  );
+  assert.equal(readStudioAnalyticsPreference(), "granted");
+  assert.equal(
+    await syncConsent(
+      fakeClient(() => ({ status: "denied" })),
+      true,
+    ),
+    "on",
+  );
+  assert.equal(readStudioAnalyticsPreference(), "denied");
+  assert.ok(browser.consentRequests.every((call) => call.method === "GET"));
+});
+
+test("a local denial whose server write failed is re-sent instead of adopting the server grant", async () => {
+  const browser = installBrowser({ studioPreference: "denied" });
+  const client = fakeClient((call) => (call.method === "GET" ? { status: "granted" } : {}));
+  assert.equal(await syncConsent(client, true), "on");
+  assert.equal(readStudioAnalyticsPreference(), "denied");
+  assert.deepEqual(
+    browser.consentRequests.map((call) => [
+      call.method,
+      (call.body as { status?: string })?.status,
+    ]),
+    [
+      ["GET", undefined],
+      ["POST", "denied"],
+    ],
+  );
+});
+
+test("nothing is requested before consent: no JWT calls, no events when unset or denied", async () => {
+  for (const preference of [undefined, "denied"] as const) {
+    const browser = installBrowser({ studioPreference: preference });
+    const batches: ProductUsageEvent[][] = [];
+    const collector = createProductUsageCollector({
+      initialRouteKey: "live-studio",
+      flushDelayMs: 1,
+      send: (events) => {
+        batches.push(events);
+      },
+    });
+    collector.trackScreen("products");
+    collector.trackFeature("project_create");
+    browser.runTimeouts();
+    browser.runIntervals();
+    assert.deepEqual(batches, []);
+    assert.deepEqual(browser.consentRequests, []);
+    collector.destroy();
+  }
+});
+
 test("granted visible Studio starts one session and one default 30s active heartbeat", async () => {
   const browser = installBrowser({ studioPreference: "granted" });
   const batches: ProductUsageEvent[][] = [];
@@ -559,10 +688,12 @@ test("Studio consent UI states product timing and feature measurement without co
 
 test("build flag defaults off even with a stored grant: no consent or product requests", async () => {
   const browser = installBrowser({ studioPreference: "granted" });
-  assert.equal(await applyPreference("granted", "/api/v1"), "granted");
-  assert.equal(await applyPreference("denied", "/api/v1"), "granted");
+  assert.equal(await applyPreference("granted", fakeClient()), "granted");
+  assert.equal(await applyPreference("denied", fakeClient()), "granted");
+  assert.equal(await syncConsent(fakeClient()), "off");
   const batches: ProductUsageEvent[][] = [];
   const collector = createCollector({
+    userID: USER,
     initialRouteKey: "live-studio",
     send: (events) => {
       batches.push(events);
@@ -575,4 +706,16 @@ test("build flag defaults off even with a stored grant: no consent or product re
   assert.deepEqual(browser.consentRequests, []);
   assert.deepEqual(batches, []);
   collector.destroy();
+});
+
+test("MerchantApp sends events and consent through the API client and gates prompt on the server", async () => {
+  const app = await readFile(new URL("../src/App.tsx", import.meta.url), "utf8");
+  const source = await readFile(
+    new URL("../src/analytics/productUsage.ts", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(source, /\bfetch\(/);
+  assert.match(app, /syncStudioAnalyticsConsent\(api\)/);
+  assert.equal((app.match(/usageGate === "on" &&/g) ?? []).length, 2);
+  assert.match(app, /productUsageErrorKind\(error\) === "off"/);
 });

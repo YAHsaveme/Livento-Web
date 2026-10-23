@@ -11,22 +11,24 @@ import React, {useEffect,useState} from 'react'; import {createRoot} from 'react
 import '/src/styles.scss'; import '/src/studio-experience.scss'; import '/src/site/site.scss';
 import {api} from '/src/api.ts'; import {ActionToast} from '/src/components/ActionToast.tsx';
 import {StudioAnalyticsConsent} from '/src/components/StudioAnalyticsConsent.tsx';
-import {readStudioAnalyticsPreference,createProductUsageCollector} from '/src/analytics/productUsage.ts';
+import {readStudioAnalyticsPreference,createProductUsageCollector,syncStudioAnalyticsConsent} from '/src/analytics/productUsage.ts';
 import {SupportDock} from '/src/site/support/SupportDock.tsx';
 import {CustomerFeedbackDialog} from '/src/components/CustomerFeedbackDialog.tsx';
 import {PlatformIntegrationCatalog} from '/src/components/platform/PlatformIntegrationCatalog.tsx';
 import {ModerationPanel} from '/src/components/ModerationPanel.tsx';
 import {Sidebar} from '/src/components/layout.tsx';
-api.setTokens({access_token:'fixture',expires_in:900});
+const USER='11111111-1111-4111-8111-111111111111',TENANT='22222222-2222-4222-8222-222222222222';
+api.setTokens({access_token:'h.'+btoa(JSON.stringify({user_id:USER,exp:Math.floor(Date.now()/1000)+3600}))+'.s',expires_in:900});
 const item={platform:{id:'facebook',name:'Facebook',capabilities:{}},state:'requires_partner_approval',active_connection_count:1,configured:true,partner_approved:false,live_control_available:false};
-function Harness(){const [notice,setNotice]=useState('Đã lưu'),[error,setError]=useState(false),[feedback,setFeedback]=useState(false),[pref,setPref]=useState(readStudioAnalyticsPreference);
+function Harness(){const [notice,setNotice]=useState('Đã lưu'),[error,setError]=useState(false),[feedback,setFeedback]=useState(false),[pref,setPref]=useState(()=>readStudioAnalyticsPreference(USER)),[gate,setGate]=useState('checking');
+useEffect(()=>{let live=true;syncStudioAnalyticsConsent(api).then(g=>{if(live){setGate(g);setPref(readStudioAnalyticsPreference(USER))}});return()=>{live=false}},[]);
 useEffect(()=>{const open=()=>setFeedback(true); window.addEventListener('livento:open-feedback',open);return()=>window.removeEventListener('livento:open-feedback',open)},[]);
-useEffect(()=>{const collector=createProductUsageCollector({initialRouteKey:'live-studio',flushDelayMs:0,send:events=>fetch('/api/v1/product-events',{method:'POST',body:JSON.stringify({events})})});return()=>collector.destroy()},[pref]);
+useEffect(()=>{if(gate!=='on')return;const collector=createProductUsageCollector({userID:USER,initialRouteKey:'live-studio',flushDelayMs:0,send:events=>api.request('/workspaces/'+TENANT+'/analytics/product-usage/events',{method:'POST',body:{events},optional:true}).catch(()=>setGate('off'))});return()=>collector.destroy()},[pref,gate]);
 return React.createElement(React.Fragment,null,React.createElement('main',{style:{padding:16,paddingBottom:90,maxWidth:'100%'}},
 React.createElement(ActionToast,{message:notice,error,onClose:()=>setNotice('')}),
 React.createElement('button',{onClick:()=>{setError(true);setNotice('Chưa lưu được. Thử lại')}},'Tạo lỗi'),
 React.createElement('button',{onClick:()=>{setNotice('');setError(false)}},'Đổi phiên'),
-React.createElement(StudioAnalyticsConsent,{preference:pref,apiBaseURL:'/api/v1',onPreferenceChange:()=>setPref(readStudioAnalyticsPreference())}),
+gate==='on'&&React.createElement(StudioAnalyticsConsent,{preference:pref,client:api,onUnavailable:()=>setGate('off'),onPreferenceChange:()=>setPref(readStudioAnalyticsPreference(USER))}),gate==='on'&&pref==='granted'&&React.createElement(StudioAnalyticsConsent,{mode:'settings',preference:pref,client:api,onUnavailable:()=>setGate('off'),onPreferenceChange:()=>setPref(readStudioAnalyticsPreference(USER))}),
 React.createElement(PlatformIntegrationCatalog,{items:[item],selected:'facebook',onSelect:()=>{}}),
 React.createElement(ModerationPanel,{items:[],approvalEvents:{},text:'',result:null,busyAction:null,onText:()=>{},onEvaluate:()=>{},onApprove:()=>{}})),
 React.createElement(SupportDock),React.createElement(CustomerFeedbackDialog,{open:feedback,tenantID:'fixture',onClose:()=>setFeedback(false)}),
@@ -75,18 +77,27 @@ createRoot(document.getElementById('root')).render(React.createElement(Harness))
         const page = await browser.newPage({ viewport: { width, height: 900 } });
         let consentCalls = 0,
           eventCalls = 0,
-          fail = true;
+          fail = true,
+          unauthenticated = 0;
+        const consentMethods = [];
         const errors = [];
         page.on("pageerror", (error) => errors.push(error.message));
         await page.route("**/api/v1/**", async (route) => {
-          if (route.request().url().endsWith("/analytics/product-usage/consent")) {
+          const url = route.request().url();
+          const bearer = /^Bearer h\./.test(route.request().headers().authorization || "");
+          if (url.endsWith("/analytics/product-usage/consent")) {
             consentCalls++;
+            consentMethods.push(route.request().method());
+            if (!bearer) unauthenticated++;
+            if (route.request().method() === "GET")
+              return route.fulfill({ json: { success: true, data: { status: "unset" } } });
             await new Promise((resolve) => setTimeout(resolve, 150));
             return route.fulfill({ status: fail ? 503 : 204, body: "" });
           }
-          if (route.request().url().endsWith("/product-events")) {
+          if (url.endsWith("/analytics/product-usage/events")) {
             eventCalls++;
-            return route.fulfill({ status: 204 });
+            if (!bearer) unauthenticated++;
+            return route.fulfill({ json: { success: true, data: { accepted: 1 } } });
           }
           return route.fulfill({ status: 401, json: { success: false } });
         });
@@ -132,6 +143,9 @@ createRoot(document.getElementById('root')).render(React.createElement(Harness))
         await page.locator("main").click({ position: { x: 1, y: 1 } });
         assert.equal(await help.getAttribute("aria-expanded"), "false");
         if (enabled) {
+          await page.getByRole("button", { name: "Cho phép", exact: true }).waitFor();
+          assert.deepEqual(consentMethods, ["GET"], "server consent is read before any prompt");
+          assert.equal(eventCalls, 0, "no events before consent");
           await page.getByRole("button", { name: "Cho phép", exact: true }).click();
           await page.getByRole("button", { name: "Đang lưu…", exact: true }).waitFor();
           await page
@@ -142,14 +156,47 @@ createRoot(document.getElementById('root')).render(React.createElement(Harness))
           fail = false;
           await page.getByRole("button", { name: "Cho phép", exact: true }).click();
           await page.waitForFunction(
-            () => localStorage.getItem("livento.studio.analytics.preference") === "granted",
+            () =>
+              localStorage.getItem(
+                "livento.studio.analytics.preference.11111111-1111-4111-8111-111111111111",
+              ) === "granted",
           );
           await page.waitForTimeout(200);
           assert.ok(eventCalls > 0);
+          assert.equal(unauthenticated, 0, "every consent/event request carries the Bearer JWT");
+          // Withdrawal stops events immediately.
+          await page.getByRole("button", { name: "Không cho phép", exact: true }).click();
+          await page.waitForTimeout(300);
+          const afterWithdraw = eventCalls;
+          await page.waitForTimeout(1200);
+          assert.equal(eventCalls, afterWithdraw, "no events after withdrawal");
         } else {
           assert.equal(await page.getByText("Giúp cải thiện Studio", { exact: true }).count(), 0);
           assert.equal(consentCalls, 0);
           assert.equal(eventCalls, 0);
+        }
+        if (enabled && width === 1280) {
+          // API switched off: one silent GET, no prompt, no POST/events, no toast.
+          const off = await browser.newPage({ viewport: { width, height: 900 } });
+          const seen = [];
+          await off.route("**/api/v1/**", (route) => {
+            seen.push(route.request().method() + " " + new URL(route.request().url()).pathname);
+            return route.fulfill({
+              status: 503,
+              json: { success: false, error: { code: "PRODUCT_USAGE_DISABLED", message: "off" } },
+            });
+          });
+          await off.route(origin + "/studio?fixture", async (route) =>
+            route.fulfill({
+              response: await route.fetch({ url: origin + "/tools/.ux-web-batch1.html" }),
+            }),
+          );
+          await off.goto(origin + "/studio?fixture");
+          await off.getByText("Facebook · 1 tài khoản đã kết nối", { exact: true }).waitFor();
+          await off.waitForTimeout(1500);
+          assert.equal(await off.getByText("Giúp cải thiện Studio", { exact: true }).count(), 0);
+          assert.deepEqual(seen, ["GET /api/v1/analytics/product-usage/consent"]);
+          await off.close();
         }
         for (const theme of ["light", "dark"]) {
           await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), theme);
