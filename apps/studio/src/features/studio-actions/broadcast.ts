@@ -18,6 +18,8 @@ interface BroadcastContext {
     onSuccess?: (result: T) => void,
   ) => Promise<T | undefined>;
   activeTenantID: string;
+  // Current tenant|session; lets a result that arrives after a session switch be dropped.
+  getScope?: () => string;
   setBroadcastDestinations: React.Dispatch<React.SetStateAction<BroadcastDestination[]>>;
   selectedStream: StreamSession;
   setLiveKitEgress: React.Dispatch<React.SetStateAction<LiveKitEgress[]>>;
@@ -89,17 +91,22 @@ export function createBroadcastActions(context: BroadcastContext) {
   }
 
   async function copyOBSBrowserSource() {
+    const scope = context.getScope?.();
+    const stale = () => context.getScope !== undefined && context.getScope() !== scope;
     const source = await runAction("obs-browser-source", "Tạo nguồn OBS an toàn", () =>
       api.createOBSBrowserSource(activeTenantID, selectedStream.id),
     );
-    if (!source) return;
+    // The URL grants view access to session A only: never copy or show it on session B.
+    if (!source || stale()) return;
     try {
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
       await navigator.clipboard.writeText(source.url);
+      if (stale()) return;
       setToast(
         `Đã sao chép nguồn OBS ${source.width}×${source.height}. Liên kết hết hạn sau 01 giờ.`,
       );
     } catch {
+      if (stale()) return;
       window.prompt(
         "Sao chép URL này vào OBS Browser Source. Không chia sẻ liên kết vì nó chứa quyền xem tạm thời.",
         source.url,

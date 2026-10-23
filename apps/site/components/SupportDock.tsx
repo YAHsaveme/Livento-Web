@@ -2,6 +2,7 @@
 import { liventoBrand } from "@livento/web-contract";
 import { useEffect, useRef, useState } from "react";
 import { CircleHelp } from "lucide-react";
+import { legacyStudioHref } from "@/lib/legacy";
 import { usePublicSession } from "./SessionActions";
 export function SupportDock() {
   const authenticated = usePublicSession();
@@ -45,7 +46,7 @@ export function SupportDock() {
         <section id="support-options" className="support-popover" aria-label="Trợ giúp">
           <a href="/tro-giup">Hướng dẫn</a>
           <a href="/lien-he">Gửi yêu cầu hỗ trợ</a>
-          {authenticated && <a href="/studio?feedback=1">Góp ý</a>}
+          {authenticated && <a href={legacyStudioHref({ feedback: "1" })}>Góp ý</a>}
           <a href={"mailto:" + liventoBrand.support.email}>Email</a>
           <a href={liventoBrand.support.hotlineHref}>Hotline {liventoBrand.support.hotlineLabel}</a>
           <button

@@ -65,10 +65,13 @@ try {
         await page.getByRole("link", { name: "Email", exact: true }).getAttribute("href"),
         "mailto:support@livento.id.vn",
       );
-      assert.equal(
-        await page.getByRole("link", { name: "Góp ý", exact: true }).count(),
-        loggedIn ? 1 : 0,
-      );
+      const feedback = page.getByRole("link", { name: "Góp ý", exact: true });
+      assert.equal(await feedback.count(), loggedIn ? 1 : 0);
+      if (loggedIn) {
+        const url = new URL(await feedback.getAttribute("href"));
+        assert.equal(url.pathname, "/studio");
+        assert.equal(url.searchParams.get("feedback"), "1");
+      }
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,

@@ -49,3 +49,13 @@ test("action notices distinguish going on air from ending and acknowledge only c
   assert.equal(actionSuccessMessage("stream-stop", "Dừng"), "Đã gửi yêu cầu dừng");
   assert.equal(actionSuccessMessage("studio-cast-save", "Lưu"), "Đã lưu");
 });
+
+import { readdirSync, readFileSync } from "node:fs";
+
+test("legal pages and brand no longer carry the old contact emails", () => {
+  const dir = new URL("../public/legal/", import.meta.url);
+  for (const file of readdirSync(dir).filter((name) => name.endsWith(".html"))) {
+    const html = readFileSync(new URL(file, dir), "utf8");
+    assert.doesNotMatch(html, /anhnguyenphamnhat@gmail\.com|livento495/, file);
+  }
+});

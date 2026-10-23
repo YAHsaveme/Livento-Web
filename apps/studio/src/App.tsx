@@ -107,7 +107,6 @@ import {
   defaultSessionID,
   defaultTenantID,
   modules,
-  activityEvents as seedActivity,
   artifacts as seedArtifacts,
   aiConfigs as seedConfigs,
   aiHosts as seedHosts,
@@ -358,15 +357,32 @@ function MerchantApp() {
   const optionalGate = useRef(createRequestGate());
   const [analyticsWebTraffic, setAnalyticsWebTraffic] = useState<WebTrafficReport | null>(null);
   const [analyticsMetric, setAnalyticsMetric] = useState<AnalyticsMetric>("engagements");
-  const [activity, setActivity] = useState<ActivityEvent[]>(seedActivity);
+  // Activity is kept per workspace|session so A -> B -> A returns A's own timeline.
+  const [activityMap, setActivityMap] = useState<Record<string, ActivityEvent[]>>({});
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [toast, setToast] = useState("");
   const [toastError, setToastError] = useState(false);
   useEffect(() => {
     setToast("");
     setToastError(false);
-    setActivity([]);
   }, [activeTenantID, selectedStreamID]);
+  useEffect(() => {
+    if (studioPhase !== "ready" || !activeTenantID || !selectedStreamID) return;
+    let current = true;
+    void api
+      .listStreamEvents(activeTenantID, selectedStreamID)
+      .then((history) => {
+        if (!current) return;
+        setStreamEvents((known) => {
+          const ids = new Set(known.map((event) => event.id));
+          return [...known, ...history.filter((event) => !ids.has(event.id))];
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [studioPhase, activeTenantID, selectedStreamID]);
   useEffect(() => {
     const open = () => setFeedbackOpen(true);
     window.addEventListener("livento:open-feedback", open);
@@ -423,6 +439,8 @@ function MerchantApp() {
   const selectedStreamIDRef = useRef(selectedStreamID);
   selectedStreamIDRef.current = selectedStreamID;
   const selectedStream = streams.find((stream) => stream.id === selectedStreamID) || streams[0];
+  const activityKey = `${activeTenantID}|${selectedStream.id}`;
+  const activity = activityMap[activityKey] ?? [];
   const activeHost = hosts.find((host) => host.id === selectedStream.ai_host_id) || hosts[0];
   const activeConfig =
     configs.find((config) => config.id === selectedStream.ai_host_config_id) || configs[0];
@@ -589,7 +607,6 @@ function MerchantApp() {
           setMembers(memberList);
           setInvitations(invitationList);
           setCanFirstRun(currentRole === "owner" || currentRole === "admin");
-          setActivity([]);
           setConnection(api.mode);
           setActiveModule("workspace", true);
           setStudioPhase("setup");
@@ -603,7 +620,6 @@ function MerchantApp() {
         setSelectedStreamID(firstStream.id);
         selectedStreamIDRef.current = firstStream.id; // the start-up read below compares against it before the next render
         setArtifacts([]);
-        setActivity([]);
         setConnection(api.mode);
         setStudioPhase("ready");
         runAnalyticsStartup(tenantID, firstStream.id);
@@ -830,17 +846,21 @@ function MerchantApp() {
     tone: ActivityEvent["tone"] = "info",
   ) {
     const now = new Date();
-    setActivity((current) => [
-      {
-        id: `act-${now.getTime()}`,
-        at: now.toISOString(),
-        title,
-        detail,
-        source,
-        tone,
-      },
-      ...current.slice(0, 8),
-    ]);
+    const key = contextRef.current;
+    setActivityMap((all) => ({
+      ...all,
+      [key]: [
+        {
+          id: `act-${now.getTime()}`,
+          at: now.toISOString(),
+          title,
+          detail,
+          source,
+          tone,
+        },
+        ...(all[key] ?? []).slice(0, 8),
+      ],
+    }));
   }
 
   // The context the operator is looking at now (workspace + session). Read live by fenced
@@ -1030,6 +1050,7 @@ function MerchantApp() {
     revokeCommentRelay,
   } = createBroadcastActions({
     runAction,
+    getScope: () => contextRef.current,
     activeTenantID,
     setBroadcastDestinations,
     selectedStream,
@@ -1537,6 +1558,9 @@ function MerchantApp() {
           <RealtimePanel
             events={activity}
             streamEvents={streamEvents.filter((event) => event.session_id === selectedStreamID)}
+            realtimeEvents={realtimeEvents.filter(
+              (event) => !event.session_id || event.session_id === selectedStreamID,
+            )}
             connection={connection}
             realtimeState={realtimeState}
           />
@@ -1605,6 +1629,9 @@ function MerchantApp() {
           <RealtimePanel
             events={activity}
             streamEvents={streamEvents.filter((event) => event.session_id === selectedStreamID)}
+            realtimeEvents={realtimeEvents.filter(
+              (event) => !event.session_id || event.session_id === selectedStreamID,
+            )}
             connection={connection}
             realtimeState={realtimeState}
           />
@@ -1727,7 +1754,7 @@ function MerchantApp() {
         activeModule={activeModule}
         onSelect={setActiveModule}
         connection={connection}
-        canOperate={currentRole === "owner" || currentRole === "admin"}
+        canOperate={canOperate}
       />
       <div className="app-main">
         <ActionToast message={toast} error={toastError} onClose={() => setToast("")} />

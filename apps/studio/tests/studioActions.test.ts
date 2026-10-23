@@ -5,6 +5,7 @@ import { isTrustedOAuthURL } from "../src/features/studio-actions/support";
 import { createProjectsActions } from "../src/features/studio-actions/projects";
 import { createRuntimeActions } from "../src/features/studio-actions/runtime";
 import { createHostsActions } from "../src/features/studio-actions/hosts";
+import { createBroadcastActions } from "../src/features/studio-actions/broadcast";
 import { createRunAction } from "../src/features/studio-actions/runAction";
 import { ApiError } from "../src/api";
 import { aiConfigs, aiHosts, streams } from "../src/mockData";
@@ -680,4 +681,82 @@ test("saving an empty description clears old text when the host response omits i
   await actions.updateAIHost("Updated name", "");
   assert.equal(hosts[0].name, "Updated name");
   assert.equal(hosts[0].description, "");
+});
+
+function toastHarness(scope = () => "tenant|A") {
+  const shown: Array<{ message: string; error: boolean }> = [];
+  let error = false;
+  const runAction = createRunAction({
+    getContext: scope,
+    getGeneration: () => "",
+    setBusyAction: () => {},
+    setToast: (message) => shown.push({ message, error }),
+    setToastError: (value) => {
+      error = value;
+    },
+    addActivity: () => {},
+    setConnection: () => {},
+  });
+  return { runAction, shown };
+}
+
+test("an older success never replaces a newer unclosed error (A, B fails, A finishes)", async () => {
+  const { runAction, shown } = toastHarness();
+  let finishA!: (v: string) => void;
+  const a = runAction("a", "Lưu A", () => new Promise<string>((r) => (finishA = r)));
+  await runAction("b", "Lưu B", async () => {
+    throw new Error("hỏng");
+  });
+  finishA("ok");
+  await a;
+  const last = shown[shown.length - 1];
+  assert.match(last.message, /Lưu B thất bại/);
+  assert.equal(last.error, true);
+});
+
+test("an older failure does not replace a newer success notice", async () => {
+  const { runAction, shown } = toastHarness();
+  let failA!: (e: Error) => void;
+  const a = runAction("a", "Lưu A", () => new Promise<string>((_, rej) => (failA = rej)));
+  await runAction("b", "Lưu B", async () => "ok");
+  failA(new Error("muộn"));
+  await a;
+  assert.doesNotMatch(shown[shown.length - 1].message, /Lưu A thất bại/);
+});
+
+test("OBS source created for session A is neither copied nor shown after switching to B", async (t) => {
+  let scope = "tenant|A";
+  const { runAction, shown } = toastHarness(() => scope);
+  const written: string[] = [];
+  let finish!: (v: unknown) => void;
+  t.mock.method(api, "createOBSBrowserSource", () => new Promise((r) => (finish = r)));
+  const prompts: string[] = [];
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { clipboard: { writeText: async (v: string) => written.push(v) } },
+  });
+  (globalThis as any).window = { prompt: (_m: string, v: string) => prompts.push(v) };
+  const toasts: string[] = [];
+  const actions = createBroadcastActions({
+    runAction: runAction as any,
+    getScope: () => scope,
+    activeTenantID: "tenant",
+    selectedStream: { id: "A" } as any,
+    setBroadcastDestinations: () => {},
+    setLiveKitEgress: () => {},
+    setStudioMedia: () => {},
+    setToast: ((m: string) => toasts.push(m)) as any,
+    setCommentRelayGrants: () => {},
+  });
+  const pending = actions.copyOBSBrowserSource();
+  scope = "tenant|B";
+  finish({ url: "https://obs.example/secret-A", width: 1920, height: 1080 });
+  await pending;
+  assert.deepEqual(written, []);
+  assert.deepEqual(prompts, []);
+  assert.deepEqual(toasts, []);
+  assert.equal(
+    shown.some((item) => item.message.includes("secret-A")),
+    false,
+  );
 });

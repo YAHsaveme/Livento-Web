@@ -28,7 +28,7 @@
     "typecheck": "tsc --noEmit",
     "test:visual:fault-isolation": "node tools/test-fault-isolation.cjs",
     "test:visual:authoring-quality": "node tools/visual-check-authoring-quality.cjs",
-    "test:visual:ux-web-batch1": "node tools/test-ux-web-batch1.cjs"
+    "test:visual:ux-web-batch1": "node tools/test-ux-web-batch1.cjs && node tools/test-ux-web-batch1-app.cjs"
   },
   "dependencies": {
     "@livento/web-contract": "file:../../packages/contracts",

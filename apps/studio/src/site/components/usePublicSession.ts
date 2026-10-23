@@ -2,8 +2,11 @@ import { useEffect, useState } from "react";
 import { api } from "../../api";
 import { subscribeAccessToken } from "../../api/transport";
 
+// undefined = still checking: callers show neither Login nor Studio yet.
 export function usePublicSession() {
-  const [authenticated, setAuthenticated] = useState(Boolean(api.token));
+  const [authenticated, setAuthenticated] = useState<boolean | undefined>(
+    api.token ? true : undefined,
+  );
   useEffect(() => {
     let active = true;
     const update = () => {
@@ -14,7 +17,7 @@ export function usePublicSession() {
       void api
         .refreshSession()
         .then(update)
-        .catch(() => undefined);
+        .catch(() => active && setAuthenticated(false));
     return () => {
       active = false;
       unsubscribe();

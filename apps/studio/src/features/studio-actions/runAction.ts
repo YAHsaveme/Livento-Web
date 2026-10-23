@@ -49,6 +49,9 @@ export interface ActionFx {
 let latest = 0;
 let busyOwner = 0;
 let busyScope = "";
+// Toast ownership: every action takes a sequence number when it first writes a toast. A result
+// from an older action never replaces a newer notice (including an unclosed newer error).
+let toastSeq = 0;
 
 export function createRunAction(deps: RunActionDeps) {
   async function runAction<T>(
@@ -72,9 +75,15 @@ export function createRunAction(deps: RunActionDeps) {
       issuedGeneration === "" ||
       deps.getGeneration === undefined ||
       deps.getGeneration() === issuedGeneration;
+    const mySeq = ++toastSeq;
+    const showToast = (message: string, isError: boolean) => {
+      if (mySeq !== toastSeq) return;
+      deps.setToastError?.(isError);
+      deps.setToast(message);
+    };
     const fx: ActionFx = {
       toast: (message) => {
-        if (scopeSame() && generationSame()) deps.setToast(message);
+        if (scopeSame() && generationSame()) showToast(message, false);
       },
       current: () => scopeSame() && generationSame(),
     };
@@ -90,8 +99,7 @@ export function createRunAction(deps: RunActionDeps) {
         busyScope = issuedScope ?? deps.getContext?.() ?? "";
       }
       if (ownedToken === undefined) deps.setBusyAction(key);
-      deps.setToastError?.(false);
-      deps.setToast(`${label}…`);
+      showToast(`${label}…`, false);
     } else if (ownedToken !== undefined && ownedToken === latest) {
       busyOwner = 0;
       deps.setBusyAction(null); // the busy taken in the old context must not linger here
@@ -100,8 +108,7 @@ export function createRunAction(deps: RunActionDeps) {
       const result = await action(fx);
       if (!fx.current()) return result;
       onSuccess?.(result, fx);
-      deps.setToastError?.(false);
-      deps.setToast(actionSuccessMessage(key, label, result));
+      showToast(actionSuccessMessage(key, label, result), false);
       deps.addActivity(label, "LIVENTO đã xác nhận thao tác.", "frontend", "good");
       return result;
     } catch (error) {
@@ -114,14 +121,12 @@ export function createRunAction(deps: RunActionDeps) {
             : error.kind === "uncorrelated"
               ? "Phản hồi không khớp lệnh đã gửi; chưa xác nhận kết quả."
               : "Chưa xác nhận kết quả lệnh. Hãy làm mới trạng thái trước khi thử lại; hệ thống không gửi lại tự động.";
-        deps.setToastError?.(true);
-        deps.setToast(`${label}: ${note}`);
+        showToast(`${label}: ${note}`, true);
         deps.addActivity(label, note, "frontend", "warn");
         return undefined;
       }
       const message = error instanceof Error ? error.message : "Lỗi không xác định";
-      deps.setToastError?.(true);
-      deps.setToast(`${label} thất bại: ${message}`);
+      showToast(`${label} thất bại: ${message}`, true);
       deps.addActivity(label, message, "frontend", "danger");
       return undefined;
     } finally {

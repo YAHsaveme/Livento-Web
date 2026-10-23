@@ -23,7 +23,7 @@ function checkSession() {
 }
 
 export function usePublicSession() {
-  const [authenticated, setAuthenticated] = useState(false);
+  const [authenticated, setAuthenticated] = useState<boolean | undefined>(undefined);
   useEffect(() => {
     let active = true;
     void checkSession().then((value) => {
@@ -38,6 +38,7 @@ export function usePublicSession() {
 
 export function SessionActions() {
   const authenticated = usePublicSession();
+  if (authenticated === undefined) return null;
   return authenticated ? (
     <a className="button button-primary" href="/studio">
       Vào Studio
