@@ -7,7 +7,7 @@ import { SupportChat } from "./SupportChat";
 const { email, hotlineHref, hotlineLabel } = liventoBrand.support;
 const storageKey = "livento.support.collapsed";
 export function SupportDock() {
-  const authenticated = usePublicSession();
+  const authenticated = usePublicSession({ probe: false });
   const [open, setOpen] = useState(() => {
     try {
       return localStorage.getItem(storageKey) === "false";

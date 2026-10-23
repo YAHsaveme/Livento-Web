@@ -3,9 +3,11 @@ import { api } from "../../api";
 import { subscribeAccessToken } from "../../api/transport";
 
 // undefined = still checking: callers show neither Login nor Studio yet.
-export function usePublicSession() {
+// `probe: false` only follows the token that already exists (no refresh request): for UI that
+// must stay silent on screens where the app itself decides about the session (e.g. Studio).
+export function usePublicSession({ probe = true }: { probe?: boolean } = {}) {
   const [authenticated, setAuthenticated] = useState<boolean | undefined>(
-    api.token ? true : undefined,
+    api.token ? true : probe ? undefined : false,
   );
   useEffect(() => {
     let active = true;
@@ -13,7 +15,7 @@ export function usePublicSession() {
       if (active) setAuthenticated(Boolean(api.token));
     };
     const unsubscribe = subscribeAccessToken(update);
-    if (!api.token)
+    if (probe && !api.token)
       void api
         .refreshSession()
         .then(update)
@@ -22,6 +24,6 @@ export function usePublicSession() {
       active = false;
       unsubscribe();
     };
-  }, []);
+  }, [probe]);
   return authenticated;
 }
