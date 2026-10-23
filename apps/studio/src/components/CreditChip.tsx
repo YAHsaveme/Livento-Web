@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Coins, TriangleAlert, X } from "lucide-react";
 import { creditConversionText, formatCredit } from "@livento/web-contract";
 import type { LiveCreditState } from "../types";
-import { creditPresentation, spokenCredit } from "./creditState";
+import { creditPresentation, shouldRestoreFocus, spokenCredit } from "./creditState";
 
 export function CreditChip({
   state,
@@ -39,8 +39,7 @@ export function CreditChip({
     if (!open) return;
     const outside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) {
-        pinned.current = false;
-        setOpen(false);
+        close(shouldRestoreFocus(event.target, root.current?.contains(document.activeElement)));
       }
     };
     document.addEventListener("pointerdown", outside);

@@ -113,18 +113,18 @@ test("overview leads with commercial KPIs in the agreed five-second scan order",
     [
       "paid_revenue",
       "paid_transactions",
+      "livestream_live",
       "total_users",
       "new_users",
-      "studio_active_users",
       "website_visitors",
-      "studio_online",
-      "livestream_live",
       "feedback_count",
+      "studio_active_users",
+      "studio_online",
     ],
   );
   assert.equal(model.cards[0].value, 0);
   assert.equal(model.cards[0].availability, "available");
-  assert.equal(model.cards.at(-1)?.value, 5);
+  assert.equal(model.cards.find((card) => card.id === "feedback_count")?.value, 5);
 });
 
 test("one failed data family stays isolated and never blanks measured business results", () => {
@@ -257,7 +257,7 @@ test("loading and permission failures stay distinct and never produce a false al
 
 test("livestream card states exactly what is measured instead of claiming confirmed external broadcast", () => {
   const card = buildOverviewModel(sources()).cards.find((item) => item.id === "livestream_live");
-  assert.equal(card?.label, "Phiên đang ở trạng thái live");
+  assert.equal(card?.label, "Phiên đang live");
   assert.match(card?.helper || "", /chưa xác nhận tín hiệu phát ra nền tảng/i);
 });
 
@@ -274,7 +274,7 @@ test("overview uses one concise live status and keeps legacy navigation inside a
   assert.match(view, /aria-busy=/);
   assert.equal((view.match(/role="status"/g) || []).length, 1);
   assert.match(view, /Khoảng thời gian/);
-  assert.match(view, /Trạng thái gần thời gian thực/);
+  assert.match(view, /Đang hoạt động/);
   assert.match(dashboard, /<section\s+className="platform-admin__legacy-detail"/);
   assert.match(dashboard, /id="admin-legacy-title"/);
   assert.ok(dashboard.indexOf('role="tablist"') > dashboard.indexOf('id="admin-legacy-title"'));

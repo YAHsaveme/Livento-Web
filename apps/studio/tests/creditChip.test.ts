@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { creditPresentation, spokenCredit } from "../src/components/creditState.ts";
+import {
+  creditPresentation,
+  shouldRestoreFocus,
+  spokenCredit,
+} from "../src/components/creditState.ts";
 import { liveCreditForTenant, parseLiveCreditSummary } from "../src/api/liveCredits.ts";
 
 test("chip distinguishes loading, outage, permissions and disabled without inventing zero", () => {
@@ -41,4 +45,12 @@ test("workspace switches never expose previous balance; Vietnamese accessible nu
   assert.equal(creditPresentation(liveCreditForTenant(entry, "a")).amount, "4,5");
   assert.equal(spokenCredit("1.250,4"), "1250 phẩy 4");
   assert.equal(spokenCredit("−<0,1"), "âm dưới 0 phẩy 1");
+});
+test("outside click returns focus to chip unless it hits another interactive element", () => {
+  const plain = { closest: () => null };
+  const button = { closest: () => ({}) };
+  assert.equal(shouldRestoreFocus(plain, true), true);
+  assert.equal(shouldRestoreFocus(button, true), false);
+  assert.equal(shouldRestoreFocus(plain, false), false);
+  assert.equal(shouldRestoreFocus(null, true), true);
 });

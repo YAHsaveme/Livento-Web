@@ -1,4 +1,4 @@
-import { creditConversionText, formatCredit } from "@livento/web-contract";
+import { creditConversionText, formatCredit, formatCreditAmount } from "@livento/web-contract";
 import { ArrowRight, Building2, Check, LoaderCircle, ShieldCheck } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
@@ -242,7 +242,9 @@ export function CheckoutPage() {
                   {plan.product_kind === "topup"
                     ? "Chỉ cộng credit, không thay đổi gói đang dùng."
                     : plan.billing_period_unit === "day"
-                      ? "Live thử với 5 credit"
+                      ? Number.isFinite(plan.live_credit_minutes)
+                        ? `Live thử với ${formatCreditAmount(plan.live_credit_minutes)} credit`
+                        : "Live thử"
                       : creditBenefitText(plan.description, plan)}
                 </p>
                 {creditMinutes(plan) !== null && (

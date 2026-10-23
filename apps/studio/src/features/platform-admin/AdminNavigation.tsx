@@ -2,42 +2,64 @@ export const adminNavigationItems = [
   ["overview", "Tổng quan"],
   ["revenue", "Doanh thu & giao dịch"],
   ["users", "Khách hàng"],
-  ["merchants", "Doanh nghiệp"],
-  ["feedback", "Phản hồi"],
+  ["merchants", "Cửa hàng"],
   ["customer-care", "Chăm sóc khách hàng"],
   ["web-analytics", "Website"],
-  ["studio-usage", "Mức sử dụng Studio"],
-  ["realtime", "Đang hoạt động"],
+  ["studio-usage", "Studio"],
   ["geography", "Khu vực"],
   ["livestream", "Livestream"],
   ["ai-quality", "Chất lượng AI"],
-  ["credit-costs", "Chi phí & tín dụng"],
-  ["data-quality", "Chất lượng dữ liệu"],
+  ["notifications", "Thông báo"],
+  ["credit-costs", "Credit & chi phí"],
   ["avatars", "Avatar"],
-  ["audit-security", "Nhật ký & bảo mật"],
+  ["authoring-settings", "Cấu hình kịch bản"],
+  ["data-quality", "Chất lượng dữ liệu"],
+  ["audit-security", "Nhật ký quản trị"],
 ] as const;
 
 export type AdminNavigationItem = (typeof adminNavigationItems)[number];
-export type AdminViewID = AdminNavigationItem[0];
-export const businessNavigationItems = adminNavigationItems.slice(
-  0,
-  6,
-) as readonly AdminNavigationItem[];
-export const growthNavigationItems = adminNavigationItems.slice(
-  0,
-  10,
-) as readonly AdminNavigationItem[];
+/** Views reached from "Chăm sóc khách hàng" (tabs), not from the menu. */
+export type AdminSubViewID = "feedback" | "survey";
+export type AdminViewID = AdminNavigationItem[0] | AdminSubViewID;
 export const fullNavigationItems = adminNavigationItems as readonly AdminNavigationItem[];
 
+/** The menu entry that owns a view (tabs live under their parent). */
+export const navigationOwner = (view: AdminViewID): AdminNavigationItem[0] =>
+  view === "feedback" || view === "survey" ? "customer-care" : view;
+
+/**
+ * Views whose data producer may not exist yet. They stay out of the menu until the API actually
+ * answers (see PlatformAdminDashboard), so a missing producer is never shown as an error.
+ */
+export const capabilityGatedViews = ["studio-usage", "geography"] as const;
+export type CapabilityGatedView = (typeof capabilityGatedViews)[number];
+
+const pick = (...ids: AdminNavigationItem[0][]) =>
+  ids.map((id) => adminNavigationItems.find(([item]) => item === id)!);
+// A null label is a single top-level entry: its own name is the heading.
 export const adminNavigationGroups = [
-  { id: "business", label: "Kinh doanh", items: adminNavigationItems.slice(0, 6) },
-  { id: "growth", label: "Tăng trưởng", items: adminNavigationItems.slice(6, 10) },
-  { id: "operations", label: "Sản phẩm & vận hành", items: adminNavigationItems.slice(10, 13) },
-  { id: "governance", label: "Quản trị", items: adminNavigationItems.slice(13) },
+  { id: "overview", label: null, items: pick("overview") },
+  {
+    id: "business",
+    label: "Kinh doanh",
+    items: pick("revenue", "users", "merchants", "customer-care"),
+  },
+  {
+    id: "analytics",
+    label: "Phân tích",
+    items: pick("web-analytics", "studio-usage", "geography"),
+  },
+  { id: "operations", label: "Vận hành", items: pick("livestream", "ai-quality", "notifications") },
+  { id: "credit", label: null, items: pick("credit-costs") },
+  {
+    id: "system",
+    label: "Hệ thống",
+    items: pick("avatars", "authoring-settings", "data-quality", "audit-security"),
+  },
 ] as const;
 
 export function AdminNavigation({
-  active,
+  active: activeView,
   onChange,
   items = adminNavigationItems,
 }: {
@@ -45,29 +67,40 @@ export function AdminNavigation({
   onChange: (view: AdminViewID) => void;
   items?: readonly AdminNavigationItem[];
 }) {
+  const active = navigationOwner(activeView);
+  const groups = adminNavigationGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(([id]) => items.some(([included]) => included === id)),
+    }))
+    .filter((group) => group.items.length > 0);
   return (
     <nav className="platform-admin__navigation" aria-label="Khu vực quản trị">
       <div className="platform-admin__navigation-groups">
-        {adminNavigationGroups.map((group) => (
-          <section key={group.id} aria-labelledby={`admin-nav-${group.id}`}>
-            <h2 className="platform-admin__navigation-group-label" id={`admin-nav-${group.id}`}>
-              {group.label}
-            </h2>
+        {groups.map((group) => (
+          <section
+            key={group.id}
+            aria-labelledby={group.label ? `admin-nav-${group.id}` : undefined}
+            aria-label={group.label ? undefined : group.items[0][1]}
+          >
+            {group.label ? (
+              <h2 className="platform-admin__navigation-group-label" id={`admin-nav-${group.id}`}>
+                {group.label}
+              </h2>
+            ) : null}
             <ul>
-              {group.items
-                .filter(([id]) => items.some(([included]) => included === id))
-                .map(([id, label]) => (
-                  <li key={id}>
-                    <button
-                      data-admin-view={id}
-                      type="button"
-                      aria-current={active === id ? "page" : undefined}
-                      onClick={() => onChange(id)}
-                    >
-                      {label}
-                    </button>
-                  </li>
-                ))}
+              {group.items.map(([id, label]) => (
+                <li key={id}>
+                  <button
+                    data-admin-view={id}
+                    type="button"
+                    aria-current={active === id ? "page" : undefined}
+                    onClick={() => onChange(id)}
+                  >
+                    {label}
+                  </button>
+                </li>
+              ))}
             </ul>
           </section>
         ))}
@@ -75,17 +108,23 @@ export function AdminNavigation({
       <label className="platform-admin__navigation-compact">
         Khu vực quản trị
         <select value={active} onChange={(event) => onChange(event.target.value as AdminViewID)}>
-          {adminNavigationGroups.map((group) => (
-            <optgroup key={group.id} label={group.label}>
-              {group.items
-                .filter(([id]) => items.some(([included]) => included === id))
-                .map(([id, label]) => (
+          {groups.map((group) =>
+            group.label ? (
+              <optgroup key={group.id} label={group.label}>
+                {group.items.map(([id, label]) => (
                   <option key={id} value={id}>
                     {label}
                   </option>
                 ))}
-            </optgroup>
-          ))}
+              </optgroup>
+            ) : (
+              group.items.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))
+            ),
+          )}
         </select>
       </label>
     </nav>

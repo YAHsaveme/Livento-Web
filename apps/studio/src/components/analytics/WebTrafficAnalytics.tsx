@@ -37,23 +37,52 @@ function Breakdown({
   );
 }
 
-export function WebTrafficAnalytics({ report }: { report: WebTrafficReport | null }) {
+export function WebTrafficAnalytics({
+  report,
+  onRetry,
+}: {
+  report: WebTrafficReport | "error" | null;
+  onRetry?: () => void;
+}) {
+  if (report === "error") {
+    return (
+      <section className="web-traffic web-traffic--unavailable" role="alert">
+        <ShieldCheck size={24} aria-hidden="true" />
+        <div>
+          <h2>Không tải được dữ liệu</h2>
+          {onRetry ? (
+            <button type="button" onClick={onRetry}>
+              Thử lại
+            </button>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
   if (!report) {
     return (
       <section className="web-traffic web-traffic--unavailable">
         <ShieldCheck size={24} aria-hidden="true" />
         <div>
-          <h2>Traffic website chưa được bật</h2>
-          <p>
-            Kết nối workspace báo cáo và bật first-party analytics để xem số liệu thật. LIVENTO
-            không thay thế bằng dữ liệu mẫu.
-          </p>
+          <h2>Chưa bật đo lường</h2>
+          <p>Chỉ tính lượt truy cập đã đồng ý đo lường.</p>
         </div>
       </section>
     );
   }
 
   const { summary } = report;
+  if (summary.page_views === 0 && summary.sessions === 0 && summary.unique_visitors === 0) {
+    return (
+      <section className="web-traffic web-traffic--unavailable">
+        <ShieldCheck size={24} aria-hidden="true" />
+        <div>
+          <h2>Chưa có lượt truy cập trong kỳ</h2>
+          <p>Chỉ tính lượt truy cập đã đồng ý đo lường.</p>
+        </div>
+      </section>
+    );
+  }
   const maximumViews = Math.max(1, ...report.points.map((point) => point.page_views));
   const kpis = [
     {
@@ -87,7 +116,7 @@ export function WebTrafficAnalytics({ report }: { report: WebTrafficReport | nul
       <header className="web-traffic__header">
         <div>
           <span>
-            <ShieldCheck size={15} aria-hidden="true" /> Dữ liệu first-party đã chấp thuận
+            <ShieldCheck size={15} aria-hidden="true" /> Chỉ tính lượt truy cập đã đồng ý đo lường
           </span>
           <h2 id="web-traffic-title">Hành trình trên website</h2>
           <p>Visitor, phiên và thao tác thực tế; không fingerprint hoặc đọc nội dung biểu mẫu.</p>

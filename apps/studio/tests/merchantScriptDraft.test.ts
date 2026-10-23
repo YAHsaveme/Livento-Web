@@ -15,6 +15,7 @@ import {
   readScriptDraft,
   writeScriptDraft,
   clearScriptDrafts,
+  readScriptDraftOrigins,
 } from "../src/features/studio-actions/scriptDraftStorage.ts";
 
 test("every script state has a plain Vietnamese label", () => {
@@ -44,6 +45,25 @@ test("draft recovery is scoped to tenant/session/preparation and the server text
     assert.equal(readScriptDraft("tenant:other:set", "P", "server text"), null);
     assert.equal(readScriptDraft("tenant:session:new-set", "P", "server text"), null);
     assert.equal(readScriptDraft("tenant:session:set", "P", "new server version"), null);
+    assert.equal(readScriptDraftOrigins("tenant:session:set", "P", "server text"), null);
+    writeScriptDraft(
+      "tenant:session:set",
+      "P",
+      "server text",
+      ["manual", "edited AI\n\nparagraph"],
+      [null, 7],
+    );
+    assert.deepEqual(readScriptDraftOrigins("tenant:session:set", "P", "server text"), [null, 7]);
+    assert.deepEqual(readScriptDraft("tenant:session:set", "P", "server text"), [
+      "manual",
+      "edited AI\n\nparagraph",
+    ]);
+    assert.equal(readScriptDraftOrigins("tenant:other:set", "P", "server text"), null);
+    assert.equal(readScriptDraftOrigins("tenant:session:set", "P", "changed server text"), null);
+    writeScriptDraft("tenant:session:set", "P", "server text", ["old edit"], ["recovered"]);
+    assert.deepEqual(readScriptDraftOrigins("tenant:session:set", "P", "server text"), [
+      "recovered",
+    ]);
     values.set("unrelated", "keep");
     clearScriptDrafts();
     assert.equal(values.size, 1);

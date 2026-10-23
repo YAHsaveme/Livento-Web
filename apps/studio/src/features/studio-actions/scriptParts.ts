@@ -15,6 +15,36 @@ export function joinParts(parts: string[]): string {
     .join("\n\n");
 }
 
+export interface ScriptBlock {
+  text: string;
+  segmentIndex?: number;
+  recovered?: boolean;
+}
+
+interface SourcePart {
+  segment_index: number;
+  display_text: string;
+}
+
+// Keep an AI segment intact, including its paragraph breaks. Identity travels with a block
+// when it is edited or moved, so rewriting never targets a neighbour by its screen position.
+export function scriptBlocks(text: string, source: SourcePart[]): ScriptBlock[] {
+  if (
+    source.length &&
+    joinParts(source.flatMap((part) => splitParts(part.display_text))) ===
+      joinParts(splitParts(text))
+  )
+    return source.map((part) => ({ text: part.display_text, segmentIndex: part.segment_index }));
+  return splitParts(text).map((text) => (source.length ? { text, recovered: true } : { text }));
+}
+
+export function blockNeedsConfirmation(block: ScriptBlock, source: SourcePart[]): boolean {
+  return (
+    block.segmentIndex !== undefined &&
+    block.text !== source.find((part) => part.segment_index === block.segmentIndex)?.display_text
+  );
+}
+
 // What the person sees above a part. Position decides the meaning: the first part of the first
 // product opens the whole live, the last part of the last product closes it.
 export function partLabel(

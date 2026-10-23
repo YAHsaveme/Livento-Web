@@ -1,5 +1,24 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { partRepairMessage } from "../src/features/studio-actions/partRepairMessages.ts";
+
+test("rewrite failures give a short recovery message without exposing Runtime codes", () => {
+  for (const code of [
+    "part_content_rejected",
+    "part_budget_unavailable",
+    "part_provider_timeout",
+    "part_model_budget_exhausted",
+    "part_provider_unavailable",
+    "unknown",
+    undefined,
+  ]) {
+    const message = partRepairMessage(code);
+    assert.match(message, /giữ bản hiện tại/);
+    assert.match(message, /sửa tay hoặc thử lại/);
+    assert.doesNotMatch(message, /part_|unknown/);
+  }
+  assert.match(partRepairMessage("part_source_changed"), /tải lại/);
+});
 import {
   partRepairKey,
   finishPartRepair,

@@ -142,7 +142,9 @@ function PlanCard({ plan }: { plan: ServicePlan }) {
         {plan.code === "free"
           ? "Mô phỏng"
           : plan.billing_period_unit === "day"
-            ? "Live thử với 5 credit"
+            ? Number.isFinite(plan.live_credit_minutes)
+              ? `Live thử với ${formatCreditAmount(plan.live_credit_minutes)} credit`
+              : "Live thử"
             : creditBenefitText(plan.description, plan)}
       </p>
       <div className="pricing-price-block">

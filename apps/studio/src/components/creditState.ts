@@ -32,3 +32,15 @@ export function spokenCredit(amount: string) {
     .replaceAll(".", "")
     .replace(",", " phẩy ");
 }
+
+/** Outside click while focus is inside the popover: return focus to the chip unless the click lands on another interactive element. */
+export function shouldRestoreFocus(
+  target: EventTarget | null,
+  focusInside: boolean | undefined,
+): boolean {
+  if (!focusInside) return false;
+  const el = target as { closest?: (s: string) => unknown } | null;
+  return !el?.closest?.(
+    "a[href],button,input,select,textarea,summary,[tabindex],[contenteditable]",
+  );
+}
