@@ -77,7 +77,7 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
               .waitFor();
             await page.getByRole("button", { name: "Bắt đầu chuẩn bị", exact: true }).click();
           }
-          await page.getByText("KOL AI", { exact: true }).last().waitFor();
+          await page.getByText("Người dẫn AI", { exact: true }).last().waitFor();
           await page.waitForFunction(
             () => document.querySelector(".studio-script-field textarea")?.disabled,
           );

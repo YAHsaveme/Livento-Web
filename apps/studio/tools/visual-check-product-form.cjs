@@ -79,7 +79,7 @@ createRoot(document.getElementById('fixture')).render(React.createElement(Host))
       await page.waitForFunction(() => window.notice);
       assert.equal(
         await page.evaluate(() => window.notice),
-        "Đã lưu sản phẩm và thông tin cho KOL AI.",
+        "Đã lưu sản phẩm và thông tin cho người dẫn AI.",
       );
       const calls = await page.evaluate(() => window.calls);
       assert.equal(calls[0], "create:Áo cotton:100000:Livento");

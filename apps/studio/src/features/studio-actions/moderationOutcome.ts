@@ -13,7 +13,7 @@ export const notDeliveredReasonLabels: Record<string, string> = {
   session_not_live: "phiên chưa hoặc không còn phát trực tiếp",
   binding_inactive: "phiên đang phát không còn khớp với bình luận này",
   missing_original_time: "thiếu thời điểm gốc của bình luận",
-  no_canonical_message: "không còn bản gốc của bình luận để chuyển cho KOL AI",
+  no_canonical_message: "không còn bản gốc của bình luận để chuyển cho người dẫn AI",
 };
 
 export function approvalOutcome(
@@ -31,15 +31,15 @@ export function approvalOutcome(
     return {
       kind: "not_delivered",
       reason,
-      label: "Đã duyệt · không chuyển cho KOL AI",
-      detail: `Quyết định duyệt đã được lưu nhưng bình luận không được chuyển cho KOL AI: ${why}.`,
+      label: "Đã duyệt · không chuyển cho người dẫn AI",
+      detail: `Quyết định duyệt đã được lưu nhưng bình luận không được chuyển cho người dẫn AI: ${why}.`,
     };
   }
   return {
     kind: "awaiting_delivery",
     label: "Đã duyệt · chưa xác nhận đã chuyển",
     detail:
-      "Quyết định duyệt đã được lưu. Duyệt không có nghĩa là KOL AI đã nhận hay đã trả lời bình luận này.",
+      "Quyết định duyệt đã được lưu. Duyệt không có nghĩa là người dẫn AI đã nhận hay đã trả lời bình luận này.",
   };
 }
 

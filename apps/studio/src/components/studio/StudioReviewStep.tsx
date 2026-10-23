@@ -66,7 +66,11 @@ export function StudioReviewStep({
         <div className="studio-review-checks">
           <ReviewCheck
             icon={Volume2}
-            label={voiceProfileName ? `Giọng KOL: ${voiceProfileName}` : "KOL AI và giọng mặc định"}
+            label={
+              voiceProfileName
+                ? `Giọng người dẫn: ${voiceProfileName}`
+                : "Người dẫn AI và giọng mặc định"
+            }
             ready={isRuntimeActive}
           />
           <ReviewCheck icon={FileText} label="Nội dung đã duyệt" ready={isCatalogReady} />

@@ -142,7 +142,7 @@ export function validateFields(values: Record<string, string>, extra: string): s
         return `Mục “${field.label}”: có dòng dài quá ${claimMaxLength} ký tự. Hãy tách thành hai dòng.`;
     }
   }
-  if (total === 0) return "Hãy điền ít nhất một thông tin để KOL AI có gì để giới thiệu.";
+  if (total === 0) return "Hãy điền ít nhất một thông tin để người dẫn AI có gì để giới thiệu.";
   if (total > maxClaimsPerProduct)
     return `Mỗi sản phẩm tối đa ${maxClaimsPerProduct} dòng thông tin (hiện có ${total}). Hãy gộp bớt các dòng gần giống nhau.`;
   return "";

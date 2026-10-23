@@ -16,7 +16,7 @@ export const mockAvatarCatalog: AvatarCatalogItem[] = [
   {
     id: "00000000-0000-4000-8000-0000000000a2",
     slug: "nu-mac-dinh",
-    display_name: "Nữ mặc định",
+    display_name: "Trúc Ly",
     gender: "female",
     language: "vi",
     sample_line: "Chào cả nhà, mình là Trúc Ly. Mình rất vui được giới thiệu sản phẩm cho bạn.",

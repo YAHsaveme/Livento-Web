@@ -43,7 +43,7 @@ export function createVoicesActions(context: VoicesContext) {
     setVoiceProfilesState("loading");
     const profiles = await runAction(
       "tts-voice-profile-refresh",
-      "Tải lại danh sách giọng KOL",
+      "Tải lại danh sách giọng người dẫn",
       () => api.listTTSVoiceProfiles(activeTenantID),
     );
     if (!profiles) {
@@ -70,7 +70,7 @@ export function createVoicesActions(context: VoicesContext) {
     const { idempotencyKey, ...profileInput } = input;
     const result = await runAction(
       "tts-voice-profile-create",
-      input.preset ? "Tạo giọng KOL mẫu" : "Tạo giọng KOL từ audio",
+      input.preset ? "Tạo giọng người dẫn mẫu" : "Tạo giọng người dẫn từ audio",
       () => api.createTTSVoiceProfile(activeTenantID, profileInput, idempotencyKey),
     );
     if (!result) return false;
@@ -84,7 +84,7 @@ export function createVoicesActions(context: VoicesContext) {
   }
 
   async function deleteVoiceProfile(profileID: string) {
-    const removed = await runAction("tts-voice-profile-delete", "Xóa giọng KOL", async () => {
+    const removed = await runAction("tts-voice-profile-delete", "Xóa giọng người dẫn", async () => {
       await api.deleteTTSVoiceProfile(activeTenantID, profileID);
       return true;
     });

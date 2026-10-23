@@ -280,7 +280,7 @@ test("an approved chat item without a non-delivery event never claims delivery o
     assert.match(outcome.kind === "none" ? "" : outcome.label, /chưa xác nhận đã chuyển/);
     assert.match(
       outcome.kind === "none" ? "" : outcome.detail,
-      /không có nghĩa là KOL AI đã nhận hay đã trả lời/,
+      /không có nghĩa là người dẫn AI đã nhận hay đã trả lời/,
     );
   }
 });
@@ -301,7 +301,7 @@ test("approved_not_delivered shows a distinct Vietnamese reason for every API re
     assert.equal(outcome.kind, "not_delivered");
     if (outcome.kind !== "not_delivered") return;
     assert.equal(outcome.reason, reason);
-    assert.match(outcome.label, /không chuyển cho KOL AI/);
+    assert.match(outcome.label, /không chuyển cho người dẫn AI/);
     assert.doesNotMatch(outcome.detail, new RegExp(reason));
     details.add(outcome.detail);
   }

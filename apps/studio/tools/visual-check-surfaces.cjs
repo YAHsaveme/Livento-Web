@@ -161,7 +161,7 @@ async function main() {
       baseURL: studioBaseURL,
       path: "/studio",
       selector: ".guided-studio",
-      requiredText: ["Tài khoản", "Đúng phiên", "Bình luận", "KOL AI"],
+      requiredText: ["Tài khoản", "Đúng phiên", "Bình luận", "Người dẫn AI"],
       action: async (page) => {
         await page.locator(".studio-project-card-main").first().click();
         await page.locator(".studio-comment-readiness").waitFor({ state: "visible" });

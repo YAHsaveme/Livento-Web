@@ -22,7 +22,7 @@ export interface VoiceOption {
   label: string;
 }
 
-export const defaultVoiceLabel = "Giọng mặc định của KOL";
+export const defaultVoiceLabel = "Giọng mặc định của người dẫn";
 
 /**
  * Select options. The first one ("") clears the per-session voice so the cast omits voice_id and the API falls back
@@ -150,5 +150,5 @@ export function nextAvatarIndex(
 }
 
 export const lockedReasonText: Record<string, string> = {
-  plan_required: "Cần nâng cấp gói để dùng nhân vật này",
+  plan_required: "Cần nâng cấp gói để dùng diện mạo này",
 };

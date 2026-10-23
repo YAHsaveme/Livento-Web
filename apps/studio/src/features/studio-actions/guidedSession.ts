@@ -59,7 +59,7 @@ export function guidedCreateSignature(
 }
 
 export const guidedErrorMessages: Record<string, string> = {
-  VALIDATION_ERROR: "Thông tin phiên chưa hợp lệ. Hãy kiểm tra KOL và tài khoản đã kết nối.",
+  VALIDATION_ERROR: "Thông tin phiên chưa hợp lệ. Hãy kiểm tra người dẫn và tài khoản đã kết nối.",
   PLATFORM_BINDING_FORBIDDEN: "Kết nối hoặc Page không còn được phép dùng trong workspace này.",
   IDEMPOTENCY_CONFLICT:
     "Yêu cầu tạo phiên đã thay đổi. Hãy kiểm tra phiên đã tạo trước khi thử lại.",
@@ -75,7 +75,7 @@ export const guidedErrorMessages: Record<string, string> = {
     "Facebook đang tạo liên kết Live. Hãy đồng bộ lại sau ít giây.",
   FACEBOOK_LIVE_BINDING_BUSY: "Liên kết Live đang được cập nhật. Hãy thử lại sau ít giây.",
   FACEBOOK_LIVE_BINDING_REQUIRED: "Cần liên kết Facebook Live hợp lệ trước khi bắt đầu chuẩn bị.",
-  READINESS_EVIDENCE_REQUIRED: "Nội dung đã duyệt chưa được gắn vào lượt chạy KOL hiện tại.",
+  READINESS_EVIDENCE_REQUIRED: "Nội dung đã duyệt chưa được gắn vào lượt chạy người dẫn hiện tại.",
   MEDIA_CAPABILITY_REQUIRED: "Phiên đã chuẩn bị; chức năng phát hình tới người xem chưa khả dụng.",
 };
 
@@ -132,7 +132,7 @@ export async function withGuidedErrors<T>(action: () => Promise<T>): Promise<T> 
 
 export function readinessMessage(readiness: StreamReadiness) {
   const labels: Record<string, string> = {
-    runtime_not_active: "KOL chưa hoạt động",
+    runtime_not_active: "Người dẫn chưa hoạt động",
     merchant_binding_required: "Nội dung đã duyệt chưa được gắn vào phiên",
     facebook_live_binding_required: guidedErrorMessages.FACEBOOK_LIVE_BINDING_REQUIRED,
     platform_binding_forbidden: guidedErrorMessages.PLATFORM_BINDING_FORBIDDEN,
@@ -192,7 +192,7 @@ export async function sendOpeningStart(
   const loaded = await client.getAIRuntimeExecution(tenantID, sessionID);
   // Never start an execution the owner has not seen: if the one on screen was replaced, stop.
   if (shownGeneration && shownGeneration !== loaded.state.generation)
-    throw new Error("Phiên KOL AI đã đổi so với màn hình đang xem.");
+    throw new Error("Phiên người dẫn AI đã đổi so với màn hình đang xem.");
   const response = await client.startAIRuntimeOpening(tenantID, sessionID, {
     tenant_id: loaded.state.tenant_id,
     business_session_id: loaded.state.business_session_id,
@@ -201,7 +201,7 @@ export async function sendOpeningStart(
   });
   if (response.outcome.status === "rejected")
     throw new Error(
-      `Máy chủ chưa cho KOL AI mở lời (${response.outcome.reason_code || "bị từ chối"}).`,
+      `Máy chủ chưa cho người dẫn AI mở lời (${response.outcome.reason_code || "bị từ chối"}).`,
     );
   return response.outcome.status;
 }
