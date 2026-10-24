@@ -238,6 +238,7 @@ export function createRuntimeApi(transport: ApiTransport) {
       );
     },
 
+    // Whole-text save (the only one older servers know). Structured fields are never sent here.
     async saveMerchantPreparationDrafts(
       tenantID: string,
       streamSessionID: string,
@@ -248,9 +249,45 @@ export function createRuntimeApi(transport: ApiTransport) {
         revision?: number;
       }>,
     ): Promise<MerchantPreparation> {
+      const body = drafts.map(({ product_id, display_text, spoken_text, revision }) => ({
+        product_id,
+        display_text,
+        ...(spoken_text !== undefined ? { spoken_text } : {}),
+        ...(revision !== undefined ? { revision } : {}),
+      }));
       return transport.request<MerchantPreparation>(
         `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/merchant-preparation/drafts`,
-        { method: "PUT", body: { drafts }, fallbackOnError: false },
+        { method: "PUT", body: { drafts: body }, fallbackOnError: false },
+      );
+    },
+
+    // Structured save uses the same drafts route with exactly ONE draft that has parts. That draft is
+    // only the product, the version it edits, the parts and a retry key: never whole text, spoken text
+    // or a revision (the API answers 400 to a mix, or to more than one draft). Parts the owner added
+    // carry no ids; the server issues them.
+    async saveMerchantPreparationParts(
+      tenantID: string,
+      streamSessionID: string,
+      productID: string,
+      save: {
+        expected_version_id: string;
+        parts: Array<{ part_id?: string; segment_id?: string; display_text: string }>;
+        idempotency_key: string;
+      },
+    ): Promise<MerchantPreparation> {
+      const draft = {
+        product_id: productID,
+        expected_version_id: save.expected_version_id,
+        parts: save.parts.map(({ part_id, segment_id, display_text }) => ({
+          ...(part_id ? { part_id } : {}),
+          ...(segment_id ? { segment_id } : {}),
+          display_text,
+        })),
+        idempotency_key: save.idempotency_key,
+      };
+      return transport.request<MerchantPreparation>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/merchant-preparation/drafts`,
+        { method: "PUT", body: { drafts: [draft] }, fallbackOnError: false },
       );
     },
 
@@ -317,6 +354,8 @@ export function createRuntimeApi(transport: ApiTransport) {
       segmentIndex: number,
       versionID: string,
       key: string,
+      intent?: "recap" | "intro",
+      partID?: string,
     ): Promise<{ workflow_id: string }> {
       return transport.request(
         `/workspaces/${tenantID}/ai-runtime/sessions/${sessionID}/merchant-preparation/regenerate-part`,
@@ -328,6 +367,9 @@ export function createRuntimeApi(transport: ApiTransport) {
             segment_index: segmentIndex,
             version_id: versionID,
             idempotency_key: key,
+            // The stable id is preferred over the index; intent only when the owner chose one.
+            ...(partID ? { part_id: partID } : {}),
+            ...(intent ? { intent } : {}),
           },
         },
       );

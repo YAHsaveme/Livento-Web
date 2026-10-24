@@ -1,7 +1,8 @@
 import type React from "react";
 
 import { partRepairKey, finishPartRepair } from "./pendingPartRepair";
-import { partRepairMessage } from "./partRepairMessages";
+import { partErrorCode, partRepairMessage } from "./partRepairMessages";
+import { saveScriptDrafts } from "./draftSave";
 import type { ActionFx, RunActionOptions } from "./runAction";
 import { api, ApiError } from "../../api";
 import type {
@@ -14,7 +15,9 @@ import type {
   LiveAvatarHealth,
   LiveAvatarMediaToken,
   LiveAvatarSession,
+  MerchantDraftInput,
   MerchantPreparation,
+  PartNeedsIntent,
   ScriptGeneration,
   StreamSession,
 } from "../../types";
@@ -484,13 +487,24 @@ export function createRuntimeActions(context: RuntimeContext) {
     );
   }
 
-  async function saveMerchantPreparationDrafts(
-    drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
-  ): Promise<boolean> {
+  async function saveMerchantPreparationDrafts(drafts: MerchantDraftInput[]): Promise<boolean> {
+    // Structured save is off until the API ships it; then each product is saved on its own.
+    const structured = import.meta.env.VITE_LIVENTO_STRUCTURED_SCRIPT_SAVE === "true";
     const saved = await runAction(
       "merchant-preparation-drafts",
       "Lưu bản thảo kịch bản để rà soát",
-      () => api.saveMerchantPreparationDrafts(activeTenantID, selectedStream.id, drafts),
+      async (fx) =>
+        saveScriptDrafts(
+          api,
+          activeTenantID,
+          selectedStream.id,
+          drafts,
+          structured,
+          undefined,
+          (done) => {
+            if (fx.current()) applyMerchantPreparation(done);
+          },
+        ),
       applyMerchantPreparation,
     );
     return saved !== undefined;
@@ -564,7 +578,9 @@ export function createRuntimeActions(context: RuntimeContext) {
     productID: string,
     segmentIndex: number,
     versionID: string,
-  ): Promise<MerchantPreparation | null> {
+    intent?: "recap" | "intro",
+    partID?: string,
+  ): Promise<MerchantPreparation | PartNeedsIntent | null> {
     const tenantID = activeTenantID,
       sessionID = selectedStream.id;
     const scope = [
@@ -574,20 +590,40 @@ export function createRuntimeActions(context: RuntimeContext) {
       productID,
       segmentIndex,
       versionID,
+      ...(intent ? [intent] : []),
     ];
     const done = await runAction(
       "merchant-part-regenerate",
       "AI soạn lại phần này",
       async (fx) => {
         const requestKey = partRepairKey(scope);
-        const started = await api.regenerateMerchantPart(
-          tenantID,
-          sessionID,
-          productID,
-          segmentIndex,
-          versionID,
-          requestKey,
-        );
+        let started: { workflow_id: string };
+        try {
+          started = await api.regenerateMerchantPart(
+            tenantID,
+            sessionID,
+            productID,
+            segmentIndex,
+            versionID,
+            requestKey,
+            intent,
+            partID,
+          );
+        } catch (error) {
+          const code = partErrorCode(
+            error instanceof ApiError ? error.code : undefined,
+            error instanceof Error ? error.message : undefined,
+          );
+          if (code === "part_brief_unavailable") {
+            finishPartRepair(scope, requestKey);
+            return { needs_intent: true } as const;
+          }
+          if (error instanceof ApiError && code !== (error.code || "").toLowerCase()) {
+            finishPartRepair(scope, requestKey);
+            throw new Error(partRepairMessage(code));
+          }
+          throw error;
+        }
         if (!started.workflow_id)
           throw new Error("Máy chủ chưa trả mã tiến trình soạn. Phần cũ vẫn được giữ.");
         for (let attempt = 0; attempt < 120; attempt++) {
@@ -601,6 +637,9 @@ export function createRuntimeActions(context: RuntimeContext) {
           if (!fx.current()) return null;
           if (status.status === "failed" || status.status === "cancelled") {
             finishPartRepair(scope, requestKey);
+            // An older part with no saved purpose: the screen asks the owner instead of showing an error.
+            if (partErrorCode(status.error_code) === "part_brief_unavailable")
+              return { needs_intent: true } as const;
             throw new Error(partRepairMessage(status.error_code));
           }
           if (status.status === "completed") {

@@ -13,8 +13,7 @@ test("rewrite failures give a short recovery message without exposing Runtime co
     undefined,
   ]) {
     const message = partRepairMessage(code);
-    assert.match(message, /giữ bản hiện tại/);
-    assert.match(message, /sửa tay hoặc thử lại/);
+    assert.match(message, /Nội dung hiện tại được giữ/);
     assert.doesNotMatch(message, /part_|unknown/);
   }
   assert.match(partRepairMessage("part_source_changed"), /tải lại/);
@@ -61,4 +60,20 @@ test("unavailable persistent storage prevents new paid dispatch identity", () =>
     throw new Error("storage blocked");
   };
   assert.throws(() => partRepairKey(["u", "t", "s", "p", 0, "v"], storage), /lưu.*yêu cầu/);
+});
+
+test("API SCRIPT_ codes and job codes map to short, specific messages", async () => {
+  const { partErrorCode } = await import("../src/features/studio-actions/partRepairMessages.ts");
+  assert.equal(partErrorCode("SCRIPT_PART_BRIEF_UNAVAILABLE"), "part_brief_unavailable");
+  assert.equal(partErrorCode("part_brief_unavailable"), "part_brief_unavailable");
+  assert.equal(partErrorCode("API_ERROR", "part_brief_unavailable: x"), "part_brief_unavailable");
+  assert.equal(
+    partRepairMessage("SCRIPT_PART_FACTS_CHANGED"),
+    "Thông tin sản phẩm đã đổi. Hãy cập nhật kịch bản trước khi tạo lại phần này.",
+  );
+  assert.equal(
+    partRepairMessage("SCRIPT_STALE_REVISION"),
+    "Kịch bản đã được cập nhật ở nơi khác. Tải lại để tiếp tục.",
+  );
+  assert.equal(partRepairMessage("stale_revision"), partRepairMessage("SCRIPT_STALE_REVISION"));
 });

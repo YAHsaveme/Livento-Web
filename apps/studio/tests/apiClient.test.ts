@@ -9,6 +9,7 @@ import {
   restoredPreparationBinding,
 } from "../src/features/studio-actions/merchantPreparationReadiness";
 import type { MerchantPreparation } from "../src/types";
+import { saveScriptDrafts } from "../src/features/studio-actions/draftSave";
 import "./studioActions.test";
 import "./tiktokPosting.test";
 import "./oauthCallback.test";
@@ -642,4 +643,287 @@ test("a runtime-named bind receipt becomes ready once stored under the session i
     isMerchantPreparationReady(preparation, receiptForSession(receipt, "session-a"), "session-a"),
     true,
   );
+});
+
+test("structured script save sends one product with only version and parts", async () => {
+  let seen: { url: string; method?: string; body: unknown } | undefined;
+  globalThis.fetch = async (url, options) => {
+    seen = { url: String(url), method: options?.method, body: JSON.parse(String(options?.body)) };
+    return Response.json({ id: "prep" });
+  };
+  await client.saveMerchantPreparationParts("tenant-test", "session-1", "product-1", {
+    expected_version_id: "version:abc",
+    idempotency_key: "key-1",
+    parts: [
+      { display_text: "phần mới" },
+      { part_id: "part:a", segment_id: "segment:a", display_text: "đã có" },
+    ],
+  });
+  assert.match(seen!.url, /merchant-preparation\/drafts$/);
+  assert.equal(seen!.method, "PUT");
+  // Exactly one draft; no whole text, spoken text or revision.
+  assert.deepEqual(seen!.body, {
+    drafts: [
+      {
+        product_id: "product-1",
+        expected_version_id: "version:abc",
+        parts: [
+          { display_text: "phần mới" },
+          { part_id: "part:a", segment_id: "segment:a", display_text: "đã có" },
+        ],
+        idempotency_key: "key-1",
+      },
+    ],
+  });
+});
+
+test("whole-text draft save never carries structured fields", async () => {
+  let body: { drafts: unknown[] } | undefined;
+  globalThis.fetch = async (_url, options) => {
+    body = JSON.parse(String(options?.body));
+    return Response.json({ id: "prep" });
+  };
+  await client.saveMerchantPreparationDrafts("tenant-test", "session-1", [
+    {
+      product_id: "p",
+      display_text: "Văn bản",
+      expected_version_id: "version:abc",
+      parts: [{ display_text: "x" }],
+    } as never,
+  ]);
+  assert.deepEqual(body, { drafts: [{ product_id: "p", display_text: "Văn bản" }] });
+});
+
+test("regenerate sends intent only when the owner chose one", async () => {
+  const bodies: Array<Record<string, unknown>> = [];
+  globalThis.fetch = async (_url, options) => {
+    bodies.push(JSON.parse(String(options?.body)));
+    return Response.json({ workflow_id: "w" });
+  };
+  await client.regenerateMerchantPart("tenant-test", "s", "p", 3, "version:abc", "k1");
+  await client.regenerateMerchantPart(
+    "tenant-test",
+    "s",
+    "p",
+    3,
+    "version:abc",
+    "k2",
+    "recap",
+    "part:a",
+  );
+  assert.equal("intent" in bodies[0], false);
+  assert.equal("part_id" in bodies[0], false);
+  assert.equal(bodies[1].intent, "recap");
+  assert.equal(bodies[1].part_id, "part:a");
+});
+
+test("script save with the flag on sends one structured draft per product, flag off sends text", async () => {
+  const bodies: Array<{ drafts: Array<Record<string, unknown>> }> = [];
+  globalThis.fetch = async (_url, options) => {
+    bodies.push(JSON.parse(String(options?.body)));
+    return Response.json({ id: "prep" });
+  };
+  const drafts = [
+    {
+      product_id: "p1",
+      display_text: "Cả bài",
+      expected_version_id: "script_version:aa11bb22",
+      parts: [{ part_id: "part:aa11bb22", segment_id: "segment:aa11bb22", display_text: "A" }],
+    },
+    {
+      product_id: "p2",
+      display_text: "Cả bài 2",
+      expected_version_id: "script_version:cc33dd44",
+      parts: [{ display_text: "B mới" }],
+    },
+  ];
+  let n = 0;
+  await saveScriptDrafts(client, "tenant-test", "s", drafts, true, () => `key-${++n}`);
+  assert.equal(bodies.length, 2, "one request per product");
+  assert.deepEqual(bodies[0], {
+    drafts: [
+      {
+        product_id: "p1",
+        expected_version_id: "script_version:aa11bb22",
+        parts: [{ part_id: "part:aa11bb22", segment_id: "segment:aa11bb22", display_text: "A" }],
+        idempotency_key: "key-1",
+      },
+    ],
+  });
+  for (const body of bodies) {
+    assert.equal(body.drafts.length, 1);
+    for (const field of ["display_text", "spoken_text", "revision"])
+      assert.equal(field in body.drafts[0], false, field + " is never mixed in");
+  }
+  bodies.length = 0;
+  await saveScriptDrafts(client, "tenant-test", "s", drafts, false);
+  assert.equal(bodies.length, 1);
+  assert.deepEqual(
+    bodies[0].drafts.map((draft) => [draft.product_id, draft.display_text, "parts" in draft]),
+    [
+      ["p1", "Cả bài", false],
+      ["p2", "Cả bài 2", false],
+    ],
+  );
+  // Flag on, but a draft has no parts: the whole-text save is used for everything.
+  bodies.length = 0;
+  await saveScriptDrafts(
+    client,
+    "tenant-test",
+    "s",
+    [drafts[0], { ...drafts[1], parts: [] }],
+    true,
+  );
+  assert.equal(bodies.length, 1);
+  assert.equal("parts" in bodies[0].drafts[0], false);
+});
+
+test("saving several products applies each one that landed and names the one that failed", async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return calls === 1
+      ? Response.json({ id: "prep-after-A" })
+      : Response.json({ code: "SCRIPT_STALE_REVISION", error: "stale_revision" }, { status: 409 });
+  };
+  const draft = (id: string, name: string) => ({
+    product_id: id,
+    product_name: name,
+    display_text: "x",
+    expected_version_id: "script_version:aa11bb22",
+    parts: [{ display_text: "x" }],
+  });
+  const applied: string[] = [];
+  await assert.rejects(
+    saveScriptDrafts(
+      client,
+      "tenant-test",
+      "s",
+      [draft("a", "Áo denim"), draft("b", "Quần kaki")],
+      true,
+      undefined,
+      (preparation) => applied.push(preparation.id),
+    ),
+    (error: unknown) =>
+      error instanceof Error && error.message === "Đã lưu Áo denim; Quần kaki chưa lưu được.",
+  );
+  assert.deepEqual(applied, ["prep-after-A"], "A is applied before B fails");
+  // When the first product itself fails nothing was saved: the original error is kept.
+  calls = 1;
+  await assert.rejects(
+    saveScriptDrafts(client, "tenant-test", "s", [draft("a", "Áo denim")], true),
+    (error: unknown) => error instanceof ApiError && error.status === 409,
+  );
+});
+
+test("a part with only a segment id is sent without a part id", async () => {
+  let body: { drafts: Array<{ parts: unknown[] }> } | undefined;
+  globalThis.fetch = async (_url, options) => {
+    body = JSON.parse(String(options?.body));
+    return Response.json({ id: "prep" });
+  };
+  await client.saveMerchantPreparationParts("tenant-test", "s", "p", {
+    expected_version_id: "script_version:aa11bb22",
+    idempotency_key: "k",
+    parts: [{ segment_id: "segment:aa11bb22", display_text: "Cũ" }],
+  });
+  assert.deepEqual(body!.drafts[0].parts, [{ segment_id: "segment:aa11bb22", display_text: "Cũ" }]);
+});
+
+function pendingStore() {
+  const map = new Map<string, { fingerprint: string; key: string }>();
+  return {
+    get: (name: string) => map.get(name),
+    set: (name: string, value: { fingerprint: string; key: string }) => void map.set(name, value),
+    delete: (name: string) => void map.delete(name),
+    size: () => map.size,
+  };
+}
+
+// A Runtime that replays a key it already committed (idempotent) and refuses an old version.
+function fakeRuntime(dropAfterCommit: Set<string>) {
+  const versions = new Map<string, string>();
+  const receipts = new Map<string, string>();
+  const requests: Array<{ product: string; key: string; version: string }> = [];
+  globalThis.fetch = async (_url, options) => {
+    const draft = JSON.parse(String(options?.body)).drafts[0];
+    requests.push({
+      product: draft.product_id,
+      key: draft.idempotency_key,
+      version: draft.expected_version_id,
+    });
+    const replay = receipts.get(draft.idempotency_key);
+    if (replay) return Response.json({ id: replay, idempotent: true });
+    const current = versions.get(draft.product_id) ?? "script_version:aa11bb22";
+    if (draft.expected_version_id !== current)
+      return Response.json({ code: "SCRIPT_STALE_REVISION" }, { status: 409 });
+    const next = `script_version:${draft.product_id}${requests.length}`;
+    versions.set(draft.product_id, next);
+    receipts.set(draft.idempotency_key, `prep-${draft.product_id}`);
+    if (dropAfterCommit.delete(draft.product_id)) throw new TypeError("network lost");
+    return Response.json({ id: `prep-${draft.product_id}` });
+  };
+  return requests;
+}
+
+const pendingDraft = (id: string, text = "x") => ({
+  product_id: id,
+  product_name: id,
+  display_text: text,
+  expected_version_id: "script_version:aa11bb22",
+  parts: [{ display_text: text }],
+});
+
+test("a save whose answer was lost is retried with the same key and replays", async () => {
+  const requests = fakeRuntime(new Set(["a"]));
+  const store = pendingStore();
+  let counter = 0;
+  const key = () => `key-${++counter}`;
+  const drafts = [pendingDraft("a")];
+  await assert.rejects(saveScriptDrafts(client, "t", "s", drafts, true, key, undefined, store));
+  const result = await saveScriptDrafts(client, "t", "s", drafts, true, key, undefined, store);
+  assert.equal(result.id, "prep-a", "replayed, not a stale 409");
+  assert.equal(requests[1].key, requests[0].key, "same key");
+  assert.equal(requests[1].version, requests[0].version, "same version");
+  assert.equal(store.size(), 0, "cleared once confirmed");
+  // After a confirmed save the next one is a new request with a new key.
+  await assert.rejects(
+    saveScriptDrafts(client, "t", "s", drafts, true, key, undefined, store),
+    (error: unknown) => error instanceof ApiError && error.status === 409,
+  );
+  assert.notEqual(requests[2].key, requests[0].key);
+});
+
+test("several products: a lost answer on one never blocks the next on retry", async () => {
+  const requests = fakeRuntime(new Set(["a"]));
+  const store = pendingStore();
+  let counter = 0;
+  const key = () => `key-${++counter}`;
+  const drafts = [pendingDraft("a"), pendingDraft("b")];
+  await assert.rejects(saveScriptDrafts(client, "t", "s", drafts, true, key, undefined, store));
+  const applied: string[] = [];
+  await saveScriptDrafts(client, "t", "s", drafts, true, key, (p) => applied.push(p.id), store);
+  assert.deepEqual(applied, ["prep-a", "prep-b"]);
+  assert.equal(requests[1].key, requests[0].key, "A is replayed with its own key");
+  assert.deepEqual(
+    requests.map((request) => request.product),
+    ["a", "a", "b"],
+  );
+});
+
+test("a changed request or a clear refusal gets a new key", async () => {
+  const requests = fakeRuntime(new Set(["a"]));
+  const store = pendingStore();
+  let counter = 0;
+  const key = () => `key-${++counter}`;
+  await assert.rejects(
+    saveScriptDrafts(client, "t", "s", [pendingDraft("a", "một")], true, key, undefined, store),
+  );
+  // The owner kept editing: not the same request any more.
+  await assert.rejects(
+    saveScriptDrafts(client, "t", "s", [pendingDraft("a", "hai")], true, key, undefined, store),
+  );
+  assert.notEqual(requests[1].key, requests[0].key);
+  // 409 is a clear answer: nothing stays pending.
+  assert.equal(store.size(), 0);
 });

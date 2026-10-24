@@ -35,7 +35,9 @@ import type {
   AIRuntimeCatalogPreparation,
   AIRuntimeHealth,
   Artifact,
+  MerchantDraftInput,
   MerchantPreparation,
+  PartNeedsIntent,
   ScriptGeneration,
   PlaybackConfig,
   SessionAssetAttachment,
@@ -136,16 +138,16 @@ export function StudioProjectEditor({
     productID: string,
     segmentIndex: number,
     versionID: string,
-  ) => Promise<MerchantPreparation | null>;
+    intent?: "recap" | "intro",
+    partID?: string,
+  ) => Promise<MerchantPreparation | PartNeedsIntent | null>;
   onGenerateMerchantScript: (
     hasPreparation: boolean,
     onProgress: (generation: ScriptGeneration) => void,
   ) => Promise<boolean>;
   onCancelMerchantScript: () => Promise<void>;
   onResumeMerchantScript: (onProgress: (generation: ScriptGeneration) => void) => Promise<void>;
-  onSaveMerchantPreparationDrafts: (
-    drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
-  ) => Promise<boolean>;
+  onSaveMerchantPreparationDrafts: (drafts: MerchantDraftInput[]) => Promise<boolean>;
   onSubmitMerchantPreparation: (productIDs: string[]) => Promise<void>;
   onApproveMerchantPreparation: (
     productIDs: string[],
