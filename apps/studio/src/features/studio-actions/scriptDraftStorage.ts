@@ -1,5 +1,6 @@
 const prefix = "livento.studio.script-draft.";
-export type ScriptDraftOrigin = number | "recovered" | null;
+// A number is an old index origin; "id:<part id>" is a server part; "key:<k>" a part the owner added.
+export type ScriptDraftOrigin = number | "recovered" | `id:${string}` | `key:${string}` | null;
 const key = (scope: string, productID: string) =>
   `${prefix}${encodeURIComponent(scope)}.${encodeURIComponent(productID)}`;
 
@@ -56,6 +57,7 @@ export function readScriptDraftOrigins(
         (index: unknown) =>
           index === null ||
           index === "recovered" ||
+          (typeof index === "string" && /^(id|key):.{1,200}$/.test(index)) ||
           (typeof index === "number" && Number.isInteger(index) && index >= 0),
       )
     )

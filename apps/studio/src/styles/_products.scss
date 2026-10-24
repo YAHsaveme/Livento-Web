@@ -574,3 +574,24 @@
   margin: 0 0 14px;
   color: var(--muted);
 }
+
+.merchant-script-intent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  color: var(--paper);
+  font-size: 14px;
+}
+.merchant-script-intent button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  color: var(--paper);
+  background: transparent;
+  border: 1px solid var(--cyan);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}

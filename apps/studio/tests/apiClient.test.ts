@@ -643,3 +643,58 @@ test("a runtime-named bind receipt becomes ready once stored under the session i
     true,
   );
 });
+
+test("structured script save sends one product with only version and parts", async () => {
+  let seen: { url: string; method?: string; body: unknown } | undefined;
+  globalThis.fetch = async (url, options) => {
+    seen = { url: String(url), method: options?.method, body: JSON.parse(String(options?.body)) };
+    return Response.json({ id: "prep" });
+  };
+  await client.saveMerchantPreparationParts("tenant-test", "session-1", "product-1", {
+    expected_version_id: "version:abc",
+    idempotency_key: "key-1",
+    parts: [
+      { display_text: "phần mới" },
+      { part_id: "part:a", segment_id: "segment:a", display_text: "đã có" },
+    ],
+  });
+  assert.match(seen!.url, /merchant-preparation\/products\/product-1\/parts$/);
+  assert.equal(seen!.method, "PUT");
+  assert.deepEqual(seen!.body, {
+    expected_version_id: "version:abc",
+    parts: [
+      { display_text: "phần mới" },
+      { part_id: "part:a", segment_id: "segment:a", display_text: "đã có" },
+    ],
+    idempotency_key: "key-1",
+  });
+});
+
+test("whole-text draft save never carries structured fields", async () => {
+  let body: { drafts: unknown[] } | undefined;
+  globalThis.fetch = async (_url, options) => {
+    body = JSON.parse(String(options?.body));
+    return Response.json({ id: "prep" });
+  };
+  await client.saveMerchantPreparationDrafts("tenant-test", "session-1", [
+    {
+      product_id: "p",
+      display_text: "Văn bản",
+      expected_version_id: "version:abc",
+      parts: [{ display_text: "x" }],
+    } as never,
+  ]);
+  assert.deepEqual(body, { drafts: [{ product_id: "p", display_text: "Văn bản" }] });
+});
+
+test("regenerate sends intent only when the owner chose one", async () => {
+  const bodies: Array<Record<string, unknown>> = [];
+  globalThis.fetch = async (_url, options) => {
+    bodies.push(JSON.parse(String(options?.body)));
+    return Response.json({ workflow_id: "w" });
+  };
+  await client.regenerateMerchantPart("tenant-test", "s", "p", 3, "version:abc", "k1");
+  await client.regenerateMerchantPart("tenant-test", "s", "p", 3, "version:abc", "k2", "recap");
+  assert.equal("intent" in bodies[0], false);
+  assert.equal(bodies[1].intent, "recap");
+});

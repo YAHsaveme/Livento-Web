@@ -21,6 +21,7 @@ import type {
   LiveAvatarSession,
   MerchantDraftInput,
   MerchantPreparation,
+  PartNeedsIntent,
   ScriptGeneration,
   ModerationQueueItem,
   Platform,
@@ -118,7 +119,8 @@ export type StudioExperienceProps = {
     productID: string,
     segmentIndex: number,
     versionID: string,
-  ) => Promise<MerchantPreparation | null>;
+    intent?: "recap" | "intro",
+  ) => Promise<MerchantPreparation | PartNeedsIntent | null>;
   onGenerateMerchantScript: (
     hasPreparation: boolean,
     onProgress: (generation: ScriptGeneration) => void,

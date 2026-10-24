@@ -109,7 +109,7 @@ server.stderr.on("data", (x) => (log += x));
         await page.goto(`${origin}/tools/fixtures/script-blocks.html?result=success`);
         page.once("dialog", (dialog) => dialog.accept());
         await blocks.last().getByRole("button", { name: "Tạo lại phần này", exact: true }).click();
-        await page.getByRole("status").filter({ hasText: "Đã viết lại phần" }).waitFor();
+        await page.getByRole("status").filter({ hasText: "chưa xác nhận kết quả" }).waitFor();
         assert.equal(await blocks.count(), 2);
         assert.match(await blocks.last().locator("textarea").inputValue(), /Bản AI mới/);
         assert.equal(await blocks.first().locator("textarea").inputValue(), "Phần tôi tự thêm");

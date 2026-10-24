@@ -6,11 +6,17 @@ import {
   partHeading,
   partReason,
   partStatus,
-  rewriteSucceeded,
+  newLocalKey,
+  serverPartFor,
+  reconcileBlocks,
+  rewriteOutcome,
   serverSendsStatus,
   structuredParts,
 } from "../src/features/studio-actions/scriptPartStatus.ts";
-import { blockNeedsConfirmation } from "../src/features/studio-actions/scriptParts.ts";
+import {
+  blockNeedsConfirmation,
+  scriptBlocks,
+} from "../src/features/studio-actions/scriptParts.ts";
 
 const fallback = {
   segment_index: 2,
@@ -95,7 +101,7 @@ test("summary counts the parts on screen and links to the right card", () => {
   const several = attentionSummary([one, { ...one, productID: "q", name: "Quần", blocks: [] }])!;
   assert.equal(several.links[0].label, "Áo denim · phần 2");
   assert.equal(attentionSummary([{ ...one, blocks: [one.blocks[0]] }]), null);
-  assert.deepEqual(attentionSummary([{ productID: "p", name: "A", blocks: [], serverCount: 2 }]), {
+  assert.deepEqual(attentionSummary([{ productID: "p", name: "A", serverCount: 2 }]), {
     count: 2,
     text: "2 phần cần xem",
     links: [],
@@ -108,15 +114,63 @@ test("headings carry the card number", () => {
   assert.equal(partHeading(1, "Lời KOL AI nói", true), "Lời KOL AI nói");
 });
 
-test("a rewrite only succeeds when the part is now AI-written", () => {
+test("a rewrite is done only when the server says the part is AI-written", () => {
   const written = { ...fallback, source: "llm" as const, display_text: "mới" };
-  assert.equal(rewriteSucceeded(fallback, written), true);
+  assert.equal(rewriteOutcome(written), "done");
   // The server answered and made a new version, but the part is still the fallback.
-  assert.equal(rewriteSucceeded(fallback, { ...fallback, display_text: "mới" }), false);
-  assert.equal(rewriteSucceeded(fallback, { ...written, display_text: "  " }), false);
-  const old = { segment_index: 2, display_text: "a", needs_regeneration: true };
-  assert.equal(rewriteSucceeded(old, { ...old, display_text: "b" }), false);
-  assert.equal(rewriteSucceeded(old, { segment_index: 2, display_text: "b" }), true);
+  assert.equal(rewriteOutcome({ ...fallback, display_text: "mới" }), "failed");
+  assert.equal(rewriteOutcome({ ...written, display_text: "  " }), "failed");
+  assert.equal(rewriteOutcome({ ...written, needs_regeneration: true }), "failed");
+  assert.equal(rewriteOutcome(undefined), "failed");
+  // No provenance at all: an older server cannot confirm, so it is never reported as success.
+  assert.equal(rewriteOutcome({ segment_index: 2, display_text: "b" }), "unconfirmed");
+  assert.equal(
+    rewriteOutcome({ segment_index: 2, display_text: "b", needs_regeneration: true }),
+    "failed",
+  );
+});
+
+test("blocks follow the part id when the server renumbers or reorders parts", () => {
+  const server = [
+    { ...fallback, segment_index: 0, part_id: "part:b", display_text: "B" },
+    { ...fallback, segment_index: 1, part_id: "part:a", display_text: "A" },
+  ];
+  const edited = { text: "A sửa", segmentIndex: 0, partId: "part:a" };
+  // Index 0 is now part B, but the block still belongs to part A.
+  assert.equal(serverPartFor(edited, server)?.display_text, "A");
+  assert.equal(blockNeedsConfirmation(edited, server), true);
+  const [moved] = reconcileBlocks([edited], server);
+  assert.equal(moved.segmentIndex, 1);
+  assert.equal(moved.text, "A sửa");
+  assert.equal(reconcileBlocks([moved], server)[0], moved, "unchanged block keeps its identity");
+  // A part that no longer exists loses its id instead of borrowing another part metadata.
+  const [gone] = reconcileBlocks([{ text: "x", segmentIndex: 0, partId: "part:zzz" }], server);
+  assert.equal(gone.partId, undefined);
+  assert.equal(gone.segmentIndex, undefined);
+  assert.equal(gone.recovered, true);
+  assert.equal(partStatus(gone, serverPartFor(gone, server)).kind, "unknown");
+});
+
+test("scriptBlocks carries the part id; added parts have a local key that is never sent", () => {
+  const blocks = scriptBlocks("A\n\nB", [
+    { segment_index: 0, display_text: "A", part_id: "part:a" },
+    { segment_index: 1, display_text: "B", part_id: "part:b" },
+  ]);
+  assert.deepEqual(
+    blocks.map((block) => block.partId),
+    ["part:a", "part:b"],
+  );
+  const key = newLocalKey();
+  assert.notEqual(key, newLocalKey());
+  const sent = structuredParts([{ text: "mới thêm", key }, blocks[0]], [fallback]);
+  assert.deepEqual(sent[0], { display_text: "mới thêm" });
+  assert.ok(!JSON.stringify(sent).includes(key));
+});
+
+test("removing every part clears the count; only an unloaded product uses the server count", () => {
+  const loaded = { productID: "p", name: "A", blocks: [], serverParts: [fallback], serverCount: 2 };
+  assert.equal(attentionSummary([loaded]), null);
+  assert.equal(attentionSummary([{ ...loaded, blocks: undefined }])?.count, 2);
 });
 
 test("structured save sends ids and text only, in display order", () => {

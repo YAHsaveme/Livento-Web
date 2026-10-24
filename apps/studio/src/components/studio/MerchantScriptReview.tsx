@@ -19,6 +19,7 @@ import type {
   MerchantDraftInput,
   MerchantPreparation,
   MerchantScriptPart,
+  PartNeedsIntent,
   ScriptGeneration,
 } from "../../types";
 import { StatusPill } from "../common";
@@ -32,7 +33,9 @@ import {
   partHeading,
   partSource,
   partStatus,
-  rewriteSucceeded,
+  rewriteOutcome,
+  reconcileBlocks,
+  newLocalKey,
   serverPartFor,
   serverSendsStatus,
   structuredParts,
@@ -43,6 +46,7 @@ import {
   readScriptDraftOrigins,
   writeScriptDraft,
   removeScriptDraft,
+  type ScriptDraftOrigin,
 } from "../../features/studio-actions/scriptDraftStorage";
 
 interface Fact {
@@ -54,6 +58,20 @@ const money = new Intl.NumberFormat("vi-VN");
 
 // The Runtime leaves "<Phần này chưa soạn được: …>" where a part could not be written.
 const isPlaceholder = (text: string) => /^\s*<Phần này chưa soạn được/.test(text);
+
+// What is stored with a draft so a reload finds the same server part again: its id, not its position.
+const originOf = (block: ScriptBlock): ScriptDraftOrigin =>
+  block.partId
+    ? `id:${block.partId}`
+    : block.segmentIndex !== undefined
+      ? block.segmentIndex
+      : block.key
+        ? `key:${block.key}`
+        : block.recovered
+          ? "recovered"
+          : null;
+
+const MAX_PARTS = 200;
 
 const swap = (items: ScriptBlock[], a: number, b: number) => {
   const next = [...items];
@@ -75,6 +93,8 @@ function PartBadge({ status }: { status: PartStatus }) {
         {status.unsaved ? "Đã sửa · Chưa lưu" : "Đã sửa tay"}
       </span>
     );
+  if (status.kind === "original")
+    return <span className="merchant-script-badge">Thông tin gốc</span>;
   if (status.kind === "llm")
     return <span className="merchant-script-badge is-quiet">AI đã viết</span>;
   return null;
@@ -109,7 +129,8 @@ export function MerchantScriptReview({
     productID: string,
     segmentIndex: number,
     versionID: string,
-  ) => Promise<MerchantPreparation | null>;
+    intent?: "recap" | "intro",
+  ) => Promise<MerchantPreparation | PartNeedsIntent | null>;
   onGenerate: (
     hasPreparation: boolean,
     onProgress: (generation: ScriptGeneration) => void,
@@ -136,6 +157,8 @@ export function MerchantScriptReview({
   const productKey = preparation ? preparation.product_ids.join(",") : "";
   const [partNotice, setPartNotice] = useState("");
   const [partTarget, setPartTarget] = useState("");
+  // The part whose purpose (recap or intro) the owner is asked to choose.
+  const [intentFor, setIntentFor] = useState("");
   const [rewriting, setRewriting] = useState(false);
   // A second click in the same tick must not start a second rewrite.
   const rewritingNow = useRef(false);
@@ -146,6 +169,7 @@ export function MerchantScriptReview({
     setProgress(null);
     setPartNotice("");
     setPartTarget("");
+    setIntentFor("");
     setRewriting(false);
     rewritingNow.current = false;
     // Product facts belong to the products, not to one preparation: they stay across a restart.
@@ -202,7 +226,8 @@ export function MerchantScriptReview({
         const draft =
           preparation.items[id]?.state !== "APPROVED" ? readScriptDraft(scope, id, saved) : null;
         const kept = backup.current?.[id];
-        if (touched.current.has(id) && current[id] !== undefined) next[id] = current[id];
+        if (touched.current.has(id) && current[id] !== undefined)
+          next[id] = reconcileBlocks(current[id], preparation.items[id]?.current_version?.parts);
         else if (draft) {
           const origins = readScriptDraftOrigins(scope, id, saved);
           const source = preparation.items[id]?.current_version?.parts || [];
@@ -211,6 +236,14 @@ export function MerchantScriptReview({
               ? scriptBlocks(saved, source)
               : draft.map((text, index) => {
                   const origin = origins?.[index];
+                  if (typeof origin === "string" && origin.startsWith("id:")) {
+                    const part = source.find((entry) => entry.part_id === origin.slice(3));
+                    return part
+                      ? { text, partId: part.part_id, segmentIndex: part.segment_index }
+                      : { text, recovered: true };
+                  }
+                  if (typeof origin === "string" && origin.startsWith("key:"))
+                    return { text, key: origin.slice(4) };
                   const known =
                     typeof origin === "number" &&
                     source.some((part) => part.segment_index === origin);
@@ -269,7 +302,11 @@ export function MerchantScriptReview({
       backup.current = null;
     }
   };
-  const regeneratePart = async (productID: string, block: ScriptBlock) => {
+  const regeneratePart = async (
+    productID: string,
+    block: ScriptBlock,
+    intent?: "recap" | "intro",
+  ) => {
     const capturedScope = scope;
     const version = preparation?.items[productID]?.current_version;
     if (
@@ -292,20 +329,24 @@ export function MerchantScriptReview({
     // Keep this editor snapshot through workflow refreshes, including a failed rewrite.
     touched.current.add(productID);
     setPartTarget(`${productID}:${block.segmentIndex}`);
+    setIntentFor("");
     setPartNotice("Đang tạo lại phần này. Các phần còn lại được giữ.");
     try {
-      const next = await onRegeneratePart(productID, block.segmentIndex, version.id);
+      const next = await onRegeneratePart(productID, block.segmentIndex, version.id, intent);
       if (currentScope.current !== capturedScope) return;
-      const updated = next?.items[productID]?.current_version?.parts?.find(
-        (part) => part.segment_index === block.segmentIndex,
-      );
+      if (next && "needs_intent" in next) {
+        // An older part has no saved purpose: ask in two words instead of guessing.
+        setIntentFor(`${productID}:${block.segmentIndex}`);
+        setPartNotice("Phần này là nhắc lại hay giới thiệu? Chọn một để AI viết đúng ý.");
+        return;
+      }
+      const updatedParts = next?.items[productID]?.current_version?.parts;
+      const updated = block.partId
+        ? updatedParts?.find((part) => part.part_id === block.partId)
+        : updatedParts?.find((part) => part.segment_index === block.segmentIndex);
+      const outcome = rewriteOutcome(updated);
       // Success means the server committed an AI-written part, not just that it answered.
-      if (
-        !next ||
-        !updated ||
-        isPlaceholder(updated.display_text) ||
-        !rewriteSucceeded(before, updated)
-      ) {
+      if (!next || !updated || isPlaceholder(updated.display_text) || outcome === "failed") {
         setPartNotice(PART_REPAIR_FAILED);
         return;
       }
@@ -315,18 +356,31 @@ export function MerchantScriptReview({
         // Do not replace edits made while the request was pending, or a removed block.
         if (!list.includes(block)) return current;
         const replaced = list.map((entry) =>
-          entry === block ? { ...entry, text: updated.display_text } : entry,
+          entry === block
+            ? {
+                ...entry,
+                text: updated.display_text,
+                segmentIndex: updated.segment_index,
+                ...(updated.part_id ? { partId: updated.part_id } : {}),
+              }
+            : entry,
         );
         writeScriptDraft(
           scope,
           productID,
           next.items[productID]?.current_version?.display_text || "",
           replaced.map((entry) => entry.text),
-          replaced.map((entry) => entry.segmentIndex ?? (entry.recovered ? "recovered" : null)),
+          replaced.map(originOf),
         );
         return { ...current, [productID]: replaced };
       });
-      setPartNotice(number > 0 ? `Đã viết lại phần ${number}.` : "Đã viết lại phần này.");
+      setPartNotice(
+        outcome === "unconfirmed"
+          ? "Đã gửi yêu cầu, chưa xác nhận kết quả. Hãy đọc lại phần này."
+          : number > 0
+            ? `Đã viết lại phần ${number}.`
+            : "Đã viết lại phần này.",
+      );
     } catch {
       if (currentScope.current === capturedScope) setPartNotice(PART_REPAIR_FAILED);
     } finally {
@@ -457,7 +511,7 @@ export function MerchantScriptReview({
           return {
             productID: id,
             name: facts[id]?.name || "Sản phẩm",
-            blocks: open ? parts[id] || [] : [],
+            blocks: open ? parts[id] : [],
             serverParts: preparation.items[id]?.current_version?.parts,
             serverCount: open ? preparation.items[id]?.needs_attention_count : 0,
           };
@@ -497,7 +551,7 @@ export function MerchantScriptReview({
         id,
         preparation.items[id]?.current_version?.display_text || "",
         changed.map((block) => block.text),
-        changed.map((block) => block.segmentIndex ?? (block.recovered ? "recovered" : null)),
+        changed.map(originOf),
       );
       return { ...current, [id]: changed };
     });
@@ -640,9 +694,9 @@ export function MerchantScriptReview({
             {list.map((block, partIndex) => {
               const serverPart = serverPartFor(block, item?.current_version?.parts);
               const raw = partStatus(block, serverPart);
-              // An approved product is the owner's decision: no "needs a look" on it any more.
+              // Approving and where the words came from are two facts: keep the source, drop the nag.
               const status: PartStatus =
-                state === "APPROVED" && raw.kind === "attention" ? { kind: "unknown" } : raw;
+                state === "APPROVED" && raw.kind === "attention" ? { kind: "original" } : raw;
               const headingID = `script-part-${productID}-${partIndex}`;
               const heading = partHeading(
                 partIndex + 1,
@@ -756,14 +810,53 @@ export function MerchantScriptReview({
                       </button>
                     </span>
                   )}
+                  {intentFor === `${productID}:${block.segmentIndex}` && (
+                    <div
+                      className="merchant-script-intent"
+                      role="group"
+                      aria-label="Chọn ý cho phần này"
+                    >
+                      <b>Phần này là:</b>
+                      <button
+                        type="button"
+                        disabled={locked}
+                        onClick={() => void regeneratePart(productID, block, "recap")}
+                      >
+                        Nhắc lại
+                      </button>
+                      <button
+                        type="button"
+                        disabled={locked}
+                        onClick={() => void regeneratePart(productID, block, "intro")}
+                      >
+                        Giới thiệu
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIntentFor("");
+                          setPartNotice("");
+                          document
+                            .getElementById(`script-part-${productID}-${partIndex}`)
+                            ?.closest(".merchant-script-part")
+                            ?.querySelector("textarea")
+                            ?.focus();
+                        }}
+                      >
+                        Sửa tay
+                      </button>
+                    </div>
+                  )}
                 </div>
               );
             })}
-            {!locked && (
+            {!locked && list.length < MAX_PARTS && (
               <button
                 type="button"
                 className="studio-secondary-button"
-                onClick={() => edit(productID, (current) => [...current, { text: "" }])}
+                onClick={() =>
+                  edit(productID, (current) => [...current, { text: "", key: newLocalKey() }])
+                }
               >
                 Thêm phần
               </button>

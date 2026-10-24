@@ -222,6 +222,81 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
           fullPage: true,
         });
 
+        // 9. Removing every part clears the count: no warning comes back from the old server count.
+        await open("");
+        for (let i = 0; i < 4; i++)
+          await cards.first().getByRole("button", { name: "Xóa phần", exact: true }).click();
+        assert.equal(await summary.count(), 0, "no stale attention after deleting all parts");
+
+        // 10. Moving a part first, then rewriting it: the rewrite lands on that same part.
+        await open("?result=success");
+        await cards.nth(1).getByRole("button", { name: "Đưa phần này lên trên" }).click();
+        assert.match(await cards.nth(0).locator("textarea").inputValue(), /Áo khoác denim giá/);
+        await cards.nth(0).getByRole("button", { name: "Tạo lại phần này" }).click();
+        await page
+          .getByRole("status")
+          .filter({ hasText: "Đã viết lại phần 1." })
+          .waitFor({ state: "attached" });
+        assert.match(await cards.nth(0).locator("textarea").inputValue(), /cả nhà yên tâm/);
+        assert.match(await cards.nth(0).innerText(), /AI đã viết/);
+        assert.equal(
+          await cards.nth(1).locator("textarea").inputValue(),
+          "Chào cả nhà, hôm nay mình giới thiệu áo khoác denim.",
+        );
+
+        // 11. Older server: a rewrite is never reported as confirmed.
+        await open("?legacy=1&result=success");
+        await cards.nth(1).getByRole("button", { name: "Tạo lại phần này" }).click();
+        await page
+          .getByRole("status")
+          .filter({ hasText: "chưa xác nhận kết quả" })
+          .waitFor({ state: "attached" });
+        assert.doesNotMatch(
+          await page.locator(".merchant-script").innerText(),
+          /Đã viết lại phần|AI đã viết/,
+        );
+
+        // 12. Approved: the source stays, the "needs a look" nag and the summary go.
+        await open("?approved=1");
+        assert.equal(await summary.count(), 0);
+        const approvedText = await page.locator(".merchant-script").innerText();
+        assert.match(approvedText, /Thông tin gốc/);
+        assert.doesNotMatch(approvedText, /Cần xem|Đang giữ thông tin gốc/);
+        await page.setViewportSize({ width, height: 2600 });
+        await page.screenshot({
+          path: path.join(output, `approved-${theme}-${width}.png`),
+          fullPage: true,
+        });
+        await page.setViewportSize({ width, height: 1000 });
+
+        // 13. An older part with no saved purpose: ask recap or intro, then rewrite with that choice.
+        await open("?result=needs-intent");
+        await cards.nth(1).getByRole("button", { name: "Tạo lại phần này" }).click();
+        const ask = page.getByRole("group", { name: "Chọn ý cho phần này" });
+        await ask.waitFor();
+        assert.match(await ask.innerText(), /Nhắc lại[\s\S]*Giới thiệu[\s\S]*Sửa tay/);
+        for (const button of await ask.getByRole("button").all())
+          assert.ok((await button.boundingBox()).height >= 44, "intent button is 44px tall");
+        assert.match(await cards.nth(1).innerText(), /Cần xem/, "nothing changed yet");
+        await noOverflow("intent");
+        await page.screenshot({
+          path: path.join(output, `intent-${theme}-${width}.png`),
+          fullPage: true,
+        });
+        await ask.getByRole("button", { name: "Sửa tay" }).click();
+        assert.equal(await ask.count(), 0);
+        assert.equal(await page.evaluate(() => document.activeElement?.tagName), "TEXTAREA");
+        await cards.nth(1).getByRole("button", { name: "Tạo lại phần này" }).click();
+        await ask.waitFor();
+        await ask.getByRole("button", { name: "Nhắc lại" }).click();
+        await page
+          .getByRole("status")
+          .filter({ hasText: "Đã viết lại phần 2." })
+          .waitFor({ state: "attached" });
+        assert.equal(await page.getByLabel("Ý đã chọn").textContent(), "recap");
+        assert.equal(await ask.count(), 0);
+        assert.match(await cards.nth(1).innerText(), /AI đã viết/);
+
         assert.deepEqual(errors, []);
         console.log(`PASS script part status ${theme} ${width}`);
         await page.close();

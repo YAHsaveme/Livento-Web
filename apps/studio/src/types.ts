@@ -514,6 +514,11 @@ export interface MerchantScriptPart {
   needs_regeneration?: boolean;
 }
 
+// The server could not tell what an older part is for: the owner chooses before it is rewritten.
+export interface PartNeedsIntent {
+  needs_intent: true;
+}
+
 export interface MerchantDraftInput {
   product_id: string;
   display_text: string;

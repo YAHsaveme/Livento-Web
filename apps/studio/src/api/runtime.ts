@@ -238,6 +238,7 @@ export function createRuntimeApi(transport: ApiTransport) {
       );
     },
 
+    // Whole-text save (the only one older servers know). Structured fields are never sent here.
     async saveMerchantPreparationDrafts(
       tenantID: string,
       streamSessionID: string,
@@ -246,20 +247,48 @@ export function createRuntimeApi(transport: ApiTransport) {
         display_text: string;
         spoken_text?: string;
         revision?: number;
-        // Structured save (needs server support): the same route, plus the parts with their ids.
-        expected_version_id?: string;
-        parts?: Array<{ part_id?: string; segment_id?: string; display_text: string }>;
       }>,
     ): Promise<MerchantPreparation> {
-      // ponytail: route/payload for structured save are assumed (additive fields on the existing
-      // drafts route). Off by default; until the API ships it, only the text-only fields are sent.
-      const structured = import.meta.env.VITE_LIVENTO_STRUCTURED_SCRIPT_SAVE === "true";
-      const body = structured
-        ? drafts
-        : drafts.map(({ expected_version_id: _v, parts: _p, ...textOnly }) => textOnly);
+      const body = drafts.map(({ product_id, display_text, spoken_text, revision }) => ({
+        product_id,
+        display_text,
+        ...(spoken_text !== undefined ? { spoken_text } : {}),
+        ...(revision !== undefined ? { revision } : {}),
+      }));
       return transport.request<MerchantPreparation>(
         `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/merchant-preparation/drafts`,
         { method: "PUT", body: { drafts: body }, fallbackOnError: false },
+      );
+    },
+
+    // Structured save, one product per request. The payload is only the version it edits and the parts:
+    // never the whole text, spoken text or a revision. Parts the owner added carry no ids.
+    // ponytail: the route is assumed (not agreed with the API yet); the caller keeps it behind a flag.
+    async saveMerchantPreparationParts(
+      tenantID: string,
+      streamSessionID: string,
+      productID: string,
+      save: {
+        expected_version_id: string;
+        parts: Array<{ part_id?: string; segment_id?: string; display_text: string }>;
+        idempotency_key: string;
+      },
+    ): Promise<MerchantPreparation> {
+      return transport.request<MerchantPreparation>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/merchant-preparation/products/${encodeURIComponent(productID)}/parts`,
+        {
+          method: "PUT",
+          body: {
+            expected_version_id: save.expected_version_id,
+            parts: save.parts.map(({ part_id, segment_id, display_text }) => ({
+              ...(part_id ? { part_id } : {}),
+              ...(segment_id ? { segment_id } : {}),
+              display_text,
+            })),
+            idempotency_key: save.idempotency_key,
+          },
+          fallbackOnError: false,
+        },
       );
     },
 
@@ -326,6 +355,7 @@ export function createRuntimeApi(transport: ApiTransport) {
       segmentIndex: number,
       versionID: string,
       key: string,
+      intent?: "recap" | "intro",
     ): Promise<{ workflow_id: string }> {
       return transport.request(
         `/workspaces/${tenantID}/ai-runtime/sessions/${sessionID}/merchant-preparation/regenerate-part`,
@@ -337,6 +367,8 @@ export function createRuntimeApi(transport: ApiTransport) {
             segment_index: segmentIndex,
             version_id: versionID,
             idempotency_key: key,
+            // Only for an older part whose purpose the owner chose.
+            ...(intent ? { intent } : {}),
           },
         },
       );

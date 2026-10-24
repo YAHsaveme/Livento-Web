@@ -61,7 +61,7 @@ root.render(which==='admin'?React.createElement('div',{className:'platform-admin
                 .waitFor();
             else
               await page
-                .getByText(/Đã viết lại phần/)
+                .getByText(/chưa xác nhận kết quả/)
                 .first()
                 .waitFor();
             const values = await page

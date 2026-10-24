@@ -8,6 +8,8 @@ export type PartStatus =
   | { kind: "llm" }
   | { kind: "manual"; unsaved: boolean }
   | { kind: "added" }
+  // Approved: the owner has decided, but where the words came from is still told.
+  | { kind: "original" }
   | { kind: "unknown" };
 
 const SOURCES: ScriptPartSource[] = ["llm", "fallback", "manual"];
@@ -76,14 +78,40 @@ export const REASON_TEXT: Record<FallbackReasonCode, string> = {
   unknown: "",
 };
 
+// Identity first: an id survives the server renumbering or reordering parts. The index is only a
+// fallback for blocks that never had an id (older servers).
 export function serverPartFor(
   block: ScriptBlock,
   parts: MerchantScriptPart[] | undefined,
 ): MerchantScriptPart | undefined {
+  if (block.partId) return parts?.find((part) => part.part_id === block.partId);
   return block.segmentIndex === undefined
     ? undefined
     : parts?.find((part) => part.segment_index === block.segmentIndex);
 }
+
+// Keep edited blocks pointing at the right server part after a refresh. Unchanged blocks keep their
+// identity (same object) so a request still in flight can find its block.
+export function reconcileBlocks(
+  blocks: ScriptBlock[],
+  parts: MerchantScriptPart[] | undefined,
+): ScriptBlock[] {
+  return blocks.map((block) => {
+    if (!block.partId) return block;
+    const found = parts?.find((part) => part.part_id === block.partId);
+    if (!found) {
+      const { partId: _id, segmentIndex: _index, ...rest } = block;
+      return { ...rest, recovered: true };
+    }
+    return found.segment_index === block.segmentIndex
+      ? block
+      : { ...block, segmentIndex: found.segment_index };
+  });
+}
+
+let localCounter = 0;
+// A temporary key for a part the owner added: only for tracking on this screen, never sent.
+export const newLocalKey = () => `l${Date.now().toString(36)}${(localCounter++).toString(36)}`;
 
 export interface AttentionEntry {
   productID: string;
@@ -93,7 +121,8 @@ export interface AttentionEntry {
 export interface AttentionProduct {
   productID: string;
   name: string;
-  blocks: ScriptBlock[];
+  // undefined = not loaded yet; [] = loaded and the owner removed every part.
+  blocks?: ScriptBlock[];
   serverParts?: MerchantScriptPart[];
   serverCount?: number;
 }
@@ -101,7 +130,7 @@ export interface AttentionProduct {
 // Parts that need a look, counted from what is on screen now (current version plus local edits).
 export function attentionEntries(products: AttentionProduct[]): AttentionEntry[] {
   return products.flatMap((product) =>
-    product.blocks.flatMap((block, partIndex) =>
+    (product.blocks ?? []).flatMap((block, partIndex) =>
       partStatus(block, serverPartFor(block, product.serverParts)).kind === "attention"
         ? [{ productID: product.productID, partIndex }]
         : [],
@@ -123,7 +152,9 @@ export function attentionSummary(products: AttentionProduct[]): AttentionSummary
   const countOnly = products.reduce(
     (total, product) =>
       total +
-      (!shown.has(product.productID) && !product.blocks.length ? (product.serverCount ?? 0) : 0),
+      (!shown.has(product.productID) && product.blocks === undefined
+        ? (product.serverCount ?? 0)
+        : 0),
     0,
   );
   const count = entries.length + countOnly;
@@ -147,16 +178,14 @@ export function partHeading(number: number, label: string, single: boolean): str
   return single || label.startsWith("Phần ") ? label : `Phần ${number} · ${label}`;
 }
 
-// Did a rewrite really replace the part? An HTTP 200 or a new version is not enough: when the server
-// reports sources, the part must now be AI-written; an older server only has the rewrite flag.
-export function rewriteSucceeded(
-  before: MerchantScriptPart | undefined,
-  after: MerchantScriptPart | undefined,
-): boolean {
-  if (!after || !after.display_text.trim()) return false;
-  if (partSource(after) !== null || partSource(before) !== null)
-    return partSource(after) === "llm" && !after.needs_regeneration;
-  return !after.needs_regeneration;
+// Did a rewrite really replace the part? An HTTP 200 or a new version is not enough. Only a part the
+// server says is AI-written counts as done; a server that sends no provenance cannot confirm it.
+export type RewriteOutcome = "done" | "failed" | "unconfirmed";
+export function rewriteOutcome(after: MerchantScriptPart | undefined): RewriteOutcome {
+  if (!after || !after.display_text.trim() || after.needs_regeneration) return "failed";
+  const source = partSource(after);
+  if (source === "llm") return "done";
+  return source === null ? "unconfirmed" : "failed";
 }
 
 export interface StructuredPart {
@@ -165,7 +194,8 @@ export interface StructuredPart {
   display_text: string;
 }
 
-// Parts in display order. Only parts the server wrote carry ids; the client never states a source.
+// Parts in display order. Only parts the server wrote carry ids; a part the owner added has none (the
+// server gives it one) and the client never states a source.
 export function structuredParts(
   blocks: ScriptBlock[],
   serverParts: MerchantScriptPart[] | undefined,

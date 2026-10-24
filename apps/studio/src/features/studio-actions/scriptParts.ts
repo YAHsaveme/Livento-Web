@@ -18,12 +18,16 @@ export function joinParts(parts: string[]): string {
 export interface ScriptBlock {
   text: string;
   segmentIndex?: number;
+  // Opaque server id: identity that survives renumbering. Key: a part the owner added.
+  partId?: string;
+  key?: string;
   recovered?: boolean;
 }
 
 interface SourcePart {
   segment_index: number;
   display_text: string;
+  part_id?: string;
 }
 
 // Keep an AI segment intact, including its paragraph breaks. Identity travels with a block
@@ -34,7 +38,11 @@ export function scriptBlocks(text: string, source: SourcePart[]): ScriptBlock[] 
     joinParts(source.flatMap((part) => splitParts(part.display_text))) ===
       joinParts(splitParts(text))
   )
-    return source.map((part) => ({ text: part.display_text, segmentIndex: part.segment_index }));
+    return source.map((part) => ({
+      text: part.display_text,
+      segmentIndex: part.segment_index,
+      ...(part.part_id ? { partId: part.part_id } : {}),
+    }));
   return splitParts(text).map((text) => (source.length ? { text, recovered: true } : { text }));
 }
 
@@ -46,7 +54,9 @@ export function blockNeedsConfirmation(block: ScriptBlock, source: SourcePart[])
     // Only a real change counts: spaces, line breaks and focus alone do not make it an edit.
     normalize(block.text) !==
       normalize(
-        source.find((part) => part.segment_index === block.segmentIndex)?.display_text ?? "",
+        source.find((part) =>
+          block.partId ? part.part_id === block.partId : part.segment_index === block.segmentIndex,
+        )?.display_text ?? "",
       )
   );
 }

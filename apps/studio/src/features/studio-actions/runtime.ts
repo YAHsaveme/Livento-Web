@@ -16,6 +16,7 @@ import type {
   LiveAvatarSession,
   MerchantDraftInput,
   MerchantPreparation,
+  PartNeedsIntent,
   ScriptGeneration,
   StreamSession,
 } from "../../types";
@@ -486,10 +487,31 @@ export function createRuntimeActions(context: RuntimeContext) {
   }
 
   async function saveMerchantPreparationDrafts(drafts: MerchantDraftInput[]): Promise<boolean> {
+    // Structured save is off until the API ships it; then each product is saved on its own.
+    const structured = import.meta.env.VITE_LIVENTO_STRUCTURED_SCRIPT_SAVE === "true";
     const saved = await runAction(
       "merchant-preparation-drafts",
       "Lưu bản thảo kịch bản để rà soát",
-      () => api.saveMerchantPreparationDrafts(activeTenantID, selectedStream.id, drafts),
+      async () => {
+        if (
+          !structured ||
+          drafts.some((draft) => !draft.expected_version_id || !draft.parts?.length)
+        )
+          return api.saveMerchantPreparationDrafts(activeTenantID, selectedStream.id, drafts);
+        let latest: MerchantPreparation | undefined;
+        for (const draft of drafts)
+          latest = await api.saveMerchantPreparationParts(
+            activeTenantID,
+            selectedStream.id,
+            draft.product_id,
+            {
+              expected_version_id: draft.expected_version_id!,
+              parts: draft.parts!,
+              idempotency_key: crypto.randomUUID(),
+            },
+          );
+        return latest as MerchantPreparation;
+      },
       applyMerchantPreparation,
     );
     return saved !== undefined;
@@ -563,7 +585,8 @@ export function createRuntimeActions(context: RuntimeContext) {
     productID: string,
     segmentIndex: number,
     versionID: string,
-  ): Promise<MerchantPreparation | null> {
+    intent?: "recap" | "intro",
+  ): Promise<MerchantPreparation | PartNeedsIntent | null> {
     const tenantID = activeTenantID,
       sessionID = selectedStream.id;
     const scope = [
@@ -573,6 +596,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       productID,
       segmentIndex,
       versionID,
+      ...(intent ? [intent] : []),
     ];
     const done = await runAction(
       "merchant-part-regenerate",
@@ -586,6 +610,7 @@ export function createRuntimeActions(context: RuntimeContext) {
           segmentIndex,
           versionID,
           requestKey,
+          intent,
         );
         if (!started.workflow_id)
           throw new Error("Máy chủ chưa trả mã tiến trình soạn. Phần cũ vẫn được giữ.");
@@ -600,6 +625,9 @@ export function createRuntimeActions(context: RuntimeContext) {
           if (!fx.current()) return null;
           if (status.status === "failed" || status.status === "cancelled") {
             finishPartRepair(scope, requestKey);
+            // An older part with no saved purpose: the screen asks the owner instead of showing an error.
+            if (status.error_code === "part_brief_unavailable")
+              return { needs_intent: true } as const;
             throw new Error(partRepairMessage(status.error_code));
           }
           if (status.status === "completed") {
