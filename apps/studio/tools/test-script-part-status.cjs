@@ -22,6 +22,7 @@ let log = "",
   browser;
 server.stdout.on("data", (x) => (log += x));
 server.stderr.on("data", (x) => (log += x));
+const ask16 = (page) => page.getByRole("group", { name: "Chọn ý cho phần này" });
 const url = (query = "") => `${origin}/tools/fixtures/script-part-status.html${query}`;
 const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
 
@@ -308,9 +309,14 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
           "no rewrite before it has a server identity",
         );
         await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
-        await cards.nth(4).getByRole("button", { name: "Tạo lại phần này" }).waitFor();
+        await cards.nth(4).getByText("tạo lại chưa hỗ trợ").waitFor();
         assert.match(await cards.nth(4).innerText(), /Đã sửa tay/);
         assert.doesNotMatch(await cards.nth(4).innerText(), /Phần tự thêm/);
+        assert.equal(
+          await cards.nth(4).getByRole("button", { name: "Tạo lại phần này" }).count(),
+          0,
+          "a part the owner wrote cannot be rewritten",
+        );
         await cards.nth(0).locator("textarea").fill("Chào cả nhà, mình sửa mở đầu.");
         await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
         await page.waitForFunction(
@@ -328,6 +334,34 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
         );
         assert.equal(JSON.parse(saves[0])[4].part_id, undefined, "first time it had no id");
         assert.equal(second.filter((part) => part.part_id).length, 5, "no part is re-created");
+
+        // 15. Parts the owner wrote (no brief) show a short note instead of a rewrite button.
+        await open("");
+        assert.equal(
+          await cards.nth(2).getByRole("button", { name: "Tạo lại phần này" }).count(),
+          0,
+        );
+        assert.match(
+          await cards.nth(2).innerText(),
+          /Phần bạn tự viết — tạo lại chưa hỗ trợ\. Bạn có thể sửa trực tiếp\./,
+        );
+        assert.equal(
+          await page.getByRole("button", { name: "Tạo lại phần này" }).count(),
+          3,
+          "AI parts with a brief keep the button",
+        );
+
+        // 16. Asked once; if it still cannot be rewritten after the choice, say so, never ask again.
+        await open("?result=needs-intent-always");
+        await cards.nth(1).getByRole("button", { name: "Tạo lại phần này" }).click();
+        await ask16(page).waitFor();
+        await ask16(page).getByRole("button", { name: "Giới thiệu" }).click();
+        await page
+          .getByRole("status")
+          .filter({ hasText: "Chưa tạo lại được phần này. Bạn có thể sửa trực tiếp." })
+          .waitFor({ state: "attached" });
+        assert.equal(await ask16(page).count(), 0, "no second question");
+        assert.match(await cards.nth(1).innerText(), /Cần xem/);
 
         assert.deepEqual(errors, []);
         console.log(`PASS script part status ${theme} ${width}`);

@@ -244,3 +244,15 @@ export function adoptSavedIds(
     return part ? { ...block, partId: part.part_id, segmentIndex: part.segment_index } : block;
   });
 }
+
+// The server can only rewrite a part it knows the purpose of. A part written by AI has a brief; an
+// older part with no source may still be asked about (the owner picks recap or intro). A part the
+// owner wrote has no brief, so there is nothing to rewrite from.
+export function canRegenerate(part: MerchantScriptPart | undefined): boolean {
+  if (!part) return false;
+  return partSource(part) === null ? true : Boolean(part.brief);
+}
+
+export const SELF_WRITTEN_NOTE =
+  "Phần bạn tự viết — tạo lại chưa hỗ trợ. Bạn có thể sửa trực tiếp.";
+export const REGENERATE_UNAVAILABLE = "Chưa tạo lại được phần này. Bạn có thể sửa trực tiếp.";

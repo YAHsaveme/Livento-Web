@@ -4,6 +4,7 @@ import {
   REASON_TEXT,
   adoptSavedIds,
   attentionSummary,
+  canRegenerate,
   sentSnapshot,
   partHeading,
   partReason,
@@ -233,4 +234,18 @@ test("after a save, parts the owner added get the ids the server issued", () => 
     adoptSavedIds([added], sent.slice(1), [{ ...saved[1], display_text: "Khác" }])[0].partId,
     undefined,
   );
+});
+
+test("only parts the server can rewrite offer a rewrite", () => {
+  const brief = { schema_version: 1, role: "highlight" };
+  const llm = { segment_index: 0, display_text: "a", source: "llm" as const };
+  assert.equal(canRegenerate({ ...llm, brief }), true);
+  assert.equal(canRegenerate({ ...llm, source: "fallback", brief }), true);
+  // AI source but no brief, or a part the owner wrote: nothing to rewrite from.
+  assert.equal(canRegenerate(llm), false);
+  assert.equal(canRegenerate({ ...llm, source: "manual" }), false);
+  assert.equal(canRegenerate({ ...llm, source: "manual", brief }), true);
+  // An older part (no source) may be asked about: the owner picks recap or intro.
+  assert.equal(canRegenerate({ segment_index: 0, display_text: "a" }), true);
+  assert.equal(canRegenerate(undefined), false);
 });

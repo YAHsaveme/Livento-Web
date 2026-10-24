@@ -21,6 +21,7 @@ const base: MerchantScriptPart[] = [
     display_text: "Chào cả nhà, hôm nay mình giới thiệu áo khoác denim.",
     part_id: "part:a1",
     segment_id: "segment:a1",
+    brief: { schema_version: 1, role: "highlight", speech_act: "recap", purpose: "Nhắc lại" },
     source: "llm",
   },
   {
@@ -28,6 +29,7 @@ const base: MerchantScriptPart[] = [
     display_text: "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.",
     part_id: "part:a2",
     segment_id: "segment:a2",
+    brief: { schema_version: 1, role: "highlight", speech_act: "recap", purpose: "Nhắc lại" },
     source: "fallback",
     fallback_reason_code: "coverage_missing",
     needs_regeneration: true,
@@ -44,6 +46,7 @@ const base: MerchantScriptPart[] = [
     display_text: "Giao toàn quốc trong hai đến ba ngày.",
     part_id: "part:a4",
     segment_id: "segment:a4",
+    brief: { schema_version: 1, role: "highlight", speech_act: "recap", purpose: "Nhắc lại" },
     source: "fallback",
     fallback_reason_code: "provider_unavailable",
     needs_regeneration: true,
@@ -73,6 +76,12 @@ const source = {
               {
                 segment_index: 0,
                 display_text: "Quần kaki giá 199.000 đ.",
+                brief: {
+                  schema_version: 1,
+                  role: "intro",
+                  speech_act: "introduce",
+                  purpose: "Giới thiệu",
+                },
                 source: "fallback",
                 fallback_reason_code: "unknown",
                 part_id: "q1",
@@ -150,7 +159,8 @@ function Fixture() {
         onRegeneratePart={async (_product, segmentIndex, _version, intent) => {
           setCalls((n) => n + 1);
           await new Promise((resolve) => setTimeout(resolve, 400));
-          if (mode === "needs-intent" && !intent) return { needs_intent: true as const };
+          if (mode === "needs-intent-always" || (mode === "needs-intent" && !intent))
+            return { needs_intent: true as const };
           if (intent) setChosen(intent);
           if (mode === "fail") throw Error("part_provider_unavailable");
           const next = structuredClone(preparation);

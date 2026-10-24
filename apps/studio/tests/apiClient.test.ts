@@ -829,3 +829,101 @@ test("a part with only a segment id is sent without a part id", async () => {
   });
   assert.deepEqual(body!.drafts[0].parts, [{ segment_id: "segment:aa11bb22", display_text: "Cũ" }]);
 });
+
+function pendingStore() {
+  const map = new Map<string, { fingerprint: string; key: string }>();
+  return {
+    get: (name: string) => map.get(name),
+    set: (name: string, value: { fingerprint: string; key: string }) => void map.set(name, value),
+    delete: (name: string) => void map.delete(name),
+    size: () => map.size,
+  };
+}
+
+// A Runtime that replays a key it already committed (idempotent) and refuses an old version.
+function fakeRuntime(dropAfterCommit: Set<string>) {
+  const versions = new Map<string, string>();
+  const receipts = new Map<string, string>();
+  const requests: Array<{ product: string; key: string; version: string }> = [];
+  globalThis.fetch = async (_url, options) => {
+    const draft = JSON.parse(String(options?.body)).drafts[0];
+    requests.push({
+      product: draft.product_id,
+      key: draft.idempotency_key,
+      version: draft.expected_version_id,
+    });
+    const replay = receipts.get(draft.idempotency_key);
+    if (replay) return Response.json({ id: replay, idempotent: true });
+    const current = versions.get(draft.product_id) ?? "script_version:aa11bb22";
+    if (draft.expected_version_id !== current)
+      return Response.json({ code: "SCRIPT_STALE_REVISION" }, { status: 409 });
+    const next = `script_version:${draft.product_id}${requests.length}`;
+    versions.set(draft.product_id, next);
+    receipts.set(draft.idempotency_key, `prep-${draft.product_id}`);
+    if (dropAfterCommit.delete(draft.product_id)) throw new TypeError("network lost");
+    return Response.json({ id: `prep-${draft.product_id}` });
+  };
+  return requests;
+}
+
+const pendingDraft = (id: string, text = "x") => ({
+  product_id: id,
+  product_name: id,
+  display_text: text,
+  expected_version_id: "script_version:aa11bb22",
+  parts: [{ display_text: text }],
+});
+
+test("a save whose answer was lost is retried with the same key and replays", async () => {
+  const requests = fakeRuntime(new Set(["a"]));
+  const store = pendingStore();
+  let counter = 0;
+  const key = () => `key-${++counter}`;
+  const drafts = [pendingDraft("a")];
+  await assert.rejects(saveScriptDrafts(client, "t", "s", drafts, true, key, undefined, store));
+  const result = await saveScriptDrafts(client, "t", "s", drafts, true, key, undefined, store);
+  assert.equal(result.id, "prep-a", "replayed, not a stale 409");
+  assert.equal(requests[1].key, requests[0].key, "same key");
+  assert.equal(requests[1].version, requests[0].version, "same version");
+  assert.equal(store.size(), 0, "cleared once confirmed");
+  // After a confirmed save the next one is a new request with a new key.
+  await assert.rejects(
+    saveScriptDrafts(client, "t", "s", drafts, true, key, undefined, store),
+    (error: unknown) => error instanceof ApiError && error.status === 409,
+  );
+  assert.notEqual(requests[2].key, requests[0].key);
+});
+
+test("several products: a lost answer on one never blocks the next on retry", async () => {
+  const requests = fakeRuntime(new Set(["a"]));
+  const store = pendingStore();
+  let counter = 0;
+  const key = () => `key-${++counter}`;
+  const drafts = [pendingDraft("a"), pendingDraft("b")];
+  await assert.rejects(saveScriptDrafts(client, "t", "s", drafts, true, key, undefined, store));
+  const applied: string[] = [];
+  await saveScriptDrafts(client, "t", "s", drafts, true, key, (p) => applied.push(p.id), store);
+  assert.deepEqual(applied, ["prep-a", "prep-b"]);
+  assert.equal(requests[1].key, requests[0].key, "A is replayed with its own key");
+  assert.deepEqual(
+    requests.map((request) => request.product),
+    ["a", "a", "b"],
+  );
+});
+
+test("a changed request or a clear refusal gets a new key", async () => {
+  const requests = fakeRuntime(new Set(["a"]));
+  const store = pendingStore();
+  let counter = 0;
+  const key = () => `key-${++counter}`;
+  await assert.rejects(
+    saveScriptDrafts(client, "t", "s", [pendingDraft("a", "một")], true, key, undefined, store),
+  );
+  // The owner kept editing: not the same request any more.
+  await assert.rejects(
+    saveScriptDrafts(client, "t", "s", [pendingDraft("a", "hai")], true, key, undefined, store),
+  );
+  assert.notEqual(requests[1].key, requests[0].key);
+  // 409 is a clear answer: nothing stays pending.
+  assert.equal(store.size(), 0);
+});

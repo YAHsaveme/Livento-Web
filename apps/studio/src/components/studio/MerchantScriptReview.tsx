@@ -34,6 +34,9 @@ import {
   partSource,
   partStatus,
   rewriteOutcome,
+  canRegenerate,
+  SELF_WRITTEN_NOTE,
+  REGENERATE_UNAVAILABLE,
   reconcileBlocks,
   adoptSavedIds,
   sentSnapshot,
@@ -355,9 +358,13 @@ export function MerchantScriptReview({
       );
       if (currentScope.current !== capturedScope) return;
       if (next && "needs_intent" in next) {
-        // An older part has no saved purpose: ask in two words instead of guessing.
-        setIntentFor(`${productID}:${block.segmentIndex}`);
-        setPartNotice("Phần này là nhắc lại hay giới thiệu? Chọn một để AI viết đúng ý.");
+        // An older part has no saved purpose: ask once. If it still cannot be rewritten after the
+        // owner chose, say so instead of asking again.
+        if (intent) setPartNotice(REGENERATE_UNAVAILABLE);
+        else {
+          setIntentFor(`${productID}:${block.segmentIndex}`);
+          setPartNotice("Phần này là nhắc lại hay giới thiệu? Chọn một để AI viết đúng ý.");
+        }
         return;
       }
       const updatedParts = next?.items[productID]?.current_version?.parts;
@@ -759,6 +766,7 @@ export function MerchantScriptReview({
                     </div>
                   )}
                   {status.kind === "added" && <small>Phần tự thêm</small>}
+                  {serverPart && !canRegenerate(serverPart) && <small>{SELF_WRITTEN_NOTE}</small>}
                   {block.recovered && block.segmentIndex === undefined && (
                     <small>Bản chỉnh sửa đã khôi phục · Sửa tay phần này</small>
                   )}
@@ -795,17 +803,19 @@ export function MerchantScriptReview({
                   )}
                   {canOperate && state !== "APPROVED" && (
                     <span className="merchant-script-part-actions">
-                      {onRegeneratePart && block.segmentIndex !== undefined && (
-                        <button
-                          type="button"
-                          id={`regen-${productID}-${partIndex}`}
-                          className={status.kind === "attention" ? "is-primary" : undefined}
-                          disabled={locked || progress?.remaining_part_generations === 0}
-                          onClick={() => void regeneratePart(productID, block)}
-                        >
-                          {targetBusy ? "Đang tạo lại…" : "Tạo lại phần này"}
-                        </button>
-                      )}
+                      {onRegeneratePart &&
+                        block.segmentIndex !== undefined &&
+                        canRegenerate(serverPart) && (
+                          <button
+                            type="button"
+                            id={`regen-${productID}-${partIndex}`}
+                            className={status.kind === "attention" ? "is-primary" : undefined}
+                            disabled={locked || progress?.remaining_part_generations === 0}
+                            onClick={() => void regeneratePart(productID, block)}
+                          >
+                            {targetBusy ? "Đang tạo lại…" : "Tạo lại phần này"}
+                          </button>
+                        )}
                       <button
                         type="button"
                         disabled={locked || partIndex === 0}
