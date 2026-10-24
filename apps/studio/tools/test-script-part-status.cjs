@@ -351,6 +351,18 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
           "AI parts with a brief keep the button",
         );
 
+        // 15b. An AI part with no brief gets the neutral wording, not the "you wrote it" one.
+        await open("?nobrief=1");
+        assert.match(
+          await cards.nth(0).innerText(),
+          /Phần này chưa hỗ trợ tạo lại\. Bạn có thể sửa trực tiếp\./,
+        );
+        assert.doesNotMatch(await cards.nth(0).innerText(), /Phần bạn tự viết/);
+        assert.equal(
+          await cards.nth(0).getByRole("button", { name: "Tạo lại phần này" }).count(),
+          0,
+        );
+
         // 16. Asked once; if it still cannot be rewritten after the choice, say so, never ask again.
         await open("?result=needs-intent-always");
         await cards.nth(1).getByRole("button", { name: "Tạo lại phần này" }).click();

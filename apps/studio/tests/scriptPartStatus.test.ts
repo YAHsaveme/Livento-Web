@@ -5,6 +5,7 @@ import {
   adoptSavedIds,
   attentionSummary,
   canRegenerate,
+  noRegenerateNote,
   sentSnapshot,
   partHeading,
   partReason,
@@ -248,4 +249,12 @@ test("only parts the server can rewrite offer a rewrite", () => {
   // An older part (no source) may be asked about: the owner picks recap or intro.
   assert.equal(canRegenerate({ segment_index: 0, display_text: "a" }), true);
   assert.equal(canRegenerate(undefined), false);
+  // The "you wrote it" wording is only for text the owner wrote.
+  assert.match(noRegenerateNote({ ...llm, source: "manual" }), /^Phần bạn tự viết/);
+  assert.equal(noRegenerateNote(llm), "Phần này chưa hỗ trợ tạo lại. Bạn có thể sửa trực tiếp.");
+  assert.equal(
+    noRegenerateNote({ ...llm, source: "fallback" }),
+    "Phần này chưa hỗ trợ tạo lại. Bạn có thể sửa trực tiếp.",
+  );
+  assert.equal(noRegenerateNote({ ...llm, brief }), "");
 });

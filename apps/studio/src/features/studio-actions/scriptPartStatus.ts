@@ -255,4 +255,12 @@ export function canRegenerate(part: MerchantScriptPart | undefined): boolean {
 
 export const SELF_WRITTEN_NOTE =
   "Phần bạn tự viết — tạo lại chưa hỗ trợ. Bạn có thể sửa trực tiếp.";
+export const UNSUPPORTED_NOTE = "Phần này chưa hỗ trợ tạo lại. Bạn có thể sửa trực tiếp.";
+
+// Why there is no rewrite button: only text the owner wrote gets the "you wrote it" wording.
+export function noRegenerateNote(part: MerchantScriptPart | undefined): string {
+  if (!part || canRegenerate(part)) return "";
+  return partSource(part) === "manual" ? SELF_WRITTEN_NOTE : UNSUPPORTED_NOTE;
+}
+
 export const REGENERATE_UNAVAILABLE = "Chưa tạo lại được phần này. Bạn có thể sửa trực tiếp.";

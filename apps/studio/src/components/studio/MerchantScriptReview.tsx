@@ -35,7 +35,7 @@ import {
   partStatus,
   rewriteOutcome,
   canRegenerate,
-  SELF_WRITTEN_NOTE,
+  noRegenerateNote,
   REGENERATE_UNAVAILABLE,
   reconcileBlocks,
   adoptSavedIds,
@@ -766,7 +766,7 @@ export function MerchantScriptReview({
                     </div>
                   )}
                   {status.kind === "added" && <small>Phần tự thêm</small>}
-                  {serverPart && !canRegenerate(serverPart) && <small>{SELF_WRITTEN_NOTE}</small>}
+                  {noRegenerateNote(serverPart) && <small>{noRegenerateNote(serverPart)}</small>}
                   {block.recovered && block.segmentIndex === undefined && (
                     <small>Bản chỉnh sửa đã khôi phục · Sửa tay phần này</small>
                   )}

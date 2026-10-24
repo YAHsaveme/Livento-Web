@@ -54,7 +54,12 @@ const base: MerchantScriptPart[] = [
 ];
 const strip = (parts: MerchantScriptPart[]) =>
   parts.map(({ segment_index, display_text }) => ({ segment_index, display_text }));
-const parts = legacy ? strip(base) : base;
+// ?nobrief=1: the first AI part has no stored brief.
+const parts = legacy
+  ? strip(base)
+  : query.has("nobrief")
+    ? base.map((part, index) => (index === 0 ? { ...part, brief: null } : part))
+    : base;
 const item = (list: MerchantScriptPart[], id = "v1") => ({
   state: approved ? "APPROVED" : "DRAFT",
   current_version_id: id,
