@@ -1,118 +1,109 @@
-// P0-FB-018 S7: read-only Live Credit block and the entitlement_exhausted stop reason.
-// Renders UsagePanel and CommandCenter fixtures against a running Vite dev server
-// (LIVENTO_VISUAL_BASE_URL, default http://127.0.0.1:4174) at 1440 and 390 px.
-// Screenshots go to the git-ignored output/ directory.
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const base = process.env.LIVENTO_VISUAL_BASE_URL || "http://127.0.0.1:4174";
-const output = path.resolve(__dirname, "../../../output/playwright/018-live-credit");
-const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="fixture" style="padding:24px;max-width:100%;box-sizing:border-box"></main>
-<script type="module">
-import React from 'react';
-import {createRoot} from 'react-dom/client';
-await import('/src/styles.scss'); await import('/src/studio-experience.scss');
-const {UsagePanel}=await import('/src/components/UsagePanel.tsx');
-const {CommandCenter}=await import('/src/components/CommandCenter.tsx');
-const {budgetSummary,metrics,aiHosts,aiConfigs,streams}=await import('/src/mockData.ts');
-const caseName=new URL(location.href).searchParams.get('case');
-const summary={balance_ms:5400500,granted_ms:100*3600000,used_ms:1800000,outstanding_lease_ms:60000,
- sessions:[{business_session_id:'0123456789abcdef',generation:'g1',billed_ms:1800000,settled_through:'2026-10-03T01:00:00Z',stop_reason:'entitlement_exhausted',finalized:true},
- {business_session_id:'fedcba9876543210',generation:'g1',billed_ms:0,settled_through:null,stop_reason:null,finalized:false}],
- last_adjustment:{reason_code:'support_adjustment_with_a_long_code_value',direction:'credit',amount_ms:600000,created_at:'2026-10-02T10:00:00Z'}};
-const noop=()=>{};
-const usage=(liveCredit)=>React.createElement(UsagePanel,{summary:budgetSummary,liveCredit,busyAction:null,onReload:noop,onSave:noop});
-const command=(entitlementExhausted)=>React.createElement(CommandCenter,{metrics,selectedStream:streams[0],activeHost:aiHosts[0],activeConfig:aiConfigs[0],readiness:50,viewerCount:0,activity:[],connection:'connected',busyAction:null,scriptText:'',onScriptChange:noop,onCreateStream:noop,onMediaJob:noop,onRoutePlatform:noop,onEvaluate:noop,entitlementExhausted});
-const el={ready:usage({kind:'ready',summary}),off:usage({kind:'off'}),unavailable:usage({kind:'unavailable'}),forbidden:usage({kind:'forbidden'}),overdrawn:usage({kind:'ready',summary:{...summary,balance_ms:-300000}}),loading:usage({kind:'loading'}),stop:command(true),nostop:command(false)}[caseName];
-createRoot(document.getElementById('fixture')).render(el);
-</script></body></html>`;
+const output = path.resolve(__dirname, "../../../output/playwright/credit-batch2");
 (async () => {
   fs.mkdirSync(output, { recursive: true });
   const browser = await chromium.launch({ headless: true });
-  const preview = path.join(__dirname, ".018-preview.html");
-  fs.writeFileSync(preview, html);
-  const results = [];
   try {
-    for (const width of [1440, 390]) {
-      for (const name of [
-        "ready",
-        "off",
-        "unavailable",
-        "forbidden",
-        "overdrawn",
-        "loading",
-        "stop",
-        "nostop",
-      ]) {
-        const page = await browser.newPage({
-          viewport: { width, height: width === 390 ? 844 : 900 },
-        });
-        const errors = [];
-        page.on("pageerror", (error) => errors.push(error.message));
-        // This summary fixture has no packs for sale; purchase journeys have their own fixture.
-        await page.route("**/customer/topups", (route) =>
-          route.fulfill({ json: { success: true, data: [] } }),
-        );
-        await page.goto(base + "/tools/.018-preview.html?case=" + name);
-        await page.locator("#fixture > *").first().waitFor();
-        const body = await page.locator("#fixture").innerText();
-        if (name === "ready") {
-          assert.match(body, /Thời gian Live Credit/);
-          assert.match(body, /1:30:00\.500/, "exact remaining with ms remainder");
-          assert.match(body, /100:00:00/, "hours are not capped");
-          assert.match(body, /0:30:00/);
-          assert.match(body, /Điều chỉnh gần nhất/);
-          assert.match(body, /Đã dừng: hết thời gian Live Credit/);
-          assert.equal(await page.getByText("Ngân sách tháng").count(), 1, "USD budget stays");
-          const block = body
-            .slice(body.indexOf("Thời gian Live Credit"), body.indexOf("Chính sách bảo vệ"))
-            .replace(/Live Credit/g, "");
-          assert.doesNotMatch(block, /credit|\$|USD|₫|đồng/i, "no credit number, price or money");
-          assert.equal(
-            await page
-              .locator("#fixture button")
-              .filter({ hasText: /nạp|top|cấp thêm|mua/i })
-              .count(),
-            0,
-            "no top-up or grant control",
+    for (const width of [1440, 390])
+      for (const theme of ["dark", "light"])
+        for (const scenario of [
+          "normal",
+          "large",
+          "low",
+          "empty",
+          "negative",
+          "loading",
+          "error",
+          "free",
+          "forbidden",
+          "off",
+        ]) {
+          const page = await browser.newPage({
+            viewport: { width, height: 900 },
+            hasTouch: width === 390,
+            isMobile: width === 390,
+          });
+          const errors = [];
+          page.on("pageerror", (e) => errors.push(e.message));
+          await page.route("**/customer/topups", (r) => r.fulfill({ json: [] }));
+          await page.route("**/billing/orders?**", (r) =>
+            r.fulfill({ json: { orders: [], has_more: false } }),
           );
+          await page.goto(
+            base + "/tools/fixtures/credit-chip.html?case=" + scenario + "&theme=" + theme,
+          );
+          const chip = page.locator(".credit-chip");
+          await chip.waitFor();
+          const box = await chip.boundingBox();
+          assert.ok(box.height >= 44 && box.width >= 44);
+          assert.doesNotMatch(await chip.innerText(), /Còn|phút/);
+          if (scenario === "loading") {
+            assert.equal(await chip.innerText(), "");
+            await page.getByLabel("Đang tải số dư credit", { exact: true }).waitFor();
+          }
+          if (scenario === "error") assert.equal(await chip.innerText(), "—");
+          if (scenario === "low") assert.equal(await chip.innerText(), "4,5");
+          await page.screenshot({
+            path: path.join(output, [scenario, width, theme, "chip.png"].join("-")),
+            fullPage: true,
+          });
+          await chip.focus();
+          await page.getByRole("dialog", { name: "Credit", exact: true }).waitFor();
+          await chip.press("Enter");
+          const dialog = page.getByRole("dialog", { name: "Credit", exact: true });
+          await dialog.getByText(/1 credit = 1 phút/).waitFor();
+          await dialog.getByText("Dùng chung trong Shop của Anh", { exact: true }).waitFor();
+          if (scenario === "low")
+            await dialog.getByText("Credit sắp hết", { exact: true }).waitFor();
+          if (scenario === "empty")
+            await dialog.getByText("Đã hết credit", { exact: true }).waitFor();
+          if (scenario === "free") await dialog.getByText(/Gói Free chỉ hỗ trợ mô phỏng/).waitFor();
+          if (scenario === "error")
+            await dialog.getByText("Chưa tải được số dư", { exact: true }).waitFor();
+          assert.equal(await chip.getAttribute("aria-expanded"), "true");
+          const popBox = await dialog.boundingBox();
+          assert.ok(popBox.x >= 0 && popBox.x + popBox.width <= width);
+          await page.screenshot({
+            path: path.join(output, [scenario, width, theme, "popover.png"].join("-")),
+            fullPage: true,
+          });
+          await page.getByRole("button", { name: "Đóng chi tiết credit" }).click();
+          await dialog.waitFor({ state: "hidden" });
+          assert.equal(await chip.evaluate((el) => el === document.activeElement), true);
+          await chip.press("Space");
+          await dialog.waitFor();
+          await chip.press("Escape");
+          await dialog.waitFor({ state: "hidden" });
+          if (width === 390) {
+            await chip.tap();
+            await dialog.waitFor();
+            await chip.press("Escape");
+            await dialog.waitFor({ state: "hidden" });
+          }
+          if (scenario === "error") {
+            await chip.click();
+            await dialog.getByRole("button", { name: "Thử lại", exact: true }).click();
+            assert.equal(await chip.innerText(), "5");
+            await chip.press("Escape");
+          }
+          await page.getByRole("button", { name: "Đổi workspace", exact: true }).click();
+          assert.equal(await page.locator(".credit-chip").innerText(), "");
+          await page.locator(".credit-chip").click();
+          await page.getByText("Dùng chung trong Shop mới", { exact: true }).first().waitFor();
+          assert.equal(
+            await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1),
+            false,
+          );
+          assert.deepEqual(errors, []);
+          console.log("PASS credit", width, theme, scenario);
+          await page.close();
         }
-        if (name === "off") {
-          await page.getByRole("status").filter({ hasText: "chưa bật" }).waitFor();
-          assert.equal(await page.getByRole("alert").count(), 0);
-        }
-        if (name === "unavailable")
-          await page.getByRole("status").filter({ hasText: "Chưa đọc được" }).waitFor();
-        if (name === "forbidden") {
-          await page.getByRole("status").filter({ hasText: "không có quyền" }).waitFor();
-          assert.doesNotMatch(body, /chưa bật/);
-        }
-        if (name === "overdrawn") {
-          assert.match(body, /-0:05:00/);
-          assert.match(body, /đang âm/);
-        }
-        if (name === "loading") assert.doesNotMatch(body, /Thời gian Live Credit/);
-        if (name === "stop")
-          await page.getByRole("status").filter({ hasText: "hết thời gian Live Credit" }).waitFor();
-        if (name === "nostop") assert.doesNotMatch(body, /hết thời gian Live Credit/);
-        await page.screenshot({
-          path: path.join(output, "live-credit-" + name + "-" + width + ".png"),
-          fullPage: true,
-        });
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth > innerWidth + 1,
-        );
-        assert.equal(overflow, false, "overflow at " + width + " in " + name);
-        assert.deepEqual(errors, []);
-        results.push({ width, name, overflow, errors });
-        await page.close();
-      }
-    }
-    console.log(JSON.stringify(results));
   } finally {
     await browser.close();
-    if (!process.env.KEEP) fs.unlinkSync(preview);
   }
 })().catch((error) => {
   console.error(error);

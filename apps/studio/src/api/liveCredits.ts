@@ -22,7 +22,7 @@ function text(value: unknown): string | null {
 export function parseLiveCreditSummary(raw: unknown): LiveCreditSummary {
   const body = raw as Record<string, unknown> | null;
   if (typeof body !== "object" || body === null || body.unit !== "ms") {
-    throw new ApiError("Dữ liệu thời gian Live Credit không hợp lệ.", "LIVE_CREDIT_SHAPE", 502);
+    throw new ApiError("Dữ liệu credit không hợp lệ.", "LIVE_CREDIT_SHAPE", 502);
   }
   const sessions = Array.isArray(body.sessions) ? body.sessions : [];
   const adj = body.last_adjustment as Record<string, unknown> | null | undefined;
@@ -88,6 +88,7 @@ export function formatSignedLiveCreditTime(value: number | null | undefined): st
 export interface LiveCreditEntry {
   tenantID: string;
   state: LiveCreditState;
+  updatedAt?: string;
 }
 
 export function liveCreditForTenant(
@@ -126,7 +127,12 @@ export function startLiveCreditReads(options: ReadOptions): () => void {
     if (stopped || inflight) return;
     inflight = true;
     try {
-      const state = await options.read();
+      let state: LiveCreditState;
+      try {
+        state = await options.read();
+      } catch {
+        state = { kind: "unavailable" };
+      }
       if (stopped) return;
       options.onState(state);
       if (state.kind === "off" || state.kind === "forbidden") stopTimer();

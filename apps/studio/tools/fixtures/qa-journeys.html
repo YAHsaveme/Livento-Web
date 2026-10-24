@@ -90,6 +90,17 @@
         listStreams: [stream],
         listModerationQueue: { items: [] },
         getBudgetSummary: data.budgetSummary,
+        getLiveCreditSummary: {
+          kind: "ready",
+          summary: {
+            balance_ms: 3600000,
+            granted_ms: 3600000,
+            used_ms: 0,
+            outstanding_lease_ms: 0,
+            sessions: [],
+            last_adjustment: null,
+          },
+        },
         listPlatformIntegrations: { items: [] },
         listInvitations: [],
         getAIRuntimeHealth: { ok: true },

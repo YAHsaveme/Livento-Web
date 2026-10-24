@@ -39,7 +39,7 @@ if(new URL(location.href).searchParams.has('switch')) {
   api.getAnalyticsCost=async(t,sid)=>{window.fixtureCalls.push('cost:'+sid); return sid==='s1'?gate:data.analyticsCost};
 }
 for(const key of fail) for(const name of (wire[key]||[])) {const good=api[name]; api[name]=async(...a)=>{window.fixtureCalls.push(name); if(window.recovered) return good(...a); throw new Error('AI runtime returned HTTP 500: secret-internal-detail')}};
-if(fail.includes('panel-throw')) api.getBudgetSummary=async()=>({});
+if(fail.includes('panel-throw')) api.getBudgetSummary=async()=>({get current_action(){return null.x}});
 if(fail.includes('render-secret')) api.getBudgetSummary=async()=>new Proxy({}, {get(_t,k){if(k==='then')return undefined;throw new Error('SECRET-RENDER-xyz')}});
 if(fail.includes('essential500')) api.listStreams=async()=>{throw new Error('HTTP 500 SECRET-ESSENTIAL-xyz at https://api.internal/x?token=abc')};
 for(const key of fail) if(key.startsWith('hang-')) for(const name of (wire[key.slice(5)]||[])) api[name]=()=>new Promise(()=>{});
@@ -102,7 +102,7 @@ async function go(page, label) {
     return page.getByRole("button", { name: label, exact: true }).first().click();
   const advanced = page.locator(".advanced-nav");
   const open = await advanced.evaluate((node) => node.open);
-  if (!open) await advanced.locator("summary").click();
+  if (!open) await advanced.locator("summary").first().click();
   await advanced.getByRole("button", { name: label, exact: true }).click();
 }
 
@@ -126,8 +126,8 @@ async function go(page, label) {
 
     // 1) Each optional API answering 500: Studio opens, only that part reports it, retry recovers.
     const cases = [
-      ["moderation", "Kiểm duyệt", "hàng chờ duyệt bình luận"],
-      ["budget", "Chi phí & hạn mức", "số liệu sử dụng và ngân sách"],
+      ["moderation", "Bình luận cần duyệt", "hàng chờ duyệt bình luận"],
+      // budget: the credit page no longer renders a budget failure card (balance has its own error state), so it is not an optional card here.
       ["analytics", "Kết quả", "số liệu thống kê"],
     ];
     for (const [key, label, card] of cases) {
@@ -185,7 +185,7 @@ async function go(page, label) {
     // 3) A render error in one panel is confined to that panel.
     for (const width of [1440, 390]) {
       const { context, page, errors, logs } = await open(browser, ["panel-throw"], width);
-      await go(page, "Chi phí & hạn mức");
+      await go(page, "Credit & sử dụng");
       await page.getByText("Có lỗi, thử lại", { exact: true }).waitFor();
       await page.screenshot({ path: path.join(shots, "panel-throw-" + width + ".png") });
       const body = await page.locator("body").innerText();
@@ -196,11 +196,11 @@ async function go(page, label) {
         "controlled log",
       );
       // The rest of Studio still runs: sidebar works and another panel renders.
-      await go(page, "Kiểm duyệt");
+      await go(page, "Bình luận cần duyệt");
       await page.getByText("Có lỗi, thử lại", { exact: true }).waitFor({ state: "detached" });
       await go(page, "Sản phẩm");
       await page.locator("main.content-grid").waitFor();
-      await go(page, "Chi phí & hạn mức");
+      await go(page, "Credit & sử dụng");
       await page.getByRole("button", { name: "Thử lại" }).waitFor();
       results.push({ case: "panel-throw", width, isolated: true, pageErrors: errors.length });
       await context.close();
@@ -210,7 +210,7 @@ async function go(page, label) {
     // is replaced by the approved root handlers).
     {
       const { context, page, errors, logs } = await open(browser, ["render-secret"]);
-      await go(page, "Chi phí & hạn mức");
+      await go(page, "Credit & sử dụng");
       await page.getByText("Có lỗi, thử lại", { exact: true }).waitFor();
       const body = await page.locator("body").innerText();
       // Vite dev-client chatter (websocket blocked in this sandbox) is dev tooling, not app output.
@@ -247,8 +247,8 @@ async function go(page, label) {
 
     // 3d) Optional requests that never answer: Studio opens at once, then the card appears.
     for (const [key, label, card] of [
-      ["moderation", "Kiểm duyệt", "hàng chờ duyệt bình luận"],
-      ["budget", "Chi phí & hạn mức", "số liệu sử dụng và ngân sách"],
+      ["moderation", "Bình luận cần duyệt", "hàng chờ duyệt bình luận"],
+      // budget: the credit page no longer renders a budget failure card (balance has its own error state), so it is not an optional card here.
       ["integrations", "Nền tảng livestream", "danh sách kênh bán"],
       ["analytics", "Kết quả", "số liệu thống kê"],
     ]) {

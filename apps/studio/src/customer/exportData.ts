@@ -1,3 +1,4 @@
+import { formatCredit } from "@livento/web-contract";
 import { api } from "../api";
 
 export function csvCell(value: unknown): string {
@@ -68,7 +69,7 @@ export async function exportPaymentsCSV(tenantID: string): Promise<void> {
       "Trạng thái",
       "Tạo lúc",
       "Thanh toán lúc",
-      "Credit theo đơn (phút)",
+      "Credit theo đơn",
     ],
   ];
   let offset = 0;
@@ -95,7 +96,7 @@ export async function exportPaymentsCSV(tenantID: string): Promise<void> {
         row.status,
         row.created_at,
         row.paid_at || "",
-        String(row.credit_grant_ms / 60000),
+        formatCredit(row.credit_grant_ms),
       ]);
     if (!page.has_more) break;
     offset += 100;

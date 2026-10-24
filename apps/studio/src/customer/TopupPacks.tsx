@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { customerApi } from "./api";
-import { minutesLabel } from "./billingText";
+import { creditLabel } from "./billingText";
 import { formatVND } from "./format";
 import type { ServicePlan } from "./types";
 
@@ -35,13 +35,11 @@ export function TopupPacks({ tenantID = "" }: { tenantID?: string }) {
     };
   }, [attempt]);
   return (
-    <section id="nap-them-phut" aria-labelledby="topup-title">
-      <h3 id="topup-title">Nạp thêm phút</h3>
-      <p>
-        Chỉ cộng thời gian live, không thay đổi gói đang dùng. Phút được cộng sau khi thanh toán
-        được xác nhận.
-      </p>
-      {loading && <p role="status">Đang tải gói nạp thêm phút…</p>}
+    <section id="nap-them-credit" aria-labelledby="topup-title">
+      <span id="nap-them-phut" aria-hidden="true" />
+      <h3 id="topup-title">Nạp thêm credit</h3>
+      <p>Chỉ cộng credit, không thay đổi gói đang dùng.</p>
+      {loading && <p role="status">Đang tải gói nạp thêm credit…</p>}
       {error && (
         <p role="alert">
           Chưa tải được gói nạp.{" "}
@@ -58,16 +56,16 @@ export function TopupPacks({ tenantID = "" }: { tenantID?: string }) {
       <div className="pricing-grid">
         {packs.map((pack) => (
           <article className="pricing-card" key={pack.code}>
-            <h4>{pack.name}</h4>
-            <p>{pack.description}</p>
+            <h4>{creditLabel(pack.live_credit_minutes)}</h4>
+
             <strong>
-              {minutesLabel(pack.live_credit_minutes || 0)} · {formatVND(pack.amount_vnd)}
+              {creditLabel(pack.live_credit_minutes)} · {formatVND(pack.amount_vnd)}
             </strong>
             <a
               className="site-button site-button-primary"
               href={`/thanh-toan?plan=${encodeURIComponent(pack.code)}${workspace ? `&workspace=${encodeURIComponent(workspace)}` : ""}`}
             >
-              Nạp thêm phút — {pack.name}
+              Nạp thêm
             </a>
           </article>
         ))}

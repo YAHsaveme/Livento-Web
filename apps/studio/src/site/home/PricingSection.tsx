@@ -1,3 +1,4 @@
+import { creditConversionText, formatCreditAmount } from "@livento/web-contract";
 import {
   ArrowRight,
   Check,
@@ -9,6 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import pricingStudioImage from "../../../assets/livento-pricing-studio.webp";
+import { creditBenefitText } from "../../customer/billingText";
 import { customerApi } from "../../customer/api";
 import { TopupPacks } from "../../customer/TopupPacks";
 import { formatVND } from "../../customer/format";
@@ -56,7 +58,7 @@ const valueLabels: Record<string, string> = {
   team_platform_quarterly_review: "Hướng dẫn đội ngũ và đánh giá định kỳ",
 };
 
-const metricKeys = ["ai_hosts", "products", "ai_kol_minutes", "platform_connections"] as const;
+const metricKeys = ["ai_hosts", "products", "live_credit_minutes", "platform_connections"] as const;
 
 const consultationTracks = [
   {
@@ -114,10 +116,17 @@ function PlanCard({ plan }: { plan: ServicePlan }) {
     const labels: Record<(typeof metricKeys)[number], string> = {
       ai_hosts: "AI KOL",
       products: "sản phẩm",
-      ai_kol_minutes: "phút AI KOL",
+      live_credit_minutes: "Credit kèm theo",
       platform_connections: "kết nối",
     };
-    return { key, label: labels[key], value: Number(plan.entitlements[key] || 0) };
+    return {
+      key,
+      label: labels[key],
+      value:
+        key === "live_credit_minutes"
+          ? plan.live_credit_minutes
+          : Number(plan.entitlements[key] || 0),
+    };
   });
 
   return (
@@ -129,7 +138,15 @@ function PlanCard({ plan }: { plan: ServicePlan }) {
         )}
       </div>
       <h3>{plan.name}</h3>
-      <p className="pricing-card-description">{plan.description}</p>
+      <p className="pricing-card-description">
+        {plan.code === "free"
+          ? "Mô phỏng"
+          : plan.billing_period_unit === "day"
+            ? Number.isFinite(plan.live_credit_minutes)
+              ? `Live thử với ${formatCreditAmount(plan.live_credit_minutes)} credit`
+              : "Live thử"
+            : creditBenefitText(plan.description, plan)}
+      </p>
       <div className="pricing-price-block">
         {hasPromotion && <del>{formatVND(plan.original_amount_vnd)}</del>}
         <strong className="pricing-price">{formatVND(plan.amount_vnd)}</strong>
@@ -140,11 +157,17 @@ function PlanCard({ plan }: { plan: ServicePlan }) {
           Tương đương <strong>{formatVND(plan.monthly_equivalent_vnd)}</strong>/tháng
         </p>
       )}
-      <p className="pricing-value-note">{plan.value_note}</p>
+      <p className="pricing-value-note">{creditBenefitText(plan.value_note, plan)}</p>
       <div className="pricing-metrics" aria-label={`Hạn mức nổi bật gói ${plan.name}`}>
         {metrics.map((metric) => (
           <span key={metric.key}>
-            <strong>{new Intl.NumberFormat("vi-VN").format(metric.value)}</strong>
+            <strong>
+              {metric.key === "live_credit_minutes"
+                ? plan.code === "free"
+                  ? "Mô phỏng"
+                  : formatCreditAmount(metric.value) + " credit"
+                : new Intl.NumberFormat("vi-VN").format(metric.value ?? 0)}
+            </strong>
             <small>{metric.label}</small>
           </span>
         ))}
@@ -153,7 +176,7 @@ function PlanCard({ plan }: { plan: ServicePlan }) {
         {plan.features.slice(0, 5).map((feature) => (
           <li key={feature}>
             <Check size={16} aria-hidden="true" />
-            <span>{feature}</span>
+            <span>{creditBenefitText(feature, plan)}</span>
           </li>
         ))}
       </ul>
@@ -169,7 +192,7 @@ function PlanCard({ plan }: { plan: ServicePlan }) {
                 {group.items.map((item) => (
                   <li key={item}>
                     <Check size={15} aria-hidden="true" />
-                    <span>{item}</span>
+                    <span>{creditBenefitText(item, plan)}</span>
                   </li>
                 ))}
               </ul>
@@ -311,9 +334,9 @@ export function PricingSection() {
                 <span className="site-eyebrow">So sánh đầy đủ</span>
                 <h3 id="pricing-comparison-title">Mọi hạn mức và chức năng, cùng một nơi</h3>
                 <p>
-                  Cuộn ngang trên điện thoại. Một số tính năng cần được TikTok, Facebook hoặc
-                  YouTube phê duyệt trước khi sử dụng. Đội LIVENTO sẽ hướng dẫn trong quá trình
-                  triển khai.
+                  {creditConversionText} Cuộn ngang trên điện thoại. Một số tính năng cần được
+                  TikTok, Facebook hoặc YouTube phê duyệt trước khi sử dụng. Đội LIVENTO sẽ hướng
+                  dẫn trong quá trình triển khai.
                 </p>
               </header>
               {comparisonGroups.map(([groupKey, groupDefinitions], groupIndex) => (
@@ -338,12 +361,24 @@ export function PricingSection() {
                         {groupDefinitions.map((definition) => (
                           <tr key={definition.key}>
                             <th scope="row">
-                              <span>{definition.label}</span>
-                              <small>{definition.description}</small>
+                              <span>
+                                {definition.key === "ai_kol_minutes"
+                                  ? "Credit kèm theo"
+                                  : definition.label}
+                              </span>
+                              <small>
+                                {definition.key === "ai_kol_minutes"
+                                  ? creditConversionText
+                                  : definition.description}
+                              </small>
                             </th>
                             {plans.map((plan) => (
                               <td key={`${definition.key}-${plan.code}`}>
-                                {formatEntitlement(plan, definition)}
+                                {definition.key === "ai_kol_minutes"
+                                  ? plan.code === "free"
+                                    ? "Mô phỏng"
+                                    : `${formatCreditAmount(plan.live_credit_minutes)} credit`
+                                  : formatEntitlement(plan, definition)}
                               </td>
                             ))}
                           </tr>

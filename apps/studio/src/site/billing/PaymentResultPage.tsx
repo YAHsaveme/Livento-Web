@@ -104,7 +104,11 @@ export function PaymentResultPage() {
           waitedMs:
             polls >= maxPolls ? Math.max(180_000, Date.now() - startedAt) : Date.now() - startedAt,
           productName: name,
+          workspaceName: (await api.listWorkspaces().catch(() => [])).find(
+            (workspace) => workspace.id === order.tenant_id,
+          )?.name,
         });
+        if (!active) return;
         if (polls >= maxPolls && next.poll) {
           next.poll = false;
           next.actions = [
@@ -117,6 +121,13 @@ export function PaymentResultPage() {
             },
             { label: "Liên hệ hỗ trợ", href: "/lien-he" },
           ];
+        }
+        if (order.credit_grant_status === "granted") {
+          try {
+            window.localStorage.setItem("livento.credit.updated", String(Date.now()));
+          } catch {
+            /* Storage may be blocked; Studio also refreshes on focus. */
+          }
         }
         setView(next);
         setAmount(order.amount_vnd);

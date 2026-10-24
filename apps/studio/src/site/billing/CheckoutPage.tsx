@@ -1,3 +1,4 @@
+import { creditConversionText, formatCredit, formatCreditAmount } from "@livento/web-contract";
 import { ArrowRight, Building2, Check, LoaderCircle, ShieldCheck } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
@@ -6,7 +7,8 @@ import {
   checkoutErrorText,
   checkoutOrderDiffers,
   creditMinutes,
-  minutesLabel,
+  creditBenefitText,
+  creditLabel,
 } from "../../customer/billingText";
 import { CHECKOUT_PROVIDER, isTrustedCheckoutURL } from "../../customer/checkoutProvider";
 import { formatVND } from "../../customer/format";
@@ -66,7 +68,7 @@ export function CheckoutPage() {
     let active = true;
     async function load() {
       try {
-        // A top-up pack ("nạp thêm phút") is bought through the same page as a plan.
+        // A top-up pack ("nạp thêm credit") is bought through the same page as a plan.
         const [plans, topups] = await Promise.all([
           customerApi.listPlans(),
           customerApi.listTopups().catch(() => [] as ServicePlan[]),
@@ -178,11 +180,11 @@ export function CheckoutPage() {
           <header>
             <span className="site-eyebrow">Thanh toán bảo mật</span>
             <h1>
-              {plan?.product_kind === "topup" ? "Xác nhận nạp thêm phút" : "Xác nhận gói LIVENTO"}
+              {plan?.product_kind === "topup" ? "Xác nhận nạp thêm credit" : "Xác nhận gói LIVENTO"}
             </h1>
             <p>
               {plan?.product_kind === "topup"
-                ? "Số phút chỉ được cộng sau khi thanh toán được xác nhận. Gói đang dùng của bạn không thay đổi."
+                ? "Credit được cộng sau khi thanh toán được xác nhận. Gói đang dùng không thay đổi."
                 : "Gói dịch vụ chỉ được kích hoạt sau khi thanh toán được xác nhận. Quyền lợi đã mua được giữ nguyên trong suốt chu kỳ."}
             </p>
           </header>
@@ -236,20 +238,29 @@ export function CheckoutPage() {
                   <del>{formatVND(plan.original_amount_vnd)}</del>
                 )}
                 <strong>{formatVND(plan.amount_vnd)}</strong>
-                <p>{plan.description}</p>
+                <p>
+                  {plan.product_kind === "topup"
+                    ? "Chỉ cộng credit, không thay đổi gói đang dùng."
+                    : plan.billing_period_unit === "day"
+                      ? Number.isFinite(plan.live_credit_minutes)
+                        ? `Live thử với ${formatCreditAmount(plan.live_credit_minutes)} credit`
+                        : "Live thử"
+                      : creditBenefitText(plan.description, plan)}
+                </p>
                 {creditMinutes(plan) !== null && (
                   <small>
-                    <strong>{minutesLabel(creditMinutes(plan) as number)}</strong>. Credit không có
-                    hạn dùng.
+                    <strong>Credit được cộng: {creditLabel(creditMinutes(plan) as number)}</strong>
+                    <br />
+                    {creditConversionText}
                   </small>
                 )}
                 {plan.product_kind !== "topup" && <small>{periodLabel(plan)}</small>}
-                <em>{plan.value_note}</em>
+                <em>{creditBenefitText(plan.value_note, plan)}</em>
                 <ul>
                   {plan.features.slice(0, 6).map((feature) => (
                     <li key={feature}>
                       <Check size={15} aria-hidden="true" />
-                      <span>{feature}</span>
+                      <span>{creditBenefitText(feature, plan)}</span>
                     </li>
                   ))}
                 </ul>
@@ -296,7 +307,7 @@ export function CheckoutPage() {
                 )}
                 {tenantID && (
                   <p role="status">
-                    Bạn đang thanh toán cho doanh nghiệp{" "}
+                    Cộng vào:{" "}
                     <strong>
                       {workspaces.find((workspace) => workspace.id === tenantID)?.name}
                     </strong>
@@ -306,23 +317,13 @@ export function CheckoutPage() {
                 {stale && (
                   <div className="billing-error" role="alert">
                     <p>
-                      Đơn đã tạo trước đó có giá và số phút khác với thông tin vừa hiển thị: đơn ghi{" "}
-                      <strong>{formatVND(stale.order.amount_vnd)}</strong>
-                      {stale.order.credit_grant_ms > 0 && (
-                        <>
-                          ,{" "}
-                          <strong>
-                            {minutesLabel(Math.floor(stale.order.credit_grant_ms / 60_000))}
-                          </strong>
-                        </>
-                      )}
-                      ; hiện tại là <strong>{formatVND(plan.amount_vnd)}</strong>
-                      {creditMinutes(plan) !== null && (
-                        <>
-                          , <strong>{minutesLabel(creditMinutes(plan) as number)}</strong>
-                        </>
-                      )}
-                      . Chưa có khoản nào bị trừ. Hãy chọn một cách tiếp tục.
+                      Đơn đã tạo:{" "}
+                      <strong>
+                        {formatCredit(stale.order.credit_grant_ms)} credit ·{" "}
+                        {formatVND(stale.order.amount_vnd)}
+                      </strong>
+                      . Hiện tại: {creditLabel(creditMinutes(plan) ?? 0)} ·{" "}
+                      {formatVND(plan.amount_vnd)}. Chọn đơn để tiếp tục.
                     </p>
                     <button
                       className="site-button site-button-outline"

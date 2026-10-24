@@ -1,144 +1,126 @@
-import { Timer } from "lucide-react";
-import { formatLiveCreditTime, formatSignedLiveCreditTime } from "../../api/liveCredits";
-import { merchantOutcomesFlag } from "../../features/merchant-outcomes/availability";
+import { Coins } from "lucide-react";
+import type { ReactNode } from "react";
+import { creditConversionText, formatCredit } from "@livento/web-contract";
+import { formatLiveCreditTime } from "../../api/liveCredits";
 import type { LiveCreditState } from "../../types";
 import { Panel } from "../common";
-
-const directionLabels: Record<string, string> = {
-  credit: "Cộng thêm",
-  grant: "Cộng thêm",
-  debit: "Trừ bớt",
-};
-
+import { creditPresentation } from "../creditState";
 function when(iso: string | null): string {
   const date = iso ? new Date(iso) : null;
-  return date && !Number.isNaN(date.getTime()) ? date.toLocaleString("vi-VN") : "—";
+  return date && !Number.isNaN(date.getTime()) ? date.toLocaleString("vi-VN") : "Đang cập nhật";
 }
-
-// P0-FB-018 S7: read-only. Exact time only: no credit number, price or money (H1).
 export function LiveCreditBlock({
   state,
-  merchantOutcomes = merchantOutcomesFlag(),
+  workspaceName = "workspace này",
+  onReload,
+  grantHistory,
 }: {
   state: LiveCreditState;
-  // P0-FB-021 (default off): explicit disabled vs outage copy, tenant-wide adjustment label,
-  // provisional marking.
+  workspaceName?: string;
   merchantOutcomes?: boolean;
+  onReload?: () => void;
+  grantHistory?: ReactNode;
 }) {
-  if (state.kind === "loading") return null;
-  if (state.kind === "off") {
-    return (
-      <Panel title="Thời gian Live Credit" icon={Timer}>
-        <p className="budget-caption" role="status">
-          {merchantOutcomes
-            ? "Hệ thống báo Live Credit chưa được bật cho không gian làm việc này."
-            : "Thời gian Live Credit chưa bật cho không gian làm việc này."}
-        </p>
-      </Panel>
-    );
-  }
-  if (state.kind === "forbidden") {
-    return (
-      <Panel title="Thời gian Live Credit" icon={Timer}>
-        <p className="budget-caption" role="status">
-          Bạn không có quyền xem thời gian Live Credit của không gian làm việc này.
-        </p>
-      </Panel>
-    );
-  }
-  if (state.kind === "unavailable") {
-    return (
-      <Panel title="Thời gian Live Credit" icon={Timer}>
-        <p className="budget-caption" role="status">
-          Chưa đọc được thời gian Live Credit lúc này. Dữ liệu sẽ hiện lại khi bạn mở lại mục này.
-        </p>
-      </Panel>
-    );
-  }
-  const { summary } = state;
-  const adjustment = summary.last_adjustment;
-  const sessions = summary.sessions.slice(0, 5);
-  const overdrawn = summary.balance_ms !== null && summary.balance_ms < 0;
+  const view = creditPresentation(state);
+  const summary = state.kind === "ready" ? state.summary : null;
+  const adjustment = summary?.last_adjustment;
   return (
-    <Panel title="Thời gian Live Credit" icon={Timer}>
-      <div className="budget-kpis">
-        <Kpi
-          label={overdrawn ? "Còn lại (đang âm)" : "Còn lại"}
-          value={formatSignedLiveCreditTime(summary.balance_ms)}
-        />
-        <Kpi label="Đã dùng" value={formatLiveCreditTime(summary.used_ms)} />
-        <Kpi label="Đã cấp" value={formatLiveCreditTime(summary.granted_ms)} />
-        <Kpi
-          label={
-            merchantOutcomes
-              ? "Đang giữ trước cho phiên live (chưa phải đã dùng)"
-              : "Đang giữ cho phiên live"
-          }
-          value={formatLiveCreditTime(summary.outstanding_lease_ms)}
-        />
-      </div>
-      <p className="budget-caption">Hiển thị theo giờ:phút:giây, chính xác đến từng mili giây.</p>
-      <div className="budget-period">
-        <span>
-          {merchantOutcomes
-            ? "Điều chỉnh gần nhất của cả không gian làm việc (không riêng phiên này)"
-            : "Điều chỉnh gần nhất"}
-        </span>
-        {adjustment ? (
-          <strong style={{ overflowWrap: "anywhere" }}>
-            {directionLabels[adjustment.direction] ?? "Điều chỉnh"}{" "}
-            {formatLiveCreditTime(adjustment.amount_ms)} · {when(adjustment.created_at)}
-            {adjustment.reason_code ? ` · mã ${adjustment.reason_code}` : ""}
-          </strong>
+    <div className="credit-usage" aria-live="off">
+      <Panel title="Số dư credit" icon={Coins}>
+        {view.tone === "loading" ? (
+          <p role="status">Đang tải số dư credit…</p>
         ) : (
-          <strong>Chưa có</strong>
+          <>
+            <div className="credit-balance">
+              {view.amount}
+              {view.amount !== "—" && " credit"}
+            </div>
+            {view.message !== "Số dư" && <p role="status">{view.message}</p>}
+          </>
         )}
-      </div>
-      {sessions.length > 0 && (
-        <div>
-          <table
-            className="live-credit-sessions"
-            style={{ width: "100%", tableLayout: "fixed", overflowWrap: "anywhere" }}
-          >
-            <caption className="budget-caption">Thời gian đã tính theo phiên live</caption>
-            <thead>
-              <tr>
-                <th scope="col">Phiên</th>
-                <th scope="col">Đã tính</th>
-                <th scope="col">Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sessions.map((s) => (
-                <tr key={`${s.business_session_id}:${s.generation}`}>
-                  <td>{s.business_session_id.slice(0, 8) || "—"}</td>
-                  <td>{formatLiveCreditTime(s.billed_ms)}</td>
-                  <td>
-                    {s.stop_reason === "entitlement_exhausted"
-                      ? "Đã dừng: hết thời gian Live Credit"
-                      : s.stop_reason
-                        ? `Đã dừng (${s.stop_reason})`
-                        : s.finalized
-                          ? "Đã chốt"
-                          : merchantOutcomes
-                            ? "Đang tính (tạm tính, chưa chốt)"
-                            : "Đang tính"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {view.tone === "error" && (
+          <button type="button" onClick={onReload}>
+            Thử lại
+          </button>
+        )}
+        <p>{creditConversionText}</p>
+        <p>Dùng chung trong {workspaceName}</p>
+        <div className="button-row">
+          <a className="site-button site-button-primary" href="#nap-them-credit">
+            Nạp thêm
+          </a>
+          <button type="button" onClick={onReload}>
+            Cập nhật số dư
+          </button>
         </div>
+      </Panel>
+      <section id="credit-history" aria-labelledby="credit-history-title">
+        <h3 id="credit-history-title">Lịch sử sử dụng</h3>
+        {summary ? (
+          summary.sessions.length > 0 ? (
+            <table className="live-credit-sessions">
+              <thead>
+                <tr>
+                  <th scope="col">Phiên</th>
+                  <th scope="col">Thời điểm đối soát</th>
+                  <th scope="col">Credit đã dùng</th>
+                  <th scope="col">Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                {summary.sessions.map((session) => (
+                  <tr key={session.business_session_id + ":" + session.generation}>
+                    <td>{session.business_session_id.slice(0, 8) || "—"}</td>
+                    <td>{when(session.settled_through)}</td>
+                    <td>{formatCredit(session.billed_ms)} credit</td>
+                    <td>{session.finalized ? "Đã chốt" : "Tạm tính"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p>Chưa có sử dụng được ghi nhận.</p>
+          )
+        ) : (
+          <p>Lịch sử sẽ hiện khi tải được dữ liệu credit.</p>
+        )}
+      </section>
+      {grantHistory}
+      {adjustment && (
+        <section aria-labelledby="credit-adjustment-title">
+          <h3 id="credit-adjustment-title">Điều chỉnh credit gần nhất</h3>
+          <p>
+            {adjustment.direction === "debit"
+              ? "Trừ"
+              : ["credit", "grant"].includes(adjustment.direction)
+                ? "Cộng"
+                : "Điều chỉnh"}{" "}
+            {formatCredit(adjustment.amount_ms)} credit · {when(adjustment.created_at)}
+          </p>
+        </section>
       )}
-    </Panel>
-  );
-}
-
-function Kpi({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="budget-kpi">
-      <span>{label}</span>
-      <strong>{value}</strong>
+      {summary && (
+        <details>
+          <summary>Chi tiết</summary>
+          <p>
+            Đang giữ cho phiên: {formatCredit(summary.outstanding_lease_ms)} credit. Chưa phải đã
+            dùng.
+          </p>
+          <p>
+            Đã cấp: {formatCredit(summary.granted_ms)} credit · Đã dùng:{" "}
+            {formatCredit(summary.used_ms)} credit
+          </p>
+          <p>
+            Số hiển thị được rút gọn xuống một chữ số thập phân. Số dư có thể thay đổi sau đối soát.
+          </p>
+          {summary.sessions.map((session) => (
+            <p key={session.business_session_id + ":" + session.generation}>
+              Phiên {session.business_session_id.slice(0, 8)} · Thời gian tính phí:{" "}
+              {formatLiveCreditTime(session.billed_ms)}
+            </p>
+          ))}
+        </details>
+      )}
     </div>
   );
 }
