@@ -1,7 +1,8 @@
 import type React from "react";
 
 import { partRepairKey, finishPartRepair } from "./pendingPartRepair";
-import { partRepairMessage } from "./partRepairMessages";
+import { partErrorCode, partRepairMessage } from "./partRepairMessages";
+import { saveScriptDrafts } from "./draftSave";
 import type { ActionFx, RunActionOptions } from "./runAction";
 import { api, ApiError } from "../../api";
 import type {
@@ -493,24 +494,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       "merchant-preparation-drafts",
       "Lưu bản thảo kịch bản để rà soát",
       async () => {
-        if (
-          !structured ||
-          drafts.some((draft) => !draft.expected_version_id || !draft.parts?.length)
-        )
-          return api.saveMerchantPreparationDrafts(activeTenantID, selectedStream.id, drafts);
-        let latest: MerchantPreparation | undefined;
-        for (const draft of drafts)
-          latest = await api.saveMerchantPreparationParts(
-            activeTenantID,
-            selectedStream.id,
-            draft.product_id,
-            {
-              expected_version_id: draft.expected_version_id!,
-              parts: draft.parts!,
-              idempotency_key: crypto.randomUUID(),
-            },
-          );
-        return latest as MerchantPreparation;
+        return saveScriptDrafts(api, activeTenantID, selectedStream.id, drafts, structured);
       },
       applyMerchantPreparation,
     );
@@ -586,6 +570,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     segmentIndex: number,
     versionID: string,
     intent?: "recap" | "intro",
+    partID?: string,
   ): Promise<MerchantPreparation | PartNeedsIntent | null> {
     const tenantID = activeTenantID,
       sessionID = selectedStream.id;
@@ -603,15 +588,33 @@ export function createRuntimeActions(context: RuntimeContext) {
       "AI soạn lại phần này",
       async (fx) => {
         const requestKey = partRepairKey(scope);
-        const started = await api.regenerateMerchantPart(
-          tenantID,
-          sessionID,
-          productID,
-          segmentIndex,
-          versionID,
-          requestKey,
-          intent,
-        );
+        let started: { workflow_id: string };
+        try {
+          started = await api.regenerateMerchantPart(
+            tenantID,
+            sessionID,
+            productID,
+            segmentIndex,
+            versionID,
+            requestKey,
+            intent,
+            partID,
+          );
+        } catch (error) {
+          const code = partErrorCode(
+            error instanceof ApiError ? error.code : undefined,
+            error instanceof Error ? error.message : undefined,
+          );
+          if (code === "part_brief_unavailable") {
+            finishPartRepair(scope, requestKey);
+            return { needs_intent: true } as const;
+          }
+          if (error instanceof ApiError && code !== (error.code || "").toLowerCase()) {
+            finishPartRepair(scope, requestKey);
+            throw new Error(partRepairMessage(code));
+          }
+          throw error;
+        }
         if (!started.workflow_id)
           throw new Error("Máy chủ chưa trả mã tiến trình soạn. Phần cũ vẫn được giữ.");
         for (let attempt = 0; attempt < 120; attempt++) {
@@ -626,7 +629,7 @@ export function createRuntimeActions(context: RuntimeContext) {
           if (status.status === "failed" || status.status === "cancelled") {
             finishPartRepair(scope, requestKey);
             // An older part with no saved purpose: the screen asks the owner instead of showing an error.
-            if (status.error_code === "part_brief_unavailable")
+            if (partErrorCode(status.error_code) === "part_brief_unavailable")
               return { needs_intent: true } as const;
             throw new Error(partRepairMessage(status.error_code));
           }

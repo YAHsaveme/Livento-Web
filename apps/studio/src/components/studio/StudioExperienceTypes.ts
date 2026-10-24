@@ -120,6 +120,7 @@ export type StudioExperienceProps = {
     segmentIndex: number,
     versionID: string,
     intent?: "recap" | "intro",
+    partID?: string,
   ) => Promise<MerchantPreparation | PartNeedsIntent | null>;
   onGenerateMerchantScript: (
     hasPreparation: boolean,

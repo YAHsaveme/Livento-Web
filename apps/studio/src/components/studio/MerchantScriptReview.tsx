@@ -130,6 +130,7 @@ export function MerchantScriptReview({
     segmentIndex: number,
     versionID: string,
     intent?: "recap" | "intro",
+    partID?: string,
   ) => Promise<MerchantPreparation | PartNeedsIntent | null>;
   onGenerate: (
     hasPreparation: boolean,
@@ -332,7 +333,13 @@ export function MerchantScriptReview({
     setIntentFor("");
     setPartNotice("Đang tạo lại phần này. Các phần còn lại được giữ.");
     try {
-      const next = await onRegeneratePart(productID, block.segmentIndex, version.id, intent);
+      const next = await onRegeneratePart(
+        productID,
+        block.segmentIndex,
+        version.id,
+        intent,
+        block.partId,
+      );
       if (currentScope.current !== capturedScope) return;
       if (next && "needs_intent" in next) {
         // An older part has no saved purpose: ask in two words instead of guessing.

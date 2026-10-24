@@ -9,6 +9,7 @@ import {
   restoredPreparationBinding,
 } from "../src/features/studio-actions/merchantPreparationReadiness";
 import type { MerchantPreparation } from "../src/types";
+import { saveScriptDrafts } from "../src/features/studio-actions/draftSave";
 import "./studioActions.test";
 import "./tiktokPosting.test";
 import "./oauthCallback.test";
@@ -658,15 +659,21 @@ test("structured script save sends one product with only version and parts", asy
       { part_id: "part:a", segment_id: "segment:a", display_text: "đã có" },
     ],
   });
-  assert.match(seen!.url, /merchant-preparation\/products\/product-1\/parts$/);
+  assert.match(seen!.url, /merchant-preparation\/drafts$/);
   assert.equal(seen!.method, "PUT");
+  // Exactly one draft; no whole text, spoken text or revision.
   assert.deepEqual(seen!.body, {
-    expected_version_id: "version:abc",
-    parts: [
-      { display_text: "phần mới" },
-      { part_id: "part:a", segment_id: "segment:a", display_text: "đã có" },
+    drafts: [
+      {
+        product_id: "product-1",
+        expected_version_id: "version:abc",
+        parts: [
+          { display_text: "phần mới" },
+          { part_id: "part:a", segment_id: "segment:a", display_text: "đã có" },
+        ],
+        idempotency_key: "key-1",
+      },
     ],
-    idempotency_key: "key-1",
   });
 });
 
@@ -694,7 +701,79 @@ test("regenerate sends intent only when the owner chose one", async () => {
     return Response.json({ workflow_id: "w" });
   };
   await client.regenerateMerchantPart("tenant-test", "s", "p", 3, "version:abc", "k1");
-  await client.regenerateMerchantPart("tenant-test", "s", "p", 3, "version:abc", "k2", "recap");
+  await client.regenerateMerchantPart(
+    "tenant-test",
+    "s",
+    "p",
+    3,
+    "version:abc",
+    "k2",
+    "recap",
+    "part:a",
+  );
   assert.equal("intent" in bodies[0], false);
+  assert.equal("part_id" in bodies[0], false);
   assert.equal(bodies[1].intent, "recap");
+  assert.equal(bodies[1].part_id, "part:a");
+});
+
+test("script save with the flag on sends one structured draft per product, flag off sends text", async () => {
+  const bodies: Array<{ drafts: Array<Record<string, unknown>> }> = [];
+  globalThis.fetch = async (_url, options) => {
+    bodies.push(JSON.parse(String(options?.body)));
+    return Response.json({ id: "prep" });
+  };
+  const drafts = [
+    {
+      product_id: "p1",
+      display_text: "Cả bài",
+      expected_version_id: "script_version:aa11bb22",
+      parts: [{ part_id: "part:aa11bb22", segment_id: "segment:aa11bb22", display_text: "A" }],
+    },
+    {
+      product_id: "p2",
+      display_text: "Cả bài 2",
+      expected_version_id: "script_version:cc33dd44",
+      parts: [{ display_text: "B mới" }],
+    },
+  ];
+  let n = 0;
+  await saveScriptDrafts(client, "tenant-test", "s", drafts, true, () => `key-${++n}`);
+  assert.equal(bodies.length, 2, "one request per product");
+  assert.deepEqual(bodies[0], {
+    drafts: [
+      {
+        product_id: "p1",
+        expected_version_id: "script_version:aa11bb22",
+        parts: [{ part_id: "part:aa11bb22", segment_id: "segment:aa11bb22", display_text: "A" }],
+        idempotency_key: "key-1",
+      },
+    ],
+  });
+  for (const body of bodies) {
+    assert.equal(body.drafts.length, 1);
+    for (const field of ["display_text", "spoken_text", "revision"])
+      assert.equal(field in body.drafts[0], false, field + " is never mixed in");
+  }
+  bodies.length = 0;
+  await saveScriptDrafts(client, "tenant-test", "s", drafts, false);
+  assert.equal(bodies.length, 1);
+  assert.deepEqual(
+    bodies[0].drafts.map((draft) => [draft.product_id, draft.display_text, "parts" in draft]),
+    [
+      ["p1", "Cả bài", false],
+      ["p2", "Cả bài 2", false],
+    ],
+  );
+  // Flag on, but a draft has no parts: the whole-text save is used for everything.
+  bodies.length = 0;
+  await saveScriptDrafts(
+    client,
+    "tenant-test",
+    "s",
+    [drafts[0], { ...drafts[1], parts: [] }],
+    true,
+  );
+  assert.equal(bodies.length, 1);
+  assert.equal("parts" in bodies[0].drafts[0], false);
 });
