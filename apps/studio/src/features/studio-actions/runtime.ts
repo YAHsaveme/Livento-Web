@@ -493,9 +493,18 @@ export function createRuntimeActions(context: RuntimeContext) {
     const saved = await runAction(
       "merchant-preparation-drafts",
       "Lưu bản thảo kịch bản để rà soát",
-      async () => {
-        return saveScriptDrafts(api, activeTenantID, selectedStream.id, drafts, structured);
-      },
+      async (fx) =>
+        saveScriptDrafts(
+          api,
+          activeTenantID,
+          selectedStream.id,
+          drafts,
+          structured,
+          undefined,
+          (done) => {
+            if (fx.current()) applyMerchantPreparation(done);
+          },
+        ),
       applyMerchantPreparation,
     );
     return saved !== undefined;

@@ -777,3 +777,55 @@ test("script save with the flag on sends one structured draft per product, flag 
   assert.equal(bodies.length, 1);
   assert.equal("parts" in bodies[0].drafts[0], false);
 });
+
+test("saving several products applies each one that landed and names the one that failed", async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return calls === 1
+      ? Response.json({ id: "prep-after-A" })
+      : Response.json({ code: "SCRIPT_STALE_REVISION", error: "stale_revision" }, { status: 409 });
+  };
+  const draft = (id: string, name: string) => ({
+    product_id: id,
+    product_name: name,
+    display_text: "x",
+    expected_version_id: "script_version:aa11bb22",
+    parts: [{ display_text: "x" }],
+  });
+  const applied: string[] = [];
+  await assert.rejects(
+    saveScriptDrafts(
+      client,
+      "tenant-test",
+      "s",
+      [draft("a", "Áo denim"), draft("b", "Quần kaki")],
+      true,
+      undefined,
+      (preparation) => applied.push(preparation.id),
+    ),
+    (error: unknown) =>
+      error instanceof Error && error.message === "Đã lưu Áo denim; Quần kaki chưa lưu được.",
+  );
+  assert.deepEqual(applied, ["prep-after-A"], "A is applied before B fails");
+  // When the first product itself fails nothing was saved: the original error is kept.
+  calls = 1;
+  await assert.rejects(
+    saveScriptDrafts(client, "tenant-test", "s", [draft("a", "Áo denim")], true),
+    (error: unknown) => error instanceof ApiError && error.status === 409,
+  );
+});
+
+test("a part with only a segment id is sent without a part id", async () => {
+  let body: { drafts: Array<{ parts: unknown[] }> } | undefined;
+  globalThis.fetch = async (_url, options) => {
+    body = JSON.parse(String(options?.body));
+    return Response.json({ id: "prep" });
+  };
+  await client.saveMerchantPreparationParts("tenant-test", "s", "p", {
+    expected_version_id: "script_version:aa11bb22",
+    idempotency_key: "k",
+    parts: [{ segment_id: "segment:aa11bb22", display_text: "Cũ" }],
+  });
+  assert.deepEqual(body!.drafts[0].parts, [{ segment_id: "segment:aa11bb22", display_text: "Cũ" }]);
+});

@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   REASON_TEXT,
+  adoptSavedIds,
   attentionSummary,
+  sentSnapshot,
   partHeading,
   partReason,
   partStatus,
@@ -183,4 +185,52 @@ test("structured save sends ids and text only, in display order", () => {
     { display_text: "mới thêm" },
     { part_id: "p3", segment_id: "s3", display_text: "Giá  \n\n thêm" },
   ]);
+});
+
+test("an older part with only a segment id is sent by segment id, never a made-up part id", () => {
+  const legacyPart = {
+    segment_index: 0,
+    display_text: "Cũ",
+    part_id: null as unknown as string,
+    segment_id: "segment:aa11bb22",
+  };
+  const sent = structuredParts([{ text: "Cũ sửa", segmentIndex: 0 }], [legacyPart]);
+  assert.deepEqual(sent, [{ segment_id: "segment:aa11bb22", display_text: "Cũ sửa" }]);
+});
+
+test("after a save, parts the owner added get the ids the server issued", () => {
+  const old = { text: "Cũ", segmentIndex: 0, partId: "part:aa11bb22" };
+  const added = { text: "Thêm", key: "k1" };
+  const sent = sentSnapshot([old, added, { text: "  " }]);
+  assert.deepEqual(
+    sent.map((entry) => entry.key),
+    [undefined, "k1"],
+  );
+  const saved = [
+    { segment_index: 0, display_text: "Cũ", part_id: "part:aa11bb22" },
+    {
+      segment_index: 1,
+      display_text: "Thêm",
+      part_id: "part:cc33dd44",
+      segment_id: "segment:cc33dd44",
+    },
+  ];
+  // The owner kept typing after the request went out: the newer text stays.
+  const typedLater = { ...added, text: "Thêm nữa" };
+  const [first, second] = adoptSavedIds([old, typedLater], sent, saved);
+  assert.equal(first, old);
+  assert.equal(second.partId, "part:cc33dd44");
+  assert.equal(second.segmentIndex, 1);
+  assert.equal(second.text, "Thêm nữa");
+  // The next save sends that id for it.
+  assert.deepEqual(structuredParts([old, second], saved)[1], {
+    part_id: "part:cc33dd44",
+    segment_id: "segment:cc33dd44",
+    display_text: "Thêm nữa",
+  });
+  // A part that came back with other text is not guessed.
+  assert.equal(
+    adoptSavedIds([added], sent.slice(1), [{ ...saved[1], display_text: "Khác" }])[0].partId,
+    undefined,
+  );
 });

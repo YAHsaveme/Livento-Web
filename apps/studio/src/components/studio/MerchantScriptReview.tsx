@@ -35,6 +35,8 @@ import {
   partStatus,
   rewriteOutcome,
   reconcileBlocks,
+  adoptSavedIds,
+  sentSnapshot,
   newLocalKey,
   serverPartFor,
   serverSendsStatus,
@@ -150,6 +152,10 @@ export function MerchantScriptReview({
   const [syncTick, setSyncTick] = useState(0);
   // Parts the person already typed in are never overwritten by a refresh or a late answer.
   const touched = useRef(new Set<string>());
+  // What was last sent per product, to give parts the owner added their ids once the save lands.
+  const sent = useRef<
+    Record<string, { versionId?: string; parts: ReturnType<typeof sentSnapshot> }>
+  >({});
   // Text the person had before "AI soạn lại" restarted the script: if the AI fails, it comes back.
   const backup = useRef<Record<string, ScriptBlock[]> | null>(null);
   const scope = `${tenantID}:${sessionID}:${preparation?.id || ""}`;
@@ -227,9 +233,16 @@ export function MerchantScriptReview({
         const draft =
           preparation.items[id]?.state !== "APPROVED" ? readScriptDraft(scope, id, saved) : null;
         const kept = backup.current?.[id];
-        if (touched.current.has(id) && current[id] !== undefined)
-          next[id] = reconcileBlocks(current[id], preparation.items[id]?.current_version?.parts);
-        else if (draft) {
+        if (touched.current.has(id) && current[id] !== undefined) {
+          const serverParts = preparation.items[id]?.current_version?.parts;
+          let list = reconcileBlocks(current[id], serverParts);
+          const was = sent.current[id];
+          if (was && was.versionId !== preparation.items[id]?.current_version_id) {
+            list = adoptSavedIds(list, was.parts, serverParts);
+            delete sent.current[id];
+          }
+          next[id] = list;
+        } else if (draft) {
           const origins = readScriptDraftOrigins(scope, id, saved);
           const source = preparation.items[id]?.current_version?.parts || [];
           next[id] =
@@ -486,6 +499,7 @@ export function MerchantScriptReview({
   const draftBody = () =>
     productIDs.map((product_id) => ({
       product_id,
+      product_name: facts[product_id]?.name,
       // No spoken_text: the Runtime derives how it is read aloud (prices in words, sizes, units).
       display_text: textOf(product_id),
       // Used only when structured save is on: keeps each part's identity and source on the server.
@@ -540,12 +554,20 @@ export function MerchantScriptReview({
         : reviewable.length === productIDs.length
           ? "Đã qua kiểm tra. Đọc lại một lượt rồi bấm “Duyệt”."
           : "Đọc từng phần bên dưới, sửa nếu muốn, rồi bấm “Kiểm tra”.";
+  const save = (changed: MerchantDraftInput[]) => {
+    for (const draft of changed)
+      sent.current[draft.product_id] = {
+        versionId: preparation.items[draft.product_id]?.current_version_id,
+        parts: sentSnapshot(parts[draft.product_id] || []),
+      };
+    return onSaveDrafts(changed);
+  };
   const check = async () => {
     // A failed save must not be followed by a check of the older saved text.
     const changed = draftBody().filter(
       (d) => openIDs.includes(d.product_id) && d.display_text !== savedText(d.product_id),
     );
-    const saved = changed.length === 0 || (await onSaveDrafts(changed));
+    const saved = changed.length === 0 || (await save(changed));
     if (saved) openIDs.forEach((id) => removeScriptDraft(scope, id));
     if (saved) await onSubmit(openIDs);
   };
@@ -887,7 +909,7 @@ export function MerchantScriptReview({
           type="button"
           className="studio-secondary-button"
           onClick={() =>
-            void onSaveDrafts(
+            void save(
               draftBody().filter(
                 (d) => openIDs.includes(d.product_id) && d.display_text !== savedText(d.product_id),
               ),

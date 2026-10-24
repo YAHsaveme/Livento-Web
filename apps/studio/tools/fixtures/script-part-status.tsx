@@ -94,10 +94,14 @@ function Fixture() {
   const [preparation, setPreparation] = useState(source);
   const [calls, setCalls] = useState(0);
   const [chosen, setChosen] = useState("");
+  const [saves, setSaves] = useState<string[]>([]);
   return (
     <>
       <output aria-label="Số lần gọi AI" hidden>
         {calls}
+      </output>
+      <output aria-label="Các lần lưu" hidden>
+        {JSON.stringify(saves)}
       </output>
       <output aria-label="Ý đã chọn" hidden>
         {chosen}
@@ -113,7 +117,33 @@ function Fixture() {
         onGenerate={async () => false}
         onCancelGenerate={noop}
         onResume={noop}
-        onSaveDrafts={async () => true}
+        onSaveDrafts={async (drafts) => {
+          // A server that issues ids: parts without an id get one, the rest keep theirs.
+          setSaves((list) => [...list, JSON.stringify(drafts[0]?.parts ?? [])]);
+          if (!query.has("save")) return true;
+          const current = preparation.items.denim.current_version!;
+          const next = structuredClone(preparation);
+          const existing = current.parts as MerchantScriptPart[];
+          const list = (drafts[0].parts ?? []).map((part, index) => {
+            const old = existing.find((entry) => entry.part_id === part.part_id);
+            return {
+              segment_index: index,
+              display_text: part.display_text,
+              part_id: part.part_id || `part:${"ab12cd34".repeat(1)}${index}${saves.length}`,
+              segment_id: part.segment_id || `segment:ab12cd34${index}${saves.length}`,
+              source: old && old.display_text === part.display_text ? old.source : "manual",
+            } as MerchantScriptPart;
+          });
+          next.items.denim.current_version = {
+            ...current,
+            id: `v${saves.length + 2}`,
+            display_text: list.map((part) => part.display_text).join("\n\n"),
+            parts: list,
+          };
+          next.items.denim.current_version_id = `v${saves.length + 2}`;
+          setPreparation(next);
+          return true;
+        }}
         onSubmit={noop}
         onApprove={noop}
         onBind={noop}

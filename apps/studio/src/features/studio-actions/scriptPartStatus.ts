@@ -211,3 +211,36 @@ export function structuredParts(
       };
     });
 }
+
+export interface SentPart {
+  key?: string;
+  text: string;
+}
+
+// What was sent in a save, in order: the same parts structuredParts() sends.
+export function sentSnapshot(blocks: ScriptBlock[]): SentPart[] {
+  return blocks
+    .filter((block) => block.text.trim())
+    .map((block) => ({ key: block.key, text: normalizeText(block.text) }));
+}
+
+// After a save the server gives new parts their ids. Match what was sent to what came back by
+// position and text, and give those ids to the blocks that only had a local key. A block keeps its
+// current text: anything typed after the request went out is not overwritten.
+export function adoptSavedIds(
+  blocks: ScriptBlock[],
+  sent: SentPart[],
+  saved: MerchantScriptPart[] | undefined,
+): ScriptBlock[] {
+  const byKey = new Map<string, MerchantScriptPart>();
+  sent.forEach((entry, index) => {
+    const part = saved?.[index];
+    if (entry.key && part?.part_id && normalizeText(part.display_text) === entry.text)
+      byKey.set(entry.key, part);
+  });
+  if (!byKey.size) return blocks;
+  return blocks.map((block) => {
+    const part = block.key && !block.partId ? byKey.get(block.key) : undefined;
+    return part ? { ...block, partId: part.part_id, segmentIndex: part.segment_index } : block;
+  });
+}

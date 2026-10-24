@@ -521,6 +521,8 @@ export interface PartNeedsIntent {
 
 export interface MerchantDraftInput {
   product_id: string;
+  // Only for messages on this screen; never sent.
+  product_name?: string;
   display_text: string;
   spoken_text?: string;
   expected_version_id?: string;

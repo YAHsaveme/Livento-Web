@@ -297,6 +297,38 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
         assert.equal(await ask.count(), 0);
         assert.match(await cards.nth(1).innerText(), /AI đã viết/);
 
+        // 14. A part the owner added gets its server id after saving: it can be rewritten, and the
+        // next save sends that id instead of a new part.
+        await open("?save=assign");
+        await page.getByRole("button", { name: "Thêm phần", exact: true }).click();
+        await cards.nth(4).locator("textarea").fill("Phần tôi thêm");
+        assert.equal(
+          await cards.nth(4).getByRole("button", { name: "Tạo lại phần này" }).count(),
+          0,
+          "no rewrite before it has a server identity",
+        );
+        await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
+        await cards.nth(4).getByRole("button", { name: "Tạo lại phần này" }).waitFor();
+        assert.match(await cards.nth(4).innerText(), /Đã sửa tay/);
+        assert.doesNotMatch(await cards.nth(4).innerText(), /Phần tự thêm/);
+        await cards.nth(0).locator("textarea").fill("Chào cả nhà, mình sửa mở đầu.");
+        await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
+        await page.waitForFunction(
+          () =>
+            JSON.parse(document.querySelector("[aria-label='Các lần lưu']").textContent).length ===
+            2,
+        );
+        const saves = JSON.parse(await page.getByLabel("Các lần lưu").textContent());
+        const second = JSON.parse(saves[1]);
+        assert.equal(second.length, 5);
+        assert.match(
+          second[4].part_id,
+          /^part:/,
+          "the added part is sent with its id the second time",
+        );
+        assert.equal(JSON.parse(saves[0])[4].part_id, undefined, "first time it had no id");
+        assert.equal(second.filter((part) => part.part_id).length, 5, "no part is re-created");
+
         assert.deepEqual(errors, []);
         console.log(`PASS script part status ${theme} ${width}`);
         await page.close();
