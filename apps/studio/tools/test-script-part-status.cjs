@@ -1,0 +1,237 @@
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const fs = require("node:fs");
+const { spawn } = require("node:child_process");
+const { chromium } = require("playwright");
+const cwd = path.resolve(__dirname, "..");
+const port = process.env.LIVENTO_SCRIPT_STATUS_PORT || "46227";
+const origin = `http://127.0.0.1:${port}`;
+const server = spawn(
+  process.execPath,
+  [
+    path.join(cwd, "node_modules/vite/bin/vite.js"),
+    "--host",
+    "127.0.0.1",
+    "--port",
+    port,
+    "--strictPort",
+  ],
+  { cwd, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] },
+);
+let log = "",
+  browser;
+server.stdout.on("data", (x) => (log += x));
+server.stderr.on("data", (x) => (log += x));
+const url = (query = "") => `${origin}/tools/fixtures/script-part-status.html${query}`;
+const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
+
+(async () => {
+  try {
+    for (let i = 0; i < 100; i++) {
+      if (server.exitCode !== null) throw Error(log);
+      try {
+        if ((await fetch(origin)).ok) break;
+      } catch {}
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    browser = await chromium.launch({ headless: true });
+    const output = path.join(cwd, "test-results/script-part-status");
+    fs.mkdirSync(output, { recursive: true });
+    for (const width of [390, 1280])
+      for (const theme of ["light", "dark"]) {
+        const page = await browser.newPage({
+          viewport: { width, height: 1000 },
+          colorScheme: theme,
+        });
+        const errors = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        await page.addInitScript(
+          (theme) =>
+            document.addEventListener("DOMContentLoaded", () =>
+              document.documentElement.setAttribute("data-theme", theme),
+            ),
+          theme,
+        );
+        const cards = page.locator(".merchant-script-part");
+        const summary = page.getByRole("group", { name: "Phần cần xem" });
+        const noOverflow = async (label) =>
+          assert.equal(
+            await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+            true,
+            `no horizontal scroll: ${label}`,
+          );
+        const open = async (query) => {
+          await page.goto(url(query));
+          // Earlier edits live in sessionStorage: every scenario starts clean.
+          await page.evaluate(() => sessionStorage.clear());
+          await page.reload();
+          await cards.first().waitFor();
+        };
+
+        // 1. All four states side by side.
+        await open("");
+        assert.equal(await cards.count(), 4);
+        assert.match(await summary.innerText(), /2 phần cần xem/);
+        assert.deepEqual(await cards.evaluateAll((n) => n.map((c) => c.dataset.status)), [
+          "llm",
+          "attention",
+          "manual",
+          "attention",
+        ]);
+        assert.match(await cards.nth(0).innerText(), /AI đã viết/);
+        assert.match(await cards.nth(1).innerText(), /Cần xem/);
+        assert.match(
+          await cards.nth(1).innerText(),
+          /AI chưa viết được lời thoại phù hợp\. Đang giữ thông tin gốc\./,
+        );
+        assert.match(await cards.nth(2).innerText(), /Đã sửa tay/);
+        assert.doesNotMatch(await cards.nth(0).innerText(), /Cần xem/);
+        // The friendly reason hides behind "Vì sao?" and never shows a technical code.
+        const why = cards.nth(1).getByText("Vì sao?");
+        await why.click();
+        assert.match(await cards.nth(1).innerText(), /Chưa giữ đủ thông tin/);
+        assert.doesNotMatch(
+          await page.locator("body").innerText(),
+          /coverage_missing|fallback_reason/,
+        );
+        // Targets and type size.
+        for (const button of await page.getByRole("button", { name: "Tạo lại phần này" }).all())
+          assert.ok((await button.boundingBox()).height >= 44, "regenerate target is 44px tall");
+        for (const link of await summary.getByRole("button").all())
+          assert.ok((await link.boundingBox()).height >= 44, "summary link is 44px tall");
+        assert.equal(
+          await cards
+            .nth(1)
+            .locator(".merchant-script-badge")
+            .evaluate((n) => parseFloat(getComputedStyle(n).fontSize) >= 14),
+          true,
+        );
+        await noOverflow("states");
+        await page.setViewportSize({ width, height: 2600 });
+        await page.screenshot({
+          path: path.join(output, `states-${theme}-${width}.png`),
+          fullPage: true,
+        });
+        await page.setViewportSize({ width, height: 1000 });
+
+        // 2. The summary jumps to the right card and focuses its heading.
+        await summary.getByRole("button", { name: "Xem phần 4" }).click();
+        assert.equal(await page.evaluate(() => document.activeElement?.id), "script-part-denim-3");
+        assert.match(await page.locator(":focus").innerText(), /Phần 4/);
+        await summary.getByRole("button", { name: "Xem phần 2" }).focus();
+        await page.keyboard.press("Enter");
+        assert.equal(await page.evaluate(() => document.activeElement?.id), "script-part-denim-1");
+
+        // 3. Editing hides the warning at once; undo brings it back; spacing is not an edit.
+        const box = cards.nth(1).locator("textarea");
+        await box.focus();
+        await box.fill(FALLBACK_TEXT + "  ");
+        assert.match(await cards.nth(1).innerText(), /Cần xem/, "trailing spaces are not an edit");
+        await box.fill("Mình sửa lại cho đúng ý.");
+        assert.match(await cards.nth(1).innerText(), /Đã sửa · Chưa lưu/);
+        assert.doesNotMatch(await cards.nth(1).innerText(), /Cần xem|Đang giữ thông tin gốc/);
+        assert.match(await summary.innerText(), /1 phần cần xem/);
+        await box.fill(FALLBACK_TEXT);
+        assert.match(await cards.nth(1).innerText(), /Cần xem/, "undo restores the warning");
+        assert.match(await summary.innerText(), /2 phần cần xem/);
+        await box.fill("Mình sửa lại cho đúng ý.");
+        await page.reload();
+        await cards.first().waitFor();
+        assert.equal(
+          await cards.nth(1).locator("textarea").inputValue(),
+          "Mình sửa lại cho đúng ý.",
+        );
+        assert.match(await cards.nth(1).innerText(), /Đã sửa · Chưa lưu/, "draft survives reload");
+
+        // 4. Successful rewrite: only the target loads, a double click makes one call.
+        await open("?result=success");
+        const regen = cards.nth(1).getByRole("button", { name: "Tạo lại phần này" });
+        // Two clicks in the same tick, as a fast double click would.
+        await regen.evaluate((button) => {
+          button.click();
+          button.click();
+        });
+        await cards.nth(1).getByRole("button", { name: "Đang tạo lại…" }).waitFor();
+        assert.equal(
+          await cards.nth(3).getByRole("button", { name: "Tạo lại phần này" }).count(),
+          1,
+          "other cards keep their label",
+        );
+        await page
+          .getByRole("status")
+          .filter({ hasText: "Đã viết lại phần 2." })
+          .waitFor({ state: "attached" });
+        assert.equal(await page.getByLabel("Số lần gọi AI").textContent(), "1");
+        assert.match(await cards.nth(1).innerText(), /AI đã viết/);
+        assert.doesNotMatch(await cards.nth(1).innerText(), /Cần xem/);
+        assert.match(await summary.innerText(), /1 phần cần xem/);
+        assert.match(await cards.nth(1).locator("textarea").inputValue(), /cả nhà yên tâm/);
+        assert.equal(
+          await page.locator("[role=status][aria-live=polite]", { hasText: "Đã viết lại" }).count(),
+          1,
+          "one aggregate live region",
+        );
+        await noOverflow("success");
+        await page.screenshot({
+          path: path.join(output, `rewritten-${theme}-${width}.png`),
+          fullPage: true,
+        });
+
+        // 5. Failure keeps the text and the warning.
+        await open("?result=fail");
+        await cards.nth(1).getByRole("button", { name: "Tạo lại phần này" }).click();
+        await page
+          .getByRole("status")
+          .filter({ hasText: "Chưa viết lại được. Nội dung hiện tại được giữ." })
+          .waitFor({ state: "attached" });
+        assert.match(await cards.nth(1).innerText(), /Cần xem/);
+        assert.equal(await cards.nth(1).locator("textarea").inputValue(), FALLBACK_TEXT);
+        assert.match(await summary.innerText(), /2 phần cần xem/);
+
+        // 6. A 200 answer that is still the fallback is not a success.
+        await open("?result=still-fallback");
+        await cards.nth(1).getByRole("button", { name: "Tạo lại phần này" }).click();
+        await page
+          .getByRole("status")
+          .filter({ hasText: "Chưa viết lại được" })
+          .waitFor({ state: "attached" });
+        assert.match(await cards.nth(1).innerText(), /Cần xem/);
+        assert.match(await summary.innerText(), /2 phần cần xem/);
+
+        // 7. Older server: no AI label, no fallback label, no new summary.
+        await open("?legacy=1");
+        const text = await page.locator(".merchant-script").innerText();
+        assert.doesNotMatch(text, /AI đã viết|Cần xem|Đã sửa tay/);
+        assert.equal(await summary.count(), 0);
+        assert.equal(
+          await cards.first().getByRole("button", { name: "Tạo lại phần này" }).count(),
+          1,
+        );
+        await noOverflow("legacy");
+
+        // 8. Two products: the summary names the product.
+        await open("?multi=1");
+        const names = await summary.getByRole("button").allInnerTexts();
+        assert.deepEqual(names, ["Áo denim · phần 2", "Áo denim · phần 4", "Quần kaki · phần 1"]);
+        await summary.getByRole("button", { name: "Xem quần kaki · phần 1" }).click();
+        assert.equal(await page.evaluate(() => document.activeElement?.id), "script-part-quan-0");
+        await noOverflow("multi");
+        await page.setViewportSize({ width, height: 2600 });
+        await page.screenshot({
+          path: path.join(output, `multi-${theme}-${width}.png`),
+          fullPage: true,
+        });
+
+        assert.deepEqual(errors, []);
+        console.log(`PASS script part status ${theme} ${width}`);
+        await page.close();
+      }
+  } finally {
+    await browser?.close();
+    server.kill();
+  }
+})().catch((error) => {
+  console.error(error);
+  console.error(log);
+  process.exitCode = 1;
+});

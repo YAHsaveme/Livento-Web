@@ -13,8 +13,7 @@ test("rewrite failures give a short recovery message without exposing Runtime co
     undefined,
   ]) {
     const message = partRepairMessage(code);
-    assert.match(message, /giữ bản hiện tại/);
-    assert.match(message, /sửa tay hoặc thử lại/);
+    assert.match(message, /Nội dung hiện tại được giữ/);
     assert.doesNotMatch(message, /part_|unknown/);
   }
   assert.match(partRepairMessage("part_source_changed"), /tải lại/);

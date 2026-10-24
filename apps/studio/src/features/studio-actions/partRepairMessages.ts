@@ -1,5 +1,4 @@
-export const PART_REPAIR_FAILED =
-  "AI chưa viết lại được phần này, giữ bản hiện tại. Bạn có thể sửa tay hoặc thử lại.";
+export const PART_REPAIR_FAILED = "Chưa viết lại được. Nội dung hiện tại được giữ.";
 
 export function partRepairMessage(code?: string): string {
   if (["part_source_changed", "part_source_missing", "part_not_found"].includes(code || ""))

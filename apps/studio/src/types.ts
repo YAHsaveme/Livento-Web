@@ -490,6 +490,38 @@ export interface AIRuntimeCatalogPreparation {
   plan?: AIRuntimeRunPlan;
 }
 
+// Where a part's words came from. Missing or unrecognised means an older script: unknown, never "AI".
+export type ScriptPartSource = "llm" | "fallback" | "manual";
+export type FallbackReasonCode =
+  | "coverage_missing"
+  | "facts_mismatch"
+  | "unfinished_text"
+  | "wording_unsuitable"
+  | "provider_unavailable"
+  | "time_budget_exhausted"
+  | "unknown";
+
+// Every field except index and text is additive: an older server sends only those two.
+export interface MerchantScriptPart {
+  segment_index: number;
+  display_text: string;
+  part_id?: string;
+  segment_id?: string;
+  source?: ScriptPartSource | null;
+  fallback_reason_code?: FallbackReasonCode | string | null;
+  brief?: { schema_version?: number; role?: string; speech_act?: string; purpose?: string } | null;
+  repeated_opening?: boolean;
+  needs_regeneration?: boolean;
+}
+
+export interface MerchantDraftInput {
+  product_id: string;
+  display_text: string;
+  spoken_text?: string;
+  expected_version_id?: string;
+  parts?: Array<{ part_id?: string; segment_id?: string; display_text: string }>;
+}
+
 export interface MerchantPreparationItem {
   state:
     | "EMPTY"
@@ -506,8 +538,10 @@ export interface MerchantPreparationItem {
     id: string;
     display_text: string;
     spoken_text: string;
-    parts?: Array<{ segment_index: number; display_text: string }>;
+    parts?: MerchantScriptPart[];
   } | null;
+  needs_attention_count?: number;
+  needs_attention_part_ids?: string[];
   gate?: {
     state: "passed" | "gate_failed";
     violations?: Array<{ message: string; rule_id?: string; segment_index?: number | null }>;

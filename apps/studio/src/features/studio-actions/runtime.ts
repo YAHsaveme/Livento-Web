@@ -14,6 +14,7 @@ import type {
   LiveAvatarHealth,
   LiveAvatarMediaToken,
   LiveAvatarSession,
+  MerchantDraftInput,
   MerchantPreparation,
   ScriptGeneration,
   StreamSession,
@@ -484,9 +485,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     );
   }
 
-  async function saveMerchantPreparationDrafts(
-    drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
-  ): Promise<boolean> {
+  async function saveMerchantPreparationDrafts(drafts: MerchantDraftInput[]): Promise<boolean> {
     const saved = await runAction(
       "merchant-preparation-drafts",
       "Lưu bản thảo kịch bản để rà soát",

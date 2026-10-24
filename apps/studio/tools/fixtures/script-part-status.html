@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trạng thái phần kịch bản</title>
+    <!-- Studio currently supplies a dark palette. Exercise inherited light tokens as well. -->
+    <style>
+      :root {
+        --studio-text: var(--paper);
+        --studio-muted: var(--muted);
+        --studio-line-strong: var(--line);
+        --studio-cyan: #5ce1e6;
+      }
+      html[data-theme="light"] {
+        color-scheme: light;
+        --paper: #172b46;
+        --soft: #243f60;
+        --muted: #4a607b;
+        --line: #c2ccda;
+        --panel: #f1f5fa;
+        --ink-980: #fff;
+      }
+      html[data-theme="light"] body {
+        background: #fff;
+      }
+      html[data-theme="light"] .merchant-script textarea {
+        background: #fff;
+      }
+      html[data-theme="light"] .merchant-script {
+        background: #f8fafc;
+      }
+      html[data-theme="light"] .merchant-script p {
+        color: var(--soft);
+      }
+      html[data-theme="light"] .studio-secondary-button {
+        background: var(--panel);
+      }
+    </style>
+  </head>
+  <body>
+    <main id="root" style="max-width: 760px; padding: 16px; margin: auto"></main>
+    <script type="module" src="./script-part-status.tsx"></script>
+  </body>
+</html>

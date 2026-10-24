@@ -38,10 +38,16 @@ export function scriptBlocks(text: string, source: SourcePart[]): ScriptBlock[] 
   return splitParts(text).map((text) => (source.length ? { text, recovered: true } : { text }));
 }
 
+const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
+
 export function blockNeedsConfirmation(block: ScriptBlock, source: SourcePart[]): boolean {
   return (
     block.segmentIndex !== undefined &&
-    block.text !== source.find((part) => part.segment_index === block.segmentIndex)?.display_text
+    // Only a real change counts: spaces, line breaks and focus alone do not make it an edit.
+    normalize(block.text) !==
+      normalize(
+        source.find((part) => part.segment_index === block.segmentIndex)?.display_text ?? "",
+      )
   );
 }
 

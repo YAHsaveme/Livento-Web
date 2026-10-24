@@ -19,6 +19,7 @@ import type {
   LiveAvatarHealth,
   LiveAvatarMediaToken,
   LiveAvatarSession,
+  MerchantDraftInput,
   MerchantPreparation,
   ScriptGeneration,
   ModerationQueueItem,
@@ -124,9 +125,7 @@ export type StudioExperienceProps = {
   ) => Promise<boolean>;
   onCancelMerchantScript: () => Promise<void>;
   onResumeMerchantScript: (onProgress: (generation: ScriptGeneration) => void) => Promise<void>;
-  onSaveMerchantPreparationDrafts: (
-    drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
-  ) => Promise<boolean>;
+  onSaveMerchantPreparationDrafts: (drafts: MerchantDraftInput[]) => Promise<boolean>;
   onSubmitMerchantPreparation: (productIDs: string[]) => Promise<void>;
   onApproveMerchantPreparation: (
     productIDs: string[],

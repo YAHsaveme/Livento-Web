@@ -246,11 +246,20 @@ export function createRuntimeApi(transport: ApiTransport) {
         display_text: string;
         spoken_text?: string;
         revision?: number;
+        // Structured save (needs server support): the same route, plus the parts with their ids.
+        expected_version_id?: string;
+        parts?: Array<{ part_id?: string; segment_id?: string; display_text: string }>;
       }>,
     ): Promise<MerchantPreparation> {
+      // ponytail: route/payload for structured save are assumed (additive fields on the existing
+      // drafts route). Off by default; until the API ships it, only the text-only fields are sent.
+      const structured = import.meta.env.VITE_LIVENTO_STRUCTURED_SCRIPT_SAVE === "true";
+      const body = structured
+        ? drafts
+        : drafts.map(({ expected_version_id: _v, parts: _p, ...textOnly }) => textOnly);
       return transport.request<MerchantPreparation>(
         `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/merchant-preparation/drafts`,
-        { method: "PUT", body: { drafts }, fallbackOnError: false },
+        { method: "PUT", body: { drafts: body }, fallbackOnError: false },
       );
     },
 

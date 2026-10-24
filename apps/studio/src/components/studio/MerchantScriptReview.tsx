@@ -15,10 +15,29 @@ import {
   blockNeedsConfirmation,
   type ScriptBlock,
 } from "../../features/studio-actions/scriptParts";
-import type { MerchantPreparation, ScriptGeneration } from "../../types";
+import type {
+  MerchantDraftInput,
+  MerchantPreparation,
+  MerchantScriptPart,
+  ScriptGeneration,
+} from "../../types";
 import { StatusPill } from "../common";
 import { scriptGateMessage } from "../../features/studio-actions/scriptGateMessages";
 import { PART_REPAIR_FAILED } from "../../features/studio-actions/partRepairMessages";
+import {
+  FALLBACK_NOTE,
+  LEGACY_ATTENTION_NOTE,
+  REASON_TEXT,
+  attentionSummary,
+  partHeading,
+  partSource,
+  partStatus,
+  rewriteSucceeded,
+  serverPartFor,
+  serverSendsStatus,
+  structuredParts,
+  type PartStatus,
+} from "../../features/studio-actions/scriptPartStatus";
 import {
   readScriptDraft,
   readScriptDraftOrigins,
@@ -41,6 +60,25 @@ const swap = (items: ScriptBlock[], a: number, b: number) => {
   [next[a], next[b]] = [next[b], next[a]];
   return next;
 };
+
+// The label never relies on colour alone: it always has words, and "needs a look" has a mark too.
+function PartBadge({ status }: { status: PartStatus }) {
+  if (status.kind === "attention")
+    return (
+      <span className="merchant-script-badge is-attention">
+        <span aria-hidden="true">! </span>Cần xem
+      </span>
+    );
+  if (status.kind === "manual")
+    return (
+      <span className="merchant-script-badge">
+        {status.unsaved ? "Đã sửa · Chưa lưu" : "Đã sửa tay"}
+      </span>
+    );
+  if (status.kind === "llm")
+    return <span className="merchant-script-badge is-quiet">AI đã viết</span>;
+  return null;
+}
 
 // Where the shop owner reads, edits and approves what KOL AI will say, part by part and in order.
 export function MerchantScriptReview({
@@ -78,9 +116,7 @@ export function MerchantScriptReview({
   ) => Promise<boolean>;
   onCancelGenerate: () => Promise<void>;
   onResume: (onProgress: (generation: ScriptGeneration) => void) => Promise<void>;
-  onSaveDrafts: (
-    drafts: Array<{ product_id: string; display_text: string; spoken_text?: string }>,
-  ) => Promise<boolean>;
+  onSaveDrafts: (drafts: MerchantDraftInput[]) => Promise<boolean>;
   onSubmit: (productIDs: string[]) => Promise<void>;
   onApprove: (productIDs: string[], versionIDs: Record<string, string>) => Promise<void>;
   onBind: () => Promise<void>;
@@ -101,6 +137,8 @@ export function MerchantScriptReview({
   const [partNotice, setPartNotice] = useState("");
   const [partTarget, setPartTarget] = useState("");
   const [rewriting, setRewriting] = useState(false);
+  // A second click in the same tick must not start a second rewrite.
+  const rewritingNow = useRef(false);
 
   useEffect(() => {
     touched.current = new Set<string>();
@@ -109,6 +147,7 @@ export function MerchantScriptReview({
     setPartNotice("");
     setPartTarget("");
     setRewriting(false);
+    rewritingNow.current = false;
     // Product facts belong to the products, not to one preparation: they stay across a restart.
   }, [scope]);
 
@@ -233,28 +272,39 @@ export function MerchantScriptReview({
   const regeneratePart = async (productID: string, block: ScriptBlock) => {
     const capturedScope = scope;
     const version = preparation?.items[productID]?.current_version;
-    if (!version || !onRegeneratePart || block.segmentIndex === undefined || rewriting) return;
     if (
-      blockNeedsConfirmation(block, version.parts || []) &&
+      !version ||
+      !onRegeneratePart ||
+      block.segmentIndex === undefined ||
+      rewriting ||
+      rewritingNow.current
+    )
+      return;
+    const before = serverPartFor(block, version.parts);
+    const number = (parts[productID] || []).indexOf(block) + 1;
+    if (
+      (blockNeedsConfirmation(block, version.parts || []) || partSource(before) === "manual") &&
       !window.confirm("Thay phần đã sửa bằng bản AI mới? Các phần khác được giữ nguyên.")
     )
       return;
+    rewritingNow.current = true;
     setRewriting(true);
     // Keep this editor snapshot through workflow refreshes, including a failed rewrite.
     touched.current.add(productID);
     setPartTarget(`${productID}:${block.segmentIndex}`);
-    setPartNotice("AI đang soạn lại phần đã chọn. Các phần còn lại được giữ.");
+    setPartNotice("Đang tạo lại phần này. Các phần còn lại được giữ.");
     try {
       const next = await onRegeneratePart(productID, block.segmentIndex, version.id);
       if (currentScope.current !== capturedScope) return;
       const updated = next?.items[productID]?.current_version?.parts?.find(
         (part) => part.segment_index === block.segmentIndex,
       );
+      // Success means the server committed an AI-written part, not just that it answered.
       if (
         !next ||
         !updated ||
-        !updated.display_text.trim() ||
-        isPlaceholder(updated.display_text)
+        isPlaceholder(updated.display_text) ||
+        !rewriteSucceeded(before, updated)
       ) {
         setPartNotice(PART_REPAIR_FAILED);
         return;
@@ -276,12 +326,17 @@ export function MerchantScriptReview({
         );
         return { ...current, [productID]: replaced };
       });
-      setPartNotice("Đã soạn lại phần được chọn. Đọc lại bản sửa và bấm Kiểm tra trước khi duyệt.");
+      setPartNotice(number > 0 ? `Đã viết lại phần ${number}.` : "Đã viết lại phần này.");
     } catch {
       if (currentScope.current === capturedScope) setPartNotice(PART_REPAIR_FAILED);
     } finally {
       if (currentScope.current === capturedScope) {
+        rewritingNow.current = false;
         setRewriting(false);
+        window.setTimeout(
+          () => document.getElementById(`regen-${productID}-${number - 1}`)?.focus(),
+          0,
+        );
         await onResume(setProgress);
       }
     }
@@ -372,6 +427,12 @@ export function MerchantScriptReview({
       product_id,
       // No spoken_text: the Runtime derives how it is read aloud (prices in words, sizes, units).
       display_text: textOf(product_id),
+      // Used only when structured save is on: keeps each part's identity and source on the server.
+      expected_version_id: preparation.items[product_id]?.current_version_id,
+      parts: structuredParts(
+        parts[product_id] || [],
+        preparation.items[product_id]?.current_version?.parts,
+      ),
     }));
   const allApproved = approved.length === productIDs.length;
   const spokenMinutes = estimateSpokenMinutes(productIDs.map((id) => textOf(id)));
@@ -382,6 +443,32 @@ export function MerchantScriptReview({
     (id) => preparation.items[id]?.state !== "APPROVED" && textOf(id) !== savedText(id),
   );
   const empty = productIDs.filter((id) => !textOf(id));
+  const statusOn = serverSendsStatus(
+    productIDs.map((id) => ({
+      parts: preparation.items[id]?.current_version?.parts,
+      needs_attention_count: preparation.items[id]?.needs_attention_count,
+    })),
+  );
+  // Counted from what is on screen now, so a rewrite or a manual edit lowers it at once.
+  const summary = statusOn
+    ? attentionSummary(
+        productIDs.map((id) => {
+          const open = preparation.items[id]?.state !== "APPROVED";
+          return {
+            productID: id,
+            name: facts[id]?.name || "Sản phẩm",
+            blocks: open ? parts[id] || [] : [],
+            serverParts: preparation.items[id]?.current_version?.parts,
+            serverCount: open ? preparation.items[id]?.needs_attention_count : 0,
+          };
+        }),
+      )
+    : null;
+  const jumpToPart = (productID: string, partIndex: number) => {
+    const heading = document.getElementById(`script-part-${productID}-${partIndex}`);
+    heading?.scrollIntoView({ block: "center" });
+    heading?.focus();
+  };
   const openIDs = productIDs.filter((id) => preparation.items[id]?.state !== "APPROVED");
   const nextStep = allApproved
     ? "Kịch bản đã duyệt. Bấm “Dùng cho phiên phát” để KOL AI nói theo kịch bản này."
@@ -434,7 +521,7 @@ export function MerchantScriptReview({
             : ""}
         </p>
       )}
-      {progress?.products.some((product) => product.recovered_parts) && (
+      {!statusOn && progress?.products.some((product) => product.recovered_parts) && (
         <ul className="merchant-script-recovered" role="status">
           {progress.products
             .filter((product) => product.recovered_parts)
@@ -445,6 +532,29 @@ export function MerchantScriptReview({
             ))}
         </ul>
       )}
+      {summary && (
+        <div className="merchant-script-attention" role="group" aria-label="Phần cần xem">
+          <b>{summary.text}</b>
+          {summary.links.length > 0 && (
+            <span className="merchant-script-attention-links">
+              <span aria-hidden="true">Xem:</span>
+              {summary.links.map((link) => (
+                <button
+                  type="button"
+                  key={`${link.productID}:${link.partIndex}`}
+                  aria-label={`Xem ${link.label.charAt(0).toLowerCase()}${link.label.slice(1)}`}
+                  onClick={() => jumpToPart(link.productID, link.partIndex)}
+                >
+                  {link.label}
+                </button>
+              ))}
+            </span>
+          )}
+        </div>
+      )}
+      <p className="sr-only" role="status" aria-live="polite">
+        {partNotice}
+      </p>
       <p className="merchant-script-next" role="status">
         <b>Bước tiếp theo:</b> {nextStep}
       </p>
@@ -527,106 +637,128 @@ export function MerchantScriptReview({
                   : " · Chưa có thông tin nào được duyệt"}
               </small>
             )}
-            {list.map((block, partIndex) => (
-              <div
-                className="merchant-script-part"
-                key={partIndex}
-                role="group"
-                aria-label={
-                  block.segmentIndex !== undefined
-                    ? `Phần AI ${partIndex + 1}`
-                    : block.recovered
-                      ? "Bản chỉnh sửa đã khôi phục"
-                      : "Phần tự thêm"
-                }
-              >
-                <label className="studio-script-field">
-                  <span>
-                    <small>
-                      {block.segmentIndex !== undefined
-                        ? "Phần AI · Soạn lại sẽ thay cả phần"
-                        : block.recovered
-                          ? "Bản chỉnh sửa đã khôi phục · Sửa tay phần này"
-                          : "Phần tự thêm"}
+            {list.map((block, partIndex) => {
+              const serverPart = serverPartFor(block, item?.current_version?.parts);
+              const raw = partStatus(block, serverPart);
+              // An approved product is the owner's decision: no "needs a look" on it any more.
+              const status: PartStatus =
+                state === "APPROVED" && raw.kind === "attention" ? { kind: "unknown" } : raw;
+              const headingID = `script-part-${productID}-${partIndex}`;
+              const heading = partHeading(
+                partIndex + 1,
+                partLabel(productIndex, productIDs.length, partIndex, list.length),
+                list.length <= 1,
+              );
+              const targetBusy = rewriting && partTarget === `${productID}:${block.segmentIndex}`;
+              return (
+                <div
+                  className="merchant-script-part"
+                  key={partIndex}
+                  role="group"
+                  aria-labelledby={headingID}
+                  data-status={status.kind}
+                >
+                  <div className="merchant-script-part-head">
+                    <h4 id={headingID} tabIndex={-1}>
+                      {heading}
+                    </h4>
+                    <PartBadge status={status} />
+                  </div>
+                  {status.kind === "attention" && (
+                    <div className="merchant-script-part-note">
+                      <p>{status.known ? FALLBACK_NOTE : LEGACY_ATTENTION_NOTE}</p>
+                      {status.reason && REASON_TEXT[status.reason] && (
+                        <details>
+                          <summary>Vì sao?</summary>
+                          <p>{REASON_TEXT[status.reason]}</p>
+                        </details>
+                      )}
+                    </div>
+                  )}
+                  {status.kind === "added" && <small>Phần tự thêm</small>}
+                  {block.recovered && block.segmentIndex === undefined && (
+                    <small>Bản chỉnh sửa đã khôi phục · Sửa tay phần này</small>
+                  )}
+                  <label className="studio-script-field">
+                    <span className="sr-only">Lời thoại {heading}</span>
+                    <textarea
+                      value={block.text}
+                      rows={Math.min(12, Math.max(4, block.text.split("\n").length + 2))}
+                      onChange={(event) =>
+                        edit(productID, (current) => {
+                          const next = [...current];
+                          next[partIndex] = { ...next[partIndex], text: event.target.value };
+                          return next;
+                        })
+                      }
+                      aria-invalid={state === "GATE_FAILED" || undefined}
+                      aria-busy={targetBusy || undefined}
+                      aria-describedby={
+                        state === "GATE_FAILED" && violations.length > 0
+                          ? `violations-${productID}`
+                          : undefined
+                      }
+                      disabled={locked}
+                    />
+                  </label>
+                  {partTarget === `${productID}:${block.segmentIndex}` && partNotice && (
+                    <p className="merchant-script-part-notice">{partNotice}</p>
+                  )}
+                  {isPlaceholder(block.text) && (
+                    <small className="session-products-empty" role="alert">
+                      AI chưa soạn được phần này. Dùng “Tạo lại phần này” nếu có để giữ nguyên các
+                      phần còn lại.
                     </small>
-                    <strong>
-                      {partLabel(productIndex, productIDs.length, partIndex, list.length)}
-                    </strong>
-                  </span>
-                  <textarea
-                    value={block.text}
-                    rows={Math.min(12, Math.max(4, block.text.split("\n").length + 2))}
-                    onChange={(event) =>
-                      edit(productID, (current) => {
-                        const next = [...current];
-                        next[partIndex] = { ...next[partIndex], text: event.target.value };
-                        return next;
-                      })
-                    }
-                    aria-invalid={state === "GATE_FAILED" || undefined}
-                    aria-describedby={
-                      state === "GATE_FAILED" && violations.length > 0
-                        ? `violations-${productID}`
-                        : undefined
-                    }
-                    disabled={locked}
-                  />
-                </label>
-                {partTarget === `${productID}:${block.segmentIndex}` && partNotice && (
-                  <p role="status">{partNotice}</p>
-                )}
-                {isPlaceholder(block.text) && (
-                  <small className="session-products-empty" role="alert">
-                    AI chưa soạn được phần này. Dùng “Soạn lại phần này” nếu có để giữ nguyên các
-                    phần còn lại.
-                  </small>
-                )}
-                {canOperate && state !== "APPROVED" && (
-                  <span className="merchant-script-part-actions">
-                    {onRegeneratePart && block.segmentIndex !== undefined && (
+                  )}
+                  {canOperate && state !== "APPROVED" && (
+                    <span className="merchant-script-part-actions">
+                      {onRegeneratePart && block.segmentIndex !== undefined && (
+                        <button
+                          type="button"
+                          id={`regen-${productID}-${partIndex}`}
+                          className={status.kind === "attention" ? "is-primary" : undefined}
+                          disabled={locked || progress?.remaining_part_generations === 0}
+                          onClick={() => void regeneratePart(productID, block)}
+                        >
+                          {targetBusy ? "Đang tạo lại…" : "Tạo lại phần này"}
+                        </button>
+                      )}
                       <button
                         type="button"
-                        disabled={locked || progress?.remaining_part_generations === 0}
-                        onClick={() => void regeneratePart(productID, block)}
+                        disabled={locked || partIndex === 0}
+                        aria-label="Đưa phần này lên trên"
+                        onClick={() =>
+                          edit(productID, (current) => swap(current, partIndex, partIndex - 1))
+                        }
                       >
-                        Soạn lại phần này
+                        ↑
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={locked || partIndex === 0}
-                      aria-label="Đưa phần này lên trên"
-                      onClick={() =>
-                        edit(productID, (current) => swap(current, partIndex, partIndex - 1))
-                      }
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      disabled={locked || partIndex === list.length - 1}
-                      aria-label="Đưa phần này xuống dưới"
-                      onClick={() =>
-                        edit(productID, (current) => swap(current, partIndex, partIndex + 1))
-                      }
-                    >
-                      ↓
-                    </button>
-                    <button
-                      type="button"
-                      disabled={locked || (list.length === 1 && !block.text)}
-                      onClick={() =>
-                        edit(productID, (current) =>
-                          current.filter((_, index) => index !== partIndex),
-                        )
-                      }
-                    >
-                      Xóa phần
-                    </button>
-                  </span>
-                )}
-              </div>
-            ))}
+                      <button
+                        type="button"
+                        disabled={locked || partIndex === list.length - 1}
+                        aria-label="Đưa phần này xuống dưới"
+                        onClick={() =>
+                          edit(productID, (current) => swap(current, partIndex, partIndex + 1))
+                        }
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        disabled={locked || (list.length === 1 && !block.text)}
+                        onClick={() =>
+                          edit(productID, (current) =>
+                            current.filter((_, index) => index !== partIndex),
+                          )
+                        }
+                      >
+                        Xóa phần
+                      </button>
+                    </span>
+                  )}
+                </div>
+              );
+            })}
             {!locked && (
               <button
                 type="button"

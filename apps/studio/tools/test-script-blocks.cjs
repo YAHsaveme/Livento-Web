@@ -54,7 +54,7 @@ server.stderr.on("data", (x) => (log += x));
         assert.equal(await blocks.count(), 1, "two paragraphs from one AI segment share one block");
         assert.match(await ai.locator("textarea").inputValue(), /Thanh toán khi nhận hàng\./);
         assert.equal(
-          await ai.getByRole("button", { name: "Soạn lại phần này", exact: true }).count(),
+          await ai.getByRole("button", { name: "Tạo lại phần này", exact: true }).count(),
           1,
         );
         const output = path.join(cwd, "test-results/script-blocks");
@@ -75,14 +75,14 @@ server.stderr.on("data", (x) => (log += x));
           assert.match(dialog.message(), /Thay phần đã sửa bằng bản AI mới/);
           await dialog.dismiss();
         });
-        await ai.getByRole("button", { name: "Soạn lại phần này", exact: true }).click();
+        await ai.getByRole("button", { name: "Tạo lại phần này", exact: true }).click();
         assert.equal(await page.getByLabel("Số lần gọi AI").textContent(), "0");
         await page.getByRole("button", { name: "Thêm phần", exact: true }).click();
         const manual = blocks.last();
         await manual.locator("textarea").fill("Phần tôi tự thêm");
         assert.match(await manual.innerText(), /Phần tự thêm/);
         assert.equal(
-          await manual.getByRole("button", { name: "Soạn lại phần này", exact: true }).count(),
+          await manual.getByRole("button", { name: "Tạo lại phần này", exact: true }).count(),
           0,
         );
         assert.equal(
@@ -94,12 +94,9 @@ server.stderr.on("data", (x) => (log += x));
         assert.match(await blocks.first().innerText(), /Phần tự thêm/);
         const movedAI = blocks.last();
         page.once("dialog", (dialog) => dialog.accept());
-        await movedAI.getByRole("button", { name: "Soạn lại phần này", exact: true }).focus();
+        await movedAI.getByRole("button", { name: "Tạo lại phần này", exact: true }).focus();
         await page.keyboard.press("Enter");
-        await page
-          .getByRole("status")
-          .filter({ hasText: "AI chưa viết lại được phần này" })
-          .waitFor();
+        await page.getByRole("status").filter({ hasText: "Chưa viết lại được" }).waitFor();
         assert.equal(await page.getByLabel("Số lần gọi AI").textContent(), "1");
         assert.match(await movedAI.locator("textarea").inputValue(), /Tôi đã sửa/);
         assert.equal(await blocks.first().locator("textarea").inputValue(), "Phần tôi tự thêm");
@@ -111,29 +108,20 @@ server.stderr.on("data", (x) => (log += x));
         // A successful rewrite keeps the whole segment in one block, preserving manual neighbours.
         await page.goto(`${origin}/tools/fixtures/script-blocks.html?result=success`);
         page.once("dialog", (dialog) => dialog.accept());
-        await blocks.last().getByRole("button", { name: "Soạn lại phần này", exact: true }).click();
-        await page.getByRole("status").filter({ hasText: "Đã soạn lại phần" }).waitFor();
+        await blocks.last().getByRole("button", { name: "Tạo lại phần này", exact: true }).click();
+        await page.getByRole("status").filter({ hasText: "Đã viết lại phần" }).waitFor();
         assert.equal(await blocks.count(), 2);
         assert.match(await blocks.last().locator("textarea").inputValue(), /Bản AI mới/);
         assert.equal(await blocks.first().locator("textarea").inputValue(), "Phần tôi tự thêm");
         // Rejected promises also retain the editor and show the friendly fallback.
         await page.goto(`${origin}/tools/fixtures/script-blocks.html?result=throw`);
         page.once("dialog", (dialog) => dialog.accept());
-        await blocks.last().getByRole("button", { name: "Soạn lại phần này", exact: true }).click();
-        await page
-          .getByRole("status")
-          .filter({ hasText: "AI chưa viết lại được phần này" })
-          .waitFor();
+        await blocks.last().getByRole("button", { name: "Tạo lại phần này", exact: true }).click();
+        await page.getByRole("status").filter({ hasText: "Chưa viết lại được" }).waitFor();
         // An older edited draft has no reliable segment identity: retain it and explain manual editing.
         await page.goto(`${origin}/tools/fixtures/script-blocks.html?result=refresh-failure`);
-        await blocks
-          .first()
-          .getByRole("button", { name: "Soạn lại phần này", exact: true })
-          .click();
-        await page
-          .getByRole("status")
-          .filter({ hasText: "AI chưa viết lại được phần này" })
-          .waitFor();
+        await blocks.first().getByRole("button", { name: "Tạo lại phần này", exact: true }).click();
+        await page.getByRole("status").filter({ hasText: "Chưa viết lại được" }).waitFor();
         assert.match(
           await blocks.first().locator("textarea").inputValue(),
           /Thanh toán khi nhận hàng\./,
@@ -157,7 +145,7 @@ server.stderr.on("data", (x) => (log += x));
           "Chữ đã sửa từ bản nháp cũ",
         );
         assert.equal(
-          await blocks.getByRole("button", { name: "Soạn lại phần này", exact: true }).count(),
+          await blocks.getByRole("button", { name: "Tạo lại phần này", exact: true }).count(),
           0,
         );
         await blocks.first().locator("textarea").fill("Bản nháp cũ vẫn sửa được");
