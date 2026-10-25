@@ -70,7 +70,9 @@ def generate(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate the Vịnh Tiên Vietnamese male demo voice")
+    parser = argparse.ArgumentParser(
+        description="Generate the Vịnh Tiên Vietnamese male demo voice"
+    )
     parser.add_argument(
         "--campaign",
         type=Path,
