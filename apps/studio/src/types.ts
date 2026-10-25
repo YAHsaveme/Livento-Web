@@ -1068,7 +1068,17 @@ export interface LiveCreditAdjustment {
   created_at: string | null;
 }
 
+export interface LiveCreditLot {
+  id: string;
+  granted_ms: number | null;
+  remaining_ms: number | null;
+  available_at: string | null;
+  expires_at: string | null;
+}
+
 export interface LiveCreditSummary {
+  lots?: LiveCreditLot[];
+  nearest_expires_at?: string | null;
   balance_ms: number | null;
   granted_ms: number | null;
   used_ms: number | null;

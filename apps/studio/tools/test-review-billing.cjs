@@ -60,13 +60,14 @@ server.stderr.on("data", (value) => {
             json: [
               {
                 id: "pack-60",
-                code: "topup_60",
+                code: "day-60m",
                 name: "Nạp 60 phút",
                 description: "Phút live bổ sung",
                 product_kind: "topup",
                 checkout_enabled: true,
                 live_credit_minutes: 60,
-                amount_vnd: 100000,
+                amount_vnd: 79000,
+                credit_validity_seconds: 86400,
               },
             ],
           });
@@ -93,11 +94,11 @@ server.stderr.on("data", (value) => {
       await page.goto(origin + "/tools/fixtures/review-billing.html", { waitUntil: "networkidle" });
       const topup = page
         .locator("#nap-them-credit")
-        .getByRole("link", { name: "Nạp thêm", exact: true });
+        .getByRole("link", { name: "Mua gói", exact: true });
       await topup.waitFor();
       assert.equal(
         await topup.getAttribute("href"),
-        `/thanh-toan?plan=topup_60&workspace=${tenantID}`,
+        `/thanh-toan?plan=day-60m&workspace=${tenantID}`,
       );
       const history = page.locator("#billing-history");
       await history.getByText("Đang chờ cộng 60 credit.", { exact: false }).waitFor();

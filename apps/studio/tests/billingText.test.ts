@@ -63,7 +63,7 @@ test("order states", () => {
   const pending = describeOrder(order({ credit_grant_status: "pending" }), ctx);
   assert.equal(pending.poll, true);
   assert.match(pending.body, /60 credit/);
-  assert.match(describeOrder(order({}), ctx).body, /Credit không hết hạn/);
+  assert.match(describeOrder(order({}), ctx).body, /Xem hạn dùng/);
   assert.match(
     describeOrder(order({ credit_grant_status: "failed" }), ctx).title,
     /chưa được cộng/,

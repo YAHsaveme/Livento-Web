@@ -7,6 +7,19 @@ import {
 } from "../src/components/creditState.ts";
 import { liveCreditForTenant, parseLiveCreditSummary } from "../src/api/liveCredits.ts";
 
+test("credit lots tolerate old API and never turn an unknown expiry into unlimited minutes", () => {
+  const old = parseLiveCreditSummary({ unit: "ms", balance_ms: 60000 });
+  assert.deepEqual(old.lots, []);
+  assert.equal(old.nearest_expires_at, null);
+  const lot = { id: "lot", remaining_ms: 60000, available_at: "2026-10-25T00:00:00Z" };
+  const parsed = parseLiveCreditSummary({
+    unit: "ms",
+    lots: [lot, { ...lot, expires_at: "bad" }, { ...lot, expires_at: null }],
+  });
+  assert.equal(parsed.lots?.length, 1);
+  assert.equal(parsed.lots?.[0].expires_at, null);
+});
+
 test("chip distinguishes loading, outage, permissions and disabled without inventing zero", () => {
   for (const kind of ["loading", "unavailable", "forbidden", "off"] as const) {
     const view = creditPresentation({ kind });

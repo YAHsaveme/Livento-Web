@@ -9,6 +9,7 @@ import {
   creditMinutes,
   creditBenefitText,
   creditLabel,
+  packValidityText,
 } from "../../customer/billingText";
 import { CHECKOUT_PROVIDER, isTrustedCheckoutURL } from "../../customer/checkoutProvider";
 import { formatVND } from "../../customer/format";
@@ -23,6 +24,7 @@ import { useDocumentTitle } from "../useDocumentTitle";
 import { paymentOrderKey, paymentTenantKey } from "./storage";
 
 function periodLabel(plan: ServicePlan) {
+  if (plan.credit_validity_seconds) return packValidityText(plan.credit_validity_seconds);
   if (plan.billing_period_unit === "day") return "Hiệu lực trọn 24 giờ";
   if (plan.billing_period_count === 1) return "Chu kỳ 01 tháng";
   if (plan.billing_period_count === 3) return "Chu kỳ 03 tháng";
@@ -252,6 +254,12 @@ export function CheckoutPage() {
                     <strong>Credit được cộng: {creditLabel(creditMinutes(plan) as number)}</strong>
                     <br />
                     {creditConversionText}
+                    {plan.credit_validity_seconds && (
+                      <span>
+                        {packValidityText(plan.credit_validity_seconds)} Phút hết hạn không được
+                        hoàn tiền.
+                      </span>
+                    )}
                   </small>
                 )}
                 {plan.product_kind !== "topup" && <small>{periodLabel(plan)}</small>}

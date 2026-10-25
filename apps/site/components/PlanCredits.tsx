@@ -1,71 +1,33 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import { creditConversionText, formatCreditAmount } from "@livento/web-contract";
-
-type Plan = {
-  code: string;
-  name: string;
-  live_credit_minutes?: number;
-  amount_vnd: number;
-  checkout_enabled: boolean;
-};
-
+const packs = [
+  { code: "day-30m", name: "Gói 1 ngày", minutes: 30, price: 49000, hours: 24 },
+  { code: "day-60m", name: "Gói 1 ngày", minutes: 60, price: 79000, hours: 24 },
+  { code: "week-420m", name: "Gói 1 tuần", minutes: 420, price: 499000, hours: 168 },
+  { code: "month-1800m", name: "Gói 1 tháng", minutes: 1800, price: 1799000, hours: 720 },
+];
 export function PlanCredits() {
-  const [plans, setPlans] = useState<Plan[] | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetch("/api/v1/customer/plans", { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error("catalog");
-        const body = await response.json();
-        const data: unknown = Array.isArray(body) ? body : body.data;
-        if (
-          !Array.isArray(data) ||
-          !data.every(
-            (item) =>
-              typeof item.code === "string" &&
-              typeof item.name === "string" &&
-              Number.isFinite(item.amount_vnd),
-          )
-        )
-          throw new Error("catalog");
-        if (!controller.signal.aborted) setPlans(data);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      });
-    return () => controller.abort();
-  }, []);
+  const number = new Intl.NumberFormat("vi-VN");
   return (
     <div className="plan-credits">
-      <p>{creditConversionText}</p>
-      {!plans && !failed && <p role="status">Đang tải bảng giá…</p>}
-      {failed && (
-        <p>
-          Bảng giá đang được cập nhật. <a href="/lien-he">Liên hệ hỗ trợ</a>
-        </p>
-      )}
-      {plans && (
-        <ul>
-          {plans.map((plan) => (
-            <li key={plan.code}>
-              <strong>{plan.name}</strong>
-              {" · "}
-              {plan.code === "free"
-                ? "Mô phỏng"
-                : `${formatCreditAmount(plan.live_credit_minutes)} credit`}
-              {" · "}
-              {new Intl.NumberFormat("vi-VN", {
-                style: "currency",
-                currency: "VND",
-                maximumFractionDigits: 0,
-              }).format(plan.amount_vnd)}
-            </li>
-          ))}
-        </ul>
-      )}
+      <p>1 credit = 1 phút livestream với Người dẫn AI.</p>
+      <ul>
+        {packs.map((pack) => (
+          <li key={pack.code}>
+            <strong>
+              {pack.name} · {number.format(pack.minutes)} phút
+            </strong>
+            {" · "}
+            {number.format(pack.price)}đ · Có hạn {pack.hours} giờ kể từ thanh toán thành công.
+          </li>
+        ))}
+      </ul>
+      <p>
+        Dùng thử miễn phí: 10 phút, do quản trị cấp, mặc định có hạn 14 ngày kể từ lúc cấp. Không
+        bán.
+      </p>
+      <p>
+        Mỗi lần mua có hạn riêng. Dùng phút sắp hết hạn trước. Phút còn dư hết hạn cùng gói, không
+        cộng dồn và không hoàn tiền.
+      </p>
     </div>
   );
 }

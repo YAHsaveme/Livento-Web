@@ -18,9 +18,9 @@ import { migrationHref } from "@/lib/legacy";
 import { PlanCredits } from "@/components/PlanCredits";
 
 export const metadata: Metadata = {
-  title: "KOL AI Livestream cho doanh nghiệp Việt",
+  title: "Người dẫn AI Livestream cho doanh nghiệp Việt",
   description:
-    "Chọn KOL AI, chuẩn bị media, kết nối kênh và vận hành livestream trong một Studio được hướng dẫn từng bước.",
+    "Chọn Người dẫn AI, chuẩn bị media, kết nối kênh và vận hành livestream trong một Studio được hướng dẫn từng bước.",
 };
 
 const workflow = [
@@ -31,7 +31,7 @@ const workflow = [
   },
   {
     icon: Users,
-    title: "Chọn KOL AI",
+    title: "Chọn Người dẫn AI",
     body: "Sắp đội hình từ một đến bốn người dẫn cho đúng nội dung.",
   },
   {
@@ -54,17 +54,17 @@ export default function HomePage() {
         aria-hidden="true"
         dangerouslySetInnerHTML={{
           __html:
-            "<!-- THESIS: Một khung phát có chiều sâu chứng minh KOL AI đang được vận hành, không dùng hero công nghệ chung chung. OWN-WORLD: Navy phòng phát, cyan hiếm, panel 16px và hình KOL thật. STORY: Hiểu sản phẩm, thấy quy trình, mở Studio. FIRST VIEWPORT: Thông điệp và CTA bên trái, khung phát mẫu bên phải. FORM: Asymmetric split trong hệ Guided Broadcast Room hiện có. -->",
+            "<!-- THESIS: Một khung phát có chiều sâu chứng minh Người dẫn AI đang được vận hành, không dùng hero công nghệ chung chung. OWN-WORLD: Navy phòng phát, cyan hiếm, panel 16px và hình KOL thật. STORY: Hiểu sản phẩm, thấy quy trình, mở Studio. FIRST VIEWPORT: Thông điệp và CTA bên trái, khung phát mẫu bên phải. FORM: Asymmetric split trong hệ Guided Broadcast Room hiện có. -->",
         }}
       />
       <section className="hero-section">
         <div className="shell-container hero-grid">
           <div className="hero-copy">
             <span className="eyebrow">LIVENTO AI LIVE COMMERCE</span>
-            <h1>KOL AI lên sóng. Đội ngũ của bạn giữ quyền kiểm soát.</h1>
+            <h1>Người dẫn AI lên sóng. Đội ngũ của bạn giữ quyền kiểm soát.</h1>
             <p>
-              Chuẩn bị nội dung, chọn KOL và vận hành nhiều kênh trong một Studio được hướng dẫn
-              từng bước.
+              Chuẩn bị nội dung, chọn Người dẫn AI và vận hành nhiều kênh trong một Studio được
+              hướng dẫn từng bước.
             </p>
             <div className="hero-actions">
               <Link className="button button-primary button-large" href={routePaths.studio}>
@@ -93,12 +93,12 @@ export default function HomePage() {
             <div className="broadcast-visual">
               <CspImage
                 src={heroImage}
-                alt="Minh họa KOL AI trong khung phát LIVENTO"
+                alt="Minh họa Người dẫn AI trong khung phát LIVENTO"
                 fill
                 sizes="(max-width: 900px) 92vw, 44vw"
               />
               <div className="broadcast-caption">
-                <strong>KOL AI chính</strong>
+                <strong>Người dẫn AI chính</strong>
                 <span>Nội dung và media đã sẵn sàng</span>
               </div>
             </div>
@@ -114,7 +114,7 @@ export default function HomePage() {
           <span>
             <ShieldCheck size={21} aria-hidden="true" />
             <strong>Kiểm duyệt đầu vào</strong>
-            <small>Bình luận được chuẩn hóa trước khi tới KOL AI.</small>
+            <small>Bình luận được chuẩn hóa trước khi tới Người dẫn AI.</small>
           </span>
           <span>
             <MessageSquareText size={21} aria-hidden="true" />
@@ -124,7 +124,7 @@ export default function HomePage() {
           <span>
             <Clapperboard size={21} aria-hidden="true" />
             <strong>Dự án tái sử dụng</strong>
-            <small>Giữ KOL, media, kịch bản và bố cục để chỉnh tiếp.</small>
+            <small>Giữ Người dẫn AI, media, kịch bản và bố cục để chỉnh tiếp.</small>
           </span>
         </div>
       </section>
@@ -171,8 +171,10 @@ export default function HomePage() {
         <div className="shell-container pricing-preview-inner">
           <div>
             <span className="eyebrow">Chi phí có kiểm soát</span>
-            <h2>Chọn theo quy mô vận hành thực tế.</h2>
-            <p>Xem credit kèm theo và chọn gói phù hợp với shop của bạn.</p>
+            <h2>Chọn số phút và hạn dùng phù hợp.</h2>
+            <p>
+              Mỗi gói có hạn riêng kể từ thanh toán thành công. Phút hết hạn không được hoàn tiền.
+            </p>
           </div>
           <PlanCredits />
           <ul>
@@ -199,7 +201,7 @@ export default function HomePage() {
         <div className="shell-container final-cta-inner">
           <div>
             <h2>Bắt đầu từ dự án của bạn.</h2>
-            <p>Mở phiên cũ hoặc chọn KOL AI mới trong Studio được hướng dẫn.</p>
+            <p>Mở phiên cũ hoặc chọn Người dẫn AI mới trong Studio được hướng dẫn.</p>
           </div>
           <Link className="button button-primary button-large" href={routePaths.studio}>
             Mở Studio <ArrowRight size={18} aria-hidden="true" />

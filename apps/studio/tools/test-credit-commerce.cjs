@@ -4,6 +4,21 @@ const path = require("node:path");
 const fs = require("node:fs");
 const base = process.env.LIVENTO_VISUAL_BASE_URL || "http://127.0.0.1:4174";
 const output = path.resolve(__dirname, "../../../output/playwright/credit-batch2");
+const topups = [
+  ["day-30m", 30, 49000, 86400],
+  ["day-60m", 60, 79000, 86400],
+  ["week-420m", 420, 499000, 604800],
+  ["month-1800m", 1800, 1799000, 2592000],
+].map(([code, minutes, price, validity]) => ({
+  id: code,
+  code,
+  name: code,
+  product_kind: "topup",
+  checkout_enabled: true,
+  live_credit_minutes: minutes,
+  amount_vnd: price,
+  credit_validity_seconds: validity,
+}));
 const plans = [
   ["free", 0],
   ["day", 5],
@@ -54,18 +69,21 @@ const plans = [
           : p.endsWith("/customer/plans")
             ? plans
             : p.endsWith("/customer/topups")
-              ? []
+              ? topups
               : p.endsWith("/tenants/workspaces/")
                 ? [{ id: "shop", name: "Shop của Anh", slug: "shop" }]
                 : {};
         return route.fulfill({ json: { success: true, data } });
       });
       await page.goto(base + "/tools/fixtures/credit-chip.html?view=pricing");
-      await page.getByRole("heading", { name: "day", exact: true }).waitFor();
+      await page.getByRole("heading", { name: "day-30m", exact: true }).waitFor();
       const body = await page.locator("body").innerText();
-      for (const credits of [5, 60, 180, 720]) assert.ok(body.includes(credits + " credit"));
-      assert.ok(body.includes("Mô phỏng"));
-      assert.ok(body.includes("Live thử với 5 credit"));
+      for (const minutes of ["30", "60", "420", "1.800"])
+        assert.ok(body.includes(minutes + " phút"));
+      for (const price of ["49.000đ", "79.000đ", "499.000đ", "1.799.000đ"])
+        assert.ok(body.includes(price));
+      assert.ok(body.includes("không hoàn tiền"));
+      assert.ok(body.includes("do quản trị cấp"));
       assert.doesNotMatch(body, /phút AI KOL|trọn vẹn|999 credit|Thời gian Live Credit/);
       await page.screenshot({
         path: path.join(output, "pricing-" + width + ".png"),

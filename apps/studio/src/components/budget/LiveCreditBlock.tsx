@@ -1,3 +1,4 @@
+import { CreditExpiry } from "../CreditExpiry";
 import { Coins } from "lucide-react";
 import type { ReactNode } from "react";
 import { creditConversionText, formatCredit } from "@livento/web-contract";
@@ -33,7 +34,7 @@ export function LiveCreditBlock({
           <>
             <div className="credit-balance">
               {view.amount}
-              {view.amount !== "—" && " credit"}
+              {view.amount !== "—" && " phút"}
             </div>
             {view.message !== "Số dư" && <p role="status">{view.message}</p>}
           </>
@@ -43,6 +44,7 @@ export function LiveCreditBlock({
             Thử lại
           </button>
         )}
+        {summary && <CreditExpiry summary={summary} />}
         <p>{creditConversionText}</p>
         <p>Dùng chung trong {workspaceName}</p>
         <div className="button-row">

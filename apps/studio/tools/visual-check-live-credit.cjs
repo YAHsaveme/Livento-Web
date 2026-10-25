@@ -12,6 +12,7 @@ const output = path.resolve(__dirname, "../../../output/playwright/credit-batch2
       for (const theme of ["dark", "light"])
         for (const scenario of [
           "normal",
+          "expiry",
           "large",
           "low",
           "empty",
@@ -40,13 +41,13 @@ const output = path.resolve(__dirname, "../../../output/playwright/credit-batch2
           await chip.waitFor();
           const box = await chip.boundingBox();
           assert.ok(box.height >= 44 && box.width >= 44);
-          assert.doesNotMatch(await chip.innerText(), /Còn|phút/);
+          assert.doesNotMatch(await chip.innerText(), /Còn/);
           if (scenario === "loading") {
             assert.equal(await chip.innerText(), "");
             await page.getByLabel("Đang tải số dư credit", { exact: true }).waitFor();
           }
           if (scenario === "error") assert.equal(await chip.innerText(), "—");
-          if (scenario === "low") assert.equal(await chip.innerText(), "4,5");
+          if (scenario === "low") assert.equal(await chip.innerText(), "4,5 phút");
           await page.screenshot({
             path: path.join(output, [scenario, width, theme, "chip.png"].join("-")),
             fullPage: true,
@@ -61,7 +62,9 @@ const output = path.resolve(__dirname, "../../../output/playwright/credit-batch2
             await dialog.getByText("Credit sắp hết", { exact: true }).waitFor();
           if (scenario === "empty")
             await dialog.getByText("Đã hết credit", { exact: true }).waitFor();
-          if (scenario === "free") await dialog.getByText(/Gói Free chỉ hỗ trợ mô phỏng/).waitFor();
+          if (scenario === "free")
+            await dialog.getByText(/Dùng thử 10 phút do quản trị cấp/).waitFor();
+          if (scenario === "expiry") await dialog.getByText(/sắp hết hạn trong 24 giờ/).waitFor();
           if (scenario === "error")
             await dialog.getByText("Chưa tải được số dư", { exact: true }).waitFor();
           assert.equal(await chip.getAttribute("aria-expanded"), "true");
@@ -87,7 +90,7 @@ const output = path.resolve(__dirname, "../../../output/playwright/credit-batch2
           if (scenario === "error") {
             await chip.click();
             await dialog.getByRole("button", { name: "Thử lại", exact: true }).click();
-            assert.equal(await chip.innerText(), "5");
+            assert.equal(await chip.innerText(), "5 phút");
             await chip.press("Escape");
           }
           await page.getByRole("button", { name: "Đổi workspace", exact: true }).click();

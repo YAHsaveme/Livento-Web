@@ -1,5 +1,6 @@
 /** Presentation only. Ledger values and frozen checkout grants stay in milliseconds. */
-export const creditConversionText = "1 credit = 1 phút live được tính phí. Credit không hết hạn.";
+export const creditConversionText =
+  "1 credit = 1 phút live được tính phí. Hạn dùng theo từng gói. Phút hết hạn không được hoàn tiền.";
 
 const numbers = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
