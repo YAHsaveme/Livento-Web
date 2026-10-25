@@ -121,6 +121,8 @@ import {
   workspaces as seedWorkspaces,
 } from "./mockData";
 import { subscribeToLiventoRealtime } from "./realtime/liventoRealtime";
+import { liveFollowInstance } from "./features/live-follow/instance";
+import { extractFollowEvent } from "./features/live-follow/liveFollow.ts";
 import { LiventoLoader } from "./site/components/LiventoLoader";
 import type {
   ActivityEvent,
@@ -812,14 +814,24 @@ function MerchantApp() {
       setRealtimeState(connection === "mock" ? "idle" : "closed");
       return;
     }
+    let wasConnected = false;
     const subscription = subscribeToLiventoRealtime(api, {
       tenantID: activeTenantID,
       sessionID: selectedStreamID,
+      onGap: () => liveFollowInstance?.resync(),
       onState: (state, detail) => {
         setRealtimeState(state);
         if (detail) setRealtimeDetail(detail);
+        // Events may have been lost while the stream was down: read the state again.
+        if (state === "connected" && wasConnected) liveFollowInstance?.resync();
+        if (state === "connected") wasConnected = true;
       },
       onEvent: (event) => {
+        // live_follow facts feed their own store, never the chat/feed buffers.
+        if (extractFollowEvent(event)) {
+          liveFollowInstance?.ingest(event);
+          return;
+        }
         setRealtimeMap((all) =>
           addRealtimeEvent(all, `${activeTenantID}|${selectedStreamID}`, event),
         );
@@ -833,6 +845,24 @@ function MerchantApp() {
     });
     return subscription.close;
   }, [studioPhase, connection, activeTenantID, selectedStreamID]);
+
+  // Live follow only runs while the shown session is live; any other state resets it clean.
+  const followLive = ["live", "paused", "ending"].includes(selectedStream.status);
+  useEffect(() => {
+    if (!liveFollowInstance) return;
+    const active =
+      studioPhase === "ready" && connection !== "mock" && activeTenantID && selectedStreamID;
+    liveFollowInstance.reset(
+      active && followLive ? { tenantID: activeTenantID, sessionID: selectedStreamID } : null,
+    );
+    if (!active || !followLive) return;
+    const wake = () => document.visibilityState === "visible" && liveFollowInstance?.resync();
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      document.removeEventListener("visibilitychange", wake);
+      liveFollowInstance?.reset(null);
+    };
+  }, [studioPhase, connection, activeTenantID, selectedStreamID, followLive]);
 
   function runOptional(key: OptionalKey, tenantID: string) {
     const current = optionalGate.current.begin(key);

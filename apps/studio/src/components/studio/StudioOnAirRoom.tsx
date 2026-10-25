@@ -37,6 +37,7 @@ import { ActionButton, StatusPill } from "../common";
 import { StudioSessionStage } from "./StudioSessionStage";
 import { StudioCommentRelayPanel } from "./StudioCommentRelayPanel";
 import { StudioCommentReadiness } from "./StudioCommentReadiness";
+import { CommentFollowBadge, LiveFollowStrip } from "./LiveFollow";
 
 export function StudioOnAirRoom({
   stream,
@@ -219,6 +220,8 @@ export function StudioOnAirRoom({
         compact
       />
 
+      <LiveFollowStrip tenantID={stream.tenant_id} sessionID={stream.id} />
+
       <div className="studio-onair-layout">
         <div className="studio-onair-stage studio-stage-minimal">
           <StudioSessionStage
@@ -267,6 +270,7 @@ export function StudioOnAirRoom({
                     <time>{formatTime(item.occurred_at)}</time>
                   </header>
                   <p>{item.text}</p>
+                  {item.kind === "viewer" && <CommentFollowBadge commentKey={item.comment_key} />}
                 </article>
               ))}
             </div>

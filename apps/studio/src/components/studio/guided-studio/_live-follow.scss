@@ -1,0 +1,198 @@
+// Live follow: the strip under the live status and the small label under each viewer comment.
+// The chat stays dark in every theme, so the badge colours are tuned for that surface; the strip
+// follows the theme tokens.
+
+.live-follow {
+  --lf-bg: #071a35;
+  --lf-text: #eaf3ff;
+  --lf-muted: #b4c4da;
+  --lf-line: rgba(124, 233, 240, 0.34);
+  --lf-focus: #5ce1e6;
+
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  gap: 2px;
+  color: var(--lf-text);
+  background: var(--lf-bg);
+  border: 1px solid var(--lf-line);
+  border-radius: 10px;
+}
+
+[data-theme="light"] .live-follow {
+  --lf-bg: #f1f5fa;
+  --lf-text: #172b46;
+  --lf-muted: #3f536e;
+  --lf-line: #8a98aa;
+  --lf-focus: #006d77;
+}
+
+.live-follow.is-stale {
+  border-style: dashed;
+}
+
+.live-follow-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  gap: 2px 8px;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.45;
+}
+
+.live-follow-line > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.live-follow-muted {
+  color: var(--lf-muted);
+  font-weight: 600;
+}
+
+.live-follow-note {
+  margin: 0;
+  color: var(--lf-muted);
+  font-size: 12px;
+}
+
+.live-follow-text {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 0;
+  gap: 8px;
+  color: var(--lf-text);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.live-follow-text > span {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+
+.live-follow-text[aria-expanded="true"] > span {
+  max-height: 9em;
+  overflow-y: auto;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+.live-follow-text > svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.live-follow-text[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+
+.live-follow-text:focus-visible,
+.live-follow-badge button:focus-visible {
+  outline: 2px solid var(--lf-focus, #5ce1e6);
+  outline-offset: 2px;
+}
+
+.live-follow-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.live-follow-badge {
+  --lf-badge: #c4d1e3;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 6px;
+  gap: 2px 8px;
+  color: var(--lf-badge);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.live-follow-badge.is-work {
+  --lf-badge: #7ce9f0;
+}
+
+.live-follow-badge.is-done {
+  --lf-badge: #7ce9b5;
+}
+
+.live-follow-badge.is-skip {
+  --lf-badge: #d3dbe8;
+}
+
+.live-follow-badge.is-warn {
+  --lf-badge: #ffd37a;
+}
+
+.live-follow-badge.is-unknown {
+  --lf-badge: #b4c4da;
+}
+
+.live-follow-badge-static,
+.live-follow-badge button {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  gap: 5px;
+  color: inherit;
+}
+
+.live-follow-badge-static > span,
+.live-follow-badge button > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+// Only the badges with a detail are tappable; they get the full 44px target.
+.live-follow-badge button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.live-follow-badge small {
+  flex: 1 0 100%;
+  color: #dbe6f5;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+// Browsers wrap the open <details> content in a hidden-overflow box that ignores the panel's grid
+// rows, so a long chat was clipped instead of scrolling and a focused label could scroll the whole
+// panel away. Letting the content take part in the grid restores the intended scrolling chat.
+.studio-onair-comments[open]::details-content {
+  display: contents;
+}

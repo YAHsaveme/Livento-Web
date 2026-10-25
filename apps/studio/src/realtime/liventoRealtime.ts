@@ -9,6 +9,8 @@ export interface RealtimeSubscriptionOptions {
   sessionID: string;
   eventTypes?: string[];
   onEvent: (event: RealtimeEvent) => void;
+  // The gateway's `replay.gap` frame (it carries no event_type): events were lost, re-read state.
+  onGap?: () => void;
   onState: (state: RealtimeConnectionState, detail?: string) => void;
 }
 
@@ -140,7 +142,11 @@ async function consumeStream(
   return retryMs;
 }
 
-function emitRealtimeFrame(frame: SSEFrame, options: RealtimeSubscriptionOptions) {
+export function emitRealtimeFrame(frame: SSEFrame, options: RealtimeSubscriptionOptions) {
+  if (frame.event === "replay.gap") {
+    options.onGap?.();
+    return;
+  }
   if (!frame.data || frame.event === "ping" || frame.event === "connected") return;
   try {
     const parsed = JSON.parse(frame.data) as RealtimeEvent;
