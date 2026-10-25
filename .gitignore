@@ -67,3 +67,6 @@ test-results/
 # Written by tools/visual-check-live-credit.cjs
 apps/studio/tools/.018-preview.html
 apps/studio/tools/.session-recovery-preview.html
+
+# Generated local visual evidence; no image baselines are tracked.
+/apps/studio/artifacts/

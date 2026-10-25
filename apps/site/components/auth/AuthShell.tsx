@@ -25,7 +25,7 @@ export function AuthShell({
       <section className="auth-visual" aria-label="Không gian vận hành LIVENTO">
         <CspImage
           src={authImage}
-          alt="KOL AI trong phòng phát LIVENTO"
+          alt="Ng??i d?n AI trong phòng phát LIVENTO"
           fill
           loading="eager"
           sizes="(max-width: 860px) 100vw, 50vw"
@@ -35,9 +35,9 @@ export function AuthShell({
           <Brand />
         </div>
         <div className="auth-visual-copy">
-          <span className="eyebrow">Nền tảng KOL AI cho doanh nghiệp Việt</span>
+          <span className="eyebrow">Nền tảng Ng??i d?n AI cho doanh nghiệp Việt</span>
           <h2>Một phòng điều phối cho toàn bộ hoạt động livestream.</h2>
-          <p>Quản lý KOL AI, media, kênh phát và kiểm duyệt tại một nơi.</p>
+          <p>Quản lý Ng??i d?n AI, media, kênh phát và kiểm duyệt tại một nơi.</p>
           <div className="auth-trust-row">
             <span>
               <ShieldCheck size={17} aria-hidden="true" /> Phân quyền theo không gian

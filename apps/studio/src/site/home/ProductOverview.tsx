@@ -4,7 +4,7 @@ import { SectionHeading } from "../components/SectionHeading";
 const capabilities = [
   {
     icon: Bot,
-    title: "Xây KOL AI theo thương hiệu",
+    title: "Xây Ng??i d?n AI theo thương hiệu",
     text: "Chọn giọng nói, phong cách và cách tư vấn phù hợp với thương hiệu của bạn.",
   },
   {
@@ -31,7 +31,7 @@ export function ProductOverview() {
         <SectionHeading
           eyebrow="Nền tảng vận hành"
           title="Một nơi quản lý toàn bộ livestream AI"
-          description="LIVENTO kết nối sản phẩm, KOL AI, kênh bán và đội ngũ của bạn trong một quy trình rõ ràng."
+          description="LIVENTO kết nối sản phẩm, Ng??i d?n AI, kênh bán và đội ngũ của bạn trong một quy trình rõ ràng."
           action={
             <a className="site-text-link" href="/san-pham">
               Khám phá sản phẩm <ArrowRight size={16} />
@@ -63,7 +63,7 @@ export function ProductOverview() {
             <div className="console-preview">
               <div className="console-host">
                 <span>DỮ LIỆU BÁN HÀNG</span>
-                <strong>KOL AI của doanh nghiệp</strong>
+                <strong>Ng??i d?n AI của doanh nghiệp</strong>
                 <small>Nội dung hiển thị khi phiên được kết nối</small>
               </div>
               <div className="console-audience">

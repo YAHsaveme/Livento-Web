@@ -2,6 +2,11 @@ import { formatCredit, formatCreditAmount } from "@livento/web-contract";
 import { ApiError } from "../api/errors.ts";
 import type { PaymentOrder, ServicePlan } from "./types";
 
+/** Keep the active API catalog during rollout, including legacy packs and their prices. */
+export function availableTopupPacks(items: ServicePlan[]): ServicePlan[] {
+  return items.filter((item) => item.checkout_enabled && item.product_kind === "topup");
+}
+
 export function packValidityText(seconds: number | null | undefined): string {
   if (!seconds || !Number.isFinite(seconds)) return "Hạn dùng theo thông tin gói thanh toán.";
   return `Có hạn ${new Intl.NumberFormat("vi-VN").format(seconds / 3600)} giờ kể từ lúc thanh toán thành công.`;

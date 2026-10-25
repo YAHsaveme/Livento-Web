@@ -11,7 +11,7 @@ export default function RegisterPage() {
     <AuthShell
       eyebrow="Bắt đầu với LIVENTO"
       title="Tạo không gian vận hành đầu tiên."
-      description="Chỉ cần thông tin người phụ trách. KOL, media và kênh phát được thiết lập sau trong Studio."
+      description="Chỉ cần thông tin người phụ trách. Ng??i d?n AI, media và kênh phát được thiết lập sau trong Studio."
       footer={
         <p>
           Đã có tài khoản? <Link href={routePaths.login}>Đăng nhập</Link>

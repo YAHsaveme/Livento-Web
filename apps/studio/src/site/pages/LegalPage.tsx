@@ -11,7 +11,7 @@ const content = {
     sections: [
       [
         "Dữ liệu chúng tôi xử lý",
-        "LIVENTO xử lý thông tin tài khoản, workspace, cấu hình KOL AI, dữ liệu sản phẩm, sự kiện livestream, usage và audit log cần thiết để cung cấp dịch vụ. Chúng tôi không yêu cầu đưa mật khẩu hoặc stream key nền tảng xuống trình duyệt.",
+        "LIVENTO xử lý thông tin tài khoản, workspace, cấu hình Ng??i d?n AI, dữ liệu sản phẩm, sự kiện livestream, usage và audit log cần thiết để cung cấp dịch vụ. Chúng tôi không yêu cầu đưa mật khẩu hoặc stream key nền tảng xuống trình duyệt.",
       ],
       [
         "Mục đích sử dụng",
@@ -69,8 +69,8 @@ const content = {
         "Khách hàng chịu trách nhiệm về quyền sử dụng nội dung, hình ảnh, giọng nói, nhãn hiệu và dữ liệu sản phẩm đưa vào hệ thống. Nội dung không được vi phạm pháp luật hoặc chính sách nền tảng phát.",
       ],
       [
-        "KOL AI và kiểm duyệt",
-        "KOL AI là công cụ hỗ trợ vận hành. Khách hàng phải thiết lập policy phù hợp và duy trì quyền can thiệp của con người đối với claim nhạy cảm, ngành hàng hạn chế và tình huống rủi ro.",
+        "Ng??i d?n AI và kiểm duyệt",
+        "Ng??i d?n AI là công cụ hỗ trợ vận hành. Khách hàng phải thiết lập policy phù hợp và duy trì quyền can thiệp của con người đối với claim nhạy cảm, ngành hàng hạn chế và tình huống rủi ro.",
       ],
       [
         "Kết nối nền tảng thứ ba",

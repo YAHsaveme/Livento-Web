@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { customerApi } from "./api";
-import { packValidityText } from "./billingText";
+import { availableTopupPacks, packValidityText } from "./billingText";
 import { formatVND } from "./format";
 import type { ServicePlan } from "./types";
 
@@ -21,15 +21,7 @@ export function TopupPacks({ tenantID = "" }: { tenantID?: string }) {
     void customerApi
       .listTopups()
       .then((items) => {
-        if (active)
-          setPacks(
-            items.filter(
-              (item) =>
-                item.checkout_enabled &&
-                item.product_kind === "topup" &&
-                ["day-30m", "day-60m", "week-420m", "month-1800m"].includes(item.code),
-            ),
-          );
+        if (active) setPacks(availableTopupPacks(items));
       })
       .catch(() => {
         if (active) setError(true);

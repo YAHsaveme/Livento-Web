@@ -11,10 +11,12 @@ export function HeroSection() {
       <div className="site-container hero-inner">
         <div className="hero-copy">
           <span className="hero-status">
-            <span /> Nền tảng KOL AI livestream LIVENTO
+            <span /> Nền tảng Ng??i d?n AI livestream LIVENTO
           </span>
           <h1>LIVENTO</h1>
-          <p className="hero-lead">KOL AI livestream bán hàng, vận hành như một đội ngũ thật.</p>
+          <p className="hero-lead">
+            Ng??i d?n AI livestream bán hàng, vận hành như một đội ngũ thật.
+          </p>
           <p className="hero-description">
             Tạo doanh nghiệp, kết nối kênh bán rồi tạo phiên livestream với avatar và giọng nói bạn
             chọn.
