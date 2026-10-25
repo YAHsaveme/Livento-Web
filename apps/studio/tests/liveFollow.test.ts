@@ -104,6 +104,7 @@ function fact(
   seq += 1;
   return {
     type: `live_follow.${type}`,
+    turn_kind: "qa",
     schema_version: 1,
     source_event_id: `evt-${seq}`,
     follow_sequence: seq,
@@ -261,6 +262,193 @@ test("live_follow events are recognised in both topic shapes", () => {
 });
 
 // ---- answered join ------------------------------------------------------------------------
+
+const completedTurn = (extra: Record<string, unknown> = {}) => ({
+  turn_id: "t1",
+  turn_kind: "qa",
+  status: "completed",
+  member_count: 1,
+  member_ids: ["c1"],
+  member_ids_truncated: false,
+  response_kind: "deflection",
+  ...extra,
+});
+const answeredRow = {
+  comment_id: "c1",
+  comment_key: "k1",
+  state: "answered",
+  turn_id: "t1",
+  final: true,
+};
+
+for (const [name, turns] of Object.entries({
+  missing: [],
+  wrongMember: [completedTurn({ member_ids: ["other"] })],
+  wrongCount: [completedTurn({ member_count: 2 })],
+  duplicateMember: [completedTurn({ member_ids: ["c1", "c1"], member_count: 2 })],
+  script: [completedTurn({ turn_kind: "script" })],
+  selected: [completedTurn({ status: "selected" })],
+  badHash: [completedTurn({ member_ids_sha256: "0".repeat(64) })],
+  missingMetadata: [completedTurn({ response_kind: undefined })],
+})) {
+  test(`snapshot answered waits for evidence: ${name}`, async () => {
+    const h = await ready([snapshot({ comments: [answeredRow], turns })]);
+    assert.equal(text(h.follow, "k1"), "Chưa xác nhận");
+    h.follow.dispose();
+  });
+}
+
+test("snapshot answer joins a later turn-only snapshot and keeps deflection final", async () => {
+  const h = await ready([
+    snapshot({ comments: [answeredRow] }),
+    snapshot({ watermark: 11, turns: [completedTurn()] }),
+    snapshot({ watermark: 12, comments: [answeredRow], turns: [] }),
+  ]);
+  assert.equal(text(h.follow, "k1"), "Chưa xác nhận");
+  h.follow.resync();
+  await h.advance(3_000);
+  assert.equal(h.follow.getView().visible, true);
+  assert.equal(text(h.follow, "k1"), "AI đã phản hồi · Chưa đủ thông tin");
+  h.follow.resync();
+  await h.advance(3_000);
+  assert.equal(text(h.follow, "k1"), "AI đã phản hồi · Chưa đủ thông tin");
+});
+
+test("valid hashed membership joins by comment key and verifies Python Unicode lengths", async () => {
+  const key = "facebook/a/l/😀";
+  const hash = await sha(`${Array.from(key).length}:${key}`);
+  const h = await ready([
+    snapshot({
+      comments: [answeredRow],
+      turns: [completedTurn({ member_ids: [key], member_ids_sha256: hash })],
+    }),
+  ]);
+  assert.equal(text(h.follow, "k1"), "Chưa xác nhận", "wrong key never joins");
+  h.follow.ingest(wrap(assign("c1", key)));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(text(h.follow, key), "AI đã phản hồi · Chưa đủ thông tin");
+});
+
+test("missing response metadata is supplemented by a later snapshot without comment rows", async () => {
+  const h = await ready([
+    snapshot({ comments: [answeredRow], turns: [completedTurn({ response_kind: undefined })] }),
+    snapshot({ watermark: 11, turns: [completedTurn()] }),
+  ]);
+  assert.equal(text(h.follow, "k1"), "Chưa xác nhận");
+  await h.advance(3_000);
+  assert.equal(text(h.follow, "k1"), "AI đã phản hồi · Chưa đủ thông tin");
+});
+
+test("SSE selection supplements a snapshot completed turn with missing members", async () => {
+  const h = await ready([
+    snapshot({ comments: [answeredRow], turns: [completedTurn({ member_ids: [] })] }),
+  ]);
+  assert.equal(text(h.follow, "k1"), "Chưa xác nhận");
+  h.follow.ingest(
+    wrap(
+      fact("cluster.turn_selected", {
+        turn_id: "t1",
+        member_ids: ["c1"],
+        member_count: 1,
+      }),
+    ),
+  );
+  assert.equal(text(h.follow, "k1"), "AI đã phản hồi · Chưa đủ thông tin");
+});
+
+test("SSE hash mismatch waits, then a matching snapshot proves membership", async () => {
+  const hash = await sha("2:c1");
+  const h = await ready([
+    snapshot({ comments: [answeredRow] }),
+    snapshot({ watermark: 12, turns: [completedTurn({ member_ids_sha256: hash })] }),
+  ]);
+  h.follow.ingest(wrap(fact("cluster.turn_selected", completedTurn({ member_ids_sha256: hash }))));
+  h.follow.ingest(
+    wrap(
+      fact("turn.completed", {
+        turn_id: "t1",
+        response_kind: "deflection",
+        member_ids_sha256: "wrong",
+      }),
+    ),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(text(h.follow, "k1"), "Chưa xác nhận");
+  await h.advance(3_000);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(text(h.follow, "k1"), "AI đã phản hồi · Chưa đủ thông tin");
+});
+
+test("SSE completion checks the same count and manifest as snapshot", async () => {
+  for (const terminal of [{ member_count: 2 }, { member_ids_sha256: "wrong" }]) {
+    const h = await ready([snapshot({ comments: [answeredRow] })]);
+    h.follow.ingest(wrap(fact("cluster.turn_selected", completedTurn({ status: undefined }))));
+    h.follow.ingest(
+      wrap(fact("turn.completed", { turn_id: "t1", response_kind: "answer", ...terminal })),
+    );
+    assert.equal(text(h.follow, "k1"), "Chưa xác nhận");
+    h.follow.dispose();
+  }
+});
+
+test("detach hides UI but preserves only finals across a new runtime generation", async () => {
+  const h = await ready([
+    snapshot({
+      comments: [
+        answeredRow,
+        {
+          comment_id: "s",
+          comment_key: "ks",
+          state: "skipped",
+          final: true,
+          reason_code: "expired",
+        },
+        {
+          comment_id: "f",
+          comment_key: "kf",
+          state: "skipped",
+          final: true,
+          reason_code: "safety_filtered",
+        },
+        { comment_id: "p", comment_key: "kp", state: "pending" },
+      ],
+      turns: [completedTurn()],
+    }),
+    { enabled: false, reason: "not_attached" },
+    snapshot({ stream_epoch: "e2", generation: "g2", watermark: 0 }),
+  ]);
+  h.follow.resync();
+  await h.advance(3_000);
+  assert.equal(h.follow.getView().visible, false);
+  assert.equal(h.follow.labelFor("k1"), null);
+  h.follow.resync();
+  await h.advance(3_000);
+  assert.equal(h.follow.getView().visible, true);
+  assert.equal(text(h.follow, "k1"), "AI đã phản hồi · Chưa đủ thông tin");
+  assert.equal(text(h.follow, "ks"), "Không trả lời · Đã quá hạn");
+  assert.equal(text(h.follow, "kf"), "Đã lọc · Nội dung không phù hợp");
+  assert.equal(text(h.follow, "kp"), "Chưa xác nhận");
+  h.follow.ingest(
+    wrap(
+      fact(
+        "comment.cluster_assigned",
+        {
+          changes: [{ comment_id: "c1", comment_key: "new-key", change: "assigned" }],
+        },
+        { stream_epoch: "e2", generation: "g2", follow_sequence: 1 },
+      ),
+    ),
+  );
+  assert.equal(
+    text(h.follow, "new-key"),
+    "Đang chờ AI",
+    "reused runtime ids do not inherit old finals",
+  );
+  assert.equal(text(h.follow, "k1"), "AI đã phản hồi · Chưa đủ thông tin");
+  h.follow.reset({ tenantID: "other", sessionID: S });
+  await flush();
+  assert.equal(text(h.follow, "k1"), "Chưa xác nhận");
+});
 
 test("only members of the selected turn become answered, not later comments", async () => {
   const h = await ready();

@@ -154,7 +154,7 @@ async function snapshot() {
         status: "completed",
         topic_code: "stock",
         member_count: 2,
-        member_ids: ["c4"],
+        member_ids: ["c4", "c98"],
         response_kind: "deflection",
       },
       {

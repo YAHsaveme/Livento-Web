@@ -28,7 +28,8 @@ const MAX_TURNS = 50;
 const MAX_SEEN = 1_000;
 const MAX_BUFFER = 500;
 
-type FactState = "pending" | "deferred" | "selected" | "answered" | "skipped" | "incomplete";
+type FactState =
+  "pending" | "deferred" | "selected" | "answered" | "skipped" | "incomplete" | "unconfirmed";
 
 interface CommentFact {
   id: string;
@@ -51,6 +52,11 @@ interface TurnFact {
   memberCount: number;
   status: "selected" | "completed" | "cancelled" | "failed";
   responseKind?: string;
+  memberHash?: string;
+  truncated: boolean;
+  manifestVerified: boolean;
+  terminalHash?: string;
+  terminalCount?: number;
 }
 
 interface FollowEvent {
@@ -144,6 +150,8 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
   let dropped = 0;
   let position: FollowPosition | null = null;
   let comments = new Map<string, CommentFact>();
+  // Canonical-key outcomes survive Runtime attachment changes, within the same scope.
+  let finalOutcomes = new Map<string, CommentFact>();
   let byKey = new Map<string, string>();
   let turns = new Map<string, TurnFact>();
   let orphanTerminals = new Map<string, FollowEvent>();
@@ -155,7 +163,9 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
   let view: LiveFollowView = HIDDEN;
   let viewSource = "";
 
-  function clearState() {
+  function clearState(keepFinals = false) {
+    if (keepFinals) retainFinals();
+    else finalOutcomes = new Map();
     epoch = null;
     followGeneration = null;
     watermark = -1;
@@ -168,6 +178,15 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
     seen = new Set();
     buffer = [];
     labelCache.clear();
+    viewSource = "";
+  }
+
+  function retainFinals() {
+    for (const fact of comments.values()) {
+      if (fact.key && isFinal(fact) && finalOutcomes.get(fact.key)?.state !== "answered")
+        finalOutcomes.set(fact.key, { ...fact });
+    }
+    trim(finalOutcomes, MAX_COMMENTS);
   }
 
   function notify() {
@@ -254,7 +273,7 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
     if (!snapshot || snapshot.enabled !== true) {
       enabled = false;
       loaded = false;
-      clearState();
+      clearState(true);
       nextPoll(DISABLED_RECHECK_MS);
       changed();
       return;
@@ -283,12 +302,9 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
     if (loadedOnce() && sameStream && snapMark < watermark) return;
     if (!sameStream) {
       // New Runtime run or generation: only outcomes already final stay true for their comment.
-      for (const [id, fact] of comments) {
-        if (!isFinal(fact)) {
-          comments.delete(id);
-          if (fact.key && byKey.get(fact.key) === id) byKey.delete(fact.key);
-        }
-      }
+      retainFinals();
+      comments = new Map();
+      byKey = new Map();
       turns = new Map();
       orphanTerminals = new Map();
       seen = new Set();
@@ -306,7 +322,7 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
       const turn = asObject(raw);
       if (!turn || typeof turn.turn_id !== "string") continue;
       const status = String(turn.status);
-      turns.set(turn.turn_id, {
+      rememberTurn({
         id: turn.turn_id,
         kind: str(turn.turn_kind),
         topic: str(turn.topic_code),
@@ -317,6 +333,9 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
             ? status
             : "selected",
         responseKind: str(turn.response_kind),
+        memberHash: str(turn.member_ids_sha256),
+        truncated: turn.member_ids_truncated === true,
+        manifestVerified: false,
       });
     }
     trim(turns, MAX_TURNS);
@@ -328,7 +347,9 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
       const state = String(row.state);
       if (state === "answered") {
         const turn = row.turn_id ? turns.get(String(row.turn_id)) : undefined;
-        setAnswered(fact, String(row.turn_id ?? ""), turn);
+        setState(fact, "unconfirmed", undefined, false, str(row.turn_id));
+        if (turn) setAnswered(fact, turn);
+        if (!isFinal(fact)) requestLoad();
       } else if (state === "skipped") {
         setState(
           fact,
@@ -344,6 +365,7 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
         setState(fact, "pending", undefined, false);
       }
     }
+    for (const turn of turns.values()) reconcileTurn(turn);
     trimComments();
     if (droppedMore) requestLoad();
   }
@@ -351,7 +373,19 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
   const loadedOnce = () => loaded;
 
   function trimComments() {
-    while (comments.size > MAX_COMMENTS) {
+    for (const fact of comments.values()) {
+      if (
+        fact.key &&
+        isFinal(fact) &&
+        (fact.state === "answered" || finalOutcomes.get(fact.key)?.state !== "answered")
+      )
+        finalOutcomes.delete(fact.key);
+    }
+    while (comments.size + finalOutcomes.size > MAX_COMMENTS) {
+      if (finalOutcomes.size) {
+        finalOutcomes.delete(finalOutcomes.keys().next().value as string);
+        continue;
+      }
       const [id, fact] = comments.entries().next().value as [string, CommentFact];
       comments.delete(id);
       if (fact.key && byKey.get(fact.key) === id) byKey.delete(fact.key);
@@ -389,19 +423,81 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
     if (turnId !== undefined) fact.turnId = turnId;
   }
 
-  function setAnswered(fact: CommentFact, turnId: string, turn?: TurnFact) {
+  function provenMember(fact: CommentFact, turn: TurnFact) {
+    return (
+      turn.kind === "qa" &&
+      turn.status === "completed" &&
+      (turn.responseKind === "answer" || turn.responseKind === "deflection") &&
+      turn.manifestVerified &&
+      Number.isInteger(turn.memberCount) &&
+      turn.memberCount >= turn.memberIds.length &&
+      (turn.truncated || turn.memberCount === turn.memberIds.length) &&
+      new Set(turn.memberIds).size === turn.memberIds.length &&
+      (turn.terminalCount === undefined || turn.terminalCount === turn.memberCount) &&
+      (!turn.terminalHash || turn.terminalHash === turn.memberHash) &&
+      (turn.memberIds.includes(fact.id) || (!!fact.key && turn.memberIds.includes(fact.key)))
+    );
+  }
+
+  function setAnswered(fact: CommentFact, turn: TurnFact) {
     if (fact.state === "answered") return;
+    if (!provenMember(fact, turn)) return;
     fact.state = "answered";
     fact.final = true;
     fact.reason = undefined;
-    fact.turnId = turnId;
-    fact.responseKind = turn?.responseKind;
-    fact.memberCount = turn?.memberCount;
-    fact.topic = turn?.topic;
+    fact.turnId = turn.id;
+    fact.responseKind = turn.responseKind;
+    fact.memberCount = turn.memberCount;
+    fact.topic = turn.topic;
+  }
+
+  function reconcileTurn(turn: TurnFact) {
+    for (const fact of comments.values()) {
+      if (
+        fact.turnId === turn.id ||
+        turn.memberIds.includes(fact.id) ||
+        (!!fact.key && turn.memberIds.includes(fact.key))
+      )
+        setAnswered(fact, turn);
+    }
+  }
+
+  function rememberTurn(turn: TurnFact) {
+    turns.set(turn.id, turn);
+    turn.manifestVerified = !turn.memberHash || turn.truncated;
+    if (turn.manifestVerified) return;
+    const mine = generation;
+    // Runtime ids_sha256: Python code-point sort and length-prefixed UTF-8.
+    const ordered = [...turn.memberIds].sort((a, b) => {
+      const left = Array.from(a, (c) => c.codePointAt(0)!);
+      const right = Array.from(b, (c) => c.codePointAt(0)!);
+      for (let i = 0; i < Math.min(left.length, right.length); i++) {
+        if (left[i] !== right[i]) return left[i] - right[i];
+      }
+      return left.length - right.length;
+    });
+    const manifest = ordered.map((id) => `${Array.from(id).length}:${id}`).join("");
+    void crypto.subtle
+      .digest("SHA-256", new TextEncoder().encode(manifest))
+      .then((digest) => {
+        if (mine !== generation || turns.get(turn.id) !== turn) return;
+        const hash = Array.from(new Uint8Array(digest), (b) =>
+          b.toString(16).padStart(2, "0"),
+        ).join("");
+        turn.manifestVerified = hash === turn.memberHash;
+        if (turn.manifestVerified) reconcileTurn(turn);
+        else requestLoad();
+        changed();
+      })
+      .catch(() => {
+        if (mine === generation && turns.get(turn.id) === turn) requestLoad();
+      });
   }
 
   function memberFacts(turn: TurnFact) {
-    return turn.memberIds.map((id) => upsert(id));
+    return turn.memberIds.map(
+      (id) => [...comments.values()].find((fact) => fact.key === id) ?? upsert(id),
+    );
   }
 
   function finishTurn(turn: TurnFact, event: FollowEvent) {
@@ -414,9 +510,16 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
           : "failed";
     turn.responseKind = str(event.response_kind) ?? turn.responseKind;
     turn.topic = str(event.topic_code) ?? turn.topic;
+    turn.terminalHash = str(event.member_ids_sha256);
+    turn.terminalCount = typeof event.member_count === "number" ? event.member_count : undefined;
     for (const fact of memberFacts(turn)) {
-      if (turn.status === "completed") setAnswered(fact, turn.id, turn);
-      else if (fact.state === "selected" && fact.turnId === turn.id)
+      if (turn.status === "completed") {
+        setAnswered(fact, turn);
+        if (!isFinal(fact)) {
+          setState(fact, "unconfirmed", undefined, false, turn.id);
+          requestLoad();
+        }
+      } else if (fact.state === "selected" && fact.turnId === turn.id)
         setState(fact, "incomplete", undefined, false, turn.id);
     }
   }
@@ -453,6 +556,7 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
           if (change && typeof change.comment_id === "string")
             upsert(change.comment_id, str(change.comment_key), str(change.event_id));
         }
+        for (const turn of turns.values()) reconcileTurn(turn);
         break;
       case "live_follow.cluster.turn_selected":
         selectTurn(event);
@@ -491,6 +595,7 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
 
   function selectTurn(event: FollowEvent) {
     if (typeof event.turn_id !== "string") return;
+    const previous = turns.get(event.turn_id);
     const members = ids(event.member_ids);
     const turn: TurnFact = {
       id: event.turn_id,
@@ -499,20 +604,33 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
       memberIds: members,
       memberCount: typeof event.member_count === "number" ? event.member_count : members.length,
       status: "selected",
+      memberHash: str(event.member_ids_sha256),
+      truncated: event.member_ids_truncated === true,
+      manifestVerified: false,
     };
+    if (previous && previous.status !== "selected") {
+      turn.status = previous.status;
+      turn.responseKind = previous.responseKind;
+      turn.terminalHash = previous.terminalHash ?? previous.memberHash;
+      turn.terminalCount = previous.terminalCount ?? previous.memberCount;
+      turn.memberHash ??= turn.terminalHash;
+    }
     if (event.member_ids_truncated !== true && turn.memberCount !== members.length) {
       // The frozen set does not match its own count: do not label from it.
       requestLoad();
       return;
     }
-    turns.set(turn.id, turn);
+    rememberTurn(turn);
     trim(turns, MAX_TURNS);
-    for (const fact of memberFacts(turn)) setState(fact, "selected", undefined, false, turn.id);
+    for (const fact of memberFacts(turn)) {
+      if (fact.state !== "unconfirmed") setState(fact, "selected", undefined, false, turn.id);
+    }
     const orphan = orphanTerminals.get(turn.id);
     if (orphan) {
       orphanTerminals.delete(turn.id);
       finishTurn(turn, orphan);
     }
+    reconcileTurn(turn);
   }
 
   // ---- public ----------------------------------------------------------------------------
@@ -562,8 +680,13 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
     if (!scope || !enabled || !loaded) return null;
     if (!key) return UNCONFIRMED_LABEL;
     const id = byKey.get(key);
-    const fact = id ? comments.get(id) : undefined;
-    if (!fact) return UNCONFIRMED_LABEL;
+    const current = id ? comments.get(id) : undefined;
+    const retained = finalOutcomes.get(key);
+    const fact =
+      retained?.state === "answered" || !current || !isFinal(current)
+        ? (retained ?? current)
+        : current;
+    if (!fact || fact.state === "unconfirmed") return UNCONFIRMED_LABEL;
     const input: CommentOutcomeInput = {
       state: fact.state,
       reason: fact.reason,
