@@ -51,11 +51,19 @@ root.render(which==='admin'?React.createElement('div',{className:'platform-admin
               true,
             );
           else {
-            const buttons = page.getByRole("button", { name: /Soạn lại phần này/ });
+            const buttons = page.getByRole("button", { name: /Tạo lại phần này/ });
             assert.equal(await buttons.count(), 3);
             await buttons.nth(1).click();
-            if (which === "part-fail") await page.getByText(/giữ bản hiện tại/).waitFor();
-            else await page.getByText(/Đã soạn lại phần được chọn/).waitFor();
+            if (which === "part-fail")
+              await page
+                .getByText(/Nội dung hiện tại được giữ/)
+                .first()
+                .waitFor();
+            else
+              await page
+                .getByText(/chưa xác nhận kết quả/)
+                .first()
+                .waitFor();
             const values = await page
               .locator("textarea")
               .evaluateAll((nodes) => nodes.map((n) => n.value));
@@ -82,7 +90,7 @@ root.render(which==='admin'?React.createElement('div',{className:'platform-admin
                 "unchanged AI text must not become manual",
               );
               assert.equal(
-                await page.getByRole("button", { name: /Soạn lại phần này/ }).count(),
+                await page.getByRole("button", { name: /Tạo lại phần này/ }).count(),
                 3,
                 "check keeps all part repair buttons after parent update",
               );
