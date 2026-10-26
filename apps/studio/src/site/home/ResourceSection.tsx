@@ -5,8 +5,8 @@ const resources = [
   {
     icon: BookOpen,
     type: "Hướng dẫn",
-    title: "Chuẩn bị dữ liệu sản phẩm cho KOL AI",
-    text: "Danh sách hướng dẫn giúp KOL AI tư vấn đúng giá, tồn kho và thông tin đã được xác nhận.",
+    title: "Chuẩn bị dữ liệu sản phẩm cho Người dẫn AI",
+    text: "Danh sách hướng dẫn giúp Người dẫn AI tư vấn đúng giá, tồn kho và thông tin đã được xác nhận.",
   },
   {
     icon: FileCheck2,

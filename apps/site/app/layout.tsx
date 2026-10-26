@@ -6,11 +6,11 @@ import { WebAnalyticsConsent } from "@/components/WebAnalyticsConsent";
 
 export const metadata: Metadata = {
   title: {
-    default: "LIVENTO - KOL AI Livestream cho doanh nghiệp Việt",
+    default: "LIVENTO - Người dẫn AI Livestream cho doanh nghiệp Việt",
     template: "%s | LIVENTO",
   },
   description:
-    "Chuẩn bị, kiểm duyệt và vận hành KOL AI livestream đa nền tảng trong một Studio được hướng dẫn từng bước.",
+    "Chuẩn bị, kiểm duyệt và vận hành Người dẫn AI livestream đa nền tảng trong một Studio được hướng dẫn từng bước.",
   applicationName: "LIVENTO",
   robots: { index: false, follow: false },
   referrer: "strict-origin-when-cross-origin",

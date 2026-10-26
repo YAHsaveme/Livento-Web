@@ -25,6 +25,7 @@ const scenario = params.get("case") || "normal";
 document.documentElement.dataset.theme = params.get("theme") || "dark";
 const balances: Record<string, number> = {
   normal: 3600000,
+  expiry: 1500000,
   large: 75024000,
   low: 270000,
   empty: 0,
@@ -35,6 +36,20 @@ const ready = (balance: number): LiveCreditState => ({
   kind: "ready",
   summary: {
     balance_ms: balance,
+    ...(scenario === "expiry"
+      ? {
+          nearest_expires_at: new Date(Date.now() + 3600000).toISOString(),
+          lots: [
+            {
+              id: "expiry",
+              granted_ms: 1800000,
+              remaining_ms: balance,
+              available_at: new Date(Date.now() - 3600000).toISOString(),
+              expires_at: new Date(Date.now() + 3600000).toISOString(),
+            },
+          ],
+        }
+      : {}),
     granted_ms: 3600000,
     used_ms: 270000,
     outstanding_lease_ms: 60000,

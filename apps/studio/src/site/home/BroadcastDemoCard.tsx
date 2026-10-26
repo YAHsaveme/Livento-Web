@@ -67,7 +67,7 @@ export function BroadcastDemoCard() {
   }, [intent, sourceEnabled]);
 
   return (
-    <article className="hero-demo-card" ref={cardRef} aria-label="Video demo KOL AI Livento">
+    <article className="hero-demo-card" ref={cardRef} aria-label="Video demo Người dẫn AI Livento">
       <div className="hero-demo-viewport">
         <video
           ref={videoRef}
@@ -76,7 +76,7 @@ export function BroadcastDemoCard() {
           playsInline
           preload={sourceEnabled ? "metadata" : "none"}
           poster={demoPoster}
-          aria-label="KOL AI giới thiệu nội dung dự án đã được duyệt"
+          aria-label="Người dẫn AI giới thiệu nội dung dự án đã được duyệt"
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
         >
@@ -84,7 +84,7 @@ export function BroadcastDemoCard() {
         </video>
         <div className="hero-demo-signal">
           <span />
-          <Radio size={13} /> DEMO KOL AI
+          <Radio size={13} /> DEMO Người dẫn AI
         </div>
         <button
           type="button"
@@ -98,7 +98,7 @@ export function BroadcastDemoCard() {
       <div className="hero-demo-caption">
         <div>
           <span>Tín hiệu mẫu</span>
-          <strong>KOL AI trình bày nội dung đã duyệt</strong>
+          <strong>Người dẫn AI trình bày nội dung đã duyệt</strong>
         </div>
         <small>Video minh họa trong môi trường vận hành Livento</small>
       </div>

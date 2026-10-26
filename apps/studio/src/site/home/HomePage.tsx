@@ -13,8 +13,8 @@ import { WorkflowSection } from "./WorkflowSection";
 
 export function HomePage() {
   useDocumentTitle(
-    "LIVENTO - Nền tảng KOL AI livestream cho doanh nghiệp Việt",
-    "Tạo và vận hành KOL AI livestream đa nền tảng với kiểm duyệt, báo cáo hiệu quả và kiểm soát ngân sách tại một nơi.",
+    "LIVENTO - Nền tảng Người dẫn AI livestream cho doanh nghiệp Việt",
+    "Tạo và vận hành Người dẫn AI livestream đa nền tảng với kiểm duyệt, báo cáo hiệu quả và kiểm soát ngân sách tại một nơi.",
   );
 
   return (

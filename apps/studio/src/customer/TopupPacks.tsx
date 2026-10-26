@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { customerApi } from "./api";
-import { creditLabel } from "./billingText";
+import { availableTopupPacks, packValidityText } from "./billingText";
 import { formatVND } from "./format";
 import type { ServicePlan } from "./types";
 
@@ -21,8 +21,7 @@ export function TopupPacks({ tenantID = "" }: { tenantID?: string }) {
     void customerApi
       .listTopups()
       .then((items) => {
-        if (active)
-          setPacks(items.filter((item) => item.checkout_enabled && item.product_kind === "topup"));
+        if (active) setPacks(availableTopupPacks(items));
       })
       .catch(() => {
         if (active) setError(true);
@@ -37,8 +36,11 @@ export function TopupPacks({ tenantID = "" }: { tenantID?: string }) {
   return (
     <section id="nap-them-credit" aria-labelledby="topup-title">
       <span id="nap-them-phut" aria-hidden="true" />
-      <h3 id="topup-title">Nạp thêm credit</h3>
-      <p>Chỉ cộng credit, không thay đổi gói đang dùng.</p>
+      <h3 id="topup-title">Mua phút livestream</h3>
+      <p>
+        1 credit = 1 phút live. Mỗi gói có hạn riêng, tính từ lúc thanh toán thành công. Phút còn dư
+        hết hạn cùng gói, không cộng dồn và không hoàn tiền.
+      </p>
       {loading && <p role="status">Đang tải gói nạp thêm credit…</p>}
       {error && (
         <p role="alert">
@@ -50,22 +52,28 @@ export function TopupPacks({ tenantID = "" }: { tenantID?: string }) {
       )}
       {!loading && !error && packs.length === 0 && (
         <p>
-          Chưa có gói nạp đang mở bán. <a href="/lien-he">Liên hệ hỗ trợ</a>
+          Bảng giá mới đang được cập nhật. <a href="/lien-he">Liên hệ hỗ trợ</a>
         </p>
       )}
+      <p>
+        Dùng thử miễn phí: 10 phút, do quản trị cấp, mặc định có hạn 14 ngày kể từ lúc cấp. Không
+        bán.
+      </p>
       <div className="pricing-grid">
         {packs.map((pack) => (
           <article className="pricing-card" key={pack.code}>
-            <h4>{creditLabel(pack.live_credit_minutes)}</h4>
+            <h4>{pack.name}</h4>
+            <p>{packValidityText(pack.credit_validity_seconds)}</p>
 
             <strong>
-              {creditLabel(pack.live_credit_minutes)} · {formatVND(pack.amount_vnd)}
+              {pack.live_credit_minutes?.toLocaleString("vi-VN")} phút ·{" "}
+              {formatVND(pack.amount_vnd)}
             </strong>
             <a
               className="site-button site-button-primary"
               href={`/thanh-toan?plan=${encodeURIComponent(pack.code)}${workspace ? `&workspace=${encodeURIComponent(workspace)}` : ""}`}
             >
-              Nạp thêm
+              Mua gói
             </a>
           </article>
         ))}

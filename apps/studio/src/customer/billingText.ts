@@ -2,6 +2,16 @@ import { formatCredit, formatCreditAmount } from "@livento/web-contract";
 import { ApiError } from "../api/errors.ts";
 import type { PaymentOrder, ServicePlan } from "./types";
 
+/** Keep the active API catalog during rollout, including legacy packs and their prices. */
+export function availableTopupPacks(items: ServicePlan[]): ServicePlan[] {
+  return items.filter((item) => item.checkout_enabled && item.product_kind === "topup");
+}
+
+export function packValidityText(seconds: number | null | undefined): string {
+  if (!seconds || !Number.isFinite(seconds)) return "Hạn dùng theo thông tin gói thanh toán.";
+  return `Có hạn ${new Intl.NumberFormat("vi-VN").format(seconds / 3600)} giờ kể từ lúc thanh toán thành công.`;
+}
+
 // Everything a customer reads around paying: error texts and the result page states. Pure functions, so the wording is
 // pinned by tests and the components only render it. Technical words (entitlement, lease, ms, provider status codes)
 // never reach the customer.
@@ -210,7 +220,9 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
         return {
           tone: "success",
           title: `Đã cộng ${formatCredit(order.credit_grant_ms)} credit vào ${context.workspaceName || "workspace của bạn"}`,
-          body: "Credit không hết hạn.",
+          body: order.credit_validity_seconds
+            ? `${packValidityText(order.credit_validity_seconds)} Phút hết hạn không được hoàn tiền.`
+            : "Xem hạn dùng của phút trong mục Số dư.",
           showAmount: true,
           actions: [studio],
           poll: false,

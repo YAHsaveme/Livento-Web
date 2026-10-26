@@ -11,8 +11,8 @@ export function SiteFooter() {
         <div className="footer-intro">
           <Brand />
           <p>
-            Nền tảng vận hành KOL AI livestream cho doanh nghiệp Việt, từ chuẩn bị nội dung đến kiểm
-            duyệt và phát đa kênh.
+            Nền tảng vận hành Người dẫn AI livestream cho doanh nghiệp Việt, từ chuẩn bị nội dung
+            đến kiểm duyệt và phát đa kênh.
           </p>
           <a href={liventoBrand.support.hotlineHref}>
             <PhoneCall size={16} aria-hidden="true" /> Hotline {liventoBrand.support.hotlineLabel}

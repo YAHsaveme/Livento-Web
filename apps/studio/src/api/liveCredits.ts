@@ -19,6 +19,10 @@ function text(value: unknown): string | null {
   return typeof value === "string" && value !== "" ? value : null;
 }
 
+function validCreditDate(value: unknown): string | null {
+  return typeof value === "string" && Number.isFinite(Date.parse(value)) ? value : null;
+}
+
 export function parseLiveCreditSummary(raw: unknown): LiveCreditSummary {
   const body = raw as Record<string, unknown> | null;
   if (typeof body !== "object" || body === null || body.unit !== "ms") {
@@ -28,6 +32,25 @@ export function parseLiveCreditSummary(raw: unknown): LiveCreditSummary {
   const adj = body.last_adjustment as Record<string, unknown> | null | undefined;
   return {
     balance_ms: signedMs(body.balance_ms),
+    nearest_expires_at: validCreditDate(body.nearest_expires_at),
+    lots: Array.isArray(body.lots)
+      ? body.lots
+          .filter((l): l is Record<string, unknown> => typeof l === "object" && l !== null)
+          .filter(
+            (l) =>
+              text(l.id) !== null &&
+              ms(l.remaining_ms) !== null &&
+              validCreditDate(l.available_at) !== null &&
+              (l.expires_at === null || validCreditDate(l.expires_at) !== null),
+          )
+          .map((l) => ({
+            id: text(l.id) ?? "",
+            granted_ms: ms(l.granted_ms),
+            remaining_ms: ms(l.remaining_ms),
+            available_at: validCreditDate(l.available_at),
+            expires_at: validCreditDate(l.expires_at),
+          }))
+      : [],
     granted_ms: ms(body.granted_ms),
     used_ms: ms(body.used_ms),
     outstanding_lease_ms: ms(body.outstanding_lease_ms),

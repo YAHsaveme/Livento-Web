@@ -1150,10 +1150,10 @@ const cases = {
     check: (body) => {
       // The adjustment is workspace-wide: the new credit panel no longer says so inline, it sits under "Dùng chung trong <workspace>".
       assert.match(body, /Dùng chung trong [\s\S]*Điều chỉnh credit gần nhất/);
-      // Provisional (unfinalized) usage stays distinguishable from settled; balance 5 400 500 ms now shows as 90 credit.
+      // Provisional (unfinalized) usage stays distinguishable from settled; balance 5 400 500 ms now shows as 90 phút (1 credit = 1 phút).
       assert.match(body, /Tạm tính/);
       assert.match(body, /Đã chốt/);
-      assert.match(body, /90 credit/);
+      assert.match(body, /90 phút/);
     },
   },
   "lc-disabled": {

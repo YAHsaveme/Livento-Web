@@ -9,8 +9,8 @@ export function SiteFooter() {
         <div className="footer-intro">
           <Brand inverse />
           <p>
-            Nền tảng vận hành KOL AI livestream cho doanh nghiệp Việt Nam, từ nội dung đến kiểm
-            duyệt và doanh thu.
+            Nền tảng vận hành Người dẫn AI livestream cho doanh nghiệp Việt Nam, từ nội dung đến
+            kiểm duyệt và doanh thu.
           </p>
           <a href={routePaths.contact}>
             <MessageSquareText size={16} /> Gửi yêu cầu cho LIVENTO
@@ -36,7 +36,7 @@ export function SiteFooter() {
       </div>
       <div className="site-container footer-bottom">
         <span>Bản quyền 2026 LIVENTO. Bảo lưu mọi quyền.</span>
-        <span>KOL AI vận hành có kiểm soát, minh bạch và an toàn.</span>
+        <span>Người dẫn AI vận hành có kiểm soát, minh bạch và an toàn.</span>
       </div>
     </footer>
   );

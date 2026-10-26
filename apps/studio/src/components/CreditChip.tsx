@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { CreditExpiry } from "./CreditExpiry";
 import { Coins, TriangleAlert, X } from "lucide-react";
 import { creditConversionText, formatCredit } from "@livento/web-contract";
 import type { LiveCreditState } from "../types";
@@ -26,6 +27,13 @@ export function CreditChip({
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   const view = creditPresentation(state);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const expiry = state.kind === "ready" ? state.summary.nearest_expires_at : null;
+  const expiring = !!expiry && Date.parse(expiry) > now && Date.parse(expiry) - now <= 86400000;
   const close = (restore = false) => {
     pinned.current = false;
     setOpen(false);
@@ -86,7 +94,7 @@ export function CreditChip({
             ? view.message
             : view.amount === "—"
               ? `${view.message}. Mở chi tiết credit`
-              : `Số dư ${spokenCredit(view.amount)} credit. Mở chi tiết`
+              : `Số dư ${spokenCredit(view.amount)} phút. Mở chi tiết`
         }
         onFocus={() => {
           if (!restoringFocus.current) setOpen(true);
@@ -103,9 +111,9 @@ export function CreditChip({
         {view.tone === "loading" ? (
           <span className="credit-skeleton" aria-hidden="true" />
         ) : (
-          <span>{view.amount}</span>
+          <span>{view.amount === "—" ? view.amount : `${view.amount} phút`}</span>
         )}
-        {(view.tone === "low" || view.tone === "empty") && (
+        {(view.tone === "low" || view.tone === "empty" || expiring) && (
           <TriangleAlert size={13} aria-hidden="true" />
         )}
       </button>
@@ -133,6 +141,7 @@ export function CreditChip({
               )}
             </>
           )}
+          {state.kind === "ready" && <CreditExpiry summary={state.summary} now={now} />}
           <p>{creditConversionText}</p>
           <p className="credit-workspace">Dùng chung trong {workspaceName}</p>
           {updatedAt && state.kind === "ready" && (
@@ -140,7 +149,7 @@ export function CreditChip({
               Cập nhật lúc {new Date(updatedAt).toLocaleTimeString("vi-VN")}
             </p>
           )}
-          {free && <p>Gói Free chỉ hỗ trợ mô phỏng. Mô phỏng không dùng credit.</p>}
+          {free && <p>Dùng thử 10 phút do quản trị cấp, mặc định có hạn 14 ngày.</p>}
           {state.kind === "ready" &&
             state.summary.outstanding_lease_ms !== null &&
             state.summary.outstanding_lease_ms > 0 && (

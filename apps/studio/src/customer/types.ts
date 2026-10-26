@@ -1,4 +1,5 @@
 export interface ServicePlan {
+  credit_validity_seconds?: number | null;
   id: string;
   code: string;
   name: string;
@@ -103,6 +104,7 @@ export interface CheckoutSession {
 }
 
 export interface PaymentOrder {
+  credit_validity_seconds?: number | null;
   id: string;
   tenant_id: string;
   plan_code: string;

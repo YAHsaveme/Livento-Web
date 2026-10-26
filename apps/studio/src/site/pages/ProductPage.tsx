@@ -20,7 +20,7 @@ import { useDocumentTitle } from "../useDocumentTitle";
 const modules = [
   {
     icon: Bot,
-    title: "Xây dựng KOL AI",
+    title: "Xây dựng Người dẫn AI",
     text: "Chọn diện mạo, giọng nói, phong cách và kiến thức phù hợp với thương hiệu.",
   },
   {
@@ -52,8 +52,8 @@ const modules = [
 
 export function ProductPage() {
   useDocumentTitle(
-    "Nền tảng LIVENTO - Quản lý KOL AI livestream",
-    "Khám phá nền tảng KOL AI livestream gồm người dẫn, điều hành trực tiếp, kiểm duyệt, đa nền tảng, ngân sách và báo cáo.",
+    "Nền tảng LIVENTO - Quản lý Người dẫn AI livestream",
+    "Khám phá nền tảng Người dẫn AI livestream gồm người dẫn, điều hành trực tiếp, kiểm duyệt, đa nền tảng, ngân sách và báo cáo.",
   );
   const style = { "--subpage-image": `url(${heroImage})` } as CSSProperties;
 
@@ -62,7 +62,7 @@ export function ProductPage() {
       <section className="subpage-hero product-page-hero" style={style}>
         <div className="site-container subpage-hero-inner">
           <span className="site-eyebrow">Nền tảng LIVENTO</span>
-          <h1>Nền tảng quản lý KOL AI livestream</h1>
+          <h1>Nền tảng quản lý Người dẫn AI livestream</h1>
           <p>
             Từ dữ liệu sản phẩm đến phản hồi trực tiếp, mọi bước đều có kiểm soát, đo lường và người
             chịu trách nhiệm.
@@ -112,7 +112,7 @@ export function ProductPage() {
             <article>
               <MessagesSquare size={22} />
               <strong>Đội nội dung</strong>
-              <p>Kịch bản, sản phẩm, phong cách KOL AI và quy trình phê duyệt nội dung.</p>
+              <p>Kịch bản, sản phẩm, phong cách Người dẫn AI và quy trình phê duyệt nội dung.</p>
             </article>
             <article>
               <Radio size={22} />
