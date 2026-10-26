@@ -1,3 +1,4 @@
+import { commentKeyFromPayload } from "../features/live-follow/liveFollowCopy.ts";
 import type { LiveChatEntry, Platform, RealtimeEvent } from "../types";
 
 const chatTypes = new Set([
@@ -46,6 +47,7 @@ export function realtimeEventToChat(event: RealtimeEvent): LiveChatEntry | null 
         ) || "Khách xem",
     text,
     occurred_at: event.occurred_at,
+    comment_key: isAI || moderated ? undefined : (commentKeyFromPayload(payload) ?? undefined),
     priority: numberValue(payload.priority),
     sentiment: firstString(payload.sentiment, message?.sentiment),
     amount: firstString(payload.amount_display, payload.gift_value, message?.amount_display),

@@ -611,6 +611,8 @@ export interface LiveChatEntry {
   author: string;
   text: string;
   occurred_at: string;
+  // Join key to the Runtime's per-comment facts (see live-follow); absent when a part is missing.
+  comment_key?: string;
   priority?: number;
   sentiment?: string;
   amount?: string;

@@ -57,6 +57,18 @@ export function createRuntimeApi(transport: ApiTransport) {
       );
     },
 
+    // Live-follow recovery snapshot. `enabled:false` (or any error) means: show nothing.
+    async getLiveFollowSnapshot(
+      tenantID: string,
+      streamSessionID: string,
+      signal?: AbortSignal,
+    ): Promise<unknown> {
+      return transport.request<unknown>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/live-follow`,
+        { fallbackOnError: false, optional: true, signal },
+      );
+    },
+
     async getAIRuntimeSession(
       tenantID: string,
       streamSessionID: string,
