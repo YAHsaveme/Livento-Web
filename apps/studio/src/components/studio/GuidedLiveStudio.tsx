@@ -645,6 +645,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
               avatarCatalogStatus={props.avatarCatalogStatus}
               onRetryCatalog={props.onRetryAvatarCatalog}
               ttsVoices={props.ttsVoices}
+              onPreviewVoice={props.onPreviewVoice}
               avatarChoices={avatarChoices}
               onAvatarChange={(hostID, item, keepVoice) =>
                 setPickedAvatars((current) => ({

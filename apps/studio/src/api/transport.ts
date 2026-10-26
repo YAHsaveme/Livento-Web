@@ -234,6 +234,8 @@ export class ApiTransport {
       idempotencyKey?: string;
       optional?: boolean;
       signal?: AbortSignal;
+      /** "blob": the success body is audio, not the JSON envelope. */
+      responseType?: "blob";
     },
   ): Promise<T> {
     if (isPlatformToken(accessTokenMemory)) {
@@ -338,6 +340,18 @@ export class ApiTransport {
       if (response.status === 204) {
         if (this.mode !== "mock") this.mode = "connected";
         return undefined as T;
+      }
+
+      if (options.responseType === "blob") {
+        if (!contentType.startsWith("audio/")) {
+          throw new ApiError(
+            "API trả về định dạng không hợp lệ.",
+            "INVALID_CONTENT_TYPE",
+            response.status,
+          );
+        }
+        if (this.mode !== "mock") this.mode = "connected";
+        return (await response.blob()) as T;
       }
 
       if (!contentType.includes("application/json")) {
