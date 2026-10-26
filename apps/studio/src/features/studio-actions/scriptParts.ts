@@ -69,7 +69,7 @@ export function partLabel(
   partIndex: number,
   partCount: number,
 ): string {
-  if (partCount <= 1) return "Lời KOL AI nói về sản phẩm này";
+  if (partCount <= 1) return "Lời Người dẫn AI nói về sản phẩm này";
   if (productIndex === 0 && partIndex === 0) return "Mở đầu buổi live";
   if (productIndex === productCount - 1 && partIndex === partCount - 1) return "Lời kết buổi live";
   if (partIndex === 0) return "Chuyển sang sản phẩm này";

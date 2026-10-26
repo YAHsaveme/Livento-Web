@@ -210,7 +210,7 @@ function StudioOutput() {
       ))}
       {manifest && (
         <div className="livento-output-title">
-          <span>LIVENTO · KOL AI</span>
+          <span>LIVENTO · Người dẫn AI</span>
           <strong>{manifest.title || "AI Livestream"}</strong>
         </div>
       )}

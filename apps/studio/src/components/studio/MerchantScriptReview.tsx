@@ -431,9 +431,9 @@ export function MerchantScriptReview({
     return (
       <section
         className="studio-content-summary merchant-script"
-        aria-label="Soạn kịch bản cho KOL AI"
+        aria-label="Soạn kịch bản cho Người dẫn AI"
       >
-        <strong>Kịch bản cho KOL AI</strong>
+        <strong>Kịch bản cho Người dẫn AI</strong>
         {progress?.remaining_generations !== undefined && (
           <p role="status">
             Còn {progress.remaining_generations}/{progress.generation_limit} lượt soạn toàn bộ
@@ -447,8 +447,8 @@ export function MerchantScriptReview({
           </p>
         )}
         <p>
-          KOL AI nói theo kịch bản bạn đã duyệt. Khi trả lời bình luận, KOL AI chỉ dùng các câu
-          thông tin sản phẩm bạn đã duyệt.
+          Người dẫn AI nói theo kịch bản bạn đã duyệt. Khi trả lời bình luận, Người dẫn AI chỉ dùng
+          các câu thông tin sản phẩm bạn đã duyệt.
         </p>
         {runtimeActive ? (
           <>
@@ -553,7 +553,7 @@ export function MerchantScriptReview({
   };
   const openIDs = productIDs.filter((id) => preparation.items[id]?.state !== "APPROVED");
   const nextStep = allApproved
-    ? "Kịch bản đã duyệt. Bấm “Dùng cho phiên phát” để KOL AI nói theo kịch bản này."
+    ? "Kịch bản đã duyệt. Bấm “Dùng cho phiên phát” để Người dẫn AI nói theo kịch bản này."
     : empty.length > 0
       ? "Có sản phẩm chưa có lời. Bấm “AI soạn kịch bản” hoặc tự viết vào ô bên dưới."
       : dirty
@@ -596,9 +596,9 @@ export function MerchantScriptReview({
   return (
     <section
       className="studio-content-summary merchant-script"
-      aria-label="Soạn kịch bản cho KOL AI"
+      aria-label="Soạn kịch bản cho Người dẫn AI"
     >
-      <strong>Kịch bản cho KOL AI</strong>
+      <strong>Kịch bản cho Người dẫn AI</strong>
       {progress?.remaining_generations !== undefined && (
         <p role="status">
           Còn {progress.remaining_generations}/{progress.generation_limit} lượt soạn toàn bộ
@@ -653,16 +653,16 @@ export function MerchantScriptReview({
           className="merchant-script-length"
           role={spokenMinutes >= SPOKEN_WARNING_MINUTES ? "alert" : "status"}
         >
-          Ước tính KOL AI nói khoảng <b>{spokenMinutes} phút</b>.
+          Ước tính Người dẫn AI nói khoảng <b>{spokenMinutes} phút</b>.
           {spokenMinutes >= SPOKEN_WARNING_MINUTES
-            ? ` KOL AI chỉ phát được tối đa khoảng ${AVATAR_SESSION_LIMIT_MINUTES} phút kể từ lúc bấm “Bắt đầu chuẩn bị”, nên kịch bản này có thể bị ngắt giữa chừng. Hãy rút bớt sản phẩm hoặc câu chữ, và duyệt xong kịch bản rồi mới bấm bắt đầu chuẩn bị.`
+            ? ` Người dẫn AI chỉ phát được tối đa khoảng ${AVATAR_SESSION_LIMIT_MINUTES} phút kể từ lúc bấm “Bắt đầu chuẩn bị”, nên kịch bản này có thể bị ngắt giữa chừng. Hãy rút bớt sản phẩm hoặc câu chữ, và duyệt xong kịch bản rồi mới bấm bắt đầu chuẩn bị.`
             : ""}
         </p>
       ) : null}
       <ol className="merchant-script-steps">
         <li>
-          Kịch bản gồm nhiều phần, KOL AI nói lần lượt từ trên xuống: mở đầu, từng sản phẩm, lời
-          kết. Bạn sửa, thêm, xóa hoặc đổi thứ tự các phần.
+          Kịch bản gồm nhiều phần, Người dẫn AI nói lần lượt từ trên xuống: mở đầu, từng sản phẩm,
+          lời kết. Bạn sửa, thêm, xóa hoặc đổi thứ tự các phần.
         </li>
         <li>
           Bấm <b>Kiểm tra</b>: hệ thống lưu lại và kiểm tra độ dài, lặp từ, câu mâu thuẫn, cũng như

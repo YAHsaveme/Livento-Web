@@ -47,7 +47,7 @@ export const helpArticles: readonly HelpArticle[] = [
     id: "workspace-va-quyen",
     category: "Bắt đầu",
     title: "Tạo workspace và mời đồng đội",
-    summary: "Workspace là nơi nhóm cùng quản lý sản phẩm, KOL và phiên live.",
+    summary: "Workspace là nơi nhóm cùng quản lý sản phẩm, Người dẫn AI và phiên live.",
     steps: [
       "Sau khi xác minh tài khoản, vào Studio và tạo doanh nghiệp. Studio tự chuẩn bị doanh nghiệp, sau đó bạn kết nối kênh bán và tạo phiên livestream. Chọn avatar và giọng nói riêng cho từng phiên.",
       "Nếu tài khoản chưa có workspace, Studio sẽ mở bước tạo workspace. Nếu có nhiều workspace, chọn ở ô Workspace đang sử dụng trên thanh đầu Studio (cần kết thúc phiên đang chạy trước khi chuyển), rồi mời thành viên hoặc đổi quyền trong Cài đặt. Nút Đăng xuất nằm cạnh ô này.",
@@ -71,7 +71,8 @@ export const helpArticles: readonly HelpArticle[] = [
     id: "san-pham-va-kich-ban",
     category: "Kết nối và live",
     title: "Chuẩn bị sản phẩm và kịch bản",
-    summary: "Thông tin sản phẩm đầy đủ giúp KOL trình bày và trả lời đúng nội dung bạn cung cấp.",
+    summary:
+      "Thông tin sản phẩm đầy đủ giúp Người dẫn AI trình bày và trả lời đúng nội dung bạn cung cấp.",
     steps: [
       "Trong Sản phẩm, kiểm tra tên, giá, biến thể và nội dung được phép giới thiệu.",
       "Tạo hoặc chọn phiên, gắn các sản phẩm cần dùng và rà soát kịch bản trước khi phát.",
@@ -85,7 +86,7 @@ export const helpArticles: readonly HelpArticle[] = [
     title: "Kiểm tra trước khi bắt đầu live",
     summary: "Chỉ bắt đầu khi phiên, nền tảng và số dư đều sẵn sàng trên màn hình.",
     steps: [
-      "Kiểm tra đúng workspace, phiên, Page, KOL, sản phẩm và kịch bản.",
+      "Kiểm tra đúng workspace, phiên, Page, Người dẫn AI, sản phẩm và kịch bản.",
       "Xem số dư credit và tình trạng giọng/avatar đang được cung cấp. Nếu một lựa chọn không khả dụng, kiểm tra thông báo trên màn hình.",
       "Nhấn bắt đầu một lần và theo dõi trạng thái. Khi đang chuẩn bị hoặc đang phát, không tạo phiên khác để thay thế chỉ vì thao tác chưa phản hồi ngay.",
     ],
