@@ -26,6 +26,11 @@ const SKIP_REASON_TEXT: Record<string, string> = {
   unclassified: "Chưa nhận diện câu hỏi",
   expired: "Đã quá hạn",
   non_actionable: "Không phù hợp chủ đề",
+  // The Runtime skips these on purpose (no model call): without a text they showed as "Chưa xác nhận".
+  non_question: "Không phải câu hỏi",
+  not_answerable_non_commerce: "Câu hỏi ngoài lề",
+  deflection_rate_limited: "Vừa phản hồi câu tương tự",
+  avatar_not_ready: "Avatar chưa sẵn sàng",
   duplicate_content: "Bình luận lặp",
   session_closing: "Phiên đang kết thúc",
   session_closed: "Phiên đã kết thúc",
