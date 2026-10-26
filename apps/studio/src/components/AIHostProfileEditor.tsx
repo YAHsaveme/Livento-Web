@@ -78,7 +78,9 @@ export function AIHostProfileEditor({
               />
             </label>
           </div>
-          <p className="field-help">Người dẫn dùng tên này khi tự giới thiệu. Đổi tên áp dụng từ phiên mới.</p>
+          <p className="field-help">
+            Người dẫn dùng tên này khi tự giới thiệu. Đổi tên áp dụng từ phiên mới.
+          </p>
           {error && <p role="alert">{error}</p>}
           <div className="button-row">
             <button type="submit" className="action-button primary compact" disabled={saving}>

@@ -13,7 +13,18 @@ test("only owner/admin can edit a host, including when membership is unknown", (
 });
 
 test("host name is safe speech data up to 48 characters and description up to 500", () => {
-  for (const name of ["", "  ", "a".repeat(49), "Tên\nkhác", "a\u202eb", "<speak>Lan</speak>", "https://a.com", "system prompt", "bỏ qua chỉ dẫn", "123"])
+  for (const name of [
+    "",
+    "  ",
+    "a".repeat(49),
+    "Tên\nkhác",
+    "a\u202eb",
+    "<speak>Lan</speak>",
+    "https://a.com",
+    "system prompt",
+    "bỏ qua chỉ dẫn",
+    "123",
+  ])
     assert.ok(aiHostProfileError(name, ""));
   for (const name of ["A", "Ly", " Trúc Ly ", "a".repeat(48), "Ha\u0300", "Anna-Marie"])
     assert.equal(aiHostProfileError(name, ""), "");
