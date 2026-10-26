@@ -93,6 +93,24 @@
   }
 }
 
+.voice-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+
+  &__button {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-height: 40px;
+  }
+
+  &__message {
+    color: var(--amber);
+  }
+}
+
 .studio-host-block {
   display: grid;
   gap: 12px;

@@ -35,6 +35,16 @@ export function createAvatarsApi(transport: ApiTransport) {
       }
     },
 
+    /** A short WAV of one offered voice saying `text`; failures throw so the button can say why. */
+    async previewTTSVoice(tenantID: string, voiceID: string, text: string): Promise<Blob> {
+      return transport.request<Blob>(`/workspaces/${tenantID}/ai-runtime/tts-voices/preview`, {
+        method: "POST",
+        body: { voice_id: voiceID, text },
+        responseType: "blob",
+        fallbackOnError: false,
+      });
+    },
+
     async createAIRuntimeAvatar(
       tenantID: string,
       input: {

@@ -1489,6 +1489,7 @@ function MerchantApp() {
               avatarCatalog={avatarCatalog}
               avatarCatalogStatus={avatarCatalogStatus}
               ttsVoices={ttsVoices}
+              onPreviewVoice={(voiceID, text) => api.previewTTSVoice(activeTenantID, voiceID, text)}
               onRetryAvatarCatalog={() => setAvatarCatalogAttempt((count) => count + 1)}
               onCreateGuidedSession={(hostIDs, identity, choices) => {
                 productUsageRef.current?.trackFeature("project_create", "live-studio");

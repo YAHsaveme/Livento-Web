@@ -221,6 +221,18 @@ test("labels follow the agreed copy", () => {
   assert.equal(commentLabel({ state: "incomplete" }).text, "Trả lời chưa hoàn tất");
 });
 
+test("comments the Runtime skips on purpose get their own label, not Chưa xác nhận", () => {
+  const skipped = (reason: string) => commentLabel({ state: "skipped", final: true, reason });
+  assert.equal(skipped("not_answerable_non_commerce").text, "Không trả lời · Câu hỏi ngoài lề");
+  assert.equal(skipped("non_question").text, "Không trả lời · Không phải câu hỏi");
+  assert.equal(
+    skipped("deflection_rate_limited").text,
+    "Không trả lời · Vừa phản hồi câu tương tự",
+  );
+  assert.equal(skipped("avatar_not_ready").text, "Không trả lời · Avatar chưa sẵn sàng");
+  assert.equal(skipped("not_answerable_non_commerce").tone, "skip");
+});
+
 test("a skip that is not final never says Không trả lời; unknown codes are unconfirmed", () => {
   assert.equal(
     commentLabel({ state: "skipped", final: false, reason: "expired" }).text,

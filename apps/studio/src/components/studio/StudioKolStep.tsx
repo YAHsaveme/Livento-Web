@@ -10,7 +10,9 @@ import {
   needsVoiceQuestion,
   type AvatarChoices,
 } from "../../features/avatar-picker/logic";
+import { previewLine } from "../../features/avatar-picker/voicePreview";
 import { AvatarPicker, type PickerItem } from "./AvatarPicker";
+import { VoicePreviewButton } from "./VoicePreviewButton";
 
 // One KOL presents a session: a channel streams one session at a time with one presenter.
 const maxCastSize = 1;
@@ -29,6 +31,7 @@ export function StudioKolStep({
   avatarCatalogStatus,
   avatarChoices,
   ttsVoices,
+  onPreviewVoice,
   onChange,
   onAvatarChange,
   onVoiceChange,
@@ -47,6 +50,7 @@ export function StudioKolStep({
   /** Effective pick per selected host (explicit pick or the default). */
   avatarChoices: AvatarChoices;
   ttsVoices: TTSVoiceList;
+  onPreviewVoice: (voiceID: string, text: string) => Promise<Blob>;
   onChange: (ids: string[]) => void;
   onAvatarChange: (hostID: string, item: AvatarCatalogItem, keepVoice?: string) => void;
   onVoiceChange: (hostID: string, voiceID: string) => void;
@@ -289,6 +293,14 @@ export function StudioKolStep({
                           </option>
                         ))}
                       </select>
+                      {chosen.voice_id && (
+                        <VoicePreviewButton
+                          voiceID={chosen.voice_id}
+                          text={previewLine(known?.sample_line)}
+                          disabled={!canOperate}
+                          onPreview={onPreviewVoice}
+                        />
+                      )}
                       {known?.suggested_voice_id && (
                         <small>Giọng gợi ý: {known.suggested_voice_id}</small>
                       )}

@@ -84,6 +84,7 @@ export type StudioExperienceProps = {
   avatarCatalogStatus: "loading" | "ready" | "error";
   onRetryAvatarCatalog: () => void;
   ttsVoices: TTSVoiceList;
+  onPreviewVoice: (voiceID: string, text: string) => Promise<Blob>;
   onCreateGuidedSession: (
     hostIDs: string[],
     identity: GuidedSessionIdentity,
