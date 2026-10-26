@@ -246,6 +246,24 @@ export function AvatarEditorPanel({
             aria-describedby={describe("slug", true)}
           />
         </Field>
+        <Field
+          name="owner_tenant_id"
+          label="Workspace sở hữu (không bắt buộc)"
+          error={shown.owner_tenant_id}
+          hint={
+            mode === "edit"
+              ? "Khóa sau khi tạo."
+              : "Để trống = avatar dùng chung cho mọi user. Dán mã workspace (UUID) để chỉ workspace đó thấy avatar này."
+          }
+        >
+          <input
+            {...field("owner_tenant_id")}
+            disabled={busy || mode === "edit"}
+            autoComplete="off"
+            spellCheck={false}
+            aria-describedby={describe("owner_tenant_id", true)}
+          />
+        </Field>
         <Field name="display_name" label="Tên hiển thị" error={shown.display_name}>
           <input
             {...field("display_name")}

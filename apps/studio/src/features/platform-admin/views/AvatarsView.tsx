@@ -136,6 +136,14 @@ export function AvatarsView({ token, mock }: { token: string; mock: boolean }) {
                       <strong>{row.display_name}</strong>
                       <br />
                       <small>{row.slug}</small>
+                      {row.owner_tenant_id ? (
+                        <>
+                          <br />
+                          <small className="platform-admin__avatar-badge">
+                            Riêng · {row.owner_tenant_id.slice(0, 8)}
+                          </small>
+                        </>
+                      ) : null}
                     </span>
                   ),
                 },
