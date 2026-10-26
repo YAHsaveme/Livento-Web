@@ -425,9 +425,9 @@ export function createLiveFollow(deps: LiveFollowDeps): LiveFollow {
 
   function provenMember(fact: CommentFact, turn: TurnFact) {
     return (
-      turn.kind === "qa" &&
       turn.status === "completed" &&
-      (turn.responseKind === "answer" || turn.responseKind === "deflection") &&
+      ((turn.kind === "qa" && (turn.responseKind === "answer" || turn.responseKind === "deflection")) ||
+        (turn.kind === "chitchat" && turn.responseKind === "chitchat")) &&
       turn.manifestVerified &&
       Number.isInteger(turn.memberCount) &&
       turn.memberCount >= turn.memberIds.length &&

@@ -3,8 +3,14 @@ export function canEditAIHost(role: string | undefined): boolean {
 }
 
 export function aiHostProfileError(name: string, description: string): string {
-  const length = Array.from(name.trim()).length;
-  if (length < 2 || length > 120) return "Tên người dẫn cần có từ 2 đến 120 ký tự.";
+  const normalized = name.normalize("NFC").trim().replace(/ +/g, " ");
+  const length = Array.from(normalized).length;
+  if (length < 1 || length > 48) return "Tên người dẫn cần có từ 1 đến 48 ký tự.";
+  if (!/^[\p{L}\p{M}\p{N} '\-’]+$/u.test(name) || !/\p{L}/u.test(normalized))
+    return "Tên người dẫn chỉ dùng chữ, số, khoảng trắng hoặc dấu nối/nháy.";
+  const folded = normalized.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+  if (/\b(ignore|instructions?|system|prompt|http|www|bo qua|chi dan|menh lenh)\b/.test(folded))
+    return "Vui lòng dùng tên người dẫn, không nhập câu chỉ dẫn hoặc đường dẫn.";
   if (Array.from(description.trim()).length > 500) return "Mô tả tối đa 500 ký tự.";
   return "";
 }

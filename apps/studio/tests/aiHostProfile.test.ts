@@ -12,9 +12,10 @@ test("only owner/admin can edit a host, including when membership is unknown", (
     assert.equal(canEditAIHost(role), false);
 });
 
-test("host name uses trimmed 2-120 characters and optional description up to 500", () => {
-  for (const name of ["", "  ", " A ", "a".repeat(121)]) assert.ok(aiHostProfileError(name, ""));
-  for (const name of ["Ly", " Trúc Ly ", "a".repeat(120)])
+test("host name is safe speech data up to 48 characters and description up to 500", () => {
+  for (const name of ["", "  ", "a".repeat(49), "Tên\nkhác", "a\u202eb", "<speak>Lan</speak>", "https://a.com", "system prompt", "bỏ qua chỉ dẫn", "123"])
+    assert.ok(aiHostProfileError(name, ""));
+  for (const name of ["A", "Ly", " Trúc Ly ", "a".repeat(48), "Ha\u0300", "Anna-Marie"])
     assert.equal(aiHostProfileError(name, ""), "");
   assert.equal(aiHostProfileError("Trúc Ly", "a".repeat(500)), "");
   assert.ok(aiHostProfileError("Trúc Ly", "a".repeat(501)));
