@@ -84,9 +84,9 @@ server.stderr.on("data", (x) => (log += x));
           .getByText("Tên này dùng trong lời giới thiệu của người dẫn.", { exact: false })
           .waitFor();
         const validationCalls = calls;
-        await page.getByLabel("Tên người dẫn", { exact: true }).fill(" A ");
+        await page.getByLabel("Tên người dẫn", { exact: true }).fill(" ");
         await page.getByRole("button", { name: "Lưu thay đổi", exact: true }).click();
-        await page.getByRole("alert").filter({ hasText: "2 đến 120 ký tự" }).waitFor();
+        await page.getByRole("alert").filter({ hasText: "1 đến 48 ký tự" }).waitFor();
         assert.equal(calls, validationCalls);
         await page.getByLabel("Tên người dẫn", { exact: true }).fill("  Trúc Mai  ");
         await page.getByLabel("Mô tả ngắn", { exact: true }).fill("  Dẫn chương trình  ");

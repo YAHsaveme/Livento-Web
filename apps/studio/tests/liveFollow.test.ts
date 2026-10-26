@@ -285,6 +285,48 @@ const completedTurn = (extra: Record<string, unknown> = {}) => ({
   response_kind: "deflection",
   ...extra,
 });
+test("social labels describe completed replies and explicit limits", () => {
+  assert.equal(
+    commentLabel({ state: "answered", responseKind: "chitchat" }).text,
+    "Đã đáp xã giao",
+  );
+  for (const reason of [
+    "social_cooldown",
+    "social_capacity",
+    "social_expired",
+    "social_disabled",
+    "social_unrecognized",
+  ])
+    assert.notEqual(commentLabel({ state: "skipped", final: true, reason }).text, "Chưa xác nhận");
+  assert.equal(
+    positionView({ phase: "answering_comment", turn_kind: "chitchat" })?.headline,
+    "Đang đáp xã giao",
+  );
+});
+
+test("social completion retains the same membership verification as product QA", async () => {
+  for (const [kind, response, hash, expected] of [
+    ["chitchat", "chitchat", await sha("2:c1"), "Đã đáp xã giao"],
+    ["chitchat", "answer", await sha("2:c1"), "Chưa xác nhận"],
+    ["qa", "chitchat", await sha("2:c1"), "Chưa xác nhận"],
+    ["chitchat", "chitchat", "0".repeat(64), "Chưa xác nhận"],
+  ]) {
+    const h = await ready([
+      snapshot({
+        comments: [
+          { comment_id: "c1", comment_key: "k1", state: "answered", turn_id: "t1", final: true },
+        ],
+        turns: [
+          completedTurn({ turn_kind: kind, response_kind: response, member_ids_sha256: hash }),
+        ],
+      }),
+    ]);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(text(h.follow, "k1"), expected);
+    h.follow.dispose();
+  }
+});
+
 const answeredRow = {
   comment_id: "c1",
   comment_key: "k1",

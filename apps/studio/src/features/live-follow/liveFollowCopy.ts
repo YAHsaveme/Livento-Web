@@ -38,6 +38,11 @@ const SKIP_REASON_TEXT: Record<string, string> = {
   turn_cancelled: "Lượt trả lời bị ngắt",
   turn_failed: "Lượt trả lời bị ngắt",
   delivery_failed: "Chưa chuyển được tới AI",
+  social_cooldown: "Vừa đáp xã giao",
+  social_capacity: "Giới hạn xã giao",
+  social_expired: "Đã quá lượt xã giao",
+  social_disabled: "Đang tắt đáp xã giao",
+  social_unrecognized: "Chưa nhận diện lời xã giao",
 };
 
 export function normalizeReason(code: unknown): string {
@@ -90,6 +95,8 @@ export function commentLabel(input: CommentOutcomeInput): CommentLabel {
     case "incomplete":
       return { tone: "warn", text: "Trả lời chưa hoàn tất" };
     case "answered": {
+      if (input.responseKind === "chitchat")
+        return { tone: "done", text: "Đã đáp xã giao", detail: FACEBOOK_NOTE };
       if (input.responseKind === "deflection")
         return { tone: "done", text: "AI đã phản hồi · Chưa đủ thông tin", detail: FACEBOOK_NOTE };
       const n = input.memberCount ?? 0;
@@ -232,6 +239,13 @@ export function positionView(position: FollowPosition | null | undefined): Posit
       };
     }
     case "answering_comment": {
+      if (position.turn_kind === "chitchat")
+        return {
+          ...base,
+          headline: "Đang đáp xã giao",
+          resume: partOf(cursor?.next_unit_index, count),
+          announce: "Người dẫn AI đang đáp xã giao",
+        };
       const topic = topicText(position.topic_code);
       return {
         ...base,
