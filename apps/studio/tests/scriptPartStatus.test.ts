@@ -115,7 +115,7 @@ test("summary counts the parts on screen and links to the right card", () => {
 test("headings carry the card number", () => {
   assert.equal(partHeading(3, "Giới thiệu sản phẩm", false), "Phần 3 · Giới thiệu sản phẩm");
   assert.equal(partHeading(4, "Phần 4", false), "Phần 4");
-  assert.equal(partHeading(1, "Lời KOL AI nói", true), "Lời KOL AI nói");
+  assert.equal(partHeading(1, "Lời Người dẫn AI nói", true), "Lời Người dẫn AI nói");
 });
 
 test("a rewrite is done only when the server says the part is AI-written", () => {

@@ -59,7 +59,7 @@ test("labels follow position across products", () => {
   assert.equal(partLabel(1, 2, 0, 4), "Chuyển sang sản phẩm này");
   assert.equal(partLabel(1, 2, 3, 4), "Lời kết buổi live");
   assert.equal(partLabel(0, 2, 3, 4), "Phần 4");
-  assert.equal(partLabel(0, 1, 0, 1), "Lời KOL AI nói về sản phẩm này");
+  assert.equal(partLabel(0, 1, 0, 1), "Lời Người dẫn AI nói về sản phẩm này");
 });
 
 test("spoken length is estimated from the text and ignores extra whitespace", () => {

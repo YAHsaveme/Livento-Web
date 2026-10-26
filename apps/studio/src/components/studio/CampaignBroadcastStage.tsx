@@ -220,12 +220,12 @@ export function CampaignBroadcastStage({
     setPlaybackNotice(
       providerPlayback
         ? leadInRemaining > 0
-          ? "KOL AI đang chuẩn bị trước khi bắt đầu phần giới thiệu."
+          ? "Người dẫn AI đang chuẩn bị trước khi bắt đầu phần giới thiệu."
           : "LiveAvatar đang đọc kịch bản bằng giọng đã cấu hình."
         : campaign.presenterAudioFromVideo
-          ? "Đang phát giọng gốc của video KOL AI cùng nhạc nền dự án."
+          ? "Đang phát giọng gốc của video Người dẫn AI cùng nhạc nền dự án."
           : leadInRemaining > 0
-            ? "KOL AI đang chuẩn bị. Giọng sẽ phát ngay khi nhân vật bắt đầu nói."
+            ? "Người dẫn AI đang chuẩn bị. Giọng sẽ phát ngay khi nhân vật bắt đầu nói."
             : "Đang phát bản giọng và chuyển động đã duyệt cho chiến dịch.",
     );
 
@@ -635,7 +635,7 @@ export function CampaignBroadcastStage({
     if (!campaign.masterPreviewVideo) return;
     const link = document.createElement("a");
     link.href = campaign.masterPreviewVideo;
-    link.download = "LIVENTO-Vinh-Tien-Green-Paradise-Hai-KOL-AI.mp4";
+    link.download = "LIVENTO-Vinh-Tien-Green-Paradise-Hai-Nguoi-Dan-AI.mp4";
     link.click();
   }
 
@@ -687,7 +687,7 @@ export function CampaignBroadcastStage({
             >
               <PresenterPuppet
                 src={campaign.presenterImage}
-                alt={`KOL AI đại diện cho ${campaign.distributor}`}
+                alt={`Người dẫn AI đại diện cho ${campaign.distributor}`}
                 hidden={
                   Boolean(campaign.presenterVideo || campaign.presenterContinuationVideo) ||
                   liveKit.state === "connected"
@@ -715,7 +715,7 @@ export function CampaignBroadcastStage({
                     );
                     video.pause();
                   }}
-                  aria-label={`Bản chuyển động KOL AI đại diện cho ${campaign.distributor}`}
+                  aria-label={`Bản chuyển động Người dẫn AI đại diện cho ${campaign.distributor}`}
                 />
               )}
               {campaign.presenterContinuationVideo && (
@@ -735,7 +735,7 @@ export function CampaignBroadcastStage({
                     video.currentTime = Math.max(0, video.duration - 0.04);
                     video.pause();
                   }}
-                  aria-label={`Phần chuyển động KOL AI nối tiếp đại diện cho ${campaign.distributor}`}
+                  aria-label={`Phần chuyển động Người dẫn AI nối tiếp đại diện cho ${campaign.distributor}`}
                 />
               )}
               {liveKit.sourceCount > 0 && (
@@ -922,7 +922,9 @@ export function CampaignBroadcastStage({
                 <ActionButton
                   icon={Download}
                   label="Xuất bản ghi WebM"
-                  onClick={() => recorder.download("LIVENTO-Vinh-Tien-Hai-KOL-AI-ban-ghi.webm")}
+                  onClick={() =>
+                    recorder.download("LIVENTO-Vinh-Tien-Hai-Nguoi-Dan-AI-ban-ghi.webm")
+                  }
                   variant="secondary"
                   compact
                 />

@@ -16,7 +16,8 @@ export default defineConfig({
         id: "/",
         name: "LIVENTO AI Livestream Studio",
         short_name: "LIVENTO",
-        description: "Tạo và vận hành KOL AI livestream đa nền tảng cho doanh nghiệp Việt Nam.",
+        description:
+          "Tạo và vận hành Người dẫn AI livestream đa nền tảng cho doanh nghiệp Việt Nam.",
         lang: "vi",
         start_url: "/",
         scope: "/",
@@ -42,8 +43,8 @@ export default defineConfig({
             icons: [{ src: "/pwa/icon-192.png", sizes: "192x192" }],
           },
           {
-            name: "Thư viện KOL AI",
-            short_name: "KOL AI",
+            name: "Thư viện Người dẫn AI",
+            short_name: "Người dẫn AI",
             url: "/kol-ai",
             icons: [{ src: "/pwa/icon-192.png", sizes: "192x192" }],
           },

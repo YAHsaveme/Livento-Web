@@ -96,7 +96,7 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
             .first()
             .click();
           await page
-            .getByRole("region", { name: "Soạn kịch bản cho KOL AI" })
+            .getByRole("region", { name: "Soạn kịch bản cho Người dẫn AI" })
             .getByRole("button", { name: "Kiểm tra", exact: true })
             .click();
           await page.getByRole("button", { name: "Duyệt", exact: true }).click();

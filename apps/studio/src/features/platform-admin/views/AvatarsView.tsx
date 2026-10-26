@@ -64,8 +64,8 @@ export function AvatarsView({ token, mock }: { token: string; mock: boolean }) {
     <section aria-labelledby="admin-avatars-title" className="platform-admin__avatars">
       <h2 id="admin-avatars-title">Avatar</h2>
       <p>
-        Danh mục KOL AI khách có thể chọn. Avatar mới luôn ở trạng thái Đang ẩn. Không có xóa cứng:
-        chỉ ẩn hoặc gỡ.
+        Danh mục Người dẫn AI khách có thể chọn. Avatar mới luôn ở trạng thái Đang ẩn. Không có xóa
+        cứng: chỉ ẩn hoặc gỡ.
       </p>
       {mock ? (
         <p role="note">Bản xem trước: dữ liệu mẫu trong bộ nhớ, không gửi gì tới máy chủ.</p>
