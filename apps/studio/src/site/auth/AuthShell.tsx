@@ -16,9 +16,9 @@ export function AuthShell({ eyebrow, title, description, children, footer }: Aut
       <section className="auth-visual" style={{ backgroundImage: `url(${heroImage})` }}>
         <Brand inverse />
         <div>
-          <span className="site-eyebrow">Nền tảng Ng??i d?n AI cho doanh nghiệp Việt</span>
+          <span className="site-eyebrow">Nền tảng Người dẫn AI cho doanh nghiệp Việt</span>
           <h2>Một control room cho toàn bộ hoạt động livestream.</h2>
-          <p>Quản lý Ng??i d?n AI, sản phẩm, kênh phát, kiểm duyệt và ngân sách tại một nơi.</p>
+          <p>Quản lý Người dẫn AI, sản phẩm, kênh phát, kiểm duyệt và ngân sách tại một nơi.</p>
         </div>
         <small>Token nền tảng và dữ liệu nhạy cảm không bao giờ được đưa xuống giao diện.</small>
       </section>

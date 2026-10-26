@@ -11,7 +11,7 @@ export function SiteFooter() {
         <div className="footer-intro">
           <Brand />
           <p>
-            Nền tảng vận hành Ng??i d?n AI livestream cho doanh nghiệp Việt, từ chuẩn bị nội dung
+            Nền tảng vận hành Người dẫn AI livestream cho doanh nghiệp Việt, từ chuẩn bị nội dung
             đến kiểm duyệt và phát đa kênh.
           </p>
           <a href={liventoBrand.support.hotlineHref}>

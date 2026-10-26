@@ -6,7 +6,7 @@ export function FinalCTA() {
       <div className="site-container final-cta-inner">
         <div>
           <span className="site-eyebrow">Bắt đầu với LIVENTO</span>
-          <h2>Đưa Ng??i d?n AI đầu tiên của bạn lên sóng.</h2>
+          <h2>Đưa Người dẫn AI đầu tiên của bạn lên sóng.</h2>
         </div>
         <p>
           Tạo không gian quản lý cho doanh nghiệp hoặc trao đổi cùng đội LIVENTO về mục tiêu bán

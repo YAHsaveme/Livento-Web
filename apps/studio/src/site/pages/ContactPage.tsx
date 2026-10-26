@@ -25,7 +25,7 @@ const initialForm: InquiryInput = {
 export function ContactPage() {
   useDocumentTitle(
     "Liên hệ LIVENTO",
-    "Gửi yêu cầu tư vấn Ng??i d?n AI livestream đến đội ngũ LIVENTO.",
+    "Gửi yêu cầu tư vấn Người dẫn AI livestream đến đội ngũ LIVENTO.",
   );
   const [form, setForm] = useState(initialForm);
   const [loading, setLoading] = useState(false);

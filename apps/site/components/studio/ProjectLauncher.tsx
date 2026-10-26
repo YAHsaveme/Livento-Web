@@ -157,7 +157,7 @@ export function ProjectLauncher() {
           </span>
           <div>
             <strong>Tạo dự án mới</strong>
-            <small>Chọn tối đa 4 Ng??i d?n AI, sau đó dựng nội dung theo từng bước.</small>
+            <small>Chọn tối đa 4 Người dẫn AI, sau đó dựng nội dung theo từng bước.</small>
           </div>
           <ArrowRight size={20} aria-hidden="true" />
         </a>
@@ -165,7 +165,7 @@ export function ProjectLauncher() {
           <ShieldCheck size={24} aria-hidden="true" />
           <div>
             <strong>Tự động lưu theo dự án</strong>
-            <small>Ng??i d?n AI, background, video, audio và kịch bản luôn có thể chỉnh lại.</small>
+            <small>Người dẫn AI, background, video, audio và kịch bản luôn có thể chỉnh lại.</small>
           </div>
         </div>
       </div>
@@ -238,7 +238,7 @@ export function ProjectLauncher() {
           <div className="launcher-feedback launcher-feedback-empty">
             <Plus size={24} aria-hidden="true" />
             <strong>Không gian này chưa có dự án</strong>
-            <p>Tạo dự án đầu tiên để chọn Ng??i d?n AI, thêm media và chuẩn bị khung phát.</p>
+            <p>Tạo dự án đầu tiên để chọn Người dẫn AI, thêm media và chuẩn bị khung phát.</p>
             <a className="button button-primary" href={newProjectHref}>
               Tạo dự án đầu tiên
             </a>
@@ -272,7 +272,7 @@ export function ProjectLauncher() {
                       {statusLabels[project.status] || "Đang xử lý"}
                     </span>
                     <strong>{project.title}</strong>
-                    <small>{project.host_names.join(", ") || "Ng??i d?n AI đã gắn"}</small>
+                    <small>{project.host_names.join(", ") || "Người dẫn AI đã gắn"}</small>
                     <span className="project-card-date">
                       <Clock3 size={14} aria-hidden="true" /> Cập nhật {projectDate(project)}
                     </span>

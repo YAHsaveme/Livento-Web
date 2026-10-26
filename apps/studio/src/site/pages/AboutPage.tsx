@@ -8,7 +8,7 @@ const values = [
   {
     icon: Target,
     title: "Hiệu quả có thể đo",
-    text: "Một Ng??i d?n AI chỉ có giá trị khi giúp đội ngũ bán hàng vận hành tốt hơn và hiểu rõ chi phí.",
+    text: "Một Người dẫn AI chỉ có giá trị khi giúp đội ngũ bán hàng vận hành tốt hơn và hiểu rõ chi phí.",
   },
   {
     icon: LockKeyhole,
@@ -29,8 +29,8 @@ const values = [
 
 export function AboutPage() {
   useDocumentTitle(
-    "Về LIVENTO - Ng??i d?n AI livestream có trách nhiệm",
-    "LIVENTO xây nền tảng Ng??i d?n AI livestream an toàn, minh bạch và phù hợp với doanh nghiệp Việt Nam.",
+    "Về LIVENTO - Người dẫn AI livestream có trách nhiệm",
+    "LIVENTO xây nền tảng Người dẫn AI livestream an toàn, minh bạch và phù hợp với doanh nghiệp Việt Nam.",
   );
   return (
     <SiteFrame>
@@ -39,7 +39,7 @@ export function AboutPage() {
           <span className="site-eyebrow">Về LIVENTO</span>
           <h1>Đưa AI vào livestream theo cách doanh nghiệp có thể tin cậy.</h1>
           <p>
-            Chúng tôi xây nền tảng để Ng??i d?n AI làm việc cùng đội ngũ, sử dụng dữ liệu đúng, có
+            Chúng tôi xây nền tảng để Người dẫn AI làm việc cùng đội ngũ, sử dụng dữ liệu đúng, có
             giới hạn rõ ràng và luôn nằm trong tầm kiểm soát.
           </p>
         </div>
@@ -57,7 +57,7 @@ export function AboutPage() {
               chi phí trong tầm kiểm soát?
             </p>
             <p>
-              Câu trả lời của chúng tôi là một nền tảng hợp nhất Ng??i d?n AI, kênh phát, kiểm
+              Câu trả lời của chúng tôi là một nền tảng hợp nhất Người dẫn AI, kênh phát, kiểm
               duyệt, sản phẩm, ngân sách và báo cáo.
             </p>
           </div>

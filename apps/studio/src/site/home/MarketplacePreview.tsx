@@ -16,7 +16,7 @@ const profileCapabilities = [
   {
     icon: ShieldCheck,
     title: "Kiểm định trước công bố",
-    detail: "Chỉ hồ sơ đã duyệt mới xuất hiện trong kho Ng??i d?n AI",
+    detail: "Chỉ hồ sơ đã duyệt mới xuất hiện trong kho Người dẫn AI",
   },
 ];
 
@@ -25,12 +25,12 @@ export function MarketplacePreview() {
     <section className="site-section marketplace-section">
       <div className="site-container">
         <SectionHeading
-          eyebrow="Kho Ng??i d?n AI"
+          eyebrow="Kho Người dẫn AI"
           title="Xây người dẫn phù hợp với từng ngành hàng"
-          description="Mỗi Ng??i d?n AI được cấu hình theo dữ liệu, nhận diện và nguyên tắc phản hồi đã được doanh nghiệp phê duyệt."
+          description="Mỗi Người dẫn AI được cấu hình theo dữ liệu, nhận diện và nguyên tắc phản hồi đã được doanh nghiệp phê duyệt."
           action={
             <a className="site-text-link" href="/kol-ai">
-              Xem kho Ng??i d?n AI <ArrowRight size={16} />
+              Xem kho Người dẫn AI <ArrowRight size={16} />
             </a>
           }
         />
@@ -38,10 +38,10 @@ export function MarketplacePreview() {
           <figure className="marketplace-visual">
             <img
               src={marketplaceImage}
-              alt="Hình ảnh minh họa quy trình xây dựng Ng??i d?n AI trong studio LIVENTO"
+              alt="Hình ảnh minh họa quy trình xây dựng Người dẫn AI trong studio LIVENTO"
             />
             <figcaption>
-              <CalendarClock size={17} /> Hình ảnh minh họa quy trình xây Ng??i d?n AI
+              <CalendarClock size={17} /> Hình ảnh minh họa quy trình xây Người dẫn AI
             </figcaption>
           </figure>
           <div className="host-list">

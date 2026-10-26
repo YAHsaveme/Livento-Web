@@ -8,7 +8,7 @@ import { ProjectLauncher } from "@/components/studio/ProjectLauncher";
 
 export const metadata: Metadata = {
   title: "Mở dự án Studio",
-  description: "Mở dự án đã lưu hoặc bắt đầu phiên Ng??i d?n AI mới trong LIVENTO Studio.",
+  description: "Mở dự án đã lưu hoặc bắt đầu phiên Người dẫn AI mới trong LIVENTO Studio.",
 };
 
 export default function StudioLauncherPage() {

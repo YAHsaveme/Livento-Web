@@ -2,7 +2,7 @@ import { routePaths } from "./routes.ts";
 
 export const primaryNavigation = [
   { label: "Sản phẩm", href: routePaths.product },
-  { label: "KOL AI", href: routePaths.kolMarketplace },
+  { label: "Người dẫn AI", href: routePaths.kolMarketplace },
   { label: "Quy trình", href: `${routePaths.home}#quy-trinh` },
   { label: "Bảng giá", href: `${routePaths.home}#bang-gia` },
   { label: "Tải LIVENTO", href: routePaths.download },
@@ -14,7 +14,7 @@ export const footerNavigation = [
     title: "Sản phẩm",
     links: [
       { label: "Nền tảng LIVENTO", href: routePaths.product },
-      { label: "Kho KOL AI", href: routePaths.kolMarketplace },
+      { label: "Kho Người dẫn AI", href: routePaths.kolMarketplace },
       { label: "Bảng điều phối", href: routePaths.studio },
       { label: "Bảng giá", href: `${routePaths.home}#bang-gia` },
       { label: "Tải LIVENTO", href: routePaths.download },

@@ -110,7 +110,7 @@ async function main() {
       name: "home",
       path: "/",
       selector: ".marketing-hero",
-      requiredText: ["LIVENTO", "KOL AI livestream", "0965258279", "support@livento.id.vn"],
+      requiredText: ["LIVENTO", "Người dẫn AI livestream", "0965258279", "support@livento.id.vn"],
       action: async (page) => {
         const viewportHeight = page.viewportSize()?.height || 800;
         let documentHeight = await page.evaluate(() => document.documentElement.scrollHeight);

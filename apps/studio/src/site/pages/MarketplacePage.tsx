@@ -8,8 +8,8 @@ import { useDocumentTitle } from "../useDocumentTitle";
 
 export function MarketplacePage() {
   useDocumentTitle(
-    "Kho Ng??i d?n AI LIVENTO - Xây người dẫn theo thương hiệu",
-    "Xây dựng Ng??i d?n AI từ dữ liệu, giọng nói, phong cách và chính sách đã được doanh nghiệp phê duyệt.",
+    "Kho Người dẫn AI LIVENTO - Xây người dẫn theo thương hiệu",
+    "Xây dựng Người dẫn AI từ dữ liệu, giọng nói, phong cách và chính sách đã được doanh nghiệp phê duyệt.",
   );
   const style = { "--subpage-image": `url(${marketplaceImage})` } as CSSProperties;
 
@@ -17,10 +17,10 @@ export function MarketplacePage() {
     <SiteFrame>
       <section className="subpage-hero marketplace-page-hero" style={style}>
         <div className="site-container subpage-hero-inner">
-          <span className="site-eyebrow">Kho Ng??i d?n AI LIVENTO</span>
+          <span className="site-eyebrow">Kho Người dẫn AI LIVENTO</span>
           <h1>Xây người dẫn đúng với thương hiệu</h1>
           <p>
-            LIVENTO chỉ công bố Ng??i d?n AI sau khi dữ liệu, quyền sử dụng, giọng nói và chính sách
+            LIVENTO chỉ công bố Người dẫn AI sau khi dữ liệu, quyền sử dụng, giọng nói và chính sách
             vận hành đã được kiểm định.
           </p>
           <div>
@@ -56,7 +56,7 @@ export function MarketplacePage() {
           <div className="marketplace-empty">
             <Database size={28} />
             <div>
-              <h2>Chưa có hồ sơ Ng??i d?n AI được công bố</h2>
+              <h2>Chưa có hồ sơ Người dẫn AI được công bố</h2>
               <p>
                 Khách hàng có thể gửi yêu cầu để xây hồ sơ riêng theo dữ liệu và nhận diện thương
                 hiệu.
