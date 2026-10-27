@@ -48,12 +48,13 @@ export function quickAvatarName(
 
 // The slug depends ONLY on the workspace and the agent (never on the editable name): the same agent for the same workspace always collides on the
 // server's unique slug (AVATAR_SLUG_TAKEN), so a duplicate is refused even when the avatar list the page can see is incomplete.
+// The FULL ids are kept (32 hex of the workspace uuid + 16 hex of the agent id = 55 characters), so two different pairs can never share a slug.
 export function quickAvatarSlug(workspaceId: string, agentId: string): string {
-  const owner = workspaceId
-    .toLowerCase()
-    .replace(/[^0-9a-f]/g, "")
-    .slice(0, 8);
-  return `rieng-${owner}-${agentId.slice(-8)}`;
+  const owner = workspaceId.toLowerCase().replace(/-/g, "");
+  const agent = agentId.toLowerCase().replace(/^agent_/, "");
+  if (!/^[0-9a-f]{32}$/.test(owner) || !/^[0-9a-f]{16}$/.test(agent))
+    throw new Error("INVALID_SLUG_INPUT");
+  return `rieng-${owner}-${agent}`;
 }
 
 export interface QuickAvatarInput {

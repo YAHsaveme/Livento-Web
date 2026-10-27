@@ -535,11 +535,20 @@ test("quick add: name, slug and a valid create body come from the agent and the 
   assert.equal(quickAvatarName("Cô Mai", "ROMAN", mockKnownOwner), "Cô Mai");
 
   // The slug depends only on workspace + agent: same pair always collides, different workspaces never do.
-  assert.equal(quickAvatarSlug(mockKnownOwner, mockAgentID), "rieng-2734ae9b-89abcdef");
-  assert.notEqual(
+  assert.equal(
     quickAvatarSlug(mockKnownOwner, mockAgentID),
-    quickAvatarSlug("0f0f0f0f-0000-4000-8000-000000000000", mockAgentID),
+    "rieng-2734ae9b656b4f7785cc9839124fc161-0123456789abcdef",
   );
+  // Full ids: workspaces sharing their first 8 hex, or agents sharing their last 8 hex, still get different slugs.
+  assert.notEqual(
+    quickAvatarSlug("2734ae9b-0000-4000-8000-000000000001", mockAgentID),
+    quickAvatarSlug("2734ae9b-0000-4000-8000-000000000002", mockAgentID),
+  );
+  assert.notEqual(
+    quickAvatarSlug(mockKnownOwner, "agent_0123456789abcdef"),
+    quickAvatarSlug(mockKnownOwner, "agent_ffffffff89abcdef"),
+  );
+  assert.throws(() => quickAvatarSlug("not-a-uuid", mockAgentID), /INVALID_SLUG_INPUT/);
   assert.match(quickAvatarSlug(mockKnownOwner, mockAgentID), /^[a-z][a-z0-9-]{1,79}$/);
 
   const api = createMockAvatarApi(mockAvatarSeed());
