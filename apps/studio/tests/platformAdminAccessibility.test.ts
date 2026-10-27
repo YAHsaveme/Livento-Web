@@ -1,4 +1,5 @@
 import { parseAvatarList } from "../src/features/platform-admin/avatarContracts.ts";
+import { parseLiveSessions } from "../src/features/platform-admin/opsApi.ts";
 import assert from "node:assert/strict";
 import { parseAdminSessionCosts } from "../src/features/platform-admin/sessionCostContracts.ts";
 import { readFileSync } from "node:fs";
@@ -1477,6 +1478,7 @@ test("M8 synthetic route fixtures satisfy the real delivered contracts for every
     "operations/communications": operationsContracts.parseCommunications,
     "audit-security": contracts.parseAuditSecurity,
     avatars: parseAvatarList,
+    "live-sessions": parseLiveSessions,
     "support-cases": supportContracts.parseSupportPage,
     "support-cases/summary": supportContracts.parseSupportSummary,
     [supportCase]: supportContracts.parseSupportCase,
