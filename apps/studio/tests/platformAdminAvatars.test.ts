@@ -534,10 +534,13 @@ test("quick add: name, slug and a valid create body come from the agent and the 
   assert.equal(quickAvatarName("", null, mockKnownOwner), "Avatar 2734ae9b");
   assert.equal(quickAvatarName("Cô Mai", "ROMAN", mockKnownOwner), "Cô Mai");
 
-  assert.equal(quickAvatarSlug("Avatar Cửa hàng Đào", mockAgentID), "avatar-cua-hang-dao-abcdef");
-  assert.equal(quickAvatarSlug("123", mockAgentID), "avatar-123-abcdef");
-  assert.equal(quickAvatarSlug("!!!", mockAgentID), "avatar-abcdef");
-  assert.match(quickAvatarSlug("x".repeat(200), mockAgentID), /^[a-z][a-z0-9-]{1,79}$/);
+  // The slug depends only on workspace + agent: same pair always collides, different workspaces never do.
+  assert.equal(quickAvatarSlug(mockKnownOwner, mockAgentID), "rieng-2734ae9b-89abcdef");
+  assert.notEqual(
+    quickAvatarSlug(mockKnownOwner, mockAgentID),
+    quickAvatarSlug("0f0f0f0f-0000-4000-8000-000000000000", mockAgentID),
+  );
+  assert.match(quickAvatarSlug(mockKnownOwner, mockAgentID), /^[a-z][a-z0-9-]{1,79}$/);
 
   const api = createMockAvatarApi(mockAvatarSeed());
   const signal = new AbortController().signal;
@@ -562,6 +565,21 @@ test("quick add: name, slug and a valid create body come from the agent and the 
   );
   assert.equal(active.status, "active");
   assert.equal(active.owner_tenant_id, mockKnownOwner);
+
+  // Registering the same agent for the same workspace again (even under another name) hits the unique slug: a duplicate is refused.
+  const renamed = avatarWriteBody(
+    quickAvatarForm({
+      agent,
+      displayName: "Tên khác",
+      gender: "male",
+      workspaceId: mockKnownOwner,
+    }),
+    "create",
+  );
+  await assert.rejects(
+    api.create(renamed, "quick-3", signal),
+    (error) => error instanceof AvatarApiError && error.code === "AVATAR_SLUG_TAKEN",
+  );
 });
 
 test("quick add: the agent reply parser is strict and an unknown agent is a 404 code", async () => {

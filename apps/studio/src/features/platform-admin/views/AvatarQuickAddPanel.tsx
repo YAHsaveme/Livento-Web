@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  AvatarApiError,
   avatarAgentPattern,
   avatarErrorMessage,
   avatarGenderLabel,
+  avatarOutcomeUncertain,
   avatarStatusBody,
   avatarWriteBody,
   type Avatar,
@@ -39,11 +41,21 @@ export function AvatarQuickAddPanel({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const [notice, setNotice] = useState("");
+  const [pending, setPending] = useState<Avatar | null>(null); // created, activation not confirmed yet
+  const [duplicate, setDuplicate] = useState(false);
   const alive = useRef(true);
+  const controller = useRef<AbortController | null>(null);
+  // One controller per user action; closing the panel aborts whatever is still in flight.
+  const nextSignal = () => {
+    controller.current?.abort();
+    controller.current = new AbortController();
+    return controller.current.signal;
+  };
   useEffect(() => {
     alive.current = true;
     return () => {
       alive.current = false;
+      controller.current?.abort();
     };
   }, []);
   useEffect(() => {
@@ -69,6 +81,8 @@ export function AvatarQuickAddPanel({
   const reset = () => {
     setAgent(null);
     setExisting(null);
+    setPending(null);
+    setDuplicate(false);
     setNotice("");
     setFailure(null);
   };
@@ -78,7 +92,7 @@ export function AvatarQuickAddPanel({
     setBusy(true);
     reset();
     try {
-      const signal = new AbortController().signal;
+      const signal = nextSignal();
       const id = agentId.trim();
       const [found, all] = await Promise.all([
         api.lookupAgent(id, signal),
@@ -97,45 +111,72 @@ export function AvatarQuickAddPanel({
     }
   }
 
+  // The same status operation is submitted again on retry, so an unknown outcome reuses its Idempotency-Key and never writes twice.
+  async function activate(created: Avatar, signal: AbortSignal) {
+    try {
+      await workflow.submit(
+        {
+          kind: "status",
+          id: created.id,
+          body: avatarStatusBody("active", created.updated_at, "Bật avatar riêng"),
+        },
+        signal,
+      );
+      if (!alive.current) return;
+      setPending(null);
+      setAgent(null);
+      setAgentId("");
+      setNotice(`Đã tạo và bật avatar “${created.display_name}” cho workspace đã chọn.`);
+    } catch (error) {
+      if (!alive.current) return;
+      setPending(created);
+      setFailure(error);
+      setNotice(
+        avatarOutcomeUncertain(error)
+          ? `Đã tạo avatar “${created.display_name}”. Chưa biết bước bật đã xong chưa: bấm “Thử bật lại” (không tạo trùng).`
+          : `Đã tạo avatar “${created.display_name}” nhưng chưa bật được. Bấm “Thử bật lại” hoặc mở avatar trong danh sách.`,
+      );
+    } finally {
+      onSaved();
+    }
+  }
+
   async function create() {
-    if (!agent || existing || !name.trim()) return;
+    if (!agent || existing || pending || !name.trim()) return;
     setBusy(true);
     setFailure(null);
+    setDuplicate(false);
     setNotice("");
     try {
-      const signal = new AbortController().signal;
+      const signal = nextSignal();
       const body = avatarWriteBody(
         quickAvatarForm({ agent, displayName: name, gender, workspaceId }),
         "create",
       );
       const created = await workflow.submit({ kind: "create", body }, signal);
       onSaved();
-      try {
-        await workflow.submit(
-          {
-            kind: "status",
-            id: created.id,
-            body: avatarStatusBody("active", created.updated_at, "Bật avatar riêng"),
-          },
-          signal,
-        );
-        if (alive.current)
-          setNotice(`Đã tạo và bật avatar “${created.display_name}” cho workspace đã chọn.`);
-      } catch (error) {
-        if (alive.current) {
-          setFailure(error);
-          setNotice(
-            `Đã tạo avatar “${created.display_name}” nhưng chưa bật. Mở avatar trong danh sách để bật.`,
-          );
-        }
-      }
-      onSaved();
-      if (alive.current) {
-        setAgent(null);
-        setAgentId("");
-      }
+      if (alive.current) setPending(created);
+      await activate(created, signal);
     } catch (error) {
-      if (alive.current) setFailure(error);
+      if (!alive.current) return;
+      // The slug is made only from workspace + agent, so a slug clash means this agent was already given to this workspace.
+      if (
+        error instanceof AvatarApiError &&
+        (error.code === "AVATAR_SLUG_TAKEN" || error.fields.slug === "AVATAR_SLUG_TAKEN")
+      )
+        setDuplicate(true);
+      else setFailure(error);
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  }
+
+  async function retryActivate() {
+    if (!pending) return;
+    setBusy(true);
+    setFailure(null);
+    try {
+      await activate(pending, nextSignal());
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -269,15 +310,34 @@ export function AvatarQuickAddPanel({
               </select>
             </label>
           </div>
+          {duplicate ? (
+            <p role="alert" className="platform-admin__avatar-error">
+              Agent này đã được cấp cho workspace này trước đó (kể cả khi chưa thấy trong danh
+              sách). Không tạo trùng.
+            </p>
+          ) : null}
           <div className="platform-admin__avatar-actions">
-            <button
-              type="button"
-              className="platform-admin__primary"
-              onClick={() => void create()}
-              disabled={busy || !!existing || !agent.image_host_allowed || !name.trim()}
-            >
-              {busy ? "Đang tạo…" : "Tạo và bật avatar"}
-            </button>
+            {pending ? (
+              <button
+                type="button"
+                className="platform-admin__primary"
+                onClick={() => void retryActivate()}
+                disabled={busy}
+              >
+                {busy ? "Đang bật…" : "Thử bật lại"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="platform-admin__primary"
+                onClick={() => void create()}
+                disabled={
+                  busy || !!existing || duplicate || !agent.image_host_allowed || !name.trim()
+                }
+              >
+                {busy ? "Đang tạo…" : "Tạo và bật avatar"}
+              </button>
+            )}
           </div>
         </div>
       ) : null}

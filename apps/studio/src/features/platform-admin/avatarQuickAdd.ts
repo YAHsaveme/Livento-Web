@@ -46,18 +46,14 @@ export function quickAvatarName(
   return `Avatar ${owner}`.slice(0, 120);
 }
 
-export function quickAvatarSlug(label: string, agentId: string): string {
-  const base = label
-    .replace(/[đĐ]/g, "d")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+// The slug depends ONLY on the workspace and the agent (never on the editable name): the same agent for the same workspace always collides on the
+// server's unique slug (AVATAR_SLUG_TAKEN), so a duplicate is refused even when the avatar list the page can see is incomplete.
+export function quickAvatarSlug(workspaceId: string, agentId: string): string {
+  const owner = workspaceId
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60)
-    .replace(/-+$/g, "");
-  const head = base && /^[a-z]/.test(base) ? base : `avatar-${base}`.replace(/-+$/g, "");
-  return `${head}-${agentId.slice(-6)}`;
+    .replace(/[^0-9a-f]/g, "")
+    .slice(0, 8);
+  return `rieng-${owner}-${agentId.slice(-8)}`;
 }
 
 export interface QuickAvatarInput {
@@ -70,7 +66,7 @@ export interface QuickAvatarInput {
 export function quickAvatarForm(input: QuickAvatarInput): AvatarForm {
   const name = input.displayName.trim();
   return {
-    slug: quickAvatarSlug(name, input.agent.agent_id),
+    slug: quickAvatarSlug(input.workspaceId, input.agent.agent_id),
     display_name: name,
     gender: input.gender,
     language: "vi",
