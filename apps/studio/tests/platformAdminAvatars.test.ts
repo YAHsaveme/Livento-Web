@@ -22,9 +22,17 @@ import {
 import { createAvatarWorkflow } from "../src/features/platform-admin/avatarWorkflow.ts";
 import {
   createMockAvatarApi,
+  mockAgentID,
   mockAvatarSeed,
   mockKnownOwner,
 } from "../src/features/platform-admin/avatarMock.ts";
+import {
+  isGenericAgentName,
+  parseLemonSliceAgent,
+  quickAvatarForm,
+  quickAvatarName,
+  quickAvatarSlug,
+} from "../src/features/platform-admin/avatarQuickAdd.ts";
 
 const at = "2026-10-20T03:00:00.000Z";
 const avatar = (patch: Record<string, unknown> = {}) => ({
@@ -512,6 +520,100 @@ test("private avatar: owner is optional in replies, only sent on create, and the
     ),
     (error) =>
       error instanceof AvatarApiError && error.fields.owner_tenant_id === "AVATAR_OWNER_UNKNOWN",
+  );
+});
+
+test("quick add: name, slug and a valid create body come from the agent and the workspace only", async () => {
+  assert.equal(isGenericAgentName("New avatar"), true);
+  assert.equal(isGenericAgentName(" new-avatar 2 "), true);
+  assert.equal(isGenericAgentName("Cô Mai"), false);
+  assert.equal(
+    quickAvatarName("New avatar", "Cửa hàng Đào", mockKnownOwner),
+    "Avatar Cửa hàng Đào",
+  );
+  assert.equal(quickAvatarName("", null, mockKnownOwner), "Avatar 2734ae9b");
+  assert.equal(quickAvatarName("Cô Mai", "ROMAN", mockKnownOwner), "Cô Mai");
+
+  // The slug depends only on workspace + agent: same pair always collides, different workspaces never do.
+  assert.equal(
+    quickAvatarSlug(mockKnownOwner, mockAgentID),
+    "rieng-2734ae9b656b4f7785cc9839124fc161-0123456789abcdef",
+  );
+  // Full ids: workspaces sharing their first 8 hex, or agents sharing their last 8 hex, still get different slugs.
+  assert.notEqual(
+    quickAvatarSlug("2734ae9b-0000-4000-8000-000000000001", mockAgentID),
+    quickAvatarSlug("2734ae9b-0000-4000-8000-000000000002", mockAgentID),
+  );
+  assert.notEqual(
+    quickAvatarSlug(mockKnownOwner, "agent_0123456789abcdef"),
+    quickAvatarSlug(mockKnownOwner, "agent_ffffffff89abcdef"),
+  );
+  assert.throws(() => quickAvatarSlug("not-a-uuid", mockAgentID), /INVALID_SLUG_INPUT/);
+  assert.match(quickAvatarSlug(mockKnownOwner, mockAgentID), /^[a-z][a-z0-9-]{1,79}$/);
+
+  const api = createMockAvatarApi(mockAvatarSeed());
+  const signal = new AbortController().signal;
+  const agent = parseLemonSliceAgent(await api.lookupAgent(mockAgentID, signal));
+  const form = quickAvatarForm({
+    agent,
+    displayName: "Avatar ROMAN",
+    gender: "female",
+    workspaceId: mockKnownOwner,
+  });
+  assert.deepEqual(avatarFormErrors(form, "create"), {});
+  const body = avatarWriteBody(form, "create");
+  assert.equal(body.owner_tenant_id, mockKnownOwner);
+  assert.equal(body.provider_ref, mockAgentID);
+  assert.equal(body.thumbnail_url, agent.image_url);
+  const created = await api.create(body, "quick-1", signal);
+  const active = await api.setStatus(
+    created.id,
+    avatarStatusBody("active", created.updated_at, "Bật avatar riêng"),
+    "quick-2",
+    signal,
+  );
+  assert.equal(active.status, "active");
+  assert.equal(active.owner_tenant_id, mockKnownOwner);
+
+  // Registering the same agent for the same workspace again (even under another name) hits the unique slug: a duplicate is refused.
+  const renamed = avatarWriteBody(
+    quickAvatarForm({
+      agent,
+      displayName: "Tên khác",
+      gender: "male",
+      workspaceId: mockKnownOwner,
+    }),
+    "create",
+  );
+  await assert.rejects(
+    api.create(renamed, "quick-3", signal),
+    (error) => error instanceof AvatarApiError && error.code === "AVATAR_SLUG_TAKEN",
+  );
+});
+
+test("quick add: the agent reply parser is strict and an unknown agent is a 404 code", async () => {
+  const ok = {
+    agent_id: mockAgentID,
+    name: "x",
+    image_url: "https://assets.livento.test/a.png",
+    image_host_allowed: true,
+  };
+  assert.deepEqual(parseLemonSliceAgent(ok), ok);
+  assert.throws(() => parseLemonSliceAgent({ ...ok, extra: 1 }), /INVALID_AGENT/);
+  assert.throws(() => parseLemonSliceAgent({ ...ok, agent_id: "agent_zz" }), /INVALID_AGENT/);
+  assert.throws(() => parseLemonSliceAgent({ ...ok, image_host_allowed: "yes" }), /INVALID_AGENT/);
+  const api = createMockAvatarApi(mockAvatarSeed());
+  await assert.rejects(
+    api.lookupAgent("agent_ffffffffffffffff", new AbortController().signal),
+    (error) => error instanceof AvatarApiError && error.code === "AVATAR_AGENT_NOT_FOUND",
+  );
+  assert.match(
+    avatarErrorMessage(new AvatarApiError(404, "AVATAR_AGENT_NOT_FOUND")),
+    /Không tìm thấy agent/,
+  );
+  assert.match(
+    avatarErrorMessage(new AvatarApiError(404, "AVATAR_LOOKUP_UNAVAILABLE")),
+    /Chưa tra cứu được LemonSlice/,
   );
 });
 

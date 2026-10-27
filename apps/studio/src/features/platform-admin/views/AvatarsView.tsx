@@ -18,6 +18,7 @@ import { hasPlatformClaim, platformSession } from "../session";
 import { useAdminQuery } from "../useAdminQuery";
 import { FaultCard, OptionalDataCard } from "../../../studio/StudioFaults";
 import { AvatarEditorPanel } from "./AvatarEditorPanel";
+import { AvatarQuickAddPanel } from "./AvatarQuickAddPanel";
 
 const filters = [
   ["open", "Đang dùng và đang ẩn"],
@@ -28,7 +29,10 @@ const filters = [
 ] as const;
 type Filter = (typeof filters)[number][0];
 type Panel =
-  { kind: "new"; template?: AvatarForm; nonce: number } | { kind: "edit"; avatar: Avatar } | null;
+  | { kind: "new"; template?: AvatarForm; nonce: number }
+  | { kind: "quick"; nonce: number }
+  | { kind: "edit"; avatar: Avatar }
+  | null;
 
 export function AvatarsView({ token, mock }: { token: string; mock: boolean }) {
   const [reload, setReload] = useState(0);
@@ -54,7 +58,11 @@ export function AvatarsView({ token, mock }: { token: string; mock: boolean }) {
     state.kind === "ready"
       ? [...state.data].sort((a, b) => a.sort_order - b.sort_order || a.slug.localeCompare(b.slug))
       : [];
-  const panelKey = panel ? (panel.kind === "edit" ? panel.avatar.id : `new-${panel.nonce}`) : "";
+  const panelKey = panel
+    ? panel.kind === "edit"
+      ? panel.avatar.id
+      : `${panel.kind}-${panel.nonce}`
+    : "";
   const closePanel = () => {
     setPanel(null);
     requestAnimationFrame(() => panelTrigger.current?.focus());
@@ -100,6 +108,16 @@ export function AvatarsView({ token, mock }: { token: string; mock: boolean }) {
             <button
               type="button"
               className="platform-admin__primary"
+              onClick={(event) => {
+                panelTrigger.current = event.currentTarget;
+                setPanel({ kind: "quick", nonce: Date.now() });
+              }}
+            >
+              Cấp avatar riêng nhanh
+            </button>
+            <button
+              type="button"
+              className="platform-admin__ghost"
               onClick={(event) => {
                 panelTrigger.current = event.currentTarget;
                 setPanel({ kind: "new", nonce: Date.now() });
@@ -197,7 +215,15 @@ export function AvatarsView({ token, mock }: { token: string; mock: boolean }) {
           )}
         </>
       )}
-      {panel ? (
+      {panel?.kind === "quick" ? (
+        <AvatarQuickAddPanel
+          key={panelKey}
+          api={api}
+          workflow={workflow}
+          onSaved={refresh}
+          onClose={closePanel}
+        />
+      ) : panel ? (
         <AvatarEditorPanel
           key={panelKey}
           api={api}

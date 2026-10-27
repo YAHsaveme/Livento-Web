@@ -1,6 +1,7 @@
 import {
   createAvatar,
   readAdminMerchants,
+  readLemonSliceAgent,
   readAvatar,
   readAvatars,
   setAvatarStatus,
@@ -9,6 +10,7 @@ import {
 } from "./client.ts";
 import type { Avatar, AvatarDetail } from "./avatarContracts.ts";
 import type { AvatarWriteApi } from "./avatarWorkflow.ts";
+import type { LemonSliceAgent } from "./avatarQuickAdd.ts";
 
 export interface AvatarWorkspace {
   id: string;
@@ -19,11 +21,13 @@ export interface AvatarApi extends AvatarWriteApi {
   list: (signal: AbortSignal, status?: AvatarListFilter) => Promise<Avatar[]>;
   read: (id: string, signal: AbortSignal) => Promise<AvatarDetail>;
   workspaces: (signal: AbortSignal, search?: string) => Promise<AvatarWorkspace[]>;
+  lookupAgent: (agentId: string, signal: AbortSignal) => Promise<LemonSliceAgent>;
 }
 // The admin workspace list is windowed (max 366 days) and capped at 100 rows, newest first; a search narrows it.
 export const realAvatarApi = (token: string): AvatarApi => ({
   list: (signal, status) => readAvatars(token, signal, status),
   read: (id, signal) => readAvatar(token, id, signal),
+  lookupAgent: (agentId, signal) => readLemonSliceAgent(token, agentId, signal),
   workspaces: async (signal, search) => {
     const to = new Date();
     const from = new Date(to.getTime() - 365 * 86_400_000);

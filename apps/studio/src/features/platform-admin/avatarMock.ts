@@ -63,6 +63,7 @@ export const mockAvatarSeed = (): Avatar[] => [
 ];
 const knownPlans = new Set(["starter", "growth", "pro"]);
 export const mockKnownOwner = "2734ae9b-656b-4f77-85cc-9839124fc161";
+export const mockAgentID = "agent_0123456789abcdef";
 const knownOwners = new Set([mockKnownOwner]);
 
 export function createMockAvatarApi(seed: Avatar[] = mockAvatarSeed()): AvatarApi {
@@ -93,6 +94,15 @@ export function createMockAvatarApi(seed: Avatar[] = mockAvatarSeed()): AvatarAp
   const stamp = () => at(++tick);
   const tooMany = () => [...rows.values()].filter((a) => a.status === "active").length;
   return {
+    async lookupAgent(agentId) {
+      if (agentId !== mockAgentID) throw new AvatarApiError(404, "AVATAR_AGENT_NOT_FOUND");
+      return {
+        agent_id: agentId,
+        name: "New avatar",
+        image_url: "https://assets.livento.test/avatars/new-agent.png",
+        image_host_allowed: true,
+      };
+    },
     async workspaces(_signal, search = "") {
       const all = [{ id: mockKnownOwner, name: "ROMAN", customers: 1 }];
       return all.filter((w) => w.name.toLowerCase().includes(search.trim().toLowerCase()));

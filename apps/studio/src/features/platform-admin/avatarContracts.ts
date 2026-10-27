@@ -458,6 +458,11 @@ const codeMessages: Record<string, string> = {
   IDEMPOTENCY_CONFLICT:
     "Yêu cầu này trùng mã thao tác nhưng nội dung đã khác. Tải lại danh sách rồi làm lại.",
   AVATAR_ADMIN_UNAVAILABLE: "Quản lý avatar chưa được bật trên máy chủ.",
+  AVATAR_AGENT_ID_INVALID: "Mã agent có dạng agent_ và 16 ký tự hex (0-9, a-f).",
+  AVATAR_AGENT_NOT_FOUND:
+    "Không tìm thấy agent này trong tài khoản LemonSlice. Kiểm tra lại mã agent.",
+  AVATAR_LOOKUP_UNAVAILABLE:
+    "Chưa tra cứu được LemonSlice (chưa cấu hình khóa hoặc LemonSlice không trả lời). Dùng nút “Thêm avatar” để nhập tay.",
   AVATAR_NOT_FOUND: "Không tìm thấy avatar. Tải lại danh sách.",
   AVATAR_INVALID: "Máy chủ từ chối dữ liệu. Kiểm tra lại các trường đã đánh dấu.",
 };
