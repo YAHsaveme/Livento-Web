@@ -12,8 +12,10 @@ import {
   type CreditCommand,
   type CreditInput,
 } from "./creditContracts.ts";
+import { parseLemonSliceAgent } from "./avatarQuickAdd.ts";
 import {
   AvatarApiError,
+  avatarAgentPattern,
   avatarErrorFields,
   isAvatarUUID,
   parseAvatarDetail,
@@ -778,6 +780,19 @@ export async function readAvatars(
     throw new Error("INVALID_AVATAR_LIST_FILTER");
   const path = status ? `avatars?status=${encodeURIComponent(status)}` : "avatars";
   return parseAvatarList(await avatarRequest(token, path, "GET", signal));
+}
+export async function readLemonSliceAgent(token: string, agentId: string, signal: AbortSignal) {
+  if (!avatarAgentPattern.test(agentId)) throw new Error("INVALID_AGENT_ID");
+  const agent = parseLemonSliceAgent(
+    await avatarRequest(
+      token,
+      `avatars/lemonslice-agent?agent_id=${encodeURIComponent(agentId)}`,
+      "GET",
+      signal,
+    ),
+  );
+  if (agent.agent_id !== agentId) throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  return agent;
 }
 export async function readAvatar(token: string, id: string, signal: AbortSignal) {
   const detail = parseAvatarDetail(await avatarRequest(token, avatarPath(id), "GET", signal));
