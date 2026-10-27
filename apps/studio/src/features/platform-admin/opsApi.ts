@@ -159,6 +159,8 @@ export async function changeAdminPassword(
 const messages: Record<string, string> = {
   LIVE_SESSION_NOT_FOUND: "Không tìm thấy phiên này nữa.",
   LIVE_SESSION_ALREADY_ENDED: "Phiên này đã kết thúc rồi.",
+  LIVE_SESSION_STILL_RUNNING:
+    "Phiên này vẫn đang chạy thật, không phải phiên treo nên admin không dừng được. Khách tự dừng bằng nút Dừng trong Studio.",
   LIVE_SESSION_INVALID: "Thông tin gửi đi chưa hợp lệ. Lý do cần ít nhất 3 ký tự.",
   LIVE_SESSIONS_UNAVAILABLE: "Chưa kết nối được dịch vụ phiên live. Thử lại sau ít phút.",
   PASSWORD_INVALID: "Mật khẩu mới chưa đạt yêu cầu.",

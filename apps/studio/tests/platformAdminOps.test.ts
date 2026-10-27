@@ -151,6 +151,11 @@ test("server errors map to plain Vietnamese and hide raw bodies", async () => {
       forceEndLiveSession(token(), { id: session, tenant_id: tenant }, "treo", signal),
       (e: unknown) => /đã kết thúc/.test(opsErrorMessage(e)),
     );
+    failWith(409, "LIVE_SESSION_STILL_RUNNING");
+    await assert.rejects(
+      forceEndLiveSession(token(), { id: session, tenant_id: tenant }, "treo", signal),
+      (e: unknown) => /vẫn đang chạy thật/.test(opsErrorMessage(e)),
+    );
   } finally {
     globalThis.fetch = original;
   }
