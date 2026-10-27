@@ -144,6 +144,7 @@ const endpoints = [
   "operations/communications",
   "audit-security",
   "avatars",
+  "live-sessions",
   "support-cases",
   "support-cases/summary",
   "support-cases/71000000-0000-4000-8000-000000000001",
@@ -162,6 +163,22 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
   const limit = Number(params.get("limit") || 25);
   const offset = Number(params.get("offset") || 0);
   const paged = { limit, offset };
+  if (endpoint === "live-sessions")
+    return {
+      sessions:
+        scenario === "empty" || scenario === "measured-zero"
+          ? []
+          : [
+              {
+                id: "b0000000-0000-4000-8000-000000000001",
+                tenant_id: "c0000000-0000-4000-8000-000000000001",
+                title: "Live thử nghiệm",
+                status: "live",
+                created_at: "2026-10-08T01:00:00.000Z",
+                updated_at: "2026-10-08T01:05:00.000Z",
+              },
+            ],
+    };
   if (endpoint === "avatars") {
     const at = "2026-10-20T03:00:00.000Z";
     const empty = scenario === "empty" || scenario === "measured-zero";

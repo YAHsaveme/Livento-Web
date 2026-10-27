@@ -9,9 +9,11 @@ export const adminNavigationItems = [
   ["geography", "Khu vực"],
   ["livestream", "Livestream"],
   ["ai-quality", "Chất lượng AI"],
+  ["live-sessions", "Phiên live treo"],
   ["notifications", "Thông báo"],
   ["credit-costs", "Credit & chi phí"],
   ["avatars", "Avatar"],
+  ["account", "Mật khẩu quản trị"],
   ["authoring-settings", "Cấu hình kịch bản"],
   ["data-quality", "Chất lượng dữ liệu"],
   ["audit-security", "Nhật ký quản trị"],
@@ -49,12 +51,16 @@ export const adminNavigationGroups = [
     label: "Phân tích",
     items: pick("web-analytics", "studio-usage", "geography"),
   },
-  { id: "operations", label: "Vận hành", items: pick("livestream", "ai-quality", "notifications") },
+  {
+    id: "operations",
+    label: "Vận hành",
+    items: pick("livestream", "live-sessions", "ai-quality", "notifications"),
+  },
   { id: "credit", label: null, items: pick("credit-costs") },
   {
     id: "system",
     label: "Hệ thống",
-    items: pick("avatars", "authoring-settings", "data-quality", "audit-security"),
+    items: pick("avatars", "account", "authoring-settings", "data-quality", "audit-security"),
   },
 ] as const;
 

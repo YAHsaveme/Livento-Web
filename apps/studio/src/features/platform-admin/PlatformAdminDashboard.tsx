@@ -70,6 +70,8 @@ import { AuthoringSettingsView } from "./views/AuthoringSettingsView";
 import { AIQualityView } from "./views/AIQualityView";
 import { AuditSecurityView } from "./views/AuditSecurityView";
 import { AvatarsView } from "./views/AvatarsView";
+import { AdminAccountView } from "./views/AdminAccountView";
+import { LiveSessionsView } from "./views/LiveSessionsView";
 import { ErrorBoundary } from "../../studio/StudioFaults";
 import { CommunicationsPanel } from "./views/CommunicationsPanel";
 import { CreditCostsView } from "./views/CreditCostsView";
@@ -1456,6 +1458,16 @@ export function PlatformAdminDashboard() {
           {activeView === "avatars" ? (
             <ErrorBoundary label="Avatar">
               <AvatarsView key={token} token={token} mock={Boolean(mock)} />
+            </ErrorBoundary>
+          ) : null}
+          {activeView === "live-sessions" ? (
+            <ErrorBoundary label="Phiên live treo">
+              <LiveSessionsView key={token} token={token} mock={Boolean(mock)} />
+            </ErrorBoundary>
+          ) : null}
+          {activeView === "account" ? (
+            <ErrorBoundary label="Mật khẩu quản trị">
+              <AdminAccountView key={token} token={token} mock={Boolean(mock)} />
             </ErrorBoundary>
           ) : null}
           {activeView === "audit-security" ? (

@@ -59,10 +59,12 @@ const views = [
   "geography",
   "livestream",
   "ai-quality",
+  "live-sessions",
   "notifications",
   "credit-costs",
   "data-quality",
   "avatars",
+  "account",
   "audit-security",
 ];
 const detailView = {
@@ -88,6 +90,8 @@ const headingIDs = {
   "credit-costs": "admin-costs-title",
   "data-quality": "admin-data-quality-title",
   avatars: "admin-avatars-title",
+  "live-sessions": "admin-live-sessions-title",
+  account: "admin-account-title",
   "audit-security": "admin-audit-title",
 };
 async function check(name, run) {
@@ -711,7 +715,7 @@ async function routeMatrix(enabled) {
           await state.page.locator(".platform-admin__navigation-groups h2").allTextContents(),
           ["Kinh doanh", "Phân tích", "Vận hành", "Hệ thống"],
         );
-        assert.equal(await state.page.locator("[data-admin-view]").count(), 16);
+        assert.equal(await state.page.locator("[data-admin-view]").count(), 18);
         assert.ok(
           (await state.page.locator(".platform-admin__navigation").boundingBox()).x <
             (await state.page.locator("#admin-content").boundingBox()).x,

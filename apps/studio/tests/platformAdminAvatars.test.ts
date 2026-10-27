@@ -450,7 +450,9 @@ test("mock enforces the same rules as the server", async () => {
 test("the screen is wired for every admin, hides provider_ref outside the form, and fails closed", () => {
   const nav = source("AdminNavigation.tsx");
   assert.ok(
-    nav.includes(`pick("avatars", "authoring-settings", "data-quality", "audit-security")`),
+    nav.includes(
+      `pick("avatars", "account", "authoring-settings", "data-quality", "audit-security")`,
+    ),
   );
   assert.ok(nav.indexOf('"avatars"') < nav.indexOf('"audit-security"'));
   const dashboard = source("PlatformAdminDashboard.tsx");
