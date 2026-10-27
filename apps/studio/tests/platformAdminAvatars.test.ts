@@ -514,3 +514,14 @@ test("private avatar: owner is optional in replies, only sent on create, and the
       error instanceof AvatarApiError && error.fields.owner_tenant_id === "AVATAR_OWNER_UNKNOWN",
   );
 });
+
+test("private avatar: admin picks the workspace from a searchable list instead of typing an id", async () => {
+  const api = createMockAvatarApi(mockAvatarSeed());
+  const signal = new AbortController().signal;
+  assert.deepEqual(
+    (await api.workspaces(signal)).map((w) => w.id),
+    [mockKnownOwner],
+  );
+  assert.equal((await api.workspaces(signal, "roman")).length, 1);
+  assert.equal((await api.workspaces(signal, "khong-co")).length, 0);
+});

@@ -17,7 +17,7 @@ import {
   type AvatarHistoryEntry,
   type AvatarStatus,
 } from "../avatarContracts";
-import type { AvatarApi } from "../avatarApi";
+import type { AvatarApi, AvatarWorkspace } from "../avatarApi";
 import type { createAvatarWorkflow } from "../avatarWorkflow";
 import { AvatarThumbnail } from "../components/AvatarThumbnail";
 import { AvatarStatusPanel } from "./AvatarStatusPanel";
@@ -91,6 +91,28 @@ export function AvatarEditorPanel({
       alive.current = false;
     };
   }, []);
+  const [workspaces, setWorkspaces] = useState<AvatarWorkspace[]>([]);
+  const [wsSearch, setWsSearch] = useState("");
+  const [wsFailed, setWsFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      api
+        .workspaces(controller.signal, wsSearch)
+        .then((rows) => {
+          if (controller.signal.aborted) return;
+          setWorkspaces(rows);
+          setWsFailed(false);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setWsFailed(true);
+        });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [api, wsSearch]);
   const id = avatar?.id ?? "";
   useEffect(() => {
     if (!id) return;
@@ -248,22 +270,46 @@ export function AvatarEditorPanel({
         </Field>
         <Field
           name="owner_tenant_id"
-          label="Workspace sở hữu (không bắt buộc)"
+          label="Cấp riêng cho workspace"
           error={shown.owner_tenant_id}
           hint={
             mode === "edit"
               ? "Khóa sau khi tạo."
-              : "Để trống = avatar dùng chung cho mọi user. Dán mã workspace (UUID) để chỉ workspace đó thấy avatar này."
+              : wsFailed
+                ? "Không tải được danh sách workspace. Thử gõ lại ô tìm kiếm."
+                : "Chọn workspace để chỉ workspace đó thấy avatar này. Mặc định: dùng chung cho mọi user."
           }
         >
-          <input
+          <select
             {...field("owner_tenant_id")}
             disabled={busy || mode === "edit"}
-            autoComplete="off"
-            spellCheck={false}
             aria-describedby={describe("owner_tenant_id", true)}
-          />
+          >
+            <option value="">Dùng chung cho mọi user</option>
+            {form.owner_tenant_id && !workspaces.some((w) => w.id === form.owner_tenant_id) ? (
+              <option value={form.owner_tenant_id}>
+                Workspace {form.owner_tenant_id.slice(0, 8)}
+              </option>
+            ) : null}
+            {workspaces.map((w) => (
+              <option key={w.id} value={w.id}>
+                {(w.name ?? "Workspace chưa đặt tên") +
+                  ` · ${w.customers} người dùng · ${w.id.slice(0, 8)}`}
+              </option>
+            ))}
+          </select>
         </Field>
+        {mode === "create" ? (
+          <Field name="owner_search" label="Tìm workspace (tên hoặc email chủ)">
+            <input
+              value={wsSearch}
+              onChange={(event) => setWsSearch(event.target.value)}
+              maxLength={120}
+              autoComplete="off"
+              disabled={busy}
+            />
+          </Field>
+        ) : null}
         <Field name="display_name" label="Tên hiển thị" error={shown.display_name}>
           <input
             {...field("display_name")}

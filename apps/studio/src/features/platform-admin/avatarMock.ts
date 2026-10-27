@@ -93,6 +93,10 @@ export function createMockAvatarApi(seed: Avatar[] = mockAvatarSeed()): AvatarAp
   const stamp = () => at(++tick);
   const tooMany = () => [...rows.values()].filter((a) => a.status === "active").length;
   return {
+    async workspaces(_signal, search = "") {
+      const all = [{ id: mockKnownOwner, name: "ROMAN", customers: 1 }];
+      return all.filter((w) => w.name.toLowerCase().includes(search.trim().toLowerCase()));
+    },
     async list(_signal, status = "") {
       const statuses =
         status === "active"
