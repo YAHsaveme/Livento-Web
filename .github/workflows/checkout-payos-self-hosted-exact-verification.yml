@@ -1,4 +1,4 @@
-﻿name: Checkout PayOS Web Self-Hosted Exact-Head Verification
+name: Checkout PayOS Web Self-Hosted Exact-Head Verification
 
 on:
   push:
