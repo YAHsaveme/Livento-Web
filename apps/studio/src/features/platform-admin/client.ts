@@ -425,7 +425,7 @@ export async function readCommunications(
   return data;
 }
 
-function adminBase(): string {
+export function adminBase(): string {
   const env = (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env;
   return (env?.VITE_LIVENTO_API_BASE_URL || "/api/v1").replace(/\/$/, "");
 }
