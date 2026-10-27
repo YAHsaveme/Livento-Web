@@ -26,6 +26,7 @@ export interface Avatar {
   status: AvatarStatus;
   sort_order: number;
   min_plan_code: string | null;
+  owner_tenant_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -52,6 +53,7 @@ export interface AvatarForm {
   tier: string;
   sort_order: string;
   min_plan_code: string;
+  owner_tenant_id: string;
   reason: string;
 }
 export type AvatarFormField = keyof AvatarForm;
@@ -135,6 +137,10 @@ export function avatarFormErrors(
   if (plan && !/^[a-z][a-z0-9_-]{1,49}$/.test(plan))
     errors.min_plan_code =
       "Mã gói không chứa khoảng trắng, tối đa 64 ký tự. Để trống nếu áp dụng mọi gói.";
+  const owner = form.owner_tenant_id.trim();
+  if (mode === "create" && owner && !isAvatarUUID(owner))
+    errors.owner_tenant_id =
+      "Mã workspace phải là UUID (để trống nếu avatar dùng chung cho mọi user).";
   const reason = form.reason.trim();
   if (runes(reason) < 3 || runes(reason) > 64 || hasControl(reason))
     errors.reason = "Lý do từ 3 đến 64 ký tự.";
@@ -154,6 +160,7 @@ export const emptyAvatarForm = (): AvatarForm => ({
   tier: "standard",
   sort_order: "100",
   min_plan_code: "",
+  owner_tenant_id: "",
   reason: "",
 });
 export const avatarToForm = (a: Avatar): AvatarForm => ({
@@ -169,6 +176,7 @@ export const avatarToForm = (a: Avatar): AvatarForm => ({
   tier: a.tier,
   sort_order: String(a.sort_order),
   min_plan_code: a.min_plan_code ?? "",
+  owner_tenant_id: a.owner_tenant_id ?? "",
   reason: "",
 });
 
@@ -193,6 +201,7 @@ export interface AvatarWriteBody {
   tier: string;
   sort_order: number;
   min_plan_code: string | null;
+  owner_tenant_id?: string;
   reason: string;
   expected_updated_at?: string;
 }
@@ -217,8 +226,11 @@ export function avatarWriteBody(
     min_plan_code: form.min_plan_code.trim() || null,
     reason: form.reason.trim(),
   };
-  if (mode === "create") body.slug = form.slug.trim();
-  else {
+  if (mode === "create") {
+    body.slug = form.slug.trim();
+    const owner = form.owner_tenant_id.trim();
+    if (owner) body.owner_tenant_id = owner.toLowerCase();
+  } else {
     if (!expectedUpdatedAt || !isAdminTimestamp(expectedUpdatedAt))
       throw new Error("AVATAR_FORM_INVALID");
     body.expected_updated_at = expectedUpdatedAt;
@@ -250,8 +262,9 @@ export function avatarStatusBody(
 const nullableString = (v: unknown): v is string | null => v === null || typeof v === "string";
 export function parseAvatar(value: unknown): Avatar {
   if (!isObject(value)) throw new Error("INVALID_AVATAR");
-  const v = value;
+  const { owner_tenant_id: ownerRaw = null, ...v } = value;
   if (
+    !(ownerRaw === null || isAvatarUUID(ownerRaw)) ||
     !hasExactKeys(v, [
       "id",
       "slug",
@@ -314,6 +327,7 @@ export function parseAvatar(value: unknown): Avatar {
     status: v.status,
     sort_order: v.sort_order as number,
     min_plan_code: v.min_plan_code,
+    owner_tenant_id: ownerRaw === null ? null : ownerRaw.toLowerCase(),
     created_at: v.created_at,
     updated_at: v.updated_at,
   };
@@ -390,6 +404,7 @@ export const avatarErrorFields = [
   "tier",
   "sort_order",
   "min_plan_code",
+  "owner_tenant_id",
   "reason",
   "expected_updated_at",
   "status",
@@ -425,6 +440,8 @@ const fieldCodeMessages: Record<string, string> = {
   AVATAR_EXPECTED_REQUIRED: "Thiếu mốc cập nhật; hãy tải lại avatar.",
   AVATAR_STATUS_INVALID: "Trạng thái không hợp lệ.",
   AVATAR_IMMUTABLE_FIELD: "Trường này không được thay đổi sau khi tạo.",
+  AVATAR_OWNER_INVALID: "Mã workspace không đúng định dạng UUID.",
+  AVATAR_OWNER_UNKNOWN: "Không có workspace nào có mã này.",
 };
 export const avatarFieldErrorMessage = (code: string) =>
   fieldCodeMessages[code] ?? "Giá trị này bị máy chủ từ chối.";

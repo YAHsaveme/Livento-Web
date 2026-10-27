@@ -28,6 +28,7 @@ const base = (n: number, patch: Partial<Avatar>): Avatar => ({
   status: "active",
   sort_order: n * 10,
   min_plan_code: null,
+  owner_tenant_id: null,
   created_at: at(0),
   updated_at: at(n),
   ...patch,
@@ -61,6 +62,8 @@ export const mockAvatarSeed = (): Avatar[] => [
   }),
 ];
 const knownPlans = new Set(["starter", "growth", "pro"]);
+export const mockKnownOwner = "2734ae9b-656b-4f77-85cc-9839124fc161";
+const knownOwners = new Set([mockKnownOwner]);
 
 export function createMockAvatarApi(seed: Avatar[] = mockAvatarSeed()): AvatarApi {
   const rows = new Map(seed.map((a) => [a.id, a]));
@@ -110,6 +113,10 @@ export function createMockAvatarApi(seed: Avatar[] = mockAvatarSeed()): AvatarAp
       if ([...rows.values()].some((a) => a.slug === body.slug))
         throw new AvatarApiError(409, "AVATAR_SLUG_TAKEN");
       check(body);
+      if (body.owner_tenant_id && !knownOwners.has(body.owner_tenant_id))
+        throw new AvatarApiError(400, "AVATAR_INVALID", {
+          owner_tenant_id: "AVATAR_OWNER_UNKNOWN",
+        });
       const n = rows.size + 1;
       const row: Avatar = {
         ...base(n, {}),
@@ -127,6 +134,7 @@ export function createMockAvatarApi(seed: Avatar[] = mockAvatarSeed()): AvatarAp
         status: "hidden",
         sort_order: body.sort_order,
         min_plan_code: body.min_plan_code,
+        owner_tenant_id: body.owner_tenant_id ?? null,
         created_at: stamp(),
         updated_at: at(tick),
       };

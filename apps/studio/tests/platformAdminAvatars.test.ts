@@ -20,7 +20,11 @@ import {
   type AvatarForm,
 } from "../src/features/platform-admin/avatarContracts.ts";
 import { createAvatarWorkflow } from "../src/features/platform-admin/avatarWorkflow.ts";
-import { createMockAvatarApi, mockAvatarSeed } from "../src/features/platform-admin/avatarMock.ts";
+import {
+  createMockAvatarApi,
+  mockAvatarSeed,
+  mockKnownOwner,
+} from "../src/features/platform-admin/avatarMock.ts";
 
 const at = "2026-10-20T03:00:00.000Z";
 const avatar = (patch: Record<string, unknown> = {}) => ({
@@ -38,6 +42,7 @@ const avatar = (patch: Record<string, unknown> = {}) => ({
   status: "active",
   sort_order: 10,
   min_plan_code: null,
+  owner_tenant_id: null,
   created_at: at,
   updated_at: at,
   ...patch,
@@ -465,4 +470,47 @@ test("the screen is wired for every admin, hides provider_ref outside the form, 
   const avatarsView = source("views/AvatarsView.tsx");
   assert.match(avatarsView, /panelTrigger/);
   assert.match(avatarsView, /panelTrigger\.current\?\.focus\(\)/);
+});
+
+test("private avatar: owner is optional in replies, only sent on create, and the mock refuses unknown workspaces", async () => {
+  const { owner_tenant_id: _drop, ...legacy } = avatar();
+  assert.equal(parseAvatar(legacy).owner_tenant_id, null);
+  const owner = "2734AE9B-656B-4F77-85CC-9839124FC161";
+  assert.equal(
+    parseAvatar(avatar({ owner_tenant_id: owner })).owner_tenant_id,
+    owner.toLowerCase(),
+  );
+  assert.throws(() => parseAvatar(avatar({ owner_tenant_id: "nope" })), /INVALID_AVATAR/);
+  assert.deepEqual(avatarFormErrors(valid({ owner_tenant_id: "nope" }), "create"), {
+    owner_tenant_id: "Mã workspace phải là UUID (để trống nếu avatar dùng chung cho mọi user).",
+  });
+  assert.equal(avatarWriteBody(valid(), "create").owner_tenant_id, undefined);
+  assert.equal(
+    avatarWriteBody(valid({ owner_tenant_id: ` ${owner} ` }), "create").owner_tenant_id,
+    owner.toLowerCase(),
+  );
+  assert.equal(
+    avatarWriteBody(valid({ owner_tenant_id: owner }), "edit", at).owner_tenant_id,
+    undefined,
+  );
+  assert.equal(
+    avatarFieldErrorMessage("AVATAR_OWNER_UNKNOWN"),
+    "Không có workspace nào có mã này.",
+  );
+  const api = createMockAvatarApi(mockAvatarSeed());
+  const signal = new AbortController().signal;
+  const body = avatarWriteBody(
+    valid({ slug: "rieng-minh-thy", owner_tenant_id: mockKnownOwner }),
+    "create",
+  );
+  assert.equal((await api.create(body, "k1", signal)).owner_tenant_id, mockKnownOwner);
+  await assert.rejects(
+    api.create(
+      { ...body, slug: "khac", owner_tenant_id: "00000000-0000-4000-8000-000000000000" },
+      "k2",
+      signal,
+    ),
+    (error) =>
+      error instanceof AvatarApiError && error.fields.owner_tenant_id === "AVATAR_OWNER_UNKNOWN",
+  );
 });
