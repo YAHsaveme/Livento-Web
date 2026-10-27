@@ -153,8 +153,8 @@ export function LiveSessionsView({ token, mock }: { token: string; mock: boolean
             “{target.title || target.id.slice(0, 8)}” đang ở trạng thái{" "}
             <strong>{liveSessionStatusLabel[target.status]}</strong>, cập nhật{" "}
             {sinceLabel(target.updated_at)}.
-            {target.status === "live"
-              ? " Nếu khách đang phát thật, buổi live sẽ bị dừng ngay."
+            {target.status === "live" || target.status === "paused"
+              ? " Chỉ kết thúc được nếu phiên đã treo; phiên đang chạy thật sẽ bị từ chối."
               : ""}{" "}
             Việc này không hoàn tác được.
           </p>
