@@ -69,3 +69,10 @@ export function facebookConnectionStatus(connection: PlatformOAuthConnection) {
     message: blockedMessage(access),
   };
 }
+
+/** A Page whose access was removed on Facebook is marked disconnected by the server; it is not listed at all. */
+export const isRemovedFacebookConnection = (connection: PlatformOAuthConnection) =>
+  connection.platform === "facebook" && connection.status === "disconnected";
+
+export const withoutRemovedFacebookConnections = (connections: PlatformOAuthConnection[]) =>
+  connections.filter((connection) => !isRemovedFacebookConnection(connection));
