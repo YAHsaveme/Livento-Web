@@ -42,13 +42,7 @@ export const publicHomepageSchema = {
   description:
     "Chuẩn bị sản phẩm, chọn một Người dẫn AI và kiểm tra phiên Facebook Live trước khi phát.",
   provider: { "@type": "Organization", name: "LIVENTO" },
-  offers: publicMinutePacks.map((pack) => ({
-    "@type": "Offer",
-    name: `${pack.name}: ${pack.minutes} phút`,
-    description: `Có hạn ${pack.validityLabel} từ lúc thanh toán thành công. Phút còn dư hết hạn cùng gói, không cộng dồn và không hoàn tiền.`,
-    price: pack.priceVnd,
-    priceCurrency: "VND",
-  })),
+  // No offers: prices come from the customer plan API and must not drift from a hard-coded copy.
 };
 
 export const publicFAQs = [
