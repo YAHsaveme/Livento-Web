@@ -145,6 +145,7 @@ const endpoints = [
   "audit-security",
   "avatars",
   "live-sessions",
+  "tts-endpoint",
   "support-cases",
   "support-cases/summary",
   "support-cases/71000000-0000-4000-8000-000000000001",
@@ -163,6 +164,16 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
   const limit = Number(params.get("limit") || 25);
   const offset = Number(params.get("offset") || 0);
   const paged = { limit, offset };
+  if (endpoint === "tts-endpoint")
+    return {
+      base_url: "http://203.0.113.9:52226",
+      source: scenario === "empty" || scenario === "measured-zero" ? "env" : "override",
+      env_base_url: "http://203.0.113.1:8000",
+      updated_by: scenario === "empty" || scenario === "measured-zero" ? null : "operator",
+      updated_at:
+        scenario === "empty" || scenario === "measured-zero" ? null : "2026-10-08T01:00:00.000Z",
+      reachable: true,
+    };
   if (endpoint === "live-sessions")
     return {
       sessions:

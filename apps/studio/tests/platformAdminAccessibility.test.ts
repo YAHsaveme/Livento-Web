@@ -1,5 +1,5 @@
 import { parseAvatarList } from "../src/features/platform-admin/avatarContracts.ts";
-import { parseLiveSessions } from "../src/features/platform-admin/opsApi.ts";
+import { parseLiveSessions, parseTtsEndpoint } from "../src/features/platform-admin/opsApi.ts";
 import assert from "node:assert/strict";
 import { parseAdminSessionCosts } from "../src/features/platform-admin/sessionCostContracts.ts";
 import { readFileSync } from "node:fs";
@@ -1272,6 +1272,7 @@ function navigationKeyboardHarness(
     "livestream",
     "ai-quality",
     "live-sessions",
+    "tts-endpoint",
     "notifications",
     "credit-costs",
     "avatars",
@@ -1479,6 +1480,7 @@ test("M8 synthetic route fixtures satisfy the real delivered contracts for every
     "audit-security": contracts.parseAuditSecurity,
     avatars: parseAvatarList,
     "live-sessions": parseLiveSessions,
+    "tts-endpoint": parseTtsEndpoint,
     "support-cases": supportContracts.parseSupportPage,
     "support-cases/summary": supportContracts.parseSupportSummary,
     [supportCase]: supportContracts.parseSupportCase,

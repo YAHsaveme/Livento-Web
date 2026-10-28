@@ -5,6 +5,11 @@ import { resolve } from "node:path";
 import {
   OpsApiError,
   changeAdminPassword,
+  changeTtsEndpoint,
+  clearTtsEndpoint,
+  parseTtsEndpoint,
+  readTtsEndpoint,
+  ttsAddressProblem,
   forceEndLiveSession,
   opsErrorMessage,
   parseLiveSessions,
@@ -167,13 +172,14 @@ test("server errors map to plain Vietnamese and hide raw bodies", async () => {
 
 test("menu lists both new entries once and the views confirm before ending a session", () => {
   const nav = source("AdminNavigation.tsx");
-  for (const id of ["live-sessions", "account"]) {
+  for (const id of ["live-sessions", "account", "tts-endpoint"]) {
     assert.equal(nav.split(`["${id}", `).length - 1, 1, `${id} must be one menu item`);
     assert.equal(nav.split(`"${id}"`).length - 1, 2, `${id} must be in exactly one menu group`);
   }
   const dashboard = source("PlatformAdminDashboard.tsx");
   assert.match(dashboard, /activeView === "live-sessions"/);
   assert.match(dashboard, /activeView === "account"/);
+  assert.match(dashboard, /activeView === "tts-endpoint"/);
   const view = source("views/LiveSessionsView.tsx");
   assert.match(view, /role="alertdialog"/);
   assert.match(view, /Xác nhận kết thúc/);
@@ -181,4 +187,89 @@ test("menu lists both new entries once and the views confirm before ending a ses
   const account = source("views/AdminAccountView.tsx");
   assert.match(account, /type="password"/g);
   assert.ok(!/localStorage|sessionStorage/.test(account), "passwords must stay in component state");
+});
+
+const tts = (patch: Record<string, unknown> = {}) => ({
+  base_url: "http://203.0.113.9:52226",
+  source: "override",
+  env_base_url: "http://203.0.113.1:1",
+  updated_by: "operator",
+  updated_at: "2026-10-28T01:00:00+00:00",
+  reachable: true,
+  ...patch,
+});
+
+test("TTS endpoint parser is strict", () => {
+  assert.equal(parseTtsEndpoint(tts()).source, "override");
+  assert.equal(
+    parseTtsEndpoint(tts({ source: "env", updated_by: null, updated_at: null })).source,
+    "env",
+  );
+  for (const bad of [
+    null,
+    [],
+    tts({ extra: 1 }),
+    tts({ base_url: "" }),
+    tts({ base_url: "x".repeat(201) }),
+    tts({ source: "other" }),
+    tts({ reachable: "yes" }),
+    tts({ updated_at: "yesterday" }),
+    tts({ updated_by: 5 }),
+  ])
+    assert.throws(() => parseTtsEndpoint(bad), /INVALID_TTS_ENDPOINT/);
+});
+
+test("TTS address check accepts http(s)://host:port only", () => {
+  assert.equal(ttsAddressProblem("http://203.0.113.9:52226"), "");
+  assert.equal(ttsAddressProblem(" https://gpu.example.com "), "");
+  for (const bad of [
+    "",
+    "203.0.113.9:1",
+    "ftp://x",
+    "http://x/path",
+    "http://u@x",
+    "http://a b",
+    `http://${"a".repeat(200)}`,
+  ])
+    assert.notEqual(ttsAddressProblem(bad), "", bad);
+});
+
+test("TTS endpoint client uses GET, PUT with a body and DELETE without one", async () => {
+  const original = globalThis.fetch;
+  const calls: { url: string; init: RequestInit }[] = [];
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    calls.push({ url: String(url), init });
+    return Response.json(tts());
+  }) as typeof fetch;
+  const signal = new AbortController().signal;
+  try {
+    assert.equal((await readTtsEndpoint(token(), signal)).reachable, true);
+    await changeTtsEndpoint(token(), " http://203.0.113.9:52226 ", signal);
+    await clearTtsEndpoint(token(), signal);
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.deepEqual(
+    calls.map((c) => c.init.method),
+    ["GET", "PUT", "DELETE"],
+  );
+  assert.ok(calls.every((c) => c.url.endsWith("/platform-admin/tts-endpoint")));
+  assert.deepEqual(JSON.parse(String(calls[1].init.body)), {
+    base_url: "http://203.0.113.9:52226",
+  });
+  assert.equal(calls[0].init.body, undefined);
+  assert.equal(calls[2].init.body, undefined);
+});
+
+test("TTS errors have plain messages and the view confirms before changing", () => {
+  assert.match(opsErrorMessage(new OpsApiError(422, "TTS_ENDPOINT_UNREACHABLE")), /không trả lời/);
+  assert.match(opsErrorMessage(new OpsApiError(422, "TTS_ENDPOINT_INVALID")), /IP:cổng/);
+  assert.match(opsErrorMessage(new OpsApiError(503, "TTS_ENDPOINT_UNAVAILABLE")), /Runtime/);
+  const view = source("views/TtsEndpointView.tsx");
+  assert.match(view, /role="alertdialog"/);
+  assert.match(view, /Xác nhận đổi/);
+  assert.match(view, /tabIndex=\{-1\}/);
+  assert.match(view, /dialog\.current\?\.focus\(\)/);
+  assert.match(view, /opener\.current\.focus\(\)/);
+  assert.ok(!/localStorage|sessionStorage/.test(view));
 });

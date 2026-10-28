@@ -72,6 +72,7 @@ import { AuditSecurityView } from "./views/AuditSecurityView";
 import { AvatarsView } from "./views/AvatarsView";
 import { AdminAccountView } from "./views/AdminAccountView";
 import { LiveSessionsView } from "./views/LiveSessionsView";
+import { TtsEndpointView } from "./views/TtsEndpointView";
 import { ErrorBoundary } from "../../studio/StudioFaults";
 import { CommunicationsPanel } from "./views/CommunicationsPanel";
 import { CreditCostsView } from "./views/CreditCostsView";
@@ -1463,6 +1464,11 @@ export function PlatformAdminDashboard() {
           {activeView === "live-sessions" ? (
             <ErrorBoundary label="Phiên live treo">
               <LiveSessionsView key={token} token={token} mock={Boolean(mock)} />
+            </ErrorBoundary>
+          ) : null}
+          {activeView === "tts-endpoint" ? (
+            <ErrorBoundary label="Máy chủ giọng nói">
+              <TtsEndpointView key={token} token={token} mock={Boolean(mock)} />
             </ErrorBoundary>
           ) : null}
           {activeView === "account" ? (
