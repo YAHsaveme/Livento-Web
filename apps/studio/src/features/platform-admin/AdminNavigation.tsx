@@ -10,6 +10,7 @@ export const adminNavigationItems = [
   ["livestream", "Livestream"],
   ["ai-quality", "Chất lượng AI"],
   ["live-sessions", "Phiên live treo"],
+  ["tts-endpoint", "Máy chủ giọng nói"],
   ["notifications", "Thông báo"],
   ["credit-costs", "Credit & chi phí"],
   ["avatars", "Avatar"],
@@ -54,7 +55,7 @@ export const adminNavigationGroups = [
   {
     id: "operations",
     label: "Vận hành",
-    items: pick("livestream", "live-sessions", "ai-quality", "notifications"),
+    items: pick("livestream", "live-sessions", "tts-endpoint", "ai-quality", "notifications"),
   },
   { id: "credit", label: null, items: pick("credit-costs") },
   {

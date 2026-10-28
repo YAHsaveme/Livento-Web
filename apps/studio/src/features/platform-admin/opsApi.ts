@@ -64,7 +64,7 @@ export function parseLiveSessions(raw: unknown): LiveSession[] {
 async function opsRequest(
   token: string,
   path: string,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   signal: AbortSignal,
   body?: unknown,
 ): Promise<unknown> {
@@ -156,6 +156,67 @@ export async function changeAdminPassword(
   if (!isRecord(out) || out.changed !== true) throw new Error("MISMATCHED_RESPONSE_SCOPE");
 }
 
+export interface TtsEndpoint {
+  base_url: string;
+  source: "override" | "env";
+  env_base_url: string;
+  updated_by: string | null;
+  updated_at: string | null;
+  reachable: boolean;
+}
+
+export function parseTtsEndpoint(raw: unknown): TtsEndpoint {
+  if (
+    !isRecord(raw) ||
+    !hasOnly(raw, [
+      "base_url",
+      "source",
+      "env_base_url",
+      "updated_by",
+      "updated_at",
+      "reachable",
+    ]) ||
+    typeof raw.base_url !== "string" ||
+    raw.base_url.length < 1 ||
+    raw.base_url.length > 200 ||
+    (raw.source !== "override" && raw.source !== "env") ||
+    typeof raw.env_base_url !== "string" ||
+    raw.env_base_url.length > 200 ||
+    !(
+      raw.updated_by === null ||
+      (typeof raw.updated_by === "string" && raw.updated_by.length <= 100)
+    ) ||
+    !(raw.updated_at === null || validTime(raw.updated_at)) ||
+    typeof raw.reachable !== "boolean"
+  )
+    throw new Error("INVALID_TTS_ENDPOINT");
+  return raw as unknown as TtsEndpoint;
+}
+
+/** Light check before sending; the Runtime is the authority and also probes the server. */
+export function ttsAddressProblem(input: string): string {
+  const value = input.trim();
+  if (!value) return "Nhập địa chỉ máy chủ giọng nói.";
+  if (value.length > 200 || /\s/.test(value))
+    return "Địa chỉ không được có khoảng trắng và tối đa 200 ký tự.";
+  if (!/^https?:\/\/[^/?#@]+$/i.test(value))
+    return "Địa chỉ cần có dạng http://IP:cổng, ví dụ http://203.0.113.9:52226.";
+  return "";
+}
+
+export async function readTtsEndpoint(token: string, signal: AbortSignal) {
+  return parseTtsEndpoint(await opsRequest(token, "tts-endpoint", "GET", signal));
+}
+
+export async function changeTtsEndpoint(token: string, baseUrl: string, signal: AbortSignal) {
+  return parseTtsEndpoint(
+    await opsRequest(token, "tts-endpoint", "PUT", signal, { base_url: baseUrl.trim() }),
+  );
+}
+
+export async function clearTtsEndpoint(token: string, signal: AbortSignal) {
+  return parseTtsEndpoint(await opsRequest(token, "tts-endpoint", "DELETE", signal));
+}
 const messages: Record<string, string> = {
   LIVE_SESSION_NOT_FOUND: "Không tìm thấy phiên này nữa.",
   LIVE_SESSION_ALREADY_ENDED: "Phiên này đã kết thúc rồi.",
@@ -167,6 +228,13 @@ const messages: Record<string, string> = {
   PASSWORD_CURRENT_WRONG: "Mật khẩu hiện tại chưa đúng.",
   PASSWORD_CONFLICT: "Mật khẩu vừa được đổi ở nơi khác. Tải lại trang rồi thử lại.",
   PASSWORD_UNAVAILABLE: "Chưa lưu được mật khẩu. Mật khẩu cũ vẫn dùng được, thử lại sau.",
+  TTS_ENDPOINT_INVALID:
+    "Địa chỉ chưa hợp lệ. Dạng đúng: http://IP:cổng (không dùng localhost hay địa chỉ nội bộ).",
+  TTS_ENDPOINT_UNREACHABLE:
+    "Máy chủ giọng nói ở địa chỉ này không trả lời. Kiểm tra GPU đã chạy, đúng IP và cổng rồi thử lại. Địa chỉ cũ vẫn được giữ.",
+  TTS_ENDPOINT_NOT_REMOTE: "Runtime không dùng máy chủ giọng nói riêng nên không đổi được.",
+  TTS_ENDPOINT_UNAVAILABLE:
+    "Chưa kết nối được Runtime hoặc chức năng chưa bật. Thử lại sau ít phút.",
   PLATFORM_ADMIN_RATE_LIMITED: "Thử quá nhiều lần. Đợi một phút rồi thử lại.",
 };
 
