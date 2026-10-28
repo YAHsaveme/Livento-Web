@@ -46,7 +46,7 @@
       ]
     },
     {
-      "source": "/ve-livento",
+      "source": "/(ve-livento/?)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -79,7 +79,7 @@
       ]
     },
     {
-      "source": "/bao-mat",
+      "source": "/(bao-mat/?)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -112,7 +112,7 @@
       ]
     },
     {
-      "source": "/dieu-khoan",
+      "source": "/(dieu-khoan/?)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -145,7 +145,7 @@
       ]
     },
     {
-      "source": "/lien-he",
+      "source": "/(lien-he/?)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -178,7 +178,7 @@
       ]
     },
     {
-      "source": "/tro-giup",
+      "source": "/(tro-giup/?)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -675,7 +675,7 @@
       ]
     },
     {
-      "source": "/san-pham",
+      "source": "/(san-pham/?)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -708,7 +708,7 @@
       ]
     },
     {
-      "source": "/kol-ai",
+      "source": "/(kol-ai/?)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -737,15 +737,11 @@
         {
           "key": "Cross-Origin-Opener-Policy",
           "value": "same-origin"
-        },
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, follow"
         }
       ]
     },
     {
-      "source": "/tai-ung-dung",
+      "source": "/(tai-ung-dung/?)",
       "headers": [
         {
           "key": "Content-Security-Policy",
@@ -774,10 +770,6 @@
         {
           "key": "Cross-Origin-Opener-Policy",
           "value": "same-origin"
-        },
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, follow"
         }
       ]
     },
@@ -1427,7 +1419,7 @@
       ]
     },
     {
-      "source": "/((?!(?:(?:)|(?:ve-livento)|(?:bao-mat)|(?:dieu-khoan)|(?:lien-he)|(?:tro-giup)|(?:[dD][aA][nN][gG]-[nN][hH][aA][pP]/?)|(?:[dD][aA][nN][gG]-[kK][yY]/?)|(?:[tT][hH][aA][mM]-[gG][iI][aA]/?)|(?:[qQ][uU][eE][nN]-[mM][aA][tT]-[kK][hH][aA][uU]/?)|(?:[tT][hH][aA][nN][hH]-[tT][oO][aA][nN]/?)|(?:[tT][hH][aA][nN][hH]-[tT][oO][aA][nN]/[kK][eE][tT]-[qQ][uU][aA]/?)|(?:[tT][iI][kK][tT][oO][kK]/[oO][aA][uU][tT][hH]/[cC][aA][lL][lL][bB][aA][cC][kK]/?)|(?:[pP][lL][aA][tT][fF][oO][rR][mM][sS]/[oO][aA][uU][tT][hH]/[cC][aA][lL][lL][bB][aA][cC][kK]/?)|(?:studio(?:/.*)?)|(?:[vV][aA][nN]-[hH][aA][nN][hH]-[aA][iI]/?)|(?:[qQ][uU][aA][nN]-[tT][rR][iI]-[hH][eE]-[tT][hH][oO][nN][gG]/?)|(?:[sS][tT][uU][dD][iI][oO]-[lL][aA][yY][oO][uU][tT](?:[.][hH][tT][mM][lL])?/?)|(?:san-pham)|(?:kol-ai)|(?:tai-ung-dung)|(?:huong-dan/.*)|(?:legal/privacy(?:[.]html)?)|(?:legal/terms(?:[.]html)?)|(?:legal/data-deletion(?:[.]html)?)|(?:legal/deletion(?:[.]html)?)|(?:brand/official/.*[.]svg)|(?:brand/derived/.*)|(?:email/logo[.]png)|(?:pwa/.*[.]png)|(?:favicon[.]ico)|(?:favicon-.*[.]png)|(?:sw[.]js)|(?:manifest[.]webmanifest)|(?:robots[.]txt)|(?:sitemap[.]xml)|(?:assets(?:/.*)?)|(?:(?:avatars(?:/.*)?|healthz|api(?:/.*)?)))$).*)",
+      "source": "/((?!(?:(?:)|(?:ve-livento/?)|(?:bao-mat/?)|(?:dieu-khoan/?)|(?:lien-he/?)|(?:tro-giup/?)|(?:[dD][aA][nN][gG]-[nN][hH][aA][pP]/?)|(?:[dD][aA][nN][gG]-[kK][yY]/?)|(?:[tT][hH][aA][mM]-[gG][iI][aA]/?)|(?:[qQ][uU][eE][nN]-[mM][aA][tT]-[kK][hH][aA][uU]/?)|(?:[tT][hH][aA][nN][hH]-[tT][oO][aA][nN]/?)|(?:[tT][hH][aA][nN][hH]-[tT][oO][aA][nN]/[kK][eE][tT]-[qQ][uU][aA]/?)|(?:[tT][iI][kK][tT][oO][kK]/[oO][aA][uU][tT][hH]/[cC][aA][lL][lL][bB][aA][cC][kK]/?)|(?:[pP][lL][aA][tT][fF][oO][rR][mM][sS]/[oO][aA][uU][tT][hH]/[cC][aA][lL][lL][bB][aA][cC][kK]/?)|(?:studio(?:/.*)?)|(?:[vV][aA][nN]-[hH][aA][nN][hH]-[aA][iI]/?)|(?:[qQ][uU][aA][nN]-[tT][rR][iI]-[hH][eE]-[tT][hH][oO][nN][gG]/?)|(?:[sS][tT][uU][dD][iI][oO]-[lL][aA][yY][oO][uU][tT](?:[.][hH][tT][mM][lL])?/?)|(?:san-pham/?)|(?:kol-ai/?)|(?:tai-ung-dung/?)|(?:huong-dan/.*)|(?:legal/privacy(?:[.]html)?)|(?:legal/terms(?:[.]html)?)|(?:legal/data-deletion(?:[.]html)?)|(?:legal/deletion(?:[.]html)?)|(?:brand/official/.*[.]svg)|(?:brand/derived/.*)|(?:email/logo[.]png)|(?:pwa/.*[.]png)|(?:favicon[.]ico)|(?:favicon-.*[.]png)|(?:sw[.]js)|(?:manifest[.]webmanifest)|(?:robots[.]txt)|(?:sitemap[.]xml)|(?:assets(?:/.*)?)|(?:(?:avatars(?:/.*)?|healthz|api(?:/.*)?)))$).*)",
       "headers": [
         {
           "key": "Content-Security-Policy",

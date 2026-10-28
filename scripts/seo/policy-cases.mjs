@@ -30,12 +30,16 @@ export const privateCases = [
     referrer: "no-referrer",
     static: true,
   },
-  { id: "PF-09", paths: ["/kol-ai"], robots: "noindex, follow" },
   { id: "PF-10", paths: ["/no-such-page"], robots: "noindex" },
 ];
 export const publicPaths = ["/", "/ve-livento", "/bao-mat", "/dieu-khoan", "/lien-he", "/tro-giup"];
 // Indexable (no X-Robots-Tag) but not listed in the sitemap.
-export const indexableNotInSitemap = ["/san-pham"];
+export const indexableNotInSitemap = ["/san-pham", "/kol-ai", "/tai-ung-dung"];
+// Trailing-slash variants answer with the same headers as the canonical public pages.
+export const trailingSlashPaths = [
+  ...publicPaths.filter((p) => p !== "/"),
+  ...indexableNotInSitemap,
+].map((p) => `${p}/`);
 export const legalPaths = ["privacy", "terms", "data-deletion", "deletion"].map(
   (p) => `/legal/${p}.html`,
 );
