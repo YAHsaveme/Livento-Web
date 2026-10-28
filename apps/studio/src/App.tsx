@@ -1,3 +1,7 @@
+import {
+  type WorkspaceCapability,
+  workspaceCapabilities,
+} from "./components/workspace/workspaceCapabilities";
 import { canEditAIHost } from "./components/aiHostProfileRules";
 import { customerApi } from "./customer/api";
 import { CreditChip } from "./components/CreditChip";
@@ -484,10 +488,21 @@ function MerchantApp() {
   const activeConfig =
     configs.find((config) => config.id === selectedStream.ai_host_config_id) || configs[0];
   const activeModuleMeta = modules.find((item) => item.key === activeModule) || modules[0];
-  const currentRole = members.find((member) => member.user_id === api.userID)?.role;
-  const canOperate = currentRole === "owner" || currentRole === "admin" || connection === "mock";
-  const canManageStreams =
-    currentRole === "owner" || currentRole === "admin" || connection === "mock";
+  const activeMember =
+    members.find(
+      (member) => member.tenant_id === activeTenantID && member.user_id === api.userID,
+    ) ?? null;
+  const activeWorkspace = workspaces.find((workspace) => workspace.id === activeTenantID) ?? null;
+  const currentRole = activeMember?.role;
+  const capabilities = workspaceCapabilities(currentRole);
+  const can = (capability: WorkspaceCapability) =>
+    connection === "mock" || capabilities.has(capability);
+  // Shared operator surfaces expose all four write families.
+  const canOperate =
+    can("stream.manage") &&
+    can("aiRuntime.operate") &&
+    can("platform.manage") &&
+    can("aiHost.edit");
 
   const studioMetrics = useMemo<LiveMetric[]>(() => {
     const liveCount = streams.filter((stream) => stream.status === "live").length;
@@ -996,7 +1011,9 @@ function MerchantApp() {
       api.listLiveKitEgress(tenantID, sessionID, true),
       api.getAnalyticsViewers(tenantID, sessionID),
       api.listBroadcastDestinations(tenantID),
-      canManageStreams ? api.listCommentRelayGrants(tenantID, sessionID) : Promise.resolve([]),
+      can("platform.manage")
+        ? api.listCommentRelayGrants(tenantID, sessionID)
+        : Promise.resolve([]),
       api.getSessionCommentReadiness(tenantID, sessionID),
       api.getLiveAvatarHealth(tenantID),
       api.getLiveAvatarSession(tenantID, sessionID),
@@ -1448,7 +1465,7 @@ function MerchantApp() {
                     tenantID={activeTenantID}
                     stream={selectedStream}
                     runtimeKey={runtimeSession?.id}
-                    canOperate={canManageStreams}
+                    canOperate={can("aiRuntime.operate")}
                     busyAction={busyAction}
                     onCommand={runRescueCommand}
                     onForceEmergencyStop={() =>
@@ -1481,7 +1498,7 @@ function MerchantApp() {
               mediaLibrary={studioMedia}
               sessionAssets={studioAssets}
               snapshotSessionID={studioSnapshotSessionID}
-              canOperate={canManageStreams}
+              canOperate={canOperate}
               busyAction={busyAction}
               onSelectStream={setSelectedStreamID}
               onSelectAvatar={setSelectedAvatarID}
@@ -1565,7 +1582,7 @@ function MerchantApp() {
             sessions={streams}
             selectedSessionID={streams.length > 0 ? selectedStream.id : ""}
             onSelectSession={setSelectedStreamID}
-            canManage={currentRole === "owner" || currentRole === "admin"}
+            canManage={capabilities.has("product.manage")}
           />
         );
       case "ai-host":
@@ -1615,7 +1632,7 @@ function MerchantApp() {
         return (
           <PlatformPanel
             tenantID={activeTenantID}
-            canOperate={canOperate}
+            canOperate={can("platform.manage")}
             connectionsLoading={platformConnectionsLoading}
             connectionsError={platformConnectionsError}
             onReloadConnections={() => {
@@ -1775,7 +1792,7 @@ function MerchantApp() {
                     tenantID={activeTenantID}
                     stream={selectedStream}
                     runtimeKey={runtimeSession?.id}
-                    canOperate={canManageStreams}
+                    canOperate={can("aiRuntime.operate")}
                     busyAction={busyAction}
                     onCommand={runRescueCommand}
                     onForceEmergencyStop={() =>
@@ -1806,11 +1823,22 @@ function MerchantApp() {
     streams.some((stream) =>
       ["preparing", "ready", "live", "paused", "ending"].includes(stream.status),
     );
-  const accountControls = (
+  const topbarAccountControls = (
     <AccountControls
+      variant="topbar"
       workspaces={workspaces}
       activeTenantID={activeTenantID}
       sessionActive={sessionActive}
+      member={activeMember}
+      workspaceName={activeWorkspace?.name}
+    />
+  );
+  const sidebarAccountControls = (
+    <AccountControls
+      variant="sidebar"
+      sessionActive={sessionActive}
+      member={activeMember}
+      workspaceName={activeWorkspace?.name}
     />
   );
   if (studioPhase === "empty") return <WorkspaceOnboarding />;
@@ -1818,7 +1846,8 @@ function MerchantApp() {
     return (
       <>
         <div className="studio-account-strip">
-          {accountControls}
+          {topbarAccountControls}
+          {sidebarAccountControls}
           <CreditChip
             free={creditPlan?.tenantID === activeTenantID && creditPlan.free}
             key={activeTenantID}
@@ -1884,11 +1913,15 @@ function MerchantApp() {
 
   return (
     <div className={activeModule === "live-studio" ? "app-shell app-shell-studio" : "app-shell"}>
+      <a className="public-skip-link" href="#studio-main">
+        Bỏ qua điều hướng
+      </a>
       <Sidebar
         activeModule={activeModule}
         onSelect={setActiveModule}
         connection={connection}
         canOperate={canOperate}
+        accountControls={sidebarAccountControls}
       />
       <div className="app-main">
         <ActionToast message={toast} error={toastError} onClose={() => setToast("")} />
@@ -1947,7 +1980,7 @@ function MerchantApp() {
             />
           }
           connection={connection}
-          accountControls={accountControls}
+          accountControls={topbarAccountControls}
           notifications={
             import.meta.env.VITE_NOTIFICATION_INBOX_ENABLED === "true" &&
             activeTenantID && (
@@ -1979,8 +2012,9 @@ function MerchantApp() {
           tenantID={activeTenantID}
           onClose={() => setFeedbackOpen(false)}
         />
-        <main className="content-grid" aria-live="polite">
+        <main id="studio-main" tabIndex={-1} className="content-grid" aria-live="polite">
           <section
+            data-module={activeModule}
             className={
               activeModule === "live-studio" ? "module-band studio-surface-band" : "module-band"
             }

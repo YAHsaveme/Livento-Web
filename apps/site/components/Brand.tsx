@@ -1,12 +1,30 @@
 import { liventoBrand, routePaths } from "@livento/web-contract";
 import Link from "next/link";
-import liventoLogo from "../../studio/assets/livento-logo.png";
+
 import { CspImage } from "./CspImage";
 
-export function Brand({ compact = false }: { compact?: boolean }) {
+export function Brand({
+  compact = false,
+  inverse = false,
+}: {
+  compact?: boolean;
+  inverse?: boolean;
+}) {
   return (
-    <Link className="brand" href={routePaths.home} aria-label={`Trang chủ ${liventoBrand.name}`}>
-      <CspImage src={liventoLogo} width={42} height={42} alt="" loading="eager" />
+    <Link
+      className={inverse ? "brand brand-inverse" : "brand"}
+      href={routePaths.home}
+      aria-label={`Trang chủ ${liventoBrand.name}`}
+    >
+      <span className="brand-mark-plate" aria-hidden="true">
+        <CspImage
+          src="/brand/official/livento-logoAsset-3.svg"
+          width={33}
+          height={42}
+          alt=""
+          loading="eager"
+        />
+      </span>
       <span>
         <strong>{liventoBrand.name}</strong>
         {!compact && <small>{liventoBrand.descriptor}</small>}

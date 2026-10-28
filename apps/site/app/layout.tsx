@@ -5,12 +5,13 @@ import "./globals.scss";
 import { WebAnalyticsConsent } from "@/components/WebAnalyticsConsent";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://livento.id.vn"),
   title: {
     default: "LIVENTO - Người dẫn AI Livestream cho doanh nghiệp Việt",
     template: "%s | LIVENTO",
   },
   description:
-    "Chuẩn bị, kiểm duyệt và vận hành Người dẫn AI livestream đa nền tảng trong một Studio được hướng dẫn từng bước.",
+    "Chuẩn bị sản phẩm, chọn một Người dẫn AI, nghe thử giọng nói và vận hành Facebook Live trong LIVENTO Studio.",
   applicationName: "LIVENTO",
   robots: { index: false, follow: false },
   referrer: "strict-origin-when-cross-origin",

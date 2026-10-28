@@ -51,10 +51,16 @@ server.stderr.on("data", (x) => (log += x));
 
       // Session switching: toast and activity do not leak between sessions.
       await page.goto(origin + "/studio?module=stream");
+      await page.locator(".studio-project-card").first().waitFor();
+      assert.doesNotMatch(
+        await page.locator(".studio-project-grid").innerText(),
+        /TikTok|YouTube|Tiki|Lazada|Shopee/i,
+        "Customer demo sessions must reflect the Facebook-first release",
+      );
       const sessionA = page.getByRole("button", {
-        name: /TikTok khuyến mãi nhanh - Đêm chăm sóc da/,
+        name: /Facebook chăm sóc da buổi tối/,
       });
-      const sessionB = page.getByRole("button", { name: /YouTube hỏi đáp sản phẩm/ });
+      const sessionB = page.getByRole("button", { name: /Facebook hỏi đáp sản phẩm/ });
       const toast = page.locator(".action-toast");
       const openActivity = async () => {
         await page.getByRole("button", { name: "Hoạt động phiên" }).click();

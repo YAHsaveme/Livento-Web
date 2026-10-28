@@ -113,6 +113,7 @@ test("desktop sidebar is sticky, viewport-height and independently scrollable wi
     "do not stretch the sticky item over a long grid row",
   );
   assert.equal(declarations["overflow-y"], "auto");
+  assert.equal(declarations["overscroll-behavior-y"], "contain");
   assert.equal(declarations["scrollbar-width"], "thin");
   assert.ok(declarations["scrollbar-color"]?.includes("var(--pa-"));
   let shellMinimum = "";
@@ -126,6 +127,23 @@ test("desktop sidebar is sticky, viewport-height and independently scrollable wi
     "100dvh",
     "desktop shell minimum must outrank the later .platform-admin base rule",
   );
+});
+
+test("Admin header and action controls preserve the shared 44px alignment contract", () => {
+  const declarations = (selector: string) => {
+    const result: Record<string, string> = {};
+    overviewCSS.walkRules(selector, (rule: any) =>
+      rule.walkDecls((decl: any) => {
+        result[decl.prop] = decl.value;
+      }),
+    );
+    return result;
+  };
+  assert.equal(declarations(".platform-admin__header-actions")["align-items"], "center");
+  assert.equal(declarations(".platform-admin .platform-admin__theme-control").width, "44px");
+  assert.equal(declarations(".platform-admin .platform-admin__theme-control").height, "44px");
+  assert.equal(declarations(".platform-admin__header-actions > button")["min-height"], "44px");
+  assert.equal(declarations(".platform-admin__filters")["align-items"], "end");
 });
 
 test("navigation selection preserves box geometry and motion includes entry, hover and pressed feedback", () => {
@@ -832,7 +850,7 @@ test("M8 Feedback follow-up requires the exact named combobox and preserves page
 });
 
 test("admin stylesheet covers keyboard, forced colors, reduced motion and commercial typography", () => {
-  assert.match(styles, /font-family:[\s\S]*"Open Sans"/);
+  assert.match(styles, /font-family:\s*var\(--lv-font-sans\)/);
   assert.match(styles, /:focus-visible[\s\S]*outline:\s*3px/);
   assert.match(styles, /platform-admin__skip-link/);
   assert.match(styles, /forced-colors:\s*active/);

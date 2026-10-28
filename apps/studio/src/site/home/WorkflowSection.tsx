@@ -11,14 +11,14 @@ const workflow = [
   {
     step: "02",
     icon: ScanLine,
-    title: "Kết nối kênh bán",
-    text: "Kết nối tài khoản và chọn kênh livestream đã được cấp quyền.",
+    title: "Kết nối Facebook",
+    text: "Kết nối Facebook và kiểm tra quyền truy cập, điểm phát.",
   },
   {
     step: "03",
     icon: Cable,
     title: "Tạo phiên livestream",
-    text: "Chọn avatar và giọng nói cho từng phiên, thêm sản phẩm và chuẩn bị kịch bản.",
+    text: "Chọn một Người dẫn AI, nghe thử giọng nói, thêm sản phẩm và kiểm tra từng phần kịch bản.",
   },
   {
     step: "04",

@@ -1,6 +1,6 @@
 .credit-control {
   --credit-surface: #0a1730;
-  --credit-focus: #5ce1e6;
+  --credit-focus: var(--lv-focus-ring);
   position: relative;
   flex: 0 0 auto;
   color: var(--paper);
@@ -193,8 +193,8 @@
   margin-top: 8px;
   padding: 10px 16px;
   border-radius: 8px;
-  color: #061126;
-  background: #5ce1e6;
+  color: var(--lv-navy);
+  background: var(--lv-mist);
   font-weight: 650;
   text-decoration: none;
 }

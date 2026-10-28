@@ -99,7 +99,7 @@
   border: 0 !important;
 }
 .support-dock {
-  --site-cyan: #5ce1e6;
+  --site-cyan: var(--lv-mist);
   --site-line: rgba(197, 216, 241, 0.17);
   --site-line-strong: rgba(197, 216, 241, 0.32);
   position: fixed;

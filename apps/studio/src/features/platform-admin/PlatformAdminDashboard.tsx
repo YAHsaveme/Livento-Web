@@ -3,7 +3,7 @@ import * as mockData from "./mockData";
 import { CustomerCareView } from "./views/CustomerCareView";
 import { Eye, EyeOff, LogOut, RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import liventoLogo from "../../../assets/livento-logo.png";
+import liventoLogo from "./livento-admin-brand";
 import {
   PlatformReadError,
   loginPlatformAdmin,
@@ -326,20 +326,22 @@ function Metrics({ items }: { items: Metric[] }) {
             <MetricValue metric={item} />
           </dd>
           {(measurementReasons[item.reason || ""] || explanations[item.id]) && (
-            <p className="platform-admin__explanation">
+            <dd className="platform-admin__explanation">
               {measurementReasons[item.reason || ""] || explanations[item.id]}
-            </p>
+            </dd>
           )}
           {item.breakdown && item.breakdown.some((part) => reasons[part.reason]) && (
-            <ul className="platform-admin__breakdown">
-              {item.breakdown
-                .filter((part) => reasons[part.reason])
-                .map((part) => (
-                  <li key={part.reason}>
-                    {reasons[part.reason]}: {part.value}
-                  </li>
-                ))}
-            </ul>
+            <dd className="platform-admin__breakdown">
+              <ul>
+                {item.breakdown
+                  .filter((part) => reasons[part.reason])
+                  .map((part) => (
+                    <li key={part.reason}>
+                      {reasons[part.reason]}: {part.value}
+                    </li>
+                  ))}
+              </ul>
+            </dd>
           )}
         </div>
       ))}
@@ -824,7 +826,7 @@ export function PlatformAdminDashboard() {
           aria-labelledby="admin-login"
         >
           <a href="/" className="platform-admin__brand">
-            <img src={liventoLogo} alt="" width={36} height={36} />
+            <img src={liventoLogo(resolvedTheme)} alt="" width={28} height={36} />
             <span>LIVENTO</span>
           </a>
           <AdminThemeControl theme={resolvedTheme} onChange={changeTheme} />
@@ -934,7 +936,7 @@ export function PlatformAdminDashboard() {
         ) : null}
         <header className="platform-admin__header">
           <a href="/" className="platform-admin__brand">
-            <img src={liventoLogo} alt="" width={32} height={32} />
+            <img src={liventoLogo(resolvedTheme)} alt="" width={25} height={32} />
             <span>LIVENTO</span>
           </a>
           <div className="platform-admin__title">
@@ -1199,11 +1201,11 @@ export function PlatformAdminDashboard() {
                                           <strong>Chưa có dữ liệu</strong>
                                         )}
                                       </dd>
-                                      <p className="platform-admin__explanation">
+                                      <dd className="platform-admin__explanation">
                                         {item.availability === "available"
                                           ? "Giá trị do người vận hành cấu hình, không phải chi tiêu đã quan sát."
                                           : "Chưa cấu hình đầu vào chi phí này."}
-                                      </p>
+                                      </dd>
                                     </div>
                                   ))}
                                 </dl>

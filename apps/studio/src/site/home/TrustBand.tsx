@@ -1,5 +1,5 @@
 const capabilities = [
-  { value: "Đa nền tảng", label: "quản lý các kênh bán tại một nơi" },
+  { value: "Facebook Live", label: "kết nối và kiểm tra trước khi phát" },
   { value: "Kiểm duyệt", label: "kiểm tra nội dung trước khi phản hồi" },
   { value: "Ngân sách", label: "cảnh báo và chủ động điều chỉnh chi phí" },
   { value: "Báo cáo", label: "người xem, tương tác và chi phí rõ ràng" },

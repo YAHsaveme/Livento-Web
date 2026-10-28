@@ -1,5 +1,4 @@
 import { liventoBrand, routePaths } from "@livento/web-contract";
-import liventoLogo from "../../../assets/livento-logo.png";
 
 type BrandProps = {
   compact?: boolean;
@@ -14,7 +13,7 @@ export function Brand({ compact = false, inverse = false }: BrandProps) {
       aria-label={`Trang chủ ${liventoBrand.name}`}
     >
       <span className="site-brand-mark" aria-hidden="true">
-        <img src={liventoLogo} alt="" />
+        <img src="/brand/official/livento-logoAsset-3.svg" alt="" width={33} height={42} />
       </span>
       <span className="site-brand-copy">
         <strong>{liventoBrand.name}</strong>

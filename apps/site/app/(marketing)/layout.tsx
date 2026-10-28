@@ -4,8 +4,10 @@ import { SupportDock } from "@/components/SupportDock";
 
 export default function MarketingLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <div className="marketing-shell">
-      <div className="ambient-signal" aria-hidden="true" />
+    <div className="marketing-shell public-site-shell">
+      <a className="public-skip-link" href="#main-content">
+        Bỏ qua điều hướng
+      </a>
       <SiteHeader />
       {children}
       <SiteFooter />

@@ -12,8 +12,11 @@
     "./routes": "./src/routes.ts",
     "./studio": "./src/studio.ts",
     "./analytics": "./src/analytics.ts",
+    "./visual-media": "./src/visualMedia.ts",
     "./tokens.scss": "./styles/tokens.scss",
-    "./help.scss": "./styles/help.scss"
+    "./help.scss": "./styles/help.scss",
+    "./cinematic-home.scss": "./styles/_cinematic-home.scss",
+    "./public.scss": "./styles/public.scss"
   },
   "files": [
     "src",

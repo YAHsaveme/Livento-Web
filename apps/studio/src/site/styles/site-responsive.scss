@@ -584,7 +584,7 @@
   .payment-result-panel h1 {
     font-size: 30px;
   }
-  .support-dock {
+  .support-dock:not(.livento-assistant) {
     right: 14px;
     bottom: max(14px, env(safe-area-inset-bottom));
     display: flex;

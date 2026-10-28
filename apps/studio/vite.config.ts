@@ -16,14 +16,13 @@ export default defineConfig({
         id: "/",
         name: "LIVENTO AI Livestream Studio",
         short_name: "LIVENTO",
-        description:
-          "Tạo và vận hành Người dẫn AI livestream đa nền tảng cho doanh nghiệp Việt Nam.",
+        description: "Chuẩn bị và vận hành Người dẫn AI livestream bán hàng trên Facebook.",
         lang: "vi",
         start_url: "/",
         scope: "/",
         display: "standalone",
-        background_color: "#061126",
-        theme_color: "#061126",
+        background_color: "#0C1446",
+        theme_color: "#0C1446",
         categories: ["business", "productivity"],
         icons: [
           { src: "/pwa/icon-192.png", sizes: "192x192", type: "image/png" },
@@ -33,6 +32,12 @@ export default defineConfig({
             sizes: "512x512",
             type: "image/png",
             purpose: "maskable",
+          },
+          {
+            src: "/pwa/icon-monochrome-512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "monochrome",
           },
         ],
         shortcuts: [
@@ -60,10 +65,24 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,svg,png,webp,jpg,jpeg,woff2}"],
         // Manifest icons are added explicitly by vite-plugin-pwa. Excluding the
         // public copies here prevents duplicate precache entries.
-        globIgnores: ["pwa/*.png"],
+        globIgnores: ["pwa/*.png", "brand/official/*.svg"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/api\//, /^\/healthz$/, /^\/legal\//, /^\/avatars\//],
+        navigateFallbackDenylist: [
+          /^\/api\//,
+          /^\/healthz$/,
+          /^\/legal\//,
+          /^\/avatars\//,
+          /^\/dang-nhap(?:\/|\?|$)/,
+          /^\/dang-ky(?:\/|\?|$)/,
+          /^\/tham-gia(?:\/|\?|$)/,
+          /^\/quen-mat-khau(?:\/|\?|$)/,
+          /^\/thanh-toan(?:\/|\?|$)/,
+          /^\/tiktok\/oauth(?:\/|\?|$)/,
+          /^\/platforms\/oauth(?:\/|\?|$)/,
+          /^\/robots\.txt(?:\/|\?|$)/,
+          /^\/sitemap\.xml(?:\/|\?|$)/,
+        ],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: false,
@@ -100,6 +119,9 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: false,
+    fs: {
+      allow: [resolve(process.cwd(), "../..")],
+    },
     proxy: {
       "/api/v1/operations/ai-runtime": { target: "http://127.0.0.1:8006" },
       "/healthz": { target: "http://127.0.0.1:8001" },

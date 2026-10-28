@@ -1,0 +1,173 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+
+const root = process.cwd();
+const page = readFileSync(path.join(root, "app/(marketing)/page.tsx"), "utf8");
+const media = readFileSync(path.join(root, "components/home/CinematicMedia.tsx"), "utf8");
+const navigation = readFileSync(path.join(root, "components/home/SceneNavigation.tsx"), "utf8");
+const publicStyles = readFileSync(
+  path.join(root, "../../packages/contracts/styles/public.scss"),
+  "utf8",
+);
+const siteGlobals = readFileSync(path.join(root, "app/globals.scss"), "utf8");
+const studioSite = readFileSync(path.join(root, "../studio/src/site/site.scss"), "utf8");
+const contractPackage = JSON.parse(
+  readFileSync(path.join(root, "../../packages/contracts/package.json"), "utf8"),
+);
+const styles = readFileSync(
+  path.join(root, "../../packages/contracts/styles/_cinematic-home.scss"),
+  "utf8",
+);
+
+test("Site and Studio import the cinematic contract before the public stylesheet", () => {
+  for (const source of [siteGlobals, studioSite]) {
+    const cinematic = source.indexOf('@use "@livento/web-contract/cinematic-home.scss";');
+    const publicContract = source.indexOf('@use "@livento/web-contract/public.scss";');
+    assert.ok(cinematic >= 0);
+    assert.ok(publicContract > cinematic);
+  }
+  assert.doesNotMatch(publicStyles, /cinematic-home/);
+  assert.equal(contractPackage.exports["./cinematic-home.scss"], "./styles/_cinematic-home.scss");
+});
+
+test("homepage renders the seven cinematic scenes in the required narrative order", () => {
+  const scenes = [
+    "hero",
+    "commerce-world",
+    "ai-host-stage",
+    "workflow-transformation",
+    "pricing-landscape",
+    "knowledge-trust",
+    "final-close",
+  ];
+  let previous = -1;
+  for (const scene of scenes) {
+    const marker = `data-scene="${scene}"`;
+    const index = page.indexOf(marker);
+    assert.ok(index > previous, `${scene} is missing or out of order`);
+    previous = index;
+  }
+  assert.equal(page.match(/data-scene=/g)?.length, scenes.length);
+});
+
+test("homepage keeps Facebook-first, pricing and FAQ truth server-readable", () => {
+  assert.match(page, /<h1 id="home-title">Người dẫn AI cho phiên live Facebook\.<\/h1>/);
+  assert.match(page, /<PlanCredits \/>/);
+  assert.match(page, /publicFAQs\.map/);
+  assert.match(page, /Facebook Live/);
+  assert.match(page, /Từ 49\.000đ cho 30 phút\. Có hạn 24 giờ\./);
+  assert.doesNotMatch(page, /TikTok|Shopee|YouTube|Lazada|Tiki|aggregateRating|testimonial/i);
+});
+
+test("all 18 Site visuals are used once as authored scene material", () => {
+  const ids = [...page.matchAll(/assetId="([a-z0-9-]+)"/g)].map((match) => match[1]);
+  assert.equal(ids.length, 18);
+  assert.equal(new Set(ids).size, 18);
+  assert.deepEqual(
+    [...new Set(ids)].sort(),
+    [
+      "assistant-chat-panel",
+      "assistant-orb-energy",
+      "assistant-orb-hero",
+      "assistant-orb-soft",
+      "hero-beauty-host",
+      "hero-fashion-host",
+      "hero-food-host",
+      "hero-home-kitchen-host",
+      "hero-tech-host",
+      "product-beauty-stilllife",
+      "product-fashion-stilllife",
+      "product-multi-category-showroom",
+      "world-cloud-pavilion",
+      "world-fashion-showroom",
+      "world-luminous-cloud-stage",
+      "world-luminous-terrace",
+      "world-midnight-portal",
+      "world-starry-terrace",
+    ].sort(),
+  );
+});
+
+test("sealed video is progressive enhancement with poster, data and motion fallbacks", () => {
+  assert.match(media, /findLiventoCinematicMedia/);
+  assert.match(media, /matchMedia\("\(min-width: 1024px\).*pointer: fine/);
+  assert.match(media, /prefers-reduced-motion: reduce/);
+  assert.match(media, /connection\?\.saveData/);
+  assert.match(media, /IntersectionObserver/);
+  assert.match(media, /<CspImage[\s\S]*poster/s);
+  assert.match(media, /preload="none"/);
+  assert.match(media, /autoPlay/);
+  assert.match(media, /muted/);
+  assert.match(media, /loop/);
+  assert.match(media, /playsInline/);
+});
+
+test("desktop storytelling has three bounded sticky moments and neutral mobile behavior", () => {
+  const desktopBoundary =
+    "@media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)";
+  const desktop = styles.slice(styles.indexOf(desktopBoundary));
+  assert.ok(desktop.startsWith(desktopBoundary));
+  for (const selector of [
+    ".commerce-world__canvas",
+    ".host-stage__media",
+    ".workflow-transformation__map",
+  ]) {
+    assert.match(
+      desktop,
+      new RegExp(`${selector.replaceAll(".", "\\.")}\\s*\\{[^}]*position:\\s*sticky`, "s"),
+      selector,
+    );
+  }
+  assert.match(
+    styles,
+    /@media \(max-width: 1023px\)[\s\S]*\.scene-navigation\s*{[^}]*display:\s*none/s,
+  );
+  assert.match(styles, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(
+    styles,
+    /\.cinematic-hero__editorial-frame \.livento-visual__image\s*{[^}]*object-position:\s*90% center/s,
+  );
+  assert.match(
+    styles,
+    /@media \(max-width: 767px\)[\s\S]*\.cinematic-hero__content\s*{[^}]*padding-block:\s*var\(--lv-space-48\) var\(--lv-space-24\)/s,
+  );
+  assert.match(
+    styles,
+    /body:has\(\.analytics-consent\) \.cinematic-hero__truth-rail\s*{[^}]*visibility:\s*hidden/s,
+  );
+  assert.doesNotMatch(
+    styles,
+    /body:has\(\.analytics-consent\) \.cinematic-hero__content\s*{[^}]*var\(--consent-h/s,
+  );
+  assert.doesNotMatch(styles, /transition:\s*all/);
+});
+
+test("hero secondary action stays readable on the dark cinematic surface", () => {
+  const heroSecondary =
+    styles.match(/\.cinematic-home \.cinematic-hero \.button-secondary\s*{([^}]*)}/s)?.[1] ?? "";
+  assert.match(heroSecondary, /color:\s*var\(--lv-(?:white|mist)\)/);
+  assert.match(heroSecondary, /border-color:\s*var\(--lv-mist\)/);
+  assert.match(
+    heroSecondary,
+    /background:\s*color-mix\(in srgb, var\(--lv-(?:navy|deep)\) \d+%, transparent\)/,
+  );
+  assert.doesNotMatch(heroSecondary, /(?:linear|radial|conic)-gradient|neon/i);
+});
+
+test("short landscape keeps the editorial caption clear of the support dock", () => {
+  const shortLandscape = styles
+    .split("@media (min-width: 640px) and (max-height: 500px) {")[1]
+    ?.split("\n@media ")[0];
+  assert.match(
+    shortLandscape ?? "",
+    /\.cinematic-hero__editorial-frame figcaption\s*{\s*top:\s*var\(--lv-space-8\);\s*bottom:\s*auto;\s*}/,
+  );
+});
+
+test("scene navigation exposes the current section without replacing native scroll", () => {
+  assert.match(navigation, /IntersectionObserver/);
+  assert.match(navigation, /aria-current=\{active === scene\.id \? "location" : undefined\}/);
+  assert.doesNotMatch(navigation, /preventDefault|scrollTo|wheel|touchmove/);
+});

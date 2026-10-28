@@ -7,7 +7,7 @@
   --lf-text: #eaf3ff;
   --lf-muted: #b4c4da;
   --lf-line: rgba(124, 233, 240, 0.34);
-  --lf-focus: #5ce1e6;
+  --lf-focus: var(--lv-focus-ring);
 
   display: grid;
   min-width: 0;
@@ -106,7 +106,7 @@
 
 .live-follow-text:focus-visible,
 .live-follow-badge button:focus-visible {
-  outline: 2px solid var(--lf-focus, #5ce1e6);
+  outline: 2px solid var(--lf-focus);
   outline-offset: 2px;
 }
 

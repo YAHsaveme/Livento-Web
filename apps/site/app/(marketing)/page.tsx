@@ -1,211 +1,381 @@
-import { marketingPlatforms, routePaths } from "@livento/web-contract";
-import {
-  ArrowRight,
-  BadgeCheck,
-  Check,
-  Clapperboard,
-  MessageSquareText,
-  Radio,
-  ShieldCheck,
-  SlidersHorizontal,
-  Users,
-} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import heroImage from "../../../studio/assets/livento-ai-broadcast-hero.webp";
-import { CspImage } from "@/components/CspImage";
-import { migrationHref } from "@/lib/legacy";
+import { publicFAQs, publicHomepageSchema, routePaths } from "@livento/web-contract";
+import { headers } from "next/headers";
+import { CinematicMedia } from "@/components/home/CinematicMedia";
+import { LiventoVisual } from "@/components/home/LiventoVisual";
+import { SceneNavigation } from "@/components/home/SceneNavigation";
 import { PlanCredits } from "@/components/PlanCredits";
+import { migrationHref } from "@/lib/legacy";
 
 export const metadata: Metadata = {
-  title: "Người dẫn AI Livestream cho doanh nghiệp Việt",
+  title: "Người dẫn AI livestream bán hàng trên Facebook",
   description:
-    "Chọn Người dẫn AI, chuẩn bị media, kết nối kênh và vận hành livestream trong một Studio được hướng dẫn từng bước.",
+    "Chọn Người dẫn AI, nghe thử giọng nói, chuẩn bị kịch bản và vận hành Facebook Live. Gói phút từ 49.000đ, có hạn dùng rõ ràng.",
 };
 
-const workflow = [
+const commerceMoments = [
   {
-    icon: Clapperboard,
-    title: "Mở dự án",
-    body: "Tiếp tục phiên đã lưu hoặc bắt đầu một phiên mới.",
+    number: "01",
+    title: "Sản phẩm trở thành bối cảnh kể chuyện",
+    body: "Tập hợp thông tin cần giới thiệu để Người dẫn AI bám đúng nội dung đã chuẩn bị.",
   },
   {
-    icon: Users,
-    title: "Chọn Người dẫn AI",
-    body: "Sắp đội hình từ một đến bốn người dẫn cho đúng nội dung.",
+    number: "02",
+    title: "Một Người dẫn AI cho mỗi phiên",
+    body: "Chọn diện mạo, nghe thử giọng nói và kiểm tra từng phần trước khi bắt đầu phát.",
   },
   {
-    icon: SlidersHorizontal,
-    title: "Duyệt bố cục",
-    body: "Thêm background, video, audio và xem trước khung phát.",
+    number: "03",
+    title: "Facebook Live là điểm phát được hỗ trợ",
+    body: "Kết nối quyền truy cập, kiểm tra điểm phát và theo dõi trạng thái trong LIVENTO Studio.",
   },
-  {
-    icon: Radio,
-    title: "Kết nối kênh",
-    body: "Kiểm tra đích phát và bình luận trước khi lên sóng.",
-  },
-] as const;
+];
 
-export default function HomePage() {
+const workflow = [
+  ["Chuẩn bị sản phẩm", "Thêm thông tin sản phẩm và nội dung cần giới thiệu."],
+  ["Chọn một Người dẫn AI", "Nghe thử giọng nói, kiểm tra từng phần kịch bản."],
+  ["Kết nối Facebook", "Kiểm tra quyền truy cập, điểm phát và xem trước."],
+  ["Theo dõi phiên live", "Giữ nội dung, bình luận và trạng thái phát trong tầm kiểm soát."],
+];
+
+const resources = [
+  {
+    type: "Hướng dẫn",
+    title: "Chuẩn bị dữ liệu sản phẩm",
+    body: "Tổ chức giá, thông tin và nội dung đã xác nhận trước khi tạo kịch bản.",
+    href: "/tro-giup",
+  },
+  {
+    type: "Vận hành",
+    title: "Kiểm tra trước khi phát",
+    body: "Rà soát Người dẫn AI, giọng nói, kịch bản và điểm phát trong một luồng rõ ràng.",
+    href: "/tro-giup",
+  },
+  {
+    type: "Hỗ trợ",
+    title: "Trao đổi cùng LIVENTO",
+    body: "Nhận hỗ trợ về mức sẵn sàng, nội dung và quy trình vận hành phù hợp.",
+    href: migrationHref(routePaths.contact),
+  },
+];
+
+export default async function HomePage() {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+
   return (
-    <main>
-      <div
-        hidden
-        aria-hidden="true"
+    <main className="public-p1 cinematic-home" id="main-content" tabIndex={-1}>
+      <script
+        nonce={nonce}
+        type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html:
-            "<!-- THESIS: Một khung phát có chiều sâu chứng minh Người dẫn AI đang được vận hành, không dùng hero công nghệ chung chung. OWN-WORLD: Navy phòng phát, cyan hiếm, panel 16px và hình KOL thật. STORY: Hiểu sản phẩm, thấy quy trình, mở Studio. FIRST VIEWPORT: Thông điệp và CTA bên trái, khung phát mẫu bên phải. FORM: Asymmetric split trong hệ Guided Broadcast Room hiện có. -->",
+          __html: JSON.stringify(publicHomepageSchema).replace(/</g, "\\u003c"),
         }}
       />
-      <section className="hero-section">
-        <div className="shell-container hero-grid">
-          <div className="hero-copy">
-            <span className="eyebrow">LIVENTO AI LIVE COMMERCE</span>
-            <h1>Người dẫn AI lên sóng. Đội ngũ của bạn giữ quyền kiểm soát.</h1>
-            <p>
-              Chuẩn bị nội dung, chọn Người dẫn AI và vận hành nhiều kênh trong một Studio được
-              hướng dẫn từng bước.
+      <SceneNavigation />
+
+      <section
+        className="cinematic-scene cinematic-hero"
+        id="khoanh-khac"
+        data-scene="hero"
+        aria-labelledby="home-title"
+      >
+        <CinematicMedia mediaId="hero-cinematic" className="cinematic-hero__media" />
+        <div className="cinematic-hero__veil" aria-hidden="true" />
+        <div className="shell-container cinematic-hero__content">
+          <div className="cinematic-hero__copy">
+            <p className="cinematic-kicker">LIVENTO · Facebook-first AI commerce</p>
+            <h1 id="home-title">Người dẫn AI cho phiên live Facebook.</h1>
+            <p className="cinematic-hero__lead">
+              Chuẩn bị sản phẩm, giọng nói và kịch bản trước khi phát trong LIVENTO Studio.
             </p>
             <div className="hero-actions">
-              <Link className="button button-primary button-large" href={routePaths.studio}>
-                Mở Studio <ArrowRight size={18} aria-hidden="true" />
+              <Link className="button button-primary button-large" href={routePaths.register}>
+                Tạo tài khoản
               </Link>
-              <Link className="button button-secondary button-large" href="#quy-trinh">
-                Xem cách hoạt động
-              </Link>
+              <a className="button button-secondary button-large" href="#the-gioi-thuong-mai">
+                Khám phá hành trình
+              </a>
             </div>
-            <div className="hero-assurances" aria-label="Cam kết vận hành">
-              <span>
-                <ShieldCheck size={17} aria-hidden="true" /> Bình luận qua kiểm duyệt trước AI
-              </span>
-              <span>
-                <BadgeCheck size={17} aria-hidden="true" /> Xem trước trước khi phát
-              </span>
-            </div>
+            <p className="hero-price-note">Từ 49.000đ cho 30 phút. Có hạn 24 giờ.</p>
           </div>
-          <figure className="broadcast-frame">
-            <div className="broadcast-frame-bar">
-              <span>
-                <Radio size={15} aria-hidden="true" /> Tín hiệu mẫu
-              </span>
-              <small>Khung dọc 9:16</small>
+
+          <LiventoVisual
+            assetId="hero-beauty-host"
+            className="cinematic-hero__editorial-frame"
+            sizes="(min-width: 1280px) 380px, (min-width: 1024px) 30vw, 42vw"
+            showDisclosure
+          />
+
+          <dl className="cinematic-hero__truth-rail" aria-label="Phạm vi sản phẩm hiện tại">
+            <div>
+              <dt>Điểm phát</dt>
+              <dd>Facebook Live</dd>
             </div>
-            <div className="broadcast-visual">
-              <CspImage
-                src={heroImage}
-                alt="Minh họa Người dẫn AI trong khung phát LIVENTO"
-                fill
-                sizes="(max-width: 900px) 92vw, 44vw"
+            <div>
+              <dt>Người dẫn</dt>
+              <dd>Một Người dẫn AI mỗi phiên</dd>
+            </div>
+            <div>
+              <dt>Chuẩn bị</dt>
+              <dd>Sản phẩm · giọng nói · kịch bản</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section
+        className="cinematic-scene commerce-world"
+        id="the-gioi-thuong-mai"
+        data-scene="commerce-world"
+        aria-labelledby="commerce-title"
+      >
+        <div className="shell-container commerce-world__intro">
+          <p className="cinematic-kicker">Cảnh 02 · Commerce World</p>
+          <h2 id="commerce-title">Một thế giới được dựng từ chính câu chuyện sản phẩm.</h2>
+          <p>
+            Hình ảnh không đứng bên cạnh nội dung. Chúng tạo thành sân khấu để sản phẩm, Người dẫn
+            AI và quy trình phát được hiểu trong cùng một mạch.
+          </p>
+        </div>
+        <div className="shell-container commerce-world__story">
+          <div className="commerce-world__canvas">
+            <LiventoVisual
+              assetId="world-luminous-cloud-stage"
+              className="commerce-world__world"
+              sizes="(min-width: 1024px) 68vw, 100vw"
+            />
+            <div className="commerce-world__products" aria-label="Các ngành hàng minh họa">
+              <LiventoVisual
+                assetId="product-beauty-stilllife"
+                sizes="(min-width: 1024px) 22vw, 46vw"
               />
-              <div className="broadcast-caption">
-                <strong>Người dẫn AI chính</strong>
-                <span>Nội dung và media đã sẵn sàng</span>
-              </div>
+              <LiventoVisual
+                assetId="product-fashion-stilllife"
+                sizes="(min-width: 1024px) 22vw, 46vw"
+              />
+              <LiventoVisual
+                assetId="product-multi-category-showroom"
+                sizes="(min-width: 1024px) 28vw, 92vw"
+                showDisclosure
+              />
             </div>
-            <figcaption>
-              Minh họa giao diện vận hành, không phải một phiên đang phát thật.
-            </figcaption>
-          </figure>
-        </div>
-      </section>
-
-      <section className="proof-band" aria-label="Năng lực kiểm soát">
-        <div className="shell-container proof-grid">
-          <span>
-            <ShieldCheck size={21} aria-hidden="true" />
-            <strong>Kiểm duyệt đầu vào</strong>
-            <small>Bình luận được chuẩn hóa trước khi tới Người dẫn AI.</small>
-          </span>
-          <span>
-            <MessageSquareText size={21} aria-hidden="true" />
-            <strong>Hội thoại hợp nhất</strong>
-            <small>Theo dõi comment từ các kênh đã được cấp quyền.</small>
-          </span>
-          <span>
-            <Clapperboard size={21} aria-hidden="true" />
-            <strong>Dự án tái sử dụng</strong>
-            <small>Giữ Người dẫn AI, media, kịch bản và bố cục để chỉnh tiếp.</small>
-          </span>
-        </div>
-      </section>
-
-      <section className="workflow-section" id="quy-trinh">
-        <div className="shell-container">
-          <div className="section-heading">
-            <h2>Mỗi màn hình chỉ yêu cầu một quyết định chính.</h2>
-            <p>
-              LIVENTO mở đúng công cụ theo tiến độ, còn cấu hình kỹ thuật được giữ ở khu vực nâng
-              cao.
-            </p>
           </div>
-          <ol className="workflow-grid">
-            {workflow.map(({ icon: Icon, title, body }) => (
-              <li key={title}>
-                <Icon size={22} aria-hidden="true" />
-                <strong>{title}</strong>
-                <p>{body}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <section className="platform-section" id="tai-nguyen">
-        <div className="shell-container platform-layout">
-          <div>
-            <h2>Một nơi để chuẩn bị nhiều điểm phát.</h2>
-            <p>
-              Chỉ những kết nối được nền tảng cho phép mới hoạt động. OBS và encoder ngoài vẫn dùng
-              được khi phù hợp.
-            </p>
-          </div>
-          <div className="platform-rail" aria-label="Các kênh được quản lý trong Livento">
-            {marketingPlatforms.map((platform) => (
-              <span key={platform}>{platform}</span>
+          <div className="commerce-world__chapters">
+            {commerceMoments.map((moment) => (
+              <article key={moment.number}>
+                <span>{moment.number}</span>
+                <h3>{moment.title}</h3>
+                <p>{moment.body}</p>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="pricing-preview" id="bang-gia">
-        <div className="shell-container pricing-preview-inner">
-          <div>
-            <span className="eyebrow">Chi phí có kiểm soát</span>
-            <h2>Chọn số phút và hạn dùng phù hợp.</h2>
-            <p>
-              Mỗi gói có hạn riêng kể từ thanh toán thành công. Phút hết hạn không được hoàn tiền.
+      <section
+        className="cinematic-scene host-stage"
+        id="san-khau-ai"
+        data-scene="ai-host-stage"
+        aria-labelledby="host-stage-title"
+      >
+        <div className="shell-container host-stage__heading">
+          <p className="cinematic-kicker">Cảnh 03 · Pinned AI Host / Product Stage</p>
+          <h2 id="host-stage-title">Từ nhiều ngành hàng, giữ một nhịp vận hành rõ ràng.</h2>
+          <p>
+            Người dẫn và sản phẩm dưới đây là hình ảnh minh họa. Mỗi phiên hiện dùng một Người dẫn
+            AI và được kiểm tra trước khi phát.
+          </p>
+        </div>
+        <div className="shell-container host-stage__story">
+          <div className="host-stage__media">
+            <CinematicMedia mediaId="product-studio-cinematic" className="host-stage__cinematic" />
+            <div className="host-stage__filmstrip">
+              <LiventoVisual assetId="hero-fashion-host" sizes="16vw" />
+              <LiventoVisual assetId="hero-food-host" sizes="16vw" />
+              <LiventoVisual assetId="hero-home-kitchen-host" sizes="16vw" />
+              <LiventoVisual assetId="hero-tech-host" sizes="16vw" />
+            </div>
+          </div>
+          <div className="host-stage__chapters">
+            <article>
+              <span>Chọn</span>
+              <h3>Đặt Người dẫn AI vào đúng bối cảnh</h3>
+              <p>
+                Chọn một Người dẫn AI phù hợp với nội dung và nghe thử giọng trước khi tiếp tục.
+              </p>
+            </article>
+            <article>
+              <span>Soạn</span>
+              <h3>Biến dữ liệu sản phẩm thành kịch bản có thể kiểm tra</h3>
+              <p>Chia nội dung thành từng phần để người vận hành đọc lại và điều chỉnh.</p>
+            </article>
+            <article>
+              <span>Phát</span>
+              <h3>Kết nối Facebook khi mọi phần đã sẵn sàng</h3>
+              <p>Kiểm tra quyền truy cập, điểm phát và bản xem trước trước khi bắt đầu.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section
+        className="cinematic-scene workflow-transformation"
+        id="quy-trinh"
+        data-scene="workflow-transformation"
+        aria-labelledby="workflow-title"
+      >
+        <div className="shell-container workflow-transformation__layout">
+          <div className="workflow-transformation__map">
+            <LiventoVisual
+              assetId="world-fashion-showroom"
+              className="workflow-transformation__world"
+              sizes="(min-width: 1024px) 48vw, 100vw"
+            />
+            <LiventoVisual
+              assetId="assistant-orb-energy"
+              className="workflow-transformation__orb"
+              sizes="(min-width: 1024px) 16vw, 36vw"
+            />
+            <div className="workflow-transformation__map-copy">
+              <span>01 → 04</span>
+              <strong>Một đường đi, bốn điểm kiểm tra.</strong>
+            </div>
+          </div>
+          <div className="workflow-transformation__copy">
+            <p className="cinematic-kicker">Cảnh 04 · Workflow Transformation</p>
+            <h2 id="workflow-title">Từ ý tưởng bán hàng đến phiên live đầu tiên.</h2>
+            <p className="workflow-transformation__lead">
+              Mỗi bước có việc cần làm rõ ràng. Bạn kiểm tra nội dung trước khi bắt đầu phát.
             </p>
+            <ol className="workflow-transformation__steps">
+              {workflow.map(([title, body], index) => (
+                <li key={title}>
+                  <span>{String(index + 1).padStart(2, "0")}</span>
+                  <div>
+                    <h3>{title}</h3>
+                    <p>{body}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <section
+        className="cinematic-scene cinematic-pricing"
+        id="bang-gia"
+        data-scene="pricing-landscape"
+        aria-labelledby="pricing-title"
+      >
+        <LiventoVisual
+          assetId="world-luminous-terrace"
+          className="cinematic-pricing__world"
+          sizes="100vw"
+        />
+        <div className="cinematic-pricing__veil" aria-hidden="true" />
+        <div className="shell-container cinematic-pricing__content">
+          <div className="cinematic-pricing__heading">
+            <p className="cinematic-kicker">Cảnh 05 · Pricing Landscape</p>
+            <h2 id="pricing-title">Chọn phút live theo lịch bán hàng.</h2>
+            <p>1 credit = 1 phút livestream AI được tính phí.</p>
           </div>
           <PlanCredits />
-          <ul>
-            <li>
-              <Check size={17} aria-hidden="true" /> Biết rõ quyền lợi trước khi thanh toán
-            </li>
-            <li>
-              <Check size={17} aria-hidden="true" /> Theo dõi mức sử dụng theo không gian
-            </li>
-            <li>
-              <Check size={17} aria-hidden="true" /> Cảnh báo trước khi chạm ngân sách
-            </li>
-          </ul>
-          <Link
-            className="button button-secondary button-large"
-            href={migrationHref(routePaths.contact)}
-          >
-            Nhận cấu hình phù hợp
-          </Link>
         </div>
       </section>
 
-      <section className="final-cta">
-        <div className="shell-container final-cta-inner">
-          <div>
-            <h2>Bắt đầu từ dự án của bạn.</h2>
-            <p>Mở phiên cũ hoặc chọn Người dẫn AI mới trong Studio được hướng dẫn.</p>
+      <section
+        className="cinematic-scene knowledge-trust"
+        id="kien-thuc"
+        data-scene="knowledge-trust"
+        aria-labelledby="knowledge-title"
+      >
+        <LiventoVisual
+          assetId="world-cloud-pavilion"
+          className="knowledge-trust__world"
+          sizes="100vw"
+        />
+        <div className="shell-container knowledge-trust__layout">
+          <div className="knowledge-trust__intro">
+            <p className="cinematic-kicker">Cảnh 06 · Knowledge / Trust</p>
+            <h2 id="knowledge-title">Hiểu rõ trước khi bắt đầu.</h2>
+            <p>
+              Kiến thức vận hành, điều khoản phút live và hỗ trợ đều nằm trong tầm với—không cần dựa
+              vào lời hứa hay số liệu chưa được xác minh.
+            </p>
           </div>
-          <Link className="button button-primary button-large" href={routePaths.studio}>
-            Mở Studio <ArrowRight size={18} aria-hidden="true" />
-          </Link>
+          <div className="knowledge-trust__assistant">
+            <LiventoVisual
+              assetId="assistant-chat-panel"
+              sizes="(min-width: 1024px) 46vw, 92vw"
+              showDisclosure
+            />
+            <LiventoVisual
+              assetId="assistant-orb-soft"
+              className="knowledge-trust__assistant-orb"
+              sizes="(min-width: 1024px) 14vw, 34vw"
+            />
+          </div>
+          <div className="knowledge-trust__resources">
+            {resources.map((resource) => (
+              <a href={resource.href} key={resource.title}>
+                <span>{resource.type}</span>
+                <h3>{resource.title}</h3>
+                <p>{resource.body}</p>
+                <strong aria-hidden="true">↗</strong>
+              </a>
+            ))}
+          </div>
+          <div className="knowledge-trust__faq" id="cau-hoi">
+            {publicFAQs.map(({ question, answer }) => (
+              <details key={question}>
+                <summary>{question}</summary>
+                <p>{answer}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section
+        className="cinematic-scene final-cinematic-close"
+        id="bat-dau"
+        data-scene="final-close"
+        aria-labelledby="final-title"
+      >
+        <LiventoVisual
+          assetId="world-midnight-portal"
+          className="final-cinematic-close__portal"
+          sizes="100vw"
+        />
+        <LiventoVisual
+          assetId="world-starry-terrace"
+          className="final-cinematic-close__stars"
+          sizes="(min-width: 1024px) 50vw, 100vw"
+        />
+        <div className="final-cinematic-close__veil" aria-hidden="true" />
+        <div className="shell-container final-cinematic-close__content">
+          <LiventoVisual
+            assetId="assistant-orb-hero"
+            className="final-cinematic-close__orb"
+            sizes="(min-width: 1024px) 22vw, 52vw"
+          />
+          <div>
+            <p className="cinematic-kicker">Cảnh 07 · Final Cinematic Close</p>
+            <h2 id="final-title">Đưa Người dẫn AI đầu tiên của bạn lên sóng.</h2>
+            <p>
+              Chuẩn bị sản phẩm, kịch bản và điểm phát Facebook trong một quy trình có hướng dẫn.
+            </p>
+            <div className="final-cinematic-close__actions">
+              <Link className="button button-primary button-large" href={routePaths.studio}>
+                Mở Studio
+              </Link>
+              <Link className="button button-secondary button-large" href={routePaths.register}>
+                Tạo tài khoản
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
     </main>

@@ -9,15 +9,19 @@
     "dev:site": "npm run dev --prefix apps/site",
     "build": "npm run build --prefix apps/studio && npm run build --prefix apps/site",
     "test": "node --test packages/contracts/tests/*.test.ts && npm run test:unit --prefix apps/studio && npm test --prefix apps/site",
+    "test:brand": "node --test --test-isolation=none tests/brand/current-wave.test.mjs",
     "lint": "npm run lint --prefix apps/site",
     "test:pwa": "npm run test:pwa --prefix apps/studio",
     "audit": "npm audit --prefix apps/studio --audit-level=high && npm audit --prefix apps/site --audit-level=high",
     "check:structure": "node tools/verify-repository-structure.mjs && node tools/generate-inbox-contracts.mjs --check",
     "typecheck": "npm run typecheck --prefix apps/studio && npm run typecheck --prefix apps/site",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:integration": "node --test --test-isolation=none packages/contracts/styles/validate.test.mjs scripts/seo/serving-policy.test.mjs apps/studio/tests/pwa/denylist.contract.test.ts",
+    "check:serving": "node scripts/seo/generate-serving-configs.mjs"
   },
   "devDependencies": {
-    "prettier": "3.9.6"
+    "prettier": "3.9.6",
+    "sharp": "0.35.5"
   }
 }

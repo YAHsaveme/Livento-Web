@@ -21,7 +21,7 @@
     text-decoration: underline;
   }
 }
-.support-dock.support-dock-compact {
+.support-dock.support-dock-compact:not(.livento-assistant) {
   left: 12px;
   right: auto;
   bottom: max(12px, env(safe-area-inset-bottom));

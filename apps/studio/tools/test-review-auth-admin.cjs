@@ -42,7 +42,10 @@ const jwt = (claims) =>
       } catch {}
       await new Promise((r) => setTimeout(r, 100));
     }
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({
+      headless: true,
+      executablePath: process.env.LIVENTO_BROWSER_PATH || undefined,
+    });
     for (const width of [390, 1280]) {
       const page = await browser.newPage({ viewport: { width, height: 1000 } });
       page.setDefaultTimeout(10000);

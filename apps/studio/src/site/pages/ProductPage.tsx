@@ -30,8 +30,8 @@ const modules = [
   },
   {
     icon: Router,
-    title: "Kết nối kênh bán",
-    text: "Kết nối các nền tảng livestream và quản lý tập trung tại LIVENTO.",
+    title: "Kết nối Facebook",
+    text: "Kết nối Facebook Live và kiểm tra trạng thái điểm phát trước khi bắt đầu.",
   },
   {
     icon: ShieldCheck,
@@ -53,7 +53,7 @@ const modules = [
 export function ProductPage() {
   useDocumentTitle(
     "Nền tảng LIVENTO - Quản lý Người dẫn AI livestream",
-    "Khám phá nền tảng Người dẫn AI livestream gồm người dẫn, điều hành trực tiếp, kiểm duyệt, đa nền tảng, ngân sách và báo cáo.",
+    "Khám phá nền tảng Người dẫn AI livestream gồm người dẫn, điều hành trực tiếp, kiểm duyệt, Facebook Live, ngân sách và báo cáo.",
   );
   const style = { "--subpage-image": `url(${heroImage})` } as CSSProperties;
 

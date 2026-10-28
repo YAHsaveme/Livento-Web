@@ -29,12 +29,19 @@
   .brand-lockup span:not(.brand-mark),
   .nav-item span,
   .nav-item small,
-  .connection-tile span {
+  .connection-tile span,
+  .sidebar-account-copy,
+  .sidebar-account-logout span {
     display: none;
   }
 
   .sidebar {
     align-items: center;
+  }
+
+  .sidebar-navigation-region,
+  .sidebar-footer {
+    width: 100%;
   }
 
   .nav-item {
@@ -50,10 +57,24 @@
   }
 
   .sidebar {
-    position: static;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    align-items: center;
     height: auto;
+    min-height: 0;
+    overflow: visible;
     border-right: 0;
     border-bottom: 1px solid var(--line);
+  }
+
+  .sidebar-navigation-region {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    overflow: visible;
   }
 
   .module-nav {

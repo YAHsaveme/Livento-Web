@@ -26,8 +26,11 @@
 
   .app-shell-studio .module-nav {
     display: flex;
-    justify-content: center;
+    min-width: 0;
+    justify-content: safe center;
     overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-padding-inline: 8px;
   }
 
   .app-shell-studio .module-nav .nav-item {
@@ -37,7 +40,8 @@
 
   .advanced-nav > summary {
     grid-template-columns: 20px;
-    width: 42px;
+    width: 44px;
+    min-height: 44px;
     padding: 0 10px;
   }
 

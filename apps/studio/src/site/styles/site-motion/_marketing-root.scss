@@ -35,7 +35,7 @@
   background: linear-gradient(
     112deg,
     transparent 36%,
-    rgba(92, 225, 230, 0.18) 48%,
+    color-mix(in srgb, var(--lv-mist) 18%, transparent) 48%,
     transparent 59%
   );
   transform: translate3d(-28%, 0, 0);
@@ -59,7 +59,7 @@
   border-radius: 50%;
   opacity: 0.2;
   filter: blur(90px);
-  background: #167fa8;
+  background: var(--lv-deep);
   animation: site-ambient-drift 18s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
 }
 
@@ -72,7 +72,7 @@
   bottom: -28vw;
   left: -16vw;
   opacity: 0.13;
-  background: #43d6d9;
+  background: var(--lv-mist);
   animation-delay: -9s;
 }
 
@@ -82,7 +82,12 @@
   width: 28vw;
   height: 60vh;
   opacity: 0.12;
-  background: linear-gradient(135deg, transparent 10%, rgba(92, 225, 230, 0.34), transparent 60%);
+  background: linear-gradient(
+    135deg,
+    transparent 10%,
+    color-mix(in srgb, var(--lv-mist) 34%, transparent),
+    transparent 60%
+  );
   clip-path: polygon(56% 0, 100% 0, 42% 100%, 0 100%);
   animation: site-signal-sweep 14s cubic-bezier(0.16, 1, 0.3, 1) infinite alternate;
 }
@@ -128,8 +133,14 @@
   justify-items: center;
   gap: 22px;
   min-height: 100dvh;
-  color: #eff9ff;
-  background: radial-gradient(circle at 50% 45%, rgba(30, 132, 171, 0.2), transparent 32%), #050b17;
+  color: var(--lv-white);
+  background:
+    radial-gradient(
+      circle at 50% 45%,
+      color-mix(in srgb, var(--lv-deep) 38%, transparent),
+      transparent 34%
+    ),
+    linear-gradient(145deg, var(--lv-navy), var(--lv-night-1));
 }
 
 .livento-loader-orbit {
@@ -147,17 +158,36 @@
 
 .livento-loader-ring-outer {
   inset: 0;
-  border: 1px solid rgba(92, 225, 230, 0.2);
-  border-top-color: #5ce1e6;
-  border-right-color: rgba(92, 225, 230, 0.7);
+  border: 1px solid color-mix(in srgb, var(--lv-mist) 20%, transparent);
+  border-top-color: var(--lv-mist);
+  border-right-color: color-mix(in srgb, var(--lv-mist) 70%, transparent);
   animation: livento-loader-spin 1.15s linear infinite;
 }
 
 .livento-loader-ring-inner {
   inset: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-bottom-color: #ffffff;
+  border: 1px solid color-mix(in srgb, var(--lv-white) 12%, transparent);
+  border-bottom-color: var(--lv-white);
   animation: livento-loader-spin 1.65s linear infinite reverse;
+}
+
+.livento-loader-ribbon {
+  position: absolute;
+  width: 74px;
+  height: 28px;
+  border: 1px solid color-mix(in srgb, var(--lv-mist) 44%, transparent);
+  border-radius: 50%;
+  transform: rotate(-24deg);
+  animation: livento-loader-breathe 2.8s var(--lv-motion-ease-out) infinite alternate;
+}
+
+.livento-loader-ribbon-back {
+  opacity: 0.46;
+  transform: rotate(26deg) scale(1.18);
+}
+
+.livento-loader-ribbon-front {
+  opacity: 0.72;
 }
 
 .livento-loader-logo {
@@ -165,9 +195,10 @@
   width: 72px;
   height: 72px;
   place-items: center;
+  border: 1px solid color-mix(in srgb, var(--lv-white) 18%, transparent);
   border-radius: 50%;
-  background: #071a33;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34);
+  background: color-mix(in srgb, var(--lv-navy) 82%, var(--lv-deep));
+  box-shadow: 0 18px 44px color-mix(in srgb, var(--lv-navy) 44%, transparent);
 }
 
 .livento-loader-logo img {
@@ -178,7 +209,7 @@
 
 .livento-loader p {
   max-width: 320px;
-  color: #a9bdd4;
+  color: var(--lv-mist);
   font-size: 13px;
   font-weight: 700;
   text-align: center;
@@ -187,7 +218,7 @@
 .livento-loader-compact {
   position: relative;
   min-height: 420px;
-  background: rgba(5, 11, 23, 0.7);
+  background: color-mix(in srgb, var(--lv-navy) 82%, transparent);
 }
 
 .livento-loader-compact .livento-loader-orbit {
@@ -208,6 +239,13 @@
 @keyframes livento-loader-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes livento-loader-breathe {
+  to {
+    opacity: 0.92;
+    transform: rotate(-18deg) scale(1.08);
   }
 }
 
@@ -268,8 +306,8 @@
   min-height: 100%;
   place-items: center;
   overflow: hidden;
-  color: #061326;
-  background: #5ce1e6;
+  color: var(--lv-navy);
+  background: var(--lv-mist);
 }
 
 .download-web-visual > svg {

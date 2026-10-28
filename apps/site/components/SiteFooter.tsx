@@ -9,10 +9,10 @@ export function SiteFooter() {
     <footer className="site-footer">
       <div className="shell-container footer-grid">
         <div className="footer-intro">
-          <Brand />
+          <Brand inverse />
           <p>
             Nền tảng vận hành Người dẫn AI livestream cho doanh nghiệp Việt, từ chuẩn bị nội dung
-            đến kiểm duyệt và phát đa kênh.
+            đến kiểm tra và phát trên Facebook Live.
           </p>
           <a href={liventoBrand.support.hotlineHref}>
             <PhoneCall size={16} aria-hidden="true" /> Hotline {liventoBrand.support.hotlineLabel}

@@ -108,6 +108,28 @@ describe("frontend strangler contract", () => {
     }
   });
 
+  it("keeps Studio navigation reachable across the tablet breakpoint", () => {
+    const tablet = readFileSync(
+      "src/components/studio/guided-studio/_media-max-width-980px.scss",
+      "utf8",
+    );
+    const mobile = readFileSync(
+      "src/components/studio/guided-studio/_media-max-width-700px.scss",
+      "utf8",
+    );
+    assert.match(tablet, /justify-content:\s*safe center/);
+    assert.match(tablet, /overflow-x:\s*auto/);
+    assert.match(tablet, /min-height:\s*44px/);
+    assert.match(mobile, /width:\s*44px/);
+    assert.match(mobile, /min-height:\s*44px/);
+  });
+
+  it("serves shared Plus Jakarta Sans assets during Vite development", () => {
+    const config = readFileSync("vite.config.ts", "utf8");
+    assert.match(config, /fs:\s*\{[\s\S]*allow:\s*\[/);
+    assert.match(config, /resolve\(process\.cwd\(\),\s*"\.\.\/\.\."\)/);
+  });
+
   it("uses pinned non-root production images", () => {
     const dockerfile = readFileSync("../../deployments/studio/Dockerfile", "utf8");
     for (const required of [

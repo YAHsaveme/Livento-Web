@@ -13,13 +13,12 @@
   --panel-strong: rgba(7, 20, 47, 0.94);
   --pink: #e64b87;
   --violet: #4532d0;
-  --cyan: #5ce1e6;
+  --cyan: var(--lv-mist);
   --green: #22c55e;
   --amber: #f59e0b;
   --red: #ef4444;
   --shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
-  font-family:
-    "Aptos Display", "Segoe UI Variable Display", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--lv-font-sans);
 }
 
 * {
@@ -109,10 +108,13 @@ select option {
 .sidebar {
   position: sticky;
   top: 0;
+  align-self: start;
   display: flex;
   flex-direction: column;
   gap: 18px;
-  height: 100vh;
+  height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
   padding: 18px;
   background: rgba(4, 12, 30, 0.92);
   border-right: 1px solid var(--line);
@@ -153,8 +155,23 @@ select option {
 .module-nav {
   display: grid;
   gap: 6px;
-  overflow-y: auto;
   padding-right: 2px;
+}
+
+.sidebar-navigation-region {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.sidebar-footer {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 10px;
+  min-width: 0;
 }
 
 .nav-item {
@@ -193,7 +210,7 @@ select option {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: auto;
+  margin-top: 0;
   min-height: 48px;
   padding: 0 12px;
   border: 1px solid var(--line);
@@ -265,8 +282,10 @@ select option {
 .icon-action {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   color: var(--paper);
   background: rgba(255, 255, 255, 0.07);
   border: 1px solid var(--line);

@@ -63,15 +63,15 @@ export function ContactPage() {
             <span className="site-eyebrow">Kết nối với LIVENTO</span>
             <h1>Trao đổi bài toán livestream của doanh nghiệp bạn</h1>
             <p>
-              Chia sẻ mục tiêu bán hàng và kênh livestream bạn đang quan tâm. Đội LIVENTO sẽ tư vấn
+              Chia sẻ mục tiêu bán hàng và kế hoạch Facebook Live của bạn. Đội LIVENTO sẽ tư vấn
               phương án phù hợp và không bao giờ yêu cầu mật khẩu, mã xác nhận hoặc thông tin thẻ.
             </p>
             <div className="contact-channels">
               <div>
                 <MessageSquareText size={20} />
                 <span>
-                  <strong>Trợ lý trực tuyến</strong>
-                  <small>Hỏi nhanh bằng nút hỗ trợ ở góc màn hình</small>
+                  <strong>Trung tâm trợ giúp</strong>
+                  <small>Xem hướng dẫn và cách liên hệ bằng nút Trợ giúp</small>
                 </span>
               </div>
               <a href={hotlineURL} aria-label={`Gọi Hotline LIVENTO ${hotlinePhone}`}>

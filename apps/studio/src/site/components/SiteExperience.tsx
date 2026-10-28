@@ -52,7 +52,7 @@ export function SiteExperience({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <main ref={mainRef} className="site-page-transition">
+    <main id="main-content" tabIndex={-1} ref={mainRef} className="site-page-transition">
       {children}
     </main>
   );

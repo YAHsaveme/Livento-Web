@@ -22,7 +22,13 @@ const resources = [
   },
 ];
 
-export function ResourceSection() {
+export function ResourceSection({
+  helpHref = "/tro-giup",
+  contactHref = "/lien-he",
+}: {
+  helpHref?: string;
+  contactHref?: string;
+}) {
   return (
     <section className="site-section resource-section" id="tai-nguyen">
       <div className="site-container">
@@ -35,7 +41,7 @@ export function ResourceSection() {
             const Icon = resource.icon;
             return (
               <a
-                href={resource.type === "Chuyên gia" ? "/lien-he" : "/san-pham"}
+                href={resource.type === "Chuyên gia" ? contactHref : helpHref}
                 key={resource.title}
               >
                 <Icon size={24} />

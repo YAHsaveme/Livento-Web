@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "wave": "customer-ready-20261028",
+  "source": {
+    "asset": "a3",
+    "name": "livento-logoAsset-3.svg",
+    "sha256": "a18406c370a7b51fa9bfad26c1e647faa785ac1938d559ab89da969035e7811a"
+  },
+  "generator": "scripts/brand/generate-current-wave-assets.mjs",
+  "generatorSha256": "14308161c80f797f936af4cef823500d577241c4123c63f626224fef15f6ee4d",
+  "renderer": {
+    "name": "sharp",
+    "version": "0.35.5"
+  },
+  "outputs": [
+    {
+      "path": "apps/site/app/opengraph-image.png",
+      "role": "social-preview",
+      "width": 1200,
+      "height": 630,
+      "sourceAsset": "a3",
+      "sourceSha256": "a18406c370a7b51fa9bfad26c1e647faa785ac1938d559ab89da969035e7811a",
+      "bytes": 187176,
+      "sha256": "6dfe3d3fe2d707e53ca1f9912350b97e057184250aaebfa931f2b9b8fe72f629"
+    },
+    {
+      "path": "apps/site/app/twitter-image.png",
+      "role": "social-preview",
+      "width": 1200,
+      "height": 630,
+      "sourceAsset": "a3",
+      "sourceSha256": "a18406c370a7b51fa9bfad26c1e647faa785ac1938d559ab89da969035e7811a",
+      "bytes": 187176,
+      "sha256": "6dfe3d3fe2d707e53ca1f9912350b97e057184250aaebfa931f2b9b8fe72f629"
+    },
+    {
+      "path": "apps/studio/public/pwa/icon-monochrome-512.png",
+      "role": "pwa-monochrome",
+      "width": 512,
+      "height": 512,
+      "sourceAsset": "a3",
+      "sourceSha256": "a18406c370a7b51fa9bfad26c1e647faa785ac1938d559ab89da969035e7811a",
+      "bytes": 11421,
+      "sha256": "7f07c2861aa6c6c7565dc05364d7f7640bf0ce9c0fc83f468dfdd340c3f4aabb"
+    }
+  ]
+}

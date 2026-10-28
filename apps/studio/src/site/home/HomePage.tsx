@@ -1,10 +1,8 @@
 import { SiteFrame } from "../components/SiteFrame";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { FinalCTA } from "./FinalCTA";
-import { DownloadSection } from "./DownloadSection";
 import { HeroSection } from "./HeroSection";
-import { MarketplacePreview } from "./MarketplacePreview";
-import { PlatformSection } from "./PlatformSection";
+import { FAQSection } from "./FAQSection";
 import { PricingSection } from "./PricingSection";
 import { ProductOverview } from "./ProductOverview";
 import { ResourceSection } from "./ResourceSection";
@@ -13,22 +11,27 @@ import { WorkflowSection } from "./WorkflowSection";
 
 export function HomePage() {
   useDocumentTitle(
-    "LIVENTO - Nền tảng Người dẫn AI livestream cho doanh nghiệp Việt",
-    "Tạo và vận hành Người dẫn AI livestream đa nền tảng với kiểm duyệt, báo cáo hiệu quả và kiểm soát ngân sách tại một nơi.",
+    "LIVENTO - Người dẫn AI livestream bán hàng trên Facebook",
+    "Chọn Người dẫn AI, nghe thử giọng nói, chuẩn bị kịch bản và vận hành Facebook Live. Gói phút từ 49.000đ, có hạn dùng rõ ràng.",
   );
 
   return (
-    <SiteFrame>
+    <SiteFrame className="public-p1">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(publicHomepageSchema).replace(/</g, "\\u003c"),
+        }}
+      />
       <HeroSection />
       <TrustBand />
       <ProductOverview />
       <WorkflowSection />
-      <MarketplacePreview />
-      <PlatformSection />
       <PricingSection />
-      <DownloadSection />
       <ResourceSection />
+      <FAQSection />
       <FinalCTA />
     </SiteFrame>
   );
 }
+import { publicHomepageSchema } from "@livento/web-contract";

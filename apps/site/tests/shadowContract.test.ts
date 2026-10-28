@@ -69,12 +69,137 @@ describe("Next shadow runtime contract", () => {
 
   it("mounts consent-aware first-party analytics at the root layout", () => {
     const layout = readFileSync(path.join(root, "app/layout.tsx"), "utf8");
-    const consent = readFileSync(path.join(root, "components/WebAnalyticsConsent.tsx"), "utf8");
+    const consent = readFileSync(
+      path.join(root, "components/WebAnalyticsConsent.tsx"),
+      "utf8",
+    ).replace(/\s+/g, " ");
     assert.match(layout, /<WebAnalyticsConsent \/>/);
     assert.match(consent, /readWebAnalyticsPreference/);
     assert.match(consent, /createWebAnalyticsCollector/);
     assert.match(consent, /\/quyen-rieng-tu/);
     assert.doesNotMatch(consent, /fingerprintjs|canvas\.toDataURL|document\.cookie/i);
+  });
+
+  it("keeps the rebuilt public page semantic, migration-safe and truthful", () => {
+    const page = readFileSync(path.join(root, "app/(marketing)/page.tsx"), "utf8");
+    const layout = readFileSync(path.join(root, "app/layout.tsx"), "utf8");
+    assert.match(page, /<h1 id="home-title">Người dẫn AI cho phiên live Facebook\.<\/h1>/);
+    assert.match(page, /<CinematicMedia mediaId="hero-cinematic"/);
+    assert.match(page, /<LiventoVisual/);
+    assert.match(page, /<PlanCredits \/>/);
+    assert.match(page, /migrationHref\(routePaths\.contact\)/);
+    assert.equal(page.match(/data-scene=/g)?.length, 7);
+    assert.match(layout, /index:\s*false/);
+    assert.doesNotMatch(page, /FAQPage|VideoObject|TikTok|Shopee|YouTube|Lazada|Tiki/);
+  });
+
+  it("prevents consent collisions without hiding the signature assistant", () => {
+    const styles = readFileSync(path.join(root, "app/globals.scss"), "utf8");
+    const assistantStyles = readFileSync(path.join(root, "app/globals/_assistant.scss"), "utf8");
+    const consent = readFileSync(path.join(root, "components/WebAnalyticsConsent.tsx"), "utf8");
+    assert.match(
+      styles,
+      /body:has\(\.analytics-consent\) \.support-dock\.support-dock-compact:not\(\.livento-assistant\)/,
+    );
+    assert.match(styles, /display:\s*none/);
+    assert.match(assistantStyles, /bottom:\s*calc\(var\(--consent-h, 0px\)/);
+    assert.match(consent, /node\.offsetHeight/);
+    assert.match(consent, /getComputedStyle\(node\)\.bottom/);
+  });
+
+  it("keeps the signature assistant mobile-safe without weakening its accessible contract", () => {
+    const support = readFileSync(path.join(root, "components/SupportDock.tsx"), "utf8");
+    const styles = readFileSync(path.join(root, "app/globals/_assistant.scss"), "utf8");
+
+    assert.match(support, /aria-label="Trợ lý AI LIVENTO"/);
+    assert.match(support, /aria-expanded=\{open\}/);
+    assert.match(support, /aria-controls="livento-assistant-panel"/);
+    assert.match(support, /className="support-trigger-label"/);
+    assert.match(styles, /@media \(max-width: 640px\)/);
+    assert.match(
+      styles,
+      /\.assistant-launcher\s*{[^}]*width:\s*80px;[^}]*height:\s*80px;[^}]*min-width:\s*44px;[^}]*min-height:\s*44px;/s,
+    );
+    assert.match(styles, /\.support-trigger-label\s*{[^}]*clip-path:\s*inset\(50%\);/s);
+    assert.match(styles, /env\(safe-area-inset-bottom\)/);
+  });
+
+  it("composes the public hero for a bounded short landscape viewport", () => {
+    const styles = readFileSync(
+      path.join(root, "../../packages/contracts/styles/_cinematic-home.scss"),
+      "utf8",
+    );
+    const boundary = "@media (min-width: 640px) and (max-height: 500px)";
+    const shortViewport = styles.slice(styles.indexOf(boundary));
+
+    assert.ok(styles.includes(boundary), "missing the short-height landscape boundary");
+    assert.match(shortViewport, /\.cinematic-hero__content\s*{[^}]*grid-template-columns:/s);
+    assert.match(shortViewport, /\.cinematic-hero__copy h1\s*{[^}]*font-size:\s*clamp\(/s);
+    assert.match(shortViewport, /\.cinematic-hero__lead\s*{[^}]*margin-top:/s);
+    assert.match(shortViewport, /\.cinematic-hero \.hero-actions\s*{[^}]*margin-top:/s);
+  });
+
+  it("keeps compact consent informed, readable and operable", () => {
+    const consent = readFileSync(
+      path.join(root, "components/WebAnalyticsConsent.tsx"),
+      "utf8",
+    ).replace(/\s+/g, " ");
+    const styles = readFileSync(path.join(root, "app/globals/_media-max-width-640px.scss"), "utf8");
+    const narrowStart = styles.indexOf("@media (max-width: 620px)");
+    const narrowestStart = styles.indexOf("@media (max-width: 359px)");
+    const shortStart = styles.indexOf("@media (max-height: 500px)");
+    const narrowConsent = styles.slice(narrowStart, narrowestStart);
+    const narrowestConsent = styles.slice(narrowestStart, shortStart);
+    const shortConsent = styles.slice(shortStart);
+
+    assert.match(consent, /className="analytics-consent-summary"/);
+    assert.match(consent, /chỉ khi bạn đồng ý/i);
+    assert.match(consent, /lượt xem.*thao tác.*thời gian.*thiết bị.*nguồn.*khu vực/is);
+    assert.match(consent, /Không fingerprint.*không lưu nội dung biểu mẫu/is);
+    assert.match(styles, /\.analytics-consent-actions \.button\s*{[^}]*min-height:\s*44px;/s);
+    assert.match(narrowConsent, /\.analytics-consent-summary\s*{[^}]*display:\s*grid;/s);
+    assert.match(narrowConsent, /\.analytics-consent a\s*{[^}]*min-height:\s*44px;/s);
+    assert.match(narrowestConsent, /\.analytics-consent a\s*{[^}]*min-height:\s*44px;/s);
+    assert.match(shortConsent, /\.analytics-consent-summary\s*{[^}]*display:\s*grid;/s);
+    assert.match(shortConsent, /\.analytics-consent a\s*{[^}]*min-height:\s*44px;/s);
+    assert.match(styles, /@media \(max-height: 500px\)/);
+    assert.match(
+      styles,
+      /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.analytics-consent\s*{[^}]*animation:\s*none;/s,
+    );
+  });
+
+  it("owns intrinsic media, fallback and disclosure geometry rendered by Next", () => {
+    const visual = readFileSync(path.join(root, "components/home/LiventoVisual.tsx"), "utf8");
+    const media = readFileSync(path.join(root, "components/home/CinematicMedia.tsx"), "utf8");
+    assert.match(visual, /width=\{asset\.width\}/);
+    assert.match(visual, /height=\{asset\.height\}/);
+    assert.match(visual, /className="livento-visual__fallback"/);
+    assert.match(visual, /asset\.disclosure/);
+    assert.match(media, /preload="none"/);
+    assert.match(media, /connection\?\.saveData/);
+  });
+
+  it("owns three desktop-only scroll storytelling moments in the public stylesheet", () => {
+    const styles = readFileSync(
+      path.join(root, "../../packages/contracts/styles/_cinematic-home.scss"),
+      "utf8",
+    );
+    const boundary =
+      "@media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)";
+    const boundaryIndex = styles.indexOf(boundary);
+    const desktopStorytelling = boundaryIndex >= 0 ? styles.slice(boundaryIndex) : "";
+
+    assert.ok(desktopStorytelling, "missing the desktop fine-pointer storytelling boundary");
+    for (const selector of [
+      ".commerce-world__canvas",
+      ".host-stage__media",
+      ".workflow-transformation__map",
+    ])
+      assert.match(
+        desktopStorytelling,
+        new RegExp(`${selector.replaceAll(".", "\\.")}\\s*\\{[^}]*position:\\s*sticky`, "s"),
+      );
   });
 
   it("builds the shared contract before the standalone application image", () => {

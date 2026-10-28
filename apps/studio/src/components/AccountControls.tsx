@@ -1,7 +1,24 @@
 import { useRef, useState } from "react";
 import { LogOut } from "lucide-react";
 import { api } from "../api";
-import type { Workspace } from "../types";
+import type { Workspace, WorkspaceMember, WorkspaceRole } from "../types";
+
+const workspaceRoleLabels: Record<WorkspaceRole, string> = {
+  owner: "Chủ sở hữu",
+  admin: "Quản trị viên",
+  content: "Nội dung",
+  operator: "Vận hành",
+  moderator: "Kiểm duyệt viên",
+  viewer: "Chỉ xem",
+  member: "Thành viên",
+};
+
+function accountInitials(displayName: string) {
+  const words = displayName.replace(/@.*$/, "").trim().split(/\s+/).filter(Boolean);
+  const first = Array.from(words[0] ?? "L")[0] ?? "L";
+  const last = words.length > 1 ? (Array.from(words.at(-1) ?? "")[0] ?? "") : "";
+  return `${first}${last}`.toLocaleUpperCase("vi-VN");
+}
 
 export function openWorkspace(id: string) {
   window.sessionStorage.setItem("livento.studio.workspace", id);
@@ -11,13 +28,19 @@ export function openWorkspace(id: string) {
 }
 
 export function AccountControls({
+  variant,
   workspaces = [],
   activeTenantID = "",
   sessionActive = false,
+  member = null,
+  workspaceName,
 }: {
+  variant: "topbar" | "sidebar";
   workspaces?: Workspace[];
   activeTenantID?: string;
   sessionActive?: boolean;
+  member?: WorkspaceMember | null;
+  workspaceName?: string;
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -43,39 +66,68 @@ export function AccountControls({
       setBusy(false);
     }
   }
+  if (variant === "topbar")
+    return (
+      <div className="account-controls account-controls--topbar">
+        {workspaces.length > 0 && (
+          <label>
+            <span>Workspace đang sử dụng</span>
+            <select
+              aria-label="Workspace đang sử dụng"
+              value={activeTenantID}
+              disabled={sessionActive}
+              onChange={(e) => {
+                if (workspaces.some((w) => w.id === e.target.value)) openWorkspace(e.target.value);
+              }}
+            >
+              {workspaces.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {sessionActive && workspaces.length > 1 && (
+          <small>Kết thúc phiên đang chuẩn bị hoặc phát trước khi chuyển workspace.</small>
+        )}
+      </div>
+    );
+
+  const displayName =
+    member?.full_name?.trim() ||
+    member?.email?.trim() ||
+    workspaceName?.trim() ||
+    "Tài khoản LIVENTO";
+  const accountContext = [
+    member ? workspaceRoleLabels[member.role] : "",
+    workspaceName?.trim() ?? "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <div className="account-controls">
-      {workspaces.length > 0 && (
-        <label>
-          <span>Workspace đang sử dụng</span>
-          <select
-            aria-label="Workspace đang sử dụng"
-            value={activeTenantID}
-            disabled={busy || sessionActive}
-            onChange={(e) => {
-              if (workspaces.some((w) => w.id === e.target.value)) openWorkspace(e.target.value);
-            }}
-          >
-            {workspaces.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {sessionActive && workspaces.length > 1 && (
-        <small>Kết thúc phiên đang chuẩn bị hoặc phát trước khi chuyển workspace.</small>
-      )}
-      <button
-        type="button"
-        disabled={busy}
-        aria-label={busy ? "Đang đăng xuất…" : "Đăng xuất"}
-        onClick={() => void logout()}
-      >
-        <LogOut size={16} aria-hidden="true" />
-        <span>{busy ? "Đang đăng xuất…" : "Đăng xuất"}</span>
-      </button>
+    <div className="account-controls account-controls--sidebar">
+      <div className="sidebar-account-card">
+        <span className="sidebar-account-avatar" aria-hidden="true">
+          {accountInitials(displayName)}
+        </span>
+        <span className="sidebar-account-copy">
+          <strong title={displayName}>{displayName}</strong>
+          <small>{accountContext || "Tài khoản đang đăng nhập"}</small>
+        </span>
+        <button
+          className="sidebar-account-logout"
+          type="button"
+          disabled={busy}
+          aria-label={busy ? "Đang đăng xuất…" : "Đăng xuất"}
+          title={busy ? "Đang đăng xuất…" : "Đăng xuất"}
+          onClick={() => void logout()}
+        >
+          <LogOut size={18} aria-hidden="true" />
+          <span>{busy ? "Đang đăng xuất…" : "Đăng xuất"}</span>
+        </button>
+      </div>
       {error && <p role="alert">{error}</p>}
     </div>
   );

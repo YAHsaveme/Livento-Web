@@ -16,9 +16,16 @@ const output =
   process.env.LIVENTO_PLATFORM_ADMIN_TEST_OUTPUT ||
   path.resolve(studio, "../../output/playwright/028-platform-admin");
 const port = Number(process.env.LIVENTO_PLATFORM_ADMIN_TEST_PORT || 4188);
+const captureScreenshots = process.env.LIVENTO_PLATFORM_ADMIN_SCREENSHOTS !== "false";
 const servers = [];
 const results = [];
-const widths = [320, 390, 768, 1024, 1280, 1440, 1920, 2560];
+const requestedWidths = (process.env.LIVENTO_PLATFORM_ADMIN_WIDTHS || "")
+  .split(",")
+  .map(Number)
+  .filter((width) => Number.isFinite(width) && width >= 320);
+const widths = requestedWidths.length
+  ? [...new Set(requestedWidths)]
+  : [320, 390, 768, 1024, 1280, 1440, 1920, 2560];
 const limitations = [
   "200% root text size and 320 CSS px viewport are proxies, not native text-only zoom or 400% browser zoom.",
   "Human screen-reader, native zoom and visual inspection remain manual acceptance tasks.",
@@ -810,10 +817,11 @@ async function routeMatrix(enabled) {
           await accessibleRegions(state.page);
           await noOverflow(state.page);
           await privacy(state);
-          await state.page.screenshot({
-            path: path.join(output, `${view}-${theme}-${width}.png`),
-            fullPage: true,
-          });
+          if (captureScreenshots)
+            await state.page.screenshot({
+              path: path.join(output, `${view}-${theme}-${width}.png`),
+              fullPage: true,
+            });
         });
       await state.page.close();
     }
@@ -1423,7 +1431,10 @@ async function raceChecks(enabled) {
     await check("fixture server and Chromium startup", async () => {
       enabled = await start(true, port);
       disabled = await start(false, port + 1);
-      browser = await chromium.launch({ headless: true });
+      browser = await chromium.launch({
+        headless: true,
+        executablePath: process.env.LIVENTO_BROWSER_PATH || undefined,
+      });
     });
     await routeMatrix(enabled);
     await customerCareChecks(enabled);

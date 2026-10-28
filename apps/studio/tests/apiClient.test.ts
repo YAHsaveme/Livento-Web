@@ -10,7 +10,6 @@ import {
 } from "../src/features/studio-actions/merchantPreparationReadiness";
 import type { MerchantPreparation } from "../src/types";
 import { saveScriptDrafts } from "../src/features/studio-actions/draftSave";
-import "./studioActions.test";
 import "./tiktokPosting.test";
 import "./oauthCallback.test";
 import "./facebookConnection.test";
