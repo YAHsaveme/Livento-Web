@@ -7,7 +7,7 @@ import {
   viteHeaderClasses,
 } from "../../packages/contracts/src/servingPolicy.ts";
 import { checkGeneratedConfigs, generatedConfigs } from "./generate-serving-configs.mjs";
-import { privateCases, publicPaths } from "./policy-cases.mjs";
+import { indexableNotInSitemap, privateCases, publicPaths } from "./policy-cases.mjs";
 import { crawlFiles } from "../seo-interim/generate-crawl-files.mjs";
 
 test("private routes receive noindex, transactional cache protection and callback referrer protection", () => {
@@ -25,7 +25,8 @@ test("private routes receive noindex, transactional cache protection and callbac
       if (row.cache) assert.equal(actual["Cache-Control"], row.cache, pathname);
       if (row.referrer) assert.equal(actual["Referrer-Policy"], row.referrer, pathname);
     }
-  for (const pathname of publicPaths) assert.equal(headers(pathname)["X-Robots-Tag"], undefined);
+  for (const pathname of [...publicPaths, ...indexableNotInSitemap])
+    assert.equal(headers(pathname)["X-Robots-Tag"], undefined);
 });
 
 test("generated Vercel and nginx policies are current without rewriting routing or CSP mode", () => {
