@@ -669,3 +669,13 @@ body:has(.app-shell) {
     --lv-release-line-strong: rgba(255, 255, 255, 0.7);
   }
 }
+
+/* The Studio shell stacks (sidebar becomes a top bar) up to 980px, but the full-height sidebar
+   above only resets at 920px: in 921-980px it would cover the whole viewport. */
+@media (min-width: 921px) and (max-width: 980px) {
+  .app-shell-studio .sidebar {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+}
