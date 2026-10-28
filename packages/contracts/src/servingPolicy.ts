@@ -139,17 +139,17 @@ export const servingPolicy: readonly ServingEntry[] = [
   }),
   entry("kolMarketplace", routePaths.kolMarketplace, {
     kind: "gated",
-    exposure: "public-noindex",
-    xRobotsTag: "noindex, follow",
+    exposure: "public-indexable",
+    xRobotsTag: null,
     testId: "PF-09",
   }),
   entry("download", routePaths.download, {
     kind: "public",
-    exposure: "public-noindex",
+    exposure: "public-indexable",
     host: "canonical",
     hostInterim: "both",
     renderer: "next",
-    xRobotsTag: "noindex, follow",
+    xRobotsTag: null,
     handoffWave: "W3a",
     servingAcceptanceWave: "W3a",
     completionWave: "W5a",
@@ -325,6 +325,15 @@ export function viteHeaderClasses(): readonly ViteHeaderClass[] {
       // Include case/trailing variants for private headers without changing redirects or routing.
       if (e.exposure === "private" && typeof e.match === "string")
         pattern = privatePattern(pattern);
+      // Public pages served by the SPA also answer with a trailing slash; keep the same headers.
+      if (
+        e.exposure !== "private" &&
+        typeof e.match === "string" &&
+        e.match !== "/" &&
+        e.source === "routes.ts" &&
+        !e.match.includes(".")
+      )
+        pattern += "/?";
       // Protect the cleanUrls destination without changing any adapter's routing.
       if (e.id === "standalone:studioLayout")
         pattern = privatePattern(escape("/studio-layout") + "(?:\\.html)?");

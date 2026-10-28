@@ -7,7 +7,12 @@ import {
   viteHeaderClasses,
 } from "../../packages/contracts/src/servingPolicy.ts";
 import { checkGeneratedConfigs, generatedConfigs } from "./generate-serving-configs.mjs";
-import { indexableNotInSitemap, privateCases, publicPaths } from "./policy-cases.mjs";
+import {
+  indexableNotInSitemap,
+  privateCases,
+  publicPaths,
+  trailingSlashPaths,
+} from "./policy-cases.mjs";
 import { crawlFiles } from "../seo-interim/generate-crawl-files.mjs";
 
 test("private routes receive noindex, transactional cache protection and callback referrer protection", () => {
@@ -25,7 +30,7 @@ test("private routes receive noindex, transactional cache protection and callbac
       if (row.cache) assert.equal(actual["Cache-Control"], row.cache, pathname);
       if (row.referrer) assert.equal(actual["Referrer-Policy"], row.referrer, pathname);
     }
-  for (const pathname of [...publicPaths, ...indexableNotInSitemap])
+  for (const pathname of [...publicPaths, ...indexableNotInSitemap, ...trailingSlashPaths])
     assert.equal(headers(pathname)["X-Robots-Tag"], undefined);
 });
 
