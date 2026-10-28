@@ -171,6 +171,8 @@ export function SupportChat() {
                 <button type="button" onClick={() => void sendMessage(lastAttempt || value)}>
                   <RotateCcw size={16} aria-hidden="true" /> Thử lại
                 </button>
+                <a href="/lien-he">Gửi yêu cầu hỗ trợ</a>
+                <a href={`mailto:${liventoBrand.support.email}`}>Email LIVENTO</a>
               </div>
             ) : null}
 

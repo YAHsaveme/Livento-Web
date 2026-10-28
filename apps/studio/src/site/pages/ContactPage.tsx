@@ -70,8 +70,8 @@ export function ContactPage() {
               <div>
                 <MessageSquareText size={20} />
                 <span>
-                  <strong>Trung tâm trợ giúp</strong>
-                  <small>Xem hướng dẫn và cách liên hệ bằng nút Trợ giúp</small>
+                  <strong>Trợ lý AI LIVENTO</strong>
+                  <small>Hỏi nhanh bằng khung chat ở góc màn hình</small>
                 </span>
               </div>
               <a href={hotlineURL} aria-label={`Gọi Hotline LIVENTO ${hotlinePhone}`}>

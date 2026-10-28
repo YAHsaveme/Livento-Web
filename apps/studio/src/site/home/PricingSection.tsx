@@ -1,5 +1,4 @@
-import { publicMinutePacks } from "@livento/web-contract";
-const number = new Intl.NumberFormat("vi-VN");
+import { TopupPacks } from "../../customer/TopupPacks";
 export function PricingSection() {
   return (
     <section className="site-section pricing-section" id="bang-gia" aria-labelledby="pricing-title">
@@ -13,25 +12,7 @@ export function PricingSection() {
             </p>
           </div>
         </div>
-        <div className="minute-pack-grid">
-          {publicMinutePacks.map((pack) => (
-            <article key={pack.code} className="minute-pack">
-              <h3>{pack.name}</h3>
-              <p className="minute-pack-amount">
-                {number.format(pack.minutes)} <span>phút</span>
-              </p>
-              <strong className="minute-pack-price">{number.format(pack.priceVnd)}đ</strong>
-              <p>Có hạn {pack.validityLabel}</p>
-              <a
-                className="site-button site-button-outline"
-                href={"/thanh-toan?plan=" + pack.code}
-                aria-label={"Chọn gói " + pack.minutes + " phút"}
-              >
-                Chọn {number.format(pack.minutes)} phút
-              </a>
-            </article>
-          ))}
-        </div>
+        <TopupPacks />
         <p className="pricing-terms">
           Phút còn dư hết hạn cùng gói, không cộng dồn và không hoàn tiền. Dùng thử 10 phút do quản
           trị cấp, mặc định có hạn 14 ngày; không có thanh toán Free. Quyền lợi hiện có được giữ
