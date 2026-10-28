@@ -32,7 +32,7 @@ export function AuthShell({
         />
         <div className="auth-visual-shade" aria-hidden="true" />
         <div className="auth-visual-brand">
-          <Brand />
+          <Brand inverse />
         </div>
         <div className="auth-visual-copy">
           <span className="eyebrow">Nền tảng Người dẫn AI cho doanh nghiệp Việt</span>

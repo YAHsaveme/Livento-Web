@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PlatformReadError } from "../client";
 import {
   contactRevealPurposes,
@@ -84,6 +84,15 @@ function ContactReveal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const controller = useRef<AbortController | null>(null);
+  const purposeControl = useRef<HTMLSelectElement>(null);
+  const hideControl = useRef<HTMLButtonElement>(null);
+  const focusAfterChange = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusAfterChange.current || busy) return;
+    focusAfterChange.current = false;
+    if (value) hideControl.current?.focus();
+    else purposeControl.current?.focus();
+  }, [value, busy]);
   useEffect(() => {
     return () => {
       controller.current?.abort();
@@ -103,7 +112,10 @@ function ContactReveal({
     setError("");
     try {
       const result = await reveal(customerId, { field, purpose: chosen }, next.signal);
-      if (!next.signal.aborted) setValue(result.value);
+      if (!next.signal.aborted) {
+        focusAfterChange.current = true;
+        setValue(result.value);
+      }
     } catch (caught) {
       if (!next.signal.aborted) setError(customerDetailError(caught, "reveal"));
     } finally {
@@ -117,8 +129,10 @@ function ContactReveal({
       </p>
       {value ? (
         <button
+          ref={hideControl}
           type="button"
           onClick={() => {
+            focusAfterChange.current = true;
             setValue("");
             setPurpose("");
           }}
@@ -129,6 +143,7 @@ function ContactReveal({
         <>
           <label htmlFor={selectId}>Mục đích xem {label.toLowerCase()}</label>
           <select
+            ref={purposeControl}
             id={selectId}
             value={purpose}
             disabled={busy}

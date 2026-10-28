@@ -45,7 +45,10 @@ server.stderr.on("data", (value) => {
       } catch {}
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({
+      headless: true,
+      executablePath: process.env.LIVENTO_BROWSER_PATH || undefined,
+    });
     await fs.mkdir(path.join(cwd, "artifacts/review-billing"), { recursive: true });
     for (const width of [390, 1280]) {
       const page = await browser.newPage({ viewport: { width, height: 1000 } });

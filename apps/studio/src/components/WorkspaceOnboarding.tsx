@@ -72,7 +72,7 @@ export function WorkspaceOnboarding() {
             {busy ? "Đang tạo…" : "Tạo doanh nghiệp và tiếp tục"}
           </button>
         </form>
-        <AccountControls />
+        <AccountControls variant="sidebar" />
       </section>
     </div>
   );

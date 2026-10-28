@@ -1,32 +1,32 @@
-const packs = [
-  { code: "day-30m", name: "Gói 1 ngày", minutes: 30, price: 49000, hours: 24 },
-  { code: "day-60m", name: "Gói 1 ngày", minutes: 60, price: 79000, hours: 24 },
-  { code: "week-420m", name: "Gói 1 tuần", minutes: 420, price: 499000, hours: 168 },
-  { code: "month-1800m", name: "Gói 1 tháng", minutes: 1800, price: 1799000, hours: 720 },
-];
+import { publicMinutePacks } from "@livento/web-contract";
+import { migrationHref } from "@/lib/legacy";
+const number = new Intl.NumberFormat("vi-VN");
 export function PlanCredits() {
-  const number = new Intl.NumberFormat("vi-VN");
   return (
     <div className="plan-credits">
-      <p>1 credit = 1 phút livestream với Người dẫn AI.</p>
-      <ul>
-        {packs.map((pack) => (
-          <li key={pack.code}>
-            <strong>
-              {pack.name} · {number.format(pack.minutes)} phút
-            </strong>
-            {" · "}
-            {number.format(pack.price)}đ · Có hạn {pack.hours} giờ kể từ thanh toán thành công.
-          </li>
+      <div className="minute-pack-grid">
+        {publicMinutePacks.map((pack) => (
+          <article className="minute-pack" key={pack.code}>
+            <h3>{pack.name}</h3>
+            <p className="minute-pack-amount">
+              {number.format(pack.minutes)} <span>phút</span>
+            </p>
+            <strong className="minute-pack-price">{number.format(pack.priceVnd)}đ</strong>
+            <p>Có hạn {pack.validityLabel}</p>
+            <a
+              className="button button-secondary"
+              href={migrationHref("/thanh-toan?plan=" + pack.code)}
+              aria-label={"Chọn gói " + pack.minutes + " phút"}
+            >
+              Chọn {number.format(pack.minutes)} phút
+            </a>
+          </article>
         ))}
-      </ul>
-      <p>
-        Dùng thử miễn phí: 10 phút, do quản trị cấp, mặc định có hạn 14 ngày kể từ lúc cấp. Không
-        bán.
-      </p>
-      <p>
-        Mỗi lần mua có hạn riêng. Dùng phút sắp hết hạn trước. Phút còn dư hết hạn cùng gói, không
-        cộng dồn và không hoàn tiền.
+      </div>
+      <p className="pricing-terms">
+        Mỗi gói có hạn riêng từ lúc thanh toán thành công. Phút còn dư hết hạn cùng gói, không cộng
+        dồn và không hoàn tiền. Dùng thử 10 phút do quản trị cấp, mặc định có hạn 14 ngày; không có
+        thanh toán Free. Quyền lợi hiện có được giữ nguyên.
       </p>
     </div>
   );

@@ -6,50 +6,11 @@
 @use "./globals/project-grid";
 @use "./globals/media-max-width-860px";
 @use "./globals/media-max-width-640px";
+@use "./globals/assistant";
 @use "@livento/web-contract/help.scss";
+@use "@livento/web-contract/cinematic-home.scss";
+@use "@livento/web-contract/public.scss";
 
-.support-dock.support-dock-compact {
-  bottom: calc(var(--consent-h, 0px) + 20px);
-  max-width: calc(100vw - 24px);
-  grid-template-columns: 1fr;
-  justify-items: end;
-  > button,
-  .support-popover {
-    background: var(--livento-color-night, #071a33);
-    color: var(--livento-color-paper, #dce8f7);
-    border: 1px solid var(--livento-color-line-strong);
-    border-radius: 12px;
-  }
-  > button {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 12px 16px;
-    min-height: 44px;
-  }
-  .support-popover {
-    padding: 8px;
-    width: 260px;
-    max-width: calc(100vw - 24px);
-    max-height: 65vh;
-    overflow-y: auto;
-  }
-  .support-popover a,
-  .support-popover button {
-    display: block;
-    width: 100%;
-    min-height: 44px;
-    padding: 12px;
-    color: inherit;
-    background: transparent;
-    border: 0;
-    box-shadow: none;
-    text-align: left;
-  }
-}
-
-@media (max-width: 640px) {
-  .support-dock.support-dock-compact {
-    bottom: calc(var(--consent-h, 0px) + 24px);
-  }
+body:has(.analytics-consent) .support-dock.support-dock-compact:not(.livento-assistant) {
+  display: none;
 }

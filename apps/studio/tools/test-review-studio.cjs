@@ -51,7 +51,10 @@ server.stderr.on("data", (x) => (log += x));
       } catch {}
       await new Promise((r) => setTimeout(r, 100));
     }
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({
+      headless: true,
+      executablePath: process.env.LIVENTO_BROWSER_PATH || undefined,
+    });
     for (const width of [390, 1280]) {
       const page = await browser.newPage({ viewport: { width, height: 1000 } });
       const errors = [];
@@ -104,7 +107,14 @@ server.stderr.on("data", (x) => (log += x));
         .waitFor();
       await page.goto(origin + "/tools/.review-studio.html?live&nohold");
       const unavailable = page.getByRole("button", { name: "Tạm giữ AI", exact: true });
-      await unavailable.waitFor();
+      try {
+        await unavailable.waitFor();
+      } catch (error) {
+        throw new Error(
+          `No-capability rescue control missing: ${JSON.stringify({ errors, body: (await page.locator("body").innerText()).slice(0, 2000) })}`,
+          { cause: error },
+        );
+      }
       assert.equal(await unavailable.isDisabled(), true, "no capability means no AI command");
       assert.deepEqual(await page.evaluate(() => window.commands), []);
       assert.deepEqual(errors, []);

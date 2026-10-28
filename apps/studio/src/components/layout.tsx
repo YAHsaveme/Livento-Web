@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { ChevronDown, MessageSquareText, MoreHorizontal, RefreshCcw, Wifi } from "lucide-react";
-import liventoLogo from "../../assets/livento-logo.png";
 import { moduleIcons } from "../icons";
 import { connectionLabel } from "../labels";
 import { modules } from "../mockData";
@@ -22,116 +21,146 @@ const advancedModules = modules.filter(
     !["assets", "audit", "command", "stream", "realtime"].includes(item.key),
 );
 
+const moduleHeaderArt: Partial<Record<BackendModuleKey, string>> = {
+  "ai-host": "/assets/livento/visual/studio-ai-host-voice.webp",
+  products: "/assets/livento/visual/studio-script-products.webp",
+  analytics: "/assets/livento/visual/studio-analytics.webp",
+  platform: "/assets/livento/visual/studio-operator-commerce.webp",
+  moderation: "/assets/livento/visual/studio-operator-commerce.webp",
+  workspace: "/assets/livento/visual/studio-fashion-operator.webp",
+};
+
 export function Sidebar({
   activeModule,
   onSelect,
   connection,
   canOperate,
+  accountControls,
 }: {
   activeModule: BackendModuleKey;
   onSelect: (key: BackendModuleKey) => void;
   connection: ConnectionMode;
   canOperate: boolean;
+  accountControls?: ReactNode;
 }) {
   return (
     <aside className="sidebar">
       <a className="brand-lockup" href="/" aria-label="Trang chủ LIVENTO">
         <span className="brand-mark" aria-hidden="true">
-          <img src={liventoLogo} alt="" />
+          <img src="/brand/official/livento-logoAsset-3.svg" alt="" width={33} height={42} />
         </span>
         <span>
           LIVENTO<small>AI Livestream Studio</small>
         </span>
       </a>
 
-      <nav className="module-nav" aria-label="Điều hướng Studio LIVENTO">
-        {primaryNavigation.map((navigationItem) => {
-          const item = modules.find((module) => module.key === navigationItem.key);
-          if (!item) return null;
-          const Icon = moduleIcons[navigationItem.key];
-          return (
-            <button
-              type="button"
-              key={navigationItem.key}
-              className={navigationItem.key === activeModule ? "nav-item active" : "nav-item"}
-              aria-label={navigationItem.label}
-              title={item.description}
-              onClick={() => onSelect(navigationItem.key)}
-            >
-              <Icon size={18} />
-              <span>{navigationItem.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
-      <details
-        className="advanced-nav"
-        open={
-          advancedModules.some((item) => item.key === activeModule) ||
-          (canOperate && ["command", "stream", "realtime"].includes(activeModule))
-        }
-      >
-        <summary>
-          <MoreHorizontal size={18} />
-          <span>Quản lý nâng cao</span>
-          <ChevronDown size={15} />
-        </summary>
-        <div>
-          {advancedModules.map((item) => {
-            const Icon = moduleIcons[item.key];
+      <div className="sidebar-navigation-region">
+        <nav className="module-nav" aria-label="Điều hướng Studio LIVENTO">
+          {primaryNavigation.map((navigationItem) => {
+            const item = modules.find((module) => module.key === navigationItem.key);
+            if (!item) return null;
+            const Icon = moduleIcons[navigationItem.key];
             return (
               <button
                 type="button"
-                key={item.key}
-                className={item.key === activeModule ? "nav-item active" : "nav-item"}
-                onClick={() => onSelect(item.key)}
+                key={navigationItem.key}
+                className={navigationItem.key === activeModule ? "nav-item active" : "nav-item"}
+                aria-label={navigationItem.label}
                 title={item.description}
+                onClick={() => onSelect(navigationItem.key)}
               >
-                <Icon size={17} />
-                <span>{item.key === "moderation" ? "Bình luận cần duyệt" : item.label}</span>
+                <Icon size={18} />
+                <span>{navigationItem.label}</span>
               </button>
             );
           })}
-          {canOperate && (
-            <details open={["command", "stream", "realtime"].includes(activeModule)}>
-              <summary>Công cụ vận hành</summary>
-              {modules
-                .filter((item) => ["command", "stream", "realtime"].includes(item.key))
-                .map((item) => (
-                  <button
-                    type="button"
-                    className="nav-item"
-                    key={item.key}
-                    onClick={() => onSelect(item.key)}
-                  >
-                    {item.key === "realtime" ? "Hoạt động phiên" : item.label}
-                  </button>
-                ))}
-            </details>
-          )}
-          {canOperate && (
-            <a className="nav-item" href="/van-hanh-ai" target="_blank" rel="noopener">
-              Vận hành AI
-            </a>
-          )}
-          <a className="nav-item" href="/tro-giup" target="_blank" rel="noopener">
-            Trung tâm trợ giúp
-          </a>
-        </div>
-      </details>
+        </nav>
 
-      <div className={`connection-tile ${connection}`}>
-        <Wifi size={18} />
-        <span>
-          {connection === "connected"
-            ? "LIVENTO đang hoạt động"
-            : connection === "checking"
-              ? "Đang kiểm tra kết nối"
-              : connection === "mock"
-                ? "Chế độ xem thử"
-                : "Chưa thể kết nối"}
-        </span>
+        <details
+          className="advanced-nav"
+          open={
+            advancedModules.some((item) => item.key === activeModule) ||
+            (canOperate && ["command", "stream", "realtime"].includes(activeModule))
+          }
+        >
+          <summary aria-label="Quản lý nâng cao">
+            <MoreHorizontal size={18} />
+            <span>Quản lý nâng cao</span>
+            <ChevronDown size={15} />
+          </summary>
+          <div>
+            {advancedModules.map((item) => {
+              const Icon = moduleIcons[item.key];
+              return (
+                <button
+                  type="button"
+                  key={item.key}
+                  className={item.key === activeModule ? "nav-item active" : "nav-item"}
+                  onClick={() => onSelect(item.key)}
+                  title={item.description}
+                >
+                  <Icon size={17} />
+                  <span>{item.key === "moderation" ? "Bình luận cần duyệt" : item.label}</span>
+                </button>
+              );
+            })}
+            {canOperate && (
+              <details
+                className="advanced-nav-group"
+                open={["command", "stream", "realtime"].includes(activeModule)}
+              >
+                <summary>
+                  <MoreHorizontal size={17} />
+                  <span>Công cụ vận hành</span>
+                  <ChevronDown size={15} />
+                </summary>
+                {modules
+                  .filter((item) => ["command", "stream", "realtime"].includes(item.key))
+                  .map((item) => {
+                    const Icon = moduleIcons[item.key];
+                    const label = item.key === "realtime" ? "Hoạt động phiên" : item.label;
+                    return (
+                      <button
+                        type="button"
+                        className="nav-item"
+                        key={item.key}
+                        aria-label={label}
+                        title={item.description}
+                        onClick={() => onSelect(item.key)}
+                      >
+                        <Icon size={17} />
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+              </details>
+            )}
+            {canOperate && (
+              <a className="nav-item" href="/van-hanh-ai" target="_blank" rel="noopener">
+                Vận hành AI
+              </a>
+            )}
+            <a className="nav-item" href="/tro-giup" target="_blank" rel="noopener">
+              Trung tâm trợ giúp
+            </a>
+          </div>
+        </details>
+      </div>
+
+      <div className="sidebar-footer">
+        <div className={`connection-tile ${connection}`}>
+          <Wifi size={18} />
+          <span>
+            {connection === "connected"
+              ? "LIVENTO đang hoạt động"
+              : connection === "checking"
+                ? "Đang kiểm tra kết nối"
+                : connection === "mock"
+                  ? "Chế độ xem thử"
+                  : "Chưa thể kết nối"}
+          </span>
+        </div>
+        {accountControls}
       </div>
     </aside>
   );
@@ -202,15 +231,30 @@ export function TopBar({
 
 export function ModuleHeader({ module }: { module: BackendModule }) {
   const Icon = moduleIcons[module.key];
+  const art = moduleHeaderArt[module.key];
   return (
     <div className="module-header">
       <div>
-        <div className="eyebrow">
-          <Icon size={15} /> Khu vực làm việc
+        <div className="module-header-heading">
+          <span className="module-header-icon" aria-hidden="true">
+            <Icon size={20} />
+          </span>
+          <h1>{module.label}</h1>
         </div>
-        <h1>{module.label}</h1>
         <p>{module.description}</p>
       </div>
+      {art ? (
+        <img
+          className="module-header-art"
+          src={art}
+          width={720}
+          height={480}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          decoding="async"
+        />
+      ) : null}
     </div>
   );
 }

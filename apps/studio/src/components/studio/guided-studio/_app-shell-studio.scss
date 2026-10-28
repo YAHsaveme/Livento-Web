@@ -72,6 +72,21 @@
   font-size: 13px;
 }
 
+@media (pointer: coarse) {
+  .app-shell-studio
+    :is(
+      a,
+      button,
+      summary,
+      select,
+      input:not([type="checkbox"]):not([type="radio"]),
+      [role="tab"]
+    ) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 .app-shell-studio .topbar {
   min-height: 54px;
   padding: 7px 18px;

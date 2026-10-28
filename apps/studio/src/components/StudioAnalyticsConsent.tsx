@@ -1,6 +1,6 @@
 import type { WebAnalyticsPreference } from "@livento/web-contract/analytics";
 import { ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   applyStudioAnalyticsPreference,
   productUsageEnabled,
@@ -22,8 +22,25 @@ export function StudioAnalyticsConsent({
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  if (!productUsageEnabled()) return null;
+  const banner = useRef<HTMLElement>(null);
+  const enabled = productUsageEnabled();
+  const showPrompt = enabled && mode === "prompt" && preference === "unset";
 
+  useEffect(() => {
+    const root = document.documentElement.style;
+    const node = banner.current;
+    if (!showPrompt || !node) return;
+    const sync = () => root.setProperty("--consent-h", `${node.offsetHeight}px`);
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      root.removeProperty("--consent-h");
+    };
+  }, [showPrompt]);
+
+  if (!enabled) return null;
   if (preference === "blocked") return null;
   if (mode === "prompt" && preference !== "unset") return null;
 
@@ -66,6 +83,7 @@ export function StudioAnalyticsConsent({
 
   return (
     <aside
+      ref={banner}
       className="analytics-consent studio-analytics-consent"
       aria-labelledby="studio-analytics-consent-title"
     >

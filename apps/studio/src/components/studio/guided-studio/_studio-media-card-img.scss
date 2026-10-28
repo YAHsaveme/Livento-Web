@@ -357,11 +357,11 @@
   place-items: center;
   width: 42%;
   aspect-ratio: 1;
-  color: #061525;
+  color: var(--lv-navy);
   overflow: hidden;
   font-size: clamp(16px, 2.5vw, 38px);
   font-weight: 950;
   border-radius: 50%;
-  background: linear-gradient(135deg, #5ce1e6, #73f2b7);
-  box-shadow: 0 0 40px rgba(92, 225, 230, 0.28);
+  background: linear-gradient(135deg, var(--lv-mist), var(--lv-deep));
+  box-shadow: 0 12px 40px color-mix(in srgb, var(--lv-mist) 28%, transparent);
 }

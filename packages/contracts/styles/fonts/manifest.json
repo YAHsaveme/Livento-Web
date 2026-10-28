@@ -1,0 +1,19 @@
+{
+  "family": "Plus Jakarta Sans",
+  "source": "Plus Jakarta Sans / Google Fonts web subsets requested for LIVENTO",
+  "files": [
+    {
+      "path": "plus-jakarta-sans-vietnamese.woff2",
+      "bytes": 8352,
+      "sha256": "b275d1258601dda240fc6a1d4a6cad56e691d898f5cdf1b0e4fd6ca0022d8e40"
+    },
+    {
+      "path": "plus-jakarta-sans-latin.woff2",
+      "bytes": 27348,
+      "sha256": "153fc85b70298beeb1d61a5f723331649e7f23bb77302a66e61cb3e2fbdb5e79"
+    }
+  ],
+  "weights": [300, 400, 500, 600, 700, 800],
+  "license": "OFL-1.1",
+  "coverage": "Self-hosted Vietnamese and Latin WOFF2 variable subsets"
+}

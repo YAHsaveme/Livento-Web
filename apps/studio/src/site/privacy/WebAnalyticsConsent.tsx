@@ -16,6 +16,8 @@ export function WebAnalyticsConsent({ path }: { path: string }) {
   const websiteAnalyticsEnabled = shouldCollectWebsiteAnalytics(path);
   const collector = useRef<WebAnalyticsCollector | null>(null);
   const initialPath = useRef(path);
+  const banner = useRef<HTMLElement>(null);
+  const showBanner = preference === "unset" && websiteAnalyticsEnabled;
 
   useEffect(() => {
     let active = true;
@@ -52,6 +54,26 @@ export function WebAnalyticsConsent({ path }: { path: string }) {
     collector.current.trackPageView(path);
   }, [path, preference, websiteAnalyticsEnabled]);
 
+  useEffect(() => {
+    const root = document.documentElement.style;
+    const node = banner.current;
+    if (!showBanner || !node) return;
+    const sync = () => {
+      const bottomOffset = Number.parseFloat(getComputedStyle(node).bottom) || 0;
+      const occupiedBottomZone = node.offsetHeight + bottomOffset;
+      root.setProperty("--consent-h", `${Math.ceil(occupiedBottomZone)}px`);
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(node);
+    window.addEventListener("resize", sync);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", sync);
+      root.removeProperty("--consent-h");
+    };
+  }, [showBanner]);
+
   async function choose(value: "granted" | "denied") {
     const effective = await applyWebAnalyticsPreference(value);
     if (effective === "denied") {
@@ -63,7 +85,7 @@ export function WebAnalyticsConsent({ path }: { path: string }) {
 
   if (preference !== "unset" || !websiteAnalyticsEnabled) return null;
   return (
-    <aside className="analytics-consent" aria-labelledby="analytics-consent-title">
+    <aside ref={banner} className="analytics-consent" aria-labelledby="analytics-consent-title">
       <span className="analytics-consent-icon" aria-hidden="true">
         <ShieldCheck size={20} />
       </span>

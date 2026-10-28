@@ -40,7 +40,7 @@
     line-height: 1.5;
   }
   :focus-visible {
-    outline: 3px solid #5ce1e6;
+    outline: 3px solid var(--lv-focus-ring);
     outline-offset: 3px;
   }
 }

@@ -1,6 +1,6 @@
 @media (max-width: 700px) {
   .app-shell-studio .sidebar {
-    grid-template-columns: 38px minmax(0, 1fr) 42px;
+    grid-template-columns: 38px minmax(0, 1fr) 44px;
     gap: 6px;
     padding: 7px 8px;
   }
@@ -27,9 +27,9 @@
   .app-shell-studio .module-nav .nav-item {
     grid-template-columns: 16px;
     justify-items: center;
-    width: 40px;
+    width: 44px;
     min-width: auto;
-    min-height: 40px;
+    min-height: 44px;
     padding: 0 8px;
     gap: 5px;
     font-size: 11px;
@@ -67,7 +67,7 @@
     padding: 10px;
   }
 
-  body:has(.app-shell-studio) .support-dock {
+  body:has(.app-shell-studio) .support-dock:not(.livento-assistant) {
     display: none;
   }
 

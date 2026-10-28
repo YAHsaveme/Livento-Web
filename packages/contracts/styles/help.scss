@@ -2,14 +2,14 @@
   width: min(920px, calc(100% - 40px));
   margin: 0 auto;
   padding: 120px 0 96px;
-  color: var(--site-text, #eaf0fb);
+  color: var(--livento-color-paper);
   line-height: 1.65;
   .help-center-heading {
     max-width: 720px;
     margin-bottom: 32px;
   }
   .help-eyebrow {
-    color: #81b8ff;
+    color: var(--lv-sky);
     font-size: 14px;
     font-weight: 600;
   }
@@ -35,15 +35,15 @@
     min-height: 52px;
     padding: 12px 16px;
     color: inherit;
-    background: #0d1a30;
-    border: 1px solid #445575;
+    background: var(--lv-night-1);
+    border: 1px solid var(--lv-line-strong);
     border-radius: 10px;
     font: inherit;
   }
   .help-search small {
     display: block;
     margin-top: 8px;
-    color: #acbdd5;
+    color: var(--livento-color-muted);
   }
   .help-categories {
     display: flex;
@@ -55,27 +55,27 @@
     min-height: 44px;
     padding: 9px 16px;
     color: inherit;
-    background: #11223e;
-    border: 1px solid #445575;
+    background: var(--lv-night-2);
+    border: 1px solid var(--lv-line-strong);
     border-radius: 8px;
     font: inherit;
     cursor: pointer;
   }
   button[aria-pressed="true"] {
-    color: #fff;
-    background: #214f9a;
-    border-color: #82b4ff;
+    color: var(--lv-navy);
+    background: var(--lv-sky);
+    border-color: var(--lv-sky);
   }
   :is(a, button, input, summary):focus-visible {
-    outline: 3px solid #a4c8ff;
+    outline: 3px solid var(--lv-sky);
     outline-offset: 4px;
   }
   .help-results-count {
-    color: #acbdd5;
+    color: var(--livento-color-muted);
     font-size: 14px;
   }
   details {
-    border-bottom: 1px solid #34445e;
+    border-bottom: 1px solid var(--livento-color-line);
     scroll-margin-top: 100px;
   }
   summary {
@@ -90,7 +90,7 @@
     max-width: calc(100% - 24px);
   }
   summary small {
-    color: #acbdd5;
+    color: var(--livento-color-muted);
     font-size: 13px;
     font-weight: 400;
   }
@@ -119,7 +119,7 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    color: #a4c8ff;
+    color: var(--lv-sky);
     text-decoration: underline;
     text-underline-offset: 4px;
     gap: 8px;
@@ -131,9 +131,9 @@
   .help-contact {
     padding: 24px;
     margin-top: 32px;
-    border: 1px solid #34445e;
+    border: 1px solid var(--livento-color-line);
     border-radius: 12px;
-    background: #0d1a30;
+    background: var(--lv-night-1);
   }
   @media (max-width: 600px) {
     padding-top: 96px;

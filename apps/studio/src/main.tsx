@@ -7,6 +7,8 @@ import "@livento/web-contract/tokens.scss";
 import "./styles.scss";
 import "./studio-experience.scss";
 import "./site/site.scss";
+import "./styles/_p1-console.scss";
+import "./styles/_customer-ready.scss";
 
 const root = document.getElementById("root");
 

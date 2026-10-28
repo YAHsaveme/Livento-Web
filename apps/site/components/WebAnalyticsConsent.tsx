@@ -59,16 +59,22 @@ export function WebAnalyticsConsent() {
   const banner = useRef<HTMLElement>(null);
   const showBanner = preference === "unset" && websiteAnalyticsEnabled;
   useEffect(() => {
-    // Keep the Help button above the banner instead of hidden under it.
+    // Keep the LIVENTO AI assistant above the consent banner instead of overlapping it.
     const root = document.documentElement.style;
     const node = banner.current;
     if (!showBanner || !node) return;
-    const sync = () => root.setProperty("--consent-h", `${node.offsetHeight}px`);
+    const sync = () => {
+      const bottomOffset = Number.parseFloat(getComputedStyle(node).bottom) || 0;
+      const occupiedBottomZone = node.offsetHeight + bottomOffset;
+      root.setProperty("--consent-h", `${Math.ceil(occupiedBottomZone)}px`);
+    };
     sync();
     const observer = new ResizeObserver(sync);
     observer.observe(node);
+    window.addEventListener("resize", sync);
     return () => {
       observer.disconnect();
+      window.removeEventListener("resize", sync);
       root.removeProperty("--consent-h");
     };
   }, [showBanner]);
@@ -88,14 +94,14 @@ export function WebAnalyticsConsent() {
       <span className="analytics-consent-icon" aria-hidden="true">
         <ShieldCheck size={20} />
       </span>
-      <div>
-        <strong id="analytics-consent-title">Đo lường để cải thiện trải nghiệm</strong>
+      <div className="analytics-consent-summary">
+        <strong id="analytics-consent-title">Đo lường tùy chọn</strong>
         <p>
-          Khi bạn đồng ý, LIVENTO có thể đo lượt xem, thao tác chính, thời gian sử dụng đang hoạt
-          động, loại thiết bị, nguồn truy cập và khu vực gần đúng (tỉnh/thành phố khi có dữ liệu).
-          Không fingerprint, không lưu nội dung biểu mẫu.
+          Chỉ khi bạn đồng ý, LIVENTO đo lượt xem, thao tác chính, thời gian sử dụng đang hoạt động,
+          loại thiết bị, nguồn truy cập và khu vực gần đúng (tỉnh/thành phố khi có dữ liệu). Không
+          fingerprint, không lưu nội dung biểu mẫu.
         </p>
-        <a href="/quyen-rieng-tu">Xem cách bảo vệ dữ liệu</a>
+        <a href="/quyen-rieng-tu">Chi tiết quyền riêng tư</a>
       </div>
       <div className="analytics-consent-actions">
         <button

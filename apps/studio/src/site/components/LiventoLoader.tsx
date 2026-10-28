@@ -1,5 +1,3 @@
-import liventoLogo from "../../../assets/livento-logo.png";
-
 type LiventoLoaderProps = {
   label?: string;
   compact?: boolean;
@@ -17,10 +15,12 @@ export function LiventoLoader({
       aria-label={label}
     >
       <div className="livento-loader-orbit" aria-hidden="true">
+        <span className="livento-loader-ribbon livento-loader-ribbon-back" />
         <span className="livento-loader-ring livento-loader-ring-outer" />
         <span className="livento-loader-ring livento-loader-ring-inner" />
+        <span className="livento-loader-ribbon livento-loader-ribbon-front" />
         <span className="livento-loader-logo">
-          <img src={liventoLogo} alt="" />
+          <img src="/brand/official/livento-logoAsset-3.svg" alt="" width={56} height={71} />
         </span>
       </div>
       <p>{label}</p>

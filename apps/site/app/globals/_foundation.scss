@@ -13,7 +13,7 @@ body {
   min-height: 100dvh;
   background: var(--livento-color-night);
   color: var(--livento-color-paper);
-  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  font-family: var(--lv-font-sans);
   -webkit-font-smoothing: antialiased;
 }
 

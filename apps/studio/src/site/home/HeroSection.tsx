@@ -1,44 +1,27 @@
-import { ArrowRight, CirclePlay, ShieldCheck, Sparkles } from "lucide-react";
-import type { CSSProperties } from "react";
-import heroImage from "../../../assets/livento-ai-broadcast-hero.webp";
-import { BroadcastDemoCard } from "./BroadcastDemoCard";
-
+import { ArrowRight } from "lucide-react";
+import { PreparationPreview } from "./PreparationPreview";
 export function HeroSection() {
-  const style = { "--hero-image": `url(${heroImage})` } as CSSProperties;
-
   return (
-    <section className="marketing-hero" style={style}>
+    <section className="marketing-hero" aria-labelledby="home-title">
       <div className="site-container hero-inner">
         <div className="hero-copy">
-          <span className="hero-status">
-            <span /> Nền tảng Người dẫn AI livestream LIVENTO
-          </span>
-          <h1>LIVENTO</h1>
-          <p className="hero-lead">
-            Người dẫn AI livestream bán hàng, vận hành như một đội ngũ thật.
-          </p>
+          <h1 id="home-title">Người dẫn AI cho phiên live Facebook.</h1>
           <p className="hero-description">
-            Tạo doanh nghiệp, kết nối kênh bán rồi tạo phiên livestream với avatar và giọng nói bạn
-            chọn.
+            Chuẩn bị sản phẩm, giọng nói và kịch bản trước khi phát trong LIVENTO Studio.
           </p>
           <div className="hero-actions">
             <a className="site-button site-button-primary site-button-large" href="/dang-ky">
-              Tạo tài khoản <ArrowRight size={18} />
+              Tạo tài khoản <ArrowRight size={18} aria-hidden="true" />
             </a>
-            <a className="site-button site-button-glass site-button-large" href="/san-pham">
-              <CirclePlay size={19} /> Xem nền tảng
+            <a className="site-button site-button-outline site-button-large" href="#quy-trinh">
+              Xem cách hoạt động
             </a>
           </div>
-          <div className="hero-assurances" aria-label="Cam kết sản phẩm">
-            <span>
-              <ShieldCheck size={17} /> Kiểm duyệt trước khi phát
-            </span>
-            <span>
-              <Sparkles size={17} /> Kịch bản theo dữ liệu sản phẩm
-            </span>
-          </div>
+          <p className="hero-price-note">Từ 49.000đ cho 30 phút. Có hạn 24 giờ.</p>
         </div>
-        <BroadcastDemoCard />
+        <div className="hero-product-stage">
+          <PreparationPreview />
+        </div>
       </div>
     </section>
   );

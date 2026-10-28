@@ -15,7 +15,7 @@ const capabilities = [
   {
     icon: ShieldCheck,
     title: "An toàn trước khi lên sóng",
-    text: "Giảm nội dung sai, bình luận rác và câu trả lời không phù hợp trước khi phát.",
+    text: "Kiểm tra kịch bản và thông tin sản phẩm. Theo dõi trạng thái phản hồi khi phiên đang chạy.",
   },
   {
     icon: ChartNoAxesCombined,
@@ -24,7 +24,7 @@ const capabilities = [
   },
 ];
 
-export function ProductOverview() {
+export function ProductOverview({ productHref = "/san-pham" }: { productHref?: string }) {
   return (
     <section className="site-section product-overview" id="san-pham">
       <div className="site-container">
@@ -33,7 +33,7 @@ export function ProductOverview() {
           title="Một nơi quản lý toàn bộ livestream AI"
           description="LIVENTO kết nối sản phẩm, Người dẫn AI, kênh bán và đội ngũ của bạn trong một quy trình rõ ràng."
           action={
-            <a className="site-text-link" href="/san-pham">
+            <a className="site-text-link" href={productHref}>
               Khám phá sản phẩm <ArrowRight size={16} />
             </a>
           }
@@ -57,12 +57,12 @@ export function ProductOverview() {
           </div>
           <div className="product-console" aria-label="Bản xem trước trung tâm điều hành LIVENTO">
             <div className="console-topline">
-              <span>TRUNG TÂM ĐIỀU HÀNH</span>
+              <span>Giao diện minh họa</span>
               <strong>Chưa chọn phiên</strong>
             </div>
             <div className="console-preview">
               <div className="console-host">
-                <span>DỮ LIỆU BÁN HÀNG</span>
+                <span>Nội dung phiên</span>
                 <strong>Người dẫn AI của doanh nghiệp</strong>
                 <small>Nội dung hiển thị khi phiên được kết nối</small>
               </div>
@@ -88,7 +88,7 @@ export function ProductOverview() {
             <div className="console-message">
               <span>Bình luận khách hàng</span>
               <p>Chưa có bình luận trong phiên được chọn.</p>
-              <small>AI chỉ dùng thông tin sản phẩm đã được doanh nghiệp xác nhận.</small>
+              <small>Kiểm tra thông tin sản phẩm và câu trả lời của AI trước khi sử dụng.</small>
             </div>
           </div>
         </div>

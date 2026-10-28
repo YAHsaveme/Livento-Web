@@ -67,7 +67,12 @@ export function PlatformIntegrationCatalog({
                   {item.platform.name} · {item.active_connection_count} tài khoản đã kết nối
                 </strong>
                 <small>
-                  Phát live: {platformLiveReady(item) ? "Sẵn sàng" : "Cần hoàn tất cấu hình"}
+                  Phát live:{" "}
+                  {item.platform.id !== "facebook"
+                    ? "Chưa hỗ trợ"
+                    : platformLiveReady(item)
+                      ? "Sẵn sàng"
+                      : "Cần hoàn tất cấu hình"}
                 </small>
                 <span>{capabilities.join(", ") || "Kết nối LIVENTO"}</span>
               </span>
@@ -97,7 +102,10 @@ export function PlatformIntegrationCatalog({
                 <strong>
                   {item.platform.name} · {item.active_connection_count} tài khoản đã kết nối
                 </strong>
-                <small>Phát live: Cần hoàn tất cấu hình</small>
+                <small>
+                  Phát live:{" "}
+                  {item.platform.id === "facebook" ? "Cần hoàn tất cấu hình" : "Chưa hỗ trợ"}
+                </small>
               </span>
             </button>
           ))}

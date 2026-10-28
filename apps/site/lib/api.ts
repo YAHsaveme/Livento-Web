@@ -80,10 +80,18 @@ function fallbackMessage(status: number) {
 
 async function apiRequest<T>(
   path: string,
-  options: { method?: "GET" | "POST"; body?: unknown; token?: string } = {},
+  options: {
+    method?: "GET" | "POST";
+    body?: unknown;
+    token?: string;
+    headers?: Record<string, string>;
+  } = {},
 ): Promise<T> {
   const method = options.method ?? "GET";
-  const headers: Record<string, string> = { "X-Livento-Client": "web-next-shadow" };
+  const headers: Record<string, string> = {
+    "X-Livento-Client": "web-next-shadow",
+    ...options.headers,
+  };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET") headers["Idempotency-Key"] = `next-${crypto.randomUUID()}`;
   const token = options.token ?? accessToken;
@@ -264,4 +272,56 @@ export async function acceptCurrentLegal(version: string) {
   });
   accessToken = pair.access_token;
   return getAccountState();
+}
+
+export interface SupportMessage {
+  id: string;
+  conversation_id: string;
+  role: "customer" | "assistant" | "agent" | "system";
+  content: string;
+  created_at: string;
+}
+
+export interface SupportSession {
+  conversation_id: string;
+  access_token?: string;
+  messages: SupportMessage[];
+  human_handoff_required: boolean;
+}
+
+const legacySupportTokenKey = "livento.support_token";
+const supportConversationKey = "livento.support_conversation";
+let supportAccessToken = "";
+
+export async function startSupportConversation(message: string): Promise<SupportSession> {
+  const session = await apiRequest<SupportSession>("/customer/support/conversations", {
+    method: "POST",
+    body: { message },
+    token: "",
+  });
+  supportAccessToken = session.access_token || "";
+  window.sessionStorage.removeItem(legacySupportTokenKey);
+  window.sessionStorage.setItem(supportConversationKey, session.conversation_id);
+  return session;
+}
+
+export async function replySupportConversation(message: string): Promise<SupportSession> {
+  const conversationID = window.sessionStorage.getItem(supportConversationKey) || "";
+  window.sessionStorage.removeItem(legacySupportTokenKey);
+  if (!conversationID || !supportAccessToken) {
+    throw new ApiError(
+      "Phiên hỗ trợ đã hết hạn. Vui lòng bắt đầu cuộc trò chuyện mới.",
+      401,
+      "SUPPORT_SESSION_EXPIRED",
+    );
+  }
+  return apiRequest<SupportSession>(
+    `/customer/support/conversations/${encodeURIComponent(conversationID)}/messages`,
+    {
+      method: "POST",
+      body: { message },
+      token: "",
+      headers: { "X-Support-Token": supportAccessToken },
+    },
+  );
 }

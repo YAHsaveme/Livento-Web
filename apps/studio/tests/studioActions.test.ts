@@ -459,7 +459,9 @@ test("TikTok launch uses fresh READY then egress and go-live, with no preparatio
 });
 
 test("Studio stops a failed egress and never transitions the session to live", async (t) => {
-  const ctx = context();
+  const ctx = context({
+    selectedStream: { ...streams[0], platform: "tiktok", status: "draft" },
+  });
   const transitions: string[] = [];
   t.mock.method(api, "updateStream", async () => {
     throw Error("launch must not update");

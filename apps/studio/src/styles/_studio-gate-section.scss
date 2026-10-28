@@ -21,15 +21,15 @@
   width: 180px;
   height: 3px;
   content: "";
-  background: linear-gradient(90deg, transparent, #5ce1e6);
+  background: linear-gradient(90deg, transparent, var(--lv-mist));
   animation: studio-gate-scan 3.8s ease-in-out infinite alternate;
 }
 
 .studio-gate section > span {
-  color: #5ce1e6;
+  color: var(--lv-mist);
   font-size: 12px;
   font-weight: 800;
-  text-transform: uppercase;
+  text-transform: none;
 }
 .studio-gate h1 {
   margin: 16px 0;
@@ -54,8 +54,8 @@
 }
 .studio-gate .studio-gate-primary {
   padding: 13px 18px;
-  color: #061326;
-  background: #5ce1e6;
+  color: var(--lv-navy);
+  background: var(--lv-mist);
   border-radius: 7px;
 }
 
@@ -138,9 +138,9 @@
   color: #f1f7ff;
 }
 .studio-gate-steps li[aria-current="step"] b {
-  color: #061326;
-  background: #5ce1e6;
-  border-color: #5ce1e6;
+  color: var(--lv-navy);
+  background: var(--lv-mist);
+  border-color: var(--lv-mist);
 }
 .studio-gate-form {
   display: grid;
@@ -164,8 +164,8 @@
   font: inherit;
 }
 .studio-gate-form input:focus-visible {
-  border-color: #5ce1e6;
-  outline: 3px solid rgba(92, 225, 230, 0.25);
+  border-color: var(--lv-focus-ring);
+  outline: 3px solid color-mix(in srgb, var(--lv-focus-ring) 25%, transparent);
 }
 .studio-gate-form > div {
   display: flex;

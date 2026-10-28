@@ -78,6 +78,15 @@ describe("first-party web analytics privacy contract", () => {
       assert.doesNotMatch(source, /GPS chính xác|vị trí chính xác|địa chỉ chính xác/);
     }
   });
+
+  it("publishes the occupied consent bottom zone so the AI assistant never overlaps it", () => {
+    const consent = readFileSync("src/site/privacy/WebAnalyticsConsent.tsx", "utf8");
+    assert.match(consent, /ResizeObserver/);
+    assert.match(consent, /--consent-h/);
+    assert.match(consent, /banner\.current/);
+    assert.match(consent, /node\.offsetHeight/);
+    assert.match(consent, /getComputedStyle\(node\)\.bottom/);
+  });
   it("routes public consent and event ingestion to analytics-service during local development", () => {
     const viteConfig = readFileSync("vite.config.ts", "utf8");
     assert.match(

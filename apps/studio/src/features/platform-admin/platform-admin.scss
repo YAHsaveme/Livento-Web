@@ -17,14 +17,7 @@
   min-height: 100vh;
   background: var(--pa-canvas);
   color: var(--pa-text);
-  font-family:
-    "Open Sans",
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    sans-serif;
+  font-family: var(--lv-font-sans);
   font-size: 0.9375rem;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -476,6 +469,8 @@
   &__metric > .platform-admin__explanation,
   &__metric > .platform-admin__breakdown {
     grid-column: 1 / -1;
+    white-space: normal;
+    text-align: left;
   }
   &__metric[data-availability="unknown"] dd strong,
   &__metric[data-availability="unsupported"] dd strong {
@@ -1163,7 +1158,7 @@
   box-shadow: inset 3px 0 0 var(--pa-brand-bright);
 }
 .platform-admin[data-theme] button[aria-selected="true"] span {
-  background: color-mix(in srgb, var(--pa-action-fg) 20%, transparent);
+  background: var(--pa-action-bg);
   color: var(--pa-action-fg);
 }
 
