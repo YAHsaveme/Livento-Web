@@ -21,16 +21,11 @@ test("public pricing lists only the four approved paid minute lots", () => {
 
 test("homepage schema describes the visible paid lots without invented reviews or free offers", () => {
   assert.equal(publicHomepageSchema["@type"], "Service");
-  assert.deepEqual(
-    publicHomepageSchema.offers.map(({ price, priceCurrency }) => [price, priceCurrency]),
-    publicMinutePacks.map(({ priceVnd }) => [priceVnd, "VND"]),
-  );
+  // Prices come from the plan API; the SEO schema must not carry a hard-coded copy.
+  assert.ok(!("offers" in publicHomepageSchema));
   assert.doesNotMatch(
     JSON.stringify(publicHomepageSchema),
-    /aggregateRating|reviewCount|priceValidUntil|Unlimited|TikTok|YouTube/,
-  );
-  assert.ok(
-    publicHomepageSchema.offers.every(({ description }) => description.includes("hết hạn")),
+    /aggregateRating|reviewCount|priceValidUntil|Unlimited|TikTok|YouTube|"price"/,
   );
 });
 

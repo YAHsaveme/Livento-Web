@@ -131,14 +131,18 @@ export const servingPolicy: readonly ServingEntry[] = [
     referrerPolicy: "no-referrer",
     testId: "PF-08",
   }),
-  ...(["product", "kolMarketplace"] as const).map((id) =>
-    entry(id, routePaths[id], {
-      kind: "gated",
-      exposure: "public-noindex",
-      xRobotsTag: "noindex, follow",
-      testId: "PF-09",
-    }),
-  ),
+  entry("product", routePaths.product, {
+    kind: "gated",
+    exposure: "public-indexable",
+    xRobotsTag: null,
+    testId: "PF-09",
+  }),
+  entry("kolMarketplace", routePaths.kolMarketplace, {
+    kind: "gated",
+    exposure: "public-noindex",
+    xRobotsTag: "noindex, follow",
+    testId: "PF-09",
+  }),
   entry("download", routePaths.download, {
     kind: "public",
     exposure: "public-noindex",
@@ -177,7 +181,8 @@ export const servingPolicy: readonly ServingEntry[] = [
   ),
   entry("asset:official", /^\/brand\/official\/.*\.svg$/, {
     ...produced,
-    cacheControl: immutable,
+    // Official logos keep their file names when replaced, so they must not be cached as immutable.
+    cacheControl: "public, max-age=86400, must-revalidate",
     testId: "SP-25b",
   }),
   entry("asset:derived", /^\/brand\/derived\/.*$/, {
