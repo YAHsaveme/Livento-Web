@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api";
-import { facebookConnectionStatus } from "../../features/facebook/connectionStatus";
+import {
+  facebookConnectionStatus,
+  isRemovedFacebookConnection,
+} from "../../features/facebook/connectionStatus";
 import type { GuidedSessionIdentity, PlatformOAuthConnection } from "../../types";
 import {
   eligibleGuidedConnections,
@@ -81,6 +84,7 @@ export function GuidedPlatformIdentity({
               (connection) =>
                 connection.tenant_id === tenantID &&
                 connection.platform === "facebook" &&
+                !isRemovedFacebookConnection(connection) &&
                 !eligible.some((item) => item.id === connection.id),
             )
             .map((connection) => (

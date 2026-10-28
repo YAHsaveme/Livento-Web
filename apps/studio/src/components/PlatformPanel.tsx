@@ -1,6 +1,7 @@
 import { connectedPlatformCount } from "./platform/connectionSummary";
 import { TikTokContentPanel } from "../features/tiktok/TikTokContentPanel";
 import { FacebookConnectionDetails } from "../features/facebook/FacebookConnectionDetails";
+import { withoutRemovedFacebookConnections } from "../features/facebook/connectionStatus";
 import {
   BadgeCheck,
   Database,
@@ -192,12 +193,12 @@ export function PlatformPanel({
                   />
                 </div>
               )}
-              {connections.length > 0 && (
+              {withoutRemovedFacebookConnections(connections).length > 0 && (
                 <div
                   className="platform-account-list"
                   aria-label={`Tài khoản ${selected.platform.name} đã kết nối`}
                 >
-                  {connections.map((connection) => (
+                  {withoutRemovedFacebookConnections(connections).map((connection) => (
                     <div className="platform-account-row" key={connection.id}>
                       <span>
                         <strong>{connection.account_name || selected.platform.name}</strong>
