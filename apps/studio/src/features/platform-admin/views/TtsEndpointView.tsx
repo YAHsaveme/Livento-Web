@@ -24,7 +24,20 @@ export function TtsEndpointView({ token, mock }: { token: string; mock: boolean 
   const [message, setMessage] = useState("");
   const [failure, setFailure] = useState("");
   const controller = useRef<AbortController | null>(null);
+  const dialog = useRef<HTMLDivElement | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
+  // A confirmation that changes a live system must be announced: focus moves into it and returns to the button that opened it.
+  useEffect(() => {
+    if (pending) {
+      opener.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.current?.focus();
+      return;
+    }
+    if (opener.current?.isConnected) opener.current.focus();
+    opener.current = null;
+  }, [pending]);
   const state = useAdminQuery({
     token,
     key: `tts-endpoint|${mock}|${reload}`,
@@ -148,6 +161,8 @@ export function TtsEndpointView({ token, mock }: { token: string; mock: boolean 
       ) : null}
       {pending ? (
         <div
+          ref={dialog}
+          tabIndex={-1}
           role="alertdialog"
           aria-labelledby="tts-confirm-title"
           className="platform-admin__confirm"

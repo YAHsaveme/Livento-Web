@@ -268,5 +268,8 @@ test("TTS errors have plain messages and the view confirms before changing", () 
   const view = source("views/TtsEndpointView.tsx");
   assert.match(view, /role="alertdialog"/);
   assert.match(view, /Xác nhận đổi/);
+  assert.match(view, /tabIndex=\{-1\}/);
+  assert.match(view, /dialog\.current\?\.focus\(\)/);
+  assert.match(view, /opener\.current\.focus\(\)/);
   assert.ok(!/localStorage|sessionStorage/.test(view));
 });
