@@ -360,7 +360,8 @@
 
 .pwa-status-notice {
   position: fixed;
-  top: 84px;
+  /* Bottom, not top: in Studio/admin there is no site header and a top banner hid filters. */
+  bottom: 20px;
   left: 50%;
   z-index: 180;
   display: grid;
@@ -381,8 +382,9 @@
 .pwa-status-notice.is-offline {
   border-color: rgba(255, 194, 92, 0.44);
 }
+/* --site-cyan is only defined inside the public site scope; the fallback keeps Studio/admin readable. */
 .pwa-status-notice > svg {
-  color: var(--site-cyan);
+  color: var(--site-cyan, var(--lv-mist));
 }
 .pwa-status-notice.is-offline > svg {
   color: #ffc25c;
@@ -404,7 +406,7 @@
   min-height: 36px;
   padding: 0 15px;
   color: #041426;
-  background: var(--site-cyan);
+  background: var(--site-cyan, var(--lv-mist));
   border: 0;
   border-radius: 8px;
   font: inherit;
@@ -426,13 +428,21 @@
   opacity: 0.62;
   cursor: progress;
 }
+.pwa-status-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 
 @media (max-width: 620px) {
   .pwa-status-notice {
-    top: 72px;
+    /* Sit above the assistant launcher (bottom-right) instead of overlapping it. */
+    top: auto;
+    bottom: 84px;
     grid-template-columns: auto minmax(0, 1fr);
   }
-  .pwa-status-notice button {
+  .pwa-status-notice button,
+  .pwa-status-actions {
     grid-column: 1 / -1;
     width: 100%;
   }
@@ -441,5 +451,15 @@
     top: 8px;
     right: 8px;
     width: 32px;
+  }
+  /* Update banner: the close button sits beside "Cập nhật" instead of over the text. */
+  .pwa-status-actions button:not(.is-icon) {
+    flex: 1 1 auto;
+    width: auto;
+  }
+  .pwa-status-actions button.is-icon {
+    position: static;
+    flex: 0 0 36px;
+    width: 36px;
   }
 }
