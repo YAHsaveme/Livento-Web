@@ -428,6 +428,11 @@
   opacity: 0.62;
   cursor: progress;
 }
+.pwa-status-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 
 @media (max-width: 620px) {
   .pwa-status-notice {
@@ -436,7 +441,8 @@
     bottom: 84px;
     grid-template-columns: auto minmax(0, 1fr);
   }
-  .pwa-status-notice button {
+  .pwa-status-notice button,
+  .pwa-status-actions {
     grid-column: 1 / -1;
     width: 100%;
   }

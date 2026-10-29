@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { CloudOff, Download, RefreshCw, X } from "lucide-react";
 import { applyPWAUpdate, dismissPWAOfflineReady, usePWAUpdate } from "./updateStore";
 import { usePWAInstall } from "./installStore";
@@ -5,6 +6,8 @@ import { usePWAInstall } from "./installStore";
 export function PWAStatusNotice() {
   const install = usePWAInstall();
   const update = usePWAUpdate();
+  // "Để sau": the update banner is a fixed overlay, so it must be dismissible for this visit.
+  const [updateDismissed, setUpdateDismissed] = useState(false);
 
   if (!install.online) {
     return (
@@ -20,7 +23,7 @@ export function PWAStatusNotice() {
     );
   }
 
-  if (update.updateAvailable) {
+  if (update.updateAvailable && !updateDismissed) {
     return (
       <aside className="pwa-status-notice" role="status" aria-live="polite">
         <RefreshCw size={19} aria-hidden="true" />
@@ -28,9 +31,19 @@ export function PWAStatusNotice() {
           <strong>Phiên bản LIVENTO mới đã sẵn sàng</strong>
           <small>Cập nhật khi bạn đã lưu xong thay đổi trong Studio.</small>
         </span>
-        <button type="button" onClick={() => void applyPWAUpdate()} disabled={update.updating}>
-          {update.updating ? "Đang cập nhật" : "Cập nhật"}
-        </button>
+        <div className="pwa-status-actions">
+          <button type="button" onClick={() => void applyPWAUpdate()} disabled={update.updating}>
+            {update.updating ? "Đang cập nhật" : "Cập nhật"}
+          </button>
+          <button
+            type="button"
+            className="is-icon"
+            onClick={() => setUpdateDismissed(true)}
+            aria-label="Để sau"
+          >
+            <X size={17} />
+          </button>
+        </div>
       </aside>
     );
   }
