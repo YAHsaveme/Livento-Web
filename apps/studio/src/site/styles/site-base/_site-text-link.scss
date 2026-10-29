@@ -360,7 +360,8 @@
 
 .pwa-status-notice {
   position: fixed;
-  top: 84px;
+  /* Bottom, not top: in Studio/admin there is no site header and a top banner hid filters. */
+  bottom: 20px;
   left: 50%;
   z-index: 180;
   display: grid;
@@ -381,8 +382,9 @@
 .pwa-status-notice.is-offline {
   border-color: rgba(255, 194, 92, 0.44);
 }
+/* --site-cyan is only defined inside the public site scope; the fallback keeps Studio/admin readable. */
 .pwa-status-notice > svg {
-  color: var(--site-cyan);
+  color: var(--site-cyan, #5ce1e6);
 }
 .pwa-status-notice.is-offline > svg {
   color: #ffc25c;
@@ -404,7 +406,7 @@
   min-height: 36px;
   padding: 0 15px;
   color: #041426;
-  background: var(--site-cyan);
+  background: var(--site-cyan, #5ce1e6);
   border: 0;
   border-radius: 8px;
   font: inherit;
