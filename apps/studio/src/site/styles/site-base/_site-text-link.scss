@@ -384,7 +384,7 @@
 }
 /* --site-cyan is only defined inside the public site scope; the fallback keeps Studio/admin readable. */
 .pwa-status-notice > svg {
-  color: var(--site-cyan, #5ce1e6);
+  color: var(--site-cyan, var(--lv-mist));
 }
 .pwa-status-notice.is-offline > svg {
   color: #ffc25c;
@@ -406,7 +406,7 @@
   min-height: 36px;
   padding: 0 15px;
   color: #041426;
-  background: var(--site-cyan, #5ce1e6);
+  background: var(--site-cyan, var(--lv-mist));
   border: 0;
   border-radius: 8px;
   font: inherit;
