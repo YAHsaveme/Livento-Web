@@ -20,6 +20,7 @@ ENV HOSTNAME=0.0.0.0
 WORKDIR /app
 RUN addgroup --system --gid 1001 nextjs && adduser --system --uid 1001 --ingroup nextjs nextjs
 COPY --from=build --chown=nextjs:nextjs /app/apps/site/.next/standalone ./
+COPY --from=build --chown=nextjs:nextjs /app/apps/site/public ./apps/site/public
 COPY --from=build --chown=nextjs:nextjs /app/apps/site/.next/static ./apps/site/.next/static
 
 EXPOSE 4180
