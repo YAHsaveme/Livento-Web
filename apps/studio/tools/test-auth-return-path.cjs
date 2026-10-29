@@ -18,7 +18,12 @@ const server = spawn(
     String(port),
     "--strictPort",
   ],
-  { cwd: studio, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] },
+  {
+    cwd: studio,
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, VITE_LIVENTO_WEB_ANALYTICS: "enabled" },
+  },
 );
 let output = "";
 server.stdout.on("data", (chunk) => {
