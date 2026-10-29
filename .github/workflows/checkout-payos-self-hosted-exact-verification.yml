@@ -1,4 +1,4 @@
-﻿name: Checkout PayOS Web Self-Hosted Exact-Head Verification
+name: Checkout PayOS Web Self-Hosted Exact-Head Verification
 
 on:
   push:
@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  CANDIDATE_SHA: dea33357264c71cdc77dc84c77e9184b1ab2e661
+  CANDIDATE_SHA: 45ac725899f2bbbf82d970cbc6708d19846c2ef0
 
 jobs:
   runner-preflight:
