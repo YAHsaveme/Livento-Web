@@ -431,7 +431,9 @@
 
 @media (max-width: 620px) {
   .pwa-status-notice {
-    top: 72px;
+    /* Sit above the assistant launcher (bottom-right) instead of overlapping it. */
+    top: auto;
+    bottom: 84px;
     grid-template-columns: auto minmax(0, 1fr);
   }
   .pwa-status-notice button {
