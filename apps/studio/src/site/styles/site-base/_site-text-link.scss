@@ -452,4 +452,14 @@
     right: 8px;
     width: 32px;
   }
+  /* Update banner: the close button sits beside "Cập nhật" instead of over the text. */
+  .pwa-status-actions button:not(.is-icon) {
+    flex: 1 1 auto;
+    width: auto;
+  }
+  .pwa-status-actions button.is-icon {
+    position: static;
+    flex: 0 0 36px;
+    width: 36px;
+  }
 }
