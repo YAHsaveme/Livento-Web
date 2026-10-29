@@ -676,6 +676,64 @@ body:has(.app-shell) {
   .app-shell-studio .sidebar {
     height: auto;
     min-height: 0;
+    padding: 8px 12px;
     overflow: visible;
   }
+
+  /* Same compact bar as <=920px, so the 59px sticky topbar offset matches the bar height. */
+  .app-shell-studio .brand-lockup {
+    min-height: 44px;
+    padding: 0;
+    background: transparent;
+  }
+
+  .app-shell-studio .sidebar-navigation-region {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .app-shell-studio .sidebar-footer {
+    display: block;
+    width: auto;
+  }
+
+  .app-shell-studio .sidebar-account-card {
+    display: flex;
+    gap: 6px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .app-shell-studio .sidebar-account-avatar,
+  .app-shell-studio .sidebar-account-logout {
+    flex: 0 0 44px;
+  }
+
+  /* The other modules keep the 88px rail up to 980px: open the advanced menu in the rail
+     instead of an absolutely positioned popup that the rail would clip. */
+  .app-shell:not(.app-shell-studio) .advanced-nav > div {
+    position: static;
+    width: auto;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+/* TopupPacks cards use the dark Studio panel; on the white public homepage the public `p` ink
+   and the white primary button text (!important) became unreadable (about 1.4:1 and 1.7:1). */
+.pricing-section #nap-them-credit .pricing-card :is(p, h4) {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.pricing-section #nap-them-credit .pricing-card .site-button {
+  color: var(--lv-navy) !important;
 }
