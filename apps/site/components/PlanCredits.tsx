@@ -33,8 +33,10 @@ export function PlanCredits() {
     fetch("/api/v1/customer/topups", { headers: { Accept: "application/json" } })
       .then(async (response) => {
         if (!response.ok) throw new Error(String(response.status));
-        const body = (await response.json()) as { data?: TopupPack[] } | TopupPack[];
-        const items = Array.isArray(body) ? body : (body.data ?? []);
+        const body = (await response.json()) as { success?: boolean; data?: TopupPack[] };
+        // Same rule as Studio's CustomerApi: an unsuccessful or data-less envelope is an error, not an empty list.
+        if (body.success === false || !Array.isArray(body.data)) throw new Error("bad envelope");
+        const items = body.data;
         if (!active) return;
         setPacks(items.filter((item) => item.checkout_enabled && item.product_kind === "topup"));
         setState("ready");
