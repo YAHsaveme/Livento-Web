@@ -34,7 +34,7 @@ const manifest = JSON.parse(read("dist/manifest.webmanifest"));
 assert.equal(manifest.name, "LIVENTO AI Livestream Studio");
 assert.equal(manifest.short_name, "LIVENTO");
 assert.equal(manifest.display, "standalone");
-assert.equal(manifest.start_url, "/");
+assert.equal(manifest.start_url, "/studio");
 assert.equal(manifest.scope, "/");
 assert.equal(manifest.lang, "vi");
 assert.ok(manifest.icons.some((icon) => icon.sizes === "192x192"));

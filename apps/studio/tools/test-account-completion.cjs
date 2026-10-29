@@ -23,6 +23,7 @@ const server = spawn(
     stdio: ["ignore", "pipe", "pipe"],
     env: {
       ...process.env,
+      VITE_LIVENTO_WEB_ANALYTICS: "enabled",
       VITE_LIVENTO_ENABLE_DEMO_AUTH: "false",
       VITE_LIVENTO_ENABLE_DEMO_DATA: "false",
     },

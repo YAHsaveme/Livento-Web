@@ -57,7 +57,9 @@ test("homepage keeps Facebook-first, pricing and FAQ truth server-readable", () 
   assert.match(page, /<PlanCredits \/>/);
   assert.match(page, /publicFAQs\.map/);
   assert.match(page, /Facebook Live/);
-  assert.match(page, /Từ 49\.000đ cho 30 phút\. Có hạn 24 giờ\./);
+  // Prices come from the customer API (PlanCredits); the page source and its SEO text carry none.
+  assert.match(page, /Gói phút có hạn dùng rõ ràng/);
+  assert.doesNotMatch(page, /\d{1,3}(?:\.\d{3})+\s?(?:đ|₫|VND)/);
   assert.doesNotMatch(page, /TikTok|Shopee|YouTube|Lazada|Tiki|aggregateRating|testimonial/i);
 });
 

@@ -6,7 +6,8 @@ import { getImageProps, type ImageProps } from "next/image";
  * Positioning for fill images is owned by the surrounding component stylesheet.
  */
 export function CspImage(props: ImageProps) {
-  const { props: optimizedProps } = getImageProps(props);
+  // The sources are already compressed WebP; quality 90 keeps the optimizer's re-encode from softening them further.
+  const { props: optimizedProps } = getImageProps({ quality: 90, ...props });
   const { alt, ...imageProps } = optimizedProps;
 
   // eslint-disable-next-line @next/next/no-img-element -- getImageProps keeps optimization while CSS replaces the forbidden inline style.

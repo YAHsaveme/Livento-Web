@@ -16,7 +16,12 @@ const server = spawn(
     String(port),
     "--strictPort",
   ],
-  { cwd, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] },
+  {
+    cwd,
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, VITE_LIVENTO_WEB_ANALYTICS: "enabled" },
+  },
 );
 let log = "",
   browser;

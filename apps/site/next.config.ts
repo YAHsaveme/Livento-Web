@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(process.cwd(), "../.."),
   poweredByHeader: false,
   reactStrictMode: true,
+  images: { qualities: [75, 90] },
   transpilePackages: ["@livento/web-contract"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

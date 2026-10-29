@@ -18,7 +18,8 @@ export default defineConfig({
         short_name: "LIVENTO",
         description: "Chuẩn bị và vận hành Người dẫn AI livestream bán hàng trên Facebook.",
         lang: "vi",
-        start_url: "/",
+        // "/" is the network-only marketing home; the installed app opens Studio so it still launches offline.
+        start_url: "/studio",
         scope: "/",
         display: "standalone",
         background_color: "#0C1446",
@@ -68,6 +69,9 @@ export default defineConfig({
         globIgnores: ["pwa/*.png", "brand/official/*.svg"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "/index.html",
+        // "/" is the Next.js marketing home page: never answer it from the Studio precache or shell.
+        directoryIndex: null,
+        navigateFallbackAllowlist: [/^\/(?!\?|$)/],
         navigateFallbackDenylist: [
           /^\/api\//,
           /^\/healthz$/,
