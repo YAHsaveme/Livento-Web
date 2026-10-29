@@ -11,7 +11,7 @@ import { migrationHref } from "@/lib/legacy";
 export const metadata: Metadata = {
   title: "Người dẫn AI livestream bán hàng trên Facebook",
   description:
-    "Chọn Người dẫn AI, nghe thử giọng nói, chuẩn bị kịch bản và vận hành Facebook Live. Gói phút từ 49.000đ, có hạn dùng rõ ràng.",
+    "Chọn Người dẫn AI, nghe thử giọng nói, chuẩn bị kịch bản và vận hành Facebook Live. Gói phút có hạn dùng rõ ràng.",
 };
 
 const commerceMoments = [
@@ -97,7 +97,7 @@ export default async function HomePage() {
                 Khám phá hành trình
               </a>
             </div>
-            <p className="hero-price-note">Từ 49.000đ cho 30 phút. Có hạn 24 giờ.</p>
+            <p className="hero-price-note">Gói phút có hạn dùng rõ ràng, xem bảng giá bên dưới.</p>
           </div>
 
           <LiventoVisual

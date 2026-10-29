@@ -11,15 +11,20 @@ import type {
   WebAnalyticsPreference,
 } from "@livento/web-contract/analytics";
 
+// Website analytics is off until the backend collector is configured. While off: no banner, no consent or event calls.
+// Build with VITE_LIVENTO_WEB_ANALYTICS=enabled once analytics-service web traffic is enabled.
+const webAnalyticsConfigured = import.meta.env.VITE_LIVENTO_WEB_ANALYTICS === "enabled";
+
 export function WebAnalyticsConsent({ path }: { path: string }) {
   const [preference, setPreference] = useState<WebAnalyticsPreference>("blocked");
-  const websiteAnalyticsEnabled = shouldCollectWebsiteAnalytics(path);
+  const websiteAnalyticsEnabled = webAnalyticsConfigured && shouldCollectWebsiteAnalytics(path);
   const collector = useRef<WebAnalyticsCollector | null>(null);
   const initialPath = useRef(path);
   const banner = useRef<HTMLElement>(null);
   const showBanner = preference === "unset" && websiteAnalyticsEnabled;
 
   useEffect(() => {
+    if (!webAnalyticsConfigured) return;
     let active = true;
     async function initialize() {
       await Promise.resolve();

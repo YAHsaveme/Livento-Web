@@ -1,24 +1,89 @@
-import { publicMinutePacks } from "@livento/web-contract";
+"use client";
+
+import { useEffect, useState } from "react";
 import { migrationHref } from "@/lib/legacy";
+
 const number = new Intl.NumberFormat("vi-VN");
+
+interface TopupPack {
+  code: string;
+  name: string;
+  amount_vnd: number;
+  live_credit_minutes?: number;
+  credit_validity_seconds?: number | null;
+  checkout_enabled?: boolean;
+  product_kind?: string;
+}
+
+// Prices and validity come from the customer API (same source as Studio); never hard-code them here.
+function validityText(seconds: number | null | undefined) {
+  if (!seconds || !Number.isFinite(seconds)) return "Hạn dùng theo thông tin gói thanh toán.";
+  const hours = seconds / 3600;
+  if (hours >= 48 && hours % 24 === 0) return `Có hạn ${number.format(hours / 24)} ngày`;
+  return `Có hạn ${number.format(hours)} giờ`;
+}
+
 export function PlanCredits() {
+  const [packs, setPacks] = useState<TopupPack[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/v1/customer/topups", { headers: { Accept: "application/json" } })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(String(response.status));
+        const body = (await response.json()) as { data?: TopupPack[] } | TopupPack[];
+        const items = Array.isArray(body) ? body : (body.data ?? []);
+        if (!active) return;
+        setPacks(items.filter((item) => item.checkout_enabled && item.product_kind === "topup"));
+        setState("ready");
+      })
+      .catch(() => {
+        if (active) setState("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+
   return (
     <div className="plan-credits">
+      {state === "loading" && <p role="status">Đang tải bảng giá…</p>}
+      {state === "error" && (
+        <p role="alert">
+          Chưa tải được bảng giá.{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setState("loading");
+              setAttempt((value) => value + 1);
+            }}
+          >
+            Thử lại
+          </button>
+        </p>
+      )}
+      {state === "ready" && packs.length === 0 && (
+        <p>
+          Bảng giá mới đang được cập nhật. <a href={migrationHref("/lien-he")}>Liên hệ hỗ trợ</a>
+        </p>
+      )}
       <div className="minute-pack-grid">
-        {publicMinutePacks.map((pack) => (
+        {packs.map((pack) => (
           <article className="minute-pack" key={pack.code}>
             <h3>{pack.name}</h3>
             <p className="minute-pack-amount">
-              {number.format(pack.minutes)} <span>phút</span>
+              {number.format(pack.live_credit_minutes ?? 0)} <span>phút</span>
             </p>
-            <strong className="minute-pack-price">{number.format(pack.priceVnd)}đ</strong>
-            <p>Có hạn {pack.validityLabel}</p>
+            <strong className="minute-pack-price">{number.format(pack.amount_vnd)}đ</strong>
+            <p>{validityText(pack.credit_validity_seconds)}</p>
             <a
               className="button button-secondary"
-              href={migrationHref("/thanh-toan?plan=" + pack.code)}
-              aria-label={"Chọn gói " + pack.minutes + " phút"}
+              href={migrationHref("/thanh-toan?plan=" + encodeURIComponent(pack.code))}
+              aria-label={"Chọn gói " + (pack.live_credit_minutes ?? 0) + " phút"}
             >
-              Chọn {number.format(pack.minutes)} phút
+              Chọn {number.format(pack.live_credit_minutes ?? 0)} phút
             </a>
           </article>
         ))}

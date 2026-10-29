@@ -186,3 +186,15 @@ test("public/app routes and boundary lookalikes do not match any pattern", (t) =
   t.diagnostic(JSON.stringify({ noMatchCount: cases.length, noMatch: cases, overmatched }));
   assert.deepEqual(overmatched, [], "No pattern may overmatch public/app routes or lookalikes");
 });
+
+test("the Studio service worker never answers / (served by the Next.js marketing site)", () => {
+  assert.match(source, /directoryIndex:\s*null/);
+  const allow = source.match(/navigateFallbackAllowlist:\s*\[(\/.*\/)\]/);
+  assert(allow, "navigateFallbackAllowlist must be a static regex literal");
+  const pattern = new RegExp(allow[1].slice(1, allow[1].lastIndexOf("/")));
+  assert.equal(pattern.test("/"), false);
+  assert.equal(pattern.test("/?utm=x"), false);
+  for (const route of ["/studio", "/san-pham", "/lien-he", "/kol-ai"]) {
+    assert.equal(pattern.test(route), true, route);
+  }
+});

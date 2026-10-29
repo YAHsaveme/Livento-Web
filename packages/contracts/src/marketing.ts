@@ -1,39 +1,3 @@
-/** Public reference only. Never use these values to change frozen checkout grants or entitlements. */
-export const publicMinutePacks = [
-  {
-    code: "day-30m",
-    name: "Một phiên ngắn",
-    minutes: 30,
-    priceVnd: 49000,
-    validityHours: 24,
-    validityLabel: "24 giờ",
-  },
-  {
-    code: "day-60m",
-    name: "Một buổi bán hàng",
-    minutes: 60,
-    priceVnd: 79000,
-    validityHours: 24,
-    validityLabel: "24 giờ",
-  },
-  {
-    code: "week-420m",
-    name: "Kế hoạch một tuần",
-    minutes: 420,
-    priceVnd: 499000,
-    validityHours: 168,
-    validityLabel: "7 ngày",
-  },
-  {
-    code: "month-1800m",
-    name: "Kế hoạch một tháng",
-    minutes: 1800,
-    priceVnd: 1799000,
-    validityHours: 720,
-    validityLabel: "30 ngày",
-  },
-] as const;
-
 /** Descriptive schema from the visible homepage, without invented reviews or rating claims. */
 export const publicHomepageSchema = {
   "@context": "https://schema.org",

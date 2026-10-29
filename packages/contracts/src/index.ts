@@ -50,7 +50,7 @@ export type {
 } from "./notifications.ts";
 
 export { createOriginResolvers, resolveAppUrl, resolvePublicUrl } from "./origins.ts";
-export { publicMinutePacks, publicFAQs, publicHomepageSchema } from "./marketing.ts";
+export { publicFAQs, publicHomepageSchema } from "./marketing.ts";
 export {
   cinematicMedia,
   findLiventoCinematicMedia,

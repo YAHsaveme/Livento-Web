@@ -14,14 +14,19 @@ import { ShieldCheck } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+// Website analytics is off until the backend collector is configured. While off: no banner, no consent or event calls.
+// Build with NEXT_PUBLIC_LIVENTO_WEB_ANALYTICS=enabled once analytics-service web traffic is enabled.
+const webAnalyticsConfigured = process.env.NEXT_PUBLIC_LIVENTO_WEB_ANALYTICS === "enabled";
+
 export function WebAnalyticsConsent() {
   const pathname = usePathname();
   const [preference, setPreference] = useState<WebAnalyticsPreference>("blocked");
-  const websiteAnalyticsEnabled = shouldCollectWebsiteAnalytics(pathname);
+  const websiteAnalyticsEnabled = webAnalyticsConfigured && shouldCollectWebsiteAnalytics(pathname);
   const collector = useRef<WebAnalyticsCollector | null>(null);
   const initialPath = useRef(pathname);
 
   useEffect(() => {
+    if (!webAnalyticsConfigured) return;
     let active = true;
     async function initialize() {
       await Promise.resolve();

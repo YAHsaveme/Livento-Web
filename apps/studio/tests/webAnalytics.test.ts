@@ -87,6 +87,16 @@ describe("first-party web analytics privacy contract", () => {
     assert.match(consent, /node\.offsetHeight/);
     assert.match(consent, /getComputedStyle\(node\)\.bottom/);
   });
+  it("shows no banner and makes no analytics call until the collector is configured", () => {
+    const next = readFileSync("../site/components/WebAnalyticsConsent.tsx", "utf8");
+    const vite = readFileSync("src/site/privacy/WebAnalyticsConsent.tsx", "utf8");
+    assert.match(next, /NEXT_PUBLIC_LIVENTO_WEB_ANALYTICS === "enabled"/);
+    assert.match(vite, /VITE_LIVENTO_WEB_ANALYTICS === "enabled"/);
+    for (const source of [next, vite]) {
+      assert.match(source, /webAnalyticsConfigured && shouldCollectWebsiteAnalytics/);
+      assert.match(source, /if \(!webAnalyticsConfigured\) return;/);
+    }
+  });
   it("routes public consent and event ingestion to analytics-service during local development", () => {
     const viteConfig = readFileSync("vite.config.ts", "utf8");
     assert.match(

@@ -1,22 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { publicMinutePacks, publicFAQs, publicHomepageSchema } from "../src/marketing.ts";
+import * as marketing from "../src/marketing.ts";
+import { publicFAQs, publicHomepageSchema } from "../src/marketing.ts";
 
-test("public pricing lists only the four approved paid minute lots", () => {
-  assert.deepEqual(
-    publicMinutePacks.map(({ code, minutes, priceVnd, validityHours }) => [
-      code,
-      minutes,
-      priceVnd,
-      validityHours,
-    ]),
-    [
-      ["day-30m", 30, 49000, 24],
-      ["day-60m", 60, 79000, 24],
-      ["week-420m", 420, 499000, 168],
-      ["month-1800m", 1800, 1799000, 720],
-    ],
-  );
+test("prices are never hard-coded in the contract: they come from the plan API", () => {
+  assert.ok(!("publicMinutePacks" in marketing));
 });
 
 test("homepage schema describes the visible paid lots without invented reviews or free offers", () => {

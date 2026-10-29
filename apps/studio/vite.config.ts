@@ -68,6 +68,9 @@ export default defineConfig({
         globIgnores: ["pwa/*.png", "brand/official/*.svg"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "/index.html",
+        // "/" is the Next.js marketing home page: never answer it from the Studio precache or shell.
+        directoryIndex: null,
+        navigateFallbackAllowlist: [/^\/(?!\?|$)/],
         navigateFallbackDenylist: [
           /^\/api\//,
           /^\/healthz$/,
