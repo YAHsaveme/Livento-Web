@@ -148,43 +148,92 @@ export function validateFields(values: Record<string, string>, extra: string): s
   return "";
 }
 
-// Lowercase, no diacritics (đ -> d), anything that is not a letter or digit becomes one space.
-function foldWords(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[đĐ]/g, "d")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
+// The brand pronunciation rules below copy the API (ai-host-service usecase clean +
+// normalizePronunciation, domain CheckBrandPronunciation) step by step, so the form refuses exactly
+// what the API refuses. Change both together.
+
+// Go's unicode.IsSpace is the Unicode White_Space set; JS trim() also strips U+FEFF, Go does not.
+const isSpace = (ch: string) => /^\p{White_Space}$/u.test(ch);
+const trimSpace = (text: string) => text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+const runeCount = (text: string) => [...text].length;
+
+// Lowercase, decompose, drop non-spacing marks, đ -> d, split on anything not a letter or digit.
+function foldWords(text: string): string[] {
+  let out = "";
+  for (const ch of text.toLowerCase().normalize("NFD")) {
+    if (/\p{Mn}/u.test(ch)) continue;
+    if (ch === "đ") out += "d";
+    else if (/[\p{L}\p{Nd}]/u.test(ch)) out += ch;
+    else out += " ";
+  }
+  return out.split(" ").filter(Boolean);
 }
 
-// How the AI host should say the brand ("Livento" -> "Lai-ven-to"). Mirrors the API rules so the
-// owner sees the problem before saving. Empty when fine or when no pronunciation is typed.
-export function validateBrandPronunciation(brand: string, pronunciation: string): string {
-  const typed = pronunciation.trim();
-  if (!typed) return "";
-  if (!brand.trim()) return "Hãy nhập thương hiệu trước khi nhập cách đọc thương hiệu.";
-  if (!/^[\p{L}\s-]+$/u.test(typed))
-    return "Cách đọc thương hiệu chỉ dùng chữ cái, dấu cách hoặc gạch nối (không dùng số hay dấu câu).";
-  const spoken = typed.replace(/[\s-]+/g, " ").trim();
-  if (spoken.length < 2 || spoken.length > 120)
-    return "Cách đọc thương hiệu cần từ 2 đến 120 ký tự.";
-  if (spoken.split(" ").length > 8) return "Cách đọc thương hiệu tối đa 8 âm tiết.";
-  const brandWords = foldWords(brand);
-  if (brandWords && ` ${foldWords(spoken)} `.includes(` ${brandWords} `))
-    return "Cách đọc không được chứa nguyên tên thương hiệu. Hãy viết theo cách phát âm, ví dụ Lai-ven-to.";
-  return "";
+function containsWords(haystack: string[], needle: string[]): boolean {
+  return needle.length > 0 && ` ${haystack.join(" ")} `.includes(` ${needle.join(" ")} `);
 }
 
-// The pronunciation part of the save payload. Sent only when set or when clearing a stored value
-// (""): the API rejects unknown fields, so leaving it out keeps saves working against an API that
-// predates the field.
-export function brandPronunciationInput(
+const pronunciationMaxChars = 120;
+const pronunciationMaxSyllables = 8;
+
+// How the AI host should say the brand ("Livento" -> "Lai-ven-to"). Returns the value the API will
+// store (NFC, trimmed, a run of spaces/hyphens becomes "-" when it holds a hyphen, else " "; "" when
+// nothing is left, which clears it) or the first problem, in words the owner can act on.
+export function normalizeBrandPronunciation(
+  brand: string,
   typed: string,
-  stored: string | undefined,
+): { value: string; error: string } {
+  const fail = (error: string) => ({ value: "", error });
+  const charsError = "Cách đọc thương hiệu chỉ dùng chữ cái, dấu cách hoặc gạch nối.";
+  const lengthError = `Cách đọc thương hiệu cần từ 2 đến ${pronunciationMaxChars} ký tự.`;
+  const text = trimSpace(typed.normalize("NFC"));
+  if (text.includes("\0")) return fail(charsError);
+  if (runeCount(text) > 1000) return fail(lengthError);
+  let out = "";
+  let sep = "";
+  let inWord = false;
+  let syllables = 0;
+  for (const ch of text) {
+    if (/\p{L}/u.test(ch) || (inWord && /\p{M}/u.test(ch))) {
+      if (!inWord) {
+        if (syllables > 0) out += sep;
+        syllables++;
+        sep = "";
+        inWord = true;
+      }
+      out += ch;
+    } else if (ch === "-") {
+      sep = "-";
+      inWord = false;
+    } else if (isSpace(ch)) {
+      if (sep === "") sep = " ";
+      inWord = false;
+    } else {
+      return fail(charsError);
+    }
+  }
+  if (!out) return { value: "", error: "" };
+  const length = runeCount(out);
+  if (length < 2 || length > pronunciationMaxChars) return fail(lengthError);
+  if (syllables > pronunciationMaxSyllables)
+    return fail(`Cách đọc thương hiệu tối đa ${pronunciationMaxSyllables} âm tiết.`);
+  if (!trimSpace(brand)) return fail("Hãy nhập thương hiệu trước khi nhập cách đọc thương hiệu.");
+  if (containsWords(foldWords(out), foldWords(brand)))
+    return fail(
+      "Cách đọc không được chứa lại tên thương hiệu. Hãy viết theo âm đọc, ví dụ Lai-ven-to.",
+    );
+  return { value: out, error: "" };
+}
+
+// The pronunciation part of the save payload, decided against the value last PERSISTED on the server
+// (not the one the form opened with: an earlier half-finished save may have stored one). Sent when
+// set, "" when clearing a persisted value, omitted otherwise: the API rejects unknown fields, so
+// leaving it out keeps saves working against an API that predates the field.
+export function brandPronunciationInput(
+  value: string,
+  persisted: string | undefined,
 ): { brand_pronunciation?: string } {
-  return typed || stored ? { brand_pronunciation: typed } : {};
+  return value || persisted ? { brand_pronunciation: value } : {};
 }
 
 // Text of each group as it is on the server now: statements waiting for approval count too, because

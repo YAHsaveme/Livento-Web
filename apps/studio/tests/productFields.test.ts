@@ -5,8 +5,8 @@ import {
   brandPronunciationInput,
   completeness,
   parseLines,
+  normalizeBrandPronunciation,
   planClaimChanges,
-  validateBrandPronunciation,
   validateFields,
   valuesFromClaims,
 } from "../src/features/products/productFields.ts";
@@ -124,32 +124,100 @@ test("validation explains what to fix", () => {
   assert.match(validateFields({ feature: many }, ""), /tối đa 40/);
 });
 
-test("brand pronunciation follows the API rules", () => {
-  assert.equal(validateBrandPronunciation("Livento", "Lai-ven-to"), "");
-  assert.equal(validateBrandPronunciation("Livento", "  Lai  ven - tô "), "");
-  assert.equal(validateBrandPronunciation("", ""), "");
-  assert.equal(validateBrandPronunciation("Livento", "   "), "");
-  assert.match(validateBrandPronunciation(" ", "Lai-ven-to"), /nhập thương hiệu trước/);
-  assert.match(validateBrandPronunciation("Livento", "Lai ven 2"), /chỉ dùng chữ cái/);
-  assert.match(validateBrandPronunciation("Livento", "Lai.ven"), /chỉ dùng chữ cái/);
-  assert.match(validateBrandPronunciation("Livento", "L"), /từ 2 đến 120/);
-  assert.match(validateBrandPronunciation("Livento", "- a -"), /từ 2 đến 120/);
-  assert.match(validateBrandPronunciation("Livento", "a".repeat(121)), /từ 2 đến 120/);
-  assert.match(validateBrandPronunciation("Livento", "a b c d e f g h i"), /8 âm tiết/);
-  assert.equal(validateBrandPronunciation("Livento", "a b c d e f g h"), "");
-  // the brand itself as a whole word, ignoring case and diacritics, would be substituted again
-  assert.match(validateBrandPronunciation("Livento", "đọc LIVÉNTO nhé"), /không được chứa/);
-  assert.match(validateBrandPronunciation("Đẹp Shop", "dep-shop"), /không được chứa/);
-  assert.equal(validateBrandPronunciation("Livento", "Liventos"), "");
+// Same table as the API's TestNormalizePronunciation (usecase/product_test.go). The brand is one no
+// case contains, so only the format rules apply.
+test("pronunciation format matches the API's normalizePronunciation table", () => {
+  const cases: [string, string, boolean][] = [
+    ["Lai-ven-to", "Lai-ven-to", true],
+    ["Lai - ven   to", "Lai-ven to", true],
+    ["Lai--ven", "Lai-ven", true],
+    ["-Lai-ven-", "Lai-ven", true],
+    ["Lơ-rê-an", "Lơ-rê-an", true],
+    ["", "", true],
+    ["a".repeat(120), "a".repeat(120), true],
+    ["một hai ba bốn năm sáu bảy tám", "một hai ba bốn năm sáu bảy tám", true],
+    ["Lai-ven-to 2", "", false],
+    ["Lai.ven", "", false],
+    ["Lai_ven", "", false],
+    ["L", "", false],
+    ["a".repeat(121), "", false],
+    ["một hai ba bốn năm sáu bảy tám chín", "", false],
+  ];
+  for (const [typed, want, ok] of cases) {
+    const got = normalizeBrandPronunciation("Zzz", typed);
+    if (ok) assert.deepEqual(got, { value: want, error: "" }, typed);
+    else assert.ok(got.error && got.value === "", typed);
+  }
 });
 
-test("pronunciation goes into the payload only when set or clearing a stored value", () => {
-  assert.deepEqual(brandPronunciationInput("Lai-ven-to", undefined), {
+// Same table as the API's TestCheckBrandPronunciation (domain/brand_pronunciation_test.go) plus
+// TestCreateProductBrandPronunciation's bad pairs.
+test("brand and pronunciation pair matches the API's CheckBrandPronunciation table", () => {
+  const cases: [string, string, boolean][] = [
+    ["Livento", "Lai-ven-to", true],
+    ["Livento", "", true],
+    ["", "", true],
+    ["Lai", "Laila", true],
+    ["", "Lai-ven-to", false],
+    ["   ", "Lai-ven-to", false],
+    ["Livento", "livento", false],
+    ["Livento", "Lai Livento", false],
+    ["Đông Á", "Dong A", false],
+    ["Ven", "Lai-ven-to", false],
+    ["Livento", "Lai ven 2", false],
+  ];
+  for (const [brand, typed, ok] of cases)
+    assert.equal(normalizeBrandPronunciation(brand, typed).error === "", ok, `${brand}/${typed}`);
+  assert.equal(
+    normalizeBrandPronunciation("Livento", " Lai -  ven-to ").value,
+    "Lai-ven-to",
+    "stored as the API stores it",
+  );
+  assert.match(normalizeBrandPronunciation(" ", "Lai-ven-to").error, /nhập thương hiệu trước/);
+  assert.match(normalizeBrandPronunciation("Livento", "đọc LIVÉNTO nhé").error, /không được chứa/);
+});
+
+test("pronunciation parity edge cases: NFC, Go whitespace, code points, separators only", () => {
+  const norm = (typed: string) => normalizeBrandPronunciation("Livento", typed);
+  // decomposed input is composed first, as the API does
+  assert.deepEqual(norm("Lài-ven-to"), { value: "Lài-ven-to", error: "" });
+  // a mark that cannot compose is kept inside a word, refused at the start of one
+  assert.deepEqual(norm("à́b"), { value: "à́b", error: "" });
+  assert.match(norm("̀ab").error, /chỉ dùng chữ cái/);
+  // U+FEFF is not whitespace for Go: refused inside and at the edges, not trimmed
+  assert.match(norm("a﻿b").error, /chỉ dùng chữ cái/);
+  assert.match(norm("﻿Lai ven").error, /chỉ dùng chữ cái/);
+  assert.match(norm("Lai​ven").error, /chỉ dùng chữ cái/);
+  // Unicode White_Space is trimmed and separates syllables
+  assert.deepEqual(norm(" Lai　ven\t"), { value: "Lai ven", error: "" });
+  // length counts code points, not UTF-16 units
+  const astral = "\u{1D400}";
+  assert.deepEqual(norm(astral.repeat(120)), { value: astral.repeat(120), error: "" });
+  assert.match(norm(astral.repeat(121)).error, /từ 2 đến 120/);
+  // separators only normalize to empty: the API stores "" (clear), so no error, even with no brand
+  assert.deepEqual(norm("--"), { value: "", error: "" });
+  assert.deepEqual(normalizeBrandPronunciation("", " - - "), { value: "", error: "" });
+  assert.match(norm("a\0b").error, /chỉ dùng chữ cái/);
+});
+
+test("pronunciation goes into the payload when set or when clearing a persisted value", () => {
+  assert.deepEqual(brandPronunciationInput("Lai-ven-to", ""), {
     brand_pronunciation: "Lai-ven-to",
   });
   assert.deepEqual(brandPronunciationInput("", "Lai-ven-to"), { brand_pronunciation: "" });
   assert.deepEqual(brandPronunciationInput("", undefined), {});
   assert.deepEqual(brandPronunciationInput("", ""), {});
+});
+
+test("a retry after a half-finished save clears the pronunciation that save stored", () => {
+  // The form opened with none stored; the first save wrote "Lai-ven-to", then a claims step failed.
+  let persisted = "";
+  assert.deepEqual(brandPronunciationInput("Lai-ven-to", persisted), {
+    brand_pronunciation: "Lai-ven-to",
+  });
+  persisted = "Lai-ven-to"; // what the product write returned
+  // The owner clears the field and retries: "" must be sent, not left out.
+  assert.deepEqual(brandPronunciationInput("", persisted), { brand_pronunciation: "" });
 });
 
 test("the product editor asks how to say the brand only once a brand is typed", () => {
@@ -160,8 +228,16 @@ test("the product editor asks how to say the brand only once a brand is typed", 
   assert.match(editor, /\{hasBrand && \(\s*<label>\s*Cách đọc thương hiệu/);
   assert.match(editor, /placeholder="Lai-ven-to"/);
   assert.match(editor, /Chỉ dùng chữ cái, dấu cách hoặc gạch nối/);
-  assert.match(editor, /validateBrandPronunciation\(brand, spokenBrand\)/);
-  assert.match(editor, /brandPronunciationInput\(spokenBrand, product\?\.brand_pronunciation\)/);
+  assert.match(
+    editor,
+    /normalizeBrandPronunciation\(brand\.trim\(\), hasBrand \? brandPronunciation : ""\)/,
+  );
+  assert.match(editor, /brandPronunciationInput\(spoken\.value, persistedPronunciation\.current\)/);
+  // the persisted value follows each successful product write, not the prop the form opened with
+  assert.match(
+    editor,
+    /createdID\.current = saved\.id;\s*persistedPronunciation\.current = saved\.brand_pronunciation \|\| "";/,
+  );
 });
 
 test("completeness counts the core groups and says which are missing", () => {

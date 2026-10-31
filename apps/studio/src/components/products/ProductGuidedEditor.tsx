@@ -5,11 +5,11 @@ import {
   allProductFields,
   brandPronunciationInput,
   completeness,
+  normalizeBrandPronunciation,
   parseLines,
   planClaimChanges,
   productFieldGroups,
   valuesFromClaims,
-  validateBrandPronunciation,
   validateFields,
 } from "../../features/products/productFields";
 import type { Product, ProductStatus } from "../../types";
@@ -71,6 +71,9 @@ export function ProductGuidedEditor({
   );
   // A product created by an earlier, half-finished save: a retry continues on it, never creates twin.
   const createdID = useRef("");
+  // The pronunciation stored on the server as of the last successful product write: decides whether
+  // a save sends it, sends "" to clear it, or leaves it out (see brandPronunciationInput).
+  const persistedPronunciation = useRef(product?.brand_pronunciation || "");
   const [formError, setFormError] = useState("");
   const locked = busy !== "";
   const frame = useRef<HTMLDivElement>(null);
@@ -92,9 +95,8 @@ export function ProductGuidedEditor({
     if (stockValue === null || stockValue > maxStock)
       return setFormError("Tồn kho là số nguyên không âm, tối đa 1.000.000.");
     // The pronunciation field is hidden while the brand is empty, so it is cleared with the brand.
-    const spokenBrand = hasBrand ? brandPronunciation.trim() : "";
-    const brandProblem = validateBrandPronunciation(brand, spokenBrand);
-    if (brandProblem) return setFormError(brandProblem);
+    const spoken = normalizeBrandPronunciation(brand.trim(), hasBrand ? brandPronunciation : "");
+    if (spoken.error) return setFormError(spoken.error);
     const problem = validateFields(values, extra);
     if (problem) return setFormError(problem);
     if (!confirmed)
@@ -105,7 +107,7 @@ export function ProductGuidedEditor({
       sku: sku.trim(),
       short_description: shortDescription.trim(),
       brand: brand.trim(),
-      ...brandPronunciationInput(spokenBrand, product?.brand_pronunciation),
+      ...brandPronunciationInput(spoken.value, persistedPronunciation.current),
       category: category.trim(),
       price_vnd: priceValue,
       stock: stockValue,
@@ -119,6 +121,7 @@ export function ProductGuidedEditor({
           ? await api.updateProduct(tenantID, existingID, input)
           : await api.createProduct(tenantID, input);
         createdID.current = saved.id;
+        persistedPronunciation.current = saved.brand_pronunciation || "";
         const current = await api.getProduct(tenantID, saved.id);
         try {
           for (const field of allProductFields) {
