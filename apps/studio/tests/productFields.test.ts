@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import {
+  brandPronunciationInput,
   completeness,
   parseLines,
   planClaimChanges,
+  validateBrandPronunciation,
   validateFields,
   valuesFromClaims,
 } from "../src/features/products/productFields.ts";
@@ -119,6 +122,46 @@ test("validation explains what to fix", () => {
     "\n",
   );
   assert.match(validateFields({ feature: many }, ""), /tối đa 40/);
+});
+
+test("brand pronunciation follows the API rules", () => {
+  assert.equal(validateBrandPronunciation("Livento", "Lai-ven-to"), "");
+  assert.equal(validateBrandPronunciation("Livento", "  Lai  ven - tô "), "");
+  assert.equal(validateBrandPronunciation("", ""), "");
+  assert.equal(validateBrandPronunciation("Livento", "   "), "");
+  assert.match(validateBrandPronunciation(" ", "Lai-ven-to"), /nhập thương hiệu trước/);
+  assert.match(validateBrandPronunciation("Livento", "Lai ven 2"), /chỉ dùng chữ cái/);
+  assert.match(validateBrandPronunciation("Livento", "Lai.ven"), /chỉ dùng chữ cái/);
+  assert.match(validateBrandPronunciation("Livento", "L"), /từ 2 đến 120/);
+  assert.match(validateBrandPronunciation("Livento", "- a -"), /từ 2 đến 120/);
+  assert.match(validateBrandPronunciation("Livento", "a".repeat(121)), /từ 2 đến 120/);
+  assert.match(validateBrandPronunciation("Livento", "a b c d e f g h i"), /8 âm tiết/);
+  assert.equal(validateBrandPronunciation("Livento", "a b c d e f g h"), "");
+  // the brand itself as a whole word, ignoring case and diacritics, would be substituted again
+  assert.match(validateBrandPronunciation("Livento", "đọc LIVÉNTO nhé"), /không được chứa/);
+  assert.match(validateBrandPronunciation("Đẹp Shop", "dep-shop"), /không được chứa/);
+  assert.equal(validateBrandPronunciation("Livento", "Liventos"), "");
+});
+
+test("pronunciation goes into the payload only when set or clearing a stored value", () => {
+  assert.deepEqual(brandPronunciationInput("Lai-ven-to", undefined), {
+    brand_pronunciation: "Lai-ven-to",
+  });
+  assert.deepEqual(brandPronunciationInput("", "Lai-ven-to"), { brand_pronunciation: "" });
+  assert.deepEqual(brandPronunciationInput("", undefined), {});
+  assert.deepEqual(brandPronunciationInput("", ""), {});
+});
+
+test("the product editor asks how to say the brand only once a brand is typed", () => {
+  const editor = readFileSync(
+    new URL("../src/components/products/ProductGuidedEditor.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(editor, /\{hasBrand && \(\s*<label>\s*Cách đọc thương hiệu/);
+  assert.match(editor, /placeholder="Lai-ven-to"/);
+  assert.match(editor, /Chỉ dùng chữ cái, dấu cách hoặc gạch nối/);
+  assert.match(editor, /validateBrandPronunciation\(brand, spokenBrand\)/);
+  assert.match(editor, /brandPronunciationInput\(spokenBrand, product\?\.brand_pronunciation\)/);
 });
 
 test("completeness counts the core groups and says which are missing", () => {

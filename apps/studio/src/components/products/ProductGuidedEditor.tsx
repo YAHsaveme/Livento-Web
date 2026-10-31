@@ -3,11 +3,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../api";
 import {
   allProductFields,
+  brandPronunciationInput,
   completeness,
   parseLines,
   planClaimChanges,
   productFieldGroups,
   valuesFromClaims,
+  validateBrandPronunciation,
   validateFields,
 } from "../../features/products/productFields";
 import type { Product, ProductStatus } from "../../types";
@@ -54,6 +56,8 @@ export function ProductGuidedEditor({
   const [status, setStatus] = useState<ProductStatus>(product?.status || "active");
   const [sku, setSku] = useState(product?.sku || "");
   const [brand, setBrand] = useState(product?.brand || "");
+  const [brandPronunciation, setBrandPronunciation] = useState(product?.brand_pronunciation || "");
+  const hasBrand = brand.trim() !== "";
   const [category, setCategory] = useState(product?.category || "");
   const [values, setValues] = useState<Record<string, string>>(() =>
     valuesFromClaims(product?.claims),
@@ -87,6 +91,10 @@ export function ProductGuidedEditor({
       return setFormError("Giá bán là số nguyên không âm, tối đa 100 tỷ đồng.");
     if (stockValue === null || stockValue > maxStock)
       return setFormError("Tồn kho là số nguyên không âm, tối đa 1.000.000.");
+    // The pronunciation field is hidden while the brand is empty, so it is cleared with the brand.
+    const spokenBrand = hasBrand ? brandPronunciation.trim() : "";
+    const brandProblem = validateBrandPronunciation(brand, spokenBrand);
+    if (brandProblem) return setFormError(brandProblem);
     const problem = validateFields(values, extra);
     if (problem) return setFormError(problem);
     if (!confirmed)
@@ -97,6 +105,7 @@ export function ProductGuidedEditor({
       sku: sku.trim(),
       short_description: shortDescription.trim(),
       brand: brand.trim(),
+      ...brandPronunciationInput(spokenBrand, product?.brand_pronunciation),
       category: category.trim(),
       price_vnd: priceValue,
       stock: stockValue,
@@ -199,6 +208,18 @@ export function ProductGuidedEditor({
               Thương hiệu
               <input value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={120} />
             </label>
+            {hasBrand && (
+              <label>
+                Cách đọc thương hiệu
+                <input
+                  value={brandPronunciation}
+                  onChange={(e) => setBrandPronunciation(e.target.value)}
+                  maxLength={120}
+                  placeholder="Lai-ven-to"
+                />
+                <small>Chỉ dùng chữ cái, dấu cách hoặc gạch nối</small>
+              </label>
+            )}
             <label>
               Loại sản phẩm
               <input

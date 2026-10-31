@@ -148,6 +148,45 @@ export function validateFields(values: Record<string, string>, extra: string): s
   return "";
 }
 
+// Lowercase, no diacritics (đ -> d), anything that is not a letter or digit becomes one space.
+function foldWords(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+// How the AI host should say the brand ("Livento" -> "Lai-ven-to"). Mirrors the API rules so the
+// owner sees the problem before saving. Empty when fine or when no pronunciation is typed.
+export function validateBrandPronunciation(brand: string, pronunciation: string): string {
+  const typed = pronunciation.trim();
+  if (!typed) return "";
+  if (!brand.trim()) return "Hãy nhập thương hiệu trước khi nhập cách đọc thương hiệu.";
+  if (!/^[\p{L}\s-]+$/u.test(typed))
+    return "Cách đọc thương hiệu chỉ dùng chữ cái, dấu cách hoặc gạch nối (không dùng số hay dấu câu).";
+  const spoken = typed.replace(/[\s-]+/g, " ").trim();
+  if (spoken.length < 2 || spoken.length > 120)
+    return "Cách đọc thương hiệu cần từ 2 đến 120 ký tự.";
+  if (spoken.split(" ").length > 8) return "Cách đọc thương hiệu tối đa 8 âm tiết.";
+  const brandWords = foldWords(brand);
+  if (brandWords && ` ${foldWords(spoken)} `.includes(` ${brandWords} `))
+    return "Cách đọc không được chứa nguyên tên thương hiệu. Hãy viết theo cách phát âm, ví dụ Lai-ven-to.";
+  return "";
+}
+
+// The pronunciation part of the save payload. Sent only when set or when clearing a stored value
+// (""): the API rejects unknown fields, so leaving it out keeps saves working against an API that
+// predates the field.
+export function brandPronunciationInput(
+  typed: string,
+  stored: string | undefined,
+): { brand_pronunciation?: string } {
+  return typed || stored ? { brand_pronunciation: typed } : {};
+}
+
 // Text of each group as it is on the server now: statements waiting for approval count too, because
 // saving the form approves them.
 export function valuesFromClaims(claims: ProductClaim[] | undefined): Record<string, string> {
