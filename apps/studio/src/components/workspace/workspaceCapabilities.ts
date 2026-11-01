@@ -18,6 +18,9 @@ const grants = {
   "product.manage": ["owner", "admin"],
   // platform-connector-service: OAuth, broadcast destinations, comment-relay grants.
   "platform.manage": ["owner", "admin"],
+  // ai-connector-service BYOK avatar routes: owner/admin write, operator reads (GET only).
+  "avatarConnection.read": ["owner", "admin", "operator"],
+  "avatarConnection.write": ["owner", "admin"],
   // Base UI parity (L-032c): every role sees the checkout entry; the API grants any member.
   "billing.checkout": ["owner", "admin", "content", "operator", "moderator", "viewer", "member"],
 } as const satisfies Record<string, readonly WorkspaceRole[]>;

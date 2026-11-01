@@ -1,0 +1,88 @@
+// "Kết nối avatar riêng" (BYOK avatar). Shapes follow BYOK_AVATAR_API_CONTRACT_2026-11-01.md.
+// The provider API key exists only in CreateConnectionBody; no response type has a key field.
+
+export type AvatarProviderID = "lemonslice" | "simli" | "bithuman";
+export type ConnectionStatus = "unverified" | "valid" | "invalid" | "revoked";
+export type CheckCode = "ok" | "invalid_key" | "not_found" | "unknown" | "provider_error";
+
+export interface AvatarProvider {
+  provider: AvatarProviderID;
+  name: string;
+  available: boolean;
+  avatar_id_label: string;
+  avatar_id_pattern: string;
+  help_url: string;
+}
+
+export interface AvatarConnection {
+  id: string;
+  provider: AvatarProviderID;
+  label: string;
+  secret_hint: string;
+  status: ConnectionStatus;
+  last_checked_at: string | null;
+  last_check_code: CheckCode | null;
+  created_at: string;
+}
+
+export interface ConnectionList {
+  max_connections: number;
+  providers: AvatarProvider[];
+  connections: AvatarConnection[];
+}
+
+export interface CheckResult {
+  id: string;
+  status: "valid" | "invalid" | "unverified";
+  code: CheckCode;
+  last_checked_at: string;
+}
+
+export interface DeleteResult {
+  id: string;
+  deleted: true;
+  affected_avatars: number;
+}
+
+export type AvatarGender = "male" | "female" | "neutral";
+export type UnavailableReason =
+  "connection_deleted" | "connection_invalid" | "avatar_hidden" | "avatar_retired";
+
+export interface ByokAvatar {
+  id: string;
+  slug: string;
+  display_name: string;
+  gender: AvatarGender;
+  language: string;
+  provider: AvatarProviderID;
+  avatar_id: string;
+  connection_id: string;
+  thumbnail_url?: string;
+  suggested_voice_id?: string;
+  sample_line: string;
+  status: "active" | "hidden" | "retired";
+  available: boolean;
+  unavailable_reason?: UnavailableReason;
+  created_at: string;
+}
+
+// The only place a key is ever put: the single POST body.
+export interface CreateConnectionBody {
+  provider: AvatarProviderID;
+  label: string;
+  api_key: string;
+  accept_terms: true;
+}
+
+export interface CreateAvatarBody {
+  connection_id: string;
+  avatar_id: string;
+  display_name: string;
+  gender: AvatarGender;
+  language: "vi";
+}
+
+export interface PatchAvatarBody {
+  connection_id?: string;
+  display_name?: string;
+}

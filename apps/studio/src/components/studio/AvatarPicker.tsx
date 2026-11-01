@@ -1,6 +1,10 @@
 import { Lock, UserRound } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
-import { lockedReasonText, nextAvatarIndex } from "../../features/avatar-picker/logic";
+import {
+  customAvatarLabel,
+  lockedReasonText,
+  nextAvatarIndex,
+} from "../../features/avatar-picker/logic";
 import type { AvatarCatalogItem } from "../../types";
 
 /** A catalog row plus a UI-only note shown when the card cannot be chosen (e.g. used by another host). */
@@ -79,6 +83,9 @@ export function AvatarPicker({
           >
             <AvatarImage key={item.thumbnail_url ?? "placeholder"} item={item} />
             <strong>{item.display_name}</strong>
+            {customAvatarLabel(item) && (
+              <span className="avatar-card__meta">{customAvatarLabel(item)}</span>
+            )}
             <span className="avatar-card__meta">
               {item.gender === "female" ? "Nữ" : item.gender === "male" ? "Nam" : item.gender}
               {item.suggested_voice_id ? ` · Giọng gợi ý: ${item.suggested_voice_id}` : ""}

@@ -21,6 +21,11 @@ export function parseAvatarCatalog(value: unknown): AvatarCatalogItem[] {
     if (r.tier !== "standard" && r.tier !== "premium") continue;
     if (typeof r.eligible !== "boolean") continue;
     const thumbnail = typeof r.thumbnail_url === "string" ? r.thumbnail_url : "";
+    const byok =
+      r.custom === true &&
+      (r.provider === "lemonslice" || r.provider === "simli" || r.provider === "bithuman")
+        ? ({ custom: true, provider: r.provider } as const)
+        : null;
     out.push({
       id,
       slug,
@@ -38,6 +43,7 @@ export function parseAvatarCatalog(value: unknown): AvatarCatalogItem[] {
       ...(typeof r.locked_reason === "string" && r.locked_reason
         ? { locked_reason: r.locked_reason }
         : {}),
+      ...(byok ?? {}),
     });
   }
   return out;
