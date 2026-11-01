@@ -178,7 +178,7 @@ export interface AvatarCatalogItem {
   eligible: boolean;
   locked_reason?: string;
   // Only a workspace's own BYOK avatar carries these (platform avatars keep the old shape).
-  provider?: "lemonslice" | "simli" | "bithuman";
+  provider?: import("./features/avatar-connections/types").AvatarProviderID;
   custom?: true;
 }
 

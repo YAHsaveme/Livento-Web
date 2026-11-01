@@ -111,6 +111,66 @@ test("the key leaves state before the request and exists only in the single POST
   assert.equal(prepareCreate({ ...goodForm(), accepted: false }, providers).ok, false);
 });
 
+test("wave 2: params travel in the create/patch bodies; the key only in the single POST body", async () => {
+  const calls: Array<{
+    path: string;
+    options: { method?: string; body?: Record<string, unknown> };
+  }> = [];
+  const transport = {
+    request: (path: string, options: never) => {
+      calls.push({ path, options });
+      return Promise.resolve({
+        ...fx.avatar,
+        provider: "tavus",
+        avatar_params: { pal_id: "pb87e71797da" },
+      });
+    },
+  };
+  const api = createAvatarConnectionsApi(transport as never, () => true);
+  const tavus = providers.find((p) => p.provider === "tavus")!;
+  const runway = providers.find((p) => p.provider === "runway")!;
+  const form = {
+    ...emptyAvatarForm(),
+    connectionID: "c",
+    avatarID: "r4067604db72",
+    displayName: "Cô Lan",
+  };
+  const created = await api.createByokAvatar(
+    "t",
+    avatarBody({ ...form, params: { pal_id: "" } }, tavus),
+  );
+  await api.createByokAvatar("t", avatarBody({ ...form, params: { kind: "preset" } }, runway));
+  await api.patchByokAvatar("t", "a", { avatar_params: {} });
+  assert.deepEqual(created.avatar_params, { pal_id: "pb87e71797da" });
+  assert.ok(!("avatar_params" in (calls[0].options.body ?? {}))); // empty optional: omitted
+  assert.deepEqual(calls[1].options.body?.avatar_params, { kind: "preset" });
+  assert.deepEqual(calls[2].options.body, { avatar_params: {} }); // {} clears
+  for (const c of calls) assert.ok(!JSON.stringify(c).includes("api_key"));
+  // a connection of a new provider is created with exactly the same single body shape
+  const keys: string[] = [];
+  const t2 = {
+    request: (_p: string, o: { body?: object }) => (
+      keys.push(JSON.stringify(o.body)),
+      Promise.resolve(fx.list.connections[0])
+    ),
+  };
+  const api2 = createAvatarConnectionsApi(t2 as never, () => true);
+  const on = parseConnectionList({
+    ...fx.list,
+    providers: fx.list.providers.map((p) => ({ ...p, available: true })),
+  }).providers;
+  const prepared = prepareCreate({ ...goodForm(), provider: "runway" }, on);
+  assert.ok(prepared.ok);
+  if (!prepared.ok) return;
+  await api2.createAvatarConnection("t", prepared.body);
+  assert.equal(keys.length, 1);
+  assert.equal(JSON.parse(keys[0]).provider, "runway");
+  assert.equal(JSON.parse(keys[0]).api_key, KEY);
+  assert.equal(prepared.rest.apiKey, "");
+  // not offered while the server says available:false
+  assert.equal(prepareCreate({ ...goodForm(), provider: "runway" }, providers).ok, false);
+});
+
 test("API routes follow the contract (paths, methods, parsed answers)", async () => {
   const seen: string[] = [];
   const answers: Record<string, unknown> = {

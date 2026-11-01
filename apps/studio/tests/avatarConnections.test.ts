@@ -10,9 +10,15 @@ import {
   byokAvatarFlag,
   classifyError,
   connectionFormErrors,
+  defaultParams,
+  describeParams,
   emptyAvatarForm,
   emptyConnectionForm,
   initialView,
+  PROVIDER_IDS,
+  paramErrors,
+  patchParamsBody,
+  secretLabel,
   parseAvatar,
   parseAvatarList,
   parseCheck,
@@ -29,11 +35,12 @@ import {
 import {
   avatarErrorMessage,
   checkText,
+  providerHelp,
   reasonText,
   SESSION_AND_FEATURE_CODES,
 } from "../src/features/avatar-connections/messages.ts";
 import { parseAvatarCatalog } from "../src/api/avatarCatalog.ts";
-import { customAvatarLabel } from "../src/features/avatar-picker/logic.ts";
+import { customAvatarLabel, PROVIDER_NAME } from "../src/features/avatar-picker/logic.ts";
 import { workspaceCapabilities } from "../src/components/workspace/workspaceCapabilities.ts";
 
 const fx = JSON.parse(
@@ -352,6 +359,229 @@ test("avatar_hidden is a known unavailable reason; unknown reasons stay a bad an
     read("../src/components/AvatarConnectionsPanel.tsx"),
     /unavailable_reason === "connection_deleted"/,
   );
+});
+
+// ---- wave 2: four more providers, secret_label, avatar_params ---------------------------------
+
+const allProviders = parseConnectionList(fx.list).providers;
+const spec = (id: string) => allProviders.find((p) => p.provider === id)!;
+// The same list with every provider switched on (the server default keeps the new four off).
+const allOn = (): any => {
+  const d = clone(fx.list);
+  for (const p of d.providers) p.available = true;
+  return d;
+};
+
+test("wave 2: all 7 providers parse, in the server order, with secret_label and params", () => {
+  assert.deepEqual(
+    allProviders.map((p) => p.provider),
+    [...PROVIDER_IDS],
+  );
+  assert.deepEqual(
+    allProviders.map((p) => p.secret_label),
+    ["API key", "API key", "API key", "API key", "API key", "API key", "API secret"],
+  );
+  assert.deepEqual(spec("beyondpresence").avatar_params, []);
+  const [pal] = spec("tavus").avatar_params;
+  assert.deepEqual(
+    [pal.key, pal.required, pal.default, pal.options],
+    ["pal_id", false, undefined, undefined],
+  );
+  assert.equal(spec("anam").avatar_params[0].key, "avatar_model");
+  const [kind] = spec("runway").avatar_params;
+  assert.equal(kind.required, true);
+  assert.equal(kind.default, "avatar");
+  assert.deepEqual(
+    kind.options?.map((o) => o.value),
+    ["avatar", "preset"],
+  );
+  // unavailable by default: hidden; with the server flag on they are offered
+  assert.deepEqual(
+    availableProviders(allProviders).map((p) => p.provider),
+    ["lemonslice", "simli"],
+  );
+  assert.equal(availableProviders(parseConnectionList(allOn()).providers).length, 7);
+  for (const id of PROVIDER_IDS) assert.ok(PROVIDER_NAME[id]);
+  assert.equal(secretLabel(spec("runway")), "API secret");
+  assert.equal(secretLabel(spec("simli")), "API key");
+  assert.equal(secretLabel(undefined), "Khóa API");
+  assert.match(providerHelp(spec("tavus")), /API key.*Tavus.*Face ID/);
+  assert.ok(!/https?:/.test(providerHelp(spec("tavus")))); // no invented URLs
+});
+
+test("wave 2: strict parsing of secret_label, avatar_params and avatar.avatar_params", () => {
+  bad("providers", parseConnectionList, fx.list, [
+    ["secret_label missing", (d) => delete d.providers[0].secret_label],
+    ["secret_label number", (d) => (d.providers[0].secret_label = 1)],
+    ["avatar_params missing", (d) => delete d.providers[0].avatar_params],
+    ["avatar_params null", (d) => (d.providers[0].avatar_params = null)],
+    ["avatar_params object", (d) => (d.providers[0].avatar_params = {})],
+    ["param key missing", (d) => delete d.providers[4].avatar_params[0].key],
+    ["param label number", (d) => (d.providers[4].avatar_params[0].label = 3)],
+    ["param pattern missing", (d) => delete d.providers[4].avatar_params[0].pattern],
+    ["param pattern not compilable", (d) => (d.providers[4].avatar_params[0].pattern = "(")],
+    ["param required string", (d) => (d.providers[4].avatar_params[0].required = "no")],
+    ["param default number", (d) => (d.providers[6].avatar_params[0].default = 1)],
+    ["options object", (d) => (d.providers[6].avatar_params[0].options = {})],
+    ["option value missing", (d) => delete d.providers[6].avatar_params[0].options[0].value],
+    ["option label number", (d) => (d.providers[6].avatar_params[0].options[1].label = 2)],
+  ]);
+  bad("avatar", parseAvatar, fx.avatar, [
+    ["params missing", (d) => delete d.avatar_params],
+    ["params null", (d) => (d.avatar_params = null)],
+    ["params array", (d) => (d.avatar_params = [])],
+    ["params value number", (d) => (d.avatar_params = { pal_id: 5 })],
+    ["params value null", (d) => (d.avatar_params = { pal_id: null })],
+  ]);
+  const tavus = parseAvatar({
+    ...clone(fx.avatar),
+    provider: "tavus",
+    avatar_params: { pal_id: "pb87e71797da" },
+  });
+  assert.deepEqual(tavus.avatar_params, { pal_id: "pb87e71797da" });
+  for (const provider of ["beyondpresence", "tavus", "anam", "runway"])
+    assert.equal(parseAvatar({ ...clone(fx.avatar), provider }).provider, provider);
+});
+
+test("wave 2: params form is built from the provider (required, optional, default, options)", () => {
+  assert.deepEqual(defaultParams(spec("runway")), { kind: "avatar" }); // default pre-filled
+  assert.deepEqual(defaultParams(spec("tavus")), { pal_id: "" }); // optional, no default
+  assert.deepEqual(defaultParams(spec("simli")), {});
+  assert.deepEqual(defaultParams(undefined), {});
+  // required: empty is an error, a value outside the pattern too
+  assert.deepEqual(Object.keys(paramErrors(spec("runway"), { kind: "" })), ["param.kind"]);
+  assert.deepEqual(Object.keys(paramErrors(spec("runway"), { kind: "video" })), ["param.kind"]);
+  assert.deepEqual(paramErrors(spec("runway"), { kind: "preset" }), {});
+  // optional: empty is fine, a filled value is checked with the mirrored pattern
+  assert.deepEqual(paramErrors(spec("tavus"), { pal_id: "" }), {});
+  assert.deepEqual(paramErrors(spec("tavus"), { pal_id: "   " }), {});
+  assert.deepEqual(paramErrors(spec("tavus"), { pal_id: "pb87e71797da" }), {});
+  const e = paramErrors(spec("tavus"), { pal_id: "x" });
+  assert.equal(e["param.pal_id"], "PAL ID chưa đúng định dạng."); // "(tuỳ chọn)" dropped
+  assert.equal(paramErrors(spec("runway"), {})["param.kind"], "Loại avatar là bắt buộc.");
+  assert.deepEqual(Object.keys(paramErrors(spec("anam"), { avatar_model: "bad model!" })), [
+    "param.avatar_model",
+  ]);
+  assert.deepEqual(paramErrors(spec("anam"), { avatar_model: "gpt-4.1_x" }), {});
+  // a provider without params ignores stray values
+  assert.deepEqual(paramErrors(spec("simli"), { pal_id: "!!" }), {});
+});
+
+const conn = (provider: string) => ({
+  id: `c-${provider}`,
+  provider: provider as never,
+  label: provider,
+  secret_hint: "abcd",
+  status: "valid" as const,
+  last_checked_at: null,
+  last_check_code: null,
+  created_at: "2026-11-02T00:00:00Z",
+});
+const avatarFor = (provider: string, avatarID: string, params: Record<string, string>) => ({
+  ...emptyAvatarForm(),
+  connectionID: `c-${provider}`,
+  avatarID,
+  displayName: "Cô Lan",
+  params,
+});
+
+test("wave 2: avatar form validates params together with the id and builds the body", () => {
+  const conns = ["tavus", "runway", "anam", "beyondpresence"].map(conn);
+  // tavus: PAL ID optional -> omitted when empty
+  let f = avatarFor("tavus", "r4067604db72", { pal_id: "" });
+  assert.deepEqual(avatarFormErrors(f, conns, allProviders), {});
+  assert.ok(!("avatar_params" in avatarBody(f, spec("tavus"))));
+  // tavus with a PAL ID: trimmed and sent
+  f = avatarFor("tavus", "r4067604db72", { pal_id: " pb87e71797da " });
+  assert.deepEqual(avatarBody(f, spec("tavus")).avatar_params, { pal_id: "pb87e71797da" });
+  f = avatarFor("tavus", "r4067604db72", { pal_id: "x" });
+  assert.deepEqual(Object.keys(avatarFormErrors(f, conns, allProviders)), ["param.pal_id"]);
+  // runway: kind required and always in the body
+  f = avatarFor("runway", "av_123456", defaultParams(spec("runway")));
+  assert.deepEqual(avatarFormErrors(f, conns, allProviders), {});
+  assert.deepEqual(avatarBody(f, spec("runway")), {
+    connection_id: "c-runway",
+    avatar_id: "av_123456",
+    display_name: "Cô Lan",
+    gender: "female",
+    language: "vi",
+    avatar_params: { kind: "avatar" },
+  });
+  f = avatarFor("runway", "av_123456", { kind: "preset" });
+  assert.deepEqual(avatarBody(f, spec("runway")).avatar_params, { kind: "preset" });
+  f = avatarFor("runway", "av_123456", { kind: "" });
+  assert.deepEqual(Object.keys(avatarFormErrors(f, conns, allProviders)), ["param.kind"]);
+  // id label and pattern still come from the provider
+  f = avatarFor("anam", "short", {});
+  assert.match(avatarFormErrors(f, conns, allProviders).avatarID, /^Avatar ID/);
+  f = avatarFor("beyondpresence", "12345678-abcd", {});
+  assert.deepEqual(avatarFormErrors(f, conns, allProviders), {});
+  assert.ok(!("avatar_params" in avatarBody(f, spec("beyondpresence"))));
+  // no provider given (old call sites): no params key at all
+  assert.ok(!("avatar_params" in avatarBody(f)));
+});
+
+test("wave 2: PATCH params replaces the object, {} clears, required cannot be cleared", () => {
+  const ok = (r: ReturnType<typeof patchParamsBody>) => (r.ok ? r.body : r.errors);
+  assert.deepEqual(ok(patchParamsBody(spec("tavus"), { pal_id: "" })), { avatar_params: {} });
+  assert.deepEqual(ok(patchParamsBody(spec("tavus"), { pal_id: "pb87e71797da" })), {
+    avatar_params: { pal_id: "pb87e71797da" },
+  });
+  assert.deepEqual(ok(patchParamsBody(spec("runway"), { kind: "preset" })), {
+    avatar_params: { kind: "preset" },
+  });
+  assert.deepEqual(Object.keys(ok(patchParamsBody(spec("runway"), { kind: "" }))), ["param.kind"]);
+  assert.deepEqual(Object.keys(ok(patchParamsBody(spec("tavus"), { pal_id: "?" }))), [
+    "param.pal_id",
+  ]);
+});
+
+test("wave 2: list rows show the provider params readably", () => {
+  assert.equal(describeParams(spec("tavus"), { pal_id: "pb87e71797da" }), "PAL ID: pb87e71797da");
+  assert.equal(
+    describeParams(spec("runway"), { kind: "preset" }),
+    "Loại avatar: Avatar mẫu của Runway",
+  );
+  assert.equal(describeParams(spec("anam"), { avatar_model: "m1" }), "Model avatar: m1");
+  assert.equal(describeParams(spec("tavus"), { other: "v" }), "other: v"); // unknown key, still shown
+  assert.equal(describeParams(undefined, {}), "");
+  assert.match(
+    panel,
+    /describeParams\(providerOf\(props\.providers, a\.provider\), a\.avatar_params\)/,
+  );
+});
+
+test("wave 2: panel takes the key label from the server and builds param inputs from avatar_params", () => {
+  assert.match(panel, /\{secretLabel\(chosen\)\} \(chỉ nhập một lần\)/);
+  assert.match(panel, /availableProviders\(props\.providers\)/); // only available providers offered
+  assert.match(panel, /spec\.avatar_params\.map/);
+  assert.match(panel, /p\.options \? \(/); // options -> select
+  assert.match(panel, /required=\{p\.required\}/);
+  assert.match(panel, /params: defaultParams\(providerOf\(props\.providers, next\?\.provider\)\)/);
+  assert.match(panel, /providerHelp\(chosen\)/);
+  assert.match(panel, /avatarBody\(avatarForm, spec\)/);
+  assert.match(panel, /patchParamsBody\(spec, values\)/);
+  // the form fields in the new component are labelled too
+  assert.ok(
+    (panel.match(/<label\b/g)?.length ?? 0) >= (panel.match(/<(input|select)\b/g)?.length ?? 0),
+  );
+});
+
+test("wave 2: the picker label and catalog parsing know all 7 providers", () => {
+  const base = {
+    id: "a1",
+    slug: "s",
+    display_name: "N",
+    gender: "female",
+    language: "vi",
+    sample_line: "x",
+    tier: "standard",
+    eligible: true,
+  };
+  for (const provider of PROVIDER_IDS) {
+    const [row] = parseAvatarCatalog({ avatars: [{ ...base, provider, custom: true }] });
+    assert.equal(customAvatarLabel(row), `Avatar riêng · ${PROVIDER_NAME[provider]}`);
+  }
 });
 
 test("catalog: own BYOK avatars get a label; platform avatars keep their shape", () => {

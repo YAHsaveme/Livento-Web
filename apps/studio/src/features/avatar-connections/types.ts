@@ -1,9 +1,20 @@
 // "Kết nối avatar riêng" (BYOK avatar). Shapes follow BYOK_AVATAR_API_CONTRACT_2026-11-01.md.
 // The provider API key exists only in CreateConnectionBody; no response type has a key field.
 
-export type AvatarProviderID = "lemonslice" | "simli" | "bithuman";
+export type AvatarProviderID =
+  "lemonslice" | "simli" | "bithuman" | "beyondpresence" | "tavus" | "anam" | "runway";
 export type ConnectionStatus = "unverified" | "valid" | "invalid" | "revoked";
 export type CheckCode = "ok" | "invalid_key" | "not_found" | "unknown" | "provider_error";
+
+// One extra avatar input, built from the server list (Tavus pal_id, Runway kind, ...).
+export interface AvatarParamSpec {
+  key: string;
+  label: string;
+  pattern: string;
+  required: boolean;
+  default?: string;
+  options?: Array<{ value: string; label: string }>;
+}
 
 export interface AvatarProvider {
   provider: AvatarProviderID;
@@ -12,6 +23,8 @@ export interface AvatarProvider {
   avatar_id_label: string;
   avatar_id_pattern: string;
   help_url: string;
+  secret_label: string;
+  avatar_params: AvatarParamSpec[];
 }
 
 export interface AvatarConnection {
@@ -56,6 +69,7 @@ export interface ByokAvatar {
   language: string;
   provider: AvatarProviderID;
   avatar_id: string;
+  avatar_params: Record<string, string>; // always an object, {} when none
   connection_id: string;
   thumbnail_url?: string;
   suggested_voice_id?: string;
@@ -80,9 +94,11 @@ export interface CreateAvatarBody {
   display_name: string;
   gender: AvatarGender;
   language: "vi";
+  avatar_params?: Record<string, string>; // omitted when empty
 }
 
 export interface PatchAvatarBody {
   connection_id?: string;
   display_name?: string;
+  avatar_params?: Record<string, string>; // replaces the whole object; {} clears
 }

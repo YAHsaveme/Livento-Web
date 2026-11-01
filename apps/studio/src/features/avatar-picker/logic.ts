@@ -1,7 +1,16 @@
 import type { AvatarCatalogItem, StreamCastMember, TTSVoice } from "../../types";
+import type { AvatarProviderID } from "../avatar-connections/types";
 
-/** What a merchant picked for one host in one session: the avatar and the voice that goes with it. */
-const PROVIDER_NAME = { lemonslice: "LemonSlice", simli: "Simli", bithuman: "bitHuman" } as const;
+/** Display names for the badge (type-only imports keep this file loadable by node:test). */
+export const PROVIDER_NAME: Record<AvatarProviderID, string> = {
+  lemonslice: "LemonSlice",
+  simli: "Simli",
+  bithuman: "bitHuman",
+  beyondpresence: "Beyond Presence",
+  tavus: "Tavus",
+  anam: "Anam",
+  runway: "Runway",
+};
 
 /** Badge text for a workspace's own (BYOK) avatar; null for platform avatars. */
 export function customAvatarLabel(item: AvatarCatalogItem): string | null {

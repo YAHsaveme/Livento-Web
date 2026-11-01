@@ -1,5 +1,6 @@
 import type {
   AvatarConnection,
+  AvatarParamSpec,
   AvatarGender,
   AvatarProvider,
   AvatarProviderID,
@@ -55,7 +56,15 @@ const optTime = (v: unknown): string | null => (v === null ? null : time(v));
 // Optional string: absent = undefined, present must be a string.
 const optStr = (v: unknown): string | undefined => (v === undefined ? undefined : str(v));
 
-export const PROVIDER_IDS = ["lemonslice", "simli", "bithuman"] as const;
+export const PROVIDER_IDS = [
+  "lemonslice",
+  "simli",
+  "bithuman",
+  "beyondpresence",
+  "tavus",
+  "anam",
+  "runway",
+] as const;
 const STATUSES = ["unverified", "valid", "invalid", "revoked"] as const;
 const CHECK_CODES = ["ok", "invalid_key", "not_found", "unknown", "provider_error"] as const;
 const GENDERS = ["male", "female", "neutral"] as const;
@@ -66,21 +75,50 @@ const UNAVAILABLE = [
   "avatar_retired",
 ] as const;
 
-const provider = (v: unknown): AvatarProvider => {
-  const r = obj(v);
-  const pattern = str(r.avatar_id_pattern);
+const pattern = (v: unknown): string => {
+  const p = str(v);
   try {
-    new RegExp(pattern); // a pattern this browser cannot compile is a bad answer, not "no rule"
+    new RegExp(p); // a pattern this browser cannot compile is a bad answer, not "no rule"
   } catch {
     throw bad();
   }
+  return p;
+};
+
+const paramSpec = (v: unknown): AvatarParamSpec => {
+  const r = obj(v);
+  const spec: AvatarParamSpec = {
+    key: str(r.key),
+    label: str(r.label),
+    pattern: pattern(r.pattern),
+    required: bool(r.required),
+  };
+  const def = optStr(r.default);
+  if (def !== undefined) spec.default = def;
+  if (r.options !== undefined)
+    spec.options = arr(r.options).map((o) => {
+      const x = obj(o);
+      return { value: str(x.value), label: str(x.label) };
+    });
+  return spec;
+};
+
+// avatar_params is an object of strings, never null; any other shape is a bad answer.
+const paramValues = (v: unknown): Record<string, string> =>
+  Object.fromEntries(Object.entries(obj(v)).map(([k, x]) => [k, str(x)]));
+
+const provider = (v: unknown): AvatarProvider => {
+  const r = obj(v);
+  const idPattern = pattern(r.avatar_id_pattern);
   return {
     provider: oneOf<AvatarProviderID>(r.provider, PROVIDER_IDS),
     name: str(r.name),
     available: bool(r.available),
     avatar_id_label: str(r.avatar_id_label),
-    avatar_id_pattern: pattern,
+    avatar_id_pattern: idPattern,
     help_url: str(r.help_url),
+    secret_label: str(r.secret_label),
+    avatar_params: arr(r.avatar_params).map(paramSpec),
   };
 };
 
@@ -136,6 +174,7 @@ export function parseAvatar(raw: unknown): ByokAvatar {
     language: str(r.language),
     provider: oneOf<AvatarProviderID>(r.provider, PROVIDER_IDS),
     avatar_id: str(r.avatar_id),
+    avatar_params: paramValues(r.avatar_params),
     connection_id: str(r.connection_id),
     sample_line: str(r.sample_line),
     status: oneOf(r.status, ["active", "hidden", "retired"] as const),
@@ -231,13 +270,68 @@ export interface AvatarForm {
   avatarID: string;
   displayName: string;
   gender: AvatarGender;
+  params: Record<string, string>; // extra inputs built from the provider's avatar_params
 }
 export const emptyAvatarForm = (): AvatarForm => ({
   connectionID: "",
   avatarID: "",
   displayName: "",
   gender: "female",
+  params: {},
 });
+
+// ---- avatar_params (Tavus pal_id, Runway kind, ...) ------------------------------------------
+
+// Pre-filled values: the server default, else empty.
+export const defaultParams = (spec: AvatarProvider | undefined): Record<string, string> =>
+  Object.fromEntries((spec?.avatar_params ?? []).map((p) => [p.key, p.default ?? ""]));
+
+// Same rules as the server: required must be present, any non-empty value must match its pattern.
+export function paramErrors(
+  spec: AvatarProvider | undefined,
+  values: Record<string, string>,
+): FormErrors {
+  const e: FormErrors = {};
+  for (const p of spec?.avatar_params ?? []) {
+    const v = (values[p.key] ?? "").trim();
+    if (!v) {
+      if (p.required) e[`param.${p.key}`] = `${paramLabel(p)} là bắt buộc.`;
+    } else if (!new RegExp(p.pattern).test(v)) {
+      e[`param.${p.key}`] = `${paramLabel(p)} chưa đúng định dạng.`;
+    }
+  }
+  return e;
+}
+
+// Trimmed values; empty ones are dropped (the server wants optional keys omitted, not "").
+export function paramsObject(
+  spec: AvatarProvider | undefined,
+  values: Record<string, string>,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const p of spec?.avatar_params ?? []) {
+    const v = (values[p.key] ?? "").trim();
+    if (v) out[p.key] = v;
+  }
+  return out;
+}
+
+// "PAL ID (tuỳ chọn)" reads better as "PAL ID" once a value is shown.
+const paramLabel = (p: AvatarParamSpec) => p.label.replace(/\s*\((tuỳ chọn|tùy chọn)\)\s*$/i, "");
+
+// Readable line for a list row, e.g. "PAL ID: pb87e71797da · Loại avatar: Avatar tuỳ chỉnh".
+export function describeParams(
+  spec: AvatarProvider | undefined,
+  params: Record<string, string>,
+): string {
+  return Object.entries(params)
+    .map(([key, value]) => {
+      const p = spec?.avatar_params.find((x) => x.key === key);
+      const shown = p?.options?.find((o) => o.value === value)?.label ?? value;
+      return `${p ? paramLabel(p) : key}: ${shown}`;
+    })
+    .join(" · ");
+}
 
 // Connections an avatar may use: not invalid, not revoked.
 export const usableConnections = (cs: AvatarConnection[]) =>
@@ -265,18 +359,36 @@ export function avatarFormErrors(
   } else if (!id) {
     e.avatarID = "Nhập mã avatar.";
   }
-  return e;
+  return { ...e, ...paramErrors(spec, form.params) };
 }
 
-export function avatarBody(form: AvatarForm): CreateAvatarBody {
+// `spec` = the provider of the chosen connection; params are omitted when empty.
+export function avatarBody(form: AvatarForm, spec?: AvatarProvider): CreateAvatarBody {
+  const params = paramsObject(spec, form.params);
   return {
     connection_id: form.connectionID,
     avatar_id: form.avatarID.trim(),
     display_name: form.displayName.trim(),
     gender: form.gender,
     language: "vi",
+    ...(Object.keys(params).length ? { avatar_params: params } : {}),
   };
 }
+
+// PATCH replaces the whole object: always send it (an empty one clears optional params).
+export function patchParamsBody(
+  spec: AvatarProvider | undefined,
+  values: Record<string, string>,
+):
+  | { ok: true; body: { avatar_params: Record<string, string> } }
+  | { ok: false; errors: FormErrors } {
+  const errors = paramErrors(spec, values);
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, body: { avatar_params: paramsObject(spec, values) } };
+}
+
+// Key input label comes from the server (API key / API secret).
+export const secretLabel = (spec: AvatarProvider | undefined) => spec?.secret_label ?? "Khóa API";
 
 // Same-provider connections an unavailable avatar can be re-linked to.
 export const relinkChoices = (a: ByokAvatar, cs: AvatarConnection[]) =>

@@ -2,6 +2,13 @@
 // server message. The AVATAR_* provider codes also come back when a session starts, so
 // api/helpers.ts spreads SESSION_AND_FEATURE_CODES into the app-wide typed error table.
 
+import type { AvatarProvider } from "./types";
+
+// Generic helper line (no invented URLs: the only link is the server's help_url).
+export const providerHelp = (p: AvatarProvider) =>
+  `${p.secret_label} nằm trong phần cài đặt tài khoản hoặc API của ${p.name}. ` +
+  `${p.avatar_id_label} lấy ở trang avatar bạn đã tạo hoặc chọn bên ${p.name}.`;
+
 export const SESSION_AND_FEATURE_CODES: Record<string, string> = {
   BYOK_AVATAR_DISABLED: "Tính năng avatar riêng chưa được bật.",
   ACCEPT_TERMS_REQUIRED:
