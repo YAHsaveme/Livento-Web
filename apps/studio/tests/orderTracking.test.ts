@@ -5,8 +5,10 @@ import {
   applyError,
   applySuccess,
   classifyError,
+  afterPut,
   codeErrors,
   countLabel,
+  pollMode,
   createSequencer,
   createTrackingPoller,
   draftsFrom,
@@ -251,22 +253,63 @@ test("poller: without poll it loads until there is data, never on a timer", () =
 });
 
 test("sequencer: only the newest settings request is adopted", () => {
-  // PUT then GET (product list changed): the GET wins; the late PUT is ignored and asks again.
+  const A = "t|A";
+  // PUT then GET (product list changed): the GET wins; the late PUT asks again.
   let seq = createSequencer();
-  const put = seq.next();
-  const get = seq.next();
-  assert.equal(seq.isLatest(get), true);
-  assert.equal(seq.isLatest(put), false);
+  const put = seq.next(A);
+  const get = seq.next(A);
+  assert.equal(seq.isLatest(get, A), true);
+  assert.equal(afterPut(seq, put, A), "refetch");
   // GET then PUT: the late GET (older snapshot) must not restore stale settings.
   seq = createSequencer();
-  const get2 = seq.next();
-  const put2 = seq.next();
-  assert.equal(seq.isLatest(get2), false);
-  assert.equal(seq.isLatest(put2), true);
+  const get2 = seq.next(A);
+  const put2 = seq.next(A);
+  assert.equal(seq.isLatest(get2, A), false);
+  assert.equal(afterPut(seq, put2, A), "adopt");
   // The refetch after a superseded PUT becomes the newest.
-  const refetch = seq.next();
-  assert.equal(seq.isLatest(put2), false);
-  assert.equal(seq.isLatest(refetch), true);
+  const refetch = seq.next(A);
+  assert.equal(seq.isLatest(put2, A), false);
+  assert.equal(seq.isLatest(refetch, A), true);
+});
+
+test("sequencer: a PUT of session A answering after the user moved to B is dropped", () => {
+  const seq = createSequencer();
+  const putA = seq.next("t|A");
+  // Moved to B: A's answer is neither adopted nor allowed to refetch A into B's form.
+  assert.equal(afterPut(seq, putA, "t|B"), "drop");
+  assert.equal(afterPut(seq, putA, ""), "drop"); // form unmounted
+  assert.equal(seq.isLatest(putA, "t|B"), false);
+  // Even a newest-numbered GET for A never counts as current for B.
+  const getA = seq.next("t|A");
+  assert.equal(seq.isLatest(getA, "t|B"), false);
+  const getB = seq.next("t|B");
+  assert.equal(seq.isLatest(getB, "t|B"), true);
+});
+
+test("pollMode: ended sessions keep polling while draining, stop when complete", () => {
+  const draining = parseTracking(fx.tracking_comments); // coverage draining
+  const v = (data: unknown, status = "ready") =>
+    ({ key: "k", status, data }) as Parameters<typeof pollMode>[1];
+  assert.equal(pollMode(false, initialView("k")), "once"); // report, nothing read yet
+  assert.equal(pollMode(false, v(draining)), "poll");
+  assert.equal(pollMode(false, v(draining, "stale")), "poll");
+  const complete = { ...draining, coverage: { ...draining.coverage, state: "complete" } };
+  assert.equal(pollMode(false, v(complete)), "off");
+  assert.equal(pollMode(true, v(complete)), "off");
+  const live = parseTracking(fx.tracking_people);
+  assert.equal(pollMode(true, v(live)), "poll");
+  assert.equal(pollMode(false, v(live)), "once");
+  for (const s of ["disabled", "expired", "forbidden", "not_found"])
+    assert.equal(pollMode(true, v(null, s)), "off", s);
+  assert.equal(pollMode(true, v(null, "unavailable")), "poll");
+});
+
+test("tracking: primary_label must be a string", () => {
+  for (const bad of [undefined, 3, null]) {
+    const d = clone(fx.tracking_people);
+    d.primary_label = bad;
+    assert.throws(() => parseTracking(d), /bad order tracking/);
+  }
 });
 
 test("settings: drafts per product, body, closed states", () => {

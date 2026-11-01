@@ -99,6 +99,7 @@ export function parseTracking(raw: unknown): OrderTracking {
     };
   });
   const c = obj(d.coverage);
+  str(d.primary_label); // type-checked only; the UI label follows count_mode
   return {
     enabled: bool(d.enabled),
     count_mode: mode,
@@ -287,12 +288,39 @@ export function createTrackingPoller(deps: {
 // Every settings GET/PUT takes a ticket; only the newest ticket's answer is adopted. A PUT that
 // lost to a newer GET asks for one more GET, because that GET may have read the server before
 // the PUT landed.
+// Tickets carry the tenant|session they were issued for: an answer (or a refetch it would
+// trigger) for another session than the one on screen is always dropped.
+export interface SettingsTicket {
+  n: number;
+  key: string;
+}
 export function createSequencer() {
   let last = 0;
   return {
-    next: () => ++last,
-    isLatest: (ticket: number) => ticket === last,
+    next: (key: string): SettingsTicket => ({ n: ++last, key }),
+    isLatest: (t: SettingsTicket, currentKey: string) => t.n === last && t.key === currentKey,
   };
+}
+
+// What to do with a successful PUT answer.
+export function afterPut(
+  seq: ReturnType<typeof createSequencer>,
+  t: SettingsTicket,
+  currentKey: string,
+): "adopt" | "refetch" | "drop" {
+  if (t.key !== currentKey) return "drop"; // the user moved to another session
+  return seq.isLatest(t, currentKey) ? "adopt" : "refetch";
+}
+
+// "off": nothing more can change (final error, or late-comment window over).
+// "poll": live, or ended < 24 h ago (draining: late comments still count).
+// "once": a single read (an ended report) until the answer says draining.
+export function pollMode(poll: boolean, view: TrackingView): "off" | "once" | "poll" {
+  const s = view.status;
+  if (s !== "loading" && s !== "ready" && s !== "stale" && isFinal(s)) return "off";
+  const coverage = view.data?.coverage.state;
+  if (coverage === "complete") return "off";
+  return poll || coverage === "draining" ? "poll" : "once";
 }
 
 // An outage keeps the last numbers of THIS session marked stale; without them it is an error

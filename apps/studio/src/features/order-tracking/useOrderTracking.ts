@@ -5,9 +5,8 @@ import {
   applySuccess,
   createTrackingPoller,
   initialView,
-  isFinal,
+  pollMode,
   viewFor,
-  type ErrorKind,
   type TrackingView,
 } from "./adapter";
 
@@ -59,17 +58,13 @@ export function useOrderTracking(opts: {
   );
 
   // A final answer (disabled/expired/forbidden/not found) or a complete coverage: stop asking.
-  const done =
-    (view.status !== "loading" &&
-      view.status !== "ready" &&
-      view.status !== "stale" &&
-      isFinal(view.status as ErrorKind)) ||
-    view.data?.coverage.state === "complete";
+  // Ended sessions keep polling while draining (late comments count for 24 h).
+  const mode = pollMode(poll, view);
 
   useEffect(() => {
-    if (!active || done || typeof document === "undefined") return;
+    if (!active || mode === "off" || typeof document === "undefined") return;
     const poller = createTrackingPoller({
-      poll,
+      poll: mode === "poll",
       isVisible: () => document.visibilityState !== "hidden",
       hasData: () => viewRef.current.data !== null,
       load: () => load(),
@@ -86,7 +81,7 @@ export function useOrderTracking(opts: {
       document.removeEventListener("visibilitychange", onVisibility);
       poller.stop();
     };
-  }, [active, done, poll, load, abort]);
+  }, [active, mode, load, abort]);
 
   return { view, reload: () => load(true) };
 }

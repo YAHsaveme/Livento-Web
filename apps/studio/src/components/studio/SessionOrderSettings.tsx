@@ -6,6 +6,7 @@ import {
   NOT_SOLD_LABEL,
   classifyError,
   codeErrors,
+  afterPut,
   createSequencer,
   draftsFrom,
   normalizeCode,
@@ -32,7 +33,11 @@ type Props = {
 // What may change comes ONLY from the server answer (editable + session_status); a role that may
 // not write gets the API's 403 as a message. Flag off: renders nothing and calls nothing.
 export function SessionOrderSettings(props: Props) {
-  return ON ? <SessionOrderSettingsInner {...props} /> : null;
+  // A new tenant/session is a new form: nothing of the previous one (state, pending answers,
+  // refetches) can reach it.
+  return ON ? (
+    <SessionOrderSettingsInner key={`${props.tenantID}|${props.sessionID}`} {...props} />
+  ) : null;
 }
 
 function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compact }: Props) {
@@ -46,6 +51,16 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
   // GET and PUT share one ticket line: an answer older than the newest request is dropped.
   const seq = useRef(createSequencer()).current;
   const getAbort = useRef<AbortController | null>(null);
+  const key = `${tenantID}|${sessionID}`;
+  // The session this form shows; "" once unmounted, so late answers of a left session drop.
+  const currentKey = useRef(key);
+  currentKey.current = key;
+  useEffect(() => {
+    currentKey.current = key; // StrictMode re-runs effects after a simulated unmount
+    return () => {
+      currentKey.current = "";
+    };
+  }, [key]);
 
   const adopt = (s: OrderSettings) => {
     setSettings(s);
@@ -58,14 +73,14 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
     getAbort.current?.abort();
     const controller = new AbortController();
     getAbort.current = controller;
-    const ticket = seq.next();
+    const ticket = seq.next(`${tenantID}|${sessionID}`);
     api
       .getOrderSettings(tenantID, sessionID, controller.signal)
       .then((s) => {
-        if (!controller.signal.aborted && seq.isLatest(ticket)) adopt(s);
+        if (!controller.signal.aborted && seq.isLatest(ticket, currentKey.current)) adopt(s);
       })
       .catch((error: unknown) => {
-        if (controller.signal.aborted || !seq.isLatest(ticket)) return;
+        if (controller.signal.aborted || !seq.isLatest(ticket, currentKey.current)) return;
         // Feature off on the API: hide the section instead of showing an error.
         setState(classifyError(error) === "disabled" ? "hidden" : "failed");
       });
@@ -95,14 +110,17 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
   async function save() {
     setBusy(true);
     setMessage(null);
-    const ticket = seq.next();
+    const ticket = seq.next(key);
     try {
       const saved = await api.setOrderSettings(tenantID, sessionID, settingsBody(enabled, drafts));
-      if (seq.isLatest(ticket)) adopt(saved);
+      const next = afterPut(seq, ticket, currentKey.current);
+      if (next === "drop") return;
+      if (next === "adopt") adopt(saved);
       // A newer GET (product list changed) may have read the server before this PUT landed.
       else fetchSettings();
       setMessage({ tone: "good", text: "Đã lưu cài đặt chốt qua comment." });
     } catch (error) {
+      if (ticket.key !== currentKey.current) return;
       const e = error as { status?: number; code?: string; message?: string };
       const text =
         e.code === "ORDER_TRACKING_LOCKED" || e.status === 409
@@ -113,7 +131,7 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
               ? e.message
               : "Chưa lưu được. Hãy thử lại.";
       setMessage({ tone: "danger", text });
-      if (e.status === 409 || !seq.isLatest(ticket)) fetchSettings();
+      if (e.status === 409 || !seq.isLatest(ticket, currentKey.current)) fetchSettings();
     } finally {
       setBusy(false);
     }
