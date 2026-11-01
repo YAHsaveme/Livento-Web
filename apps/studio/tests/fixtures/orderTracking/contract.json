@@ -1,0 +1,103 @@
+{
+  "tracking_people": {
+    "enabled": true,
+    "count_mode": "people",
+    "primary_count": 2,
+    "primary_label": "người chốt",
+    "quantity_total": 5,
+    "needs_info_total": 1,
+    "needs_review_total": 0,
+    "per_code": [
+      {
+        "code": "A01",
+        "product_name": "Áo thun",
+        "people": 2,
+        "quantity": 5,
+        "needs_info": 0,
+        "needs_review": 0,
+        "accepting": true
+      },
+      {
+        "code": "B02",
+        "product_name": "Quần short",
+        "people": 0,
+        "quantity": 0,
+        "needs_info": 0,
+        "needs_review": 0,
+        "accepting": false
+      }
+    ],
+    "coverage": {
+      "state": "live",
+      "tracking_started_at": "2026-11-01T08:00:00Z",
+      "last_recorded_at": "2026-11-01T08:12:03Z",
+      "expires_at": "2027-01-30T08:00:00Z"
+    },
+    "watermark": 12,
+    "read_at": "2026-11-01T08:12:05Z"
+  },
+  "tracking_comments": {
+    "enabled": true,
+    "count_mode": "comments",
+    "primary_count": 3,
+    "primary_label": "lượt chốt",
+    "quantity_total": 4,
+    "needs_info_total": 0,
+    "needs_review_total": 2,
+    "per_code": [
+      {
+        "code": "A01",
+        "product_name": "Áo thun",
+        "comments": 3,
+        "quantity": 4,
+        "needs_info": 0,
+        "needs_review": 2,
+        "accepting": true
+      }
+    ],
+    "coverage": {
+      "state": "draining",
+      "tracking_started_at": "2026-11-01T08:00:00Z",
+      "last_recorded_at": "2026-11-01T09:00:00Z",
+      "expires_at": "2027-01-30T08:00:00Z"
+    },
+    "watermark": 20,
+    "read_at": "2026-11-01T09:01:00Z"
+  },
+  "tracking_never_enabled": {
+    "enabled": false,
+    "count_mode": "people",
+    "primary_count": 0,
+    "primary_label": "người chốt",
+    "quantity_total": 0,
+    "per_code": [],
+    "coverage": {
+      "state": "not_started",
+      "tracking_started_at": null,
+      "last_recorded_at": null,
+      "expires_at": null
+    },
+    "watermark": 0,
+    "read_at": "2026-11-01T08:00:00Z"
+  },
+  "settings": {
+    "enabled": false,
+    "editable": true,
+    "session_status": "draft",
+    "tracking_started_at": null,
+    "expires_at": null,
+    "codes": [
+      {
+        "session_product_id": "sp-1",
+        "product_id": "p-1",
+        "product_name": "Áo thun",
+        "code": "A01",
+        "accepting": false
+      }
+    ],
+    "products": [
+      { "session_product_id": "sp-1", "product_id": "p-1", "product_name": "Áo thun" },
+      { "session_product_id": "sp-2", "product_id": "p-2", "product_name": "Quần short" }
+    ]
+  }
+}

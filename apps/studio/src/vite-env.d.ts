@@ -13,6 +13,8 @@ interface ImportMetaEnv {
   readonly VITE_P0_PLATFORM_ADMIN_ENABLED?: string;
   // Live follow (AI host position + per-comment outcome). Default off; needs Runtime + API support.
   readonly VITE_LIVENTO_LIVE_FOLLOW_ENABLED?: string;
+  // "Chốt qua comment" order tracking. Default off; also needs LIVENTO_ORDER_TRACKING_ENABLED on the API.
+  readonly VITE_ORDER_TRACKING_ENABLED?: string;
   readonly VITE_LIVENTO_DOWNLOAD_WINDOWS_URL?: string;
   readonly VITE_LIVENTO_DOWNLOAD_IOS_URL?: string;
   readonly VITE_LIVENTO_DOWNLOAD_MACOS_URL?: string;

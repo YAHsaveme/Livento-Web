@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Package } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../api";
 import type { Product, StreamSession } from "../../types";
+import { SessionOrderSettings } from "./SessionOrderSettings";
 
 const money = new Intl.NumberFormat("vi-VN");
 const usable = (product: Product) =>
@@ -271,6 +272,11 @@ export function SessionProductsSummary({
               {message.text}
             </small>
           )}
+          <SessionOrderSettings
+            tenantID={stream.tenant_id}
+            sessionID={stream.id}
+            reloadKey={(saved ?? []).join(",")}
+          />
         </>
       )}
     </section>

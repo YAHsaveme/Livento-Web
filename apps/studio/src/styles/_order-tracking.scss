@@ -1,0 +1,213 @@
+// "Chốt qua comment": the live/report block and the per-session code settings.
+// Single column at every width; long names and codes wrap instead of overflowing.
+
+.order-tracking {
+  --ot-bg: #071a35;
+  --ot-text: #eaf3ff;
+  --ot-muted: #b4c4da;
+  --ot-line: rgba(124, 233, 240, 0.34);
+  --ot-badge: #ffd37a;
+
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  gap: 6px;
+  color: var(--ot-text);
+  background: var(--ot-bg);
+  border: 1px solid var(--ot-line);
+  border-radius: 10px;
+
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  button {
+    min-height: 44px;
+    margin-left: 6px;
+  }
+}
+
+[data-theme="light"] .order-tracking {
+  --ot-bg: #f1f5fa;
+  --ot-text: #172b46;
+  --ot-muted: #3f536e;
+  --ot-line: #8a98aa;
+  --ot-badge: #8a5a00;
+}
+
+.order-tracking.is-stale {
+  border-style: dashed;
+}
+
+.order-tracking-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+
+  strong {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.order-tracking-badge {
+  padding: 2px 8px;
+  color: var(--ot-badge);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.order-tracking-total {
+  font-size: 15px;
+}
+
+.order-tracking-note {
+  color: var(--ot-muted);
+  font-size: 12px;
+}
+
+.order-tracking-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: 6px;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    min-width: 0;
+    gap: 2px 8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--ot-line);
+  }
+}
+
+.order-tracking-code {
+  font-family: ui-monospace, monospace;
+  font-weight: 800;
+}
+
+.order-tracking-name {
+  flex: 1 1 8em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.order-tracking-nums {
+  flex: 1 0 100%;
+  color: var(--ot-muted);
+  font-size: 13px;
+}
+
+.order-settings {
+  display: grid;
+  min-width: 0;
+  margin-top: 8px;
+  padding-top: 10px;
+  gap: 6px;
+  border-top: 1px solid var(--line);
+
+  button {
+    min-height: 44px;
+  }
+}
+
+// Live room: collapsed under the counts.
+.order-settings.is-compact {
+  max-width: 100%;
+  margin-top: 10px;
+  padding: 0 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+
+  > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  &[open] {
+    gap: 8px;
+  }
+}
+
+.order-settings-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  > span {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+  }
+
+  input {
+    flex: none;
+    width: 38px;
+    height: 22px;
+  }
+}
+
+.order-settings-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  gap: 8px;
+  list-style: none;
+
+  li {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+  }
+
+  label {
+    overflow-wrap: anywhere;
+  }
+}
+
+.order-settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+
+  > input {
+    width: 7.5em;
+    min-height: 44px;
+    padding: 6px 8px;
+    font-family: ui-monospace, monospace;
+    text-transform: uppercase;
+  }
+
+  > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.order-settings-accepting {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 6px;
+}
+
+.order-settings-error {
+  color: #ff9da9;
+}

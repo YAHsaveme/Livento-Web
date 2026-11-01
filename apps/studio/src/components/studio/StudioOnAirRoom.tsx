@@ -38,6 +38,8 @@ import { StudioSessionStage } from "./StudioSessionStage";
 import { StudioCommentRelayPanel } from "./StudioCommentRelayPanel";
 import { StudioCommentReadiness } from "./StudioCommentReadiness";
 import { CommentFollowBadge, LiveFollowStrip } from "./LiveFollow";
+import { OrderTrackingBlock } from "../OrderTrackingBlock";
+import { SessionOrderSettings } from "./SessionOrderSettings";
 
 export function StudioOnAirRoom({
   stream,
@@ -221,6 +223,8 @@ export function StudioOnAirRoom({
       />
 
       <LiveFollowStrip tenantID={stream.tenant_id} sessionID={stream.id} />
+      <OrderTrackingBlock tenantID={stream.tenant_id} sessionID={stream.id} poll />
+      <SessionOrderSettings tenantID={stream.tenant_id} sessionID={stream.id} compact />
 
       <div className="studio-onair-layout">
         <div className="studio-onair-stage studio-stage-minimal">
