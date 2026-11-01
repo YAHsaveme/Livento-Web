@@ -7,7 +7,7 @@ const content = {
   privacy: {
     eyebrow: "Bảo mật và quyền riêng tư",
     title: "LIVENTO bảo vệ dữ liệu của bạn như thế nào",
-    updated: "Có hiệu lực từ ngày 23/07/2026. Cập nhật lần cuối ngày 09/10/2026.",
+    updated: "Có hiệu lực từ ngày 23/07/2026. Cập nhật lần cuối ngày 01/11/2026.",
     sections: [
       [
         "Dữ liệu chúng tôi xử lý",
@@ -19,7 +19,11 @@ const content = {
       ],
       [
         "Đo lường website có chấp thuận",
-        "Khi bạn đồng ý, LIVENTO có thể ghi nhận lượt xem trang, thao tác liên kết, thời gian sử dụng đang hoạt động, loại thiết bị, nguồn truy cập và khu vực gần đúng (tỉnh/thành phố khi có dữ liệu). Hệ thống không đọc hoặc lưu nội dung biểu mẫu, không lưu địa chỉ IP thô, không fingerprint thiết bị và không gửi chuỗi truy vấn hoặc nội dung sau dấu #. Mã nhận diện trình duyệt được tạo ngẫu nhiên, lưu bằng cookie HttpOnly tối đa 90 ngày và được băm trước khi lưu báo cáo.",
+        "Khi bạn đồng ý, LIVENTO ghi nhận lượt xem trang và lượt bấm liên kết trên website. Mỗi sự kiện gồm: mã sự kiện ngẫu nhiên, loại sự kiện (xem trang hoặc bấm liên kết), đường dẫn trang không kèm chuỗi truy vấn và nội dung sau dấu #, mã của liên kết hoặc nút được bấm (đường dẫn nội bộ, tên miền bên ngoài hoặc loại liên hệ, không gồm số điện thoại hay email), tên miền của trang dẫn bạn tới (nguồn truy cập), loại thiết bị, mã phiên ngẫu nhiên của trình duyệt (không băm), thời điểm xảy ra và thời điểm hệ thống nhận. Mã nhận diện trình duyệt được tạo ngẫu nhiên, lưu bằng cookie HttpOnly hết hạn sau 90 ngày kể từ khi được tạo và được băm bằng HMAC-SHA256 trước khi lưu. Hệ thống không ghi nhận vị trí, không đọc hoặc lưu nội dung biểu mẫu, không fingerprint thiết bị và không lưu địa chỉ IP vào dữ liệu đo lường. Giống mọi máy chủ web, nhật ký vận hành và cơ chế giới hạn tần suất truy cập có xử lý tạm thời địa chỉ IP; khóa giới hạn tần suất được băm.",
+      ],
+      [
+        "Đo lường sử dụng Studio có chấp thuận",
+        "Chỉ khi bạn đã đăng nhập và chọn Cho phép trong Studio, LIVENTO mới ghi nhận cách bạn dùng Studio. Mỗi sự kiện gồm: mã sự kiện ngẫu nhiên, loại sự kiện (bắt đầu phiên, đang hoạt động, xem màn hình, dùng tính năng), màn hình hoặc khu vực chức năng, tính năng đã dùng (tạo dự án, chuẩn bị phiên live), loại thiết bị (điện thoại, máy tính bảng hoặc máy tính), mã workspace, thời điểm xảy ra và thời điểm hệ thống nhận. Mã người dùng và mã phiên trong sự kiện được băm bằng HMAC-SHA256 trước khi lưu. Hệ thống không ghi nhận vị trí, không thu nội dung dự án, kịch bản, sản phẩm, bình luận hay nội dung biểu mẫu và không lưu địa chỉ IP vào dữ liệu đo lường. Giống mọi máy chủ web, nhật ký vận hành và cơ chế giới hạn tần suất truy cập có xử lý tạm thời địa chỉ IP; khóa giới hạn tần suất được băm. Riêng bản ghi chấp thuận lưu mã tài khoản (không băm) cùng trạng thái cho phép hoặc không cho phép, phiên bản chính sách và thời điểm cập nhật, để Studio biết có được đo hay không. Dữ liệu sự kiện được giữ 90 ngày kể từ khi ghi nhận, sau đó hệ thống tự động xóa; việc xóa chạy định kỳ nên có thể diễn ra muộn hơn mốc này một thời gian ngắn. Bản ghi chấp thuận được giữ trong thời gian tài khoản còn tồn tại và được cập nhật mỗi khi bạn đổi lựa chọn. Bạn có thể rút lại chấp thuận bất kỳ lúc nào trong mục Quyền riêng tư của Studio. Khi trình duyệt bật Global Privacy Control hoặc Do Not Track, Studio không gửi sự kiện đo lường.",
       ],
       [
         "Quyền từ chối đo lường",

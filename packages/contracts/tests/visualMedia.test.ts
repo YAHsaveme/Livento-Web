@@ -47,7 +47,7 @@ test("only the lead hero image may compete for eager loading", () => {
 test("each selected image is copied only to its declared application targets", async () => {
   for (const asset of liventoVisualAssets) {
     for (const target of asset.targets) {
-      const path = `${repositoryRoot}apps/${target}/public${asset.src.replaceAll("/", "\\")}`;
+      const path = `${repositoryRoot}apps/${target}/public${asset.src}`;
       assert.equal(await sha256(path), asset.sha256, `${target}:${asset.id}`);
     }
   }
@@ -71,8 +71,8 @@ test("cinematic media cannot gate LCP and always declares a real static escape p
     assert.notEqual(media.fallbackAssetId, "");
 
     for (const target of media.targets) {
-      const videoPath = `${repositoryRoot}apps/${target}/public${media.src.replaceAll("/", "\\")}`;
-      const posterPath = `${repositoryRoot}apps/${target}/public${media.poster.replaceAll("/", "\\")}`;
+      const videoPath = `${repositoryRoot}apps/${target}/public${media.src}`;
+      const posterPath = `${repositoryRoot}apps/${target}/public${media.poster}`;
       assert.equal(await sha256(videoPath), media.sha256, `${target}:${media.id}:video`);
       assert.equal(await sha256(posterPath), media.posterSha256, `${target}:${media.id}:poster`);
     }
