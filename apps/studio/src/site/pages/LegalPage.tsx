@@ -7,7 +7,7 @@ const content = {
   privacy: {
     eyebrow: "Bảo mật và quyền riêng tư",
     title: "LIVENTO bảo vệ dữ liệu của bạn như thế nào",
-    updated: "Có hiệu lực từ ngày 23/07/2026. Cập nhật lần cuối ngày 09/10/2026.",
+    updated: "Có hiệu lực từ ngày 23/07/2026. Cập nhật lần cuối ngày 01/11/2026.",
     sections: [
       [
         "Dữ liệu chúng tôi xử lý",
@@ -20,6 +20,10 @@ const content = {
       [
         "Đo lường website có chấp thuận",
         "Khi bạn đồng ý, LIVENTO có thể ghi nhận lượt xem trang, thao tác liên kết, thời gian sử dụng đang hoạt động, loại thiết bị, nguồn truy cập và khu vực gần đúng (tỉnh/thành phố khi có dữ liệu). Hệ thống không đọc hoặc lưu nội dung biểu mẫu, không lưu địa chỉ IP thô, không fingerprint thiết bị và không gửi chuỗi truy vấn hoặc nội dung sau dấu #. Mã nhận diện trình duyệt được tạo ngẫu nhiên, lưu bằng cookie HttpOnly tối đa 90 ngày và được băm trước khi lưu báo cáo.",
+      ],
+      [
+        "Đo lường sử dụng Studio có chấp thuận",
+        "Chỉ khi bạn đã đăng nhập và chọn Cho phép trong Studio, LIVENTO mới ghi nhận cách bạn dùng Studio: màn hình và khu vực chức năng bạn mở, thao tác tạo dự án và chuẩn bị phiên live, loại thiết bị (điện thoại, máy tính bảng hoặc máy tính), thời gian sử dụng đang hoạt động và khu vực gần đúng (quốc gia/tỉnh). Hệ thống không thu nội dung dự án, kịch bản, sản phẩm, bình luận hay nội dung biểu mẫu, không lưu địa chỉ IP thô và không lưu mã người dùng gốc: báo cáo chỉ giữ mã người dùng và mã phiên đã được băm. Dữ liệu này được lưu tối đa 90 ngày. Bạn có thể rút lại chấp thuận bất kỳ lúc nào trong mục Quyền riêng tư của Studio. Khi trình duyệt bật Global Privacy Control hoặc Do Not Track, Studio không gửi sự kiện đo lường.",
       ],
       [
         "Quyền từ chối đo lường",

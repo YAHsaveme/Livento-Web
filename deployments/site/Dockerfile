@@ -5,6 +5,9 @@ ARG LIVENTO_API_ORIGIN=https://api.invalid
 ARG NEXT_PUBLIC_LIVENTO_VITE_ORIGIN=https://vite-shadow.invalid
 ENV LIVENTO_API_ORIGIN=${LIVENTO_API_ORIGIN}
 ENV NEXT_PUBLIC_LIVENTO_VITE_ORIGIN=${NEXT_PUBLIC_LIVENTO_VITE_ORIGIN}
+# Website analytics stays off unless the build passes "enabled" (compose build.args).
+ARG NEXT_PUBLIC_LIVENTO_WEB_ANALYTICS=disabled
+ENV NEXT_PUBLIC_LIVENTO_WEB_ANALYTICS=${NEXT_PUBLIC_LIVENTO_WEB_ANALYTICS}
 COPY packages/contracts/ /app/packages/contracts/
 COPY apps/site/package.json apps/site/package-lock.json ./
 RUN npm ci

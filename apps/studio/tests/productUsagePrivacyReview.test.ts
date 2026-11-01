@@ -101,6 +101,26 @@ test("Studio consent text discloses coarse country/province region", async () =>
   assert.match(source, /khu vực gần đúng/i);
   assert.match(source, /quốc\s+gia[\s\S]*tỉnh|tỉnh[\s\S]*quốc\s+gia/i);
 });
+test("privacy notice discloses Studio product-usage analytics in its own section", async () => {
+  const legal = (
+    await readFile(new URL("../src/site/pages/LegalPage.tsx", import.meta.url), "utf8")
+  ).replace(/\s+/g, " ");
+  assert.match(legal, /"Đo lường sử dụng Studio có chấp thuận"/);
+  for (const phrase of [
+    /đã đăng nhập và chọn Cho phép/,
+    /tạo dự án và chuẩn bị phiên live/,
+    /loại thiết bị/,
+    /thời gian sử dụng đang hoạt động/,
+    /khu vực gần đúng \(quốc gia\/tỉnh\)/,
+    /không thu nội dung dự án, kịch bản, sản phẩm, bình luận/,
+    /không lưu địa chỉ IP thô/,
+    /mã người dùng và mã phiên đã được băm/,
+    /tối đa 90 ngày/,
+    /rút lại chấp thuận bất kỳ lúc nào/,
+    /Global Privacy Control hoặc Do Not Track/,
+  ])
+    assert.match(legal, phrase);
+});
 test("Studio consent endpoint is proxied to analytics-service in local development", async () => {
   const source = await readFile(new URL("../vite.config.ts", import.meta.url), "utf8");
   assert.match(
