@@ -4,6 +4,7 @@ import { History } from "lucide-react";
 import { api } from "../../api";
 import { ApiError } from "../../api/errors";
 import { Panel } from "../../components/common";
+import { OrderTrackingBlock } from "../../components/OrderTrackingBlock";
 import { streamStatusLabel } from "../../labels";
 import type { StatusEvent, StreamStatus } from "../../types";
 import {
@@ -336,6 +337,11 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
               Thông tin này chưa xác nhận việc phát thành công trên Page.
             </p>
             {selected.next_step && <p>{selected.next_step}</p>}
+            <OrderTrackingBlock
+              tenantID={tenantID}
+              sessionID={selected.id}
+              poll={selected.status === "live" || selected.status === "paused"}
+            />
             <h4>Dòng thời gian trạng thái</h4>
             {timelineError ? (
               <div>
