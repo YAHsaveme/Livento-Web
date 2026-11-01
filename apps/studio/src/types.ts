@@ -1322,6 +1322,8 @@ export interface Product {
   short_description: string;
   description: string;
   brand?: string;
+  // How the AI host says the brand, e.g. "Lai-ven-to" for "Livento".
+  brand_pronunciation?: string;
   category?: string;
   status: ProductStatus;
   price_vnd: number;
@@ -1339,6 +1341,8 @@ export interface ProductInput {
   short_description?: string;
   description?: string;
   brand?: string;
+  // "" clears it; omitted keeps the stored value.
+  brand_pronunciation?: string;
   category?: string;
   status?: ProductStatus;
   price_vnd?: number;

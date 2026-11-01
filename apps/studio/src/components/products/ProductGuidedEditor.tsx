@@ -3,10 +3,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../api";
 import {
   allProductFields,
+  brandPronunciationInput,
   completeness,
+  normalizeBrandPronunciation,
   parseLines,
   planClaimChanges,
   productFieldGroups,
+  pronunciationRejection,
   valuesFromClaims,
   validateFields,
 } from "../../features/products/productFields";
@@ -54,6 +57,9 @@ export function ProductGuidedEditor({
   const [status, setStatus] = useState<ProductStatus>(product?.status || "active");
   const [sku, setSku] = useState(product?.sku || "");
   const [brand, setBrand] = useState(product?.brand || "");
+  const [brandPronunciation, setBrandPronunciation] = useState(product?.brand_pronunciation || "");
+  const hasBrand = brand.trim() !== "";
+  const [pronunciationError, setPronunciationError] = useState("");
   const [category, setCategory] = useState(product?.category || "");
   const [values, setValues] = useState<Record<string, string>>(() =>
     valuesFromClaims(product?.claims),
@@ -67,6 +73,9 @@ export function ProductGuidedEditor({
   );
   // A product created by an earlier, half-finished save: a retry continues on it, never creates twin.
   const createdID = useRef("");
+  // The pronunciation stored on the server as of the last successful product write: decides whether
+  // a save sends it, sends "" to clear it, or leaves it out (see brandPronunciationInput).
+  const persistedPronunciation = useRef(product?.brand_pronunciation || "");
   const [formError, setFormError] = useState("");
   const locked = busy !== "";
   const frame = useRef<HTMLDivElement>(null);
@@ -87,6 +96,10 @@ export function ProductGuidedEditor({
       return setFormError("Giá bán là số nguyên không âm, tối đa 100 tỷ đồng.");
     if (stockValue === null || stockValue > maxStock)
       return setFormError("Tồn kho là số nguyên không âm, tối đa 1.000.000.");
+    // The pronunciation field is hidden while the brand is empty, so it is cleared with the brand.
+    const spoken = normalizeBrandPronunciation(brand.trim(), hasBrand ? brandPronunciation : "");
+    setPronunciationError(spoken.error);
+    if (spoken.error) return setFormError(spoken.error);
     const problem = validateFields(values, extra);
     if (problem) return setFormError(problem);
     if (!confirmed)
@@ -97,6 +110,7 @@ export function ProductGuidedEditor({
       sku: sku.trim(),
       short_description: shortDescription.trim(),
       brand: brand.trim(),
+      ...brandPronunciationInput(spoken.value, persistedPronunciation.current),
       category: category.trim(),
       price_vnd: priceValue,
       stock: stockValue,
@@ -106,10 +120,17 @@ export function ProductGuidedEditor({
       "product",
       async () => {
         const existingID = product?.id || createdID.current;
-        const saved = existingID
-          ? await api.updateProduct(tenantID, existingID, input)
-          : await api.createProduct(tenantID, input);
+        let saved: Product;
+        try {
+          saved = existingID
+            ? await api.updateProduct(tenantID, existingID, input)
+            : await api.createProduct(tenantID, input);
+        } catch (error) {
+          setPronunciationError(pronunciationRejection(error, input.brand_pronunciation));
+          throw error;
+        }
         createdID.current = saved.id;
+        persistedPronunciation.current = saved.brand_pronunciation || "";
         const current = await api.getProduct(tenantID, saved.id);
         try {
           for (const field of allProductFields) {
@@ -199,6 +220,26 @@ export function ProductGuidedEditor({
               Thương hiệu
               <input value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={120} />
             </label>
+            {hasBrand && (
+              <label>
+                Cách đọc thương hiệu
+                <input
+                  value={brandPronunciation}
+                  onChange={(e) => {
+                    setBrandPronunciation(e.target.value);
+                    setPronunciationError("");
+                  }}
+                  placeholder="Lai-ven-to"
+                  aria-invalid={pronunciationError !== ""}
+                />
+                <small>Chỉ dùng chữ cái, dấu cách hoặc gạch nối</small>
+                {pronunciationError && (
+                  <small className="products-notice danger" role="alert">
+                    {pronunciationError}
+                  </small>
+                )}
+              </label>
+            )}
             <label>
               Loại sản phẩm
               <input

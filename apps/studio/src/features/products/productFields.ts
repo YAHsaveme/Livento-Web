@@ -148,6 +148,106 @@ export function validateFields(values: Record<string, string>, extra: string): s
   return "";
 }
 
+// The brand pronunciation rules below copy the API (ai-host-service usecase clean +
+// normalizePronunciation, domain CheckBrandPronunciation) step by step, so the form refuses exactly
+// what the API refuses. Change both together. The server stays authoritative for exotic Unicode
+// (casing such as Greek final sigma, Unicode table versions, stream-safe normalization): JS and Go
+// can differ there, and the API then answers PRODUCT_INVALID, shown by pronunciationRejection.
+
+// Go's unicode.IsSpace is the Unicode White_Space set; JS trim() also strips U+FEFF, Go does not.
+const isSpace = (ch: string) => /^\p{White_Space}$/u.test(ch);
+const trimSpace = (text: string) => text.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+const runeCount = (text: string) => [...text].length;
+
+// Lowercase, decompose, drop non-spacing marks, đ -> d, split on anything not a letter or digit.
+function foldWords(text: string): string[] {
+  let out = "";
+  for (const ch of text.toLowerCase().normalize("NFD")) {
+    if (/\p{Mn}/u.test(ch)) continue;
+    if (ch === "đ") out += "d";
+    else if (/[\p{L}\p{Nd}]/u.test(ch)) out += ch;
+    else out += " ";
+  }
+  return out.split(" ").filter(Boolean);
+}
+
+function containsWords(haystack: string[], needle: string[]): boolean {
+  return needle.length > 0 && ` ${haystack.join(" ")} `.includes(` ${needle.join(" ")} `);
+}
+
+const pronunciationMaxChars = 120;
+const pronunciationMaxSyllables = 8;
+
+// How the AI host should say the brand ("Livento" -> "Lai-ven-to"). Returns the value the API will
+// store (NFC, trimmed, a run of spaces/hyphens becomes "-" when it holds a hyphen, else " "; "" when
+// nothing is left, which clears it) or the first problem, in words the owner can act on.
+export function normalizeBrandPronunciation(
+  brand: string,
+  typed: string,
+): { value: string; error: string } {
+  const fail = (error: string) => ({ value: "", error });
+  const charsError = "Cách đọc thương hiệu chỉ dùng chữ cái, dấu cách hoặc gạch nối.";
+  const lengthError = `Cách đọc thương hiệu cần từ 2 đến ${pronunciationMaxChars} ký tự.`;
+  const text = trimSpace(typed.normalize("NFC"));
+  if (text.includes("\0")) return fail(charsError);
+  if (runeCount(text) > 1000) return fail(lengthError);
+  let out = "";
+  let sep = "";
+  let inWord = false;
+  let syllables = 0;
+  for (const ch of text) {
+    if (/\p{L}/u.test(ch) || (inWord && /\p{M}/u.test(ch))) {
+      if (!inWord) {
+        if (syllables > 0) out += sep;
+        syllables++;
+        sep = "";
+        inWord = true;
+      }
+      out += ch;
+    } else if (ch === "-") {
+      sep = "-";
+      inWord = false;
+    } else if (isSpace(ch)) {
+      if (sep === "") sep = " ";
+      inWord = false;
+    } else {
+      return fail(charsError);
+    }
+  }
+  if (!out) return { value: "", error: "" };
+  const length = runeCount(out);
+  if (length < 2 || length > pronunciationMaxChars) return fail(lengthError);
+  if (syllables > pronunciationMaxSyllables)
+    return fail(`Cách đọc thương hiệu tối đa ${pronunciationMaxSyllables} âm tiết.`);
+  if (!trimSpace(brand)) return fail("Hãy nhập thương hiệu trước khi nhập cách đọc thương hiệu.");
+  if (containsWords(foldWords(out), foldWords(brand)))
+    return fail(
+      "Cách đọc không được chứa lại tên thương hiệu. Hãy viết theo âm đọc, ví dụ Lai-ven-to.",
+    );
+  return { value: out, error: "" };
+}
+
+// Message next to the pronunciation field when the product write failed with PRODUCT_INVALID while
+// a pronunciation was sent. The form already checked every other field, so the pronunciation is the
+// likely cause; the generic PRODUCT_INVALID text (name, price, stock) would not point to it.
+export function pronunciationRejection(error: unknown, sent: string | undefined): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === "PRODUCT_INVALID" && sent
+    ? "Hệ thống chưa nhận cách đọc thương hiệu này. Hãy viết lại chỉ bằng chữ cái tiếng Việt hoặc tiếng Anh thông dụng, dấu cách hoặc gạch nối, và không chứa lại tên thương hiệu."
+    : "";
+}
+
+// The pronunciation part of the save payload, decided against the value last PERSISTED on the server
+// (not the one the form opened with: an earlier half-finished save may have stored one). Sent when
+// set, "" when clearing a persisted value, omitted otherwise: the API rejects unknown fields, so
+// leaving it out keeps saves working against an API that predates the field.
+export function brandPronunciationInput(
+  value: string,
+  persisted: string | undefined,
+): { brand_pronunciation?: string } {
+  return value || persisted ? { brand_pronunciation: value } : {};
+}
+
 // Text of each group as it is on the server now: statements waiting for approval count too, because
 // saving the form approves them.
 export function valuesFromClaims(claims: ProductClaim[] | undefined): Record<string, string> {
