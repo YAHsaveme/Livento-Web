@@ -1,2 +1,10 @@
 [extend]
 useDefault = true
+
+[[allowlists]]
+description = "BYOK avatar tests use fake placeholder API keys to prove the key never leaks; none is a credential"
+paths = [
+  '''^apps/studio/tests/avatarConnections\.test\.ts$''',
+  '''^apps/studio/tests/avatarConnectionsApi\.test\.ts$''',
+  '''^apps/studio/tests/fixtures/avatarConnections/.*$''',
+]
