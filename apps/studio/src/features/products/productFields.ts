@@ -150,7 +150,9 @@ export function validateFields(values: Record<string, string>, extra: string): s
 
 // The brand pronunciation rules below copy the API (ai-host-service usecase clean +
 // normalizePronunciation, domain CheckBrandPronunciation) step by step, so the form refuses exactly
-// what the API refuses. Change both together.
+// what the API refuses. Change both together. The server stays authoritative for exotic Unicode
+// (casing such as Greek final sigma, Unicode table versions, stream-safe normalization): JS and Go
+// can differ there, and the API then answers PRODUCT_INVALID, shown by pronunciationRejection.
 
 // Go's unicode.IsSpace is the Unicode White_Space set; JS trim() also strips U+FEFF, Go does not.
 const isSpace = (ch: string) => /^\p{White_Space}$/u.test(ch);
@@ -223,6 +225,16 @@ export function normalizeBrandPronunciation(
       "Cách đọc không được chứa lại tên thương hiệu. Hãy viết theo âm đọc, ví dụ Lai-ven-to.",
     );
   return { value: out, error: "" };
+}
+
+// Message next to the pronunciation field when the product write failed with PRODUCT_INVALID while
+// a pronunciation was sent. The form already checked every other field, so the pronunciation is the
+// likely cause; the generic PRODUCT_INVALID text (name, price, stock) would not point to it.
+export function pronunciationRejection(error: unknown, sent: string | undefined): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  return code === "PRODUCT_INVALID" && sent
+    ? "Hệ thống chưa nhận cách đọc thương hiệu này. Hãy viết lại chỉ bằng chữ cái tiếng Việt hoặc tiếng Anh thông dụng, dấu cách hoặc gạch nối, và không chứa lại tên thương hiệu."
+    : "";
 }
 
 // The pronunciation part of the save payload, decided against the value last PERSISTED on the server

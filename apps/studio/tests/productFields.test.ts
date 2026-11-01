@@ -7,6 +7,7 @@ import {
   parseLines,
   normalizeBrandPronunciation,
   planClaimChanges,
+  pronunciationRejection,
   validateFields,
   valuesFromClaims,
 } from "../src/features/products/productFields.ts";
@@ -238,6 +239,28 @@ test("the product editor asks how to say the brand only once a brand is typed", 
     editor,
     /createdID\.current = saved\.id;\s*persistedPronunciation\.current = saved\.brand_pronunciation \|\| "";/,
   );
+  // no UTF-16 maxLength on the pronunciation input: 120 astral letters are valid for the API
+  const input = editor.slice(editor.indexOf("value={brandPronunciation}"));
+  assert.doesNotMatch(input.slice(0, input.indexOf("/>")), /maxLength/);
+  // an API rejection is shown next to the field
+  assert.match(
+    editor,
+    /setPronunciationError\(pronunciationRejection\(error, input\.brand_pronunciation\)\)/,
+  );
+  assert.match(
+    editor,
+    /\{pronunciationError && \(\s*<small className="products-notice danger" role="alert">/,
+  );
+});
+
+test("an API PRODUCT_INVALID after sending a pronunciation points to the pronunciation", () => {
+  const invalid = { code: "PRODUCT_INVALID", status: 400, message: "x" };
+  assert.match(pronunciationRejection(invalid, "Lai-ven-to"), /chưa nhận cách đọc thương hiệu/);
+  assert.equal(pronunciationRejection(invalid, ""), "");
+  assert.equal(pronunciationRejection(invalid, undefined), "");
+  assert.equal(pronunciationRejection({ code: "PRODUCT_SKU_TAKEN" }, "Lai-ven-to"), "");
+  assert.equal(pronunciationRejection(new Error("network"), "Lai-ven-to"), "");
+  assert.equal(pronunciationRejection(null, "Lai-ven-to"), "");
 });
 
 test("completeness counts the core groups and says which are missing", () => {

@@ -9,6 +9,7 @@ import {
   parseLines,
   planClaimChanges,
   productFieldGroups,
+  pronunciationRejection,
   valuesFromClaims,
   validateFields,
 } from "../../features/products/productFields";
@@ -58,6 +59,7 @@ export function ProductGuidedEditor({
   const [brand, setBrand] = useState(product?.brand || "");
   const [brandPronunciation, setBrandPronunciation] = useState(product?.brand_pronunciation || "");
   const hasBrand = brand.trim() !== "";
+  const [pronunciationError, setPronunciationError] = useState("");
   const [category, setCategory] = useState(product?.category || "");
   const [values, setValues] = useState<Record<string, string>>(() =>
     valuesFromClaims(product?.claims),
@@ -96,6 +98,7 @@ export function ProductGuidedEditor({
       return setFormError("Tồn kho là số nguyên không âm, tối đa 1.000.000.");
     // The pronunciation field is hidden while the brand is empty, so it is cleared with the brand.
     const spoken = normalizeBrandPronunciation(brand.trim(), hasBrand ? brandPronunciation : "");
+    setPronunciationError(spoken.error);
     if (spoken.error) return setFormError(spoken.error);
     const problem = validateFields(values, extra);
     if (problem) return setFormError(problem);
@@ -117,9 +120,15 @@ export function ProductGuidedEditor({
       "product",
       async () => {
         const existingID = product?.id || createdID.current;
-        const saved = existingID
-          ? await api.updateProduct(tenantID, existingID, input)
-          : await api.createProduct(tenantID, input);
+        let saved: Product;
+        try {
+          saved = existingID
+            ? await api.updateProduct(tenantID, existingID, input)
+            : await api.createProduct(tenantID, input);
+        } catch (error) {
+          setPronunciationError(pronunciationRejection(error, input.brand_pronunciation));
+          throw error;
+        }
         createdID.current = saved.id;
         persistedPronunciation.current = saved.brand_pronunciation || "";
         const current = await api.getProduct(tenantID, saved.id);
@@ -216,11 +225,19 @@ export function ProductGuidedEditor({
                 Cách đọc thương hiệu
                 <input
                   value={brandPronunciation}
-                  onChange={(e) => setBrandPronunciation(e.target.value)}
-                  maxLength={120}
+                  onChange={(e) => {
+                    setBrandPronunciation(e.target.value);
+                    setPronunciationError("");
+                  }}
                   placeholder="Lai-ven-to"
+                  aria-invalid={pronunciationError !== ""}
                 />
                 <small>Chỉ dùng chữ cái, dấu cách hoặc gạch nối</small>
+                {pronunciationError && (
+                  <small className="products-notice danger" role="alert">
+                    {pronunciationError}
+                  </small>
+                )}
               </label>
             )}
             <label>
