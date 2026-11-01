@@ -1,0 +1,124 @@
+// "Kết nối avatar riêng" (Settings). Single column at every width (390px safe); long labels and
+// ids wrap. Local tokens: dark by default, light under [data-theme="light"].
+
+.avatar-connections {
+  --ac-text: #eaf3ff;
+  --ac-muted: #b4c4da;
+  --ac-line: rgba(124, 233, 240, 0.34);
+  --ac-good: #7ee2a8;
+  --ac-warn: #ffd37a;
+  --ac-bad: #ff9aa2;
+
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  gap: 12px;
+  color: var(--ac-text);
+
+  p,
+  h3,
+  code {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  h3 {
+    font-size: 1rem;
+  }
+
+  &__list {
+    display: grid;
+    margin: 8px 0 0;
+    padding: 0;
+    gap: 10px;
+    list-style: none;
+
+    li {
+      display: grid;
+      min-width: 0;
+      padding: 10px 12px;
+      gap: 6px;
+      border: 1px solid var(--ac-line);
+      border-radius: 10px;
+    }
+  }
+
+  &__form {
+    display: grid;
+    gap: 8px;
+  }
+
+  &__form fieldset {
+    display: grid;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 10px;
+    border: 0;
+  }
+
+  &__actions {
+    display: grid;
+    gap: 8px;
+  }
+
+  &__terms {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+
+    input {
+      flex: none;
+      width: 24px;
+      height: 24px;
+    }
+  }
+
+  &__error {
+    color: var(--ac-bad);
+  }
+
+  &__badge {
+    display: inline-block;
+    padding: 2px 8px;
+    color: var(--ac-muted);
+    border: 1px solid currentcolor;
+    border-radius: 999px;
+    font-size: 0.85rem;
+
+    &.is-valid {
+      color: var(--ac-good);
+    }
+
+    &.is-unverified {
+      color: var(--ac-warn);
+    }
+
+    &.is-invalid,
+    &.is-revoked {
+      color: var(--ac-bad);
+    }
+  }
+
+  button,
+  select,
+  input[type="text"],
+  input[type="password"] {
+    min-height: 44px;
+    max-width: 100%;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
+
+[data-theme="light"] .avatar-connections {
+  --ac-text: #172b46;
+  --ac-muted: #3f536e;
+  --ac-line: #8a98aa;
+  --ac-good: #146c3a;
+  --ac-warn: #8a5a00;
+  --ac-bad: #a11d2e;
+}
