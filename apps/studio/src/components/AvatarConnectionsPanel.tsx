@@ -1,5 +1,5 @@
 import { KeyRound } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { Fragment, useState, type FormEvent } from "react";
 import { api } from "../api";
 import {
   TERMS_TEXT,
@@ -7,11 +7,15 @@ import {
   avatarBody,
   avatarFormErrors,
   byokAvatarFlag,
+  defaultParams,
+  describeParams,
   emptyAvatarForm,
   emptyConnectionForm,
+  patchParamsBody,
   prepareCreate,
   providerOf,
   relinkChoices,
+  secretLabel,
   usableConnections,
   type AvatarForm,
   type ConnectionForm,
@@ -20,6 +24,7 @@ import {
 import {
   avatarErrorMessage,
   checkText,
+  providerHelp,
   reasonText,
   statusText,
 } from "../features/avatar-connections/messages";
@@ -28,6 +33,7 @@ import type {
   AvatarGender,
   AvatarProvider,
   ByokAvatar,
+  PatchAvatarBody,
 } from "../features/avatar-connections/types";
 import { useAvatarConnections } from "../features/avatar-connections/useAvatarConnections";
 import { workspaceCapabilities } from "./workspace/workspaceCapabilities";
@@ -111,8 +117,10 @@ function Inner({ tenantID, role }: Props) {
     );
     setAvatarErrors(found);
     if (Object.keys(found).length) return;
+    const conn = view.data.list.connections.find((c) => c.id === avatarForm.connectionID);
+    const spec = providerOf(view.data.list.providers, conn?.provider);
     void run(async () => {
-      await api.createByokAvatar(tenantID, avatarBody(avatarForm));
+      await api.createByokAvatar(tenantID, avatarBody(avatarForm, spec));
       setAvatarForm(emptyAvatarForm());
       return "Đã thêm avatar riêng.";
     });
@@ -144,12 +152,18 @@ function Inner({ tenantID, role }: Props) {
       return "Đã gắn lại kết nối cho avatar.";
     });
 
+  const patchParams = (a: ByokAvatar, body: PatchAvatarBody) =>
+    run(async () => {
+      await api.patchByokAvatar(tenantID, a.id, body);
+      return "Đã cập nhật tham số avatar.";
+    });
+
   return (
     <Panel title="Kết nối avatar riêng" icon={KeyRound}>
       <div className="avatar-connections">
         <p>
-          Dùng tài khoản avatar của chính bạn (LemonSlice, Simli hoặc bitHuman) để chi phí avatar
-          tính vào tài khoản đó. Khóa chỉ nhập một lần và không hiển thị lại.
+          Dùng tài khoản avatar của chính bạn ở nhà cung cấp được hỗ trợ để chi phí avatar tính vào
+          tài khoản đó. Khóa chỉ nhập một lần và không hiển thị lại.
         </p>
         {view.status === "loading" && <p role="status">Đang tải kết nối avatar…</p>}
         {view.status === "disabled" && <p role="status">Tính năng avatar riêng chưa được bật.</p>}
@@ -207,6 +221,7 @@ function Inner({ tenantID, role }: Props) {
               setRelink={setRelink}
               onRetire={retireAvatar}
               onRelink={relinkAvatar}
+              onPatchParams={patchParams}
               form={avatarForm}
               setForm={setAvatarForm}
               errors={avatarErrors}
@@ -225,6 +240,106 @@ function FieldError({ id, text }: { id: string; text?: string }) {
       {text}
     </span>
   ) : null;
+}
+
+// Extra avatar inputs built from the provider's avatar_params: options -> select, otherwise a
+// text input; the server pattern is mirrored by paramErrors on submit.
+function ParamFields(props: {
+  spec: AvatarProvider;
+  values: Record<string, string>;
+  setValues: (v: Record<string, string>) => void;
+  errors: FormErrors;
+  prefix: string;
+}) {
+  const { spec, values, setValues, errors, prefix } = props;
+  return (
+    <>
+      {spec.avatar_params.map((p) => {
+        const id = `${prefix}-${p.key}-error`;
+        const err = errors[`param.${p.key}`];
+        const set = (v: string) => setValues({ ...values, [p.key]: v });
+        return (
+          <Fragment key={p.key}>
+            {p.options ? (
+              <label>
+                {p.label}
+                <select
+                  value={values[p.key] ?? ""}
+                  required={p.required}
+                  aria-invalid={Boolean(err)}
+                  aria-describedby={id}
+                  onChange={(e) => set(e.target.value)}
+                >
+                  {!p.required && <option value="">Không chọn</option>}
+                  {p.options.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <label>
+                {p.label}
+                <input
+                  type="text"
+                  autoComplete="off"
+                  maxLength={64}
+                  required={p.required}
+                  value={values[p.key] ?? ""}
+                  aria-invalid={Boolean(err)}
+                  aria-describedby={id}
+                  onChange={(e) => set(e.target.value)}
+                />
+              </label>
+            )}
+            <FieldError id={id} text={err} />
+          </Fragment>
+        );
+      })}
+    </>
+  );
+}
+
+// Edit an existing avatar's params: shows the current values, PATCH replaces the whole object.
+function EditParams(props: {
+  avatar: ByokAvatar;
+  spec: AvatarProvider;
+  busy: boolean;
+  onSave: (a: ByokAvatar, body: PatchAvatarBody) => void;
+}) {
+  const { avatar, spec } = props;
+  const [values, setValues] = useState<Record<string, string>>(() => ({
+    ...Object.fromEntries(spec.avatar_params.map((p) => [p.key, ""])),
+    ...avatar.avatar_params,
+  }));
+  const [errors, setErrors] = useState<FormErrors>({});
+  function save(event: FormEvent) {
+    event.preventDefault();
+    const r = patchParamsBody(spec, values);
+    if (!r.ok) return setErrors(r.errors);
+    setErrors({});
+    props.onSave(avatar, r.body);
+  }
+  return (
+    <details>
+      <summary>Sửa tham số avatar</summary>
+      <form className="avatar-connections__form" onSubmit={save} noValidate>
+        <fieldset className="form-grid" disabled={props.busy}>
+          <ParamFields
+            spec={spec}
+            values={values}
+            setValues={setValues}
+            errors={errors}
+            prefix={`ac-edit-${avatar.id}`}
+          />
+          <button type="submit" className="action-button secondary">
+            Lưu tham số
+          </button>
+        </fieldset>
+      </form>
+    </details>
+  );
 }
 
 function ConnectionList(props: {
@@ -348,6 +463,7 @@ function AddConnectionForm(props: {
           </select>
         </label>
         <FieldError id="ac-provider-error" text={errors.provider} />
+        {chosen && <p>{providerHelp(chosen)}</p>}
         {chosen?.help_url.startsWith("https://") && (
           <p>
             <a href={chosen.help_url} target="_blank" rel="noopener noreferrer">
@@ -369,7 +485,7 @@ function AddConnectionForm(props: {
         </label>
         <FieldError id="ac-label-error" text={errors.label} />
         <label>
-          Khóa API (chỉ nhập một lần)
+          {secretLabel(chosen)} (chỉ nhập một lần)
           <input
             type="password"
             autoComplete="off"
@@ -415,6 +531,7 @@ function AvatarSection(props: {
   setRelink: (v: Record<string, string>) => void;
   onRetire: (a: ByokAvatar) => void;
   onRelink: (a: ByokAvatar, connectionID: string) => void;
+  onPatchParams: (a: ByokAvatar, body: PatchAvatarBody) => void;
   form: AvatarForm;
   setForm: (f: AvatarForm) => void;
   errors: FormErrors;
@@ -450,6 +567,19 @@ function AvatarSection(props: {
                 {providerOf(props.providers, a.provider)?.avatar_id_label ?? "Mã avatar"}:{" "}
                 <code>{a.avatar_id}</code>
               </p>
+              {Object.keys(a.avatar_params).length > 0 && (
+                <p>{describeParams(providerOf(props.providers, a.provider), a.avatar_params)}</p>
+              )}
+              {canWrite &&
+                (providerOf(props.providers, a.provider)?.avatar_params.length ?? 0) > 0 && (
+                  <EditParams
+                    key={JSON.stringify(a.avatar_params)}
+                    avatar={a}
+                    spec={providerOf(props.providers, a.provider)!}
+                    busy={busy}
+                    onSave={props.onPatchParams}
+                  />
+                )}
               {canWrite &&
                 !a.available &&
                 (a.unavailable_reason === "connection_deleted" ||
@@ -530,7 +660,15 @@ function AvatarSection(props: {
                 value={form.connectionID}
                 aria-invalid={Boolean(errors.connectionID)}
                 aria-describedby="ac-conn-error"
-                onChange={(e) => setForm({ ...form, connectionID: e.target.value })}
+                onChange={(e) => {
+                  const next = usable.find((c) => c.id === e.target.value);
+                  // new provider = new extra inputs, pre-filled with the server defaults
+                  setForm({
+                    ...form,
+                    connectionID: e.target.value,
+                    params: defaultParams(providerOf(props.providers, next?.provider)),
+                  });
+                }}
               >
                 <option value="">Chọn kết nối</option>
                 {usable.map((c) => (
@@ -554,6 +692,16 @@ function AvatarSection(props: {
               />
             </label>
             <FieldError id="ac-id-error" text={errors.avatarID} />
+            {spec && <p>{providerHelp(spec)}</p>}
+            {spec && (
+              <ParamFields
+                spec={spec}
+                values={form.params}
+                setValues={(params) => setForm({ ...form, params })}
+                errors={errors}
+                prefix="ac-new"
+              />
+            )}
             <label>
               Tên hiển thị
               <input
