@@ -12,6 +12,20 @@ export function packValidityText(seconds: number | null | undefined): string {
   return `Có hạn ${new Intl.NumberFormat("vi-VN").format(seconds / 3600)} giờ kể từ lúc thanh toán thành công.`;
 }
 
+/** Present catalog validity without inferring a duration from a product category. */
+export function billingPeriodText(
+  plan: Pick<ServicePlan, "credit_validity_seconds" | "billing_period_count" | "billing_period_unit">,
+): string {
+  const { credit_validity_seconds: seconds, billing_period_count: count, billing_period_unit: unit } = plan;
+  if (typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0) {
+    return packValidityText(seconds);
+  }
+  if (!Number.isFinite(count) || count <= 0) return packValidityText(null);
+  if (unit === "trial") return "Dùng thử theo thông tin gói thanh toán.";
+  if (unit !== "day" && unit !== "month") return packValidityText(null);
+  return `Chu kỳ ${new Intl.NumberFormat("vi-VN").format(count)} ${unit === "day" ? "ngày" : "tháng"}`;
+}
+
 // Everything a customer reads around paying: error texts and the result page states. Pure functions, so the wording is
 // pinned by tests and the components only render it. Technical words (entitlement, lease, ms, provider status codes)
 // never reach the customer.

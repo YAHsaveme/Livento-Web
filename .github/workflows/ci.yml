@@ -86,8 +86,9 @@ jobs:
       run:
         working-directory: apps/site
     env:
-      LIVENTO_API_ORIGIN: https://api.invalid
-      NEXT_PUBLIC_LIVENTO_VITE_ORIGIN: https://vite-shadow.invalid
+      # CI-only syntax fixtures; the build must not contact these hosts.
+      LIVENTO_API_ORIGIN: https://ci-api.example.com
+      NEXT_PUBLIC_LIVENTO_VITE_ORIGIN: https://ci-vite.example.com
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - name: Checkout
@@ -124,7 +125,7 @@ jobs:
           npm run typecheck
 
       - name: Build standalone shadow runtime
-        run: npm run build
+        run: npm run build:release
 
   secret-scan:
     name: Secret Scan

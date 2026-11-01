@@ -7,10 +7,11 @@
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0 --port 4180",
     "build": "next build",
+    "build:release": "node tools/validate-release-origins.mjs && npm run build",
     "start": "next start --hostname 0.0.0.0 --port 4180",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --test-isolation=none tests/*.test.ts",
+    "test": "node --test --test-isolation=none tests/*.test.ts tests/*.test.mjs",
     "test:visual": "node tools/visual-check-shadow.mjs",
     "test:visual:ux-navigation": "node tools/test-support-navigation.mjs"
   },

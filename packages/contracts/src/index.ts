@@ -1,5 +1,5 @@
 export { liventoBrand } from "./brand.ts";
-export { creditConversionText, formatCredit, formatCreditAmount } from "./credit.ts";
+export { creditConversionText, formatCredit, formatCreditAmount, trialPolicyText } from "./credit.ts";
 export { helpArticles, helpCategories, findHelpArticles, normalizeHelpSearch } from "./help.ts";
 export type { HelpArticle, HelpCategory } from "./help.ts";
 export {
@@ -63,3 +63,12 @@ export type {
   LiventoVisualScene,
   LiventoVisualTarget,
 } from "./visualMedia.ts";
+
+export {
+  assistantPresentation,
+  assistantMotionSource,
+  observeAssistantMotion,
+  assistantVisibilityState,
+  observeAssistantVisibility,
+} from "./assistant.ts";
+export type { AssistantPassiveState } from "./assistant.ts";

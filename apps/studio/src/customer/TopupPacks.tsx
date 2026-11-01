@@ -1,3 +1,4 @@
+import { trialPolicyText } from "@livento/web-contract";
 import { useEffect, useState } from "react";
 import { customerApi } from "./api";
 import { availableTopupPacks, packValidityText } from "./billingText";
@@ -37,10 +38,7 @@ export function TopupPacks({ tenantID = "" }: { tenantID?: string }) {
     <section id="nap-them-credit" aria-labelledby="topup-title">
       <span id="nap-them-phut" aria-hidden="true" />
       <h3 id="topup-title">Mua phút livestream</h3>
-      <p>
-        1 credit = 1 phút live. Mỗi gói có hạn riêng, tính từ lúc thanh toán thành công. Phút còn dư
-        hết hạn cùng gói, không cộng dồn và không hoàn tiền.
-      </p>
+      <p>Kiểm tra số phút, giá, hạn dùng và quyền lợi của từng gói trước khi thanh toán.</p>
       {loading && <p role="status">Đang tải gói nạp thêm credit…</p>}
       {error && (
         <p role="alert">
@@ -51,32 +49,71 @@ export function TopupPacks({ tenantID = "" }: { tenantID?: string }) {
         </p>
       )}
       {!loading && !error && packs.length === 0 && (
-        <p>
+        <p role="status">
           Bảng giá mới đang được cập nhật. <a href="/lien-he">Liên hệ hỗ trợ</a>
         </p>
       )}
-      <p>
-        Dùng thử miễn phí: 10 phút, do quản trị cấp, mặc định có hạn 14 ngày kể từ lúc cấp. Không
-        bán.
-      </p>
-      <div className="pricing-grid">
-        {packs.map((pack) => (
-          <article className="pricing-card" key={pack.code}>
-            <h4>{pack.name}</h4>
-            <p>{packValidityText(pack.credit_validity_seconds)}</p>
-
-            <strong>
-              {pack.live_credit_minutes?.toLocaleString("vi-VN")} phút ·{" "}
-              {formatVND(pack.amount_vnd)}
-            </strong>
-            <a
-              className="site-button site-button-primary"
-              href={`/thanh-toan?plan=${encodeURIComponent(pack.code)}${workspace ? `&workspace=${encodeURIComponent(workspace)}` : ""}`}
+      <p>{trialPolicyText}</p>
+      <div className="pricing-grid" aria-busy={loading}>
+        {!loading &&
+          !error &&
+          packs.map((pack) => (
+            <article
+              className={pack.featured ? "pricing-card featured" : "pricing-card"}
+              data-featured={pack.featured || undefined}
+              key={pack.code}
             >
-              Mua gói
-            </a>
-          </article>
-        ))}
+              {pack.badge?.trim() && <p className="pricing-label">{pack.badge}</p>}
+              <h4>{pack.name}</h4>
+              {pack.description?.trim() && (
+                <p className="pricing-card-description">{pack.description}</p>
+              )}
+              <p>{packValidityText(pack.credit_validity_seconds)}</p>
+
+              <strong className="pricing-price">
+                {pack.live_credit_minutes?.toLocaleString("vi-VN")} phút ·{" "}
+                {formatVND(pack.amount_vnd)}
+              </strong>
+              {pack.original_amount_vnd > 0 && (
+                <p>
+                  Giá gốc: <del>{formatVND(pack.original_amount_vnd)}</del>
+                </p>
+              )}
+              {pack.discount_amount_vnd > 0 && (
+                <p className="pricing-discount">Giảm {formatVND(pack.discount_amount_vnd)}</p>
+              )}
+              {pack.discount_percent > 0 && (
+                <p className="pricing-discount">
+                  Giảm {pack.discount_percent.toLocaleString("vi-VN")}%
+                </p>
+              )}
+              {pack.value_note?.trim() && <p className="pricing-value-note">{pack.value_note}</p>}
+              {!!pack.features?.length && (
+                <ul className="pricing-highlights">
+                  {pack.features.map((feature) => (
+                    <li key={feature}>{feature}</li>
+                  ))}
+                </ul>
+              )}
+              {pack.benefit_groups?.map((group) => (
+                <div className="pricing-benefit-group" key={group.title}>
+                  <h5>{group.title}</h5>
+                  <ul>
+                    {group.items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+              <a
+                aria-label={(pack.cta_label?.trim() || "Chọn gói") + ": " + pack.name}
+                className="site-button site-button-primary"
+                href={`/thanh-toan?plan=${encodeURIComponent(pack.code)}${workspace ? `&workspace=${encodeURIComponent(workspace)}` : ""}`}
+              >
+                {pack.cta_label?.trim() || "Chọn gói"}
+              </a>
+            </article>
+          ))}
       </div>
     </section>
   );

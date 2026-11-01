@@ -1,18 +1,19 @@
 "use client";
 
-import { liventoBrand } from "@livento/web-contract";
+import {
+  assistantPresentation,
+  assistantMotionSource,
+  observeAssistantMotion,
+  assistantVisibilityState,
+  observeAssistantVisibility,
+  type AssistantPassiveState,
+  liventoBrand,
+} from "@livento/web-contract";
 import { ArrowUpRight, RotateCcw, Send, X } from "lucide-react";
 import Image from "next/image";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import { replySupportConversation, startSupportConversation, type SupportMessage } from "@/lib/api";
 import { migrationHref } from "@/lib/legacy";
-
-const quickPrompts = [
-  ["Cách bắt đầu", "Tôi cần làm gì để bắt đầu với LIVENTO?"],
-  ["Gói phút", "Các gói phút của LIVENTO hoạt động như thế nào?"],
-  ["Facebook Live", "LIVENTO hỗ trợ quy trình Facebook Live như thế nào?"],
-  ["Tài khoản", "Tôi cần hỗ trợ về tài khoản LIVENTO."],
-] as const;
 
 function mergeMessages(current: SupportMessage[], incoming: SupportMessage[]) {
   const seen = new Set(current.map((message) => message.id));
@@ -21,6 +22,18 @@ function mergeMessages(current: SupportMessage[], incoming: SupportMessage[]) {
 
 export function SupportDock() {
   const [open, setOpen] = useState(false);
+  const [motionAllowed, setMotionAllowed] = useState(false);
+  const [mediaFailed, setMediaFailed] = useState(false);
+  const [mediaReady, setMediaReady] = useState(false);
+  useEffect(() => observeAssistantMotion((allowed) => {
+    setMotionAllowed(allowed);
+    setMediaReady(false);
+  }), []);
+  const motionSource = assistantMotionSource(assistantPresentation.media.motionSource, {
+    reducedMotion: !motionAllowed, saveData: false, failed: mediaFailed,
+  });
+  const [passiveState, setPassiveState] = useState<AssistantPassiveState>("idle");
+  useEffect(() => observeAssistantVisibility(setPassiveState), []);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [value, setValue] = useState("");
   const [loading, setLoading] = useState(false);
@@ -72,10 +85,8 @@ export function SupportDock() {
       setMessages((current) => mergeMessages(current, session.messages));
       setHandoff(session.human_handoff_required);
       setLastAttempt("");
-    } catch (sendError) {
-      setError(
-        sendError instanceof Error ? sendError.message : "Chưa thể kết nối Trợ lý AI LIVENTO.",
-      );
+    } catch {
+      setError(assistantPresentation.connectionFallback);
       setValue(question);
     } finally {
       setLoading(false);
@@ -97,8 +108,9 @@ export function SupportDock() {
   return (
     <aside
       ref={rootRef}
+      data-assistant-state={assistantVisibilityState(open, passiveState)}
       className="support-dock support-dock-compact livento-assistant"
-      aria-label="Trợ lý AI LIVENTO"
+      aria-label={assistantPresentation.identity}
     >
       {open ? (
         <section
@@ -116,15 +128,15 @@ export function SupportDock() {
               loading="lazy"
             />
             <span>
-              <strong id="livento-assistant-title">Trợ lý AI LIVENTO</strong>
+              <strong id="livento-assistant-title">{assistantPresentation.identity}</strong>
               <small className="assistant-status">
-                <i aria-hidden="true" /> Sẵn sàng hỗ trợ
+                <i aria-hidden="true" /> {assistantPresentation.status}
               </small>
             </span>
             <button
               type="button"
               onClick={() => close(true)}
-              aria-label="Thu nhỏ Trợ lý AI LIVENTO"
+              aria-label={assistantPresentation.closeLabel}
             >
               <X size={20} aria-hidden="true" />
             </button>
@@ -133,14 +145,11 @@ export function SupportDock() {
           <div className="assistant-messages" aria-live="polite" aria-relevant="additions text">
             {messages.length === 0 ? (
               <div className="assistant-intro">
-                <p className="assistant-welcome">
-                  Xin chào, tôi là Trợ lý AI LIVENTO. Tôi có thể hỗ trợ bạn bắt đầu, chọn gói phút,
-                  Facebook Live và tài khoản.
-                </p>
-                <strong>Bạn muốn tìm hiểu điều gì?</strong>
-                <p>Chọn một câu hỏi nhanh hoặc nhập nội dung bên dưới.</p>
-                <div className="assistant-prompts" aria-label="Câu hỏi nhanh">
-                  {quickPrompts.map(([label, question]) => (
+                <p className="assistant-welcome">{assistantPresentation.welcome}</p>
+                <strong>{assistantPresentation.introHeading}</strong>
+                <p>{assistantPresentation.introHelper}</p>
+                <div className="assistant-prompts" aria-label={assistantPresentation.promptsLabel}>
+                  {assistantPresentation.quickPrompts.map(([label, question]) => (
                     <button
                       key={label}
                       type="button"
@@ -156,7 +165,11 @@ export function SupportDock() {
 
             {messages.map((message) => (
               <article className={`assistant-message is-${message.role}`} key={message.id}>
-                <span>{message.role === "customer" ? "Bạn" : "LIVENTO"}</span>
+                <span>
+                  {message.role === "customer"
+                    ? assistantPresentation.customerLabel
+                    : assistantPresentation.agentLabel}
+                </span>
                 <p>{message.content}</p>
               </article>
             ))}
@@ -168,7 +181,7 @@ export function SupportDock() {
                   <i />
                   <i />
                 </span>
-                Đang tìm câu trả lời phù hợp
+                {assistantPresentation.loadingText}
               </div>
             ) : null}
 
@@ -176,28 +189,31 @@ export function SupportDock() {
               <div className="assistant-error" role="alert">
                 <p>{error}</p>
                 <button type="button" onClick={() => void sendMessage(lastAttempt || value)}>
-                  <RotateCcw size={16} aria-hidden="true" /> Thử lại
+                  <RotateCcw size={16} aria-hidden="true" /> {assistantPresentation.retryLabel}
                 </button>
+                <a href={migrationHref("/lien-he")}>{assistantPresentation.supportLabel}</a>
+                <a href={`mailto:${liventoBrand.support.email}`}>
+                  {assistantPresentation.emailLabel}
+                </a>
               </div>
             ) : null}
 
             {handoff ? (
               <div className="assistant-handoff">
-                <strong>Cần nhân viên hỗ trợ tiếp</strong>
-                <p>
-                  Trợ lý chưa thể xử lý đầy đủ yêu cầu này. Bạn có thể liên hệ trực tiếp với
-                  LIVENTO.
-                </p>
+                <strong>{assistantPresentation.handoffHeading}</strong>
+                <p>{assistantPresentation.handoff}</p>
                 <a href={migrationHref("/lien-he")}>
-                  Gửi yêu cầu hỗ trợ <ArrowUpRight size={16} aria-hidden="true" />
+                  {assistantPresentation.supportLabel} <ArrowUpRight size={16} aria-hidden="true" />
                 </a>
-                <a href={`mailto:${liventoBrand.support.email}`}>Email LIVENTO</a>
+                <a href={`mailto:${liventoBrand.support.email}`}>
+                  {assistantPresentation.emailLabel}
+                </a>
               </div>
             ) : null}
           </div>
 
           <form className="assistant-composer" onSubmit={submit}>
-            <label htmlFor="livento-assistant-message">Câu hỏi của bạn</label>
+            <label htmlFor="livento-assistant-message">{assistantPresentation.composerLabel}</label>
             <div>
               <textarea
                 ref={textareaRef}
@@ -207,20 +223,18 @@ export function SupportDock() {
                 onKeyDown={handleComposerKeyDown}
                 maxLength={1500}
                 rows={2}
-                placeholder="Nhập câu hỏi…"
+                placeholder={assistantPresentation.composerPlaceholder}
                 aria-describedby="livento-assistant-privacy"
               />
               <button
                 type="submit"
                 disabled={loading || value.trim().length < 2}
-                aria-label="Gửi câu hỏi"
+                aria-label={assistantPresentation.sendLabel}
               >
                 <Send size={19} aria-hidden="true" />
               </button>
             </div>
-            <small id="livento-assistant-privacy">
-              Không gửi mật khẩu, mã OTP hoặc thông tin thẻ.
-            </small>
+            <small id="livento-assistant-privacy">{assistantPresentation.privacy}</small>
           </form>
         </section>
       ) : null}
@@ -228,21 +242,32 @@ export function SupportDock() {
       <button
         ref={launcherRef}
         className="assistant-launcher"
+        data-assistant-media={motionSource && mediaReady ? "motion" : "poster"}
         type="button"
         aria-expanded={open}
         aria-controls="livento-assistant-panel"
-        aria-label={open ? "Thu nhỏ Trợ lý AI LIVENTO" : "Mở Trợ lý AI LIVENTO"}
+        aria-label={open ? assistantPresentation.closeLabel : assistantPresentation.openLabel}
         onClick={() => (open ? close(true) : setOpen(true))}
       >
         <span className="assistant-launcher-ring" aria-hidden="true" />
         <Image
-          src="/assets/livento/visual/assistant-orb-hero.webp"
+          src={assistantPresentation.media.poster}
           width="80"
           height="80"
-          alt=""
-          aria-hidden="true"
+          {...assistantPresentation.media.image}
+          alt={assistantPresentation.media.image.alt}
         />
-        <span className="support-trigger-label">Trợ lý AI LIVENTO</span>
+        {motionSource ? (
+          <video
+            {...assistantPresentation.media.video}
+            src={motionSource}
+            poster={assistantPresentation.media.poster}
+            onLoadStart={() => setMediaReady(false)}
+            onPlaying={() => setMediaReady(true)}
+            onError={() => setMediaFailed(true)}
+          />
+        ) : null}
+        <span className="support-trigger-label">{assistantPresentation.identity}</span>
       </button>
     </aside>
   );

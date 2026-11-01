@@ -92,7 +92,24 @@ export interface SupportSession {
   human_handoff_required: boolean;
 }
 
-export type PaymentProvider = "momo" | "payos";
+export type PaymentProvider = string;
+
+export interface PaymentProviderCapability {
+  id: string;
+  display_label: string;
+  enabled: boolean;
+  checkout_available: boolean;
+  unavailable_reason?: string;
+  checkout_host_suffixes: string[];
+}
+
+export interface PaymentCapabilities {
+  version: 1;
+  observed_at: string;
+  checkout_enabled: boolean;
+  default_provider: string | null;
+  providers: PaymentProviderCapability[];
+}
 
 export interface CheckoutSession {
   order_id: string;

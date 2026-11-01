@@ -1,0 +1,133 @@
+/* Route layout owns assistant space; the panel measurement drives its desktop column. */
+.studio-workspace-layout {
+  min-width: 0;
+  > :first-child {
+    min-width: 0;
+  }
+  > .livento-assistant {
+    width: max-content;
+  }
+  .support-chat {
+    min-width: 0;
+  }
+}
+.livento-assistant .assistant-launcher {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lv-space-8);
+  width: auto;
+  height: auto;
+  padding: var(--lv-space-8) var(--lv-space-12);
+  border-radius: var(--lv-r-pill);
+  color: var(--lv-white);
+  font: inherit;
+  font-size: var(--lv-type-small-size);
+}
+.livento-assistant .assistant-launcher img {
+  width: var(--lv-space-32);
+  height: var(--lv-space-32);
+  animation: none;
+}
+.livento-assistant .assistant-launcher-ring {
+  display: none;
+}
+.livento-assistant .support-trigger-label {
+  position: static;
+  display: inline;
+  width: auto;
+  height: auto;
+  clip: auto;
+  clip-path: none;
+  overflow: visible;
+  white-space: nowrap;
+  opacity: 1;
+  transform: none;
+}
+@media (min-width: 1024px) {
+  .studio-workspace-layout:has(.support-chat.is-open) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) calc(
+        var(--studio-assistant-width, 0px) + 2 * var(--lv-space-12)
+      );
+    align-items: start;
+    > .livento-assistant {
+      position: sticky;
+      inset: auto;
+      top: 0;
+      height: 100dvh;
+      border-inline-start: 1px solid var(--lv-border-strong);
+      padding: var(--lv-space-12);
+      background: var(--lv-night-1);
+    }
+    .support-chat {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: var(--lv-space-12);
+      width: auto;
+      height: 100%;
+    }
+    .assistant-panel {
+      position: static;
+      width: clamp(17rem, 25vw, 23rem);
+      flex: 1;
+      min-height: 0;
+      max-height: none;
+      animation: none;
+    }
+    .app-shell {
+      container-type: inline-size;
+    }
+  }
+}
+.app-shell .sidebar-account-card {
+  grid-template-columns: var(--lv-space-48) minmax(0, 1fr);
+}
+.app-shell .account-controls--sidebar {
+  display: grid;
+  gap: var(--lv-space-12);
+}
+.app-shell .sidebar-account-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lv-space-8);
+  width: auto;
+  height: auto;
+  min-height: 44px;
+  padding: var(--lv-space-8) var(--lv-space-12);
+  border: 1px solid var(--lv-action-destructive);
+  color: var(--lv-action-destructive);
+  background: transparent;
+}
+.app-shell .sidebar-account-logout span {
+  position: static;
+  width: auto;
+  height: auto;
+  clip: auto;
+  overflow: visible;
+}
+.app-shell .sidebar-account-logout:hover {
+  background: color-mix(in srgb, var(--lv-action-destructive) 12%, transparent);
+}
+.app-shell .sidebar-account-logout:active {
+  background: color-mix(in srgb, var(--lv-action-destructive) 20%, transparent);
+}
+.app-shell .sidebar-account-logout:disabled {
+  color: var(--lv-mist);
+  border-color: var(--lv-border-night);
+}
+.app-shell :is(.panel-header, .section-heading) {
+  border-bottom: 1px solid var(--lv-border-night);
+  padding-block-end: var(--lv-space-12);
+}
+.app-shell :is(.empty-state, .studio-guide, .studio-surface-band) {
+  border: 1px solid var(--lv-border-night);
+  border-radius: var(--lv-r-md);
+}
+.app-shell :is(.nav-item.active, [role="tab"][aria-selected="true"]) {
+  color: var(--lv-white);
+  border-color: var(--lv-sky);
+  background: var(--lv-night-2);
+}

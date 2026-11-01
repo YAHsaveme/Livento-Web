@@ -1,0 +1,140 @@
+.livento-assistant {
+  --assistant-float-duration: 3.2s;
+  --assistant-pulse-duration: 2.6s;
+  --assistant-typing-duration: 900ms;
+  --assistant-dot-delay: 120ms;
+  --assistant-float-easing: ease-in-out;
+  --assistant-enter-scale: 0.96;
+  --assistant-pulse-scale-rest: 0.98;
+  --assistant-pulse-scale-peak: 1.04;
+  --assistant-hover-transform: translateY(calc(-1 * var(--lv-space-4) / 2)) scale(1.04);
+  --assistant-panel-origin: calc(100% - var(--lv-space-4) * 10) 100%;
+  --assistant-glass-saturation: 1.08;
+  --assistant-header-depth: 0 calc(var(--lv-space-4) * 10 / 4) calc(var(--lv-space-4) * 28 / 4)
+    color-mix(in srgb, var(--lv-navy) 32%, transparent);
+  --assistant-status-depth: 0 0 var(--lv-space-12) color-mix(in srgb, var(--lv-mist) 80%, transparent);
+  --assistant-send-depth: 0 calc(var(--lv-space-4) * 10 / 4) var(--lv-space-24)
+    color-mix(in srgb, var(--lv-mist) 22%, transparent);
+  --assistant-launcher-depth:
+    0 calc(var(--lv-space-4) * 5) calc(var(--lv-space-4) * 46 / 4) color-mix(in srgb, var(--lv-navy) 48%, transparent),
+    0 0 calc(var(--lv-space-4) * 34 / 4) color-mix(in srgb, var(--lv-mist) 22%, transparent);
+  --assistant-panel-depth:
+    0 calc(var(--lv-space-4) * 34 / 4) calc(var(--lv-space-4) * 90 / 4) color-mix(in srgb, var(--lv-navy) 62%, transparent),
+    0 0 0 calc(var(--lv-space-4) / 4) color-mix(in srgb, var(--lv-navy) 12%, transparent),
+    0 0 calc(var(--lv-space-4) * 42 / 4) color-mix(in srgb, var(--lv-mist) 8%, transparent);
+}
+/* Passive suppression never removes the launcher from keyboard navigation. */
+[data-assistant-state="scrolling"] .assistant-launcher:not(:focus-visible),
+[data-assistant-state="suppressed-region"] .assistant-launcher:not(:focus-visible),
+[data-assistant-state="open"] .assistant-launcher:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+.livento-assistant .assistant-launcher::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(
+    ellipse at 28% 18%,
+    color-mix(in srgb, var(--lv-white) 42%, transparent),
+    transparent 48%
+  );
+  box-shadow: inset 0 calc(-1 * var(--lv-space-8)) var(--lv-space-16)
+    color-mix(in srgb, var(--lv-navy) 56%, transparent);
+}
+.livento-assistant .assistant-launcher:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transition: none;
+}
+
+.livento-assistant .assistant-launcher {
+  transition:
+    transform var(--lv-motion-fast) var(--lv-motion-ease-out),
+    opacity var(--lv-motion-standard) var(--lv-motion-ease-out),
+    box-shadow var(--lv-motion-fast) var(--lv-motion-ease-out);
+}
+
+/* Keep the proven poster visible until playback, including slow/decode failures. */
+.livento-assistant .assistant-launcher video {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  pointer-events: none;
+  visibility: hidden;
+}
+.livento-assistant .assistant-launcher[data-assistant-media="motion"] video {
+  visibility: visible;
+}
+.livento-assistant .assistant-launcher[data-assistant-media="motion"] img {
+  visibility: hidden;
+  animation: none;
+}
+
+@keyframes assistant-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--lv-space-12)) scale(var(--assistant-enter-scale));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes assistant-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(calc(-1 * var(--lv-space-4) * 5 / 4));
+  }
+}
+@keyframes assistant-pulse {
+  0%,
+  100% {
+    opacity: 0.46;
+    transform: scale(var(--assistant-pulse-scale-rest));
+  }
+  50% {
+    opacity: 0.86;
+    transform: scale(var(--assistant-pulse-scale-peak));
+  }
+}
+@keyframes assistant-dot {
+  from {
+    opacity: 0.36;
+    transform: translateY(calc(var(--lv-space-4) / 4));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(calc(-1 * var(--lv-space-4) / 2));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .livento-assistant .assistant-launcher,
+  .livento-assistant .assistant-launcher:hover,
+  .livento-assistant .assistant-launcher img,
+  .livento-assistant .assistant-launcher video,
+  .livento-assistant .assistant-launcher-ring,
+  .livento-assistant .assistant-panel,
+  .livento-assistant .assistant-typing i {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+  .livento-assistant .assistant-launcher[data-assistant-media] video {
+    visibility: hidden;
+  }
+  .livento-assistant .assistant-launcher[data-assistant-media] img {
+    visibility: visible;
+  }
+}

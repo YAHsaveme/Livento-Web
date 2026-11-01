@@ -1,0 +1,13 @@
+/* Shared brand treatment for the approved Asset 3 mark. Presentation only: the bytes never change.
+   RECOVERY NOTE: the historical 11-line file is not recoverable from D: history; this is a
+   minimal reconstruction constrained to the `lv-logo-treatment` class used by Brand.tsx. */
+.lv-logo-treatment {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  isolation: isolate;
+}
+
+.lv-logo-treatment img {
+  object-fit: contain;
+}

@@ -1,3 +1,4 @@
+import { Brand } from "./site/components/Brand";
 import {
   type WorkspaceCapability,
   workspaceCapabilities,
@@ -68,6 +69,8 @@ import {
 import {
   STUDIO_START_ERROR,
   createRequestGate,
+  createStartupAttempt,
+  focusStartupDestination,
   loadAnalyticsStartup,
   loadOptional,
   optionalLabels,
@@ -212,6 +215,9 @@ function MerchantApp() {
     "loading",
   );
   const [studioError, setStudioError] = useState("");
+  const [startupAttempt, setStartupAttempt] = useState(0);
+  const startupStatusRef = useRef<HTMLElement>(null);
+  const startupRetryLock = useRef(false);
   const [avatarCatalog, setAvatarCatalog] = useState<AvatarCatalogItem[]>([]);
   const [avatarCatalogStatus, setAvatarCatalogStatus] = useState<"loading" | "ready" | "error">(
     "loading",
@@ -618,20 +624,28 @@ function MerchantApp() {
   }, [selectedStream.status]);
 
   useEffect(() => {
-    let mounted = true;
+    startupRetryLock.current = false;
+    const attempt = createStartupAttempt(() => {
+      optionalGate.current.invalidate();
+      setStudioError(STUDIO_START_ERROR);
+      setConnection("error");
+      setStudioPhase("error");
+    });
     async function loadInitialState() {
       try {
         const mode = await api.checkGateway();
-        if (!mounted) return;
+        if (!attempt.current()) return;
         setConnection(mode);
         if (mode === "error")
           throw new Error("LIVENTO tạm thời chưa thể kết nối. Vui lòng thử lại sau.");
         if (mode !== "mock" && !api.token && !(await api.refreshSession())) {
+          if (!attempt.current()) return;
           redirectToLogin();
           return;
         }
+        if (!attempt.current()) return;
         const workspaceList = await api.listWorkspaces();
-        if (!mounted) return;
+        if (!attempt.current()) return;
         setWorkspaces(workspaceList);
         const entryContext = readStudioEntryIntent(window.location.search);
         const tenantID =
@@ -656,6 +670,7 @@ function MerchantApp() {
           api.listAIHosts(tenantID),
           api.listStreams(tenantID),
         ]);
+        if (!attempt.current()) return;
         const firstHost = hostList[0];
         const rememberedID = readOpenSession();
         const firstStream =
@@ -669,12 +684,13 @@ function MerchantApp() {
         const configList = (
           await Promise.all(hostList.map((host) => api.listAIConfigs(tenantID, host.id)))
         ).flat();
+        if (!attempt.current()) return;
         const currentRole = memberList.find((member) => member.user_id === api.userID)?.role;
         const invitationList =
           currentRole === "owner" || currentRole === "admin"
             ? await api.listInvitations(tenantID)
             : [];
-        if (!mounted) return;
+        if (!attempt.current()) return;
         if (
           !firstHost ||
           !firstStream ||
@@ -705,19 +721,33 @@ function MerchantApp() {
           "frontend",
           "good",
         );
-      } catch (error) {
-        if (!mounted) return;
+      } catch {
+        if (!attempt.current()) return;
+        optionalGate.current.invalidate();
         setStudioError(STUDIO_START_ERROR);
         setConnection("error");
         setStudioPhase("error");
+      } finally {
+        attempt.finish();
       }
     }
     void loadInitialState();
     return () => {
-      mounted = false;
+      attempt.cancel();
       optionalGate.current.invalidate();
     };
-  }, []);
+  }, [startupAttempt]);
+
+  useEffect(() => {
+    if (startupAttempt === 0) return;
+    const focused = document.activeElement;
+    // Do not take focus back if the person moved to another control while waiting.
+    if (focused !== document.body && !startupStatusRef.current?.contains(focused)) return;
+    if (studioPhase === "loading" || studioPhase === "error") startupStatusRef.current?.focus();
+    else {
+      focusStartupDestination(document);
+    }
+  }, [startupAttempt, studioPhase]);
 
   useEffect(() => {
     let active = true;
@@ -1888,19 +1918,32 @@ function MerchantApp() {
   if (studioPhase !== "ready") {
     const loading = studioPhase === "loading";
     return (
-      <div className="studio-gate">
-        <a className="studio-gate-brand" href="/">
-          LIVENTO
-        </a>
+      <div className="studio-gate studio-startup-gate" data-lv-theme="dark">
+        <Brand compact />
         {loading ? (
-          <LiventoLoader compact label="Đang chuẩn bị dữ liệu vận hành" />
+          <section ref={startupStatusRef} className="studio-startup-status" tabIndex={-1}>
+            <LiventoLoader compact label="Đang chuẩn bị dữ liệu vận hành" />
+          </section>
         ) : (
-          <section>
+          <section ref={startupStatusRef} tabIndex={-1} aria-labelledby="startup-error-title">
             <span>Không thể mở Studio</span>
-            <h1>Studio tạm thời chưa sẵn sàng</h1>
-            <p>{studioError}</p>
+            <h1 id="startup-error-title">Studio tạm thời chưa sẵn sàng</h1>
+            <p role="status">{studioError}</p>
             <div>
-              <a className="studio-gate-primary" href="/lien-he">
+              <button
+                className="studio-gate-primary"
+                type="button"
+                onClick={() => {
+                  if (startupRetryLock.current) return;
+                  startupRetryLock.current = true;
+                  setStudioPhase("loading");
+                  setStudioError("");
+                  setStartupAttempt((value) => value + 1);
+                }}
+              >
+                Thử lại
+              </button>
+              <a className="studio-gate-secondary" href="/lien-he">
                 Liên hệ triển khai
               </a>
               <a href="/">Về trang chủ</a>

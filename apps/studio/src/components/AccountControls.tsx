@@ -114,8 +114,11 @@ export function AccountControls({
         </span>
         <span className="sidebar-account-copy">
           <strong title={displayName}>{displayName}</strong>
+          {member?.email && member.email !== displayName && <small title={member.email}>{member.email}</small>}
           <small>{accountContext || "Tài khoản đang đăng nhập"}</small>
         </span>
+      </div>
+      <div className="sidebar-account-actions">
         <button
           className="sidebar-account-logout"
           type="button"

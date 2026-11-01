@@ -54,7 +54,7 @@ describe("LIVENTO customer-facing brand migration", () => {
       path.join(repositoryRoot, "packages/contracts/styles/public.scss"),
       "utf8",
     );
-    assert.match(brand, /className="brand-mark-plate"/);
+    assert.match(brand, /className="brand-mark-plate lv-logo-treatment"/);
     assert.match(styles, /\.brand-mark-plate\s*{[^}]*width:\s*44px;[^}]*height:\s*44px;/s);
     assert.match(styles, /\.brand-mark-plate\s*{[^}]*background:\s*var\(--lv-white\)/s);
     assert.match(styles, /\.brand-mark-plate img\s*{[^}]*object-fit:\s*contain/s);
