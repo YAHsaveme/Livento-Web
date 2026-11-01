@@ -122,6 +122,27 @@
   }
 }
 
+// Live room: collapsed under the counts.
+.order-settings.is-compact {
+  max-width: 100%;
+  margin-top: 10px;
+  padding: 0 12px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+
+  > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  &[open] {
+    gap: 8px;
+  }
+}
+
 .order-settings-switch {
   display: flex;
   align-items: center;

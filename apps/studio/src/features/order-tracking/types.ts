@@ -20,8 +20,9 @@ export interface OrderTracking {
   count_mode: CountMode;
   primary_count: number;
   quantity_total: number;
-  needs_info_total: number;
-  needs_review_total: number;
+  // Additive in the contract: null = not sent = unknown (never shown as 0).
+  needs_info_total: number | null;
+  needs_review_total: number | null;
   per_code: OrderCodeRow[];
   coverage: {
     state: CoverageState;

@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../api";
-import { applyError, applySuccess, initialView, viewFor, type TrackingView } from "./adapter";
+import {
+  applyError,
+  applySuccess,
+  createTrackingPoller,
+  initialView,
+  isFinal,
+  viewFor,
+  type ErrorKind,
+  type TrackingView,
+} from "./adapter";
 
-const POLL_MS = 8_000;
-const FINAL = new Set(["disabled", "not_found", "expired", "forbidden"]);
-
-// Reads the counts of ONE session. Polls every 8 s while `poll` and the tab is visible; stops
-// when hidden, unmounted, or after an answer that asking again cannot change.
+// Reads the counts of ONE session. Visibility rules live in createTrackingPoller (unit tested):
+// nothing loads while the tab is hidden, hiding aborts the request in flight, showing reloads.
 export function useOrderTracking(opts: {
   enabled: boolean;
   tenantID: string;
@@ -18,11 +24,18 @@ export function useOrderTracking(opts: {
   const key = `${tenantID}|${sessionID}`;
   const [stored, setStored] = useState<TrackingView>(() => initialView(key));
   const view = viewFor(stored, key);
+  const viewRef = useRef(view);
+  viewRef.current = view;
   const inFlight = useRef<AbortController | null>(null);
 
-  // force: drop the request in flight (new session, manual retry). A poll tick never stacks.
+  const abort = useCallback(() => {
+    inFlight.current?.abort();
+    inFlight.current = null;
+  }, []);
+
+  // force: drop the request in flight (manual retry). A poll tick never stacks requests.
   const load = useCallback(
-    (force = true) => {
+    (force = false) => {
       if (!active) return;
       if (inFlight.current && !force) return;
       inFlight.current?.abort();
@@ -45,38 +58,35 @@ export function useOrderTracking(opts: {
     [active, tenantID, sessionID, key],
   );
 
-  useEffect(() => {
-    if (!active) return;
-    load();
-    return () => {
-      inFlight.current?.abort();
-      inFlight.current = null;
-    };
-  }, [active, load]);
+  // A final answer (disabled/expired/forbidden/not found) or a complete coverage: stop asking.
+  const done =
+    (view.status !== "loading" &&
+      view.status !== "ready" &&
+      view.status !== "stale" &&
+      isFinal(view.status as ErrorKind)) ||
+    view.data?.coverage.state === "complete";
 
-  const stop = FINAL.has(view.status) || view.data?.coverage.state === "complete";
   useEffect(() => {
-    if (!active || !poll || stop || typeof document === "undefined") return;
-    let timer: number | undefined;
-    const start = () => {
-      if (timer === undefined) timer = window.setInterval(() => load(false), POLL_MS);
-    };
-    const halt = () => {
-      window.clearInterval(timer);
-      timer = undefined;
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") return halt();
-      load(false);
-      start();
-    };
-    if (document.visibilityState !== "hidden") start();
+    if (!active || done || typeof document === "undefined") return;
+    const poller = createTrackingPoller({
+      poll,
+      isVisible: () => document.visibilityState !== "hidden",
+      hasData: () => viewRef.current.data !== null,
+      load: () => load(),
+      abort,
+      every: (fn, ms) => {
+        const timer = window.setInterval(fn, ms);
+        return () => window.clearInterval(timer);
+      },
+    });
+    const onVisibility = () => poller.visibilityChanged();
+    poller.start();
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      halt();
       document.removeEventListener("visibilitychange", onVisibility);
+      poller.stop();
     };
-  }, [active, poll, stop, load]);
+  }, [active, done, poll, load, abort]);
 
   return { view, reload: () => load(true) };
 }

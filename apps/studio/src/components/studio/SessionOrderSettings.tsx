@@ -1,46 +1,41 @@
 import { Copy } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "../../api";
 import {
   MISSING_QUANTITY_NOTE,
   NOT_SOLD_LABEL,
   classifyError,
   codeErrors,
+  createSequencer,
   draftsFrom,
   normalizeCode,
   orderTrackingFlag,
   sampleComment,
+  settingsAccess,
   settingsBody,
-  settingsClosed,
   type CodeDraft,
 } from "../../features/order-tracking/adapter";
 import type { OrderSettings } from "../../features/order-tracking/types";
 
 const ON = orderTrackingFlag();
 
-// Session setup for "Chốt qua comment": a code per product that viewers type ("Chốt A01 1").
-// Flag off: renders nothing and calls nothing.
-export function SessionOrderSettings(props: {
+type Props = {
   tenantID: string;
   sessionID: string;
-  canEdit: boolean;
   // Changes when the saved product list changes, so the rows follow it.
-  reloadKey: string;
-}) {
+  reloadKey?: string;
+  // Live room: a collapsed section.
+  compact?: boolean;
+};
+
+// Session setup for "Chốt qua comment": a code per product that viewers type ("Chốt A01 1").
+// What may change comes ONLY from the server answer (editable + session_status); a role that may
+// not write gets the API's 403 as a message. Flag off: renders nothing and calls nothing.
+export function SessionOrderSettings(props: Props) {
   return ON ? <SessionOrderSettingsInner {...props} /> : null;
 }
 
-function SessionOrderSettingsInner({
-  tenantID,
-  sessionID,
-  canEdit,
-  reloadKey,
-}: {
-  tenantID: string;
-  sessionID: string;
-  canEdit: boolean;
-  reloadKey: string;
-}) {
+function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compact }: Props) {
   const [settings, setSettings] = useState<OrderSettings | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "hidden" | "failed">("loading");
   const [enabled, setEnabled] = useState(false);
@@ -48,6 +43,9 @@ function SessionOrderSettingsInner({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "good" | "danger"; text: string } | null>(null);
   const [reload, setReload] = useState(0);
+  // GET and PUT share one ticket line: an answer older than the newest request is dropped.
+  const seq = useRef(createSequencer()).current;
+  const getAbort = useRef<AbortController | null>(null);
 
   const adopt = (s: OrderSettings) => {
     setSettings(s);
@@ -56,25 +54,34 @@ function SessionOrderSettingsInner({
     setState("ready");
   };
 
-  useEffect(() => {
+  const fetchSettings = useCallback(() => {
+    getAbort.current?.abort();
     const controller = new AbortController();
-    setState("loading");
+    getAbort.current = controller;
+    const ticket = seq.next();
     api
       .getOrderSettings(tenantID, sessionID, controller.signal)
-      .then((s) => !controller.signal.aborted && adopt(s))
+      .then((s) => {
+        if (!controller.signal.aborted && seq.isLatest(ticket)) adopt(s);
+      })
       .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || !seq.isLatest(ticket)) return;
         // Feature off on the API: hide the section instead of showing an error.
         setState(classifyError(error) === "disabled" ? "hidden" : "failed");
       });
-    return () => controller.abort();
-  }, [tenantID, sessionID, reloadKey, reload]);
+  }, [tenantID, sessionID, seq]);
+
+  useEffect(() => {
+    setState("loading");
+    fetchSettings();
+    return () => getAbort.current?.abort();
+  }, [fetchSettings, reloadKey, reload]);
 
   if (state === "hidden") return null;
 
-  const closed = settings ? settingsClosed(settings) : false;
-  const codesLocked = !settings?.editable;
-  const canChange = canEdit && !closed && !busy;
+  const access = settings ? settingsAccess(settings) : "closed";
+  const canToggle = access !== "closed" && !busy;
+  const canEditCodes = access === "codes" && !busy;
   const errors = codeErrors(drafts);
   const hasCode = drafts.some((d) => normalizeCode(d.code));
   const dirty =
@@ -88,21 +95,25 @@ function SessionOrderSettingsInner({
   async function save() {
     setBusy(true);
     setMessage(null);
+    const ticket = seq.next();
     try {
-      adopt(await api.setOrderSettings(tenantID, sessionID, settingsBody(enabled, drafts)));
+      const saved = await api.setOrderSettings(tenantID, sessionID, settingsBody(enabled, drafts));
+      if (seq.isLatest(ticket)) adopt(saved);
+      // A newer GET (product list changed) may have read the server before this PUT landed.
+      else fetchSettings();
       setMessage({ tone: "good", text: "Đã lưu cài đặt chốt qua comment." });
     } catch (error) {
       const e = error as { status?: number; code?: string; message?: string };
       const text =
         e.code === "ORDER_TRACKING_LOCKED" || e.status === 409
-          ? "Phiên đã bắt đầu nên mã đã khóa. Mình tải lại cài đặt hiện tại."
+          ? "Phiên đã đổi trạng thái nên phần này đã khóa. Mình tải lại cài đặt hiện tại."
           : e.status === 403
             ? "Chỉ chủ hoặc quản trị viên workspace được đổi cài đặt này."
             : e.status === 400 && e.message
               ? e.message
               : "Chưa lưu được. Hãy thử lại.";
       setMessage({ tone: "danger", text });
-      if (e.status === 409) setReload((n) => n + 1);
+      if (e.status === 409 || !seq.isLatest(ticket)) fetchSettings();
     } finally {
       setBusy(false);
     }
@@ -118,11 +129,11 @@ function SessionOrderSettingsInner({
     }
   }
 
-  return (
-    <div className="order-settings" aria-label="Chốt qua comment">
+  const body: ReactNode = (
+    <>
       <label className="order-settings-switch">
         <span>
-          <strong>Chốt qua comment</strong>
+          <strong>Ghi nhận chốt qua comment</strong>
           <small>
             Đếm bình luận dạng “{sampleComment("A01")}”. {NOT_SOLD_LABEL}, không trừ kho.
           </small>
@@ -131,7 +142,7 @@ function SessionOrderSettingsInner({
           type="checkbox"
           role="switch"
           checked={enabled}
-          disabled={!canChange || state !== "ready" || (!enabled && !hasCode)}
+          disabled={!canToggle || state !== "ready" || (!enabled && !hasCode)}
           onChange={(event) => setEnabled(event.target.checked)}
         />
       </label>
@@ -146,11 +157,12 @@ function SessionOrderSettingsInner({
       )}
       {state === "ready" && settings && (
         <>
-          {closed ? (
+          {access === "closed" ? (
             <small>Phiên đã kết thúc, không đổi được cài đặt chốt qua comment.</small>
-          ) : codesLocked ? (
+          ) : access === "toggles" ? (
             <small>
-              Phiên đang phát: mã đã khóa, chỉ bật/tắt ghi nhận và trạng thái còn hàng được đổi.
+              Phiên đang phát: mã đã khóa, chỉ bật/tắt ghi nhận và trạng thái còn nhận chốt được
+              đổi.
             </small>
           ) : (
             <small>
@@ -177,7 +189,7 @@ function SessionOrderSettingsInner({
                       spellCheck={false}
                       aria-invalid={Boolean(error)}
                       aria-describedby={error ? `${inputID}-error` : undefined}
-                      disabled={!canChange || codesLocked}
+                      disabled={!canEditCodes}
                       onChange={(event) =>
                         edit(d.session_product_id, {
                           code: event.target.value.toUpperCase().replace(/\s/g, ""),
@@ -190,7 +202,7 @@ function SessionOrderSettingsInner({
                           <input
                             type="checkbox"
                             checked={d.accepting}
-                            disabled={!canChange}
+                            disabled={!canToggle}
                             onChange={(event) =>
                               edit(d.session_product_id, { accepting: event.target.checked })
                             }
@@ -216,7 +228,7 @@ function SessionOrderSettingsInner({
               );
             })}
           </ul>
-          {canEdit && !closed && (
+          {access !== "closed" && (
             <button
               type="button"
               className="studio-secondary-button"
@@ -233,6 +245,17 @@ function SessionOrderSettingsInner({
           {message.text}
         </small>
       )}
+    </>
+  );
+
+  return compact ? (
+    <details className="order-settings is-compact">
+      <summary>Cài đặt chốt qua comment</summary>
+      {body}
+    </details>
+  ) : (
+    <div className="order-settings" aria-label="Chốt qua comment">
+      {body}
     </div>
   );
 }

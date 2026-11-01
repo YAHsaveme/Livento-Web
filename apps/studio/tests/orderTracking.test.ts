@@ -7,7 +7,10 @@ import {
   classifyError,
   codeErrors,
   countLabel,
+  createSequencer,
+  createTrackingPoller,
   draftsFrom,
+  POLL_MS,
   initialView,
   isFinal,
   needsCheckTotal,
@@ -15,8 +18,8 @@ import {
   parseSettings,
   parseTracking,
   sampleComment,
+  settingsAccess,
   settingsBody,
-  settingsClosed,
   viewFor,
 } from "../src/features/order-tracking/adapter.ts";
 
@@ -54,29 +57,75 @@ test("comments mode (hidden author) reads `comments` and says lượt chốt", (
   assert.equal(t.coverage.state, "draining");
 });
 
-test("additive totals missing default to 0; never-enabled parses", () => {
+test("additive totals absent = unknown (null), never 0; never-enabled parses", () => {
   const t = parseTracking(fx.tracking_never_enabled);
-  assert.equal(t.needs_info_total, 0);
+  assert.equal(t.needs_info_total, null);
+  assert.equal(t.needs_review_total, null);
+  assert.equal(needsCheckTotal(t), null);
   assert.equal(t.coverage.state, "not_started");
+  const half = clone(fx.tracking_people);
+  delete half.needs_review_total;
+  assert.equal(needsCheckTotal(parseTracking(half)), null);
 });
 
-test("bad shapes throw instead of becoming zeros", () => {
-  const cases: Array<(d: Record<string, any>) => void> = [
-    (d) => delete d.primary_count,
-    (d) => (d.count_mode = "both"),
-    (d) => (d.quantity_total = -1),
-    (d) => (d.quantity_total = "5"),
-    (d) => delete d.per_code[0].people, // people mode row without people
-    (d) => (d.coverage.state = "unknown"),
-    (d) => (d.per_code = null),
+test("tracking: any missing field or wrong type is malformed (outage), never zeros", () => {
+  const cases: Array<[string, (d: Record<string, any>) => void]> = [
+    ["no primary_count", (d) => delete d.primary_count],
+    ["no enabled", (d) => delete d.enabled],
+    ["enabled string", (d) => (d.enabled = "true")],
+    ["count_mode unknown", (d) => (d.count_mode = "both")],
+    ["negative", (d) => (d.quantity_total = -1)],
+    ["string number", (d) => (d.quantity_total = "5")],
+    ["fraction", (d) => (d.primary_count = 1.5)],
+    ["NaN", (d) => (d.watermark = Number.NaN)],
+    ["additive wrong type", (d) => (d.needs_info_total = "1")],
+    ["additive null", (d) => (d.needs_review_total = null)],
+    ["row without people", (d) => delete d.per_code[0].people],
+    ["row with both", (d) => (d.per_code[0].comments = 1)],
+    ["row needs_info missing", (d) => delete d.per_code[0].needs_info],
+    ["row needs_review missing", (d) => delete d.per_code[0].needs_review],
+    ["row accepting string", (d) => (d.per_code[0].accepting = "false")],
+    ["row accepting missing", (d) => delete d.per_code[0].accepting],
+    ["row product_name missing", (d) => delete d.per_code[0].product_name],
+    ["coverage unknown", (d) => (d.coverage.state = "unknown")],
+    ["coverage missing", (d) => delete d.coverage],
+    ["bad timestamp", (d) => (d.coverage.last_recorded_at = "hôm qua")],
+    ["date only", (d) => (d.coverage.expires_at = "2027-01-30")],
+    ["timestamp missing", (d) => delete d.coverage.tracking_started_at],
+    ["read_at invalid", (d) => (d.read_at = "2026-13-45T99:00:00Z")],
+    ["read_at null", (d) => (d.read_at = null)],
+    ["per_code null", (d) => (d.per_code = null)],
   ];
-  for (const mutate of cases) {
+  for (const [name, mutate] of cases) {
     const d = clone(fx.tracking_people);
     mutate(d);
-    assert.throws(() => parseTracking(d), /bad order tracking/);
+    assert.throws(() => parseTracking(d), /bad order tracking/, name);
   }
   assert.throws(() => parseTracking(null));
   assert.equal(classifyError(Object.assign(new Error(), { code: "BAD_SHAPE" })), "unavailable");
+});
+
+test("settings: any missing field or wrong type is malformed", () => {
+  const cases: Array<[string, (d: Record<string, any>) => void]> = [
+    ["no enabled", (d) => delete d.enabled],
+    ["editable string", (d) => (d.editable = "true")],
+    ["no editable", (d) => delete d.editable],
+    ["no status", (d) => delete d.session_status],
+    ["unknown status", (d) => (d.session_status = "archived")],
+    ["bad timestamp", (d) => (d.expires_at = "soon")],
+    ["timestamp missing", (d) => delete d.tracking_started_at],
+    ["code accepting string", (d) => (d.codes[0].accepting = "false")],
+    ["code accepting missing", (d) => delete d.codes[0].accepting],
+    ["code missing", (d) => delete d.codes[0].code],
+    ["product id missing", (d) => delete d.products[1].product_id],
+    ["product name missing", (d) => delete d.products[0].product_name],
+    ["products missing", (d) => delete d.products],
+  ];
+  for (const [name, mutate] of cases) {
+    const d = clone(fx.settings);
+    mutate(d);
+    assert.throws(() => parseSettings(d), /bad order tracking/, name);
+  }
 });
 
 test("error classes", () => {
@@ -116,6 +165,110 @@ test("view: an older watermark never replaces a newer snapshot; other key resets
   assert.equal(viewFor(v, "other").data, null);
 });
 
+test("view: watermark 20 -> 503 -> watermark 12 keeps 20 AND the outage warning", () => {
+  let v = applySuccess(initialView("k"), parseTracking(fx.tracking_comments)); // 20
+  v = applyError(v, { status: 503 });
+  assert.equal(v.status, "stale");
+  v = applySuccess(v, parseTracking(fx.tracking_people)); // 12: rejected
+  assert.deepEqual([v.status, v.data?.watermark], ["stale", 20]);
+  const same = { ...parseTracking(fx.tracking_comments), primary_count: 4 }; // 20 again: accepted
+  v = applySuccess(v, same);
+  assert.deepEqual([v.status, v.data?.primary_count], ["ready", 4]);
+});
+
+function pollerHarness(opts: { poll: boolean; visible?: boolean }) {
+  const log: string[] = [];
+  let visible = opts.visible ?? true;
+  let data = false;
+  const timers = new Set<() => void>();
+  const poller = createTrackingPoller({
+    poll: opts.poll,
+    isVisible: () => visible,
+    hasData: () => data,
+    load: () => log.push("load"),
+    abort: () => log.push("abort"),
+    every: (fn, ms) => {
+      assert.equal(ms, POLL_MS);
+      timers.add(fn);
+      return () => timers.delete(fn);
+    },
+  });
+  return {
+    poller,
+    log,
+    timers,
+    tick: () => [...timers].forEach((fn) => fn()),
+    setVisible(value: boolean) {
+      visible = value;
+      poller.visibilityChanged();
+    },
+    gotData: () => (data = true),
+  };
+}
+
+test("poller: hidden at mount loads nothing until visible, then loads at once", () => {
+  const h = pollerHarness({ poll: true, visible: false });
+  h.poller.start();
+  h.tick();
+  assert.deepEqual(h.log, []);
+  assert.equal(h.timers.size, 0);
+  h.setVisible(true);
+  assert.deepEqual(h.log, ["load"]);
+  assert.equal(h.timers.size, 1);
+  h.tick();
+  assert.deepEqual(h.log, ["load", "load"]);
+});
+
+test("poller: hiding aborts the request in flight and stops the timer; showing refreshes", () => {
+  const h = pollerHarness({ poll: true });
+  h.poller.start();
+  h.setVisible(false);
+  assert.deepEqual(h.log, ["load", "abort"]);
+  assert.equal(h.timers.size, 0);
+  h.tick();
+  assert.deepEqual(h.log, ["load", "abort"]);
+  h.setVisible(true);
+  assert.deepEqual(h.log, ["load", "abort", "load"]);
+  assert.equal(h.timers.size, 1); // one timer, never two
+  h.setVisible(true);
+  assert.equal(h.timers.size, 1);
+  h.poller.stop();
+  assert.equal(h.timers.size, 0);
+  assert.equal(h.log.at(-1), "abort");
+});
+
+test("poller: without poll it loads until there is data, never on a timer", () => {
+  const h = pollerHarness({ poll: false });
+  h.poller.start();
+  assert.equal(h.timers.size, 0);
+  h.setVisible(false); // the first load was dropped before answering
+  h.setVisible(true);
+  assert.deepEqual(h.log, ["load", "abort", "load"]);
+  h.gotData();
+  h.setVisible(false);
+  h.setVisible(true);
+  assert.deepEqual(h.log, ["load", "abort", "load", "abort"]);
+});
+
+test("sequencer: only the newest settings request is adopted", () => {
+  // PUT then GET (product list changed): the GET wins; the late PUT is ignored and asks again.
+  let seq = createSequencer();
+  const put = seq.next();
+  const get = seq.next();
+  assert.equal(seq.isLatest(get), true);
+  assert.equal(seq.isLatest(put), false);
+  // GET then PUT: the late GET (older snapshot) must not restore stale settings.
+  seq = createSequencer();
+  const get2 = seq.next();
+  const put2 = seq.next();
+  assert.equal(seq.isLatest(get2), false);
+  assert.equal(seq.isLatest(put2), true);
+  // The refetch after a superseded PUT becomes the newest.
+  const refetch = seq.next();
+  assert.equal(seq.isLatest(put2), false);
+  assert.equal(seq.isLatest(refetch), true);
+});
+
 test("settings: drafts per product, body, closed states", () => {
   const s = parseSettings(fx.settings);
   const drafts = draftsFrom(s);
@@ -136,12 +289,16 @@ test("settings: drafts per product, body, closed states", () => {
   });
   drafts[1].code = "";
   assert.equal(settingsBody(false, drafts).codes.length, 1); // empty code = no code
-  assert.equal(settingsClosed(s), false);
-  for (const st of ["ending", "ended", "canceled", "failed"])
-    assert.equal(settingsClosed({ ...s, session_status: st }), true);
-  for (const st of ["draft", "preparing", "live"])
-    assert.equal(settingsClosed({ ...s, session_status: st }), false);
-  assert.throws(() => parseSettings({ ...fx.settings, products: undefined }));
+});
+
+test("settings access comes only from the server answer", () => {
+  const s = parseSettings(fx.settings);
+  for (const st of ["draft", "scheduled", "preparing", "ready"])
+    assert.equal(settingsAccess({ ...s, editable: true, session_status: st }), "codes", st);
+  for (const st of ["live", "paused"])
+    assert.equal(settingsAccess({ ...s, editable: false, session_status: st }), "toggles", st);
+  for (const st of ["ending", "ended", "canceled", "failed", "draft"])
+    assert.equal(settingsAccess({ ...s, editable: false, session_status: st }), "closed", st);
 });
 
 test("settings: code format and duplicates", () => {

@@ -18,62 +18,103 @@ export const NOT_SOLD_LABEL = "Chưa xác nhận bán";
 export const MISSING_QUANTITY_NOTE = "Thiếu số lượng = 1";
 export const countLabel = (mode: CountMode) => (mode === "comments" ? "lượt chốt" : "người chốt");
 export const sampleComment = (code: string) => `Chốt ${code || "A01"} 1`;
-export const needsCheckTotal = (t: OrderTracking) => t.needs_info_total + t.needs_review_total;
+// null = the API did not send both additive totals: unknown, never shown as 0.
+export const needsCheckTotal = (t: OrderTracking): number | null =>
+  t.needs_info_total === null || t.needs_review_total === null
+    ? null
+    : t.needs_info_total + t.needs_review_total;
 
-// ---- parsing: a bad shape is an outage, never zeros ----------------------------------------
+// ---- parsing: every field and type is checked; any violation is an outage, never zeros -----
 
 const bad = () => Object.assign(new Error("bad order tracking response"), { code: "BAD_SHAPE" });
 const obj = (v: unknown): Record<string, unknown> => {
   if (!v || typeof v !== "object" || Array.isArray(v)) throw bad();
   return v as Record<string, unknown>;
 };
+const arr = (v: unknown): unknown[] => {
+  if (!Array.isArray(v)) throw bad();
+  return v;
+};
 const count = (v: unknown): number => {
-  if (typeof v !== "number" || !Number.isInteger(v) || v < 0) throw bad();
+  if (typeof v !== "number" || !Number.isSafeInteger(v) || v < 0) throw bad();
+  return v;
+};
+const bool = (v: unknown): boolean => {
+  if (typeof v !== "boolean") throw bad();
   return v;
 };
 const str = (v: unknown): string => {
   if (typeof v !== "string") throw bad();
   return v;
 };
-const optStr = (v: unknown): string | null => (v == null ? null : str(v));
-const optCount = (v: unknown) => (v === undefined ? 0 : count(v)); // additive fields
-const coverageStates: CoverageState[] = ["not_started", "paused", "live", "draining", "complete"];
+const oneOf = <T extends string>(v: unknown, allowed: readonly T[]): T => {
+  if (!allowed.includes(v as T)) throw bad();
+  return v as T;
+};
+const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+const time = (v: unknown): string => {
+  if (typeof v !== "string" || !RFC3339.test(v) || Number.isNaN(Date.parse(v))) throw bad();
+  return v;
+};
+const optTime = (v: unknown): string | null => (v === null ? null : time(v));
+// The contract calls the session-wide totals "additive": absent = unknown (null), wrong type = bad.
+const additive = (v: unknown): number | null => (v === undefined ? null : count(v));
+
+const COVERAGE: readonly CoverageState[] = [
+  "not_started",
+  "paused",
+  "live",
+  "draining",
+  "complete",
+];
+const MODES: readonly CountMode[] = ["people", "comments"];
+export const SESSION_STATUSES = [
+  "draft",
+  "scheduled",
+  "preparing",
+  "ready",
+  "live",
+  "paused",
+  "ending",
+  "ended",
+  "canceled",
+  "failed",
+] as const;
 
 export function parseTracking(raw: unknown): OrderTracking {
   const d = obj(raw);
-  const mode = d.count_mode;
-  if (mode !== "people" && mode !== "comments") throw bad();
-  if (!Array.isArray(d.per_code)) throw bad();
-  const per_code: OrderCodeRow[] = d.per_code.map((item) => {
+  const mode = oneOf(d.count_mode, MODES);
+  const per_code: OrderCodeRow[] = arr(d.per_code).map((item) => {
     const r = obj(item);
+    // One of people/comments per mode, never both.
+    if ((mode === "people" ? r.comments : r.people) !== undefined) throw bad();
     return {
       code: str(r.code),
-      product_name: typeof r.product_name === "string" ? r.product_name : "",
+      product_name: str(r.product_name),
       count: count(mode === "people" ? r.people : r.comments),
       quantity: count(r.quantity),
-      needs_info: optCount(r.needs_info),
-      needs_review: optCount(r.needs_review),
-      accepting: r.accepting !== false,
+      needs_info: count(r.needs_info),
+      needs_review: count(r.needs_review),
+      accepting: bool(r.accepting),
     };
   });
   const c = obj(d.coverage);
-  if (!coverageStates.includes(c.state as CoverageState)) throw bad();
   return {
-    enabled: d.enabled === true,
+    enabled: bool(d.enabled),
     count_mode: mode,
     primary_count: count(d.primary_count),
     quantity_total: count(d.quantity_total),
-    needs_info_total: optCount(d.needs_info_total),
-    needs_review_total: optCount(d.needs_review_total),
+    needs_info_total: additive(d.needs_info_total),
+    needs_review_total: additive(d.needs_review_total),
     per_code,
     coverage: {
-      state: c.state as CoverageState,
-      tracking_started_at: optStr(c.tracking_started_at),
-      last_recorded_at: optStr(c.last_recorded_at),
-      expires_at: optStr(c.expires_at),
+      state: oneOf(c.state, COVERAGE),
+      tracking_started_at: optTime(c.tracking_started_at),
+      last_recorded_at: optTime(c.last_recorded_at),
+      expires_at: optTime(c.expires_at),
     },
     watermark: count(d.watermark),
-    read_at: str(d.read_at),
+    read_at: time(d.read_at),
   };
 }
 
@@ -82,25 +123,24 @@ const product = (v: unknown): OrderSettingsProduct => {
   return {
     session_product_id: str(r.session_product_id),
     product_id: str(r.product_id),
-    product_name: typeof r.product_name === "string" ? r.product_name : "",
+    product_name: str(r.product_name),
   };
 };
 
 export function parseSettings(raw: unknown): OrderSettings {
   const d = obj(raw);
-  if (!Array.isArray(d.codes) || !Array.isArray(d.products)) throw bad();
   return {
-    enabled: d.enabled === true,
-    editable: d.editable === true,
-    session_status: typeof d.session_status === "string" ? d.session_status : "",
-    tracking_started_at: optStr(d.tracking_started_at),
-    expires_at: optStr(d.expires_at),
-    codes: d.codes.map((v): OrderSettingsCode => ({
+    enabled: bool(d.enabled),
+    editable: bool(d.editable),
+    session_status: oneOf(d.session_status, SESSION_STATUSES),
+    tracking_started_at: optTime(d.tracking_started_at),
+    expires_at: optTime(d.expires_at),
+    codes: arr(d.codes).map((v): OrderSettingsCode => ({
       ...product(v),
       code: str(obj(v).code),
-      accepting: obj(v).accepting !== false,
+      accepting: bool(obj(v).accepting),
     })),
-    products: d.products.map(product),
+    products: arr(d.products).map(product),
   };
 }
 
@@ -158,8 +198,14 @@ export function settingsBody(enabled: boolean, drafts: CodeDraft[]): OrderSettin
   };
 }
 
-const ENDED = new Set(["ending", "ended", "canceled", "failed"]);
-export const settingsClosed = (s: OrderSettings) => ENDED.has(s.session_status);
+// What may change, from the SERVER answer only (editable + session_status), never from the
+// editor's own draft rules: "codes" = everything (pre-live), "toggles" = switch and per-code
+// accepting (live/paused), "closed" = nothing (ended, or any state the server does not open).
+export type SettingsAccess = "codes" | "toggles" | "closed";
+export function settingsAccess(s: OrderSettings): SettingsAccess {
+  if (s.editable) return "codes";
+  return s.session_status === "live" || s.session_status === "paused" ? "toggles" : "closed";
+}
 
 // ---- read state ----------------------------------------------------------------------------
 
@@ -188,10 +234,65 @@ export interface TrackingView {
 export const initialView = (key: string): TrackingView => ({ key, status: "loading", data: null });
 export const viewFor = (v: TrackingView, key: string) => (v.key === key ? v : initialView(key));
 
-// An older snapshot (lower watermark) never replaces a newer one.
+// An older snapshot (lower watermark) never replaces a newer one, and does not clear an outage
+// warning either: the view stays as it is until an acceptable snapshot arrives.
 export function applySuccess(v: TrackingView, data: OrderTracking): TrackingView {
-  if (v.data && data.watermark < v.data.watermark) return { ...v, status: "ready" };
+  if (v.data && data.watermark < v.data.watermark) return v;
   return { key: v.key, status: "ready", data };
+}
+
+// ---- polling -------------------------------------------------------------------------------
+
+export const POLL_MS = 8_000;
+
+// Visibility-driven polling, free of React so the sequences are unit tested.
+// Hidden: no load at all (not even the first); hiding drops the timer AND the request in flight;
+// becoming visible loads at once. Without `poll` it only loads until there is data.
+export function createTrackingPoller(deps: {
+  poll: boolean;
+  isVisible: () => boolean;
+  hasData: () => boolean;
+  load: () => void;
+  abort: () => void;
+  every: (fn: () => void, ms: number) => () => void;
+}) {
+  let cancel: (() => void) | null = null;
+  const halt = () => {
+    cancel?.();
+    cancel = null;
+  };
+  const resume = () => {
+    if (!deps.poll && deps.hasData()) return;
+    deps.load();
+    if (deps.poll && !cancel) cancel = deps.every(deps.load, POLL_MS);
+  };
+  return {
+    start() {
+      if (deps.isVisible()) resume();
+    },
+    visibilityChanged() {
+      if (deps.isVisible()) return resume();
+      halt();
+      deps.abort();
+    },
+    stop() {
+      halt();
+      deps.abort();
+    },
+  };
+}
+
+// ---- settings request ordering -------------------------------------------------------------
+
+// Every settings GET/PUT takes a ticket; only the newest ticket's answer is adopted. A PUT that
+// lost to a newer GET asks for one more GET, because that GET may have read the server before
+// the PUT landed.
+export function createSequencer() {
+  let last = 0;
+  return {
+    next: () => ++last,
+    isLatest: (ticket: number) => ticket === last,
+  };
 }
 
 // An outage keeps the last numbers of THIS session marked stale; without them it is an error

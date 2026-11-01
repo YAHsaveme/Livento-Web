@@ -275,7 +275,6 @@ export function SessionProductsSummary({
           <SessionOrderSettings
             tenantID={stream.tenant_id}
             sessionID={stream.id}
-            canEdit={canEdit}
             reloadKey={(saved ?? []).join(",")}
           />
         </>

@@ -44,7 +44,7 @@ function OrderTrackingInner({
   // Feature off on the API, or never enabled for this session: nothing to show.
   if (view.status === "disabled" || (data && data.coverage.state === "not_started")) return null;
   const label = data ? countLabel(data.count_mode) : "";
-  const check = data ? needsCheckTotal(data) : 0;
+  const check = data ? needsCheckTotal(data) : null;
 
   return (
     <section
@@ -100,8 +100,10 @@ function OrderTrackingInner({
             </ul>
           )}
           <p className="order-tracking-note">
-            {num.format(check)} lượt thiếu/cần kiểm tra. Chưa tách theo size/màu. Shop tự xác nhận
-            theo tổng.
+            {check === null
+              ? "Chưa có số lượt thiếu/cần kiểm tra."
+              : `${num.format(check)} lượt thiếu/cần kiểm tra.`}{" "}
+            Chưa tách theo size/màu. Shop tự xác nhận theo tổng.
           </p>
           {data.coverage.state === "paused" && (
             <p className="order-tracking-note">Ghi nhận đang tắt cho phiên này.</p>
