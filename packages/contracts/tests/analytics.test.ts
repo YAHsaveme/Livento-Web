@@ -185,9 +185,9 @@ afterEach(() => {
   }
 });
 
-test("heartbeat is disabled until consent is granted", () => {
+test("nothing is sent until consent is granted", () => {
   const browser = installBrowser("unset");
-  const collector = createWebAnalyticsCollector({ heartbeatIntervalMs: 5_000, flushDelayMs: 1 });
+  const collector = createWebAnalyticsCollector({ flushDelayMs: 1 });
   assert.equal(browser.intervals.size, 0);
   collector.trackPageView("/private?email=person@example.com");
   browser.runTimeouts();
@@ -195,72 +195,45 @@ test("heartbeat is disabled until consent is granted", () => {
   collector.destroy();
 });
 
-test("invalid heartbeat intervals fall back to the safe 30s cadence", () => {
-  for (const interval of [0, -1, Number.NaN]) {
-    const browser = installBrowser("granted", "/san-pham");
-    const collector = createWebAnalyticsCollector({
-      heartbeatIntervalMs: interval,
-      flushDelayMs: 1,
-    });
-    assert.equal(browser.intervals.size, 1);
-    assert.equal(Array.from(browser.intervals.values())[0]?.delay, 30_000);
-    collector.destroy();
-  }
-});
-test("visible granted collector uses one default 30s heartbeat and bounded payload", () => {
+// analytics-service accepts only page_view and click; one other type rejects the whole batch.
+test("website batches contain only page_view and click events (no heartbeat timer)", () => {
   const browser = installBrowser("granted");
   const collector = createWebAnalyticsCollector({ flushDelayMs: 1 });
-  assert.equal(browser.intervals.size, 1);
-  assert.equal(Array.from(browser.intervals.values())[0]?.delay, 30_000);
-
+  browser.document.visibilityState = "hidden";
+  browser.dispatchDocument("visibilitychange");
+  browser.document.visibilityState = "visible";
+  browser.dispatchDocument("visibilitychange");
+  browser.dispatchDocument("pointerdown");
   collector.trackPageView("/san-pham?email=private@example.com#checkout");
+  collector.trackPageView("/bang-gia");
   browser.runIntervals();
   browser.runTimeouts();
-
+  assert.equal(browser.intervals.size, 0, "website collector must not schedule a heartbeat");
   assert.equal(browser.requests.length, 1);
-  const body = browser.requests[0]!.body;
-  assert.doesNotMatch(body, /private@example\.com|never-store-this|campaign=private|#secret/);
-  const payload = JSON.parse(body) as { events: WebAnalyticsEvent[] };
-  const page = payload.events.find((event) => event.event_type === "page_view");
-  const heartbeat = payload.events.find((event) => event.event_type === "activity_heartbeat");
-  assert.ok(page);
-  assert.ok(heartbeat);
-  assert.equal(page.path, "/san-pham");
-  assert.equal(heartbeat.path, "/bang-gia");
-  assert.equal(heartbeat.session_id, page.session_id);
-  assert.equal(heartbeat.referrer_host, "source.example");
-  assert.equal(heartbeat.target_key, undefined);
+  const payload = JSON.parse(browser.requests[0]!.body) as { events: WebAnalyticsEvent[] };
+  assert.equal(payload.events.length, 2);
+  for (const event of payload.events) assert.ok(["page_view", "click"].includes(event.event_type));
   collector.destroy();
 });
 
-test("hidden tabs stop heartbeat and visible tabs resume exactly one scheduler", () => {
+test("granted page view carries a sanitized path and referrer host", () => {
   const browser = installBrowser("granted");
-  const collector = createWebAnalyticsCollector({ heartbeatIntervalMs: 5_000, flushDelayMs: 1 });
-  assert.equal(browser.intervals.size, 1);
-
-  browser.document.visibilityState = "hidden";
-  browser.dispatchDocument("visibilitychange");
-  assert.equal(browser.intervals.size, 0);
-  browser.runIntervals();
-
-  browser.document.visibilityState = "visible";
-  browser.dispatchDocument("visibilitychange");
-  browser.dispatchDocument("visibilitychange");
-  assert.equal(browser.intervals.size, 1);
-  assert.equal(Array.from(browser.intervals.values())[0]?.delay, 5_000);
-
+  const collector = createWebAnalyticsCollector({ flushDelayMs: 1 });
+  collector.trackPageView("/san-pham?email=private@example.com#checkout");
+  browser.runTimeouts();
+  assert.equal(browser.requests.length, 1);
+  const payload = JSON.parse(browser.requests[0]!.body) as { events: WebAnalyticsEvent[] };
+  assert.deepEqual(
+    payload.events.map((event) => [event.event_type, event.path, event.referrer_host]),
+    [["page_view", "/san-pham", "source.example"]],
+  );
   collector.destroy();
-  assert.equal(browser.intervals.size, 0);
 });
 
 test("revocation discards pending analytics so later re-grant cannot send stale payload", () => {
   const browser = installBrowser("granted");
-  const collector = createWebAnalyticsCollector({
-    heartbeatIntervalMs: 5_000,
-    flushDelayMs: 10_000,
-  });
+  const collector = createWebAnalyticsCollector({ flushDelayMs: 10_000 });
   collector.trackPageView("/before-revocation?token=secret");
-  browser.runIntervals();
   assert.ok(browser.timeouts.size > 0);
 
   browser.localStorage.setItem(preferenceKey, "denied");
@@ -275,7 +248,7 @@ test("revocation discards pending analytics so later re-grant cannot send stale 
   collector.destroy();
 });
 
-test("GPC blocks heartbeat and all queued sends even when local preference says granted", () => {
+test("GPC blocks all queued sends even when local preference says granted", () => {
   const browser = installBrowser("granted");
   replaceGlobal("navigator", {
     doNotTrack: "0",
@@ -284,7 +257,7 @@ test("GPC blocks heartbeat and all queued sends even when local preference says 
       throw new Error("blocked analytics must not beacon");
     },
   });
-  const collector = createWebAnalyticsCollector({ heartbeatIntervalMs: 5_000, flushDelayMs: 1 });
+  const collector = createWebAnalyticsCollector({ flushDelayMs: 1 });
   assert.equal(browser.intervals.size, 0);
   collector.trackPageView("/blocked?email=private@example.com");
   collector.flush(false);
@@ -295,7 +268,7 @@ test("GPC blocks heartbeat and all queued sends even when local preference says 
 test("legacy granted consent is not reused after the analytics disclosure changes", () => {
   const browser = installBrowser("granted", "/san-pham", false);
   assert.equal(readWebAnalyticsPreference(), "unset");
-  const collector = createWebAnalyticsCollector({ heartbeatIntervalMs: 5_000, flushDelayMs: 1 });
+  const collector = createWebAnalyticsCollector({ flushDelayMs: 1 });
   assert.equal(browser.intervals.size, 0);
   collector.trackPageView("/san-pham");
   browser.runTimeouts();
@@ -306,7 +279,7 @@ test("legacy granted consent is not reused after the analytics disclosure change
 test("website analytics never runs on Studio, runtime operations or platform-admin surfaces", () => {
   for (const path of ["/studio", "/studio/", "/van-hanh-ai", "/quan-tri-he-thong"]) {
     const browser = installBrowser("granted", path);
-    const collector = createWebAnalyticsCollector({ heartbeatIntervalMs: 5_000, flushDelayMs: 1 });
+    const collector = createWebAnalyticsCollector({ flushDelayMs: 1 });
     assert.equal(browser.intervals.size, 0, path);
     collector.trackPageView(path);
     browser.runIntervals();
@@ -316,34 +289,9 @@ test("website analytics never runs on Studio, runtime operations or platform-adm
   }
 });
 
-test("visible but idle pages stop contributing until bounded interaction resumes", () => {
-  let now = 1_000_000;
-  Date.now = () => now;
-  const browser = installBrowser("granted", "/san-pham");
-  const collector = createWebAnalyticsCollector({ heartbeatIntervalMs: 30_000, flushDelayMs: 1 });
-  browser.runIntervals();
-  browser.runTimeouts();
-  assert.equal(browser.requests.length, 1, "initial visible activity may heartbeat");
-
-  now += 61_000;
-  browser.runIntervals();
-  browser.runTimeouts();
-  assert.equal(browser.requests.length, 1, "idle visible tab must not heartbeat forever");
-
-  browser.dispatchDocument("pointerdown");
-  browser.runIntervals();
-  browser.runTimeouts();
-  assert.equal(
-    browser.requests.length,
-    2,
-    "bounded interaction must resume heartbeat contribution",
-  );
-  collector.destroy();
-});
-
 test("flush timer notices revocation and drops queued payload without an explicit flush call", () => {
   const browser = installBrowser("granted", "/san-pham");
-  const collector = createWebAnalyticsCollector({ heartbeatIntervalMs: 30_000, flushDelayMs: 500 });
+  const collector = createWebAnalyticsCollector({ flushDelayMs: 500 });
   collector.trackPageView("/san-pham?token=never-send");
   browser.localStorage.setItem(preferenceKey, "denied");
   browser.runTimeouts();
@@ -361,7 +309,7 @@ test("Do Not Track blocks collector sends as strongly as GPC", () => {
       throw new Error("DNT must block beacon");
     },
   });
-  const collector = createWebAnalyticsCollector({ heartbeatIntervalMs: 5_000, flushDelayMs: 1 });
+  const collector = createWebAnalyticsCollector({ flushDelayMs: 1 });
   assert.equal(browser.intervals.size, 0);
   collector.trackPageView("/san-pham");
   browser.runTimeouts();

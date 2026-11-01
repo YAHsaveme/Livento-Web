@@ -50,27 +50,33 @@ describe("first-party web analytics privacy contract", () => {
     assert.equal(browserRequestsPrivacy({ doNotTrack: "0" } as Navigator), false);
   });
 
-  it("discloses active-use timing and only coarse geography without fingerprinting", () => {
+  // Website collects page_view and click only: no active-time heartbeat and no geography.
+  it("discloses no active-use timing or geography and no fingerprinting", () => {
     // JSX text may be wrapped by the formatter; compare rendered-equivalent single-spaced text.
     const consent = readFileSync("../site/components/WebAnalyticsConsent.tsx", "utf8").replace(
       /\s+/g,
       " ",
     );
-    assert.match(consent, /thời gian sử dụng đang hoạt động/);
+    assert.doesNotMatch(consent, /thời gian sử dụng/);
     assert.match(consent, /Không ghi nhận vị trí/);
     assert.doesNotMatch(consent, /khu vực gần đúng/);
     assert.match(consent, /không fingerprint, không lưu nội dung biểu mẫu/);
     assert.doesNotMatch(consent, /GPS chính xác|vị trí chính xác|địa chỉ chính xác/);
   });
 
-  it("keeps the fallback banner and privacy notice aligned with timing and coarse analytics", () => {
+  it("keeps the fallback banner and website privacy section aligned with what is collected", () => {
     const consent = readFileSync("src/site/privacy/WebAnalyticsConsent.tsx", "utf8").replace(
       /\s+/g,
       " ",
     );
-    const legal = readFileSync("src/site/pages/LegalPage.tsx", "utf8").replace(/\s+/g, " ");
+    const page = readFileSync("src/site/pages/LegalPage.tsx", "utf8").replace(/\s+/g, " ");
+    const legal = page.slice(
+      page.indexOf('"Đo lường website có chấp thuận"'),
+      page.indexOf('"Đo lường sử dụng Studio có chấp thuận"'),
+    );
+    assert.ok(legal.length > 100);
     for (const source of [consent, legal]) {
-      assert.match(source, /thời gian sử dụng đang hoạt động/);
+      assert.doesNotMatch(source, /thời gian sử dụng/);
       assert.match(source, /loại thiết bị/);
       assert.match(source, /nguồn truy cập/);
       assert.match(source, /không ghi nhận vị trí/i);

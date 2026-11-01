@@ -102,9 +102,8 @@ export function WebAnalyticsConsent() {
       <div className="analytics-consent-summary">
         <strong id="analytics-consent-title">Đo lường tùy chọn</strong>
         <p>
-          Chỉ khi bạn đồng ý, LIVENTO đo lượt xem, thao tác chính, thời gian sử dụng đang hoạt động,
-          loại thiết bị và nguồn truy cập. Không ghi nhận vị trí, không fingerprint, không lưu nội
-          dung biểu mẫu.
+          Chỉ khi bạn đồng ý, LIVENTO đo lượt xem, thao tác chính, loại thiết bị và nguồn truy cập.
+          Không ghi nhận vị trí, không fingerprint, không lưu nội dung biểu mẫu.
         </p>
         <a href="/quyen-rieng-tu">Chi tiết quyền riêng tư</a>
       </div>

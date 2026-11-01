@@ -123,7 +123,7 @@ test("privacy notice discloses Studio product-usage analytics in its own section
     /Global Privacy Control hoặc Do Not Track/,
   ])
     assert.match(legal, phrase);
-  assert.doesNotMatch(legal, /tối đa 90 ngày|không lưu mã người dùng gốc/);
+  assert.doesNotMatch(legal, /tối đa 90 ngày|không lưu mã người dùng gốc|địa chỉ IP thô/);
 });
 
 // Both privacy pages must state the same identifier and retention facts as analytics-service.
@@ -140,6 +140,15 @@ test("LegalPage and public privacy.html carry the same identifier and retention 
     "Dữ liệu sự kiện được giữ 90 ngày kể từ khi ghi nhận, sau đó hệ thống tự động xóa",
     "việc xóa chạy định kỳ nên có thể diễn ra muộn hơn mốc này một thời gian ngắn",
     "Bản ghi chấp thuận được giữ trong thời gian tài khoản còn tồn tại và được cập nhật mỗi khi bạn đổi lựa chọn",
+    // Website dataset (web_traffic_events): page_view/click only, exact stored fields.
+    "lượt xem trang và lượt bấm liên kết trên website",
+    "loại sự kiện (xem trang hoặc bấm liên kết), đường dẫn trang không kèm chuỗi truy vấn và nội dung sau dấu #",
+    "mã của liên kết hoặc nút được bấm (đường dẫn nội bộ, tên miền bên ngoài hoặc loại liên hệ, không gồm số điện thoại hay email)",
+    "tên miền của trang dẫn bạn tới (nguồn truy cập)",
+    "mã phiên ngẫu nhiên của trình duyệt (không băm), thời điểm xảy ra và thời điểm hệ thống nhận",
+    "cookie HttpOnly hết hạn sau 90 ngày kể từ khi được tạo và được băm bằng HMAC-SHA256 trước khi lưu",
+    "không fingerprint thiết bị và không lưu địa chỉ IP vào dữ liệu đo lường",
+    "Giống mọi máy chủ web, nhật ký vận hành và cơ chế giới hạn tần suất truy cập có xử lý tạm thời địa chỉ IP; khóa giới hạn tần suất được băm",
   ]) {
     assert.ok(legal.includes(fact), `LegalPage thiếu: ${fact}`);
     assert.ok(html.includes(fact), `privacy.html thiếu: ${fact}`);

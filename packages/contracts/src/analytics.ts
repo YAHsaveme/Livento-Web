@@ -5,7 +5,8 @@ export type WebAnalyticsDeviceClass = "mobile" | "tablet" | "desktop";
 
 export interface WebAnalyticsEvent {
   event_id: string;
-  event_type: "page_view" | "click" | "activity_heartbeat";
+  // analytics-service rejects the whole batch on any other type (no website heartbeat producer).
+  event_type: "page_view" | "click";
   session_id: string;
   path: string;
   target_key?: string;
@@ -24,13 +25,11 @@ export interface WebAnalyticsCollectorOptions {
   endpoint?: string;
   sessionTimeoutMs?: number;
   flushDelayMs?: number;
-  heartbeatIntervalMs?: number;
 }
 
 const preferenceStorageKey = "livento.analytics.preference";
 const preferenceVersionStorageKey = "livento.analytics.preference.version";
 const analyticsConsentVersion = "2";
-const heartbeatActiveWindowMs = 60_000;
 const sessionStorageKey = "livento.analytics.session";
 const consentEndpoint = "/api/v1/analytics/web-traffic/consent";
 const eventsEndpoint = "/api/v1/analytics/web-traffic/events";
@@ -210,17 +209,10 @@ export function createWebAnalyticsCollector(
   const endpoint = options.endpoint ?? eventsEndpoint;
   const sessionTimeoutMs = options.sessionTimeoutMs ?? 30 * 60 * 1000;
   const flushDelayMs = options.flushDelayMs ?? 750;
-  const requestedHeartbeatIntervalMs = options.heartbeatIntervalMs ?? 30_000;
-  const heartbeatIntervalMs =
-    Number.isFinite(requestedHeartbeatIntervalMs) && requestedHeartbeatIntervalMs >= 5_000
-      ? requestedHeartbeatIntervalMs
-      : 30_000;
   let queue: WebAnalyticsEvent[] = [];
   let flushTimer: number | undefined;
-  let heartbeatTimer: number | undefined;
   let lastPagePath = "";
   let lastPageAt = 0;
-  let lastInteractionAt = Date.now();
   let destroyed = false;
   let consentWasGranted = readWebAnalyticsPreference() === "granted";
   let consentRevoked = false;
@@ -231,16 +223,9 @@ export function createWebAnalyticsCollector(
     flushTimer = undefined;
   };
 
-  const stopHeartbeat = () => {
-    if (heartbeatTimer === undefined) return;
-    window.clearInterval(heartbeatTimer);
-    heartbeatTimer = undefined;
-  };
-
   const discardPending = () => {
     queue = [];
     clearFlushTimer();
-    stopHeartbeat();
   };
 
   const hasActiveConsent = () => {
@@ -316,10 +301,7 @@ export function createWebAnalyticsCollector(
   };
 
   const trackPageView = (path = window.location.pathname) => {
-    if (!shouldCollectWebsiteAnalytics(path)) {
-      stopHeartbeat();
-      return;
-    }
+    if (!shouldCollectWebsiteAnalytics(path)) return;
     const normalizedPath = normalizeAnalyticsPath(path);
     const now = Date.now();
     if (normalizedPath === lastPagePath && now - lastPageAt < 1000) return;
@@ -331,43 +313,6 @@ export function createWebAnalyticsCollector(
       path: normalizedPath,
       ...(referral ? { referrer_host: referral } : {}),
     });
-  };
-
-  const emitHeartbeat = () => {
-    if (destroyed || !shouldCollectWebsiteAnalytics(window.location.pathname)) {
-      stopHeartbeat();
-      return;
-    }
-    if (document.visibilityState !== "visible") {
-      stopHeartbeat();
-      return;
-    }
-    if (!hasActiveConsent()) return;
-    if (Date.now() - lastInteractionAt > heartbeatActiveWindowMs) return;
-    const referral = referrerHost();
-    enqueue({
-      event_type: "activity_heartbeat",
-      path: normalizeAnalyticsPath(window.location.pathname),
-      ...(referral ? { referrer_host: referral } : {}),
-    });
-  };
-
-  const startHeartbeat = () => {
-    if (
-      destroyed ||
-      consentRevoked ||
-      heartbeatTimer !== undefined ||
-      document.visibilityState !== "visible" ||
-      !shouldCollectWebsiteAnalytics(window.location.pathname) ||
-      !hasActiveConsent()
-    )
-      return;
-    heartbeatTimer = window.setInterval(emitHeartbeat, heartbeatIntervalMs);
-  };
-
-  const markActivity = () => {
-    lastInteractionAt = Date.now();
-    startHeartbeat();
   };
 
   const clickListener = (event: MouseEvent) => {
@@ -385,45 +330,25 @@ export function createWebAnalyticsCollector(
   };
 
   const visibilityListener = () => {
-    if (document.visibilityState === "hidden") {
-      stopHeartbeat();
-      flush(true);
-      return;
-    }
-    startHeartbeat();
+    if (document.visibilityState === "hidden") flush(true);
   };
 
-  const pageHideListener = () => {
-    stopHeartbeat();
-    flush(true);
-  };
+  const pageHideListener = () => flush(true);
 
   document.addEventListener("click", clickListener, { capture: true });
-  document.addEventListener("pointerdown", markActivity, { capture: true, passive: true });
-  document.addEventListener("keydown", markActivity, { capture: true });
-  document.addEventListener("scroll", markActivity, { passive: true });
-  document.addEventListener("touchstart", markActivity, { passive: true });
   document.addEventListener("visibilitychange", visibilityListener);
-  window.addEventListener("focus", markActivity);
   window.addEventListener("pagehide", pageHideListener);
-  startHeartbeat();
 
   return {
     trackPageView,
     flush,
     destroy() {
       if (destroyed) return;
-      stopHeartbeat();
       flush(true);
       destroyed = true;
       clearFlushTimer();
       document.removeEventListener("click", clickListener, { capture: true });
-      document.removeEventListener("pointerdown", markActivity, { capture: true });
-      document.removeEventListener("keydown", markActivity, { capture: true });
-      document.removeEventListener("scroll", markActivity);
-      document.removeEventListener("touchstart", markActivity);
       document.removeEventListener("visibilitychange", visibilityListener);
-      window.removeEventListener("focus", markActivity);
       window.removeEventListener("pagehide", pageHideListener);
     },
   };
