@@ -154,7 +154,9 @@ describe("Next shadow runtime contract", () => {
 
     assert.match(consent, /className="analytics-consent-summary"/);
     assert.match(consent, /chỉ khi bạn đồng ý/i);
-    assert.match(consent, /lượt xem.*thao tác.*thời gian.*thiết bị.*nguồn.*khu vực/is);
+    assert.match(consent, /lượt xem.*thao tác.*thời gian.*thiết bị.*nguồn/is);
+    assert.match(consent, /Không ghi nhận vị trí/);
+    assert.doesNotMatch(consent, /khu vực gần đúng/);
     assert.match(consent, /Không fingerprint.*không lưu nội dung biểu mẫu/is);
     assert.match(styles, /\.analytics-consent-actions \.button\s*{[^}]*min-height:\s*44px;/s);
     assert.match(narrowConsent, /\.analytics-consent-summary\s*{[^}]*display:\s*grid;/s);

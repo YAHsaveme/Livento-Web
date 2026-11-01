@@ -93,33 +93,57 @@ test("Studio consent never changes Website analytics preference", async () => {
   assert.equal(marketing.localStorage.getItem("livento.analytics.preference.version"), "2");
 });
 
-test("Studio consent text discloses coarse country/province region", async () => {
-  const source = await readFile(
-    new URL("../src/components/StudioAnalyticsConsent.tsx", import.meta.url),
-    "utf8",
-  );
-  assert.match(source, /khu vực gần đúng/i);
-  assert.match(source, /quốc\s+gia[\s\S]*tỉnh|tỉnh[\s\S]*quốc\s+gia/i);
+const text = async (path: string) =>
+  (await readFile(new URL(path, import.meta.url), "utf8")).replace(/\s+/g, " ");
+
+// analytics-service stores no geography for Studio or website events, so no surface may claim it.
+test("no consent or privacy surface claims approximate location", async () => {
+  for (const path of [
+    "../src/components/StudioAnalyticsConsent.tsx",
+    "../src/site/privacy/WebAnalyticsConsent.tsx",
+    "../../site/components/WebAnalyticsConsent.tsx",
+    "../src/site/pages/LegalPage.tsx",
+    "../public/legal/privacy.html",
+  ]) {
+    const source = await text(path);
+    assert.doesNotMatch(source, /khu vực gần đúng|quốc gia\/tỉnh|tỉnh\/thành phố/i, path);
+    assert.match(source, /Không ghi nhận vị trí/i, path);
+  }
 });
+
 test("privacy notice discloses Studio product-usage analytics in its own section", async () => {
-  const legal = (
-    await readFile(new URL("../src/site/pages/LegalPage.tsx", import.meta.url), "utf8")
-  ).replace(/\s+/g, " ");
+  const legal = await text("../src/site/pages/LegalPage.tsx");
   assert.match(legal, /"Đo lường sử dụng Studio có chấp thuận"/);
   for (const phrase of [
     /đã đăng nhập và chọn Cho phép/,
-    /tạo dự án và chuẩn bị phiên live/,
-    /loại thiết bị/,
-    /thời gian sử dụng đang hoạt động/,
-    /khu vực gần đúng \(quốc gia\/tỉnh\)/,
+    /bắt đầu phiên, đang hoạt động, xem màn hình, dùng tính năng/,
+    /loại thiết bị \(điện thoại, máy tính bảng hoặc máy tính\)/,
     /không thu nội dung dự án, kịch bản, sản phẩm, bình luận/,
-    /không lưu địa chỉ IP thô/,
-    /mã người dùng và mã phiên đã được băm/,
-    /tối đa 90 ngày/,
     /rút lại chấp thuận bất kỳ lúc nào/,
     /Global Privacy Control hoặc Do Not Track/,
   ])
     assert.match(legal, phrase);
+  assert.doesNotMatch(legal, /tối đa 90 ngày|không lưu mã người dùng gốc/);
+});
+
+// Both privacy pages must state the same identifier and retention facts as analytics-service.
+test("LegalPage and public privacy.html carry the same identifier and retention facts", async () => {
+  const legal = await text("../src/site/pages/LegalPage.tsx");
+  const html = await text("../public/legal/privacy.html");
+  for (const fact of [
+    "mã sự kiện ngẫu nhiên",
+    "tính năng đã dùng (tạo dự án, chuẩn bị phiên live)",
+    "mã workspace, thời điểm xảy ra và thời điểm hệ thống nhận",
+    "Mã người dùng và mã phiên trong sự kiện được băm bằng HMAC-SHA256 trước khi lưu",
+    "không lưu địa chỉ IP vào dữ liệu đo lường",
+    "bản ghi chấp thuận lưu mã tài khoản (không băm) cùng trạng thái cho phép hoặc không cho phép, phiên bản chính sách và thời điểm cập nhật",
+    "Dữ liệu sự kiện được giữ 90 ngày kể từ khi ghi nhận, sau đó hệ thống tự động xóa",
+    "việc xóa chạy định kỳ nên có thể diễn ra muộn hơn mốc này một thời gian ngắn",
+    "Bản ghi chấp thuận được giữ trong thời gian tài khoản còn tồn tại và được cập nhật mỗi khi bạn đổi lựa chọn",
+  ]) {
+    assert.ok(legal.includes(fact), `LegalPage thiếu: ${fact}`);
+    assert.ok(html.includes(fact), `privacy.html thiếu: ${fact}`);
+  }
 });
 test("Studio consent endpoint is proxied to analytics-service in local development", async () => {
   const source = await readFile(new URL("../vite.config.ts", import.meta.url), "utf8");

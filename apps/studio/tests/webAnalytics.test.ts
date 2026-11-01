@@ -57,8 +57,9 @@ describe("first-party web analytics privacy contract", () => {
       " ",
     );
     assert.match(consent, /thời gian sử dụng đang hoạt động/);
-    assert.match(consent, /khu vực gần đúng.*tỉnh\/thành phố/);
-    assert.match(consent, /Không fingerprint, không lưu nội dung biểu mẫu/);
+    assert.match(consent, /Không ghi nhận vị trí/);
+    assert.doesNotMatch(consent, /khu vực gần đúng/);
+    assert.match(consent, /không fingerprint, không lưu nội dung biểu mẫu/);
     assert.doesNotMatch(consent, /GPS chính xác|vị trí chính xác|địa chỉ chính xác/);
   });
 
@@ -72,7 +73,8 @@ describe("first-party web analytics privacy contract", () => {
       assert.match(source, /thời gian sử dụng đang hoạt động/);
       assert.match(source, /loại thiết bị/);
       assert.match(source, /nguồn truy cập/);
-      assert.match(source, /khu vực gần đúng/);
+      assert.match(source, /không ghi nhận vị trí/i);
+      assert.doesNotMatch(source, /khu vực gần đúng/);
       assert.match(source, /không fingerprint/i);
       assert.match(source, /không (?:đọc hoặc )?lưu nội dung biểu mẫu/i);
       assert.doesNotMatch(source, /GPS chính xác|vị trí chính xác|địa chỉ chính xác/);
