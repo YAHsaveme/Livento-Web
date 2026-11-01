@@ -82,6 +82,8 @@ export type StudioExperienceProps = {
   onRefresh: () => void;
   avatarCatalog: AvatarCatalogItem[];
   avatarCatalogStatus: "loading" | "ready" | "error";
+  /** false = the workspace has no paid plan, so its own (BYOK) avatars cannot start; undefined = unknown. */
+  byokAllowed?: boolean;
   onRetryAvatarCatalog: () => void;
   ttsVoices: TTSVoiceList;
   onPreviewVoice: (voiceID: string, text: string) => Promise<Blob>;

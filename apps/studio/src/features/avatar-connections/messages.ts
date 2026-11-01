@@ -9,7 +9,11 @@ export const providerHelp = (p: AvatarProvider) =>
   `${p.secret_label} nằm trong phần cài đặt tài khoản hoặc API của ${p.name}. ` +
   `${p.avatar_id_label} lấy ở trang avatar bạn đã tạo hoặc chọn bên ${p.name}.`;
 
+export const PLAN_REQUIRED_TEXT =
+  "Avatar riêng chỉ dành cho workspace đang dùng gói trả phí. Hãy nâng cấp gói để kết nối tài khoản avatar của bạn.";
+
 export const SESSION_AND_FEATURE_CODES: Record<string, string> = {
+  AVATAR_PLAN_REQUIRED: PLAN_REQUIRED_TEXT,
   BYOK_AVATAR_DISABLED: "Tính năng avatar riêng chưa được bật.",
   ACCEPT_TERMS_REQUIRED:
     "Bạn cần tích xác nhận quyền sử dụng tài khoản và điều khoản nhà cung cấp.",

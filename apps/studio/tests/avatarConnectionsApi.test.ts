@@ -27,6 +27,7 @@ const goodForm = () => ({
 
 test("session start: the AVATAR_* codes reach the user through the shared error table and notice", () => {
   for (const code of [
+    "AVATAR_PLAN_REQUIRED",
     "AVATAR_KEY_INVALID",
     "AVATAR_OUT_OF_CREDIT",
     "AVATAR_NOT_FOUND",

@@ -142,6 +142,7 @@ export function parseConnectionList(raw: unknown): ConnectionList {
   const d = obj(raw);
   return {
     max_connections: posInt(d.max_connections),
+    byok_allowed: d.byok_allowed === true, // missing or malformed = not allowed
     providers: arr(d.providers).map(provider),
     connections: arr(d.connections).map(parseConnection),
   };

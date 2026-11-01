@@ -40,6 +40,8 @@ export interface AvatarConnection {
 
 export interface ConnectionList {
   max_connections: number;
+  /** Paid-plan gate: anything but an explicit true from the API means false (fail closed). */
+  byok_allowed: boolean;
   providers: AvatarProvider[];
   connections: AvatarConnection[];
 }

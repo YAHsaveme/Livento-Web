@@ -13,10 +13,10 @@ export const PROVIDER_NAME: Record<AvatarProviderID, string> = {
 };
 
 /** Badge text for a workspace's own (BYOK) avatar; null for platform avatars. */
-export function customAvatarLabel(item: AvatarCatalogItem): string | null {
-  return item.custom === true && item.provider
-    ? `Avatar riêng · ${PROVIDER_NAME[item.provider]}`
-    : null;
+export function customAvatarLabel(item: AvatarCatalogItem, byokAllowed?: boolean): string | null {
+  if (!(item.custom === true && item.provider)) return null;
+  const label = `Avatar riêng · ${PROVIDER_NAME[item.provider]}`;
+  return byokAllowed === false ? `${label} · Cần gói trả phí` : label;
 }
 
 export interface AvatarChoice {

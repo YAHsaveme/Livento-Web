@@ -60,6 +60,15 @@ test("flag: only the exact string true enables", () => {
 test("contract fixtures parse", () => {
   const list = parseConnectionList(fx.list);
   assert.equal(list.max_connections, 5);
+  assert.equal(list.byok_allowed, true);
+  // fail closed: missing or non-boolean never unlocks the forms
+  for (const v of [undefined, null, "true", 1]) {
+    const raw = clone(fx.list);
+    if (v === undefined) delete raw.byok_allowed;
+    else raw.byok_allowed = v;
+    assert.equal(parseConnectionList(raw).byok_allowed, false);
+  }
+  assert.equal(parseConnectionList({ ...clone(fx.list), byok_allowed: false }).byok_allowed, false);
   assert.equal(list.connections[0].secret_hint, "x9Qz");
   assert.equal(list.connections[1].last_checked_at, null);
   assert.equal(list.connections[1].last_check_code, null);
@@ -143,6 +152,7 @@ test("strict avatar / check / delete parsing", () => {
 test("error mapping: every code has Vietnamese text and never echoes the server message", () => {
   const codes = [
     "BYOK_AVATAR_DISABLED",
+    "AVATAR_PLAN_REQUIRED",
     "ACCEPT_TERMS_REQUIRED",
     "AVATAR_PROVIDER_NOT_AVAILABLE",
     "AVATAR_CONNECTION_LIMIT",
@@ -324,7 +334,7 @@ test("no browser storage, logging, analytics or URL use of the key anywhere in t
 test("panel is gated by the flag and role, and every field has a label", () => {
   assert.match(panel, /return ON \? <Inner key=\{props\.tenantID\} \{\.\.\.props\} \/> : null;/);
   assert.match(panel, /if \(!canRead\) return null;/);
-  assert.match(panel, /canWrite && \(\s*<AddConnectionForm/);
+  assert.match(panel, /canWrite && allowed && \(\s*<AddConnectionForm/);
   assert.match(panel, /if \(busy \|\| !canWrite/);
   const inputs = panel.match(/<(input|select)\b/g)?.length ?? 0;
   const labels = panel.match(/<label\b/g)?.length ?? 0;
@@ -603,6 +613,9 @@ test("catalog: own BYOK avatars get a label; platform avatars keep their shape",
     ],
   });
   assert.ok(!("provider" in platform) && !("custom" in platform));
+  assert.equal(customAvatarLabel(own, false), "Avatar riêng · Simli · Cần gói trả phí");
+  assert.equal(customAvatarLabel(own, true), "Avatar riêng · Simli");
+  assert.equal(customAvatarLabel(platform, false), null);
   assert.equal(customAvatarLabel(platform), null);
   assert.equal(customAvatarLabel(own), "Avatar riêng · Simli");
   assert.equal(customAvatarLabel(odd), null); // unknown provider: still listed, no badge

@@ -643,6 +643,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
               creatingNew={creatingNew}
               avatarCatalog={props.avatarCatalog}
               avatarCatalogStatus={props.avatarCatalogStatus}
+              byokAllowed={props.byokAllowed}
               onRetryCatalog={props.onRetryAvatarCatalog}
               ttsVoices={props.ttsVoices}
               onPreviewVoice={props.onPreviewVoice}
