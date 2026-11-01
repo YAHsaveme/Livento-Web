@@ -450,31 +450,37 @@ function AvatarSection(props: {
                 {providerOf(props.providers, a.provider)?.avatar_id_label ?? "Mã avatar"}:{" "}
                 <code>{a.avatar_id}</code>
               </p>
-              {canWrite && !a.available && choices.length > 0 && (
-                <div className="avatar-connections__actions">
-                  <label>
-                    Kết nối khác
-                    <select
-                      value={selected}
-                      onChange={(e) => props.setRelink({ ...props.relink, [a.id]: e.target.value })}
+              {canWrite &&
+                !a.available &&
+                (a.unavailable_reason === "connection_deleted" ||
+                  a.unavailable_reason === "connection_invalid") &&
+                choices.length > 0 && (
+                  <div className="avatar-connections__actions">
+                    <label>
+                      Kết nối khác
+                      <select
+                        value={selected}
+                        onChange={(e) =>
+                          props.setRelink({ ...props.relink, [a.id]: e.target.value })
+                        }
+                      >
+                        {choices.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      className="action-button secondary"
+                      disabled={busy || !selected}
+                      onClick={() => props.onRelink(a, selected)}
                     >
-                      {choices.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button
-                    type="button"
-                    className="action-button secondary"
-                    disabled={busy || !selected}
-                    onClick={() => props.onRelink(a, selected)}
-                  >
-                    Gắn lại
-                  </button>
-                </div>
-              )}
+                      Gắn lại
+                    </button>
+                  </div>
+                )}
               {canWrite && confirm !== a.id && (
                 <button
                   type="button"

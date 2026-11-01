@@ -45,7 +45,8 @@ export interface DeleteResult {
 }
 
 export type AvatarGender = "male" | "female" | "neutral";
-export type UnavailableReason = "connection_deleted" | "connection_invalid" | "avatar_retired";
+export type UnavailableReason =
+  "connection_deleted" | "connection_invalid" | "avatar_hidden" | "avatar_retired";
 
 export interface ByokAvatar {
   id: string;

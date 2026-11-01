@@ -1,6 +1,15 @@
 import type { AvatarCatalogItem, StreamCastMember, TTSVoice } from "../../types";
 
 /** What a merchant picked for one host in one session: the avatar and the voice that goes with it. */
+const PROVIDER_NAME = { lemonslice: "LemonSlice", simli: "Simli", bithuman: "bitHuman" } as const;
+
+/** Badge text for a workspace's own (BYOK) avatar; null for platform avatars. */
+export function customAvatarLabel(item: AvatarCatalogItem): string | null {
+  return item.custom === true && item.provider
+    ? `Avatar riêng · ${PROVIDER_NAME[item.provider]}`
+    : null;
+}
+
 export interface AvatarChoice {
   avatar_catalog_id: string;
   voice_id: string;

@@ -32,6 +32,8 @@ import {
   reasonText,
   SESSION_AND_FEATURE_CODES,
 } from "../src/features/avatar-connections/messages.ts";
+import { parseAvatarCatalog } from "../src/api/avatarCatalog.ts";
+import { customAvatarLabel } from "../src/features/avatar-picker/logic.ts";
 import { workspaceCapabilities } from "../src/components/workspace/workspaceCapabilities.ts";
 
 const fx = JSON.parse(
@@ -337,4 +339,45 @@ test("Studio build arg exists and is off by default", () => {
   const docker = read("../../../deployments/studio/Dockerfile");
   assert.match(docker, /^ARG VITE_BYOK_AVATAR_ENABLED=$/m);
   assert.match(docker, /^ENV VITE_BYOK_AVATAR_ENABLED=\$\{VITE_BYOK_AVATAR_ENABLED\}$/m);
+});
+
+test("avatar_hidden is a known unavailable reason; unknown reasons stay a bad answer", () => {
+  const hidden = { ...fx.avatar, unavailable_reason: "avatar_hidden" };
+  assert.equal(parseAvatar(hidden).unavailable_reason, "avatar_hidden");
+  assert.equal(reasonText("avatar_hidden"), "Avatar đang bị ẩn");
+  assert.throws(() => parseAvatar({ ...fx.avatar, unavailable_reason: "other" }), {
+    code: "BAD_SHAPE",
+  });
+  assert.match(
+    read("../src/components/AvatarConnectionsPanel.tsx"),
+    /unavailable_reason === "connection_deleted"/,
+  );
+});
+
+test("catalog: own BYOK avatars get a label; platform avatars keep their shape", () => {
+  const base = {
+    id: "a1",
+    slug: "s",
+    display_name: "N",
+    gender: "female",
+    language: "vi",
+    sample_line: "x",
+    tier: "standard",
+    eligible: true,
+  };
+  const [platform, own, odd] = parseAvatarCatalog({
+    avatars: [
+      base,
+      { ...base, id: "a2", provider: "simli", custom: true },
+      { ...base, id: "a3", provider: "heygen", custom: true },
+    ],
+  });
+  assert.ok(!("provider" in platform) && !("custom" in platform));
+  assert.equal(customAvatarLabel(platform), null);
+  assert.equal(customAvatarLabel(own), "Avatar riêng · Simli");
+  assert.equal(customAvatarLabel(odd), null); // unknown provider: still listed, no badge
+  assert.equal(
+    parseAvatarCatalog({ avatars: [{ ...base, custom: false, provider: "simli" }] })[0].custom,
+    undefined,
+  );
 });

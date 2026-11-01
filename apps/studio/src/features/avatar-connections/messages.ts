@@ -65,6 +65,7 @@ export const statusText = (status: string) => STATUS_TEXT[status] ?? status;
 const REASON_TEXT: Record<string, string> = {
   connection_deleted: "Kết nối đã bị xóa",
   connection_invalid: "Khóa của kết nối không hợp lệ",
+  avatar_hidden: "Avatar đang bị ẩn",
   avatar_retired: "Avatar đã ngừng dùng",
 };
 export const reasonText = (reason: string | undefined) =>

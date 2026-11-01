@@ -177,6 +177,9 @@ export interface AvatarCatalogItem {
   suggested_voice_id?: string;
   eligible: boolean;
   locked_reason?: string;
+  // Only a workspace's own BYOK avatar carries these (platform avatars keep the old shape).
+  provider?: "lemonslice" | "simli" | "bithuman";
+  custom?: true;
 }
 
 export type StreamCastRole = "primary" | "cohost";

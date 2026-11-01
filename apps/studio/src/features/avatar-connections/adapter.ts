@@ -59,7 +59,12 @@ export const PROVIDER_IDS = ["lemonslice", "simli", "bithuman"] as const;
 const STATUSES = ["unverified", "valid", "invalid", "revoked"] as const;
 const CHECK_CODES = ["ok", "invalid_key", "not_found", "unknown", "provider_error"] as const;
 const GENDERS = ["male", "female", "neutral"] as const;
-const UNAVAILABLE = ["connection_deleted", "connection_invalid", "avatar_retired"] as const;
+const UNAVAILABLE = [
+  "connection_deleted",
+  "connection_invalid",
+  "avatar_hidden",
+  "avatar_retired",
+] as const;
 
 const provider = (v: unknown): AvatarProvider => {
   const r = obj(v);
