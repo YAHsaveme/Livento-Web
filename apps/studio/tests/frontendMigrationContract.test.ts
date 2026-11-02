@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import {
   footerNavigation,
@@ -13,6 +13,7 @@ import {
   routePaths,
   shadowRouteStatus,
 } from "@livento/web-contract";
+import { publicSiteHref, resolvePublicSiteOrigin } from "../src/site/publicSite.ts";
 
 describe("frontend strangler contract", () => {
   it("keeps dependency review scoped to both frontend apps", () => {
@@ -154,4 +155,125 @@ it("provider radios retain native sizing and inline labels within existing billi
   assert.match(source, /fieldset className="billing-provider-options"/);
   assert.match(css, /\.billing-action \.billing-provider-options input\s*\{[^}]*width:\s*auto;[^}]*height:\s*auto;[^}]*padding:\s*0;[^}]*outline:\s*revert;/);
   assert.match(css, /\.billing-action \.billing-provider-options label\s*\{[^}]*display:\s*flex;[^}]*align-items:\s*center;/);
+});
+
+describe("Studio to current Homepage routing", () => {
+  it("uses the Next Site dev port instead of the Vite root on loopback", () => {
+    assert.equal(
+      resolvePublicSiteOrigin({ currentOrigin: "http://127.0.0.1:5173", isDev: true }),
+      "http://127.0.0.1:4180",
+    );
+    assert.equal(
+      resolvePublicSiteOrigin({ currentOrigin: "http://localhost:4173", isDev: true }),
+      "http://localhost:4180",
+    );
+  });
+
+  it("prefers an explicit safe Site origin and keeps production on the canonical Homepage", () => {
+    assert.equal(
+      resolvePublicSiteOrigin({
+        currentOrigin: "http://127.0.0.1:5173",
+        configuredOrigin: "http://127.0.0.1:4194",
+        isDev: true,
+      }),
+      "http://127.0.0.1:4194",
+    );
+    assert.equal(
+      resolvePublicSiteOrigin({ currentOrigin: "https://studio.livento.id.vn", isDev: false }),
+      "https://livento.id.vn",
+    );
+  });
+
+  it("builds Homepage links on the Site runtime and Brand consumes the helper", () => {
+    assert.equal(
+      publicSiteHref("/#pricing", {
+        currentOrigin: "http://127.0.0.1:5173",
+        isDev: true,
+      }),
+      "http://127.0.0.1:4180/#pricing",
+    );
+    const brand = readFileSync("src/site/components/Brand.tsx", "utf8");
+    const layout = readFileSync("src/components/layout.tsx", "utf8");
+    assert.match(brand, /publicSiteHref\(routePaths\.home\)/);
+    assert.doesNotMatch(brand, /href=\{routePaths\.home\}/);
+    assert.match(layout, /className="brand-lockup" href=\{publicSiteHref\(\)\}/);
+    assert.doesNotMatch(layout, /className="brand-lockup" href="\/"/);
+  });
+});
+
+describe("Studio mobile primary navigation ownership", () => {
+  const customerReady = readFileSync("src/styles/_customer-ready.scss", "utf8");
+  const mobile = readFileSync(
+    "src/components/studio/guided-studio/_media-max-width-700px.scss",
+    "utf8",
+  );
+  const railSelector = ".app-shell .sidebar-navigation-region .module-nav {";
+
+  it("lets the responsive rail override the base overflow at equal specificity, later in source", () => {
+    const base = customerReady.indexOf(railSelector);
+    assert.ok(base >= 0, "base rail rule missing");
+    assert.match(customerReady.slice(base, base + 120), /overflow:\s*visible/);
+    const responsive = customerReady.indexOf(railSelector, base + railSelector.length);
+    assert.ok(responsive > base, "responsive rail rule must follow the base rule");
+    const block = customerReady.slice(responsive, customerReady.indexOf("}", responsive));
+    assert.match(block, /overflow-x:\s*auto/);
+    assert.match(block, /overflow-y:\s*hidden/);
+    assert.match(block, /min-width:\s*0/);
+    assert.doesNotMatch(
+      customerReady,
+      /\.app-shell \.module-nav \{[^}]*overflow-x:\s*auto/,
+      "lower-specificity overflow rule would lose to the base rule",
+    );
+  });
+
+  it("keeps the rail in its own grid cell with safe scroll padding and 44px tabs", () => {
+    assert.match(customerReady, /grid-template-columns:\s*minmax\(0,\s*1fr\)\s*auto/);
+    assert.match(mobile, /scroll-padding-inline:\s*8px/);
+    assert.match(mobile, /padding-inline-end:\s*12px/);
+    assert.match(mobile, /min-width:\s*44px/);
+    assert.match(mobile, /@media \(max-width: 359px\)[\s\S]*\.nav-item\.active[\s\S]*width:\s*44px/);
+    assert.doesNotMatch(mobile, /z-index:\s*\d+;[^}]*module-nav/);
+  });
+
+  it("keeps the Advanced popup inside the viewport and the active tab inside the rail", () => {
+    assert.match(mobile, /\.advanced-nav > div \{\s*width:\s*min\(260px,\s*calc\(100vw - 76px\)\)/);
+    const layout = readFileSync("src/components/layout.tsx", "utf8");
+    assert.match(layout, /ref=\{moduleNavRef\} className="module-nav"/);
+    assert.match(layout, /rail\.scrollLeft/);
+    assert.match(layout, /aria-current=\{navigationItem\.key === activeModule \? "page" : undefined\}/);
+  });
+
+  it("reflows analytics metric choices instead of hiding them in an off-screen scroller", () => {
+    const analytics = readFileSync("src/styles/_analytics-operational-card-header.scss", "utf8");
+    const mediaAt = analytics.indexOf("@media (max-width: 700px)");
+    assert.ok(mediaAt > 0, "analytics mobile media block missing");
+    const media = analytics.slice(mediaAt);
+    assert.match(media, /\.analytics-metric-select \{[^}]*display:\s*grid/);
+    assert.match(media, /repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+    assert.match(media, /overflow:\s*visible/);
+    assert.match(media, /min-height:\s*44px/);
+    assert.match(media, /white-space:\s*normal/);
+  });
+
+  it("covers hit-testing in the browser audit and drops the temporary diagnostic", () => {
+    const audit = readFileSync("tools/mobile-visibility-audit.cjs", "utf8");
+    assert.match(audit, /assertPrimaryNavHitTesting\(page, width\)/);
+    assert.match(audit, /'Studio', 'Người dẫn AI', 'Sản phẩm', 'Kết quả', 'Cài đặt'/);
+    assert.match(audit, /elementFromPoint/);
+    assert.match(audit, /assertOpenMenuHitTesting\(page, '\.advanced-nav > div'/);
+    assert.match(audit, /assertOpenMenuHitTesting\(page, '\.mobile-topbar-actions'/);
+    assert.equal(existsSync("tools/.debug-nav.cjs"), false);
+  });
+
+  it("shows all primary labels in an independent phone row and supports menu Escape", () => {
+    const correction = customerReady.slice(customerReady.indexOf("/* Give primary navigation"));
+    assert.match(correction, /grid-template-columns:\s*repeat\(5,\s*minmax\(0,\s*1fr\)\)/);
+    assert.match(correction, /grid-row:\s*2/);
+    assert.match(correction, /\.nav-item\.active span\s*\{[^}]*display:\s*block/);
+    const layout = readFileSync("src/components/layout.tsx", "utf8");
+    assert.match(layout, /event\.key !== "Escape"/);
+    assert.match(layout, /event\.currentTarget\.open = false/);
+    assert.match(layout, /:scope > summary/);
+    assert.equal((layout.match(/onKeyDown=\{dismissDisclosure\}/g) || []).length, 3);
+  });
 });

@@ -194,3 +194,11 @@ test("mobile Studio opens one semantic assistant root from the TopBar menu witho
   assert.equal((chat.match(/ref=\{rootRef\}/g) ?? []).length, 1);
   assert.match(chat, /aria-label=\{assistantPresentation\.identity\}/);
 });
+
+test("logout visual ownership is consolidated with compact action sizing", () => {
+  const owner = read("../src/styles/_ui-polish.scss");
+  assert.doesNotMatch(read("../src/styles/_customer-ready.scss") + read("../src/styles/_empty-state.scss"), /sidebar-account-logout/);
+  assert.match(owner, /--sidebar-action-size:\s*2.75rem/);
+  assert.match(owner, /\.sidebar-account-actions \.sidebar-account-logout/);
+  assert.match(owner, /\.sidebar-account-logout span\s*\{[^}]*display:\s*none/s);
+});
