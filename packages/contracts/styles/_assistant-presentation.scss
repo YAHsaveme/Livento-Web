@@ -198,12 +198,15 @@
     );
   }
 
-  /* RECONSTRUCTED (no D: evidence for lines 201-794 of the final file): panel content and the
-     code-native LIVO core are rebuilt from the 3ca shell rules and the approved LIVO contract. */
+  .assistant-header .assistant-core {
+    width: calc(var(--lv-space-4) * 13);
+    height: calc(var(--lv-space-4) * 13);
+    animation: none;
+  }
+
   .assistant-heading {
     display: grid;
     gap: calc(var(--lv-space-4) * 3 / 4);
-    min-width: 0;
   }
   .assistant-header strong {
     font-size: 0.95rem;
@@ -211,19 +214,19 @@
   }
   .assistant-header small {
     color: var(--lv-mist);
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     line-height: 1.4;
   }
   .assistant-status {
     display: inline-flex;
     align-items: center;
-    gap: calc(var(--lv-space-4) * 3 / 2);
+    gap: calc(var(--lv-space-4) * 6 / 4);
   }
   .assistant-status i {
     width: calc(var(--lv-space-4) * 7 / 4);
     height: calc(var(--lv-space-4) * 7 / 4);
     border-radius: 50%;
-    background: var(--assistant-ice);
+    background: var(--lv-mist);
     box-shadow: var(--assistant-status-depth);
   }
   .assistant-header button {
@@ -232,252 +235,15 @@
     width: var(--assistant-action-size);
     height: var(--assistant-action-size);
     padding: 0;
-    border: calc(var(--lv-space-4) / 4) solid color-mix(in srgb, var(--lv-mist) 22%, transparent);
+    border: calc(var(--lv-space-4) * 1 / 4) solid
+      color-mix(in srgb, var(--lv-mist) 22%, transparent);
     border-radius: var(--lv-space-12);
     background: color-mix(in srgb, var(--lv-white) 6%, transparent);
     color: var(--lv-white);
   }
 
-  /* LIVO core: one code-native crystalline orb shared by launcher and header. Layer order follows
-     assistantPresentation.spatialLayers: halo, rear orbit, glass, inner core, light, caustic,
-     front orbit, then the face (base capsule eyes plus narrow / smile / low variants). */
-  .assistant-core {
-    position: relative;
-    display: block;
-    grid-area: 1 / 1;
-    width: 100%;
-    height: 100%;
-    aspect-ratio: 1 / 1;
-    border-radius: 50%;
-    pointer-events: none;
-    isolation: isolate;
-    animation: assistant-float var(--assistant-float-duration) var(--assistant-float-easing)
-      infinite;
-  }
-  .assistant-core > span {
-    position: absolute;
-    display: block;
-    pointer-events: none;
-  }
-  .assistant-core-halo {
-    inset: -24%;
-    border-radius: 50%;
-    background: radial-gradient(
-      circle at 50% 50%,
-      color-mix(in srgb, var(--assistant-electric-blue) 46%, transparent),
-      color-mix(in srgb, var(--assistant-cobalt) 24%, transparent) 46%,
-      transparent 70%
-    );
-    filter: blur(calc(var(--lv-space-4) * 3));
-    opacity: 0.72;
-    animation: assistant-pulse var(--assistant-pulse-duration) var(--lv-motion-ease-out) infinite;
-  }
-  .assistant-core-orbit {
-    inset: 4% -18%;
-    border-radius: 50%;
-    border: calc(var(--lv-space-4) / 2) solid transparent;
-    border-top-color: color-mix(in srgb, var(--assistant-ice) 88%, transparent);
-    border-left-color: color-mix(in srgb, var(--assistant-luminous-blue) 46%, transparent);
-    border-right-color: color-mix(in srgb, var(--assistant-luminous-blue) 46%, transparent);
-    rotate: -22deg;
-    filter: drop-shadow(
-      0 0 var(--lv-space-4) color-mix(in srgb, var(--assistant-luminous-blue) 62%, transparent)
-    );
-    animation: assistant-orbit var(--assistant-orbit-duration) var(--assistant-float-easing)
-      infinite;
-  }
-  .assistant-core-orbit-rear {
-    clip-path: inset(0 0 50% 0);
-    opacity: 0.62;
-  }
-  .assistant-core-orbit-front {
-    clip-path: inset(50% 0 0 0);
-    animation-direction: reverse;
-  }
-  .assistant-core-glass {
-    inset: 0;
-    border-radius: 50%;
-    border: var(--assistant-hairline) solid color-mix(in srgb, var(--assistant-ice) 52%, transparent);
-    background:
-      radial-gradient(
-        circle at 50% 52%,
-        transparent 56%,
-        color-mix(in srgb, var(--assistant-luminous-blue) 30%, transparent) 100%
-      ),
-      radial-gradient(
-        circle at 34% 26%,
-        color-mix(in srgb, var(--assistant-ice) 34%, transparent),
-        transparent 38%
-      ),
-      linear-gradient(
-        160deg,
-        var(--assistant-glass-navy),
-        var(--assistant-deep-navy) 56%,
-        var(--assistant-night-navy)
-      );
-    box-shadow:
-      var(--assistant-launcher-depth),
-      inset 0 calc(-1 * var(--lv-space-4) * 3 / 2) calc(var(--lv-space-4) * 5 / 2)
-        color-mix(in srgb, var(--assistant-space-black) 62%, transparent),
-      inset 0 calc(var(--lv-space-4) / 2) var(--lv-space-4)
-        color-mix(in srgb, var(--assistant-ice) 28%, transparent);
-  }
-  .assistant-core-inner {
-    inset: 12%;
-    border-radius: 50%;
-    background:
-      radial-gradient(
-        circle at 28% 30%,
-        color-mix(in srgb, var(--lv-white) 84%, transparent) 0 0.04rem,
-        transparent 0.1rem
-      ),
-      radial-gradient(
-        circle at 72% 24%,
-        color-mix(in srgb, var(--assistant-ice) 70%, transparent) 0 0.03rem,
-        transparent 0.09rem
-      ),
-      radial-gradient(
-        circle at 66% 74%,
-        color-mix(in srgb, var(--assistant-luminous-blue) 70%, transparent) 0 0.03rem,
-        transparent 0.09rem
-      ),
-      radial-gradient(
-        circle at 50% 62%,
-        var(--assistant-night-navy),
-        var(--assistant-space-black) 78%
-      );
-    box-shadow: inset 0 0 calc(var(--lv-space-4) * 3)
-      color-mix(in srgb, var(--assistant-space-black) 80%, transparent);
-  }
-  .assistant-core-light {
-    inset: 8% 24% 56% 12%;
-    border-radius: 50%;
-    background: linear-gradient(
-      160deg,
-      color-mix(in srgb, var(--lv-white) 64%, transparent),
-      transparent 82%
-    );
-    rotate: -18deg;
-    filter: blur(calc(var(--lv-space-4) / 2));
-  }
-  .assistant-core-caustic {
-    inset: 58% 8% 6% 40%;
-    border-radius: 50%;
-    background: radial-gradient(
-      ellipse at 40% 20%,
-      color-mix(in srgb, var(--assistant-luminous-blue) 72%, transparent),
-      transparent 70%
-    );
-    mix-blend-mode: screen;
-    opacity: 0.6;
-  }
-  .assistant-core-face {
-    inset: 0;
-    translate: calc(var(--assistant-gaze-x) * var(--assistant-gaze-range-x))
-      calc(var(--assistant-gaze-y) * var(--assistant-gaze-range-y));
-  }
-  .assistant-core-face::before,
-  .assistant-core-face::after {
-    content: "";
-    position: absolute;
-    top: 38%;
-    width: 13%;
-    height: 25%;
-    border-radius: 62.5rem;
-    background: linear-gradient(
-      180deg,
-      var(--lv-white),
-      var(--assistant-ice) 72%,
-      var(--assistant-luminous-blue)
-    );
-    box-shadow: 0 0 calc(var(--lv-space-4) * 2)
-      color-mix(in srgb, var(--assistant-ice) 72%, transparent);
-    transform-origin: 50% 50%;
-    animation: assistant-blink var(--assistant-blink-duration) ease-in-out infinite;
-  }
-  .assistant-core-face::before {
-    left: 32%;
-  }
-  .assistant-core-face::after {
-    right: 32%;
-  }
-  /* Exactly one face variant is visible per mascot state (assistantPresentation.mascot). */
-  .assistant-core-face-narrow,
-  .assistant-core-face-smile,
-  .assistant-core-face-low {
-    opacity: 0;
-  }
-  .assistant-core-face-narrow::before,
-  .assistant-core-face-narrow::after {
-    top: 44%;
-    height: 12%;
-  }
-  .assistant-core-face-smile::before,
-  .assistant-core-face-smile::after {
-    top: 42%;
-    height: 14%;
-    border-radius: 62.5rem 62.5rem 0 0;
-    background: transparent;
-    box-shadow: 0 calc(-1 * var(--lv-space-4) / 4) calc(var(--lv-space-4) * 2)
-      color-mix(in srgb, var(--assistant-ice) 60%, transparent);
-    border: calc(var(--lv-space-4) * 3 / 4) solid var(--lv-white);
-    border-bottom: 0;
-  }
-  .assistant-core-face-low::before,
-  .assistant-core-face-low::after {
-    top: 50%;
-    height: 18%;
-    opacity: 0.76;
-  }
-  &[data-assistant-mascot="thinking"] {
-    .assistant-core-face {
-      opacity: 0;
-    }
-    .assistant-core-face-narrow {
-      opacity: 1;
-    }
-    .assistant-core-orbit {
-      animation-duration: calc(var(--assistant-orbit-duration) / 4);
-    }
-  }
-  &[data-assistant-mascot="success"] {
-    .assistant-core-face {
-      opacity: 0;
-    }
-    .assistant-core-face-smile {
-      opacity: 1;
-    }
-  }
-  &[data-assistant-mascot="error"] {
-    .assistant-core-face {
-      opacity: 0;
-    }
-    .assistant-core-face-low {
-      opacity: 1;
-    }
-    .assistant-core-halo {
-      background: radial-gradient(
-        circle at 50% 50%,
-        color-mix(in srgb, var(--lv-live-night) 28%, transparent),
-        color-mix(in srgb, var(--assistant-cobalt) 18%, transparent) 46%,
-        transparent 70%
-      );
-    }
-  }
-  &[data-assistant-mascot="speaking"] .assistant-core-halo {
-    animation-duration: var(--assistant-speaking-duration);
-  }
-  &[data-assistant-mascot="listening"] .assistant-core-orbit {
-    animation-duration: calc(var(--assistant-orbit-duration) / 2);
-  }
-  &[data-assistant-mascot="handoff"] .assistant-core {
-    opacity: 0.6;
-  }
-  .assistant-header .assistant-core-caustic {
-    display: none;
-  }
-
   .assistant-messages {
+    overscroll-behavior: contain;
     display: flex;
     flex-direction: column;
     gap: var(--lv-space-12);
@@ -486,6 +252,7 @@
     overflow-y: auto;
     scrollbar-color: color-mix(in srgb, var(--lv-mist) 44%, transparent) transparent;
   }
+
   .assistant-intro {
     display: grid;
     gap: calc(var(--lv-space-4) * 7 / 4);
@@ -502,24 +269,26 @@
     line-height: 1.55;
   }
   .assistant-intro .assistant-welcome {
-    padding: var(--lv-space-12);
-    border: calc(var(--lv-space-4) / 4) solid color-mix(in srgb, var(--lv-mist) 18%, transparent);
-    border-radius: var(--lv-space-16) var(--lv-space-16) var(--lv-space-16) calc(var(--lv-space-4) * 3 / 2);
+    padding: var(--lv-space-12) var(--lv-space-12);
+    border: calc(var(--lv-space-4) * 1 / 4) solid
+      color-mix(in srgb, var(--lv-mist) 18%, transparent);
+    border-radius: var(--lv-space-16) var(--lv-space-16) var(--lv-space-16)
+      calc(var(--lv-space-4) * 6 / 4);
     background: color-mix(in srgb, var(--lv-white) 6.5%, transparent);
     color: var(--lv-white);
   }
   .assistant-prompts {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--lv-space-8);
-    margin-top: var(--lv-space-8);
+    gap: calc(var(--lv-space-4) * 8 / 4);
+    margin-top: calc(var(--lv-space-4) * 8 / 4);
   }
   .assistant-prompts button,
   .assistant-error button,
   .assistant-error a,
   .assistant-handoff a {
-    min-height: var(--assistant-action-size);
-    border: calc(var(--lv-space-4) / 4) solid color-mix(in srgb, var(--lv-mist) 26%, transparent);
+    border: calc(var(--lv-space-4) * 1 / 4) solid
+      color-mix(in srgb, var(--lv-mist) 26%, transparent);
     border-radius: var(--lv-space-12);
     background: color-mix(in srgb, var(--lv-mist) 10%, transparent);
     color: var(--lv-white);
@@ -528,12 +297,13 @@
     font-weight: 700;
   }
   .assistant-prompts button {
-    padding: calc(var(--lv-space-4) * 9 / 4) calc(var(--lv-space-4) * 5 / 2);
+    padding: calc(var(--lv-space-4) * 9 / 4) calc(var(--lv-space-4) * 10 / 4);
     text-align: left;
   }
   .assistant-prompts button:disabled {
     opacity: 0.55;
   }
+
   .assistant-message {
     display: grid;
     gap: calc(var(--lv-space-4) * 5 / 4);
@@ -544,7 +314,7 @@
   }
   .assistant-message > span {
     color: var(--lv-mist);
-    font-size: 0.7rem;
+    font-size: 0.66rem;
     font-weight: 800;
   }
   .assistant-message.is-customer > span {
@@ -559,11 +329,13 @@
     font-size: 0.82rem;
     line-height: 1.55;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
   .assistant-message.is-customer p {
     background: var(--lv-mist);
     color: var(--lv-navy);
   }
+
   .assistant-typing {
     display: flex;
     align-items: center;
@@ -580,8 +352,8 @@
     height: calc(var(--lv-space-4) * 5 / 4);
     border-radius: 50%;
     background: var(--lv-mist);
-    animation: assistant-dot var(--assistant-typing-duration) var(--assistant-float-easing)
-      infinite alternate;
+    animation: assistant-dot var(--assistant-typing-duration) var(--assistant-float-easing) infinite
+      alternate;
   }
   .assistant-typing i:nth-child(2) {
     animation-delay: var(--assistant-dot-delay);
@@ -589,6 +361,7 @@
   .assistant-typing i:nth-child(3) {
     animation-delay: calc(2 * var(--assistant-dot-delay));
   }
+
   .assistant-error,
   .assistant-handoff {
     display: grid;
@@ -599,7 +372,7 @@
   }
   .assistant-error {
     background: color-mix(in srgb, var(--lv-live-night) 14%, var(--lv-night-1));
-    border: calc(var(--lv-space-4) / 4) solid var(--lv-live-night);
+    border: calc(var(--lv-space-4) * 1 / 4) solid var(--lv-live-night);
   }
   .assistant-error button {
     display: inline-flex;
@@ -610,44 +383,50 @@
     padding: 0 var(--lv-space-12);
   }
   .assistant-handoff {
-    border: calc(var(--lv-space-4) / 4) solid color-mix(in srgb, var(--lv-mist) 30%, transparent);
+    border: calc(var(--lv-space-4) * 1 / 4) solid
+      color-mix(in srgb, var(--lv-mist) 30%, transparent);
   }
   .assistant-error a,
   .assistant-handoff a {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: calc(var(--lv-space-4) * 3 / 2);
+    gap: calc(var(--lv-space-4) * 6 / 4);
     padding: 0 var(--lv-space-12);
     text-decoration: none;
   }
+
   .assistant-composer {
+    min-width: 0;
     display: grid;
     gap: calc(var(--lv-space-4) * 7 / 4);
     padding: var(--lv-space-12);
-    border-top: calc(var(--lv-space-4) / 4) solid color-mix(in srgb, var(--lv-mist) 18%, transparent);
+    border-top: calc(var(--lv-space-4) * 1 / 4) solid
+      color-mix(in srgb, var(--lv-mist) 18%, transparent);
     background: color-mix(in srgb, var(--lv-navy) 34%, transparent);
   }
   .assistant-composer > label {
     color: var(--lv-white);
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     font-weight: 750;
   }
   .assistant-composer > div {
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--assistant-action-size);
-    gap: var(--lv-space-8);
+    gap: calc(var(--lv-space-4) * 8 / 4);
   }
   .assistant-composer textarea {
-    min-width: 0;
-    padding: calc(var(--lv-space-4) * 5 / 2) calc(var(--lv-space-4) * 11 / 4);
+    max-height: 8rem;
+    padding: calc(var(--lv-space-4) * 10 / 4) calc(var(--lv-space-4) * 11 / 4);
     resize: none;
-    border: calc(var(--lv-space-4) / 4) solid color-mix(in srgb, var(--lv-mist) 32%, transparent);
+    scroll-margin-block: var(--lv-space-16);
+    border: calc(var(--lv-space-4) * 1 / 4) solid
+      color-mix(in srgb, var(--lv-mist) 32%, transparent);
     border-radius: var(--lv-space-12);
     background: color-mix(in srgb, var(--lv-navy) 76%, transparent);
     color: var(--lv-white);
     font: inherit;
-    font-size: 0.82rem;
+    font-size: 1rem;
     line-height: 1.45;
     caret-color: var(--lv-mist);
   }
@@ -681,13 +460,14 @@
   }
   .assistant-composer > small {
     color: var(--lv-mist);
-    font-size: 0.7rem;
+    font-size: 0.66rem;
     line-height: 1.4;
   }
+
   .support-trigger-label {
     position: absolute;
-    width: 1px;
-    height: 1px;
+    width: calc(var(--lv-space-4) * 1 / 4);
+    height: calc(var(--lv-space-4) * 1 / 4);
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
@@ -695,6 +475,7 @@
 
   @media (hover: hover) and (pointer: fine) {
     .assistant-launcher:hover {
+      opacity: 1;
       transform: var(--assistant-hover-transform);
     }
     .assistant-prompts button:hover,
@@ -704,6 +485,320 @@
     }
   }
 
+  /* Approved LIVO Face identity: cinematic glass shell, starfield core and split orbit depth. */
+  .assistant-core {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    border-radius: 50%;
+    isolation: isolate;
+    pointer-events: none;
+    animation: assistant-float var(--assistant-float-duration) var(--assistant-float-easing)
+      infinite;
+  }
+  .assistant-core > span {
+    position: absolute;
+    display: block;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    pointer-events: none;
+    border-radius: 50%;
+  }
+  .assistant-core-halo {
+    box-shadow: var(--assistant-launcher-depth);
+    z-index: -2;
+    inset: -20%;
+    opacity: 0.56;
+    // Bloom fades from inside the shell so no separate outer button ring reads at 64px.
+    background:
+      radial-gradient(
+        ellipse,
+        color-mix(in srgb, var(--assistant-luminous-blue) 30%, transparent) 30%,
+        transparent 58%
+      ),
+      radial-gradient(
+        ellipse,
+        color-mix(in srgb, var(--assistant-electric-blue) 16%, transparent) 36%,
+        transparent 70%
+      );
+    filter: blur(calc(var(--lv-space-4) * 3 / 4));
+  }
+  .assistant-core-orbit {
+    border: calc(var(--assistant-hairline) * 3) solid
+      color-mix(in srgb, var(--assistant-ice) 62%, transparent);
+    border-inline-end-color: color-mix(in srgb, var(--assistant-luminous-blue) 14%, transparent);
+    background: linear-gradient(
+      176deg,
+      color-mix(in srgb, var(--assistant-ice) 20%, transparent),
+      transparent 38% 62%,
+      color-mix(in srgb, var(--assistant-electric-blue) 12%, transparent)
+    );
+    box-shadow:
+      0 0 calc(var(--lv-space-4) * 2)
+        color-mix(in srgb, var(--assistant-luminous-blue) 54%, transparent),
+      inset 0 0 calc(var(--lv-space-4) * 3 / 4)
+        color-mix(in srgb, var(--assistant-ice) 36%, transparent);
+    animation: assistant-orbit var(--assistant-orbit-duration) var(--assistant-float-easing)
+      infinite;
+  }
+  .assistant-core-orbit::after {
+    content: "";
+    position: absolute;
+    inset: calc(-3 * var(--assistant-hairline));
+    border-radius: inherit;
+    border-block-start: calc(var(--assistant-hairline) * 4) solid
+      color-mix(in srgb, var(--assistant-ice) 92%, transparent);
+    border-inline-start: calc(var(--assistant-hairline) * 2) solid
+      color-mix(in srgb, var(--assistant-luminous-blue) 70%, transparent);
+    border-block-end: var(--assistant-hairline) solid transparent;
+    box-shadow:
+      0 0 calc(var(--lv-space-4) * 2)
+        color-mix(in srgb, var(--assistant-luminous-blue) 54%, transparent),
+      inset 0 0 var(--lv-space-4)
+        color-mix(in srgb, var(--assistant-ice) 34%, transparent);
+    opacity: 0.84;
+  }
+  .assistant-core-orbit-rear {
+    z-index: -1;
+    inset: 29% -4%;
+    opacity: 0.72;
+    transform: rotate(-28deg) scaleX(1.06);
+    border-block-end-color: transparent;
+  }
+  .assistant-core-glass {
+    z-index: 1;
+    inset: 2%;
+    border-radius: 46% 48% 45% 47% / 48% 46% 50% 45%;
+    transform: rotate(-3deg);
+    border: calc(var(--assistant-hairline) * 3) solid
+      color-mix(in srgb, var(--assistant-ice) 94%, transparent);
+    background:
+      radial-gradient(
+        ellipse at 27% 15%,
+        color-mix(in srgb, var(--assistant-ice) 78%, transparent),
+        transparent 28%
+      ),
+      radial-gradient(
+        ellipse at 72% 78%,
+        color-mix(in srgb, var(--assistant-electric-blue) 30%, transparent),
+        transparent 56%
+      ),
+      linear-gradient(
+        132deg,
+        color-mix(in srgb, var(--assistant-ice) 18%, transparent),
+        color-mix(in srgb, var(--assistant-night-navy) 86%, transparent) 42%,
+        color-mix(in srgb, var(--assistant-space-black) 96%, transparent)
+      );
+    box-shadow:
+      inset 0 calc(var(--assistant-hairline) * 2) var(--assistant-hairline)
+        color-mix(in srgb, var(--assistant-ice) 92%, transparent),
+      inset 0 calc(var(--assistant-hairline) * -3) var(--lv-space-4)
+        color-mix(in srgb, var(--assistant-luminous-blue) 74%, transparent),
+      inset var(--lv-space-4) 0 var(--lv-space-8)
+        color-mix(in srgb, var(--assistant-ice) 34%, transparent),
+      inset calc(-1 * var(--lv-space-4)) calc(-1 * var(--lv-space-4)) calc(var(--lv-space-4) * 3)
+        color-mix(in srgb, var(--assistant-space-black) 76%, transparent),
+      inset 0 0 calc(var(--lv-space-4) * 2)
+        color-mix(in srgb, var(--assistant-luminous-blue) 34%, transparent),
+      0 0 calc(var(--lv-space-4) * 3)
+        color-mix(in srgb, var(--assistant-luminous-blue) 30%, transparent);
+  }
+  .assistant-core-glass::before {
+    content: "";
+    position: absolute;
+    inset: 5% 8% 48% 12%;
+    border-radius: 50% 50% 42% 44%;
+    background: linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--assistant-ice) 82%, transparent),
+      color-mix(in srgb, var(--assistant-luminous-blue) 28%, transparent) 44%,
+      transparent 76%
+    );
+    box-shadow:
+      0 calc(-1 * var(--assistant-hairline)) calc(var(--lv-space-4) * 2)
+        color-mix(in srgb, var(--assistant-ice) 74%, transparent),
+      inset 0 var(--assistant-hairline) calc(var(--lv-space-4) * 3 / 2)
+        color-mix(in srgb, var(--assistant-luminous-blue) 42%, transparent);
+    opacity: 0.72;
+  }
+  .assistant-core-inner {
+    z-index: 1;
+    inset: 8%;
+    border-radius: 46% 48% 45% 47% / 48% 46% 50% 45%;
+    opacity: 0.98;
+    background:
+      radial-gradient(circle at 24% 30%, var(--assistant-ice) 0 1%, transparent 1.8%),
+      radial-gradient(circle at 64% 24%, var(--assistant-luminous-blue) 0 1.2%, transparent 2%),
+      radial-gradient(circle at 76% 62%, var(--assistant-ice) 0 0.8%, transparent 1.6%),
+      radial-gradient(circle at 38% 72%, var(--assistant-electric-blue) 0 1%, transparent 1.8%),
+      radial-gradient(
+        ellipse at 46% 42%,
+        var(--assistant-deep-navy),
+        var(--assistant-night-navy) 48%,
+        var(--assistant-space-black) 78%
+      );
+    box-shadow:
+      inset 0 0 calc(var(--lv-space-4) * 3) var(--assistant-space-black),
+      inset 0 0 calc(var(--lv-space-4) * 2)
+        color-mix(in srgb, var(--assistant-luminous-blue) 20%, transparent),
+      0 0 calc(var(--lv-space-4) * 2)
+        color-mix(in srgb, var(--assistant-luminous-blue) 22%, transparent);
+  }
+  .assistant-core-inner::before {
+    content: "";
+    position: absolute;
+    inset: 8%;
+    border-radius: inherit;
+    background:
+      radial-gradient(circle at 16% 18%, var(--assistant-ice) 0 0.7%, transparent 1.5%),
+      radial-gradient(circle at 34% 24%, var(--assistant-luminous-blue) 0 0.6%, transparent 1.4%),
+      radial-gradient(circle at 57% 16%, var(--assistant-ice) 0 0.55%, transparent 1.3%),
+      radial-gradient(circle at 78% 32%, var(--assistant-luminous-blue) 0 0.7%, transparent 1.5%),
+      radial-gradient(circle at 24% 58%, var(--assistant-electric-blue) 0 0.6%, transparent 1.4%),
+      radial-gradient(circle at 48% 72%, var(--assistant-ice) 0 0.65%, transparent 1.4%),
+      radial-gradient(circle at 70% 66%, var(--assistant-luminous-blue) 0 0.55%, transparent 1.3%),
+      radial-gradient(circle at 84% 78%, var(--assistant-ice) 0 0.6%, transparent 1.4%);
+    mix-blend-mode: screen;
+    opacity: 0.82;
+  }
+  .assistant-core-light {
+    z-index: 1;
+    inset: 10% 9%;
+    opacity: 0.32;
+    transform: rotate(-3deg);
+    background: radial-gradient(
+      ellipse at 34% 27%,
+      color-mix(in srgb, var(--assistant-ice) 92%, transparent),
+      color-mix(in srgb, var(--assistant-luminous-blue) 46%, transparent) 26%,
+      color-mix(in srgb, var(--assistant-electric-blue) 18%, transparent) 58%,
+      transparent 78%
+    );
+    filter: blur(calc(var(--lv-space-4) / 2));
+    animation: assistant-pulse var(--assistant-float-duration) var(--assistant-float-easing)
+      infinite;
+  }
+  .assistant-core-caustic {
+    z-index: 1;
+    inset: 9% 8%;
+    border-radius: 46% 48% 45% 47% / 48% 46% 50% 45%;
+    transform: rotate(-3deg);
+    border-inline-start: var(--assistant-hairline) solid
+      color-mix(in srgb, var(--assistant-ice) 92%, transparent);
+    border-block-end: var(--assistant-hairline) solid
+      color-mix(in srgb, var(--assistant-luminous-blue) 78%, transparent);
+    opacity: 0.72;
+  }
+  .assistant-core-orbit-front {
+    z-index: 2;
+    inset: 31% -6%;
+    opacity: 0.96;
+    transform: rotate(24deg) scaleX(1.08);
+    border-block-start-color: var(--assistant-ice);
+    border-inline-start-color: color-mix(in srgb, var(--assistant-luminous-blue) 82%, transparent);
+    border-block-end-color: transparent;
+  }
+  .assistant-core-face {
+    z-index: 4;
+    inset: 0;
+    border-radius: 0;
+    pointer-events: none;
+    opacity: 0;
+    translate: calc(var(--assistant-gaze-x) * var(--assistant-gaze-range-x))
+      calc(var(--assistant-gaze-y) * var(--assistant-gaze-range-y));
+  }
+  .assistant-core-face::before,
+  .assistant-core-face::after {
+    content: "";
+    position: absolute;
+    top: 40%;
+    left: 25.75%;
+    width: 12.5%;
+    height: 22%;
+    border-radius: 999px;
+    pointer-events: none;
+    background: linear-gradient(180deg, var(--assistant-ice), var(--assistant-luminous-blue));
+    box-shadow:
+      0 0 calc(var(--lv-space-4) * 3 / 2) var(--assistant-luminous-blue),
+      0 0 calc(var(--lv-space-4) * 3) color-mix(in srgb, var(--assistant-ice) 72%, transparent),
+      inset 0 0 calc(var(--lv-space-4) / 2) var(--lv-white);
+    animation: assistant-blink var(--assistant-blink-duration) var(--assistant-float-easing)
+      infinite;
+  }
+  .assistant-core-face::after {
+    left: 61.75%;
+  }
+  .assistant-core-face-narrow::before,
+  .assistant-core-face-narrow::after {
+    top: 46%;
+    height: 8%;
+    border-radius: 999px;
+    animation: none;
+  }
+  .assistant-core-face-smile::before,
+  .assistant-core-face-smile::after {
+    top: 43%;
+    height: 12%;
+    background: transparent;
+    border-top: var(--assistant-hairline) solid var(--assistant-ice);
+    border-radius: 50% 50% 0 0;
+    animation: none;
+  }
+  .assistant-core-face-low::before,
+  .assistant-core-face-low::after {
+    top: 49%;
+    height: 7%;
+    background: color-mix(in srgb, var(--assistant-cobalt) 52%, var(--assistant-luminous-blue));
+    animation: none;
+  }
+  &[data-assistant-gaze="tracking"] .assistant-core-face {
+    will-change: translate;
+  }
+  &[data-assistant-mascot="idle"]
+    .assistant-core-face:not(.assistant-core-face-narrow):not(.assistant-core-face-smile):not(
+      .assistant-core-face-low
+    ),
+  &[data-assistant-mascot="listening"]
+    .assistant-core-face:not(.assistant-core-face-narrow):not(.assistant-core-face-smile):not(
+      .assistant-core-face-low
+    ),
+  &[data-assistant-mascot="speaking"]
+    .assistant-core-face:not(.assistant-core-face-narrow):not(.assistant-core-face-smile):not(
+      .assistant-core-face-low
+    ),
+  &[data-assistant-mascot="handoff"]
+    .assistant-core-face:not(.assistant-core-face-narrow):not(.assistant-core-face-smile):not(
+      .assistant-core-face-low
+    ),
+  &[data-assistant-mascot="thinking"] .assistant-core-face-narrow,
+  &[data-assistant-mascot="success"] .assistant-core-face-smile,
+  &[data-assistant-mascot="error"] .assistant-core-face-low {
+    opacity: 1;
+  }
+  &[data-assistant-mascot="listening"] .assistant-core-light {
+    filter: blur(calc(var(--lv-space-4) / 2)) brightness(1.16) saturate(1.08);
+  }
+  &[data-assistant-mascot="listening"] .assistant-core-inner {
+    opacity: 1;
+  }
+  &[data-assistant-mascot="listening"] .assistant-core-face::before,
+  &[data-assistant-mascot="listening"] .assistant-core-face::after {
+    filter: brightness(1.14);
+  }
+  &[data-assistant-mascot="thinking"] .assistant-core-orbit {
+    animation-duration: var(--assistant-pulse-duration);
+  }
+  &[data-assistant-mascot="speaking"] .assistant-core-halo {
+    animation: assistant-reply var(--assistant-speaking-duration) var(--assistant-float-easing) both;
+  }
+  &[data-assistant-mascot="handoff"] .assistant-core {
+    opacity: 0.6;
+  }
+  .assistant-header .assistant-core-caustic {
+    display: none;
+  }
   @media (max-width: 40rem) {
     .assistant-core-light,
     .assistant-core-halo {
@@ -772,10 +867,32 @@
   }
 }
 
+@keyframes assistant-blink {
+  0%,
+  92%,
+  96%,
+  100% {
+    scale: 1 1;
+  }
+  94% {
+    scale: 1 0.12;
+  }
+}
+@keyframes assistant-reply {
+  from {
+    opacity: 1;
+    scale: 0.96;
+  }
+  to {
+    opacity: 0.64;
+    scale: 1.08;
+  }
+}
 @keyframes assistant-enter {
   from {
     opacity: 0;
-    transform: translateY(var(--lv-space-12)) scale(0.96);
+    // Animate position, never shrink the panel's interactive descendants.
+    transform: translateY(var(--lv-space-12));
   }
   to {
     opacity: 1;
@@ -785,27 +902,25 @@
 @keyframes assistant-float {
   0%,
   100% {
-    translate: 0 0;
+    transform: translateY(0);
   }
   50% {
-    translate: 0 calc(-1 * var(--lv-space-4) * 5 / 4);
+    transform: translateY(calc(-1 * var(--lv-space-4) / 2));
   }
 }
 @keyframes assistant-pulse {
   0%,
   100% {
-    opacity: 0.46;
-    scale: var(--assistant-pulse-scale-rest);
+    opacity: 0.64;
   }
   50% {
-    opacity: 0.86;
-    scale: var(--assistant-pulse-scale-peak);
+    opacity: 0.96;
   }
 }
 @keyframes assistant-orbit {
   0%,
   100% {
-    rotate: -22deg;
+    rotate: 0deg;
   }
   50% {
     rotate: 14deg;
@@ -819,17 +934,6 @@
   to {
     opacity: 1;
     transform: translateY(calc(-1 * var(--lv-space-4) / 2));
-  }
-}
-@keyframes assistant-blink {
-  0%,
-  92%,
-  96%,
-  100% {
-    scale: 1 1;
-  }
-  94% {
-    scale: 1 0.12;
   }
 }
 @media (prefers-reduced-motion: reduce) {
