@@ -511,6 +511,16 @@
   height: 46px;
   padding: 0 13px;
 }
+.billing-action .billing-provider-options label {
+  display: flex;
+  align-items: center;
+}
+.billing-action .billing-provider-options input {
+  width: auto;
+  height: auto;
+  padding: 0;
+  outline: revert;
+}
 .contact-form textarea {
   min-height: 150px;
   padding: 13px;

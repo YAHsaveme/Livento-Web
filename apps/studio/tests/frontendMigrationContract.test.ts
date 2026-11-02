@@ -141,3 +141,17 @@ describe("frontend strangler contract", () => {
       assert.ok(dockerfile.includes(required));
   });
 });
+
+it("checkout binds capability, selection, stale state and returned session to provider", () => {
+  const source = readFileSync("src/site/billing/CheckoutPage.tsx", "utf8");
+  assert.doesNotMatch(source, /CHECKOUT_PROVIDER|payos|momo/i);
+  for (const expected of ["getPaymentCapabilities()", "defaultCheckoutProvider(data)", "availableCheckoutProviders(capabilities)", "<fieldset", "<legend", 'type="radio"', "provider.display_label", "!selectedProvider", "isTrustedCheckoutSession(session, capabilities)", "session.provider !== selectedProvider", "current.provider !== selectedProvider", "provider: selectedProvider", "JSON.stringify([tenantID, plan.code, selectedProvider])", "setCapabilityAttempt"]) assert.ok(source.includes(expected), expected);
+});
+
+it("provider radios retain native sizing and inline labels within existing billing styles", () => {
+  const source = readFileSync("src/site/billing/CheckoutPage.tsx", "utf8");
+  const css = readFileSync("src/site/styles/site-pages.scss", "utf8");
+  assert.match(source, /fieldset className="billing-provider-options"/);
+  assert.match(css, /\.billing-action \.billing-provider-options input\s*\{[^}]*width:\s*auto;[^}]*height:\s*auto;[^}]*padding:\s*0;[^}]*outline:\s*revert;/);
+  assert.match(css, /\.billing-action \.billing-provider-options label\s*\{[^}]*display:\s*flex;[^}]*align-items:\s*center;/);
+});
