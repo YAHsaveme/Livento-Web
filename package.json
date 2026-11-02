@@ -21,7 +21,7 @@
     "check:serving": "node scripts/seo/generate-serving-configs.mjs"
   },
   "devDependencies": {
-    "prettier": "3.9.6",
+    "prettier": "3.9.10",
     "sharp": "0.35.5"
   }
 }
