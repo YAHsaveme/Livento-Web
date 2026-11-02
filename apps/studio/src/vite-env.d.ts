@@ -16,6 +16,8 @@ interface ImportMetaEnv {
   // "Chốt qua comment" order tracking. Default off; also needs LIVENTO_ORDER_TRACKING_ENABLED on the API.
   readonly VITE_ORDER_TRACKING_ENABLED?: string;
   readonly VITE_BYOK_AVATAR_ENABLED?: string;
+  // Product intake (paste a description, tick the extracted facts). Default off; also needs the API intake routes.
+  readonly VITE_PRODUCT_INTAKE_ENABLED?: string;
   readonly VITE_LIVENTO_DOWNLOAD_WINDOWS_URL?: string;
   readonly VITE_LIVENTO_DOWNLOAD_IOS_URL?: string;
   readonly VITE_LIVENTO_DOWNLOAD_MACOS_URL?: string;

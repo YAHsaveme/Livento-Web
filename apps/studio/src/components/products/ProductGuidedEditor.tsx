@@ -13,8 +13,12 @@ import {
   valuesFromClaims,
   validateFields,
 } from "../../features/products/productFields";
+import { mergeCommitted, productIntakeFlag } from "../../features/product-intake/adapter";
 import type { Product, ProductStatus } from "../../types";
 import { ActionButton, Panel } from "../common";
+import { ProductIntakePanel } from "./ProductIntakePanel";
+
+const intakeOn = productIntakeFlag();
 
 const maxPrice = 100_000_000_000;
 const maxStock = 1_000_000;
@@ -88,6 +92,29 @@ export function ProductGuidedEditor({
     frame.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
     frame.current?.focus({ preventScroll: true });
   }, []);
+
+  const intakeProductID = product?.id || createdID.current;
+  // Every typed line is (or becomes) a claim; this is the room already taken out of the 40.
+  const typedClaims = allProductFields.reduce(
+    (n, f) =>
+      n +
+      parseLines(f.type === "feature" ? `${values[f.type] || ""}\n${extra}` : values[f.type] || "")
+        .length,
+    0,
+  );
+
+  // Claims the intake just approved on the server join the typed lines (never replace them) and the
+  // `shown` map, so the next save keeps them instead of archiving them.
+  async function intakeCommitted(created: Array<{ id: string; type: string; text: string }>) {
+    setValues((current) => mergeCommitted(current, created));
+    for (const c of created) shown.current.set(c.id, c.text);
+    if (!intakeProductID) return;
+    try {
+      await onSaved(await api.getProduct(tenantID, intakeProductID));
+    } catch {
+      // The claims are saved; only the list refresh failed. It refreshes on the next save.
+    }
+  }
 
   function save() {
     const stockValue = toInt(stock);
@@ -264,6 +291,22 @@ export function ProductGuidedEditor({
             </label>
           </div>
         </fieldset>
+
+        {intakeOn &&
+          canManage &&
+          (intakeProductID ? (
+            <ProductIntakePanel
+              tenantID={tenantID}
+              productID={intakeProductID}
+              existingClaims={typedClaims}
+              disabled={locked}
+              onCommitted={intakeCommitted}
+            />
+          ) : (
+            <p className="products-help">
+              Lưu sản phẩm trước để dùng tính năng dán mô tả và tự tách thông tin.
+            </p>
+          ))}
 
         {productFieldGroups.map((group) => (
           <fieldset className="products-group" key={group.title} disabled={!canManage || locked}>
