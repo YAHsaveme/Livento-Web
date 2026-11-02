@@ -83,7 +83,8 @@ test("Studio keeps a persistent compact rail and sticky mobile navigation", () =
   );
   assert.match(release, /grid-template-columns:\s*88px minmax\(0, 1fr\)/);
   assert.match(release, /\.sidebar-account-avatar/);
-  assert.match(release, /\.sidebar-account-logout/);
+  assert.match(read("../src/styles/_ui-polish.scss"), /\.sidebar-account-logout/);
+  assert.doesNotMatch(release, /\.sidebar-account-logout/);
   assert.match(release, /\.module-nav \.nav-item\s*{[\s\S]*min-width:\s*44px;/);
   assert.match(release, /\.advanced-nav > summary\s*{[\s\S]*width:\s*44px;/);
 });
@@ -125,4 +126,65 @@ test("authenticated Studio action clusters share a 44px alignment contract", () 
   assert.match(styles, /min-width:\s*44px;[\s\S]*min-height:\s*44px;/);
   assert.match(styles, /\.member-actions select[\s\S]*min-height:\s*44px;/);
   assert.match(styles, /@media \(max-width: 639px\)[\s\S]*flex-wrap:\s*wrap;/);
+});
+
+test("closed Studio assistant is structurally isolated in a dedicated responsive rail", () => {
+  const styles = read("../src/styles/_ui-polish.scss");
+  assert.match(
+    styles,
+    /--studio-assistant-launcher-size:\s*max\(var\(--lv-space-64\), 2\.75rem\);/,
+  );
+  assert.match(
+    styles,
+    /--studio-assistant-visual-gutter:\s*calc\(var\(--lv-space-32\) \+ var\(--lv-space-8\)\);/,
+  );
+  assert.match(
+    styles,
+    /--studio-assistant-rail-width:\s*calc\(var\(--studio-assistant-launcher-size\) \+ var\(--studio-assistant-visual-gutter\)\);/,
+  );
+  // Mobile first: the rail exists only above 700px, so a phone keeps full-width content.
+  const rail = styles.split("@media (min-width: 701px)")[1]?.split("@media (max-width: 700px)")[0];
+  assert.ok(rail, "rail is scoped to widths above the 700px mobile breakpoint");
+  assert.match(
+    rail,
+    /\.studio-workspace-layout\s*\{[\s\S]*display:\s*grid;[\s\S]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+var\(--studio-assistant-rail-width\)/,
+  );
+  assert.match(
+    rail,
+    /> \.support-chat[\s\S]*position:\s*fixed;[\s\S]*inset:\s*0 0 0 auto;[\s\S]*width:\s*var\(--studio-assistant-rail-width\);[\s\S]*height:\s*100dvh;/,
+  );
+  assert.match(styles, /\.studio-workspace-layout:has\(\.support-chat\.is-open\)/);
+});
+
+test("mobile Studio keeps full-width content and opens the assistant from the TopBar menu", () => {
+  const styles = read("../src/styles/_ui-polish.scss");
+  const mobile = styles.split("@media (max-width: 700px)")[1]?.split("@media (min-width: 80rem)")[0];
+  assert.ok(mobile);
+  assert.doesNotMatch(mobile, /grid-template-columns|--studio-assistant-rail-width|height:\s*100dvh/);
+  assert.match(
+    mobile,
+    /\.studio-workspace-layout > \.livento-assistant \.assistant-launcher\s*\{[^}]*display:\s*none/s,
+  );
+  const layout = read("../src/components/layout.tsx");
+  assert.match(layout, /onClick=\{onSupport\}/);
+  assert.match(layout, /Trợ lý AI LIVENTO/);
+  assert.doesNotMatch(layout, /studio-assistant-launcher-slot/);
+});
+
+test("sidebar decoration cannot overflow the shell once the assistant rail narrows it (<=920px)", () => {
+  const release = read("../src/styles/_customer-ready.scss");
+  const tablet = release.split("@media (max-width: 920px)")[1]?.split("@media (max-width: 700px)")[0];
+  assert.ok(tablet, "920px block exists before the phone block");
+  assert.match(tablet, /\.app-shell \.sidebar::before\s*\{[^}]*display:\s*none;/s);
+});
+
+test("phone sidebar footer track grows with enlarged root type instead of overflowing the shell", () => {
+  const release = read("../src/styles/_customer-ready.scss");
+  const phone = release.split("Give primary navigation its own phone row")[1];
+  assert.ok(phone, "phone block exists");
+  // The logout target is rem-based (2.75rem), so its track cannot be a fixed 44px.
+  assert.match(
+    phone,
+    /\.app-shell \.sidebar\s*\{[^}]*grid-template-columns:\s*44px minmax\(0, 1fr\) minmax\(var\(--sidebar-action-size, 44px\), auto\);/s,
+  );
 });

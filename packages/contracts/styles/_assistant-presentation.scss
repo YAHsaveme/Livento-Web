@@ -1,10 +1,29 @@
+:root {
+  --assistant-panel-width: 24rem;
+}
 .livento-assistant {
-  --assistant-float-duration: 3.2s;
+  --assistant-space-black: var(--lv-assistant-space-black);
+  --assistant-night-navy: var(--lv-assistant-night-navy);
+  --assistant-deep-navy: var(--lv-assistant-deep-navy);
+  --assistant-glass-navy: var(--lv-assistant-glass-navy);
+  --assistant-cobalt: var(--lv-assistant-cobalt);
+  --assistant-electric-blue: var(--lv-assistant-electric-blue);
+  --assistant-luminous-blue: var(--lv-assistant-luminous-blue);
+  --assistant-ice: var(--lv-assistant-ice);
+  --assistant-gaze-x: 0;
+  --assistant-gaze-y: 0;
+  --assistant-gaze-range-x: 4.7%;
+  --assistant-gaze-range-y: 3.9%;
+  --assistant-blink-duration: 6.4s;
+  --assistant-speaking-duration: 900ms;
+  --assistant-float-duration: 6.4s;
+  --assistant-orbit-duration: 12.8s;
+  --assistant-action-size: max(2.75rem, calc(var(--lv-space-4) * 44 / 4));
+  --assistant-hairline: calc(var(--lv-space-4) / 4);
   --assistant-pulse-duration: 2.6s;
   --assistant-typing-duration: 900ms;
   --assistant-dot-delay: 120ms;
   --assistant-float-easing: ease-in-out;
-  --assistant-enter-scale: 0.96;
   --assistant-pulse-scale-rest: 0.98;
   --assistant-pulse-scale-peak: 1.04;
   --assistant-hover-transform: translateY(calc(-1 * var(--lv-space-4) / 2)) scale(1.04);
@@ -12,76 +31,751 @@
   --assistant-glass-saturation: 1.08;
   --assistant-header-depth: 0 calc(var(--lv-space-4) * 10 / 4) calc(var(--lv-space-4) * 28 / 4)
     color-mix(in srgb, var(--lv-navy) 32%, transparent);
-  --assistant-status-depth: 0 0 var(--lv-space-12) color-mix(in srgb, var(--lv-mist) 80%, transparent);
+  --assistant-status-depth: 0 0 var(--lv-space-12)
+    color-mix(in srgb, var(--lv-mist) 80%, transparent);
   --assistant-send-depth: 0 calc(var(--lv-space-4) * 10 / 4) var(--lv-space-24)
     color-mix(in srgb, var(--lv-mist) 22%, transparent);
   --assistant-launcher-depth:
-    0 calc(var(--lv-space-4) * 5) calc(var(--lv-space-4) * 46 / 4) color-mix(in srgb, var(--lv-navy) 48%, transparent),
-    0 0 calc(var(--lv-space-4) * 34 / 4) color-mix(in srgb, var(--lv-mist) 22%, transparent);
+    0 calc(var(--lv-space-4) * 5) calc(var(--lv-space-4) * 46 / 4)
+      color-mix(in srgb, var(--assistant-space-black) 48%, transparent),
+    0 0 calc(var(--lv-space-4) * 34 / 4)
+      color-mix(in srgb, var(--assistant-luminous-blue) 22%, transparent);
   --assistant-panel-depth:
-    0 calc(var(--lv-space-4) * 34 / 4) calc(var(--lv-space-4) * 90 / 4) color-mix(in srgb, var(--lv-navy) 62%, transparent),
+    0 calc(var(--lv-space-4) * 34 / 4) calc(var(--lv-space-4) * 90 / 4)
+      color-mix(in srgb, var(--lv-navy) 62%, transparent),
     0 0 0 calc(var(--lv-space-4) / 4) color-mix(in srgb, var(--lv-navy) 12%, transparent),
     0 0 calc(var(--lv-space-4) * 42 / 4) color-mix(in srgb, var(--lv-mist) 8%, transparent);
 }
-/* Passive suppression never removes the launcher from keyboard navigation. */
-[data-assistant-state="scrolling"] .assistant-launcher:not(:focus-visible),
-[data-assistant-state="suppressed-region"] .assistant-launcher:not(:focus-visible),
-[data-assistant-state="open"] .assistant-launcher:not(:focus-visible) {
-  opacity: 0;
-  pointer-events: none;
-}
-.livento-assistant .assistant-launcher::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  border-radius: inherit;
-  background: radial-gradient(
-    ellipse at 28% 18%,
-    color-mix(in srgb, var(--lv-white) 42%, transparent),
-    transparent 48%
+
+.livento-assistant.support-dock.support-dock-compact {
+  --assistant-edge: var(--lv-space-16);
+  --assistant-consent-height: var(--consent-h, 0rem);
+  --assistant-dock-clearance: calc(
+    var(--assistant-consent-height) + max(var(--assistant-edge), env(safe-area-inset-bottom))
   );
-  box-shadow: inset 0 calc(-1 * var(--lv-space-8)) var(--lv-space-16)
-    color-mix(in srgb, var(--lv-navy) 56%, transparent);
+  --assistant-dock-bottom: calc(
+    var(--assistant-dock-clearance) + var(--assistant-viewport-bottom, 0rem)
+  );
+  --assistant-panel-clearance: calc(
+    var(--assistant-dock-clearance) + var(--lv-space-64) + var(--lv-space-12)
+  );
+  --assistant-panel-bottom: calc(
+    var(--assistant-panel-clearance) + var(--assistant-viewport-bottom, 0rem)
+  );
+  position: fixed;
+  inset: auto max(var(--assistant-edge), env(safe-area-inset-right)) var(--assistant-dock-bottom)
+    auto;
+  z-index: 90;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: end;
+  gap: var(--lv-space-12);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--assistant-edge));
+  color: var(--lv-white);
+  font-size: 1rem;
+  line-height: 1.45;
+  text-align: left;
 }
-.livento-assistant .assistant-launcher:focus-visible {
-  opacity: 1;
-  pointer-events: auto;
-  transition: none;
+.livento-assistant {
+  &,
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  // Keep hit targets independent of reduced root type while honoring larger type.
+  button,
+  a,
+  textarea {
+    min-width: var(--assistant-action-size);
+    min-height: var(--assistant-action-size);
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  .assistant-panel {
+    font-family: inherit;
+  }
 }
 
-.livento-assistant .assistant-launcher {
-  transition:
-    transform var(--lv-motion-fast) var(--lv-motion-ease-out),
-    opacity var(--lv-motion-standard) var(--lv-motion-ease-out),
-    box-shadow var(--lv-motion-fast) var(--lv-motion-ease-out);
-}
+.livento-assistant {
+  .assistant-launcher {
+    display: grid;
+    grid-template-columns: 100%;
+    grid-template-rows: 100%;
+    place-items: center;
+    flex: none;
+    touch-action: manipulation;
+    pointer-events: auto;
+    color: var(--lv-white);
+    position: relative;
+    width: var(--lv-space-64);
+    height: var(--lv-space-64);
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: none;
+    cursor: pointer;
+    isolation: isolate;
+  }
 
-/* Keep the proven poster visible until playback, including slow/decode failures. */
-.livento-assistant .assistant-launcher video {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: inherit;
-  pointer-events: none;
-  visibility: hidden;
-}
-.livento-assistant .assistant-launcher[data-assistant-media="motion"] video {
-  visibility: visible;
-}
-.livento-assistant .assistant-launcher[data-assistant-media="motion"] img {
-  visibility: hidden;
-  animation: none;
+  .assistant-launcher:focus-visible,
+  .assistant-panel button:focus-visible,
+  .assistant-panel a:focus-visible,
+  .assistant-panel textarea:focus-visible {
+    outline: calc(var(--lv-space-4) * 3 / 4) solid var(--lv-mist);
+    outline-offset: calc(var(--lv-space-4) * 3 / 4);
+  }
+
+  .assistant-panel {
+    color-scheme: dark;
+    position: fixed;
+    right: max(var(--assistant-edge), env(safe-area-inset-right));
+    bottom: var(--assistant-panel-bottom);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    width: min(
+      var(--assistant-panel-width),
+      calc(
+        100vw - 2 * var(--assistant-edge) - env(safe-area-inset-left) - env(safe-area-inset-right)
+      )
+    );
+    max-height: calc(
+      var(--assistant-visible-height, 100dvh) - var(--assistant-panel-clearance) - max(
+          var(--assistant-edge),
+          env(safe-area-inset-top)
+        )
+    );
+    min-height: 0;
+    overflow: hidden;
+    border: calc(var(--lv-space-4) * 1 / 4) solid
+      color-mix(in srgb, var(--lv-mist) 30%, transparent);
+    border-radius: var(--lv-r-lg);
+    background: linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--lv-night-1) 99%, transparent),
+      color-mix(in srgb, var(--lv-night-1) 98.5%, transparent) 58%,
+      color-mix(in srgb, var(--lv-night-2) 98%, transparent)
+    );
+    box-shadow: var(--assistant-panel-depth);
+    transform-origin: var(--assistant-panel-origin);
+    animation: assistant-enter var(--lv-motion-standard) var(--lv-motion-ease-out) both;
+  }
+
+  @supports (backdrop-filter: blur(var(--lv-space-16))) {
+    .assistant-panel {
+      background: linear-gradient(
+        160deg,
+        color-mix(in srgb, var(--lv-night-1) 98.5%, transparent),
+        color-mix(in srgb, var(--lv-deep) 97.5%, transparent) 58%,
+        color-mix(in srgb, var(--lv-night-2) 96.5%, transparent)
+      );
+      backdrop-filter: blur(var(--lv-space-16)) saturate(var(--assistant-glass-saturation));
+    }
+  }
+
+  .assistant-header {
+    display: grid;
+    grid-template-columns: calc(var(--lv-space-4) * 52 / 4) minmax(0, 1fr) var(
+        --assistant-action-size
+      );
+    align-items: center;
+    gap: var(--lv-space-12);
+    min-height: var(--lv-space-64);
+    padding: var(--lv-space-12);
+    border-bottom: calc(var(--lv-space-4) * 1 / 4) solid
+      color-mix(in srgb, var(--lv-mist) 18%, transparent);
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--lv-deep) 36%, transparent),
+      color-mix(in srgb, var(--lv-mist) 8%, transparent)
+    );
+  }
+
+  /* RECONSTRUCTED (no D: evidence for lines 201-794 of the final file): panel content and the
+     code-native LIVO core are rebuilt from the 3ca shell rules and the approved LIVO contract. */
+  .assistant-heading {
+    display: grid;
+    gap: calc(var(--lv-space-4) * 3 / 4);
+    min-width: 0;
+  }
+  .assistant-header strong {
+    font-size: 0.95rem;
+    letter-spacing: -0.01em;
+  }
+  .assistant-header small {
+    color: var(--lv-mist);
+    font-size: 0.75rem;
+    line-height: 1.4;
+  }
+  .assistant-status {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--lv-space-4) * 3 / 2);
+  }
+  .assistant-status i {
+    width: calc(var(--lv-space-4) * 7 / 4);
+    height: calc(var(--lv-space-4) * 7 / 4);
+    border-radius: 50%;
+    background: var(--assistant-ice);
+    box-shadow: var(--assistant-status-depth);
+  }
+  .assistant-header button {
+    display: grid;
+    place-items: center;
+    width: var(--assistant-action-size);
+    height: var(--assistant-action-size);
+    padding: 0;
+    border: calc(var(--lv-space-4) / 4) solid color-mix(in srgb, var(--lv-mist) 22%, transparent);
+    border-radius: var(--lv-space-12);
+    background: color-mix(in srgb, var(--lv-white) 6%, transparent);
+    color: var(--lv-white);
+  }
+
+  /* LIVO core: one code-native crystalline orb shared by launcher and header. Layer order follows
+     assistantPresentation.spatialLayers: halo, rear orbit, glass, inner core, light, caustic,
+     front orbit, then the face (base capsule eyes plus narrow / smile / low variants). */
+  .assistant-core {
+    position: relative;
+    display: block;
+    grid-area: 1 / 1;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 50%;
+    pointer-events: none;
+    isolation: isolate;
+    animation: assistant-float var(--assistant-float-duration) var(--assistant-float-easing)
+      infinite;
+  }
+  .assistant-core > span {
+    position: absolute;
+    display: block;
+    pointer-events: none;
+  }
+  .assistant-core-halo {
+    inset: -24%;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 50% 50%,
+      color-mix(in srgb, var(--assistant-electric-blue) 46%, transparent),
+      color-mix(in srgb, var(--assistant-cobalt) 24%, transparent) 46%,
+      transparent 70%
+    );
+    filter: blur(calc(var(--lv-space-4) * 3));
+    opacity: 0.72;
+    animation: assistant-pulse var(--assistant-pulse-duration) var(--lv-motion-ease-out) infinite;
+  }
+  .assistant-core-orbit {
+    inset: 4% -18%;
+    border-radius: 50%;
+    border: calc(var(--lv-space-4) / 2) solid transparent;
+    border-top-color: color-mix(in srgb, var(--assistant-ice) 88%, transparent);
+    border-left-color: color-mix(in srgb, var(--assistant-luminous-blue) 46%, transparent);
+    border-right-color: color-mix(in srgb, var(--assistant-luminous-blue) 46%, transparent);
+    rotate: -22deg;
+    filter: drop-shadow(
+      0 0 var(--lv-space-4) color-mix(in srgb, var(--assistant-luminous-blue) 62%, transparent)
+    );
+    animation: assistant-orbit var(--assistant-orbit-duration) var(--assistant-float-easing)
+      infinite;
+  }
+  .assistant-core-orbit-rear {
+    clip-path: inset(0 0 50% 0);
+    opacity: 0.62;
+  }
+  .assistant-core-orbit-front {
+    clip-path: inset(50% 0 0 0);
+    animation-direction: reverse;
+  }
+  .assistant-core-glass {
+    inset: 0;
+    border-radius: 50%;
+    border: var(--assistant-hairline) solid color-mix(in srgb, var(--assistant-ice) 52%, transparent);
+    background:
+      radial-gradient(
+        circle at 50% 52%,
+        transparent 56%,
+        color-mix(in srgb, var(--assistant-luminous-blue) 30%, transparent) 100%
+      ),
+      radial-gradient(
+        circle at 34% 26%,
+        color-mix(in srgb, var(--assistant-ice) 34%, transparent),
+        transparent 38%
+      ),
+      linear-gradient(
+        160deg,
+        var(--assistant-glass-navy),
+        var(--assistant-deep-navy) 56%,
+        var(--assistant-night-navy)
+      );
+    box-shadow:
+      var(--assistant-launcher-depth),
+      inset 0 calc(-1 * var(--lv-space-4) * 3 / 2) calc(var(--lv-space-4) * 5 / 2)
+        color-mix(in srgb, var(--assistant-space-black) 62%, transparent),
+      inset 0 calc(var(--lv-space-4) / 2) var(--lv-space-4)
+        color-mix(in srgb, var(--assistant-ice) 28%, transparent);
+  }
+  .assistant-core-inner {
+    inset: 12%;
+    border-radius: 50%;
+    background:
+      radial-gradient(
+        circle at 28% 30%,
+        color-mix(in srgb, var(--lv-white) 84%, transparent) 0 0.04rem,
+        transparent 0.1rem
+      ),
+      radial-gradient(
+        circle at 72% 24%,
+        color-mix(in srgb, var(--assistant-ice) 70%, transparent) 0 0.03rem,
+        transparent 0.09rem
+      ),
+      radial-gradient(
+        circle at 66% 74%,
+        color-mix(in srgb, var(--assistant-luminous-blue) 70%, transparent) 0 0.03rem,
+        transparent 0.09rem
+      ),
+      radial-gradient(
+        circle at 50% 62%,
+        var(--assistant-night-navy),
+        var(--assistant-space-black) 78%
+      );
+    box-shadow: inset 0 0 calc(var(--lv-space-4) * 3)
+      color-mix(in srgb, var(--assistant-space-black) 80%, transparent);
+  }
+  .assistant-core-light {
+    inset: 8% 24% 56% 12%;
+    border-radius: 50%;
+    background: linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--lv-white) 64%, transparent),
+      transparent 82%
+    );
+    rotate: -18deg;
+    filter: blur(calc(var(--lv-space-4) / 2));
+  }
+  .assistant-core-caustic {
+    inset: 58% 8% 6% 40%;
+    border-radius: 50%;
+    background: radial-gradient(
+      ellipse at 40% 20%,
+      color-mix(in srgb, var(--assistant-luminous-blue) 72%, transparent),
+      transparent 70%
+    );
+    mix-blend-mode: screen;
+    opacity: 0.6;
+  }
+  .assistant-core-face {
+    inset: 0;
+    translate: calc(var(--assistant-gaze-x) * var(--assistant-gaze-range-x))
+      calc(var(--assistant-gaze-y) * var(--assistant-gaze-range-y));
+  }
+  .assistant-core-face::before,
+  .assistant-core-face::after {
+    content: "";
+    position: absolute;
+    top: 38%;
+    width: 13%;
+    height: 25%;
+    border-radius: 62.5rem;
+    background: linear-gradient(
+      180deg,
+      var(--lv-white),
+      var(--assistant-ice) 72%,
+      var(--assistant-luminous-blue)
+    );
+    box-shadow: 0 0 calc(var(--lv-space-4) * 2)
+      color-mix(in srgb, var(--assistant-ice) 72%, transparent);
+    transform-origin: 50% 50%;
+    animation: assistant-blink var(--assistant-blink-duration) ease-in-out infinite;
+  }
+  .assistant-core-face::before {
+    left: 32%;
+  }
+  .assistant-core-face::after {
+    right: 32%;
+  }
+  /* Exactly one face variant is visible per mascot state (assistantPresentation.mascot). */
+  .assistant-core-face-narrow,
+  .assistant-core-face-smile,
+  .assistant-core-face-low {
+    opacity: 0;
+  }
+  .assistant-core-face-narrow::before,
+  .assistant-core-face-narrow::after {
+    top: 44%;
+    height: 12%;
+  }
+  .assistant-core-face-smile::before,
+  .assistant-core-face-smile::after {
+    top: 42%;
+    height: 14%;
+    border-radius: 62.5rem 62.5rem 0 0;
+    background: transparent;
+    box-shadow: 0 calc(-1 * var(--lv-space-4) / 4) calc(var(--lv-space-4) * 2)
+      color-mix(in srgb, var(--assistant-ice) 60%, transparent);
+    border: calc(var(--lv-space-4) * 3 / 4) solid var(--lv-white);
+    border-bottom: 0;
+  }
+  .assistant-core-face-low::before,
+  .assistant-core-face-low::after {
+    top: 50%;
+    height: 18%;
+    opacity: 0.76;
+  }
+  &[data-assistant-mascot="thinking"] {
+    .assistant-core-face {
+      opacity: 0;
+    }
+    .assistant-core-face-narrow {
+      opacity: 1;
+    }
+    .assistant-core-orbit {
+      animation-duration: calc(var(--assistant-orbit-duration) / 4);
+    }
+  }
+  &[data-assistant-mascot="success"] {
+    .assistant-core-face {
+      opacity: 0;
+    }
+    .assistant-core-face-smile {
+      opacity: 1;
+    }
+  }
+  &[data-assistant-mascot="error"] {
+    .assistant-core-face {
+      opacity: 0;
+    }
+    .assistant-core-face-low {
+      opacity: 1;
+    }
+    .assistant-core-halo {
+      background: radial-gradient(
+        circle at 50% 50%,
+        color-mix(in srgb, var(--lv-live-night) 28%, transparent),
+        color-mix(in srgb, var(--assistant-cobalt) 18%, transparent) 46%,
+        transparent 70%
+      );
+    }
+  }
+  &[data-assistant-mascot="speaking"] .assistant-core-halo {
+    animation-duration: var(--assistant-speaking-duration);
+  }
+  &[data-assistant-mascot="listening"] .assistant-core-orbit {
+    animation-duration: calc(var(--assistant-orbit-duration) / 2);
+  }
+  &[data-assistant-mascot="handoff"] .assistant-core {
+    opacity: 0.6;
+  }
+  .assistant-header .assistant-core-caustic {
+    display: none;
+  }
+
+  .assistant-messages {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lv-space-12);
+    min-height: 0;
+    padding: var(--lv-space-16);
+    overflow-y: auto;
+    scrollbar-color: color-mix(in srgb, var(--lv-mist) 44%, transparent) transparent;
+  }
+  .assistant-intro {
+    display: grid;
+    gap: calc(var(--lv-space-4) * 7 / 4);
+  }
+  .assistant-intro > strong {
+    font-size: 1rem;
+  }
+  .assistant-intro > p,
+  .assistant-handoff p,
+  .assistant-error p {
+    margin: 0;
+    color: var(--lv-mist);
+    font-size: 0.8rem;
+    line-height: 1.55;
+  }
+  .assistant-intro .assistant-welcome {
+    padding: var(--lv-space-12);
+    border: calc(var(--lv-space-4) / 4) solid color-mix(in srgb, var(--lv-mist) 18%, transparent);
+    border-radius: var(--lv-space-16) var(--lv-space-16) var(--lv-space-16) calc(var(--lv-space-4) * 3 / 2);
+    background: color-mix(in srgb, var(--lv-white) 6.5%, transparent);
+    color: var(--lv-white);
+  }
+  .assistant-prompts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--lv-space-8);
+    margin-top: var(--lv-space-8);
+  }
+  .assistant-prompts button,
+  .assistant-error button,
+  .assistant-error a,
+  .assistant-handoff a {
+    min-height: var(--assistant-action-size);
+    border: calc(var(--lv-space-4) / 4) solid color-mix(in srgb, var(--lv-mist) 26%, transparent);
+    border-radius: var(--lv-space-12);
+    background: color-mix(in srgb, var(--lv-mist) 10%, transparent);
+    color: var(--lv-white);
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .assistant-prompts button {
+    padding: calc(var(--lv-space-4) * 9 / 4) calc(var(--lv-space-4) * 5 / 2);
+    text-align: left;
+  }
+  .assistant-prompts button:disabled {
+    opacity: 0.55;
+  }
+  .assistant-message {
+    display: grid;
+    gap: calc(var(--lv-space-4) * 5 / 4);
+    max-width: 88%;
+  }
+  .assistant-message.is-customer {
+    align-self: end;
+  }
+  .assistant-message > span {
+    color: var(--lv-mist);
+    font-size: 0.7rem;
+    font-weight: 800;
+  }
+  .assistant-message.is-customer > span {
+    text-align: right;
+  }
+  .assistant-message p {
+    margin: 0;
+    padding: calc(var(--lv-space-4) * 11 / 4) calc(var(--lv-space-4) * 13 / 4);
+    border-radius: var(--lv-space-12);
+    background: color-mix(in srgb, var(--lv-white) 9%, transparent);
+    color: var(--lv-white);
+    font-size: 0.82rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
+  }
+  .assistant-message.is-customer p {
+    background: var(--lv-mist);
+    color: var(--lv-navy);
+  }
+  .assistant-typing {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--lv-space-4) * 9 / 4);
+    color: var(--lv-mist);
+    font-size: 0.75rem;
+  }
+  .assistant-typing > span {
+    display: inline-flex;
+    gap: calc(var(--lv-space-4) * 3 / 4);
+  }
+  .assistant-typing i {
+    width: calc(var(--lv-space-4) * 5 / 4);
+    height: calc(var(--lv-space-4) * 5 / 4);
+    border-radius: 50%;
+    background: var(--lv-mist);
+    animation: assistant-dot var(--assistant-typing-duration) var(--assistant-float-easing)
+      infinite alternate;
+  }
+  .assistant-typing i:nth-child(2) {
+    animation-delay: var(--assistant-dot-delay);
+  }
+  .assistant-typing i:nth-child(3) {
+    animation-delay: calc(2 * var(--assistant-dot-delay));
+  }
+  .assistant-error,
+  .assistant-handoff {
+    display: grid;
+    gap: calc(var(--lv-space-4) * 9 / 4);
+    padding: var(--lv-space-12);
+    border-radius: var(--lv-space-12);
+    background: color-mix(in srgb, var(--lv-white) 7%, transparent);
+  }
+  .assistant-error {
+    background: color-mix(in srgb, var(--lv-live-night) 14%, var(--lv-night-1));
+    border: calc(var(--lv-space-4) / 4) solid var(--lv-live-night);
+  }
+  .assistant-error button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--lv-space-4) * 7 / 4);
+    width: fit-content;
+    padding: 0 var(--lv-space-12);
+  }
+  .assistant-handoff {
+    border: calc(var(--lv-space-4) / 4) solid color-mix(in srgb, var(--lv-mist) 30%, transparent);
+  }
+  .assistant-error a,
+  .assistant-handoff a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(var(--lv-space-4) * 3 / 2);
+    padding: 0 var(--lv-space-12);
+    text-decoration: none;
+  }
+  .assistant-composer {
+    display: grid;
+    gap: calc(var(--lv-space-4) * 7 / 4);
+    padding: var(--lv-space-12);
+    border-top: calc(var(--lv-space-4) / 4) solid color-mix(in srgb, var(--lv-mist) 18%, transparent);
+    background: color-mix(in srgb, var(--lv-navy) 34%, transparent);
+  }
+  .assistant-composer > label {
+    color: var(--lv-white);
+    font-size: 0.75rem;
+    font-weight: 750;
+  }
+  .assistant-composer > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--assistant-action-size);
+    gap: var(--lv-space-8);
+  }
+  .assistant-composer textarea {
+    min-width: 0;
+    padding: calc(var(--lv-space-4) * 5 / 2) calc(var(--lv-space-4) * 11 / 4);
+    resize: none;
+    border: calc(var(--lv-space-4) / 4) solid color-mix(in srgb, var(--lv-mist) 32%, transparent);
+    border-radius: var(--lv-space-12);
+    background: color-mix(in srgb, var(--lv-navy) 76%, transparent);
+    color: var(--lv-white);
+    font: inherit;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    caret-color: var(--lv-mist);
+  }
+  .assistant-composer textarea::placeholder {
+    color: var(--lv-mist);
+  }
+  .assistant-composer button {
+    display: grid;
+    width: var(--assistant-action-size);
+    height: var(--assistant-action-size);
+    aspect-ratio: 1 / 1;
+    place-items: center;
+    align-self: end;
+    justify-self: end;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: linear-gradient(145deg, var(--lv-white), var(--lv-mist) 68%, var(--lv-sky));
+    color: var(--lv-navy);
+    line-height: 1;
+    box-shadow: var(--assistant-send-depth);
+  }
+  .assistant-composer button svg {
+    display: block;
+    width: calc(var(--lv-space-4) * 19 / 4);
+    height: calc(var(--lv-space-4) * 19 / 4);
+  }
+  .assistant-composer button:disabled {
+    opacity: 0.44;
+    cursor: not-allowed;
+  }
+  .assistant-composer > small {
+    color: var(--lv-mist);
+    font-size: 0.7rem;
+    line-height: 1.4;
+  }
+  .support-trigger-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .assistant-launcher:hover {
+      transform: var(--assistant-hover-transform);
+    }
+    .assistant-prompts button:hover,
+    .assistant-handoff a:hover,
+    .assistant-error button:hover {
+      background: color-mix(in srgb, var(--lv-mist) 18%, transparent);
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .assistant-core-light,
+    .assistant-core-halo {
+      filter: none;
+    }
+    .assistant-core-caustic {
+      display: none;
+    }
+  }
+  @media (hover: none), (pointer: coarse) {
+    .assistant-core-face {
+      translate: none;
+    }
+    .assistant-core,
+    .assistant-core > span,
+    .assistant-core > span::before,
+    .assistant-core > span::after,
+    &[data-assistant-mascot] .assistant-core > span,
+    &[data-assistant-mascot] .assistant-core > span::before,
+    &[data-assistant-mascot] .assistant-core > span::after {
+      animation: none;
+      scale: none;
+    }
+  }
+  /* Passive context may soften the core, but never its hit target. */
+  &[data-assistant-state="scrolling"] .assistant-launcher,
+  &[data-assistant-state="suppressed-region"] .assistant-launcher,
+  [data-assistant-state="scrolling"] .assistant-launcher,
+  [data-assistant-state="suppressed-region"] .assistant-launcher {
+    opacity: 0.72;
+    pointer-events: auto;
+  }
+  .assistant-launcher:hover,
+  .assistant-launcher:focus-within,
+  .assistant-launcher[aria-expanded="true"] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .assistant-launcher:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+    transition: none;
+  }
+  .assistant-launcher {
+    transition:
+      transform var(--lv-motion-fast) var(--lv-motion-ease-out),
+      opacity var(--lv-motion-standard) var(--lv-motion-ease-out),
+      box-shadow var(--lv-motion-fast) var(--lv-motion-ease-out);
+  }
+  .assistant-launcher:active {
+    transform: scale(0.98);
+  }
+
+  @media (max-height: 31.25rem) {
+    .assistant-header {
+      gap: var(--lv-space-8);
+      padding-block: var(--lv-space-4);
+    }
+    .assistant-composer {
+      gap: var(--lv-space-4);
+      padding-block: var(--lv-space-8);
+    }
+    .assistant-composer textarea {
+      height: var(--assistant-action-size);
+    }
+  }
 }
 
 @keyframes assistant-enter {
   from {
     opacity: 0;
-    transform: translateY(var(--lv-space-12)) scale(var(--assistant-enter-scale));
+    transform: translateY(var(--lv-space-12)) scale(0.96);
   }
   to {
     opacity: 1;
@@ -91,21 +785,30 @@
 @keyframes assistant-float {
   0%,
   100% {
-    transform: translateY(0);
+    translate: 0 0;
   }
   50% {
-    transform: translateY(calc(-1 * var(--lv-space-4) * 5 / 4));
+    translate: 0 calc(-1 * var(--lv-space-4) * 5 / 4);
   }
 }
 @keyframes assistant-pulse {
   0%,
   100% {
     opacity: 0.46;
-    transform: scale(var(--assistant-pulse-scale-rest));
+    scale: var(--assistant-pulse-scale-rest);
   }
   50% {
     opacity: 0.86;
-    transform: scale(var(--assistant-pulse-scale-peak));
+    scale: var(--assistant-pulse-scale-peak);
+  }
+}
+@keyframes assistant-orbit {
+  0%,
+  100% {
+    rotate: -22deg;
+  }
+  50% {
+    rotate: 14deg;
   }
 }
 @keyframes assistant-dot {
@@ -118,23 +821,41 @@
     transform: translateY(calc(-1 * var(--lv-space-4) / 2));
   }
 }
-
+@keyframes assistant-blink {
+  0%,
+  92%,
+  96%,
+  100% {
+    scale: 1 1;
+  }
+  94% {
+    scale: 1 0.12;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .livento-assistant .assistant-launcher,
-  .livento-assistant .assistant-launcher:hover,
-  .livento-assistant .assistant-launcher img,
-  .livento-assistant .assistant-launcher video,
-  .livento-assistant .assistant-launcher-ring,
-  .livento-assistant .assistant-panel,
-  .livento-assistant .assistant-typing i {
-    animation: none;
-    transition: none;
-    transform: none;
-  }
-  .livento-assistant .assistant-launcher[data-assistant-media] video {
-    visibility: hidden;
-  }
-  .livento-assistant .assistant-launcher[data-assistant-media] img {
-    visibility: visible;
+  .livento-assistant {
+    .assistant-launcher,
+    .assistant-launcher:hover,
+    .assistant-core,
+    .assistant-core > span,
+    .assistant-core > span::before,
+    .assistant-core > span::after,
+    &[data-assistant-mascot] .assistant-core > span,
+    &[data-assistant-mascot] .assistant-core > span::before,
+    &[data-assistant-mascot] .assistant-core > span::after,
+    .assistant-panel,
+    .assistant-typing i {
+      animation: none;
+      transition: none;
+      translate: none;
+      scale: none;
+    }
+    .assistant-launcher,
+    .assistant-launcher:hover,
+    .assistant-launcher:active,
+    .assistant-core,
+    .assistant-panel {
+      transform: none;
+    }
   }
 }

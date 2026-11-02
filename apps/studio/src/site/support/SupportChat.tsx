@@ -1,7 +1,10 @@
 import {
   assistantPresentation,
-  assistantMotionSource,
-  observeAssistantMotion,
+  assistantMascotState,
+  nextAssistantReplyPhase,
+  observeAssistantGaze,
+  observeAssistantPanel,
+  observeAssistantViewport,
   assistantVisibilityState,
   observeAssistantVisibility,
   type AssistantPassiveState,
@@ -19,16 +22,6 @@ function mergeMessages(current: SupportMessage[], incoming: SupportMessage[]) {
 
 export function SupportChat() {
   const [open, setOpen] = useState(false);
-  const [motionAllowed, setMotionAllowed] = useState(false);
-  const [mediaFailed, setMediaFailed] = useState(false);
-  const [mediaReady, setMediaReady] = useState(false);
-  useEffect(() => observeAssistantMotion((allowed) => {
-    setMotionAllowed(allowed);
-    setMediaReady(false);
-  }), []);
-  const motionSource = assistantMotionSource(assistantPresentation.media.motionSource, {
-    reducedMotion: !motionAllowed, saveData: false, failed: mediaFailed,
-  });
   const [passiveState, setPassiveState] = useState<AssistantPassiveState>("idle");
   useEffect(() => observeAssistantVisibility(setPassiveState), []);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
@@ -36,60 +29,57 @@ export function SupportChat() {
   const [loading, setLoading] = useState(false);
   const [handoff, setHandoff] = useState(false);
   const [error, setError] = useState("");
+  const [reply, setReply] = useState<"speaking" | "success" | null>(null);
   const [lastAttempt, setLastAttempt] = useState("");
-  const rootRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const started = useRef(false);
 
-  useEffect(() => {
-    const dock = rootRef.current;
-    if (!dock) return;
-    const root = document.documentElement;
-    const measure = () => {
-      const rect = panelRef.current?.getBoundingClientRect();
-      root.style.setProperty("--studio-assistant-width", `${open ? (rect?.width ?? 0) : 0}px`);
-      root.style.setProperty(
-        "--studio-assistant-launcher-height",
-        `${launcherRef.current?.getBoundingClientRect().height ?? 0}px`,
-      );
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(dock);
-    if (panelRef.current) observer.observe(panelRef.current);
-    if (launcherRef.current) observer.observe(launcherRef.current);
-    measure();
-    return () => {
-      observer.disconnect();
-      root.style.removeProperty("--studio-assistant-width");
-      root.style.removeProperty("--studio-assistant-launcher-height");
-    };
-  }, [open]);
-
   const close = (restoreFocus = false) => {
     setOpen(false);
-    if (restoreFocus) setTimeout(() => launcherRef.current?.focus(), 0);
+    if (restoreFocus)
+      setTimeout(() => (openerRef.current ?? launcherRef.current)?.focus(), 0);
   };
 
   useEffect(() => {
-    if (!open) return;
-    requestAnimationFrame(() => textareaRef.current?.focus());
-    const escape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close(true);
-      }
+    if (rootRef.current) return observeAssistantGaze(rootRef.current);
+  }, []);
+
+  // Menu entries (TopBar "Trợ lý AI LIVENTO") open the assistant without a floating launcher;
+  // focus returns to whichever control opened it.
+  useEffect(() => {
+    const openSupport = () => {
+      openerRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setOpen(true);
     };
-    const outside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) close();
-    };
-    document.addEventListener("keydown", escape);
-    document.addEventListener("pointerdown", outside);
-    return () => {
-      document.removeEventListener("keydown", escape);
-      document.removeEventListener("pointerdown", outside);
-    };
+    window.addEventListener("livento:open-support", openSupport);
+    return () => window.removeEventListener("livento:open-support", openSupport);
+  }, []);
+
+  useEffect(() => {
+    if (!reply) return;
+    const timer = setTimeout(
+      () => setReply(nextAssistantReplyPhase(reply)),
+      assistantPresentation.mascot.replyPhaseMs[reply],
+    );
+    return () => clearTimeout(timer);
+  }, [reply]);
+
+  useEffect(() => {
+    if (rootRef.current) return observeAssistantViewport(rootRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (!open || !rootRef.current || !launcherRef.current || !textareaRef.current) return;
+    return observeAssistantPanel({
+      root: rootRef.current,
+      composer: textareaRef.current,
+      launcher: launcherRef.current,
+      close,
+    });
   }, [open]);
 
   async function sendMessage(content: string) {
@@ -107,6 +97,7 @@ export function SupportChat() {
       setMessages((current) => mergeMessages(current, session.messages));
       setHandoff(session.human_handoff_required);
       setLastAttempt("");
+      setReply("speaking");
     } catch {
       setError(assistantPresentation.connectionFallback);
       setValue(question);
@@ -121,35 +112,39 @@ export function SupportChat() {
   };
 
   const handleComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       void sendMessage(value);
     }
   };
 
   return (
-    <div
-      data-assistant-state={assistantVisibilityState(open, passiveState)}
+    <aside
       ref={rootRef}
-      className={`support-chat${open ? " is-open" : ""}`}
+      data-assistant-mascot={assistantMascotState({
+        open,
+        loading,
+        error: !!error,
+        handoff,
+        reply,
+      })}
+      data-assistant-state={assistantVisibilityState(open, passiveState)}
+      className={`support-chat support-dock support-dock-compact livento-assistant${open ? " is-open" : ""}`}
+      aria-label={assistantPresentation.identity}
     >
       {open ? (
         <section
-          ref={panelRef}
           id="studio-assistant-panel"
           className="assistant-panel"
           aria-labelledby="studio-assistant-title"
         >
           <header className="assistant-header">
-            <img
-              src="/assets/livento/visual/assistant-orb-soft.webp"
-              width="64"
-              height="64"
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-            />
-            <span>
+            <span className="assistant-core" aria-hidden="true">
+              {assistantPresentation.spatialLayers.map((layer) => (
+                <span key={layer} className={layer} />
+              ))}
+            </span>
+            <span className="assistant-heading">
               <strong id="studio-assistant-title">{assistantPresentation.identity}</strong>
               <small className="assistant-status">
                 <i aria-hidden="true" /> {assistantPresentation.status}
@@ -264,33 +259,25 @@ export function SupportChat() {
       <button
         ref={launcherRef}
         className="assistant-launcher"
-        data-assistant-media={motionSource && mediaReady ? "motion" : "poster"}
         type="button"
-        onClick={() => (open ? close(true) : setOpen(true))}
+        onClick={() => {
+          if (open) close(true);
+          else {
+            openerRef.current = launcherRef.current;
+            setOpen(true);
+          }
+        }}
         aria-expanded={open}
         aria-controls="studio-assistant-panel"
         aria-label={open ? assistantPresentation.closeLabel : assistantPresentation.openLabel}
       >
+        <span className="assistant-core" aria-hidden="true">
+          {assistantPresentation.spatialLayers.map((layer) => (
+            <span key={layer} className={layer} />
+          ))}
+        </span>
         <span className="support-trigger-label">{assistantPresentation.identity}</span>
-        <span className="assistant-launcher-ring" aria-hidden="true" />
-        <img
-          src={assistantPresentation.media.poster}
-          width="80"
-          height="80"
-          {...assistantPresentation.media.image}
-          alt={assistantPresentation.media.image.alt}
-        />
-        {motionSource ? (
-          <video
-            {...assistantPresentation.media.video}
-            src={motionSource}
-            poster={assistantPresentation.media.poster}
-            onLoadStart={() => setMediaReady(false)}
-            onPlaying={() => setMediaReady(true)}
-            onError={() => setMediaFailed(true)}
-          />
-        ) : null}
       </button>
-    </div>
+    </aside>
   );
 }

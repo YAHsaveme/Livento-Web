@@ -2,15 +2,17 @@
 
 import {
   assistantPresentation,
-  assistantMotionSource,
-  observeAssistantMotion,
+  assistantMascotState,
+  nextAssistantReplyPhase,
+  observeAssistantGaze,
+  observeAssistantPanel,
+  observeAssistantViewport,
   assistantVisibilityState,
   observeAssistantVisibility,
   type AssistantPassiveState,
   liventoBrand,
 } from "@livento/web-contract";
 import { ArrowUpRight, RotateCcw, Send, X } from "lucide-react";
-import Image from "next/image";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import { replySupportConversation, startSupportConversation, type SupportMessage } from "@/lib/api";
 import { migrationHref } from "@/lib/legacy";
@@ -22,16 +24,6 @@ function mergeMessages(current: SupportMessage[], incoming: SupportMessage[]) {
 
 export function SupportDock() {
   const [open, setOpen] = useState(false);
-  const [motionAllowed, setMotionAllowed] = useState(false);
-  const [mediaFailed, setMediaFailed] = useState(false);
-  const [mediaReady, setMediaReady] = useState(false);
-  useEffect(() => observeAssistantMotion((allowed) => {
-    setMotionAllowed(allowed);
-    setMediaReady(false);
-  }), []);
-  const motionSource = assistantMotionSource(assistantPresentation.media.motionSource, {
-    reducedMotion: !motionAllowed, saveData: false, failed: mediaFailed,
-  });
   const [passiveState, setPassiveState] = useState<AssistantPassiveState>("idle");
   useEffect(() => observeAssistantVisibility(setPassiveState), []);
   const [messages, setMessages] = useState<SupportMessage[]>([]);
@@ -39,35 +31,55 @@ export function SupportDock() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [handoff, setHandoff] = useState(false);
+  const [reply, setReply] = useState<"speaking" | "success" | null>(null);
   const [lastAttempt, setLastAttempt] = useState("");
   const rootRef = useRef<HTMLElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const startedRef = useRef(false);
 
+  const openerRef = useRef<HTMLElement | null>(null);
   const close = (restoreFocus = false) => {
     setOpen(false);
-    if (restoreFocus) setTimeout(() => launcherRef.current?.focus(), 0);
+    if (restoreFocus) setTimeout(() => (openerRef.current ?? launcherRef.current)?.focus(), 0);
   };
 
+  // Header/menu entries open the assistant without a floating launcher; focus returns to them.
   useEffect(() => {
-    if (!open) return;
-    requestAnimationFrame(() => textareaRef.current?.focus());
-    const escape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close(true);
-      }
+    const openSupport = () => {
+      openerRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setOpen(true);
     };
-    const outside = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) close();
-    };
-    document.addEventListener("keydown", escape);
-    document.addEventListener("pointerdown", outside);
-    return () => {
-      document.removeEventListener("keydown", escape);
-      document.removeEventListener("pointerdown", outside);
-    };
+    window.addEventListener("livento:open-support", openSupport);
+    return () => window.removeEventListener("livento:open-support", openSupport);
+  }, []);
+
+  useEffect(() => {
+    if (rootRef.current) return observeAssistantGaze(rootRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (!reply) return;
+    const timer = setTimeout(
+      () => setReply(nextAssistantReplyPhase(reply)),
+      assistantPresentation.mascot.replyPhaseMs[reply],
+    );
+    return () => clearTimeout(timer);
+  }, [reply]);
+
+  useEffect(() => {
+    if (rootRef.current) return observeAssistantViewport(rootRef.current);
+  }, []);
+
+  useEffect(() => {
+    if (!open || !rootRef.current || !launcherRef.current || !textareaRef.current) return;
+    return observeAssistantPanel({
+      root: rootRef.current,
+      composer: textareaRef.current,
+      launcher: launcherRef.current,
+      close,
+    });
   }, [open]);
 
   async function sendMessage(content: string) {
@@ -85,6 +97,7 @@ export function SupportDock() {
       setMessages((current) => mergeMessages(current, session.messages));
       setHandoff(session.human_handoff_required);
       setLastAttempt("");
+      setReply("speaking");
     } catch {
       setError(assistantPresentation.connectionFallback);
       setValue(question);
@@ -99,7 +112,7 @@ export function SupportDock() {
   };
 
   const handleComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       void sendMessage(value);
     }
@@ -108,6 +121,13 @@ export function SupportDock() {
   return (
     <aside
       ref={rootRef}
+      data-assistant-mascot={assistantMascotState({
+        open,
+        loading,
+        error: !!error,
+        handoff,
+        reply,
+      })}
       data-assistant-state={assistantVisibilityState(open, passiveState)}
       className="support-dock support-dock-compact livento-assistant"
       aria-label={assistantPresentation.identity}
@@ -119,15 +139,12 @@ export function SupportDock() {
           aria-labelledby="livento-assistant-title"
         >
           <header className="assistant-header">
-            <Image
-              src="/assets/livento/visual/assistant-orb-soft.webp"
-              width="64"
-              height="64"
-              alt=""
-              aria-hidden="true"
-              loading="lazy"
-            />
-            <span>
+            <span className="assistant-core" aria-hidden="true">
+              {assistantPresentation.spatialLayers.map((layer) => (
+                <span key={layer} className={layer} />
+              ))}
+            </span>
+            <span className="assistant-heading">
               <strong id="livento-assistant-title">{assistantPresentation.identity}</strong>
               <small className="assistant-status">
                 <i aria-hidden="true" /> {assistantPresentation.status}
@@ -242,31 +259,23 @@ export function SupportDock() {
       <button
         ref={launcherRef}
         className="assistant-launcher"
-        data-assistant-media={motionSource && mediaReady ? "motion" : "poster"}
         type="button"
         aria-expanded={open}
         aria-controls="livento-assistant-panel"
         aria-label={open ? assistantPresentation.closeLabel : assistantPresentation.openLabel}
-        onClick={() => (open ? close(true) : setOpen(true))}
+        onClick={() => {
+          if (open) close(true);
+          else {
+            openerRef.current = launcherRef.current;
+            setOpen(true);
+          }
+        }}
       >
-        <span className="assistant-launcher-ring" aria-hidden="true" />
-        <Image
-          src={assistantPresentation.media.poster}
-          width="80"
-          height="80"
-          {...assistantPresentation.media.image}
-          alt={assistantPresentation.media.image.alt}
-        />
-        {motionSource ? (
-          <video
-            {...assistantPresentation.media.video}
-            src={motionSource}
-            poster={assistantPresentation.media.poster}
-            onLoadStart={() => setMediaReady(false)}
-            onPlaying={() => setMediaReady(true)}
-            onError={() => setMediaFailed(true)}
-          />
-        ) : null}
+        <span className="assistant-core" aria-hidden="true">
+          {assistantPresentation.spatialLayers.map((layer) => (
+            <span key={layer} className={layer} />
+          ))}
+        </span>
         <span className="support-trigger-label">{assistantPresentation.identity}</span>
       </button>
     </aside>

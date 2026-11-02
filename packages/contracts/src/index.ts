@@ -66,9 +66,21 @@ export type {
 
 export {
   assistantPresentation,
+  assistantMascotState,
+  nextAssistantReplyPhase,
+  assistantGazeEnabled,
+  computeAssistantGaze,
+  stepAssistantGaze,
+  observeAssistantGaze,
   assistantMotionSource,
   observeAssistantMotion,
   assistantVisibilityState,
   observeAssistantVisibility,
+  observeAssistantPanel,
+  observeAssistantViewport,
 } from "./assistant.ts";
-export type { AssistantPassiveState } from "./assistant.ts";
+export type {
+  AssistantPassiveState,
+  AssistantReplyPhase,
+  AssistantGazeVector,
+} from "./assistant.ts";

@@ -5,6 +5,11 @@ import { describe, it, test } from "node:test";
 
 const root = process.cwd();
 const read = (file: string) => readFileSync(path.join(root, file), "utf8");
+const shared = () =>
+  readFileSync(
+    new URL("../../../packages/contracts/styles/_assistant-presentation.scss", import.meta.url),
+    "utf8",
+  );
 
 describe("Homepage Trợ lý AI LIVENTO contract", () => {
   it("uses the real customer-support gateway with an in-memory support token", () => {
@@ -28,7 +33,9 @@ describe("Homepage Trợ lý AI LIVENTO contract", () => {
     assert.match(component, /Sẵn sàng hỗ trợ/);
     assert.match(component, /Xin chào, tôi là Trợ lý AI LIVENTO/);
     assert.match(component, /assistant-orb-hero\.webp/);
-    assert.match(component, /assistant-orb-soft\.webp/);
+    // LIVO is code-native: the identity is the shared spatial layers, not a still image.
+    assert.match(component, /assistant-core-halo/);
+    assert.match(component, /assistant-core-orbit assistant-core-orbit-rear/);
     for (const prompt of ["Cách bắt đầu", "Gói phút", "Facebook Live", "Tài khoản"])
       assert.match(component, new RegExp(prompt));
     assert.match(component, /aria-live="polite"/);
@@ -39,8 +46,12 @@ describe("Homepage Trợ lý AI LIVENTO contract", () => {
 
   it("keeps the non-modal panel keyboard-accessible and restores launcher focus", () => {
     const component = read("components/SupportDock.tsx");
-    assert.match(component, /event\.key === "Escape"/);
-    assert.match(component, /launcherRef\.current\?\.focus\(\)/);
+    // Escape, outside click and composer focus belong to the shared panel lifecycle helper.
+    assert.match(component, /observeAssistantPanel/);
+    // Escape restores focus to whatever opened the assistant (header/menu entry), else the launcher.
+    assert.match(component, /\(openerRef\.current \?\? launcherRef\.current\)\?\.focus\(\)/);
+    assert.match(component, /openerRef\.current = launcherRef\.current/);
+    assert.match(component, /livento:open-support/);
     assert.match(component, /aria-expanded=\{open\}/);
     assert.match(component, /aria-controls="livento-assistant-panel"/);
     assert.match(component, /<label htmlFor="livento-assistant-message"/);
@@ -48,39 +59,33 @@ describe("Homepage Trợ lý AI LIVENTO contract", () => {
   });
 
   it("defines a stable launcher and viewport-safe mobile, landscape and reduced-motion presentation", () => {
-    const styles = read("app/globals/_assistant.scss");
+    // The shared presentation is the single visual owner; the Site file only imports it.
+    assert.match(
+      read("app/globals/_assistant.scss"),
+      /^@use "@livento\/web-contract\/assistant\.scss";\s*$/,
+    );
+    const styles = shared();
     const launcher = styles.match(/\.assistant-launcher\s*{([^}]*)}/s)?.[1] ?? "";
     assert.match(launcher, /width:\s*var\(--lv-space-64\);/);
     assert.match(launcher, /height:\s*var\(--lv-space-64\);/);
     assert.doesNotMatch(launcher, /animation:/);
-    assert.match(styles, /\.assistant-launcher img\s*{[^}]*animation:\s*assistant-float/s);
-    assert.match(styles, /bottom: var\(--assistant-dock-bottom\)/);
+    assert.match(styles, /\.assistant-core\s*{[^}]*animation:\s*assistant-float/s);
     assert.match(
       styles,
-      /@media \(max-height: 500px\) and \(orientation: landscape\)[\s\S]*\.assistant-panel\s*{[^}]*position:\s*fixed;[^}]*inset:/s,
+      /inset: auto max\(var\(--assistant-edge\), env\(safe-area-inset-right\)\) var\(--assistant-dock-bottom\)/,
     );
-    assert.match(styles, /body:has\(\.analytics-consent\) \.assistant-panel/);
+    assert.match(styles, /@media \(max-height: 31\.25rem\)/);
     assert.match(
       styles,
       /\.assistant-panel\s*{[^}]*border-radius:\s*var\(--lv-r-lg\);[^}]*background:\s*linear-gradient/s,
     );
     assert.match(
       styles,
-      /\.assistant-composer button\s*{[^}]*display:\s*grid;[^}]*width:\s*44px;[^}]*height:\s*44px;[^}]*min-width:\s*44px;[^}]*min-height:\s*44px;[^}]*aspect-ratio:\s*1\s*\/\s*1;[^}]*place-items:\s*center;[^}]*border-radius:\s*50%;/s,
-    );
-    assert.match(
-      styles,
-      /\.assistant-composer button svg\s*{[^}]*display:\s*block;[^}]*width:\s*19px;[^}]*height:\s*19px;/s,
+      /\.assistant-composer button\s*{[^}]*display:\s*grid;[^}]*width:\s*var\(--assistant-action-size\);[^}]*height:\s*var\(--assistant-action-size\);[^}]*aspect-ratio:\s*1\s*\/\s*1;[^}]*place-items:\s*center;[^}]*border-radius:\s*50%;/s,
     );
     assert.match(styles, /env\(safe-area-inset-bottom\)/);
     assert.match(styles, /@media \(hover: hover\) and \(pointer: fine\)/);
-    assert.match(
-      readFileSync(
-        new URL("../../../packages/contracts/styles/_assistant-presentation.scss", import.meta.url),
-        "utf8",
-      ),
-      /@media \(prefers-reduced-motion: reduce\)/,
-    );
+    assert.match(styles, /@media \(prefers-reduced-motion: reduce\)/);
   });
 });
 
@@ -93,54 +98,52 @@ test("assistant shares product policy and semantic visibility", () => {
 });
 
 test("assistant depth and semantic hiding remain accessible", () => {
-  const css =
-    read("app/globals/_assistant.scss") +
-    readFileSync(
-      new URL("../../../packages/contracts/styles/_assistant-presentation.scss", import.meta.url),
-      "utf8",
-    );
+  const css = read("app/globals/_assistant.scss") + shared();
   assert.match(css, /data-assistant-state="scrolling"/);
   assert.match(css, /data-assistant-state="suppressed-region"/);
-  assert.match(css, /:not\(:focus-visible\)/);
-  assert.doesNotMatch(css, /:focus-within/);
+  // Passive context softens the orb but never removes it from pointer or keyboard interaction.
+  assert.match(css, /opacity:\s*0\.72;\s*pointer-events:\s*auto/);
+  assert.doesNotMatch(css, /opacity:\s*0;\s*pointer-events:\s*none/);
   assert.match(css, /var\(--lv-night-1\)/);
   assert.match(css, /var\(--lv-live-night\)/);
 });
 
 test("Site uses intrinsic safe-area geometry without legacy viewport compensation", () => {
-  const css = read("app/globals/_assistant.scss");
+  const css = shared();
   assert.doesNotMatch(css, /\b(?:92|116|132|104)px\b/);
   assert.match(css, /--assistant-dock-bottom/);
   assert.match(css, /grid-template-rows: auto minmax\(0, 1fr\) auto/);
 });
 
 test("Site panel geometry reserves the keyboard-visible launcher and gap", () => {
-  const css = read("app/globals/_assistant.scss");
-  assert.equal((css.match(/--assistant-panel-bottom\s*:/g) ?? []).length, 1);
+  const css = shared();
+  assert.equal((css.match(/--assistant-panel-clearance\s*:/g) ?? []).length, 1);
   assert.match(
     css,
-    /--assistant-panel-bottom:\s*calc\(\s*var\(--assistant-dock-bottom\)\s*\+\s*var\(--lv-space-64\)\s*\+\s*var\(--lv-space-12\)\s*\)/,
+    /--assistant-panel-clearance:\s*calc\(\s*var\(--assistant-dock-clearance\)\s*\+\s*var\(--lv-space-64\)\s*\+\s*var\(--lv-space-12\)\s*\)/,
   );
-  const panel = css.match(/\.assistant-panel\s*\{([^}]*)\}/)?.[1] ?? "";
+  const panel = [...css.matchAll(/\.assistant-panel\s*\{([^}]*)\}/g)].map((m) => m[1]).join("\n");
   assert.match(panel, /bottom:\s*var\(--assistant-panel-bottom\)/);
-  assert.match(panel, /max-height:\s*calc\(\s*100dvh - var\(--assistant-panel-bottom\)/);
-  const landscape = css.slice(css.indexOf("@media (max-height: 500px)"));
-  assert.match(landscape, /inset:[^;]*var\(--assistant-panel-bottom\)/);
-  assert.match(landscape, /bottom:\s*var\(--assistant-panel-bottom\)/);
-  assert.doesNotMatch(landscape, /var\(--assistant-dock-bottom\)/);
+  assert.match(
+    panel,
+    /max-height:\s*calc\(\s*var\(--assistant-visible-height, 100dvh\) - var\(--assistant-panel-clearance\)/,
+  );
 });
 
-test("launcher progressively consumes shared media without adding a control", () => {
+test("launcher renders the shared code-native core without adding a control", () => {
   const source = read("components/SupportDock.tsx");
   assert.equal((source.match(/className="assistant-launcher"/g) ?? []).length, 1);
-  assert.match(source, /observeAssistantMotion/);
-  assert.match(source, /assistantMotionSource/);
-  assert.match(source, /assistantPresentation.media.poster/);
-  assert.match(source, /\.\.\.assistantPresentation.media.video/);
-  assert.match(source, /\.\.\.assistantPresentation.media.image/);
-  assert.match(source, /onError=\{\(\) => setMediaFailed\(true\)\}/);
-  assert.match(source, /onPlaying=\{\(\) => setMediaReady\(true\)\}/);
-  assert.match(source, /data-assistant-media/);
-  assert.doesNotMatch(source, /useEffect\(\(\) => setMediaReady/);
+  assert.match(source, /assistantPresentation\.spatialLayers\.map/);
+  assert.match(source, /observeAssistantGaze/);
+  assert.match(source, /assistantMascotState/);
+  assert.match(source, /data-assistant-mascot/);
+  assert.doesNotMatch(source, /<(?:img|video)\b/);
   assert.doesNotMatch(source, /src="[^"\n]+\.(?:mp4|webm)"/);
+});
+
+test("in-flow mobile dock keeps the open panel above page content such as the footer", () => {
+  const inFlow = read("app/globals/_assistant-in-flow.scss");
+  // The dock stops being a fixed z-index:90 layer in flow, so the fixed panel must carry its own.
+  assert.match(inFlow, /position:\s*static;/);
+  assert.match(inFlow, /\.livento-assistant\s+\.assistant-panel\s*\{[^}]*z-index:\s*90;/s);
 });

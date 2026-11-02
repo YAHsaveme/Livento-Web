@@ -58,8 +58,8 @@ test("shared assistant owns reduced motion and eased hover transform", () => {
   const reduced = shared.slice(shared.indexOf("@media (prefers-reduced-motion"));
   for (const selector of [
     ".assistant-launcher:hover",
-    ".assistant-launcher img",
-    ".assistant-launcher-ring",
+    ".assistant-core",
+    ".assistant-core > span",
     ".assistant-panel",
     ".assistant-typing i",
   ])

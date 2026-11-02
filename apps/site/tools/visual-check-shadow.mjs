@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
-const baseURL = process.env.LIVENTO_VISUAL_BASE_URL || "http://127.0.0.1:4180";
+const baseURL = process.env.LIVENTO_VISUAL_BASE_URL || "http://localhost:4180";
 const output = fileURLToPath(new URL("../../../output/playwright/next-shadow/", import.meta.url));
 await mkdir(output, { recursive: true });
 

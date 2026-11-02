@@ -95,30 +95,40 @@ describe("Next shadow runtime contract", () => {
 
   it("prevents consent collisions without hiding the signature assistant", () => {
     const styles = readFileSync(path.join(root, "app/globals.scss"), "utf8");
-    const assistantStyles = readFileSync(path.join(root, "app/globals/_assistant.scss"), "utf8");
+    const assistantStyles = readFileSync(
+      path.join(root, "../../packages/contracts/styles/_assistant-presentation.scss"),
+      "utf8",
+    );
     const consent = readFileSync(path.join(root, "components/WebAnalyticsConsent.tsx"), "utf8");
     assert.match(
       styles,
       /body:has\(\.analytics-consent\) \.support-dock\.support-dock-compact:not\(\.livento-assistant\)/,
     );
     assert.match(styles, /display:\s*none/);
-    assert.match(assistantStyles, /--assistant-dock-bottom:\s*calc\(\s*var\(--consent-h, 0px\)/);
+    assert.match(assistantStyles, /--assistant-consent-height:\s*var\(--consent-h, 0rem\)/);
     assert.match(consent, /node\.offsetHeight/);
     assert.match(consent, /getComputedStyle\(node\)\.bottom/);
   });
 
   it("keeps the signature assistant mobile-safe without weakening its accessible contract", () => {
     const support = readFileSync(path.join(root, "components/SupportDock.tsx"), "utf8");
-    const styles = readFileSync(path.join(root, "app/globals/_assistant.scss"), "utf8");
+    const styles = readFileSync(
+      path.join(root, "../../packages/contracts/styles/_assistant-presentation.scss"),
+      "utf8",
+    );
 
     assert.match(support, /aria-label=\{assistantPresentation.identity\}/);
     assert.match(support, /aria-expanded=\{open\}/);
     assert.match(support, /aria-controls="livento-assistant-panel"/);
     assert.match(support, /className="support-trigger-label"/);
-    assert.match(styles, /@media \(max-height: 500px\) and \(orientation: landscape\)/);
+    assert.match(styles, /--assistant-edge: var\(--lv-space-16\)/);
     assert.match(
       styles,
-      /\.assistant-launcher\s*{[^}]*width:\s*var\(--lv-space-64\);[^}]*height:\s*var\(--lv-space-64\);[^}]*min-width:\s*44px;[^}]*min-height:\s*44px;/s,
+      /\.assistant-launcher\s*{[^}]*width:\s*var\(--lv-space-64\);[^}]*height:\s*var\(--lv-space-64\);/s,
+    );
+    assert.match(
+      styles,
+      /button,\s*a,\s*textarea\s*{\s*min-width:\s*var\(--assistant-action-size\);\s*min-height:\s*var\(--assistant-action-size\);/s,
     );
     assert.match(styles, /\.support-trigger-label\s*{[^}]*clip-path:\s*inset\(50%\);/s);
     assert.match(styles, /env\(safe-area-inset-bottom\)/);
