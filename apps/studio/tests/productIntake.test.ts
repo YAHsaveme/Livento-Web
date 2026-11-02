@@ -15,6 +15,7 @@ import {
   mergeCommitted,
   normalizeFlags,
   riskFlags,
+  riskIndexes,
   parseExtract,
   productIntakeFlag,
   retryMinutes,
@@ -22,6 +23,7 @@ import {
   validateRows,
   type ExtractedFact,
 } from "../src/features/product-intake/adapter.ts";
+import { createProductIntakeApi } from "../src/api/productIntake.ts";
 import { parseLines, planClaimChanges } from "../src/features/products/productFields.ts";
 
 const fact = (over: Partial<ExtractedFact> = {}): ExtractedFact => ({
@@ -382,4 +384,85 @@ test("normalizeFlags keeps the soft hint and the other risk names", () => {
     "unknown_proper_name",
     "time_limited",
   ]);
+});
+
+test("error: INTAKE_BUSY says the AI is busy", () => {
+  assert.equal(
+    intakeErrorMessage({ code: "INTAKE_BUSY", status: 503 }),
+    "AI đang bận, thử lại sau ít phút.",
+  );
+});
+
+test("error: PRODUCT_IN_USE explains the live session lock", () => {
+  assert.equal(
+    intakeErrorMessage({ code: "PRODUCT_IN_USE", status: 409 }),
+    "Sản phẩm đang được dùng trong một phiên live nên chưa sửa được thông tin; thử lại sau khi phiên kết thúc.",
+  );
+});
+
+test("error: rate limit reads error.retry_after_s from the envelope error object", () => {
+  const e = {
+    code: "INTAKE_RATE_LIMITED",
+    status: 429,
+    details: { code: "INTAKE_RATE_LIMITED", retry_after_s: 900 },
+  };
+  assert.match(intakeErrorMessage(e), /khoảng 15 phút/);
+});
+
+test("error: the Retry-After header wins over the body", () => {
+  const e = { code: "INTAKE_RATE_LIMITED", retryAfterS: 120, details: { retry_after_s: 900 } };
+  assert.equal(retryMinutes(e), 2);
+});
+
+test("error: risk not confirmed counts error.indexes", () => {
+  const e = { code: "INTAKE_RISK_NOT_CONFIRMED", details: { indexes: [0, 2] } };
+  assert.match(intakeErrorMessage(e), /Còn 2 ý rủi ro/);
+});
+
+test("riskIndexes is empty when the API sent none", () => {
+  assert.deepEqual(riskIndexes({ code: "INTAKE_RISK_NOT_CONFIRMED" }), []);
+});
+
+const recorder = (answer: unknown) => {
+  const calls: Array<{ path: string; method?: string; body?: unknown }> = [];
+  const transport = {
+    request: async (path: string, opts: { method?: string; body?: unknown }) => {
+      calls.push({ path, method: opts.method, body: opts.body });
+      return answer;
+    },
+  };
+  return { calls, api: createProductIntakeApi(transport as never) };
+};
+
+test("extract goes to the ai-runtime products route", async () => {
+  const { calls, api } = recorder({ facts: [], dropped_count: 0, dropped: [] });
+  await api.extractProductIntake("t 1", "p/1", "mô tả");
+  assert.equal(calls[0].path, "/workspaces/t%201/ai-runtime/products/p%2F1/intake/extract");
+});
+
+test("extract posts the pasted text", async () => {
+  const { calls, api } = recorder({ facts: [], dropped_count: 0, dropped: [] });
+  await api.extractProductIntake("t", "p", "mô tả");
+  assert.deepEqual([calls[0].method, calls[0].body], ["POST", { text: "mô tả" }]);
+});
+
+test("extract returns the unwrapped data parsed", async () => {
+  const { api } = recorder({
+    facts: [fact()],
+    dropped_count: 1,
+    dropped: [{ reason: "duplicate", count: 1 }],
+  });
+  assert.equal((await api.extractProductIntake("t", "p", "x")).facts.length, 1);
+});
+
+test("commit goes to the ai-runtime products route with the facts", async () => {
+  const { calls, api } = recorder({
+    created: [{ id: "c1", type: "feature", text: "Áo cotton" }],
+    skipped_duplicates: 2,
+  });
+  const out = await api.commitProductIntake("t", "p", []);
+  assert.deepEqual(
+    [calls[0].path, out.skipped_duplicates],
+    ["/workspaces/t/ai-runtime/products/p/intake/commit", 2],
+  );
 });

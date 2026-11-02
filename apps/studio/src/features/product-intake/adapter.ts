@@ -261,17 +261,35 @@ export function droppedSummary(result: ExtractResult): string {
   return `${result.dropped_count} ý bị loại vì không đạt kiểm tra${parts.length ? ` (${parts.join("; ")})` : ""}.`;
 }
 
-type ErrorLike = { code?: string; status?: number; data?: unknown };
+type ErrorLike = {
+  code?: string;
+  status?: number;
+  data?: unknown;
+  details?: unknown;
+  retryAfterS?: number;
+};
 
-// The transport does not expose response headers: a server that sends Retry-After in the error body
-// data as retry_after_s gets minutes shown; otherwise the message stays generic.
+// Where the API puts the number: the Retry-After header (read by the transport), the envelope's
+// error.retry_after_s, or the error body data. First one found wins.
 export function retryMinutes(error: ErrorLike): number | null {
-  const data = error.data;
-  if (isRecord(data) && typeof data.retry_after_s === "number" && data.retry_after_s > 0)
-    return Math.max(1, Math.ceil(data.retry_after_s / 60));
-  return null;
+  const candidates = [
+    error.retryAfterS,
+    isRecord(error.details) ? error.details.retry_after_s : undefined,
+    isRecord(error.data) ? error.data.retry_after_s : undefined,
+  ];
+  const seconds = candidates.find((n): n is number => typeof n === "number" && n > 0);
+  return seconds === undefined ? null : Math.max(1, Math.ceil(seconds / 60));
 }
 
+// INTAKE_RISK_NOT_CONFIRMED carries the rows that lack a confirmation in error.indexes.
+export function riskIndexes(error: ErrorLike): number[] {
+  const from = [
+    isRecord(error.details) ? error.details.indexes : undefined,
+    isRecord(error.data) ? error.data.indexes : undefined,
+  ];
+  const list = from.find(Array.isArray);
+  return Array.isArray(list) ? list.filter((n): n is number => Number.isInteger(n)) : [];
+}
 export function intakeErrorMessage(error: unknown): string {
   const e = (isRecord(error) || error instanceof Error ? error : {}) as ErrorLike;
   switch (e.code) {
@@ -289,8 +307,16 @@ export function intakeErrorMessage(error: unknown): string {
       return "AI chưa tách được, thử lại sau.";
     case "INTAKE_UNAVAILABLE":
       return "Tính năng tách thông tin tạm thời chưa dùng được. Hãy thử lại sau.";
-    case "INTAKE_RISK_NOT_CONFIRMED":
-      return "Còn ý rủi ro chưa được bạn xác nhận. Hãy tick xác nhận cho từng ý đó.";
+    case "INTAKE_RISK_NOT_CONFIRMED": {
+      const n = riskIndexes(e).length;
+      return n > 0
+        ? `Còn ${n} ý rủi ro chưa được bạn xác nhận. Hãy tick xác nhận cho từng ý đó.`
+        : "Còn ý rủi ro chưa được bạn xác nhận. Hãy tick xác nhận cho từng ý đó.";
+    }
+    case "INTAKE_BUSY":
+      return "AI đang bận, thử lại sau ít phút.";
+    case "PRODUCT_IN_USE":
+      return "Sản phẩm đang được dùng trong một phiên live nên chưa sửa được thông tin; thử lại sau khi phiên kết thúc.";
     case "INTAKE_TOO_MANY_CLAIMS":
       return `Sản phẩm đã đủ ${maxClaimsPerProduct} ý. Hãy bỏ bớt ý cũ hoặc ý đã tick.`;
   }

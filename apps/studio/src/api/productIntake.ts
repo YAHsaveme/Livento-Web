@@ -3,13 +3,13 @@ import {
   type CommitFact,
   type CommitResult,
   type ExtractResult,
-} from "../features/product-intake/adapter";
+} from "../features/product-intake/adapter.ts";
 import type { ApiTransport } from "./transport";
 
 // "Dán mô tả để tự tách thông tin". Never a demo fallback: a failure is an error, never made-up facts.
 export function createProductIntakeApi(transport: ApiTransport) {
   const base = (tenantID: string, productID: string) =>
-    `/workspaces/${encodeURIComponent(tenantID)}/products/${encodeURIComponent(productID)}/intake`;
+    `/workspaces/${encodeURIComponent(tenantID)}/ai-runtime/products/${encodeURIComponent(productID)}/intake`;
   return {
     async extractProductIntake(
       tenantID: string,
