@@ -59,6 +59,8 @@ export interface IntakeRow {
   evidence: string;
   flags: string[];
   confirmed: boolean;
+  // The owner confirmed the old wording and then edited the row: the confirmation was withdrawn.
+  confirmReset: boolean;
 }
 export interface CommitFact {
   type: string;
@@ -122,6 +124,7 @@ export function initialRows(facts: ExtractedFact[]): IntakeRow[] {
     evidence: fact.evidence,
     flags: fact.flags,
     confirmed: false,
+    confirmReset: false,
   }));
 }
 
@@ -137,9 +140,26 @@ export function manualRow(key: string, type = "feature"): IntakeRow {
     evidence: "",
     flags: [],
     confirmed: false,
+    confirmReset: false,
   };
 }
 
+// A confirmation belongs to the exact wording the owner read. Editing the text or the type, or
+// unticking the row, withdraws it, so ticking again never silently restores an old confirmation.
+export function applyRowChange(row: IntakeRow, change: Partial<IntakeRow>): IntakeRow {
+  const next = { ...row, ...change };
+  const edited =
+    (change.text !== undefined && change.text !== row.text) ||
+    (change.type !== undefined && change.type !== row.type);
+  const unticked = change.checked === false && row.checked;
+  if ((edited || unticked) && change.confirmed === undefined) {
+    next.confirmed = false;
+    next.confirmReset = edited && row.confirmed ? true : unticked ? false : row.confirmReset;
+  } else if (change.confirmed === true) {
+    next.confirmReset = false;
+  }
+  return next;
+}
 // An owner edit is never blocked, but it carries the label "bạn tự sửa/thêm".
 export function rowOrigin(row: IntakeRow): IntakeOrigin {
   if (row.manual) return "manual";

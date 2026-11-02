@@ -81,7 +81,9 @@ export function ProductGuidedEditor({
   // a save sends it, sends "" to clear it, or leaves it out (see brandPronunciationInput).
   const persistedPronunciation = useRef(product?.brand_pronunciation || "");
   const [formError, setFormError] = useState("");
-  const locked = busy !== "";
+  // Đóng and Lưu stay locked while the intake panel extracts or commits, so a late answer can never reopen a closed editor.
+  const [intakeBusy, setIntakeBusy] = useState(false);
+  const locked = busy !== "" || intakeBusy;
   const frame = useRef<HTMLDivElement>(null);
   const progress = useMemo(() => completeness(values, extra), [values, extra]);
   const priceValue = toInt(price);
@@ -301,6 +303,7 @@ export function ProductGuidedEditor({
               existingClaims={typedClaims}
               disabled={locked}
               onCommitted={intakeCommitted}
+              onBusyChange={setIntakeBusy}
             />
           ) : (
             <p className="products-help">

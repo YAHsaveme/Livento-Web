@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   NAME_HINT,
+  applyRowChange,
   RISK_CONFIRM_SENTENCE,
   buildCommitBody,
   claimsLeft,
@@ -19,6 +20,7 @@ import {
   validateRows,
   type ExtractedFact,
 } from "../src/features/product-intake/adapter.ts";
+import { parseLines, planClaimChanges } from "../src/features/products/productFields.ts";
 
 const fact = (over: Partial<ExtractedFact> = {}): ExtractedFact => ({
   index: 0,
@@ -254,4 +256,85 @@ test("the confirmation sentence and the name hint are the agreed texts", () => {
     ],
     [true, true],
   );
+});
+
+const confirmedRisky = () => ({
+  ...initialRows([fact({ flags: ["guarantee"] })])[0],
+  checked: true,
+  confirmed: true,
+});
+
+test("confirmation: editing the text withdraws it and flags the reset", () => {
+  const next = applyRowChange(confirmedRisky(), { text: "Bảo hành trọn đời" });
+  assert.deepEqual([next.confirmed, next.confirmReset], [false, true]);
+});
+
+test("confirmation: changing the type withdraws it", () => {
+  assert.equal(applyRowChange(confirmedRisky(), { type: "warranty" }).confirmed, false);
+});
+
+test("confirmation: unticking withdraws it without the edit hint", () => {
+  const next = applyRowChange(confirmedRisky(), { checked: false });
+  assert.deepEqual([next.confirmed, next.confirmReset], [false, false]);
+});
+
+test("confirmation: ticking again does not restore an old confirmation", () => {
+  const unticked = applyRowChange(confirmedRisky(), { checked: false });
+  assert.equal(applyRowChange(unticked, { checked: true }).confirmed, false);
+});
+
+test("confirmation: ticking the confirm box clears the reset hint", () => {
+  const edited = applyRowChange(confirmedRisky(), { text: "Bảo hành 5 năm" });
+  assert.equal(applyRowChange(edited, { confirmed: true }).confirmReset, false);
+});
+
+test("confirmation: a change to the same text keeps it", () => {
+  const row = confirmedRisky();
+  assert.equal(applyRowChange(row, { text: row.text }).confirmed, true);
+});
+
+test("a ticked row with an invalid type is refused by validation", () => {
+  const rows = initialRows([fact()]).map((r) => ({ ...r, type: "bogus" }));
+  assert.equal(validateRows(rows, 0).byRow[rows[0].key], "Hãy chọn loại thông tin.");
+});
+
+test("after a commit the next save keeps the committed claim instead of archiving it", () => {
+  const created = [{ id: "c1", type: "feature", text: "Áo cotton cổ tròn" }];
+  const values = mergeCommitted({ feature: "" }, created);
+  const shown = new Map([["c1", "Áo cotton cổ tròn"]]);
+  const existing = [
+    {
+      id: "c1",
+      product_id: "p",
+      claim_type: "feature",
+      claim_text: "Áo cotton cổ tròn",
+      status: "approved" as const,
+      created_at: "",
+      updated_at: "",
+    },
+  ];
+  const plan = planClaimChanges(existing, "feature", parseLines(values.feature), shown);
+  assert.deepEqual([plan.archive.length, plan.create.length], [0, 0]);
+});
+
+test("a claim added elsewhere and absent from shown is never archived", () => {
+  const values = mergeCommitted({ feature: "" }, [
+    { id: "c1", type: "feature", text: "Áo cotton cổ tròn" },
+  ]);
+  const claim = (id: string, text: string) => ({
+    id,
+    product_id: "p",
+    claim_type: "feature",
+    claim_text: text,
+    status: "approved" as const,
+    created_at: "",
+    updated_at: "",
+  });
+  const plan = planClaimChanges(
+    [claim("c1", "Áo cotton cổ tròn"), claim("other", "Ý người khác thêm")],
+    "feature",
+    parseLines(values.feature),
+    new Map([["c1", "Áo cotton cổ tròn"]]),
+  );
+  assert.equal(plan.archive.length, 0);
 });

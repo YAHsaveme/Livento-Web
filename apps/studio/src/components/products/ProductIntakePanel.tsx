@@ -7,6 +7,7 @@ import {
   OWNER_LABEL,
   RISK_CONFIRM_SENTENCE,
   RISK_LABEL,
+  applyRowChange,
   buildCommitBody,
   droppedSummary,
   hasNameHint,
@@ -35,12 +36,15 @@ export function ProductIntakePanel({
   existingClaims,
   disabled,
   onCommitted,
+  onBusyChange,
 }: {
   tenantID: string;
   productID: string;
   existingClaims: number;
   disabled: boolean;
   onCommitted: (created: Created) => Promise<void> | void;
+  // The editor locks Đóng and Lưu while an extract or a commit is in flight.
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const ids = useId();
   const [text, setText] = useState("");
@@ -54,9 +58,23 @@ export function ProductIntakePanel({
   const results = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
   const abort = useRef<AbortController | null>(null);
-  useEffect(() => () => abort.current?.abort(), []);
+  const submitting = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      abort.current?.abort();
+    };
+  }, []);
+  useEffect(() => {
+    onBusyChange?.(busy !== "");
+  }, [busy, onBusyChange]);
   // A different product is a different intake: nothing of the previous one may carry over.
   useEffect(() => {
+    abort.current?.abort();
+    submitting.current = false;
+    setBusy("");
     setText("");
     setRows(null);
     setExtract(null);
@@ -70,7 +88,8 @@ export function ProductIntakePanel({
   const locked = disabled || busy !== "";
 
   async function runExtract() {
-    if (locked || tooLong || text.trim() === "") return;
+    if (locked || submitting.current || tooLong || text.trim() === "") return;
+    submitting.current = true;
     abort.current?.abort();
     const controller = new AbortController();
     abort.current = controller;
@@ -87,12 +106,14 @@ export function ProductIntakePanel({
     } catch (e) {
       if (!controller.signal.aborted) setError(intakeErrorMessage(e));
     } finally {
-      if (!controller.signal.aborted) setBusy("");
+      submitting.current = false;
+      if (!controller.signal.aborted && mounted.current) setBusy("");
     }
   }
 
   async function commit() {
-    if (!rows || !check?.ok || locked) return;
+    if (!rows || !check?.ok || locked || submitting.current) return;
+    submitting.current = true;
     setBusy("commit");
     setError("");
     try {
@@ -101,7 +122,10 @@ export function ProductIntakePanel({
         productID,
         buildCommitBody(rows).facts,
       );
+      // The editor may have been closed or switched meanwhile: never reopen or update it then.
+      if (!mounted.current) return;
       await onCommitted(result.created);
+      if (!mounted.current) return;
       setDone(
         `Đã thêm ${result.created.length} ý (bỏ qua ${result.skipped_duplicates} ý trùng). Bạn có thể xem và sửa trong các mục bên dưới.`,
       );
@@ -111,14 +135,17 @@ export function ProductIntakePanel({
       setTried(false);
       window.setTimeout(() => status.current?.focus(), 0);
     } catch (e) {
-      setError(intakeErrorMessage(e));
+      if (mounted.current) setError(intakeErrorMessage(e));
     } finally {
-      setBusy("");
+      submitting.current = false;
+      if (mounted.current) setBusy("");
     }
   }
 
   const patch = (key: string, change: Partial<IntakeRow>) =>
-    setRows((list) => (list ? list.map((r) => (r.key === key ? { ...r, ...change } : r)) : list));
+    setRows((list) =>
+      list ? list.map((r) => (r.key === key ? applyRowChange(r, change) : r)) : list,
+    );
 
   return (
     <details className="products-advanced" data-testid="product-intake">
@@ -187,6 +214,7 @@ export function ProductIntakePanel({
                         type="checkbox"
                         checked={row.checked}
                         disabled={locked}
+                        aria-label={`Dùng ý này: ${row.text.trim() || "ý mới"}`}
                         onChange={(e) => patch(row.key, { checked: e.target.checked })}
                       />{" "}
                       Dùng ý này
@@ -241,6 +269,9 @@ export function ProductIntakePanel({
                         />
                         <span>{RISK_CONFIRM_SENTENCE}</span>
                       </label>
+                    )}
+                    {risky && row.confirmReset && !row.confirmed && (
+                      <small role="status">Bạn vừa sửa ý này nên cần xác nhận lại.</small>
                     )}
                     {problem && (
                       <small id={`${rid}-err`} className="products-notice danger" role="alert">
