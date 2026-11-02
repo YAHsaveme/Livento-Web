@@ -18,6 +18,12 @@ export const NOT_SOLD_LABEL = "Chưa xác nhận bán";
 export const MISSING_QUANTITY_NOTE = "Thiếu số lượng = 1";
 export const countLabel = (mode: CountMode) => (mode === "comments" ? "lượt chốt" : "người chốt");
 export const sampleComment = (code: string) => `Chốt ${code || "A01"} 1`;
+// Codes saved but the switch still off: nothing is counted and the live panel stays empty, which
+// looked like a bug in the 2026-11-02 live test. Say it where the codes are entered.
+export const ORDER_OFF_NOTICE =
+  "Mã chốt đã lưu nhưng ghi nhận đang TẮT, nên bình luận chốt chưa được đếm. Bật công tắc “Ghi nhận chốt qua comment” rồi bấm “Lưu cài đặt chốt qua comment”.";
+export const orderOffNotice = (savedEnabled: boolean, hasCode: boolean): string | null =>
+  !savedEnabled && hasCode ? ORDER_OFF_NOTICE : null;
 // null = the API did not send both additive totals: unknown, never shown as 0.
 export const needsCheckTotal = (t: OrderTracking): number | null =>
   t.needs_info_total === null || t.needs_review_total === null
