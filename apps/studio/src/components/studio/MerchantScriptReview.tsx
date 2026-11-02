@@ -27,8 +27,12 @@ import { scriptGateMessage } from "../../features/studio-actions/scriptGateMessa
 import { PART_REPAIR_FAILED } from "../../features/studio-actions/partRepairMessages";
 import {
   BULK_APPROVE_LABEL,
+  approveRestConfirmText,
   bulkApproveConfirmText,
-  flaggedPartIndexes,
+  bulkProductFor,
+  flaggedSnapshot,
+  groupPartIndexes,
+  planApproveRest,
   planBulkApprove,
 } from "../../features/studio-actions/scriptReviewGroups";
 import {
@@ -167,6 +171,9 @@ export function MerchantScriptReview({
   >({});
   // Text the person had before "AI soạn lại" restarted the script: if the AI fails, it comes back.
   const backup = useRef<Record<string, ScriptBlock[]> | null>(null);
+  // Which parts the server flagged when this script was first shown, per product. Grouping follows it, so a
+  // part being edited or rewritten keeps its place (and its open textarea) in the "Cần xem" group.
+  const flaggedAtLoad = useRef<Record<string, Set<string>>>({});
   const scope = `${tenantID}:${sessionID}:${preparation?.id || ""}`;
   const currentScope = useRef(scope);
   currentScope.current = scope;
@@ -181,6 +188,7 @@ export function MerchantScriptReview({
 
   useEffect(() => {
     touched.current = new Set<string>();
+    flaggedAtLoad.current = {};
     setParts({});
     setProgress(null);
     setPartNotice("");
@@ -310,6 +318,7 @@ export function MerchantScriptReview({
       // It worked: the new script replaces what was kept as a backup, also on screen.
       backup.current = null;
       touched.current = new Set<string>();
+      flaggedAtLoad.current = {};
       setSyncTick((tick) => tick + 1);
     } else if (backup.current) {
       const kept = backup.current;
@@ -505,9 +514,6 @@ export function MerchantScriptReview({
   const productIDs = preparation.product_ids;
   const reviewable = productIDs.filter((id) => preparation.items[id]?.state === "REVIEWABLE");
   const approved = productIDs.filter((id) => preparation.items[id]?.state === "APPROVED");
-  const versionIDs = Object.fromEntries(
-    reviewable.map((id) => [id, preparation.items[id]?.current_version_id || ""]),
-  );
   const textOf = (id: string) => joinParts((parts[id] || []).map((block) => block.text));
   const draftBody = () =>
     productIDs.map((product_id) => ({
@@ -558,22 +564,17 @@ export function MerchantScriptReview({
     heading?.focus();
   };
   const openIDs = productIDs.filter((id) => preparation.items[id]?.state !== "APPROVED");
+  const approvalInfo = productIDs.map((id) =>
+    bulkProductFor(
+      id,
+      preparation.items[id],
+      textOf(id) !== savedText(id),
+      (parts[id] || []).filter((block) => block.text.trim()).length,
+    ),
+  );
   // Only when the server tells where each part came from can "no warning" be trusted.
-  const bulk = statusOn
-    ? planBulkApprove(
-        productIDs.map((id) => ({
-          productID: id,
-          state: preparation.items[id]?.state || "EMPTY",
-          versionID: preparation.items[id]?.current_version_id || "",
-          dirty: textOf(id) !== savedText(id),
-          partCount: (parts[id] || []).filter((block) => block.text.trim()).length,
-          flaggedCount: flaggedPartIndexes(
-            parts[id] || [],
-            preparation.items[id]?.current_version?.parts,
-          ).length,
-        })),
-      )
-    : null;
+  const bulk = statusOn ? planBulkApprove(approvalInfo) : null;
+  const rest = planApproveRest(approvalInfo);
   const canBulkApprove = Boolean(
     bulk && bulk.productIDs.length > 0 && bulk.heldProducts > 0 && !allApproved,
   );
@@ -736,11 +737,21 @@ export function MerchantScriptReview({
         const violations = item?.gate?.violations || [];
         const list = parts[productID]?.length ? parts[productID] : [{ text: "" }];
         const locked = !canOperate || busy || rewriting || state === "APPROVED";
-        const grouped = statusOn && state !== "APPROVED";
-        const flaggedIdx = grouped ? flaggedPartIndexes(list, item?.current_version?.parts) : [];
-        const clearIdx = list
-          .map((_, index) => index)
-          .filter((index) => !flaggedIdx.includes(index));
+        const serverParts = item?.current_version?.parts;
+        if (
+          statusOn &&
+          state !== "APPROVED" &&
+          serverParts?.length &&
+          !flaggedAtLoad.current[productID]
+        )
+          flaggedAtLoad.current[productID] = flaggedSnapshot(serverParts);
+        const snapshot = flaggedAtLoad.current[productID];
+        const split =
+          statusOn && state !== "APPROVED" && snapshot?.size
+            ? groupPartIndexes(list, serverParts, snapshot)
+            : { open: [], clear: list.map((_, index) => index) };
+        const flaggedIdx = split.open;
+        const clearIdx = split.clear;
         const renderPart = (block: ScriptBlock, partIndex: number) => {
           const serverPart = serverPartFor(block, item?.current_version?.parts);
           const raw = partStatus(block, serverPart);
@@ -990,9 +1001,20 @@ export function MerchantScriptReview({
         <button
           type="button"
           className="studio-secondary-button"
-          onClick={() => void onApprove(reviewable, versionIDs)}
+          onClick={() => {
+            if (
+              rest.productIDs.length < productIDs.length &&
+              !window.confirm(approveRestConfirmText(rest))
+            )
+              return;
+            void onApprove(rest.productIDs, rest.versionIDs);
+          }}
           disabled={
-            !canOperate || busy || rewriting || reviewable.length !== productIDs.length || dirty
+            !canOperate ||
+            busy ||
+            rewriting ||
+            rest.productIDs.length === 0 ||
+            rest.blocked !== null
           }
         >
           Duyệt

@@ -4,8 +4,9 @@ const labels: Record<string, string> = {
   CLAIM_FACTUAL: "Lời thoại có thông tin chưa được xác nhận trong dữ liệu sản phẩm đã duyệt.",
   CLAIM_IDENTITY: "Tên hoặc mã sản phẩm trong lời thoại chưa khớp dữ liệu đã duyệt.",
   CLAIM_CONTRADICTION: "Các phần của kịch bản có thông tin mâu thuẫn nhau.",
+  // Also raised on text the owner wrote, so it says nothing about the AI and names no number.
   SPEECH_DURATION_SEGMENT:
-    "Phần này dài hơn 60 giây nên AI không viết được; đang giữ thông tin gốc, bạn có thể sửa hoặc xóa.",
+    "Phần này nói dài hơn giới hạn của một phần. Bạn hãy rút ngắn hoặc tách thành hai phần.",
   SPEECH_DURATION_TOTAL: "Thời lượng toàn kịch bản nằm ngoài giới hạn kiểm tra.",
   REPETITION_LOCAL: "Một số cụm từ lặp quá nhiều trong cùng phần. Hãy đổi cách diễn đạt.",
   REPETITION_CROSS: "Một số cụm từ lặp quá nhiều giữa các phần. Hãy diễn đạt lại phần bị lặp.",

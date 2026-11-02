@@ -12,7 +12,14 @@ test("script errors name the failed check in Vietnamese and keep unknown codes b
 test("a part that is too long says so plainly and offers the way out", () => {
   assert.match(
     scriptGateMessage("SPEECH_DURATION_SEGMENT"),
-    /dài hơn 60 giây.*giữ thông tin gốc.*sửa hoặc xóa/,
+    /dài hơn giới hạn của một phần.*rút ngắn hoặc tách thành hai phần/,
+  );
+});
+
+test("the too-long message also fits text the owner wrote: no AI claim, no hard-coded seconds", () => {
+  assert.doesNotMatch(
+    scriptGateMessage("SPEECH_DURATION_SEGMENT"),
+    /AI không viết được|thông tin gốc|\d+ giây/,
   );
 });
 
