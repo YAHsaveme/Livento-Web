@@ -12,7 +12,7 @@ export function productIntakeFlag(value: unknown = import.meta.env?.VITE_PRODUCT
 
 export const MAX_SOURCE_CHARS = 20000;
 export const RISK_FLAGS = [
-  "health_claim",
+  "health",
   "certification",
   "guarantee",
   "superlative",
@@ -24,8 +24,15 @@ export const RISK_CONFIRM_SENTENCE =
 export const NAME_HINT = "Có tên riêng không thấy trong văn bản gốc, hãy kiểm tra.";
 export const OWNER_LABEL = "Bạn tự sửa/thêm";
 
+// The Runtime emits "health"; the API also accepts the older name "health_claim". It is read as an alias
+// and always sent as "health".
+const FLAG_ALIAS: Record<string, string> = { health_claim: "health" };
+export const normalizeFlags = (flags: string[]): string[] => [
+  ...new Set(flags.map((f) => FLAG_ALIAS[f] ?? f)),
+];
+
 export const RISK_LABEL: Record<(typeof RISK_FLAGS)[number], string> = {
-  health_claim: "Tác dụng sức khỏe",
+  health: "Tác dụng sức khỏe",
   certification: "Chứng nhận/giấy phép",
   guarantee: "Cam kết/bảo hành/hoàn tiền",
   superlative: "Nói “tốt nhất/số một”",
@@ -91,7 +98,9 @@ export function parseExtract(raw: unknown): ExtractResult {
       type,
       text,
       evidence: typeof evidence === "string" ? evidence : "",
-      flags: Array.isArray(flags) ? flags.filter((f): f is string => typeof f === "string") : [],
+      flags: Array.isArray(flags)
+        ? normalizeFlags(flags.filter((f): f is string => typeof f === "string"))
+        : [],
     });
   });
   const dropped = Array.isArray(raw.dropped)
@@ -106,9 +115,9 @@ export function parseExtract(raw: unknown): ExtractResult {
 }
 
 export const isRisky = (flags: string[]): boolean =>
-  flags.some((f) => (RISK_FLAGS as readonly string[]).includes(f));
+  normalizeFlags(flags).some((f) => (RISK_FLAGS as readonly string[]).includes(f));
 export const riskFlags = (flags: string[]): Array<(typeof RISK_FLAGS)[number]> =>
-  RISK_FLAGS.filter((f) => flags.includes(f));
+  RISK_FLAGS.filter((f) => normalizeFlags(flags).includes(f));
 export const hasNameHint = (flags: string[]): boolean => flags.includes("unknown_proper_name");
 
 // Non-risky facts start ticked; a risky one starts UNticked until the owner reads and confirms it.
@@ -213,7 +222,7 @@ export function buildCommitBody(rows: IntakeRow[]): { facts: CommitFact[] } {
         type: r.type,
         text: r.text.trim(),
         origin: rowOrigin(r),
-        flags: r.flags,
+        flags: normalizeFlags(r.flags),
         confirmed_risk: isRisky(r.flags) && r.confirmed,
       })),
   };

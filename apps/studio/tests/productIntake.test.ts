@@ -13,6 +13,8 @@ import {
   isRisky,
   manualRow,
   mergeCommitted,
+  normalizeFlags,
+  riskFlags,
   parseExtract,
   productIntakeFlag,
   retryMinutes,
@@ -337,4 +339,47 @@ test("a claim added elsewhere and absent from shown is never archived", () => {
     new Map([["c1", "Áo cotton cổ tròn"]]),
   );
   assert.equal(plan.archive.length, 0);
+});
+
+test("flag health (the Runtime name) makes a row risky and unticked", () => {
+  const [row] = initialRows([fact({ flags: ["health"] })]);
+  assert.deepEqual([isRisky(row.flags), row.checked], [true, false]);
+});
+
+test("flag health needs its own confirmation when ticked", () => {
+  const rows = initialRows([fact({ flags: ["health"] })]).map((r) => ({ ...r, checked: true }));
+  assert.equal(
+    validateRows(rows, 0).byRow[rows[0].key],
+    "Ý này cần bạn xác nhận riêng trước khi lưu.",
+  );
+});
+
+test("the alias health_claim behaves like health", () => {
+  const [row] = initialRows(parseExtract({ facts: [fact({ flags: ["health_claim"] })] }).facts);
+  assert.deepEqual(
+    [isRisky(row.flags), row.checked, riskFlags(row.flags)],
+    [true, false, ["health"]],
+  );
+});
+
+test("parseExtract normalises health_claim to health", () => {
+  const out = parseExtract({ facts: [fact({ flags: ["health_claim", "health"] })] });
+  assert.deepEqual(out.facts[0].flags, ["health"]);
+});
+
+test("buildCommitBody sends health even when the row carries the alias", () => {
+  const rows = initialRows([fact({ flags: ["health_claim"] })]).map((r) => ({
+    ...r,
+    checked: true,
+    confirmed: true,
+  }));
+  assert.deepEqual(buildCommitBody(rows).facts[0].flags, ["health"]);
+});
+
+test("normalizeFlags keeps the soft hint and the other risk names", () => {
+  assert.deepEqual(normalizeFlags(["certification", "unknown_proper_name", "time_limited"]), [
+    "certification",
+    "unknown_proper_name",
+    "time_limited",
+  ]);
 });
