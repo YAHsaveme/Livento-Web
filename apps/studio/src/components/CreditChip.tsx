@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { CreditExpiry } from "./CreditExpiry";
 import { Coins, TriangleAlert, X } from "lucide-react";
-import { creditConversionText, formatCredit } from "@livento/web-contract";
+import { creditConversionText, formatCredit, trialPolicyText } from "@livento/web-contract";
 import type { LiveCreditState } from "../types";
 import { creditPresentation, shouldRestoreFocus, spokenCredit } from "./creditState";
 
@@ -149,7 +149,7 @@ export function CreditChip({
               Cập nhật lúc {new Date(updatedAt).toLocaleTimeString("vi-VN")}
             </p>
           )}
-          {free && <p>Dùng thử 10 phút do quản trị cấp, mặc định có hạn 14 ngày.</p>}
+          {free && <p>{trialPolicyText}</p>}
           {state.kind === "ready" &&
             state.summary.outstanding_lease_ms !== null &&
             state.summary.outstanding_lease_ms > 0 && (

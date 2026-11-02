@@ -6,7 +6,11 @@ const base = process.env.LIVENTO_VISUAL_BASE_URL || "http://127.0.0.1:4174";
 const output = path.resolve(__dirname, "../../../output/playwright/credit-batch2");
 (async () => {
   fs.mkdirSync(output, { recursive: true });
-  const browser = await chromium.launch({ headless: true });
+  const { trialPolicyText } = await import("../../../packages/contracts/src/credit.ts");
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.LIVENTO_BROWSER_PATH || undefined,
+  });
   try {
     for (const width of [1440, 390])
       for (const theme of ["dark", "light"])
@@ -62,8 +66,10 @@ const output = path.resolve(__dirname, "../../../output/playwright/credit-batch2
             await dialog.getByText("Credit sắp hết", { exact: true }).waitFor();
           if (scenario === "empty")
             await dialog.getByText("Đã hết credit", { exact: true }).waitFor();
-          if (scenario === "free")
-            await dialog.getByText(/Dùng thử 10 phút do quản trị cấp/).waitFor();
+          if (scenario === "free") {
+            await dialog.getByText(trialPolicyText, { exact: true }).waitFor();
+            assert.doesNotMatch(await dialog.innerText(), /10s*phút|14s*ngày/);
+          }
           if (scenario === "expiry") await dialog.getByText(/sắp hết hạn trong 24 giờ/).waitFor();
           if (scenario === "error")
             await dialog.getByText("Chưa tải được số dư", { exact: true }).waitFor();
