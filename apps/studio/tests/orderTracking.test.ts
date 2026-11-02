@@ -16,6 +16,8 @@ import {
   initialView,
   isFinal,
   needsCheckTotal,
+  ORDER_OFF_NOTICE,
+  orderOffNotice,
   orderTrackingFlag,
   parseSettings,
   parseTracking,

@@ -6,6 +6,7 @@ import {
   NOT_SOLD_LABEL,
   classifyError,
   codeErrors,
+  orderOffNotice,
   afterPut,
   createSequencer,
   draftsFrom,
@@ -99,6 +100,8 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
   const canEditCodes = access === "codes" && !busy;
   const errors = codeErrors(drafts);
   const hasCode = drafts.some((d) => normalizeCode(d.code));
+  const offNotice =
+    state === "ready" && settings ? orderOffNotice(settings.enabled, hasCode) : null;
   const dirty =
     settings !== null &&
     JSON.stringify(settingsBody(enabled, drafts)) !==
@@ -164,6 +167,11 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
           onChange={(event) => setEnabled(event.target.checked)}
         />
       </label>
+      {offNotice && (
+        <small role="alert" className="order-settings-error">
+          {offNotice}
+        </small>
+      )}
       {state === "loading" && <small>Đang tải…</small>}
       {state === "failed" && (
         <small role="alert">
@@ -267,8 +275,8 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
   );
 
   return compact ? (
-    <details className="order-settings is-compact">
-      <summary>Cài đặt chốt qua comment</summary>
+    <details className="order-settings is-compact" open={offNotice ? true : undefined}>
+      <summary>Cài đặt chốt qua comment{offNotice ? " · ĐANG TẮT" : ""}</summary>
       {body}
     </details>
   ) : (
