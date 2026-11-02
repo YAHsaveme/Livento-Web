@@ -29,6 +29,7 @@ export function StudioKolStep({
   creatingNew,
   avatarCatalog,
   avatarCatalogStatus,
+  byokAllowed,
   avatarChoices,
   ttsVoices,
   onPreviewVoice,
@@ -47,6 +48,7 @@ export function StudioKolStep({
   creatingNew: boolean;
   avatarCatalog: AvatarCatalogItem[];
   avatarCatalogStatus: "loading" | "ready" | "error";
+  byokAllowed?: boolean;
   /** Effective pick per selected host (explicit pick or the default). */
   avatarChoices: AvatarChoices;
   ttsVoices: TTSVoiceList;
@@ -239,6 +241,7 @@ export function StudioKolStep({
                   idPrefix={`studio-avatar-${hostID}`}
                   label={`Diện mạo của ${host.name}`}
                   items={items}
+                  byokAllowed={byokAllowed}
                   value={chosen?.avatar_catalog_id ?? ""}
                   disabled={!canOperate || busy}
                   onChange={pickAvatar}

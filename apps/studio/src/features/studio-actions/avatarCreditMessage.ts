@@ -9,7 +9,7 @@ export const readySessionExpiredMessage =
 
 // BYOK avatar codes (own provider account) that may appear inside a Runtime/API failure text.
 const BYOK_CODE =
-  /\bAVATAR_(?:KEY_INVALID|OUT_OF_CREDIT|NOT_FOUND|PROVIDER_UNAVAILABLE|CONCURRENCY_LIMIT|CONNECTION_UNAVAILABLE)\b/;
+  /\bAVATAR_(?:PLAN_REQUIRED|KEY_INVALID|OUT_OF_CREDIT|NOT_FOUND|PROVIDER_UNAVAILABLE|CONCURRENCY_LIMIT|CONNECTION_UNAVAILABLE)\b/;
 
 export function avatarCreditMessage(reason: unknown): string | null {
   if (typeof reason !== "string") return null;

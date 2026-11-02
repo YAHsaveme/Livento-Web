@@ -1,6 +1,7 @@
 {
   "list": {
     "max_connections": 5,
+    "byok_allowed": true,
     "providers": [
       {
         "provider": "lemonslice",

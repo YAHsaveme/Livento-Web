@@ -22,6 +22,7 @@ import {
   type FormErrors,
 } from "../features/avatar-connections/adapter";
 import {
+  PLAN_REQUIRED_TEXT,
   avatarErrorMessage,
   checkText,
   providerHelp,
@@ -76,6 +77,7 @@ function Inner({ tenantID, role }: Props) {
   const [relink, setRelink] = useState<Record<string, string>>({});
 
   if (!canRead) return null; // roles the API refuses (member, viewer, ...) see nothing
+  const allowed = view.data?.list.byok_allowed === true;
 
   async function run(work: () => Promise<string | void>) {
     if (busy) return;
@@ -87,6 +89,8 @@ function Inner({ tenantID, role }: Props) {
       reload();
     } catch (error) {
       setMessage({ tone: "danger", text: avatarErrorMessage(error) });
+      // The plan lapsed since the list was read: refresh byok_allowed so the forms turn into the upsell.
+      if ((error as { code?: string } | null)?.code === "AVATAR_PLAN_REQUIRED") reload();
     } finally {
       setBusy(false);
       setConfirm("");
@@ -191,6 +195,7 @@ function Inner({ tenantID, role }: Props) {
               providers={view.data.list.providers}
               max={view.data.list.max_connections}
               canWrite={canWrite}
+              canCheck={canWrite && allowed}
               busy={busy}
               checks={checks}
               confirm={confirm}
@@ -198,7 +203,12 @@ function Inner({ tenantID, role }: Props) {
               onCheck={check}
               onDelete={removeConnection}
             />
-            {canWrite && (
+            {canWrite && !allowed && (
+              <p role="status" className="avatar-connections__upsell">
+                {PLAN_REQUIRED_TEXT} <a href="/#bang-gia">Xem các gói</a>
+              </p>
+            )}
+            {canWrite && allowed && (
               <AddConnectionForm
                 form={form}
                 setForm={setForm}
@@ -214,6 +224,7 @@ function Inner({ tenantID, role }: Props) {
               connections={view.data.list.connections}
               providers={view.data.list.providers}
               canWrite={canWrite}
+              canEdit={canWrite && allowed}
               busy={busy}
               confirm={confirm}
               setConfirm={setConfirm}
@@ -347,6 +358,7 @@ function ConnectionList(props: {
   providers: AvatarProvider[];
   max: number;
   canWrite: boolean;
+  canCheck: boolean;
   busy: boolean;
   checks: Record<string, string>;
   confirm: string;
@@ -378,14 +390,16 @@ function ConnectionList(props: {
             {props.checks[c.id] && <p role="status">{props.checks[c.id]}</p>}
             {canWrite && confirm !== c.id && (
               <div className="avatar-connections__actions">
-                <button
-                  type="button"
-                  className="action-button secondary"
-                  disabled={busy}
-                  onClick={() => props.onCheck(c)}
-                >
-                  Kiểm tra
-                </button>
+                {props.canCheck && (
+                  <button
+                    type="button"
+                    className="action-button secondary"
+                    disabled={busy}
+                    onClick={() => props.onCheck(c)}
+                  >
+                    Kiểm tra
+                  </button>
+                )}
                 <button
                   type="button"
                   className="action-button secondary"
@@ -524,6 +538,7 @@ function AvatarSection(props: {
   connections: AvatarConnection[];
   providers: AvatarProvider[];
   canWrite: boolean;
+  canEdit: boolean; // create/edit/relink need a paid plan; delete does not
   busy: boolean;
   confirm: string;
   setConfirm: (id: string) => void;
@@ -537,7 +552,7 @@ function AvatarSection(props: {
   errors: FormErrors;
   onSubmit: (e: FormEvent) => void;
 }) {
-  const { form, setForm, errors, canWrite, busy, confirm, setConfirm } = props;
+  const { form, setForm, errors, canWrite, canEdit, busy, confirm, setConfirm } = props;
   const usable = usableConnections(props.connections);
   const picked = usable.find((c) => c.id === form.connectionID);
   const spec = providerOf(props.providers, picked?.provider);
@@ -570,7 +585,7 @@ function AvatarSection(props: {
               {Object.keys(a.avatar_params).length > 0 && (
                 <p>{describeParams(providerOf(props.providers, a.provider), a.avatar_params)}</p>
               )}
-              {canWrite &&
+              {canEdit &&
                 (providerOf(props.providers, a.provider)?.avatar_params.length ?? 0) > 0 && (
                   <EditParams
                     key={JSON.stringify(a.avatar_params)}
@@ -580,7 +595,7 @@ function AvatarSection(props: {
                     onSave={props.onPatchParams}
                   />
                 )}
-              {canWrite &&
+              {canEdit &&
                 !a.available &&
                 (a.unavailable_reason === "connection_deleted" ||
                   a.unavailable_reason === "connection_invalid") &&
@@ -649,7 +664,7 @@ function AvatarSection(props: {
           );
         })}
       </ul>
-      {canWrite && (
+      {canEdit && (
         <form className="avatar-connections__form" onSubmit={props.onSubmit} noValidate>
           <h3>Thêm avatar riêng</h3>
           {usable.length === 0 && <p>Hãy thêm một kết nối còn dùng được trước.</p>}

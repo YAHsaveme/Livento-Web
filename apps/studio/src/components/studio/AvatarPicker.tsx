@@ -34,6 +34,7 @@ export function AvatarPicker({
   idPrefix,
   label,
   items,
+  byokAllowed,
   value,
   disabled,
   onChange,
@@ -41,6 +42,8 @@ export function AvatarPicker({
   idPrefix: string;
   label: string;
   items: PickerItem[];
+  /** false = no paid plan: tenant BYOK avatars get a "needs paid plan" note. */
+  byokAllowed?: boolean;
   value: string;
   disabled?: boolean;
   onChange: (item: AvatarCatalogItem) => void;
@@ -83,8 +86,8 @@ export function AvatarPicker({
           >
             <AvatarImage key={item.thumbnail_url ?? "placeholder"} item={item} />
             <strong>{item.display_name}</strong>
-            {customAvatarLabel(item) && (
-              <span className="avatar-card__meta">{customAvatarLabel(item)}</span>
+            {customAvatarLabel(item, byokAllowed) && (
+              <span className="avatar-card__meta">{customAvatarLabel(item, byokAllowed)}</span>
             )}
             <span className="avatar-card__meta">
               {item.gender === "female" ? "Nữ" : item.gender === "male" ? "Nam" : item.gender}
