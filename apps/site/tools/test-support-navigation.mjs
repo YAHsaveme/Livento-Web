@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
@@ -29,9 +29,17 @@ try {
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
-  browser = await chromium.launch({ headless: true });
+  const browserPath =
+    process.env.LIVENTO_BROWSER_PATH ||
+    [
+      "C:/Program Files/Google/Chrome/Application/chrome.exe",
+      "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+      "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+      "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+    ].find((candidate) => existsSync(candidate));
+  browser = await chromium.launch({ headless: true, executablePath: browserPath });
   mkdirSync(output, { recursive: true });
-  for (const width of [390, 1280])
+  for (const width of [320, 360, 390, 430, 1280])
     for (const loggedIn of [true, false]) {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
       await page.route("**/api/v1/auth/refresh", (route) =>
@@ -46,9 +54,9 @@ try {
       await page.goto(origin + "/tro-giup");
       const cookies = page.getByRole("button", { name: "Chỉ cookie cần thiết", exact: true });
       if (await cookies.isVisible()) await cookies.click();
-      if (width === 390) await page.getByRole("button", { name: "Mở menu", exact: true }).click();
+      if (width <= 430) await page.getByRole("button", { name: "Mở menu", exact: true }).click();
       const header =
-        width === 390 ? page.locator("#mobile-menu") : page.locator(".site-header-actions");
+        width <= 430 ? page.locator("#mobile-menu") : page.locator(".site-header-actions");
       if (loggedIn) await header.getByRole("link", { name: "Vào Studio", exact: true }).waitFor();
       else {
         const login = header.getByRole("link", { name: "Đăng nhập", exact: true });
@@ -58,20 +66,10 @@ try {
           "/studio",
         );
       }
-      if (width === 390) await page.getByRole("button", { name: "Đóng menu", exact: true }).click();
-      const help = page.getByRole("button", { name: "Trợ giúp", exact: true });
-      await help.click();
-      assert.equal(
-        await page.getByRole("link", { name: "Email", exact: true }).getAttribute("href"),
-        "mailto:support@livento.id.vn",
-      );
-      const feedback = page.getByRole("link", { name: "Góp ý", exact: true });
-      assert.equal(await feedback.count(), loggedIn ? 1 : 0);
-      if (loggedIn) {
-        const url = new URL(await feedback.getAttribute("href"));
-        assert.equal(url.pathname, "/studio");
-        assert.equal(url.searchParams.get("feedback"), "1");
-      }
+      if (width <= 430) await page.getByRole("button", { name: "Đóng menu", exact: true }).click();
+      const assistant = page.locator(".assistant-launcher");
+      await assistant.click();
+      await page.locator(".assistant-panel").waitFor({ state: "visible" });
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
         false,
@@ -81,8 +79,23 @@ try {
         fullPage: true,
       });
       await page.keyboard.press("Escape");
-      assert.equal(await help.getAttribute("aria-expanded"), "false");
-      assert.equal(await help.evaluate((el) => el === document.activeElement), true);
+      await page.locator(".assistant-panel").waitFor({ state: "detached" });
+      assert.equal(await assistant.getAttribute("aria-expanded"), "false");
+      assert.equal(await assistant.evaluate((el) => el === document.activeElement), true);
+
+      await page.goto(origin + "/studio");
+      const launcherNav = page.getByRole("navigation", { name: "Điều hướng Studio" });
+      const launcherHome = launcherNav.getByRole("link", { name: "Trang chủ", exact: true });
+      const launcherEmail = launcherNav.getByRole("link", { name: /Gửi email đến/ });
+      const launcherPhone = launcherNav.getByRole("link", { name: /Gọi Hotline/ });
+      assert.equal(await launcherHome.isVisible(), true, `${width}px: Studio launcher home hidden`);
+      assert.equal(await launcherEmail.isVisible(), true, `${width}px: Studio launcher email hidden`);
+      assert.equal(await launcherPhone.isVisible(), true, `${width}px: Studio launcher phone hidden`);
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+        false,
+        `${width}px: Studio launcher overflows`,
+      );
       await page.close();
       console.log(`PASS Next navigation ${width} session=${loggedIn}`);
     }

@@ -2045,6 +2045,7 @@ function MerchantApp() {
             )
           }
           onFeedback={() => setFeedbackOpen(true)}
+          onSupport={() => window.dispatchEvent(new Event("livento:open-support"))}
           onRefresh={() => {
             void api.checkGateway().then(setConnection);
             retryOptional("integrations");

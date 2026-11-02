@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { liventoBrand } from "@livento/web-contract";
 import "@livento/web-contract/tokens.scss";
 import "./globals.scss";
 import { WebAnalyticsConsent } from "@/components/WebAnalyticsConsent";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://livento.id.vn"),
+  metadataBase: new URL(liventoBrand.publicOrigin),
   title: {
     default: "LIVENTO - Người dẫn AI Livestream cho doanh nghiệp Việt",
     template: "%s | LIVENTO",

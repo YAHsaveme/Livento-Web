@@ -8,7 +8,8 @@ const fixture = path.join(cwd, "tools/.ux-web-batch1.html");
 const output = path.resolve(cwd, "../../output/playwright/ux-web-batch1");
 const html = `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script type="module">
 import React, {useEffect,useState} from 'react'; import {createRoot} from 'react-dom/client';
-import '/src/styles.scss'; import '/src/studio-experience.scss'; import '/src/site/site.scss';
+// Same stylesheet stack and order as src/main.tsx, so the assistant is positioned as in the product.
+import '@livento/web-contract/tokens.scss'; import '/src/styles.scss'; import '/src/studio-experience.scss'; import '/src/site/site.scss'; import '/src/styles/_p1-console.scss'; import '/src/styles/_customer-ready.scss'; import '/src/styles/_ui-polish.scss'; import '@livento/web-contract/brand.scss';
 import {api} from '/src/api.ts'; import {ActionToast} from '/src/components/ActionToast.tsx';
 import {StudioAnalyticsConsent} from '/src/components/StudioAnalyticsConsent.tsx';
 import {readStudioAnalyticsPreference,createProductUsageCollector,syncStudioAnalyticsConsent} from '/src/analytics/productUsage.ts';
@@ -41,7 +42,7 @@ createRoot(document.getElementById('root')).render(React.createElement(Harness))
   try {
     fs.writeFileSync(fixture, html);
     fs.mkdirSync(output, { recursive: true });
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({ headless: true, executablePath: process.env.LIVENTO_BROWSER_PATH || undefined });
     for (const enabled of [false, true]) {
       const port = enabled ? 46231 : 46230;
       const origin = `http://127.0.0.1:${port}`;
@@ -121,27 +122,69 @@ createRoot(document.getElementById('root')).render(React.createElement(Harness))
           .getByRole("button", { name: "Đóng", exact: true })
           .click();
         assert.equal(await page.locator(".action-toast").count(), 0);
-        const help = page.getByRole("button", { name: "Trợ giúp", exact: true });
-        await help.click();
+        // Help is the LIVENTO AI assistant (SupportDock). The old "Trợ giúp" menu button is gone and
+        // must not come back; the assistant is the single accessible help entry.
+        assert.equal(await page.getByRole("button", { name: "Trợ giúp", exact: true }).count(), 0);
+        const assistant = page.getByRole("group", { name: "Trợ lý AI LIVENTO", exact: true });
+        const launcher = assistant.getByRole("button", { name: "Mở Trợ lý AI LIVENTO", exact: true });
+        const panel = page.getByRole("region", { name: "Trợ lý AI LIVENTO", exact: true });
+        assert.equal(await launcher.getAttribute("aria-expanded"), "false");
+        assert.equal(await launcher.getAttribute("aria-controls"), "studio-assistant-panel");
+        assert.equal(await panel.count(), 0, "assistant starts collapsed");
+        // Keyboard: Enter on the focused launcher opens it and moves focus to the composer.
+        await launcher.focus();
+        await page.keyboard.press("Enter");
+        await panel.waitFor();
+        // While open, the launcher and the panel's own close button share the close label.
+        const closeLauncher = assistant.locator("button.assistant-launcher");
+        assert.equal(await closeLauncher.getAttribute("aria-expanded"), "true");
+        const composer = panel.getByRole("textbox", { name: "Câu hỏi của bạn", exact: true });
+        await page.waitForFunction(() => document.activeElement?.id === "support-message");
+        assert.equal(await composer.evaluate((el) => el === document.activeElement), true);
+        // Escape closes and returns focus to the control that opened it.
+        await page.keyboard.press("Escape");
+        await panel.waitFor({ state: "detached" });
+        await page.waitForFunction(() =>
+          document.activeElement?.matches('.assistant-launcher[aria-expanded="false"]'),
+        );
+        assert.equal(await launcher.getAttribute("aria-expanded"), "false");
+        assert.equal(await launcher.evaluate((el) => el === document.activeElement), true);
+        // Reopen, ask: the fixture API refuses, so the real fallback must offer a human route.
+        await page.keyboard.press("Enter");
+        await panel.waitFor();
+        await page.waitForFunction(() => document.activeElement?.id === "support-message");
+        await page.keyboard.type("Tôi cần hỗ trợ");
+        await page.keyboard.press("Enter");
+        const fallback = panel.getByRole("alert");
+        await fallback.waitFor();
         assert.equal(
-          await page.getByRole("link", { name: "Hướng dẫn", exact: true }).getAttribute("target"),
-          "_blank",
+          await fallback.getByRole("link", { name: "Gửi yêu cầu hỗ trợ", exact: true }).getAttribute("href"),
+          "/lien-he",
         );
         assert.equal(
-          await page.getByRole("link", { name: "Email", exact: true }).getAttribute("href"),
+          await fallback.getByRole("link", { name: "Email LIVENTO", exact: true }).getAttribute("href"),
           "mailto:support@livento.id.vn",
         );
-        assert.equal(await page.getByText("Hỏi trợ lý AI", { exact: false }).count(), 0);
-        await page.keyboard.press("Escape");
-        assert.equal(await help.getAttribute("aria-expanded"), "false");
-        assert.equal(await help.evaluate((el) => el === document.activeElement), true);
-        await help.click();
-        await page.getByRole("button", { name: "Góp ý", exact: true }).click();
+        await fallback.getByRole("button", { name: "Thử lại", exact: true }).waitFor();
+        // The question stays in the composer so the person does not retype it.
+        assert.equal(await composer.inputValue(), "Tôi cần hỗ trợ");
+        // The panel's own close button also restores focus to the opener.
+        await panel.getByRole("button", { name: "Thu nhỏ Trợ lý AI LIVENTO", exact: true }).click();
+        await panel.waitFor({ state: "detached" });
+        await page.waitForFunction(() =>
+          document.activeElement?.matches('.assistant-launcher[aria-expanded="false"]'),
+        );
+        // Feedback keeps its own dialog (opened by the app-level feedback event) and Escape closes it.
+        await page.evaluate(() => window.dispatchEvent(new Event("livento:open-feedback")));
         await page.getByRole("dialog").waitFor();
         await page.keyboard.press("Escape");
-        await help.click();
+        await page.getByRole("dialog").waitFor({ state: "detached" });
+        // A pointer press outside the open assistant collapses it.
+        await launcher.click();
+        await panel.waitFor();
         await page.locator("main").click({ position: { x: 1, y: 1 } });
-        assert.equal(await help.getAttribute("aria-expanded"), "false");
+        await panel.waitFor({ state: "detached" });
+        assert.equal(await launcher.getAttribute("aria-expanded"), "false");
         if (enabled) {
           await page.getByRole("button", { name: "Cho phép", exact: true }).waitFor();
           assert.deepEqual(consentMethods, ["GET"], "server consent is read before any prompt");
@@ -200,7 +243,8 @@ createRoot(document.getElementById('root')).render(React.createElement(Harness))
         }
         for (const theme of ["light", "dark"]) {
           await page.evaluate((theme) => (document.documentElement.dataset.theme = theme), theme);
-          await help.click();
+          await launcher.click();
+          await panel.waitFor();
           assert.equal(
             await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
             false,
@@ -210,6 +254,7 @@ createRoot(document.getElementById('root')).render(React.createElement(Harness))
             fullPage: true,
           });
           await page.keyboard.press("Escape");
+          await panel.waitFor({ state: "detached" });
         }
         assert.deepEqual(errors, []);
         await page.close();

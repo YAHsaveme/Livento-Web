@@ -453,6 +453,16 @@
   color: var(--lv-ink-2);
 }
 
+/* Desktop chapters sit directly on the scene gradient (it ramps to --lv-sky): the shared slate/deep
+   tokens measured 4.1-4.2:1 there. Darken only this scene's chapter copy. */
+.commerce-world__chapters span {
+  color: color-mix(in srgb, var(--lv-deep) 62%, var(--lv-navy));
+}
+
+.public-p1 .commerce-world__chapters p {
+  color: color-mix(in srgb, var(--lv-ink-2) 55%, var(--lv-navy));
+}
+
 .host-stage {
   color: var(--lv-white);
   background:
@@ -605,10 +615,13 @@
   z-index: 2;
   inset: 0;
   content: "";
+  /* Keep the navy scrim dense through the caption zone ("01 → 04" + title) so light copy stays
+     >= 4.5:1 over bright photo areas (measured 3.3:1 with the old 60% fade). */
   background: linear-gradient(
     0deg,
-    color-mix(in srgb, var(--lv-navy) 92%, transparent),
-    transparent 60%
+    color-mix(in srgb, var(--lv-navy) 94%, transparent),
+    color-mix(in srgb, var(--lv-navy) 74%, transparent) 38%,
+    transparent 72%
   );
 }
 
@@ -859,8 +872,11 @@
   align-self: center;
 }
 
+/* The kicker sits over the translucent world image, so its real backdrop varies with the picture and
+   the shared --lv-deep step measured 4.08-4.47:1 on some frames. A navy-weighted deep keeps >= 7:1
+   against the whole light range this scene can paint, independent of the image. */
 .knowledge-trust__intro .cinematic-kicker {
-  color: var(--lv-deep);
+  color: color-mix(in srgb, var(--lv-deep) 62%, var(--lv-navy));
 }
 
 .knowledge-trust__intro > p:last-child {
@@ -882,6 +898,13 @@
   border: 1px solid color-mix(in srgb, var(--lv-deep) 20%, transparent);
   border-radius: 32px 96px 32px 32px;
   box-shadow: 0 30px 76px color-mix(in srgb, var(--lv-navy) 20%, transparent);
+}
+
+/* The orb overlaps the panel's bottom-right corner; the "illustrative image" disclosure must not
+   run underneath it (it was clipped to "...Trợ lý AI LIV" at 390px). Stop the caption at the orb's
+   inner edge: orb width minus its -18px overhang, plus the caption's own 12px gutter. */
+.knowledge-trust__assistant > .livento-visual:first-child figcaption {
+  right: calc(clamp(130px, 15vw, 210px) - 6px);
 }
 
 .knowledge-trust__assistant-orb {
@@ -1304,6 +1327,10 @@
   .knowledge-trust__assistant-orb {
     right: -8px;
     bottom: -16px;
+  }
+
+  .knowledge-trust__assistant > .livento-visual:first-child figcaption {
+    right: calc(clamp(130px, 15vw, 210px) + 4px); /* orb overhang is -8px here */
   }
 
   .knowledge-trust__resources {

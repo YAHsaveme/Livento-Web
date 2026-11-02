@@ -1,9 +1,19 @@
-import type { ReactNode } from "react";
-import { ChevronDown, MessageSquareText, MoreHorizontal, RefreshCcw, Wifi } from "lucide-react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import {
+  Activity,
+  Bot,
+  ChevronDown,
+  LifeBuoy,
+  MessageSquareText,
+  MoreHorizontal,
+  RefreshCcw,
+  Wifi,
+} from "lucide-react";
 import { moduleIcons } from "../icons";
 import { connectionLabel } from "../labels";
 import { modules } from "../mockData";
 import type { BackendModule, BackendModuleKey, ConnectionMode } from "../types";
+import { publicSiteHref } from "../site/publicSite";
 import { StatusPill } from "./common";
 
 const primaryNavigation: Array<{ key: BackendModuleKey; label: string }> = [
@@ -15,6 +25,14 @@ const primaryNavigation: Array<{ key: BackendModuleKey; label: string }> = [
 ];
 
 const primaryKeys = new Set(primaryNavigation.map((item) => item.key));
+
+function dismissDisclosure(event: KeyboardEvent<HTMLDetailsElement>) {
+  if (event.key !== "Escape" || !event.currentTarget.open) return;
+  event.preventDefault();
+  event.stopPropagation();
+  event.currentTarget.open = false;
+  event.currentTarget.querySelector<HTMLElement>(":scope > summary")?.focus();
+}
 const advancedModules = modules.filter(
   (item) =>
     !primaryKeys.has(item.key) &&
@@ -43,10 +61,26 @@ export function Sidebar({
   canOperate: boolean;
   accountControls?: ReactNode;
 }) {
+  const moduleNavRef = useRef<HTMLElement>(null);
+
+  // On narrow screens the primary tabs live in a horizontal scroller; keep the active tab inside
+  // it (scrollLeft only, so the page never jumps vertically).
+  useEffect(() => {
+    const rail = moduleNavRef.current;
+    const active = rail?.querySelector<HTMLElement>(".nav-item.active");
+    if (!rail || !active || rail.scrollWidth <= rail.clientWidth) return;
+    const railBox = rail.getBoundingClientRect();
+    const tabBox = active.getBoundingClientRect();
+    const inset = 8;
+    if (tabBox.left < railBox.left + inset) rail.scrollLeft -= railBox.left + inset - tabBox.left;
+    else if (tabBox.right > railBox.right - inset)
+      rail.scrollLeft += tabBox.right - (railBox.right - inset);
+  }, [activeModule]);
+
   return (
     <aside className="sidebar">
-      <a className="brand-lockup" href="/" aria-label="Trang chủ LIVENTO">
-        <span className="brand-mark" aria-hidden="true">
+      <a className="brand-lockup" href={publicSiteHref()} aria-label="Trang chủ LIVENTO">
+        <span className="brand-mark lv-logo-treatment" aria-hidden="true">
           <img src="/brand/official/livento-logoAsset-3.svg" alt="" width={33} height={42} />
         </span>
         <span>
@@ -55,7 +89,7 @@ export function Sidebar({
       </a>
 
       <div className="sidebar-navigation-region">
-        <nav className="module-nav" aria-label="Điều hướng Studio LIVENTO">
+        <nav ref={moduleNavRef} className="module-nav" aria-label="Điều hướng Studio LIVENTO">
           {primaryNavigation.map((navigationItem) => {
             const item = modules.find((module) => module.key === navigationItem.key);
             if (!item) return null;
@@ -65,6 +99,7 @@ export function Sidebar({
                 type="button"
                 key={navigationItem.key}
                 className={navigationItem.key === activeModule ? "nav-item active" : "nav-item"}
+                aria-current={navigationItem.key === activeModule ? "page" : undefined}
                 aria-label={navigationItem.label}
                 title={item.description}
                 onClick={() => onSelect(navigationItem.key)}
@@ -78,6 +113,7 @@ export function Sidebar({
 
         <details
           className="advanced-nav"
+          onKeyDown={dismissDisclosure}
           open={
             advancedModules.some((item) => item.key === activeModule) ||
             (canOperate && ["command", "stream", "realtime"].includes(activeModule))
@@ -107,6 +143,7 @@ export function Sidebar({
             {canOperate && (
               <details
                 className="advanced-nav-group"
+                onKeyDown={dismissDisclosure}
                 open={["command", "stream", "realtime"].includes(activeModule)}
               >
                 <summary>
@@ -137,11 +174,13 @@ export function Sidebar({
             )}
             {canOperate && (
               <a className="nav-item" href="/van-hanh-ai" target="_blank" rel="noopener">
-                Vận hành AI
+                <Activity size={17} aria-hidden="true" />
+                <span>Vận hành AI</span>
               </a>
             )}
             <a className="nav-item" href="/tro-giup" target="_blank" rel="noopener">
-              Trung tâm trợ giúp
+              <LifeBuoy size={17} aria-hidden="true" />
+              <span>Trung tâm trợ giúp</span>
             </a>
           </div>
         </details>
@@ -170,6 +209,7 @@ export function TopBar({
   connection,
   onFeedback,
   onRefresh,
+  onSupport,
   notifications,
   accountControls,
   credit,
@@ -180,6 +220,7 @@ export function TopBar({
   credit?: ReactNode;
   onFeedback: () => void;
   onRefresh: () => void;
+  onSupport: () => void;
 }) {
   return (
     <header className="topbar">
@@ -207,13 +248,16 @@ export function TopBar({
         {credit}
         {notifications}
         {accountControls}
-        <details className="mobile-topbar-actions">
+        <details className="mobile-topbar-actions" onKeyDown={dismissDisclosure}>
           <summary aria-label="Thêm thao tác">
             <MoreHorizontal size={20} />
           </summary>
           <div>
             <button type="button" onClick={onFeedback}>
               Góp ý cho LIVENTO
+            </button>
+            <button type="button" onClick={onSupport}>
+              <Bot size={17} aria-hidden="true" /> Trợ lý AI LIVENTO
             </button>
             <button type="button" onClick={onRefresh}>
               Làm mới trạng thái
