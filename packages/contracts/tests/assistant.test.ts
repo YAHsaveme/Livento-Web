@@ -201,3 +201,17 @@ test("suppression follows regions added and removed by client navigation", () =>
     globalThis.MutationObserver = previousMutation;
   }
 });
+
+test("Site diagnostic assistant loop waits for the launcher without network idle", () => {
+  const harness = readFileSync(
+    new URL("../../../apps/site/tools/visual-check-shadow.mjs", import.meta.url),
+    "utf8",
+  );
+  const diagnostic = harness.match(/catch \(error\) \{([\s\S]*?)throw error;/)?.[1];
+  assert.ok(diagnostic, "visual harness retains its diagnostic catch loop");
+  assert.doesNotMatch(diagnostic, /networkidle/);
+  assert.match(
+    diagnostic,
+    /await page\.goto\(baseURL \+ "\/",\s*\{\s*waitUntil: "domcontentloaded",\s*timeout: [\d_]+,?\s*\}\);\s*await page\.locator\("\.assistant-launcher"\)\.waitFor\(\);\s*assistantEvidence\.push\(\s*await inspectAssistantStates\(/,
+  );
+});
