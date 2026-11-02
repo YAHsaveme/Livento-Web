@@ -214,3 +214,43 @@ test("two concurrent callers on a dead key rotate once: at most two requests and
   assert.equal(seen[0], dead);
   assert.notEqual(seen[1], dead);
 });
+
+test("capabilities use the public typed endpoint and preserve arbitrary provider identity", async () => {
+  const capabilities = { version: 1, observed_at: "2026-10-30T00:00:00Z", checkout_enabled: true, default_provider: null, providers: [] };
+  let requested = "";
+  globalThis.fetch = async (url) => { requested = String(url); return Response.json({ success: true, data: capabilities }); };
+  assert.deepEqual(await new CustomerApi().getPaymentCapabilities(), capabilities);
+  assert.ok(requested.endsWith("/customer/payments/capabilities"));
+});
+
+test("provider changes rotate purchase identity and explicit provider is sent", async () => {
+  const calls: { key: string; provider: string }[] = [];
+  globalThis.fetch = async (_url, init) => {
+    calls.push({ key: new Headers(init?.headers).get("Idempotency-Key") || "", provider: JSON.parse(String(init?.body)).provider });
+    return Response.json({ provider: JSON.parse(String(init?.body)).provider, order_id: "order-1" });
+  };
+  const customer = new CustomerApi();
+  await customer.createCheckout("tenant-b", "topup_60", "fixture-gateway");
+  await customer.createCheckout("tenant-b", "topup_60", "another-gateway");
+  assert.notEqual(calls[0].key, calls[1].key);
+  assert.deepEqual(calls.map(c => c.provider), ["fixture-gateway", "another-gateway"]);
+});
+
+test("checkout API has no implicit provider", async () => {
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync("src/customer/api.ts", "utf8");
+  assert.match(source, /provider: PaymentProvider,/);
+  assert.doesNotMatch(source, /CHECKOUT_PROVIDER/);
+});
+
+
+test("a mismatched returned provider cannot persist the returned order", async () => {
+  let before: string[] = [];
+  const snapshot = () => Array.from({ length: window.sessionStorage.length }, (_, i) => window.sessionStorage.getItem(window.sessionStorage.key(i)!));
+  globalThis.fetch = async () => {
+    before = snapshot();
+    return Response.json({ provider: "wrong-gateway", order_id: "unsafe-order" });
+  };
+  await assert.rejects(new CustomerApi().createCheckout("tenant-b", "topup_60", "fixture-gateway"), /khớp/);
+  assert.deepEqual(snapshot(), before);
+});
