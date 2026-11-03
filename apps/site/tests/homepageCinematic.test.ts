@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 
 const root = process.cwd();
 const page = readFileSync(path.join(root, "app/(marketing)/page.tsx"), "utf8");
 const media = readFileSync(path.join(root, "components/home/CinematicMedia.tsx"), "utf8");
-const navigation = readFileSync(path.join(root, "components/home/SceneNavigation.tsx"), "utf8");
 const publicStyles = readFileSync(
   path.join(root, "../../packages/contracts/styles/public.scss"),
   "utf8",
@@ -122,10 +121,6 @@ test("desktop storytelling has three bounded sticky moments and neutral mobile b
       selector,
     );
   }
-  assert.match(
-    styles,
-    /@media \(max-width: 1023px\)[\s\S]*\.scene-navigation\s*{[^}]*display:\s*none/s,
-  );
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(
     styles,
@@ -168,8 +163,17 @@ test("short landscape keeps the editorial caption clear of the support dock", ()
   );
 });
 
-test("scene navigation exposes the current section without replacing native scroll", () => {
-  assert.match(navigation, /IntersectionObserver/);
-  assert.match(navigation, /aria-current=\{active === scene\.id \? "location" : undefined\}/);
-  assert.doesNotMatch(navigation, /preventDefault|scrollTo|wheel|touchmove/);
+test("homepage has no fixed scene dot rail and keeps native section anchors", () => {
+  assert.equal(existsSync(path.join(root, "components/home/SceneNavigation.tsx")), false);
+  assert.doesNotMatch(page, /SceneNavigation|scene-navigation/);
+  assert.doesNotMatch(styles, /scene-navigation/);
+
+  const sectionIds = new Set(
+    [...page.matchAll(/<section[^>]*?\sid="([a-z0-9-]+)"/g)].map((match) => match[1]),
+  );
+  assert.ok(sectionIds.size >= 7);
+  const anchors = [...page.matchAll(/href="#([a-z0-9-]+)"/g)].map((m) => m[1]);
+  assert.ok(anchors.length > 0);
+  for (const anchor of anchors) assert.ok(sectionIds.has(anchor), `#${anchor} has no section`);
+  assert.match(page, /<main[^>]*id="main-content"/);
 });

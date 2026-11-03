@@ -4,7 +4,6 @@ import { publicFAQs, publicHomepageSchema, routePaths } from "@livento/web-contr
 import { headers } from "next/headers";
 import { CinematicMedia } from "@/components/home/CinematicMedia";
 import { LiventoVisual } from "@/components/home/LiventoVisual";
-import { SceneNavigation } from "@/components/home/SceneNavigation";
 import { PlanCredits } from "@/components/PlanCredits";
 import { migrationHref } from "@/lib/legacy";
 
@@ -72,7 +71,6 @@ export default async function HomePage() {
           __html: JSON.stringify(publicHomepageSchema).replace(/</g, "\\u003c"),
         }}
       />
-      <SceneNavigation />
 
       <section
         className="cinematic-scene cinematic-hero"

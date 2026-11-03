@@ -112,71 +112,6 @@
   z-index: 1;
 }
 
-.scene-navigation {
-  position: fixed;
-  z-index: 60;
-  top: 50%;
-  right: clamp(12px, 2vw, 32px);
-  color: var(--lv-white);
-  transform: translateY(-50%);
-}
-
-.scene-navigation ol {
-  display: grid;
-  gap: var(--lv-space-8);
-  margin: 0;
-  padding: var(--lv-space-8);
-  list-style: none;
-  border: 1px solid color-mix(in srgb, var(--lv-mist) 18%, transparent);
-  border-radius: var(--lv-r-pill);
-  background: color-mix(in srgb, var(--lv-navy) 76%, transparent);
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--lv-navy) 34%, transparent);
-  backdrop-filter: blur(14px);
-}
-
-.scene-navigation a {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  color: var(--lv-mist);
-  border-radius: 50%;
-  text-decoration: none;
-}
-
-.scene-navigation a::before {
-  position: absolute;
-  inset: 8px;
-  border: 1px solid currentColor;
-  border-radius: inherit;
-  content: "";
-  opacity: 0.5;
-  transform: scale(0.58);
-  transition:
-    transform var(--lv-motion-fast) var(--lv-motion-ease-out),
-    background-color var(--lv-motion-fast) var(--lv-motion-ease-out);
-}
-
-.scene-navigation a[aria-current="location"] {
-  color: var(--lv-navy);
-  background: var(--lv-white);
-}
-
-.scene-navigation a[aria-current="location"]::before {
-  background: var(--lv-mist);
-  transform: scale(0.82);
-}
-
-.scene-navigation a span,
-.scene-navigation a strong {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
 .cinematic-hero {
   min-height: calc(100svh - 80px);
   color: var(--lv-white);
@@ -1085,10 +1020,6 @@
 }
 
 @media (max-width: 1023px) {
-  .scene-navigation {
-    display: none;
-  }
-
   .commerce-world__intro,
   .host-stage__heading,
   .cinematic-pricing__heading {
@@ -1475,10 +1406,6 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .scene-navigation a:hover::before {
-    transform: scale(0.82);
-  }
-
   .knowledge-trust__resources a:hover {
     background: color-mix(in srgb, var(--lv-white) 54%, transparent);
   }
