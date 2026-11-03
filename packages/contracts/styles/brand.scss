@@ -1,6 +1,12 @@
 /* Shared brand treatment for the approved Asset 3 mark. Presentation only: the bytes never change.
    RECOVERY NOTE: the historical 11-line file is not recoverable from D: history; this is a
-   minimal reconstruction constrained to the `lv-logo-treatment` class used by Brand.tsx. */
+   reconstruction constrained to the `lv-logo-treatment` / `lv-logo-mark` hooks used by every
+   Site and Studio brand surface.
+
+   The mark is a navy-to-mist gradient, so on the dark console and loader surfaces its top edge
+   would sink into the background. Instead of an opaque plate we add a thin halo that follows the
+   artwork's own alpha (drop-shadow), which keeps the silhouette identical, never clips it and is
+   invisible on light surfaces. */
 .lv-logo-treatment {
   display: inline-grid;
   place-items: center;
@@ -8,6 +14,12 @@
   isolation: isolate;
 }
 
-.lv-logo-treatment img {
+.lv-logo-treatment img,
+img.lv-logo-mark {
+  display: block;
   object-fit: contain;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.92)) drop-shadow(0 0 7px rgb(255 255 255 / 0.32));
 }

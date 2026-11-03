@@ -19,7 +19,7 @@ export function LiventoLoader({
         <span className="livento-loader-ring livento-loader-ring-outer" />
         <span className="livento-loader-ring livento-loader-ring-inner" />
         <span className="livento-loader-ribbon livento-loader-ribbon-front" />
-        <span className="livento-loader-logo">
+        <span className="livento-loader-logo lv-logo-treatment">
           <img src="/brand/official/livento-logoAsset-3.svg" alt="" width={56} height={71} />
         </span>
       </div>

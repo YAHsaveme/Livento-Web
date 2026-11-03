@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 
@@ -48,23 +48,82 @@ describe("LIVENTO customer-facing brand migration", () => {
     assert.deepEqual(violations, []);
   });
 
-  it("keeps the header Asset 3 on a contrast-safe plate without altering the approved bytes", () => {
-    const brand = readFileSync(path.join(repositoryRoot, "apps/site/components/Brand.tsx"), "utf8");
-    const styles = readFileSync(
-      path.join(repositoryRoot, "packages/contracts/styles/public.scss"),
-      "utf8",
-    );
-    assert.match(brand, /className="brand-mark-plate lv-logo-treatment"/);
-    assert.match(styles, /\.brand-mark-plate\s*{[^}]*width:\s*44px;[^}]*height:\s*44px;/s);
-    assert.match(styles, /\.brand-mark-plate\s*{[^}]*background:\s*var\(--lv-white\)/s);
-    assert.match(styles, /\.brand-mark-plate img\s*{[^}]*object-fit:\s*contain/s);
-    const studioStyles = readFileSync(
-      path.join(repositoryRoot, "apps/studio/src/styles/_p1-console.scss"),
-      "utf8",
-    );
+  it("renders the Asset 3 mark bare, with no plate, on the Site and Studio headers", () => {
+    const read = (relativePath: string) =>
+      readFileSync(path.join(repositoryRoot, relativePath), "utf8");
+    const brand = read("apps/site/components/Brand.tsx");
+    const publicStyles = read("packages/contracts/styles/public.scss");
+    const foundation = read("apps/site/app/globals/_foundation.scss");
+    const studioStyles = read("apps/studio/src/styles/_p1-console.scss");
+    assert.match(brand, /className="brand-mark lv-logo-treatment"/);
+    assert.doesNotMatch(brand, /brand-mark-plate/);
+    assert.doesNotMatch(publicStyles, /brand-mark-plate/);
+    for (const block of [
+      publicStyles.match(/\.public-site-shell \.brand-mark\s*{([^}]*)}/s)?.[1],
+      studioStyles.match(/\.brand-mark\s*{([^}]*)}/s)?.[1],
+      foundation.match(/\.brand img\s*{([^}]*)}/s)?.[1],
+    ]) {
+      assert.ok(block, "brand mark rule is missing");
+      assert.doesNotMatch(block, /background|border(?!-radius:\s*0)|box-shadow|padding|overflow/);
+    }
     assert.match(studioStyles, /\.brand-mark\s*{[^}]*width:\s*44px;[^}]*height:\s*44px;/s);
-    assert.match(studioStyles, /\.brand-mark\s*{[^}]*background:\s*var\(--lv-white\)/s);
     assert.match(studioStyles, /\.brand-mark img\s*{[^}]*object-fit:\s*contain/s);
+    // `cover` in a box narrower than the 33:42 artwork is what crops the top and bottom edge.
+    assert.match(foundation, /\.brand img\s*{[^}]*object-fit:\s*contain/s);
+    assert.doesNotMatch(
+      read("apps/studio/src/features/platform-admin/platform-admin.scss"),
+      /__brand img\s*{[^}]*object-fit:\s*cover/s,
+    );
+  });
+
+  it("gives the bare mark contrast through an alpha halo shared by Site and Studio", () => {
+    const brandStyles = readFileSync(
+      path.join(repositoryRoot, "packages/contracts/styles/brand.scss"),
+      "utf8",
+    );
+    const site = readFileSync(path.join(repositoryRoot, "apps/site/app/globals.scss"), "utf8");
+    assert.match(brandStyles, /\.lv-logo-treatment img[^{]*{[^}]*filter:\s*drop-shadow\(/s);
+    assert.doesNotMatch(brandStyles, /background:\s+(?!none)/);
+    assert.match(site, /@use "@livento\/web-contract\/brand\.scss";/);
+  });
+
+  it("keeps loaders and splash surfaces free of plates around the mark", () => {
+    const read = (relativePath: string) =>
+      readFileSync(path.join(repositoryRoot, relativePath), "utf8");
+    const studioLoader = read("apps/studio/src/site/styles/site-motion/_marketing-root.scss");
+    const siteLoader = read("apps/site/app/globals/_platform-rail-span-hover.scss");
+    for (const block of [
+      studioLoader.match(/\.livento-loader-logo\s*{([^}]*)}/s)?.[1],
+      siteLoader.match(/\.shell-loader-mark\s*{([^}]*)}/s)?.[1],
+    ]) {
+      assert.ok(block, "loader mark rule is missing");
+      assert.doesNotMatch(block, /background|border|box-shadow/);
+    }
+    assert.match(read("apps/studio/src/site/components/LiventoLoader.tsx"), /lv-logo-treatment/);
+    assert.match(read("apps/site/app/loading.tsx"), /lv-logo-treatment/);
+  });
+
+  it("keeps the Studio auth brand visible on narrow screens where the visual panel is hidden", () => {
+    const read = (relativePath: string) =>
+      readFileSync(path.join(repositoryRoot, relativePath), "utf8");
+    const shell = read("apps/studio/src/site/auth/AuthShell.tsx");
+    const responsive = read("apps/studio/src/site/styles/site-responsive.scss");
+    assert.match(shell, /className="auth-panel-brand"[\s\S]*<Brand compact \/>/);
+    assert.match(
+      responsive,
+      /\.auth-visual\s*{\s*display:\s*none;\s*}\s*\.auth-panel-brand\s*{\s*display:\s*flex/,
+    );
+  });
+
+  it("does not ship the generic L site icon beside the Asset 3 favicon", () => {
+    assert.equal(existsSync(path.join(repositoryRoot, "apps/site/app/icon.svg")), false);
+    for (const relativePath of [
+      "apps/site/app/icon.png",
+      "apps/studio/public/favicon-32.png",
+      "apps/studio/public/favicon.ico",
+    ]) {
+      assert.ok(statSync(path.join(repositoryRoot, relativePath)).size > 0, relativePath);
+    }
   });
 
   it("pins both public Asset 3 copies to the approved bytes", () => {

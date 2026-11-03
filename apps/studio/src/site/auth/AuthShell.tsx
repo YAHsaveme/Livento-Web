@@ -23,6 +23,9 @@ export function AuthShell({ eyebrow, title, description, children, footer }: Aut
         <small>Token nền tảng và dữ liệu nhạy cảm không bao giờ được đưa xuống giao diện.</small>
       </section>
       <section className="auth-panel">
+        <div className="auth-panel-brand">
+          <Brand compact />
+        </div>
         <a className="auth-back-link" href="/">
           Về trang chủ
         </a>
