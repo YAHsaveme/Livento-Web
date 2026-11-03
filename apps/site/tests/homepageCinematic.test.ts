@@ -153,6 +153,18 @@ test("hero secondary action stays readable on the dark cinematic surface", () =>
   assert.doesNotMatch(heroSecondary, /(?:linear|radial|conic)-gradient|neon/i);
 });
 
+test("final close secondary signup action outranks the light public button theme", () => {
+  const selector =
+    ".cinematic-home .final-cinematic-close :is(.button-secondary, .site-button-outline)";
+  const escaped = selector.replace(/[.()]/g, "\\$&");
+  const base = styles.match(new RegExp(`${escaped}\\s*{([^}]*)}`, "s"))?.[1] ?? "";
+  const hover = styles.match(new RegExp(`${escaped}:hover\\s*{([^}]*)}`, "s"))?.[1] ?? "";
+  assert.match(base, /color:\s*var\(--lv-white\)/);
+  assert.match(base, /border-color:\s*var\(--lv-mist\)/);
+  assert.match(hover, /color:\s*var\(--lv-white\)/);
+  assert.match(hover, /background:\s*var\(--lv-night-2\)/);
+});
+
 test("short landscape keeps the editorial caption clear of the support dock", () => {
   const shortLandscape = styles
     .split("@media (min-width: 640px) and (max-height: 500px) {")[1]

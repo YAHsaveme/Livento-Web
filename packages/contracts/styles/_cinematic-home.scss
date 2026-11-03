@@ -1008,10 +1008,15 @@
   background: var(--lv-white);
 }
 
-.final-cinematic-close :is(.button-secondary, .site-button-outline) {
+.cinematic-home .final-cinematic-close :is(.button-secondary, .site-button-outline) {
   color: var(--lv-white);
   border-color: var(--lv-mist);
   background: color-mix(in srgb, var(--lv-navy) 46%, transparent);
+}
+
+.cinematic-home .final-cinematic-close :is(.button-secondary, .site-button-outline):hover {
+  color: var(--lv-white);
+  background: var(--lv-night-2);
 }
 
 .public-site-shell:has(> .cinematic-home) > .site-header {
