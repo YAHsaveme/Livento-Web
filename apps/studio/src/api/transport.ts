@@ -316,12 +316,14 @@ export class ApiTransport {
         let message = httpErrorMessage(response.status);
         let code = "HTTP_ERROR";
         let errorData: unknown;
+        let errorDetails: unknown;
         if (contentType.includes("application/json")) {
           const errorPayload = (await response.json()) as ApiEnvelope<unknown>;
           if (isEnvelope(errorPayload) && errorPayload.error) {
             code = errorPayload.error.code || code;
             message = typedErrorMessage(code) || errorPayload.error.message || message;
             errorData = errorPayload.data;
+            errorDetails = errorPayload.error;
           }
         }
         if (
@@ -334,6 +336,9 @@ export class ApiTransport {
         }
         const failure = new ApiError(message, code, response.status);
         failure.data = errorData;
+        failure.details = errorDetails;
+        const retryAfter = Number(response.headers.get("Retry-After"));
+        if (Number.isFinite(retryAfter) && retryAfter > 0) failure.retryAfterS = retryAfter;
         throw failure;
       }
 

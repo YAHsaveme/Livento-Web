@@ -3,15 +3,22 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../api";
 import {
   allProductFields,
+  brandPronunciationInput,
   completeness,
+  normalizeBrandPronunciation,
   parseLines,
   planClaimChanges,
   productFieldGroups,
+  pronunciationRejection,
   valuesFromClaims,
   validateFields,
 } from "../../features/products/productFields";
+import { mergeCommitted, productIntakeFlag } from "../../features/product-intake/adapter";
 import type { Product, ProductStatus } from "../../types";
 import { ActionButton, Panel } from "../common";
+import { ProductIntakePanel } from "./ProductIntakePanel";
+
+const intakeOn = productIntakeFlag();
 
 const maxPrice = 100_000_000_000;
 const maxStock = 1_000_000;
@@ -54,6 +61,9 @@ export function ProductGuidedEditor({
   const [status, setStatus] = useState<ProductStatus>(product?.status || "active");
   const [sku, setSku] = useState(product?.sku || "");
   const [brand, setBrand] = useState(product?.brand || "");
+  const [brandPronunciation, setBrandPronunciation] = useState(product?.brand_pronunciation || "");
+  const hasBrand = brand.trim() !== "";
+  const [pronunciationError, setPronunciationError] = useState("");
   const [category, setCategory] = useState(product?.category || "");
   const [values, setValues] = useState<Record<string, string>>(() =>
     valuesFromClaims(product?.claims),
@@ -67,8 +77,13 @@ export function ProductGuidedEditor({
   );
   // A product created by an earlier, half-finished save: a retry continues on it, never creates twin.
   const createdID = useRef("");
+  // The pronunciation stored on the server as of the last successful product write: decides whether
+  // a save sends it, sends "" to clear it, or leaves it out (see brandPronunciationInput).
+  const persistedPronunciation = useRef(product?.brand_pronunciation || "");
   const [formError, setFormError] = useState("");
-  const locked = busy !== "";
+  // Đóng and Lưu stay locked while the intake panel extracts or commits, so a late answer can never reopen a closed editor.
+  const [intakeBusy, setIntakeBusy] = useState(false);
+  const locked = busy !== "" || intakeBusy;
   const frame = useRef<HTMLDivElement>(null);
   const progress = useMemo(() => completeness(values, extra), [values, extra]);
   const priceValue = toInt(price);
@@ -80,6 +95,29 @@ export function ProductGuidedEditor({
     frame.current?.focus({ preventScroll: true });
   }, []);
 
+  const intakeProductID = product?.id || createdID.current;
+  // Every typed line is (or becomes) a claim; this is the room already taken out of the 40.
+  const typedClaims = allProductFields.reduce(
+    (n, f) =>
+      n +
+      parseLines(f.type === "feature" ? `${values[f.type] || ""}\n${extra}` : values[f.type] || "")
+        .length,
+    0,
+  );
+
+  // Claims the intake just approved on the server join the typed lines (never replace them) and the
+  // `shown` map, so the next save keeps them instead of archiving them.
+  async function intakeCommitted(created: Array<{ id: string; type: string; text: string }>) {
+    setValues((current) => mergeCommitted(current, created));
+    for (const c of created) shown.current.set(c.id, c.text);
+    if (!intakeProductID) return;
+    try {
+      await onSaved(await api.getProduct(tenantID, intakeProductID));
+    } catch {
+      // The claims are saved; only the list refresh failed. It refreshes on the next save.
+    }
+  }
+
   function save() {
     const stockValue = toInt(stock);
     if (name.trim().length < 2) return setFormError("Tên sản phẩm cần ít nhất 2 ký tự.");
@@ -87,6 +125,10 @@ export function ProductGuidedEditor({
       return setFormError("Giá bán là số nguyên không âm, tối đa 100 tỷ đồng.");
     if (stockValue === null || stockValue > maxStock)
       return setFormError("Tồn kho là số nguyên không âm, tối đa 1.000.000.");
+    // The pronunciation field is hidden while the brand is empty, so it is cleared with the brand.
+    const spoken = normalizeBrandPronunciation(brand.trim(), hasBrand ? brandPronunciation : "");
+    setPronunciationError(spoken.error);
+    if (spoken.error) return setFormError(spoken.error);
     const problem = validateFields(values, extra);
     if (problem) return setFormError(problem);
     if (!confirmed)
@@ -97,6 +139,7 @@ export function ProductGuidedEditor({
       sku: sku.trim(),
       short_description: shortDescription.trim(),
       brand: brand.trim(),
+      ...brandPronunciationInput(spoken.value, persistedPronunciation.current),
       category: category.trim(),
       price_vnd: priceValue,
       stock: stockValue,
@@ -106,10 +149,17 @@ export function ProductGuidedEditor({
       "product",
       async () => {
         const existingID = product?.id || createdID.current;
-        const saved = existingID
-          ? await api.updateProduct(tenantID, existingID, input)
-          : await api.createProduct(tenantID, input);
+        let saved: Product;
+        try {
+          saved = existingID
+            ? await api.updateProduct(tenantID, existingID, input)
+            : await api.createProduct(tenantID, input);
+        } catch (error) {
+          setPronunciationError(pronunciationRejection(error, input.brand_pronunciation));
+          throw error;
+        }
         createdID.current = saved.id;
+        persistedPronunciation.current = saved.brand_pronunciation || "";
         const current = await api.getProduct(tenantID, saved.id);
         try {
           for (const field of allProductFields) {
@@ -199,6 +249,26 @@ export function ProductGuidedEditor({
               Thương hiệu
               <input value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={120} />
             </label>
+            {hasBrand && (
+              <label>
+                Cách đọc thương hiệu
+                <input
+                  value={brandPronunciation}
+                  onChange={(e) => {
+                    setBrandPronunciation(e.target.value);
+                    setPronunciationError("");
+                  }}
+                  placeholder="Lai-ven-to"
+                  aria-invalid={pronunciationError !== ""}
+                />
+                <small>Chỉ dùng chữ cái, dấu cách hoặc gạch nối</small>
+                {pronunciationError && (
+                  <small className="products-notice danger" role="alert">
+                    {pronunciationError}
+                  </small>
+                )}
+              </label>
+            )}
             <label>
               Loại sản phẩm
               <input
@@ -223,6 +293,23 @@ export function ProductGuidedEditor({
             </label>
           </div>
         </fieldset>
+
+        {intakeOn &&
+          canManage &&
+          (intakeProductID ? (
+            <ProductIntakePanel
+              tenantID={tenantID}
+              productID={intakeProductID}
+              existingClaims={typedClaims}
+              disabled={locked}
+              onCommitted={intakeCommitted}
+              onBusyChange={setIntakeBusy}
+            />
+          ) : (
+            <p className="products-help">
+              Lưu sản phẩm trước để dùng tính năng dán mô tả và tự tách thông tin.
+            </p>
+          ))}
 
         {productFieldGroups.map((group) => (
           <fieldset className="products-group" key={group.title} disabled={!canManage || locked}>

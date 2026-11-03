@@ -19,6 +19,15 @@ describe("site standalone deployment contract", () => {
     );
   });
 
+  it("bakes website analytics in only when the build arg enables it (off by default)", () => {
+    assert.match(dockerfile, /^ARG NEXT_PUBLIC_LIVENTO_WEB_ANALYTICS=disabled$/m);
+    const env = dockerfile.indexOf(
+      "ENV NEXT_PUBLIC_LIVENTO_WEB_ANALYTICS=${NEXT_PUBLIC_LIVENTO_WEB_ANALYTICS}",
+    );
+    assert.ok(env >= 0);
+    assert.ok(env < dockerfile.indexOf("RUN npm run build"));
+  });
+
   it("keeps the production Site entrypoint and port pinned", () => {
     assert.match(dockerfile, /ENV PORT=4180/);
     assert.match(dockerfile, /EXPOSE 4180/);

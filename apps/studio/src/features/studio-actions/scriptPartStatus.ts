@@ -72,7 +72,8 @@ export const REASON_TEXT: Record<FallbackReasonCode, string> = {
   coverage_missing: "Chưa giữ đủ thông tin",
   facts_mismatch: "Lời thoại chưa khớp thông tin sản phẩm",
   unfinished_text: "Câu viết chưa hoàn chỉnh",
-  wording_unsuitable: "Cách nói chưa phù hợp",
+  // The server also files "too long for one part" under this code, so it names both.
+  wording_unsuitable: "Cách nói hoặc độ dài chưa phù hợp",
   provider_unavailable: "Chưa kết nối được để viết lại",
   time_budget_exhausted: "Hết thời gian viết phần này",
   unknown: "",

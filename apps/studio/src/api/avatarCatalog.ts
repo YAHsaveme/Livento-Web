@@ -1,4 +1,16 @@
+import type { AvatarProviderID } from "../features/avatar-connections/types";
 import type { AvatarCatalogItem } from "../types";
+
+// Same ids as adapter PROVIDER_IDS (a test pins it); no value import so node:test can load this.
+const PROVIDER_IDS: readonly AvatarProviderID[] = [
+  "lemonslice",
+  "simli",
+  "bithuman",
+  "beyondpresence",
+  "tavus",
+  "anam",
+  "runway",
+];
 
 const text = (value: unknown, max: number) =>
   typeof value === "string" && value.length > 0 && value.length <= max ? value : null;
@@ -21,6 +33,12 @@ export function parseAvatarCatalog(value: unknown): AvatarCatalogItem[] {
     if (r.tier !== "standard" && r.tier !== "premium") continue;
     if (typeof r.eligible !== "boolean") continue;
     const thumbnail = typeof r.thumbnail_url === "string" ? r.thumbnail_url : "";
+    const byok =
+      r.custom === true &&
+      typeof r.provider === "string" &&
+      (PROVIDER_IDS as readonly string[]).includes(r.provider)
+        ? ({ custom: true, provider: r.provider as AvatarProviderID } as const)
+        : null;
     out.push({
       id,
       slug,
@@ -38,6 +56,7 @@ export function parseAvatarCatalog(value: unknown): AvatarCatalogItem[] {
       ...(typeof r.locked_reason === "string" && r.locked_reason
         ? { locked_reason: r.locked_reason }
         : {}),
+      ...(byok ?? {}),
     });
   }
   return out;

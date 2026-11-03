@@ -97,6 +97,16 @@ describe("frontend strangler contract", () => {
     );
   });
 
+  it("bakes analytics flags in only from build args, off by default", () => {
+    const dockerfile = readFileSync("../../deployments/studio/Dockerfile", "utf8");
+    const build = dockerfile.indexOf("RUN npm run build");
+    for (const flag of ["VITE_LIVENTO_WEB_ANALYTICS", "VITE_LIVENTO_PRODUCT_USAGE_ENABLED"]) {
+      assert.match(dockerfile, new RegExp(`^ARG ${flag}=$`, "m"));
+      const env = dockerfile.indexOf(`ENV ${flag}=\${${flag}}`);
+      assert.ok(env >= 0 && env < build, `${flag} phải có trước vite build`);
+    }
+  });
+
   it("loads Studio on demand and keeps media in separate chunks", () => {
     const router = readFileSync("src/site/SiteRouter.tsx", "utf8");
     assert.ok(router.includes('const DashboardApp = lazy(() => import("../App"))'));

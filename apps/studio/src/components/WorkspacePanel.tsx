@@ -8,6 +8,7 @@ import { MemberManagement } from "./workspace/MemberManagement";
 import { WorkspaceSummary } from "./workspace/WorkspaceSummary";
 import { CustomerContactSettings } from "./CustomerContactSettings";
 import { BillingHistory } from "./BillingHistory";
+import { AvatarConnectionsPanel } from "./AvatarConnectionsPanel";
 
 export function WorkspacePanel({
   workspaces,
@@ -56,6 +57,10 @@ export function WorkspacePanel({
         onRevoke={onRevoke}
       />
       <CustomerContactSettings />
+      <AvatarConnectionsPanel
+        tenantID={activeTenantID}
+        role={members.find((m) => m.user_id === currentUserID)?.role}
+      />
       <BillingHistory
         key={activeTenantID}
         tenantID={activeTenantID}

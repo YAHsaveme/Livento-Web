@@ -4,6 +4,7 @@ import {
   workspaceCapabilities,
 } from "./components/workspace/workspaceCapabilities";
 import { canEditAIHost } from "./components/aiHostProfileRules";
+import { byokAvatarFlag } from "./features/avatar-connections/adapter";
 import { customerApi } from "./customer/api";
 import { CreditChip } from "./components/CreditChip";
 import { CreditSessionSummary } from "./components/CreditSessionSummary";
@@ -224,6 +225,7 @@ function MerchantApp() {
   );
   const [ttsVoices, setTTSVoices] = useState<TTSVoiceList>({ voices: [], available: false });
   const [avatarCatalogAttempt, setAvatarCatalogAttempt] = useState(0);
+  const [byokAllowed, setByokAllowed] = useState<boolean | undefined>(undefined);
   const [activeTenantID, setActiveTenantID] = useState(defaultTenantID);
   // The open tab lives in the browser history, so Back returns to the previous tab (not to the login
   // page) and a reload stays on the same tab.
@@ -339,6 +341,13 @@ function MerchantApp() {
         if (!current) return;
         setAvatarCatalog(items);
         setAvatarCatalogStatus("ready");
+        // Only to label tenant BYOK avatars; unknown (flag off, no such avatar, read error) = no label.
+        setByokAllowed(undefined);
+        if (byokAvatarFlag() && items.some((item) => item.custom === true))
+          api
+            .getAvatarConnections(activeTenantID)
+            .then((list) => current && setByokAllowed(list.byok_allowed))
+            .catch(() => undefined);
       })
       .catch(() => {
         // Not a silent fallback: the merchant must know which presenter the session will use.
@@ -1535,6 +1544,7 @@ function MerchantApp() {
               onRefresh={() => void refreshProfessionalStudio()}
               avatarCatalog={avatarCatalog}
               avatarCatalogStatus={avatarCatalogStatus}
+              byokAllowed={byokAllowed}
               ttsVoices={ttsVoices}
               onPreviewVoice={(voiceID, text) => api.previewTTSVoice(activeTenantID, voiceID, text)}
               onRetryAvatarCatalog={() => setAvatarCatalogAttempt((count) => count + 1)}

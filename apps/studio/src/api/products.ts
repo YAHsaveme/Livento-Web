@@ -8,6 +8,8 @@ const demoProduct: Product = {
   name: "Áo thun cotton cơ bản",
   short_description: "Áo thun cổ tròn, vải cotton.",
   description: "",
+  brand: "Livento",
+  brand_pronunciation: "Lai-ven-to",
   status: "active",
   price_vnd: 189000,
   stock: 50,

@@ -97,8 +97,8 @@ export function StudioAnalyticsConsent({
       <details>
         <summary>Xem dữ liệu được thu</summary>
         <p>
-          Thời gian hoạt động, màn hình, tính năng, loại thiết bị và khu vực gần đúng (quốc
-          gia/tỉnh). Không thu nội dung biểu mẫu hay nội dung khách hàng.
+          Thời gian hoạt động, màn hình, tính năng và loại thiết bị. Không ghi nhận vị trí, không
+          thu nội dung biểu mẫu hay nội dung khách hàng.
         </p>
       </details>
       {error && <p role="alert">{error}</p>}
