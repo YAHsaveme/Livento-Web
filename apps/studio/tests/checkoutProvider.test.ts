@@ -174,3 +174,45 @@ test("session trust follows its own available capability", () => {
     false,
   );
 });
+
+test("only checkout-enabled providers require labels and nonempty valid trusted hosts", () => {
+  for (const id of ["momo", "payos"]) {
+    for (const patch of [
+      { display_label: "" },
+      { display_label: " " },
+      { checkout_host_suffixes: [] },
+      { checkout_host_suffixes: ["https://payos.vn"] },
+      { checkout_host_suffixes: ["payos.vn", "*.example"] },
+    ])
+      assert.throws(() =>
+        checkout.validatePaymentCapabilities({
+          ...capabilities,
+          providers: [{ ...provider, id, ...patch }],
+        }),
+      );
+  }
+  for (const patch of [{ enabled: false }, { checkout_available: false }]) {
+    const data = checkout.validatePaymentCapabilities({
+      ...capabilities,
+      providers: [{ ...provider, ...patch, display_label: "", checkout_host_suffixes: [] }],
+    });
+    assert.deepEqual(checkout.availableCheckoutProviders(data), []);
+    assert.equal(checkout.defaultCheckoutProvider(data), "");
+  }
+  for (const patch of [{ id: "" }, { id: 42 }, { enabled: "false" }, { checkout_available: null }])
+    assert.throws(() =>
+      checkout.validatePaymentCapabilities({
+        ...capabilities,
+        providers: [
+          {
+            ...provider,
+            enabled: false,
+            checkout_available: false,
+            display_label: "",
+            checkout_host_suffixes: [],
+            ...patch,
+          },
+        ],
+      }),
+    );
+});

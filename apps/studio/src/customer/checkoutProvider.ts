@@ -97,12 +97,14 @@ export function validatePaymentCapabilities(value: unknown): PaymentCapabilities
         provider &&
         typeof provider.id === "string" &&
         provider.id.trim() &&
-        typeof provider.display_label === "string" &&
-        provider.display_label.trim() &&
         typeof provider.enabled === "boolean" &&
         typeof provider.checkout_available === "boolean" &&
-        Array.isArray(provider.checkout_host_suffixes) &&
-        provider.checkout_host_suffixes.every((suffix) => normalizedSuffix(suffix) !== null),
+        (!(provider.enabled && provider.checkout_available) ||
+          (typeof provider.display_label === "string" &&
+            provider.display_label.trim().length > 0 &&
+            Array.isArray(provider.checkout_host_suffixes) &&
+            provider.checkout_host_suffixes.length > 0 &&
+            provider.checkout_host_suffixes.every((suffix) => normalizedSuffix(suffix) !== null))),
     )
   ) {
     throw new ApiError("Invalid payment capabilities", "INVALID_RESPONSE", 200);
@@ -119,4 +121,29 @@ export function isTrustedLegacyCheckoutSession(session: {
   checkout_url: string;
 }): boolean {
   return session.provider === "payos" && isTrustedCheckoutURL(session.checkout_url, ["payos.vn"]);
+}
+
+/** Shared by the payment button and checkout initiation guard. */
+export function isCheckoutReady({
+  submitting,
+  tenantID,
+  selectedProvider,
+  legacyPayOS,
+  capabilities,
+}: {
+  submitting: boolean;
+  tenantID: string;
+  selectedProvider: string;
+  legacyPayOS: boolean;
+  capabilities: PaymentCapabilities | null;
+}): boolean {
+  return Boolean(
+    !submitting &&
+    tenantID &&
+    selectedProvider &&
+    (legacyPayOS ||
+      availableCheckoutProviders(capabilities).some(
+        (provider) => provider.id === selectedProvider,
+      )),
+  );
 }

@@ -13,6 +13,7 @@ import {
 } from "../../customer/billingText";
 import {
   availableCheckoutProviders,
+  isCheckoutReady,
   defaultCheckoutProvider,
   isTrustedCheckoutSession,
   isLegacyCapabilitiesError,
@@ -53,6 +54,13 @@ export function CheckoutPage() {
   const [capabilityAttempt, setCapabilityAttempt] = useState(0);
   const providers = availableCheckoutProviders(capabilities);
   const selectedCapability = providers.find((provider) => provider.id === selectedProvider);
+  const checkoutReady = isCheckoutReady({
+    submitting,
+    tenantID,
+    selectedProvider,
+    legacyPayOS,
+    capabilities,
+  });
   useEffect(() => {
     let active = true;
     setCapabilities(null);
@@ -190,14 +198,7 @@ export function CheckoutPage() {
   // inside the same page-open and workspace/plan/provider reuse the key.
   const intent = useRef("");
   async function checkout(forceFresh = false) {
-    if (
-      !plan ||
-      !tenantID ||
-      !selectedProvider ||
-      (!legacyPayOS && !selectedCapability) ||
-      submitting
-    )
-      return;
+    if (!plan || !checkoutReady) return;
     const identity = JSON.stringify([tenantID, plan.code, selectedProvider]);
     const fresh = forceFresh || intent.current !== identity;
     intent.current = identity;
@@ -480,12 +481,7 @@ export function CheckoutPage() {
                   className="site-button site-button-primary site-button-large"
                   type="button"
                   onClick={() => void checkout()}
-                  disabled={
-                    submitting ||
-                    !tenantID ||
-                    !selectedProvider ||
-                    (!legacyPayOS && !selectedCapability)
-                  }
+                  disabled={!checkoutReady}
                 >
                   {submitting ? (
                     <>

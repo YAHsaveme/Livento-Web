@@ -361,3 +361,87 @@ test("a mismatched returned provider cannot persist the returned order", async (
   );
   assert.deepEqual(snapshot(), before);
 });
+
+test("disabled MoMo with an empty label leaves the payment button ready for PayOS checkout", async () => {
+  const checkout = await import("../src/customer/checkoutProvider");
+  const payload = {
+    version: 1,
+    observed_at: "2026-11-05T00:00:00Z",
+    checkout_enabled: true,
+    default_provider: "payos",
+    providers: [
+      {
+        id: "payos",
+        enabled: true,
+        checkout_available: true,
+        display_label: "PayOS",
+        checkout_host_suffixes: ["payos.vn"],
+      },
+      {
+        id: "momo",
+        enabled: false,
+        checkout_available: false,
+        display_label: "",
+        checkout_host_suffixes: [],
+      },
+    ],
+  };
+  const calls: { url: string; body: unknown }[] = [];
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url: String(url), body: init?.body ? JSON.parse(String(init.body)) : null });
+    return Response.json(
+      String(url).endsWith("/capabilities")
+        ? { success: true, data: payload }
+        : {
+            provider: "payos",
+            order_id: "payos-ready-order",
+            checkout_url: "https://pay.payos.vn/order",
+          },
+    );
+  };
+  const customer = new CustomerApi();
+  const capabilities = await customer.getPaymentCapabilities();
+  assert.deepEqual(checkout.availableCheckoutProviders(capabilities), [payload.providers[0]]);
+  const selectedProvider = checkout.defaultCheckoutProvider(capabilities);
+  assert.equal(selectedProvider, "payos");
+  const state = {
+    submitting: false,
+    tenantID: "tenant-b",
+    selectedProvider,
+    legacyPayOS: false,
+    capabilities,
+  };
+  assert.equal(
+    checkout.isCheckoutReady(state),
+    true,
+    "actual button and initiation guard share this predicate",
+  );
+  for (const patch of [
+    { submitting: true },
+    { tenantID: "" },
+    { selectedProvider: "" },
+    { selectedProvider: "momo" },
+    { capabilities: null },
+    { capabilities: { ...capabilities, checkout_enabled: false } },
+  ])
+    assert.equal(checkout.isCheckoutReady({ ...state, ...patch }), false);
+  const session = await customer.createCheckout(state.tenantID, "server-plan", selectedProvider);
+  assert.ok(calls[1].url.endsWith("/workspaces/tenant-b/billing/checkout"));
+  assert.deepEqual(calls[1].body, { plan_code: "server-plan", provider: "payos" });
+  assert.equal(checkout.isTrustedCheckoutSession(session, capabilities), true);
+  for (const checkout_url of [
+    "http://pay.payos.vn/order",
+    "https://evilpayos.vn/order",
+    "https://payos.vn.evil.com/order",
+    "https://evil.com/order",
+  ])
+    assert.equal(
+      checkout.isTrustedCheckoutSession({ ...session, checkout_url }, capabilities),
+      false,
+    );
+  const { readFileSync } = await import("node:fs");
+  const source = readFileSync("src/site/billing/CheckoutPage.tsx", "utf8");
+  assert.match(source, /const checkoutReady = isCheckoutReady\(/);
+  assert.match(source, /disabled=\{!checkoutReady\}/);
+  assert.match(source, /if \(!plan \|\| !checkoutReady\) return;/);
+});
