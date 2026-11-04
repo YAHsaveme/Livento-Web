@@ -32,6 +32,7 @@ const item = (title, read = false) => ({
   read_at: read ? "2026-10-22T00:01:00Z" : null,
   action: { kind: "usage", resource_id: null },
   data_origin: "operational",
+  outcome: "",
 });
 (async () => {
   try {

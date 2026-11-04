@@ -1,6 +1,7 @@
 export const liventoBrand = {
   name: "LIVENTO",
   descriptor: "AI LIVE COMMERCE",
+  publicOrigin: "https://livento.id.vn",
   support: {
     hotlineLabel: "0965258279",
     hotlineHref: "tel:+84965258279",

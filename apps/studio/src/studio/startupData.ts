@@ -12,6 +12,16 @@ export type StartupState = "loading" | "error";
 
 export const OPTIONAL_TIMEOUT_MS = 12_000;
 
+// Retry completion can open the console or a first-run/workspace gate.
+export function focusStartupDestination(root: Pick<Document, "querySelector">) {
+  const destination =
+    root.querySelector<HTMLElement>("#studio-main, main") ??
+    root.querySelector<HTMLElement>(".studio-gate > section");
+  if (!destination) return;
+  destination.tabIndex = -1;
+  destination.focus();
+}
+
 export const optionalLabels: Record<StartupKey, string> = {
   moderation: "hàng chờ duyệt bình luận",
   budget: "số liệu sử dụng và ngân sách",
@@ -206,4 +216,22 @@ export function analyticsAnswerAction(
 ): "apply" | "refetch" | "drop" {
   if (!isCurrentAttempt) return "drop";
   return startedFor === currentStreamID ? "apply" : "refetch";
+}
+
+// One wall-clock budget for essential startup; shared API/mutation deadlines stay unchanged.
+export function createStartupAttempt(onTimeout: () => void, timeoutMs = 20_000) {
+  let active = true;
+  const timer = setTimeout(() => {
+    if (!active) return;
+    active = false;
+    onTimeout();
+  }, timeoutMs);
+  return {
+    current: () => active,
+    finish: () => clearTimeout(timer),
+    cancel: () => {
+      active = false;
+      clearTimeout(timer);
+    },
+  };
 }

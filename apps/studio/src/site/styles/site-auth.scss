@@ -66,6 +66,16 @@
   color: #0d7780;
 }
 
+/* The dark visual panel (and its brand) is hidden on narrow screens; keep the official mark
+   visible above the form there. */
+.auth-panel-brand {
+  display: none;
+}
+
+.auth-panel-brand .site-brand-copy strong {
+  color: var(--lv-navy);
+}
+
 .auth-back-link {
   align-self: flex-end;
   color: #607089 !important;

@@ -278,6 +278,10 @@
 @media (max-width: 640px) {
   .mobile-topbar-actions {
     display: block;
+    margin-left: auto;
+  }
+  .mobile-topbar-actions > div {
+    width: min(210px, calc(100vw - 24px));
   }
   .topbar .account-controls label > span,
   .topbar .account-controls > button > span {

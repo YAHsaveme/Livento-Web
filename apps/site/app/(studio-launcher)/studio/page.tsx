@@ -1,5 +1,5 @@
 import { liventoBrand, routePaths } from "@livento/web-contract";
-import { Mail, PhoneCall } from "lucide-react";
+import { House, Mail, PhoneCall } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
@@ -17,7 +17,10 @@ export default function StudioLauncherPage() {
       <header className="launcher-topbar">
         <Brand />
         <nav aria-label="Điều hướng Studio">
-          <Link href={routePaths.home}>Trang chủ</Link>
+          <Link className="launcher-home-link" href={routePaths.home}>
+            <House size={18} aria-hidden="true" />
+            <span>Trang chủ</span>
+          </Link>
           <a
             className="launcher-support-link"
             href={`mailto:${liventoBrand.support.email}`}

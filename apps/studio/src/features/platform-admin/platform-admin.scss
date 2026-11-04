@@ -175,8 +175,8 @@
     text-decoration: none;
   }
   &__brand img {
-    border-radius: 8px;
-    object-fit: cover;
+    border-radius: 0;
+    object-fit: contain;
   }
 
   /* Login */

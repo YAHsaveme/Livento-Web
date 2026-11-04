@@ -39,7 +39,10 @@ server.stderr.on("data", (x) => (log += x));
       } catch {}
       await new Promise((r) => setTimeout(r, 100));
     }
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({
+      headless: true,
+      executablePath: process.env.LIVENTO_BROWSER_PATH || undefined,
+    });
     for (const width of [390, 1280]) {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
       const errors = [];
@@ -50,13 +53,18 @@ server.stderr.on("data", (x) => (log += x));
       assert.match(await page.getByRole("dialog").innerText(), /LIVENTO có thể làm tốt hơn/);
 
       // Session switching: toast and activity do not leak between sessions.
-      await page.goto(origin + "/studio?module=stream");
+      // The customer session launcher lives in the default Studio module...
+      await page.goto(origin + "/studio");
       await page.locator(".studio-project-card").first().waitFor();
       assert.doesNotMatch(
         await page.locator(".studio-project-grid").innerText(),
         /TikTok|YouTube|Tiki|Lazada|Shopee/i,
         "Customer demo sessions must reflect the Facebook-first release",
       );
+      // ...while session switching is exercised in the advanced live-control module, which lists
+      // the same sessions as buttons.
+      await page.goto(origin + "/studio?module=stream");
+      await page.getByRole("button", { name: /Facebook chăm sóc da buổi tối/ }).waitFor();
       const sessionA = page.getByRole("button", {
         name: /Facebook chăm sóc da buổi tối/,
       });

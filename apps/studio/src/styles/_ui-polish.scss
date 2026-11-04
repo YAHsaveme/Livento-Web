@@ -1,0 +1,296 @@
+/* Studio owns a dedicated assistant rail so the closed launcher never covers workspace content.
+   Mobile first: up to 700px there is no rail at all. The closed launcher is hidden and the
+   TopBar menu entry ("Trợ lý AI LIVENTO") opens the panel via livento:open-support. */
+.studio-workspace-layout {
+  --studio-assistant-launcher-size: max(var(--lv-space-64), 2.75rem);
+  --studio-assistant-visual-gutter: calc(var(--lv-space-32) + var(--lv-space-8));
+  /* Keep the rail sizing contract readable as one expression. */
+  /* prettier-ignore */
+  --studio-assistant-rail-width: calc(var(--studio-assistant-launcher-size) + var(--studio-assistant-visual-gutter));
+  min-width: 0;
+
+  > :first-child {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 701px) {
+  .studio-workspace-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--studio-assistant-rail-width);
+    align-items: start;
+
+    > :first-child {
+      container-type: inline-size;
+    }
+
+    > .support-chat.livento-assistant.support-dock.support-dock-compact {
+      position: fixed;
+      inset: 0 0 0 auto;
+      width: var(--studio-assistant-rail-width);
+      max-width: var(--studio-assistant-rail-width);
+      height: 100dvh;
+      justify-items: center;
+      align-content: end;
+      padding: 0 0 max(var(--lv-space-16), env(safe-area-inset-bottom));
+    }
+  }
+}
+
+@media (max-width: 700px) {
+  .studio-workspace-layout > .livento-assistant.support-dock.support-dock-compact {
+    --assistant-edge: var(--lv-space-8);
+  }
+
+  .studio-workspace-layout > .livento-assistant .assistant-launcher {
+    display: none;
+  }
+}
+
+@media (min-width: 80rem) {
+  .studio-workspace-layout:has(.support-chat.is-open) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) calc(
+        var(--assistant-panel-width) + 2 * var(--lv-space-16)
+      );
+    align-items: start;
+    > .support-chat.livento-assistant.support-dock.support-dock-compact {
+      width: calc(var(--assistant-panel-width) + 2 * var(--lv-space-16));
+      max-width: calc(var(--assistant-panel-width) + 2 * var(--lv-space-16));
+      justify-items: end;
+      padding-inline-end: var(--lv-space-16);
+    }
+    > .app-shell {
+      min-width: 0;
+      container-type: inline-size;
+      /* Use the compact rail when the support column reduces available content. */
+      grid-template-columns: 5.5rem minmax(0, 1fr);
+      .sidebar-account-actions {
+        justify-content: center;
+      }
+      .sidebar-account-actions .sidebar-account-logout {
+        width: var(--sidebar-action-size);
+        flex: 0 0 var(--sidebar-action-size);
+        padding: 0;
+      }
+      .sidebar-account-logout span {
+        display: none;
+      }
+    }
+    .sidebar {
+      padding-inline: var(--lv-space-12);
+    }
+    .sidebar :is(.brand-lockup, .connection-tile) {
+      justify-content: center;
+      padding-inline: 0;
+    }
+    .sidebar
+      :is(
+        .brand-lockup > span:last-child,
+        .nav-item span,
+        .nav-item small,
+        .advanced-nav summary span,
+        .advanced-nav summary > svg:last-child,
+        .connection-tile span,
+        .sidebar-account-copy
+      ) {
+      display: none;
+    }
+    .sidebar :is(.nav-item, .advanced-nav summary) {
+      grid-template-columns: 1fr;
+      justify-items: center;
+      width: 100%;
+      padding-inline: 0;
+    }
+    .sidebar-account-card {
+      grid-template-columns: var(--sidebar-action-size);
+      justify-content: center;
+      padding: var(--lv-space-8) 0;
+    }
+  }
+}
+
+/* Final logout owner. AccountControls retains confirmation and transport behavior. */
+.app-shell {
+  --sidebar-action-size: 2.75rem;
+}
+.app-shell .sidebar-account-actions {
+  display: flex;
+  justify-content: stretch;
+  margin-block-start: var(--lv-space-12);
+  padding-block-start: var(--lv-space-12);
+  border-top: calc(var(--lv-space-4) / 4) solid var(--lv-release-line-strong);
+}
+.app-shell .sidebar-account-actions .sidebar-account-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lv-space-8);
+  width: 100%;
+  height: var(--sidebar-action-size);
+  min-width: var(--sidebar-action-size);
+  min-height: var(--sidebar-action-size);
+  padding: 0 var(--lv-space-12);
+  border: calc(var(--lv-space-4) / 4) solid var(--lv-action-destructive);
+  border-radius: var(--lv-r-sm);
+  color: var(--lv-action-destructive);
+  background: transparent;
+  font: inherit;
+  line-height: 1;
+}
+.app-shell .sidebar-account-logout svg {
+  display: block;
+  flex-shrink: 0;
+}
+.app-shell .sidebar-account-logout span {
+  display: inline;
+  position: static;
+  width: auto;
+  height: auto;
+  clip: auto;
+  clip-path: none;
+  overflow: visible;
+  white-space: nowrap;
+}
+.app-shell .sidebar-account-actions .sidebar-account-logout:hover {
+  background: color-mix(in srgb, var(--lv-action-destructive) 12%, var(--lv-navy));
+}
+.app-shell .sidebar-account-actions .sidebar-account-logout:active {
+  background: color-mix(in srgb, var(--lv-action-destructive) 20%, var(--lv-navy));
+}
+.app-shell .sidebar-account-actions .sidebar-account-logout:disabled {
+  cursor: progress;
+  color: var(--lv-mist);
+  border-color: var(--lv-border-night);
+}
+@media (max-width: 73.75rem) {
+  .app-shell .sidebar-account-actions {
+    justify-content: center;
+  }
+  .app-shell .sidebar-account-actions .sidebar-account-logout {
+    width: var(--sidebar-action-size);
+    flex: 0 0 var(--sidebar-action-size);
+    padding: 0;
+  }
+  .app-shell .sidebar-account-logout span {
+    display: none;
+  }
+}
+@media (max-width: 61.25rem) {
+  .app-shell-studio .sidebar-account-actions,
+  .app-shell:not(.app-shell-studio) .sidebar-account-actions {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .app-shell .account-controls--sidebar {
+    gap: 0;
+  }
+}
+@container (max-width: 70rem) {
+  .app-shell .sidebar-account-actions {
+    justify-content: center;
+  }
+  .app-shell .sidebar-account-actions .sidebar-account-logout {
+    width: var(--sidebar-action-size);
+    padding: 0;
+  }
+  .app-shell .sidebar-account-logout span {
+    display: none;
+  }
+}
+.app-shell :is(.panel-header, .section-heading) {
+  border-bottom: 1px solid var(--lv-border-night);
+  padding-block-end: var(--lv-space-12);
+}
+.app-shell :is(.empty-state, .studio-guide, .studio-surface-band) {
+  border: 1px solid var(--lv-border-night);
+  border-radius: var(--lv-r-md);
+}
+.app-shell :is(.nav-item.active, [role="tab"][aria-selected="true"]) {
+  color: var(--lv-white);
+  border-color: var(--lv-sky);
+  background: var(--lv-night-2);
+}
+
+/* Sidebar disclosure + operator links must not depend on the lazy guided-studio chunk
+   (module=stream/command/etc. never load it). :where() keeps specificity at zero so every
+   existing responsive override still wins. */
+:where(.app-shell .advanced-nav, .app-shell .advanced-nav-group) > summary {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 10px;
+  color: var(--muted);
+  border: 1px solid transparent;
+  cursor: pointer;
+  list-style: none;
+}
+:where(.app-shell .advanced-nav, .app-shell .advanced-nav-group) > summary::-webkit-details-marker {
+  display: none;
+}
+:where(.app-shell .advanced-nav, .app-shell .advanced-nav-group) > summary::marker {
+  content: "";
+}
+:where(.app-shell .advanced-nav, .app-shell .advanced-nav-group)
+  > summary:is(:hover, :focus-visible) {
+  color: var(--paper);
+  background: color-mix(in srgb, var(--lv-white) 6%, transparent);
+  border-color: var(--line);
+}
+:where(.app-shell .advanced-nav, .app-shell .advanced-nav-group) > summary > svg:last-child {
+  transition: transform var(--lv-motion-fast) var(--lv-motion-ease-out);
+}
+:where(.app-shell .advanced-nav, .app-shell .advanced-nav-group)[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.app-shell .advanced-nav a.nav-item {
+  text-decoration: none;
+}
+.app-shell .advanced-nav a.nav-item:focus-visible,
+.app-shell .advanced-nav summary:focus-visible {
+  outline: 3px solid var(--lv-sky);
+  outline-offset: -3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.app-shell .advanced-nav, .app-shell .advanced-nav-group) > summary > svg:last-child {
+    transition: none;
+  }
+}
+
+/* Mobile first: on public pages a CLOSED assistant is never a floating layer over content. Below
+   700px (and on short touch landscape) the dock joins the document flow as the last row of the
+   page; the panel stays a fixed overlay while open. The header menu also opens it
+   (livento:open-support), so it is reachable from the first screen without covering anything. */
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  #root > .livento-assistant {
+    position: static;
+    inset: auto;
+    z-index: auto;
+    display: grid;
+    justify-items: end;
+    width: auto;
+    max-width: none;
+    padding: var(--lv-space-12) max(var(--lv-space-16), env(safe-area-inset-right))
+      calc(var(--consent-h, 0px) + max(var(--lv-space-16), env(safe-area-inset-bottom)))
+      max(var(--lv-space-16), env(safe-area-inset-left));
+    background: var(--lv-navy);
+  }
+  /* The in-flow dock no longer forms the fixed z-index:90 layer that stacked the panel above
+     page chrome, so the fixed panel carries that stacking itself. */
+  #root > .livento-assistant .assistant-panel {
+    z-index: 90;
+  }
+  /* Passive scroll suppression only exists for the floating orb; an in-flow launcher stays put. */
+  #root
+    > .livento-assistant[data-assistant-state="scrolling"]
+    .assistant-launcher:not(:focus-visible),
+  #root
+    > .livento-assistant[data-assistant-state="suppressed-region"]
+    .assistant-launcher:not(:focus-visible) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

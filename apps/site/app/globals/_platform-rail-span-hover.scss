@@ -122,7 +122,7 @@
   font-size: 0.75rem;
 }
 
-.support-dock {
+.support-dock:not(.livento-assistant) {
   position: fixed;
   z-index: 40;
   right: 20px;
@@ -131,7 +131,7 @@
   gap: 8px;
 }
 
-.support-dock a {
+.support-dock:not(.livento-assistant) a {
   min-width: 102px;
   min-height: 42px;
   display: flex;
@@ -149,7 +149,7 @@
   backdrop-filter: blur(12px);
 }
 
-.support-dock a:hover {
+.support-dock:not(.livento-assistant) a:hover {
   border-color: rgba(92, 225, 230, 0.58);
   color: var(--livento-color-cyan);
   transform: translateX(-3px);
@@ -191,14 +191,15 @@
 }
 
 .shell-loader-mark {
-  width: 54px;
+  width: 42px;
   height: 54px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--livento-color-cyan);
-  border-radius: 12px;
-  color: var(--livento-color-cyan);
-  font-size: 1.2rem !important;
+}
+
+.shell-loader-mark img {
+  width: 100%;
+  height: 100%;
 }
 
 /* Authentication */

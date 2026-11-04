@@ -15,10 +15,10 @@
   button {
     min-height: 44px;
     padding: 8px 12px;
-    border: 1px solid #547697;
+    border: 1px solid var(--lv-border-strong);
     border-radius: 8px;
-    background: #11365b;
-    color: #f0f7ff;
+    background: var(--lv-night-1);
+    color: var(--lv-white);
     font: inherit;
     max-width: 100%;
   }

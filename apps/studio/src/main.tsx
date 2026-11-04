@@ -9,6 +9,8 @@ import "./studio-experience.scss";
 import "./site/site.scss";
 import "./styles/_p1-console.scss";
 import "./styles/_customer-ready.scss";
+import "./styles/_ui-polish.scss";
+import "@livento/web-contract/brand.scss";
 
 const root = document.getElementById("root");
 

@@ -1,4 +1,11 @@
 @media (max-width: 700px) {
+  /* The popup is right-aligned to the Advanced control, which sits ~64px from the viewport's
+     right edge (account cell + gaps), so the 24px gutter used before left the box at x≈-4 on
+     320px. Reserve that 64px plus a 12px gutter. */
+  .app-shell-studio .advanced-nav > div {
+    width: min(260px, calc(100vw - 76px));
+  }
+
   .app-shell-studio .sidebar {
     grid-template-columns: 38px minmax(0, 1fr) 44px;
     gap: 6px;
@@ -14,10 +21,18 @@
     display: none;
   }
 
+  /* The rail is an explicit horizontal scroller that owns its own grid cell (the Advanced
+     control sits in the next, `auto` cell). Overflow is declared in _customer-ready.scss
+     (.sidebar-navigation-region .module-nav) because that selector has the highest base
+     specificity; do not re-declare `overflow: visible` here or tabs paint under the Advanced
+     summary. The end fade is a scroll cue; it only covers the last tab's own padding. */
   .app-shell-studio .module-nav {
     justify-content: flex-start;
     gap: 2px;
     scrollbar-width: none;
+    scroll-padding-inline: 8px;
+    padding-inline-end: 12px;
+    mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent);
   }
 
   .app-shell-studio .module-nav::-webkit-scrollbar {
@@ -28,7 +43,7 @@
     grid-template-columns: 16px;
     justify-items: center;
     width: 44px;
-    min-width: auto;
+    min-width: 44px;
     min-height: 44px;
     padding: 0 8px;
     gap: 5px;
@@ -257,9 +272,9 @@
   }
 
   .studio-broadcast-dock {
-    position: sticky;
-    bottom: 8px;
-    z-index: 12;
+    position: static;
+    bottom: auto;
+    z-index: auto;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
     padding: 6px;
@@ -287,5 +302,19 @@
   .studio-comment-relay-create,
   .studio-comment-relay-secret {
     grid-template-columns: 1fr;
+  }
+}
+
+/* At 320px the rail cell is only ~140px wide: an active tab that spells out its label
+   ("Người dẫn AI") would take most of it. Keep every tab icon-only (names stay in aria-label
+   and title; the active tab keeps its highlight) so at least three tabs are visible. */
+@media (max-width: 359px) {
+  .app-shell-studio .module-nav .nav-item.active {
+    grid-template-columns: 16px;
+    width: 44px;
+  }
+
+  .app-shell-studio .module-nav .nav-item.active span {
+    display: none;
   }
 }

@@ -826,7 +826,13 @@ export function PlatformAdminDashboard() {
           aria-labelledby="admin-login"
         >
           <a href="/" className="platform-admin__brand">
-            <img src={liventoLogo(resolvedTheme)} alt="" width={28} height={36} />
+            <img
+              className="lv-logo-mark"
+              src={liventoLogo(resolvedTheme)}
+              alt=""
+              width={28}
+              height={36}
+            />
             <span>LIVENTO</span>
           </a>
           <AdminThemeControl theme={resolvedTheme} onChange={changeTheme} />
@@ -936,7 +942,13 @@ export function PlatformAdminDashboard() {
         ) : null}
         <header className="platform-admin__header">
           <a href="/" className="platform-admin__brand">
-            <img src={liventoLogo(resolvedTheme)} alt="" width={25} height={32} />
+            <img
+              className="lv-logo-mark"
+              src={liventoLogo(resolvedTheme)}
+              alt=""
+              width={25}
+              height={32}
+            />
             <span>LIVENTO</span>
           </a>
           <div className="platform-admin__title">

@@ -10,6 +10,7 @@ try {
     "apiClient",
     "customerExport",
     "customerCheckout",
+    "legacyCheckoutCompatibility",
     "executionOutcome",
     "studioActions",
     "merchantOutcomes",

@@ -1,8 +1,8 @@
 FROM node:24.19.0-alpine3.24@sha256:d32cdf619f63fe0471182d08996dd516c6275bb5fd31ae06e55a570bd9e1ad43 AS build
 
 WORKDIR /app/apps/site
-ARG LIVENTO_API_ORIGIN=https://api.invalid
-ARG NEXT_PUBLIC_LIVENTO_VITE_ORIGIN=https://vite-shadow.invalid
+ARG LIVENTO_API_ORIGIN
+ARG NEXT_PUBLIC_LIVENTO_VITE_ORIGIN
 ENV LIVENTO_API_ORIGIN=${LIVENTO_API_ORIGIN}
 ENV NEXT_PUBLIC_LIVENTO_VITE_ORIGIN=${NEXT_PUBLIC_LIVENTO_VITE_ORIGIN}
 # Website analytics stays off unless the build passes "enabled" (compose build.args).
@@ -13,7 +13,7 @@ COPY apps/site/package.json apps/site/package-lock.json ./
 RUN npm ci
 COPY apps/studio/assets/ /app/apps/studio/assets/
 COPY apps/site/ ./
-RUN npm run build
+RUN npm run build:release
 
 FROM node:24.19.0-alpine3.24@sha256:d32cdf619f63fe0471182d08996dd516c6275bb5fd31ae06e55a570bd9e1ad43 AS runtime
 

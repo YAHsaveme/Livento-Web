@@ -7,6 +7,9 @@ const { chromium } = require("playwright");
 const cwd = path.resolve(__dirname, "..");
 const origin = "http://127.0.0.1:46218";
 const tenantID = "72000000-0000-4000-8000-000000000002";
+const serverCtaLabel = "Nạp phút từ danh mục máy chủ";
+const serverPackName = "Nạp 60 phút";
+const topupAccessibleName = `${serverCtaLabel}: ${serverPackName}`;
 const server = spawn(
   process.execPath,
   [
@@ -64,10 +67,11 @@ server.stderr.on("data", (value) => {
               {
                 id: "pack-60",
                 code: "day-60m",
-                name: "Nạp 60 phút",
+                name: serverPackName,
                 description: "Phút live bổ sung",
                 product_kind: "topup",
                 checkout_enabled: true,
+                cta_label: serverCtaLabel,
                 live_credit_minutes: 60,
                 amount_vnd: 79000,
                 credit_validity_seconds: 86400,
@@ -97,8 +101,11 @@ server.stderr.on("data", (value) => {
       await page.goto(origin + "/tools/fixtures/review-billing.html", { waitUntil: "networkidle" });
       const topup = page
         .locator("#nap-them-credit")
-        .getByRole("link", { name: "Mua gói", exact: true });
+        .getByRole("link", { name: topupAccessibleName, exact: true });
       await topup.waitFor();
+      assert.equal(await topup.count(), 1);
+      assert.equal(await topup.innerText(), serverCtaLabel);
+      assert.equal(await topup.getAttribute("aria-label"), topupAccessibleName);
       assert.equal(
         await topup.getAttribute("href"),
         `/thanh-toan?plan=day-60m&workspace=${tenantID}`,
@@ -123,7 +130,7 @@ server.stderr.on("data", (value) => {
         fullPage: true,
       });
       console.log(
-        `PASS review billing ${width}: Credit topup preserves workspace; paid history distinguishes pending, failed and granted; manual refresh`,
+        `PASS review billing ${width}: server CTA "${serverCtaLabel}" preserves checkout plan and workspace; paid history distinguishes pending, failed and granted; manual refresh`,
       );
       await page.close();
     }

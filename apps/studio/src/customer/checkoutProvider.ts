@@ -12,6 +12,9 @@ export function isTrustedCheckoutURL(rawURL: string, provider: PaymentProvider):
     const host = checkoutHosts[provider];
     return (
       parsed.protocol === "https:" &&
+      !parsed.username &&
+      !parsed.password &&
+      (!parsed.port || parsed.port === "443") &&
       (parsed.hostname === host || parsed.hostname.endsWith(`.${host}`))
     );
   } catch {

@@ -122,7 +122,10 @@ async function go(page, label) {
     }
     assert.ok(ready, output);
     fs.mkdirSync(shots, { recursive: true });
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({
+      headless: true,
+      executablePath: process.env.LIVENTO_BROWSER_PATH || undefined,
+    });
 
     // 1) Each optional API answering 500: Studio opens, only that part reports it, retry recovers.
     const cases = [

@@ -1,15 +1,29 @@
+/* Surface tokens: the default is the dark Studio surface. A host that renders the page on a light
+   shell (the Next Site's .public-site-shell) re-binds them below, so text never depends on the
+   host background by accident. Every pairing is >= 4.5:1 for normal text. */
 .help-center {
+  --help-ink: var(--livento-color-paper);
+  --help-muted: var(--livento-color-muted);
+  --help-accent: var(--lv-sky);
+  --help-field: var(--lv-night-1);
+  --help-control: var(--lv-night-2);
+  --help-control-border: var(--lv-line-strong);
+  --help-pressed-ink: var(--lv-navy);
+  --help-pressed: var(--lv-sky);
+  --help-line: var(--livento-color-line);
+  --help-panel: var(--lv-night-1);
+  --help-focus: var(--lv-sky);
   width: min(920px, calc(100% - 40px));
   margin: 0 auto;
   padding: 120px 0 96px;
-  color: var(--livento-color-paper);
+  color: var(--help-ink);
   line-height: 1.65;
   .help-center-heading {
     max-width: 720px;
     margin-bottom: 32px;
   }
   .help-eyebrow {
-    color: var(--lv-sky);
+    color: var(--help-accent);
     font-size: 14px;
     font-weight: 600;
   }
@@ -35,15 +49,19 @@
     min-height: 52px;
     padding: 12px 16px;
     color: inherit;
-    background: var(--lv-night-1);
-    border: 1px solid var(--lv-line-strong);
+    background: var(--help-field);
+    border: 1px solid var(--help-control-border);
     border-radius: 10px;
     font: inherit;
+  }
+  .help-search input::placeholder {
+    color: var(--help-muted);
+    opacity: 1;
   }
   .help-search small {
     display: block;
     margin-top: 8px;
-    color: var(--livento-color-muted);
+    color: var(--help-muted);
   }
   .help-categories {
     display: flex;
@@ -55,27 +73,27 @@
     min-height: 44px;
     padding: 9px 16px;
     color: inherit;
-    background: var(--lv-night-2);
-    border: 1px solid var(--lv-line-strong);
+    background: var(--help-control);
+    border: 1px solid var(--help-control-border);
     border-radius: 8px;
     font: inherit;
     cursor: pointer;
   }
   button[aria-pressed="true"] {
-    color: var(--lv-navy);
-    background: var(--lv-sky);
-    border-color: var(--lv-sky);
+    color: var(--help-pressed-ink);
+    background: var(--help-pressed);
+    border-color: var(--help-pressed);
   }
   :is(a, button, input, summary):focus-visible {
-    outline: 3px solid var(--lv-sky);
+    outline: 3px solid var(--help-focus);
     outline-offset: 4px;
   }
   .help-results-count {
-    color: var(--livento-color-muted);
+    color: var(--help-muted);
     font-size: 14px;
   }
   details {
-    border-bottom: 1px solid var(--livento-color-line);
+    border-bottom: 1px solid var(--help-line);
     scroll-margin-top: 100px;
   }
   summary {
@@ -90,7 +108,7 @@
     max-width: calc(100% - 24px);
   }
   summary small {
-    color: var(--livento-color-muted);
+    color: var(--help-muted);
     font-size: 13px;
     font-weight: 400;
   }
@@ -119,7 +137,7 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    color: var(--lv-sky);
+    color: var(--help-accent);
     text-decoration: underline;
     text-underline-offset: 4px;
     gap: 8px;
@@ -131,9 +149,9 @@
   .help-contact {
     padding: 24px;
     margin-top: 32px;
-    border: 1px solid var(--livento-color-line);
+    border: 1px solid var(--help-line);
     border-radius: 12px;
-    background: var(--lv-night-1);
+    background: var(--help-panel);
   }
   @media (max-width: 600px) {
     padding-top: 96px;
@@ -146,4 +164,19 @@
       flex: 1 1 auto;
     }
   }
+}
+
+/* The Next Site paints help on its light public shell. */
+.public-site-shell .help-center {
+  --help-ink: var(--lv-navy);
+  --help-muted: var(--lv-ink-2);
+  --help-accent: var(--lv-deep);
+  --help-field: var(--lv-white);
+  --help-control: var(--lv-mist-tint);
+  --help-control-border: var(--lv-line-strong);
+  --help-pressed-ink: var(--lv-white);
+  --help-pressed: var(--lv-deep);
+  --help-line: var(--lv-line);
+  --help-panel: var(--lv-mist-wash);
+  --help-focus: var(--lv-deep);
 }

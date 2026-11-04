@@ -8,6 +8,34 @@ import { contrastRows } from "./token-contract.mjs";
 const read = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
 const source = JSON.parse(read("tokens.json"));
 
+test("all eight LIVO color names have one owner and duplicates still fail generation", () => {
+  const tokens = [...validateTokens(source)].filter(([path]) =>
+    /^(semantic|component)\./.test(path),
+  );
+  for (const suffix of [
+    "space-black",
+    "night-navy",
+    "deep-navy",
+    "glass-navy",
+    "cobalt",
+    "electric-blue",
+    "luminous-blue",
+    "ice",
+  ]) {
+    const name = `--lv-assistant-${suffix}`;
+    assert.equal(
+      tokens.filter(([, token]) => token.$extensions?.["livento.css"] === name).length,
+      1,
+      name,
+    );
+    const duplicate = structuredClone(source);
+    duplicate.semantic.brand[`assistant-${suffix}`] = structuredClone(
+      source.semantic.assistant[suffix],
+    );
+    assert.throws(() => generate(duplicate), /Duplicate CSS token name/);
+  }
+});
+
 test("typed tokens resolve, reject missing/cyclic aliases and generate current CSS", () => {
   assert.ok(validateTokens(source).size > 100);
   assert.equal(read("tokens.scss"), generate(source));
