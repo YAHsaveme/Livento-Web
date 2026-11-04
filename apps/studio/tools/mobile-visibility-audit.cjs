@@ -728,11 +728,71 @@ async function assertOpenMenuHitTesting(page, menuSelector, label, width) {
       assert.deepEqual(report.severeContrast, [], JSON.stringify(report));
       await page.screenshot({ path: path.join(output, `homepage-${width}.png`), fullPage: true });
 
+      // Range rectangles measure text layout, not raster ink. Check only actual
+      // text nodes so nested element boxes cannot produce spurious failures.
+      await page.evaluate(() => document.fonts.ready);
+      const commerceInk = await page.locator("#commerce-title").evaluate((heading) => {
+        const box = heading.getBoundingClientRect();
+        const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        const lines = [];
+        while (walker.nextNode()) {
+          if (!walker.currentNode.textContent.trim()) continue;
+          range.selectNodeContents(walker.currentNode);
+          for (const line of range.getClientRects()) {
+            if (!line.width || !line.height) continue;
+            lines.push({
+              top: line.top - box.top,
+              bottom: box.bottom - line.bottom,
+              left: line.left - box.left,
+              right: box.right - line.right,
+            });
+          }
+        }
+        return lines;
+      });
+      assert.ok(commerceInk.length > 0, "Commerce heading must render text");
+      assert.ok(
+        commerceInk.every((line) => Object.values(line).every((inset) => inset >= -0.5)),
+        width + "px: Commerce heading text rect escapes its box: " + JSON.stringify(commerceInk),
+      );
+
       const menu = page.getByRole("button", { name: "Mở menu", exact: true });
       if (await menu.isVisible()) {
         await menu.click();
+        const menuGeometry = await page.evaluate(() => {
+          const heading = document.querySelector("#commerce-title").getBoundingClientRect();
+          const nav = document
+            .querySelector(".site-nav.is-open, .mobile-navigation nav")
+            .getBoundingClientRect();
+          const header = document.querySelector(".site-header");
+          return {
+            headingTop: heading.top,
+            headingLabel: document
+              .querySelector("#commerce-title")
+              .textContent.trim()
+              .replace(/\s+/g, " ")
+              .slice(0, 80),
+            menuBottom: nav.bottom,
+            headerPosition: getComputedStyle(header).position,
+          };
+        });
+        assert.equal(
+          menuGeometry.headerPosition,
+          "relative",
+          `${width}px: ${JSON.stringify(menuGeometry)}`,
+        );
+        assert.ok(
+          menuGeometry.menuBottom <= menuGeometry.headingTop,
+          `${width}px: open navigation overlaps Commerce text: ${JSON.stringify(menuGeometry)}`,
+        );
         report = await scan(page, `homepage-menu-${width}`);
-        await surfaceAudit(page, `homepage-menu-${width}`);
+        const menuSurfaces = await surfaceAudit(page, `homepage-menu-${width}`);
+        assert.deepEqual(
+          menuSurfaces.unmeasured.filter((surface) => surface.label === menuGeometry.headingLabel),
+          [],
+          `${width}px: Commerce heading must remain measurable with navigation open`,
+        );
         assert.deepEqual(report.clippedControls, [], JSON.stringify(report));
         assert.deepEqual(report.invisiblePaint, [], JSON.stringify(report));
         assert.deepEqual(report.severeContrast, [], JSON.stringify(report));
