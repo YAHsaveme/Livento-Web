@@ -1,13 +1,14 @@
 import { api, ApiError } from "../api";
 import type { ApiEnvelope } from "../types";
-import { CHECKOUT_PROVIDER } from "./checkoutProvider";
 import { checkoutAttempt, saveCheckoutAttempt } from "./checkoutAttempt";
+import { validatePaymentCapabilities } from "./checkoutProvider";
 import type {
   CheckoutSession,
   Inquiry,
   InquiryInput,
   PaymentOrder,
   PaymentProvider,
+  PaymentCapabilities,
   PlanCatalog,
   ServicePlan,
   Subscription,
@@ -23,6 +24,14 @@ const CHECKOUT_TIMEOUT_MS = 30_000;
 const inflight = new Map<string, Promise<CheckoutSession>>();
 
 export class CustomerApi {
+  async getPaymentCapabilities(): Promise<PaymentCapabilities> {
+    return validatePaymentCapabilities(
+      await this.request<unknown>("/customer/payments/capabilities", {
+        signal: AbortSignal.timeout(10_000),
+      }),
+    );
+  }
+
   async listPlans(): Promise<ServicePlan[]> {
     return this.request<ServicePlan[]>("/customer/plans");
   }
@@ -77,7 +86,7 @@ export class CustomerApi {
   async createCheckout(
     tenantID: string,
     planCode: string,
-    provider: PaymentProvider = CHECKOUT_PROVIDER,
+    provider: PaymentProvider,
     fresh = false,
   ): Promise<CheckoutSession> {
     const identity = JSON.stringify([api.userID, tenantID, planCode, provider]);
@@ -124,6 +133,8 @@ export class CustomerApi {
       }
       // A chain that already timed out must not write state or look successful.
       if (controller.signal.aborted) throw new DOMException("Checkout timed out", "AbortError");
+      if (session.provider !== provider)
+        throw new Error("Cổng thanh toán trả về không khớp lựa chọn. Vui lòng thử lại.");
       saveCheckoutAttempt(storage, identity, { ...attempt, orderID: session.order_id });
       return session;
     };

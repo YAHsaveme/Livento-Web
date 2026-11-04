@@ -1,9 +1,4 @@
-import {
-  creditConversionText,
-  formatCredit,
-  formatCreditAmount,
-  trialPolicyText,
-} from "@livento/web-contract";
+import { creditConversionText, formatCredit, trialPolicyText } from "@livento/web-contract";
 import { ArrowRight, Building2, Check, LoaderCircle, ShieldCheck } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
@@ -15,15 +10,25 @@ import {
   creditBenefitText,
   creditLabel,
   billingPeriodText,
-  packValidityText,
 } from "../../customer/billingText";
-import { CHECKOUT_PROVIDER, isTrustedCheckoutURL } from "../../customer/checkoutProvider";
+import {
+  availableCheckoutProviders,
+  defaultCheckoutProvider,
+  isTrustedCheckoutSession,
+  isLegacyCapabilitiesError,
+  isTrustedLegacyCheckoutSession,
+} from "../../customer/checkoutProvider";
 import { formatVND } from "../../customer/format";
 import {
   workspaceCreateAttempt,
   type WorkspaceCreateAttempt,
 } from "../../customer/workspaceCreateAttempt";
-import type { CheckoutSession, PaymentOrder, ServicePlan } from "../../customer/types";
+import type {
+  CheckoutSession,
+  PaymentCapabilities,
+  PaymentOrder,
+  ServicePlan,
+} from "../../customer/types";
 import type { Workspace } from "../../types";
 import { SiteFrame } from "../components/SiteFrame";
 import { useDocumentTitle } from "../useDocumentTitle";
@@ -41,11 +46,43 @@ export function CheckoutPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [capabilities, setCapabilities] = useState<PaymentCapabilities | null>(null);
+  const [legacyPayOS, setLegacyPayOS] = useState(false);
+  const [selectedProvider, setSelectedProvider] = useState("");
+  const [capabilityError, setCapabilityError] = useState(false);
+  const [capabilityAttempt, setCapabilityAttempt] = useState(0);
+  const providers = availableCheckoutProviders(capabilities);
+  const selectedCapability = providers.find((provider) => provider.id === selectedProvider);
+  useEffect(() => {
+    let active = true;
+    setCapabilities(null);
+    setLegacyPayOS(false);
+    setSelectedProvider("");
+    setCapabilityError(false);
+    customerApi
+      .getPaymentCapabilities()
+      .then((data) => {
+        if (!active) return;
+        setCapabilities(data);
+        setSelectedProvider(defaultCheckoutProvider(data));
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        if (isLegacyCapabilitiesError(error)) {
+          setLegacyPayOS(true);
+          setSelectedProvider("payos");
+        } else setCapabilityError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [capabilityAttempt]);
   const [stale, setStale] = useState<{
     session: CheckoutSession;
     order: PaymentOrder;
     tenant: string;
     planCode: string;
+    provider: string;
   } | null>(null);
   // Initial load failures (plans/session/workspaces) block the page: never show the create form
   // for a user whose workspace list could not be read.
@@ -126,8 +163,9 @@ export function CheckoutPage() {
 
   function go(session: CheckoutSession, tenant: string) {
     if (
-      session.provider !== CHECKOUT_PROVIDER ||
-      !isTrustedCheckoutURL(session.checkout_url, CHECKOUT_PROVIDER)
+      !(legacyPayOS
+        ? isTrustedLegacyCheckoutSession(session)
+        : isTrustedCheckoutSession(session, capabilities))
     ) {
       throw new Error("Địa chỉ thanh toán không thuộc cổng thanh toán được tin cậy.");
     }
@@ -136,19 +174,31 @@ export function CheckoutPage() {
     window.location.assign(session.checkout_url);
   }
 
-  // The warning belongs to one workspace and plan; changing either discards it.
+  // The warning belongs to one workspace, plan and provider; changing any discards it.
   useEffect(() => {
     setStale((current) =>
-      current && (current.tenant !== tenantID || current.planCode !== planCode) ? null : current,
+      current &&
+      (current.tenant !== tenantID ||
+        current.planCode !== planCode ||
+        current.provider !== selectedProvider)
+        ? null
+        : current,
     );
-  }, [tenantID, planCode]);
+  }, [tenantID, planCode, selectedProvider]);
 
   // The first click after opening this page is a new purchase intention (new key); only retries
-  // inside the same page-open and workspace/plan reuse the key.
+  // inside the same page-open and workspace/plan/provider reuse the key.
   const intent = useRef("");
   async function checkout(forceFresh = false) {
-    if (!plan || !tenantID) return;
-    const identity = `${tenantID}:${plan.code}`;
+    if (
+      !plan ||
+      !tenantID ||
+      !selectedProvider ||
+      (!legacyPayOS && !selectedCapability) ||
+      submitting
+    )
+      return;
+    const identity = JSON.stringify([tenantID, plan.code, selectedProvider]);
     const fresh = forceFresh || intent.current !== identity;
     intent.current = identity;
     setSubmitting(true);
@@ -158,13 +208,21 @@ export function CheckoutPage() {
       const session = await customerApi.createCheckout(
         tenantID,
         plan.code,
-        CHECKOUT_PROVIDER,
+        selectedProvider,
         fresh,
       );
+      if (session.provider !== selectedProvider)
+        throw new Error("Cổng thanh toán trả về không khớp lựa chọn. Vui lòng thử lại.");
       // A pending order is reused with the price and minutes frozen when it was made.
       const order = await customerApi.getPaymentOrder(tenantID, session.order_id);
       if (checkoutOrderDiffers(order, plan)) {
-        setStale({ session, order, tenant: tenantID, planCode: plan.code });
+        setStale({
+          session,
+          order,
+          tenant: tenantID,
+          planCode: plan.code,
+          provider: selectedProvider,
+        });
         setSubmitting(false);
         return;
       }
@@ -243,23 +301,16 @@ export function CheckoutPage() {
                 <p>
                   {plan.product_kind === "topup"
                     ? "Chỉ cộng credit, không thay đổi gói đang dùng."
-                    : plan.billing_period_unit === "day"
-                      ? Number.isFinite(plan.live_credit_minutes)
-                        ? `Live thử với ${formatCreditAmount(plan.live_credit_minutes)} credit`
-                        : "Live thử"
-                      : creditBenefitText(plan.description, plan)}
+                    : creditBenefitText(plan.description, plan) ||
+                      (creditMinutes(plan) !== null
+                        ? `Gói ${creditLabel(creditMinutes(plan))}`
+                        : "Gói dịch vụ LIVENTO")}
                 </p>
                 {creditMinutes(plan) !== null && (
                   <small>
                     <strong>Credit được cộng: {creditLabel(creditMinutes(plan) as number)}</strong>
                     <br />
                     {creditConversionText}
-                    {plan.credit_validity_seconds && (
-                      <span>
-                        {packValidityText(plan.credit_validity_seconds)} Phút hết hạn không được
-                        hoàn tiền.
-                      </span>
-                    )}
                   </small>
                 )}
                 <small>{billingPeriodText(plan)}</small>
@@ -267,13 +318,34 @@ export function CheckoutPage() {
                 <p>{trialPolicyText}</p>
                 <em>{creditBenefitText(plan.value_note, plan)}</em>
                 <ul>
-                  {plan.features.slice(0, 6).map((feature) => (
-                    <li key={feature}>
-                      <Check size={15} aria-hidden="true" />
-                      <span>{creditBenefitText(feature, plan)}</span>
-                    </li>
-                  ))}
+                  {(Array.isArray(plan.features) ? plan.features : [])
+                    .map((feature) => feature.trim())
+                    .filter(Boolean)
+                    .map((feature, featureIndex) => (
+                      <li key={featureIndex}>
+                        <Check size={15} aria-hidden="true" />
+                        <span>{creditBenefitText(feature, plan)}</span>
+                      </li>
+                    ))}
                 </ul>
+                {(Array.isArray(plan.benefit_groups) ? plan.benefit_groups : []).map(
+                  (group, groupIndex) => {
+                    const items = group.items.filter((item) => item.trim());
+                    return items.length > 0 ? (
+                      <section key={groupIndex}>
+                        {group.title.trim() && <h3>{creditBenefitText(group.title, plan)}</h3>}
+                        <ul>
+                          {items.map((item, itemIndex) => (
+                            <li key={itemIndex}>
+                              <Check size={15} aria-hidden="true" />
+                              <span>{creditBenefitText(item, plan)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    ) : null;
+                  },
+                )}
               </article>
               <section className="billing-action">
                 <div>
@@ -324,6 +396,40 @@ export function CheckoutPage() {
                     .
                   </p>
                 )}
+                {capabilityError ? (
+                  <div role="alert">
+                    <p>Chưa tải được cổng thanh toán. Vui lòng thử lại để tiếp tục.</p>
+                    <button
+                      type="button"
+                      className="site-button site-button-outline"
+                      onClick={() => setCapabilityAttempt((value) => value + 1)}
+                    >
+                      Thử lại cổng thanh toán
+                    </button>
+                  </div>
+                ) : legacyPayOS ? (
+                  <p>Thanh toán qua PayOS</p>
+                ) : !capabilities ? (
+                  <p role="status">Đang tải cổng thanh toán.</p>
+                ) : providers.length === 0 ? (
+                  <p role="status">Thanh toán hiện chưa khả dụng. Vui lòng thử lại sau.</p>
+                ) : (
+                  <fieldset className="billing-provider-options" disabled={submitting}>
+                    <legend>Chọn cổng thanh toán</legend>
+                    {providers.map((provider) => (
+                      <label key={provider.id}>
+                        <input
+                          type="radio"
+                          name="payment-provider"
+                          value={provider.id}
+                          checked={selectedProvider === provider.id}
+                          onChange={() => setSelectedProvider(provider.id)}
+                        />
+                        <span>{provider.display_label}</span>
+                      </label>
+                    ))}
+                  </fieldset>
+                )}
                 {stale && (
                   <div className="billing-error" role="alert">
                     <p>
@@ -340,7 +446,11 @@ export function CheckoutPage() {
                       type="button"
                       onClick={() => {
                         try {
-                          if (stale.tenant !== tenantID || stale.planCode !== plan.code) {
+                          if (
+                            stale.tenant !== tenantID ||
+                            stale.planCode !== plan.code ||
+                            stale.provider !== selectedProvider
+                          ) {
                             setStale(null);
                             return;
                           }
@@ -370,7 +480,12 @@ export function CheckoutPage() {
                   className="site-button site-button-primary site-button-large"
                   type="button"
                   onClick={() => void checkout()}
-                  disabled={submitting || !tenantID}
+                  disabled={
+                    submitting ||
+                    !tenantID ||
+                    !selectedProvider ||
+                    (!legacyPayOS && !selectedCapability)
+                  }
                 >
                   {submitting ? (
                     <>
@@ -378,7 +493,9 @@ export function CheckoutPage() {
                     </>
                   ) : (
                     <>
-                      Thanh toán {formatVND(plan.amount_vnd)} qua PayOS <ArrowRight size={18} />
+                      Thanh toán {formatVND(plan.amount_vnd)}
+                      {selectedCapability ? ` qua ${selectedCapability.display_label}` : ""}{" "}
+                      <ArrowRight size={18} />
                     </>
                   )}
                 </button>

@@ -1,23 +1,122 @@
-import type { PaymentProvider } from "./types";
+import { ApiError } from "../api/errors.ts";
+import type { PaymentCapabilities, PaymentProviderCapability } from "./types";
 
-// The payment provider the first release sells through. One place to change it; the API accepts both.
-export const CHECKOUT_PROVIDER: PaymentProvider = "payos";
+function normalizedSuffix(value: string): string | null {
+  if (typeof value !== "string") return null;
+  const suffix = value.trim().toLowerCase().replace(/^\./, "");
+  if (suffix.length > 253 || !suffix.includes(".") || /^[\d.]+$/.test(suffix)) return null;
+  const labels = suffix.split(".");
+  return labels.every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) &&
+    /[a-z]/.test(labels[labels.length - 1])
+    ? suffix
+    : null;
+}
 
-const checkoutHosts: Record<PaymentProvider, string> = { momo: "momo.vn", payos: "payos.vn" };
-
-// A checkout address is followed only when it is https and on the provider's own domain.
-export function isTrustedCheckoutURL(rawURL: string, provider: PaymentProvider): boolean {
+export function isTrustedCheckoutURL(rawURL: string, hostSuffixes: string[]): boolean {
   try {
     const parsed = new URL(rawURL);
-    const host = checkoutHosts[provider];
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.username ||
+      parsed.password ||
+      (parsed.port && parsed.port !== "443")
+    )
+      return false;
     return (
-      parsed.protocol === "https:" &&
-      !parsed.username &&
-      !parsed.password &&
-      (!parsed.port || parsed.port === "443") &&
-      (parsed.hostname === host || parsed.hostname.endsWith(`.${host}`))
+      Array.isArray(hostSuffixes) &&
+      hostSuffixes.some((value) => {
+        const suffix = normalizedSuffix(value);
+        return (
+          suffix !== null && (parsed.hostname === suffix || parsed.hostname.endsWith(`.${suffix}`))
+        );
+      })
     );
   } catch {
     return false;
   }
+}
+
+export function availableCheckoutProviders(
+  capabilities: PaymentCapabilities | null,
+): PaymentProviderCapability[] {
+  if (
+    !capabilities ||
+    capabilities.checkout_enabled !== true ||
+    !Array.isArray(capabilities.providers)
+  )
+    return [];
+  return capabilities.providers.filter(
+    (provider) =>
+      provider !== null &&
+      typeof provider === "object" &&
+      typeof provider.id === "string" &&
+      provider.id.trim().length > 0 &&
+      provider.enabled === true &&
+      provider.checkout_available === true &&
+      typeof provider.display_label === "string" &&
+      provider.display_label.trim().length > 0 &&
+      Array.isArray(provider.checkout_host_suffixes) &&
+      provider.checkout_host_suffixes.some((value) => normalizedSuffix(value) !== null),
+  );
+}
+
+export function defaultCheckoutProvider(capabilities: PaymentCapabilities): string {
+  return (
+    availableCheckoutProviders(capabilities).find(
+      (provider) => provider.id === capabilities.default_provider,
+    )?.id || ""
+  );
+}
+
+export function isTrustedCheckoutSession(
+  session: { provider: string; checkout_url: string },
+  capabilities: PaymentCapabilities | null,
+): boolean {
+  const provider = availableCheckoutProviders(capabilities).find(
+    (provider) => provider.id === session.provider,
+  );
+  return Boolean(
+    provider &&
+    isTrustedCheckoutURL(session.checkout_url, provider.checkout_host_suffixes) &&
+    (session.provider !== "payos" || isTrustedLegacyCheckoutSession(session)),
+  );
+}
+
+export function validatePaymentCapabilities(value: unknown): PaymentCapabilities {
+  const data = value as PaymentCapabilities | null;
+  if (
+    !data ||
+    data.version !== 1 ||
+    typeof data.checkout_enabled !== "boolean" ||
+    typeof data.observed_at !== "string" ||
+    !Number.isFinite(Date.parse(data.observed_at)) ||
+    !(data.default_provider === null || typeof data.default_provider === "string") ||
+    !Array.isArray(data.providers) ||
+    !data.providers.every(
+      (provider) =>
+        provider &&
+        typeof provider.id === "string" &&
+        provider.id.trim() &&
+        typeof provider.display_label === "string" &&
+        provider.display_label.trim() &&
+        typeof provider.enabled === "boolean" &&
+        typeof provider.checkout_available === "boolean" &&
+        Array.isArray(provider.checkout_host_suffixes) &&
+        provider.checkout_host_suffixes.every((suffix) => normalizedSuffix(suffix) !== null),
+    )
+  ) {
+    throw new ApiError("Invalid payment capabilities", "INVALID_RESPONSE", 200);
+  }
+  return data;
+}
+
+/** Endpoint absence alone enables the pre-capabilities PayOS contract. */
+export function isLegacyCapabilitiesError(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 404 || error.status === 405);
+}
+export function isTrustedLegacyCheckoutSession(session: {
+  provider: string;
+  checkout_url: string;
+}): boolean {
+  return session.provider === "payos" && isTrustedCheckoutURL(session.checkout_url, ["payos.vn"]);
 }
