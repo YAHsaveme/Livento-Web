@@ -1275,6 +1275,47 @@ body {
     animation-delay: var(--reveal-delay, 0ms);
   }
 }
+// An expanded phone navigation occupies document space. Keeping it sticky would
+// drag a dark reading surface across the light Commerce heading while scrolling.
+@media (max-width: 900px) {
+  :is(.marketing-root.public-p1, .public-site-shell:has(> .public-p1))
+    > .site-header:has(.site-nav.is-open, .mobile-navigation nav) {
+    position: relative;
+
+    .site-header-inner {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding-block: var(--lv-space-16);
+    }
+
+    .site-menu-button {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .site-nav.is-open {
+      position: static;
+      grid-column: 1 / -1;
+      width: 100%;
+    }
+
+    .mobile-navigation {
+      display: contents;
+
+      > .icon-button {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      nav {
+        position: static;
+        grid-column: 1 / -1;
+        width: 100%;
+      }
+    }
+  }
+}
+
 @keyframes public-hero-settle {
   from {
     opacity: 0.68;

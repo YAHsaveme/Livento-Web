@@ -1181,6 +1181,12 @@
     font-size: clamp(38px, 11vw, 58px);
   }
 
+  // Leave room for Vietnamese diacritics inside the mobile heading box.
+  .commerce-world__intro h2 {
+    line-height: 1.2;
+    padding-block: 0.15em;
+  }
+
   .commerce-world__story,
   .host-stage__story {
     gap: var(--lv-space-32);
