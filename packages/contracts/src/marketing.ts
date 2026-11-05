@@ -1,3 +1,5 @@
+import { trialPolicyText } from "./credit.ts";
+
 /** Descriptive schema from the visible homepage, without invented reviews or rating claims. */
 export const publicHomepageSchema = {
   "@context": "https://schema.org",
@@ -32,8 +34,7 @@ export const publicFAQs = [
   },
   {
     question: "Có gói dùng thử miễn phí không?",
-    answer:
-      "Dùng thử gồm đúng 10 phút, do quản trị cấp, mặc định có hạn 14 ngày từ lúc cấp. Không có gói Free để tự thanh toán. Các đăng ký và quyền lợi hiện có được giữ nguyên.",
+    answer: trialPolicyText,
   },
   {
     question: "Tôi cần chuẩn bị gì trước phiên đầu tiên?",

@@ -765,27 +765,16 @@ body {
   color: var(--lv-navy);
   background: var(--lv-mist-wash);
 }
-.public-site-shell .brand-mark-plate {
-  display: grid;
-  place-items: center;
+/* The official mark renders bare: no plate, border or shadow box. Contrast comes from the
+   alpha-shaped halo in brand.scss, so the 33:42 artwork is never cropped or clipped. */
+.public-site-shell .brand-mark {
   flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
-  padding: 4px;
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--lv-mist) 72%, var(--lv-white));
-  border-radius: 13px;
-  background: var(--lv-white);
-  box-shadow:
-    0 10px 28px rgba(3, 10, 45, 0.24),
-    0 0 0 1px rgba(255, 255, 255, 0.42);
+  width: 33px;
+  height: 42px;
 }
-.public-site-shell .brand-mark-plate img {
+.public-site-shell .brand-mark img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  border-radius: 0;
-  box-shadow: none;
 }
 :is(.public-p1, .public-site-shell) .site-brand-mark {
   width: 33px;
@@ -843,6 +832,20 @@ body {
   .site-header :is(.site-nav, .mobile-navigation-panel, .mobile-navigation nav) {
     color: var(--lv-white);
     background: var(--lv-navy);
+  }
+  // Mobile menus are opaque reading surfaces, including session/loading copy.
+  .site-header :is(.site-nav.is-open, .mobile-navigation nav) {
+    background-color: #03122c;
+    background-image: none;
+    backdrop-filter: none;
+    color: #ffffff;
+    opacity: 1;
+  }
+  .site-header
+    :is(.site-nav.is-open, .mobile-navigation nav)
+    :is(a:not(.site-button-primary):not(.button-primary), [role="status"]) {
+    color: #ffffff;
+    opacity: 1;
   }
   .site-header :is(.site-nav > a, .site-login-link, .desktop-navigation a) {
     display: inline-flex;
@@ -1272,6 +1275,47 @@ body {
     animation-delay: var(--reveal-delay, 0ms);
   }
 }
+// An expanded phone navigation occupies document space. Keeping it sticky would
+// drag a dark reading surface across the light Commerce heading while scrolling.
+@media (max-width: 900px) {
+  :is(.marketing-root.public-p1, .public-site-shell:has(> .public-p1))
+    > .site-header:has(.site-nav.is-open, .mobile-navigation nav) {
+    position: relative;
+
+    .site-header-inner {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding-block: var(--lv-space-16);
+    }
+
+    .site-menu-button {
+      grid-column: 2;
+      grid-row: 1;
+    }
+
+    .site-nav.is-open {
+      position: static;
+      grid-column: 1 / -1;
+      width: 100%;
+    }
+
+    .mobile-navigation {
+      display: contents;
+
+      > .icon-button {
+        grid-column: 2;
+        grid-row: 1;
+      }
+
+      nav {
+        position: static;
+        grid-column: 1 / -1;
+        width: 100%;
+      }
+    }
+  }
+}
+
 @keyframes public-hero-settle {
   from {
     opacity: 0.68;

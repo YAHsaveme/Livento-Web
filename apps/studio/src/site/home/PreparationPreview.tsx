@@ -11,7 +11,7 @@ export function PreparationPreview() {
       </header>
       <div className="preparation-stage">
         <img
-          className="preparation-stage-mark"
+          className="preparation-stage-mark lv-logo-mark"
           src="/brand/official/livento-logoAsset-3.svg"
           alt=""
           width="64"

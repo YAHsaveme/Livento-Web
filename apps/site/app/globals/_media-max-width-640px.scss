@@ -74,20 +74,20 @@
     padding-block: 18px;
   }
 
-  .support-dock {
+  .support-dock:not(.livento-assistant) {
     right: 12px;
     bottom: 12px;
     grid-template-columns: repeat(2, 42px);
   }
 
-  .support-dock a {
+  .support-dock:not(.livento-assistant) a {
     min-width: 42px;
     width: 42px;
     justify-content: center;
     padding: 0;
   }
 
-  .support-dock span {
+  .support-dock:not(.livento-assistant) span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -130,13 +130,28 @@
     flex-direction: column;
   }
 
-  .launcher-topbar nav a:first-child,
-  .launcher-topbar nav a:nth-child(2) {
-    display: none;
+  /* 320px: brand (137) + three 44px actions must fit inside the 288px content box. Tighten the
+     gaps, never hide Home/Email/Hotline, and wrap rather than clip if the brand ever grows. */
+  .launcher-topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .launcher-topbar nav {
+    gap: 4px;
+    margin-inline-start: auto;
   }
 
   .launcher-topbar nav a {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
     font-size: 0;
+  }
+
+  .launcher-topbar nav .launcher-support-link {
+    width: 44px;
+    height: 44px;
   }
 
   .launcher-topbar nav a svg {

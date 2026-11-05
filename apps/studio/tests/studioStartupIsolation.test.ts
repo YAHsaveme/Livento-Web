@@ -5,6 +5,8 @@ import {
   STUDIO_START_ERROR,
   analyticsAnswerAction,
   createRequestGate,
+  createStartupAttempt,
+  focusStartupDestination,
   loadAnalyticsStartup,
   loadOptional,
   partitionAnalyticsForStream,
@@ -23,6 +25,63 @@ const fail500 = async () => {
   throw new Error("HTTP 500: internal detail that must not reach the screen");
 };
 const never = () => new Promise<never>(() => undefined);
+
+test("retry completion focuses ready, setup and empty destinations", () => {
+  for (const phase of ["ready", "setup", "empty"]) {
+    let focused = false;
+    const destination = {
+      tabIndex: 0,
+      focus: () => {
+        focused = true;
+      },
+    };
+    const queries: string[] = [];
+    const root = {
+      querySelector: (selector: string) => {
+        queries.push(selector);
+        return selector === (phase === "ready" ? "#studio-main, main" : ".studio-gate > section")
+          ? destination
+          : null;
+      },
+    };
+    focusStartupDestination(root as unknown as Pick<Document, "querySelector">);
+    assert.equal(focused, true, phase);
+    assert.equal(destination.tabIndex, -1, phase);
+    assert.equal(queries.length, phase === "ready" ? 1 : 2);
+  }
+});
+
+test("essential deadline -> retry -> success ignores stale writes and redirects", async () => {
+  const writes: string[] = [];
+  let release!: () => void;
+  const first = createStartupAttempt(() => writes.push("unavailable"), 15);
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  }).then(() => {
+    if (first.current()) writes.push("stale redirect");
+  });
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(first.current(), false);
+  const retry = createStartupAttempt(() => writes.push("wrong timeout"), 15);
+  if (retry.current()) writes.push("ready");
+  retry.finish();
+  release();
+  await pending;
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.deepEqual(writes, ["unavailable", "ready"]);
+});
+
+test("superseded or unmounted essential attempts cannot publish or time out", async () => {
+  let timeouts = 0;
+  const first = createStartupAttempt(() => timeouts++, 10);
+  first.cancel();
+  const retry = createStartupAttempt(() => timeouts++, 10);
+  assert.equal(first.current(), false);
+  assert.equal(retry.current(), true);
+  retry.cancel();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(timeouts, 0);
+});
 
 test("each optional read succeeds on its own", async () => {
   assert.equal((await loadOptional(ok as never, "t1", "moderation")).ok, true);

@@ -1,0 +1,35 @@
+/* Mobile first: a CLOSED assistant is never a floating layer over content. Below 700px (and on
+   short touch landscape) the dock joins the document flow as the last row of the page, directly
+   under the footer; the panel stays a fixed overlay while open. The mobile menu also opens it
+   (livento:open-support), so it is reachable from the first screen without covering anything.
+   The shared presentation owns the dock; the selector repeats its three classes so this
+   Site-only placement outranks the shared fixed positioning. */
+@media (max-width: 700px), (max-height: 500px) and (pointer: coarse) {
+  .livento-assistant.support-dock.support-dock-compact {
+    position: static;
+    inset: auto;
+    z-index: auto;
+    /* The legacy <=640px .support-dock rule sets two 42px columns, which overflowed the 64px
+       launcher to x=-6. The in-flow dock owns a single full-width track instead. */
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: end;
+    width: auto;
+    max-width: none;
+    padding: var(--lv-space-12) max(var(--lv-space-16), env(safe-area-inset-right))
+      calc(var(--consent-h, 0px) + max(var(--lv-space-16), env(safe-area-inset-bottom)))
+      max(var(--lv-space-16), env(safe-area-inset-left));
+    background: var(--lv-navy);
+  }
+  /* The in-flow dock no longer forms the fixed z-index:90 layer that stacked the panel above
+     page chrome (the footer is position:relative; z-index:1), so the fixed panel carries it. */
+  .livento-assistant .assistant-panel {
+    z-index: 90;
+  }
+  /* Passive scroll suppression only exists for the floating orb; an in-flow launcher stays put. */
+  .livento-assistant[data-assistant-state="scrolling"] .assistant-launcher:not(:focus-visible),
+  .livento-assistant[data-assistant-state="suppressed-region"]
+    .assistant-launcher:not(:focus-visible) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

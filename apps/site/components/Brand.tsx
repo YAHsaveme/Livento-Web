@@ -16,7 +16,7 @@ export function Brand({
       href={routePaths.home}
       aria-label={`Trang chủ ${liventoBrand.name}`}
     >
-      <span className="brand-mark-plate" aria-hidden="true">
+      <span className="brand-mark lv-logo-treatment" aria-hidden="true">
         <CspImage
           src="/brand/official/livento-logoAsset-3.svg"
           width={33}

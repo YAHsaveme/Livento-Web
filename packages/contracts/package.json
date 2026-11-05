@@ -13,9 +13,11 @@
     "./studio": "./src/studio.ts",
     "./analytics": "./src/analytics.ts",
     "./visual-media": "./src/visualMedia.ts",
+    "./assistant.scss": "./styles/_assistant-presentation.scss",
     "./tokens.scss": "./styles/tokens.scss",
     "./help.scss": "./styles/help.scss",
     "./cinematic-home.scss": "./styles/_cinematic-home.scss",
+    "./brand.scss": "./styles/brand.scss",
     "./public.scss": "./styles/public.scss"
   },
   "files": [

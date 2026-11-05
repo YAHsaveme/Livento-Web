@@ -3,6 +3,8 @@ import test from "node:test";
 import { ApiError } from "../src/api/errors.ts";
 import {
   checkoutErrorText,
+  billingPeriodText,
+  packValidityText,
   creditMinutes,
   describeOrder,
   creditLabel,
@@ -11,6 +13,17 @@ import {
 } from "../src/customer/billingText.ts";
 import type { PaymentOrder } from "../src/customer/types.ts";
 import "./checkoutRecovery.test.ts";
+
+test("invalid plan validity never promises a negative or invented duration", () => {
+  for (const value of [0, -1, NaN, Infinity, undefined, null]) {
+    assert.equal(packValidityText(value), "Hạn dùng theo thông tin gói thanh toán.");
+  }
+  assert.match(packValidityText(7200), /2 giờ/);
+  assert.match(
+    checkoutErrorText(new ApiError("private details", "PLAN_CHANGED", 409)),
+    /tải lại trang/,
+  );
+});
 
 function order(patch: Partial<PaymentOrder>): PaymentOrder {
   return {
@@ -23,6 +36,37 @@ function order(patch: Partial<PaymentOrder>): PaymentOrder {
   } as PaymentOrder;
 }
 const ctx = { cancelled: false, waitedMs: 0, productName: "Gói Pro" };
+
+test("billing periods preserve catalog quantities and authoritative credit validity", () => {
+  const period = (count: number, unit: "day" | "month" | "trial", validity?: number | null) =>
+    billingPeriodText({
+      billing_period_count: count,
+      billing_period_unit: unit,
+      credit_validity_seconds: validity,
+    });
+  for (const count of [1, 3, 12, 18, 1234.5]) {
+    assert.equal(
+      period(count, "month"),
+      `Chu kỳ ${new Intl.NumberFormat("vi-VN").format(count)} tháng`,
+    );
+    assert.equal(
+      period(count, "day"),
+      `Chu kỳ ${new Intl.NumberFormat("vi-VN").format(count)} ngày`,
+    );
+  }
+  assert.equal(period(7, "trial"), "Dùng thử theo thông tin gói thanh toán.");
+  for (const count of [0, -1, NaN, Infinity, -Infinity]) {
+    for (const unit of ["day", "month", "trial"] as const) {
+      assert.equal(period(count, unit), "Hạn dùng theo thông tin gói thanh toán.");
+    }
+  }
+  for (const validity of [3600, 90000]) {
+    assert.equal(period(NaN, "trial", validity), packValidityText(validity));
+  }
+  for (const validity of [0, -1, NaN, Infinity, -Infinity, null, undefined]) {
+    assert.equal(period(2, "day", validity), "Chu kỳ 2 ngày");
+  }
+});
 
 test("credit minutes", () => {
   assert.equal(creditMinutes({ live_credit_minutes: 0 }), null);

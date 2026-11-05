@@ -17,6 +17,7 @@ test("inbox keeps unknown counts distinct and rejects untrusted actions", () => 
     read_at: null,
     action: { kind: "history", resource_id: null },
     data_origin: "operational",
+    outcome: "",
   };
   const page = { items: [notification], next_cursor: "", unread_count: 1 };
   assert.deepEqual(inboxPage(page), page);
@@ -29,6 +30,8 @@ test("inbox keeps unknown counts distinct and rejects untrusted actions", () => 
     },
     { ...page, items: [{ ...notification, read_at: "invalid" }] },
     { ...page, items: [{ ...notification, data_origin: "provider-delivered" }] },
+    { ...page, items: [{ ...notification, outcome: undefined }] },
+    { ...page, items: [{ ...notification, outcome: "invented" }] },
   ])
     assert.throws(() => inboxPage(invalid));
 });

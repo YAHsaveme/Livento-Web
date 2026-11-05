@@ -12,7 +12,7 @@ import { WorkflowSection } from "./WorkflowSection";
 export function HomePage() {
   useDocumentTitle(
     "LIVENTO - Người dẫn AI livestream bán hàng trên Facebook",
-    "Chọn Người dẫn AI, nghe thử giọng nói, chuẩn bị kịch bản và vận hành Facebook Live. Gói phút từ 49.000đ, có hạn dùng rõ ràng.",
+    "Chọn Người dẫn AI, nghe thử giọng nói, chuẩn bị kịch bản và vận hành Facebook Live. Giá và hạn dùng được công bố theo từng gói.",
   );
 
   return (

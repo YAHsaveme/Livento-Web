@@ -8,8 +8,30 @@ export function availableTopupPacks(items: ServicePlan[]): ServicePlan[] {
 }
 
 export function packValidityText(seconds: number | null | undefined): string {
-  if (!seconds || !Number.isFinite(seconds)) return "Hạn dùng theo thông tin gói thanh toán.";
+  if (typeof seconds !== "number" || seconds <= 0 || !Number.isFinite(seconds))
+    return "Hạn dùng theo thông tin gói thanh toán.";
   return `Có hạn ${new Intl.NumberFormat("vi-VN").format(seconds / 3600)} giờ kể từ lúc thanh toán thành công.`;
+}
+
+/** Present catalog validity without inferring a duration from a product category. */
+export function billingPeriodText(
+  plan: Pick<
+    ServicePlan,
+    "credit_validity_seconds" | "billing_period_count" | "billing_period_unit"
+  >,
+): string {
+  const {
+    credit_validity_seconds: seconds,
+    billing_period_count: count,
+    billing_period_unit: unit,
+  } = plan;
+  if (typeof seconds === "number" && Number.isFinite(seconds) && seconds > 0) {
+    return packValidityText(seconds);
+  }
+  if (!Number.isFinite(count) || count <= 0) return packValidityText(null);
+  if (unit === "trial") return "Dùng thử theo thông tin gói thanh toán.";
+  if (unit !== "day" && unit !== "month") return packValidityText(null);
+  return `Chu kỳ ${new Intl.NumberFormat("vi-VN").format(count)} ${unit === "day" ? "ngày" : "tháng"}`;
 }
 
 // Everything a customer reads around paying: error texts and the result page states. Pure functions, so the wording is
@@ -60,6 +82,8 @@ export function checkoutOrderDiffers(
 /** The Vietnamese text for a failed checkout or payment lookup. Never the raw server message. */
 export function checkoutErrorText(error: unknown): string {
   if (error instanceof ApiError) {
+    if (error.status === 409 && error.code === "PLAN_CHANGED")
+      return "Gói đã thay đổi. Vui lòng tải lại trang để kiểm tra giá và quyền lợi rồi thử lại.";
     if (error.code === "PAYMENT_NOT_CONFIGURED" || (error.status === 503 && !error.code)) {
       return "Thanh toán trực tuyến đang tạm đóng. Bạn vui lòng liên hệ LIVENTO để được hỗ trợ.";
     }

@@ -1,4 +1,9 @@
-import { creditConversionText, formatCredit, formatCreditAmount } from "@livento/web-contract";
+import {
+  creditConversionText,
+  formatCredit,
+  formatCreditAmount,
+  trialPolicyText,
+} from "@livento/web-contract";
 import { ArrowRight, Building2, Check, LoaderCircle, ShieldCheck } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
@@ -9,6 +14,7 @@ import {
   creditMinutes,
   creditBenefitText,
   creditLabel,
+  billingPeriodText,
   packValidityText,
 } from "../../customer/billingText";
 import { CHECKOUT_PROVIDER, isTrustedCheckoutURL } from "../../customer/checkoutProvider";
@@ -22,15 +28,6 @@ import type { Workspace } from "../../types";
 import { SiteFrame } from "../components/SiteFrame";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { paymentOrderKey, paymentTenantKey } from "./storage";
-
-function periodLabel(plan: ServicePlan) {
-  if (plan.credit_validity_seconds) return packValidityText(plan.credit_validity_seconds);
-  if (plan.billing_period_unit === "day") return "Hiệu lực trọn 24 giờ";
-  if (plan.billing_period_count === 1) return "Chu kỳ 01 tháng";
-  if (plan.billing_period_count === 3) return "Chu kỳ 03 tháng";
-  if (plan.billing_period_count === 12) return "Chu kỳ 12 tháng";
-  return `Chu kỳ ${plan.billing_period_count} tháng`;
-}
 
 export function CheckoutPage() {
   useDocumentTitle("Thanh toán gói LIVENTO");
@@ -128,7 +125,10 @@ export function CheckoutPage() {
   }
 
   function go(session: CheckoutSession, tenant: string) {
-    if (!isTrustedCheckoutURL(session.checkout_url, CHECKOUT_PROVIDER)) {
+    if (
+      session.provider !== CHECKOUT_PROVIDER ||
+      !isTrustedCheckoutURL(session.checkout_url, CHECKOUT_PROVIDER)
+    ) {
       throw new Error("Địa chỉ thanh toán không thuộc cổng thanh toán được tin cậy.");
     }
     window.sessionStorage.setItem(paymentOrderKey, session.order_id);
@@ -262,7 +262,9 @@ export function CheckoutPage() {
                     )}
                   </small>
                 )}
-                {plan.product_kind !== "topup" && <small>{periodLabel(plan)}</small>}
+                <small>{billingPeriodText(plan)}</small>
+                <p>Mỗi gói có hạn riêng, không cộng dồn, không hoàn tiền.</p>
+                <p>{trialPolicyText}</p>
                 <em>{creditBenefitText(plan.value_note, plan)}</em>
                 <ul>
                   {plan.features.slice(0, 6).map((feature) => (

@@ -1,5 +1,5 @@
 // Generated from API docs/openapi/notifications.openapi.json. Do not edit.
-// Source SHA256: fd2088437aaeb73353aa909c6f3ee84f39945b2ecd8164bdd26e29a4a876b071
+// Source SHA256: 7cd940fd7d86a456bc0eff8a3355dd4f431734c5bac422f954a898d012812230
 export interface InboxAction {
   kind: "billing" | "usage" | "history" | "connections";
   resource_id: string | null;
@@ -22,6 +22,15 @@ export interface InboxNotification {
   expires_at: string;
   action: InboxAction;
   data_origin: "operational";
+  outcome:
+    | ""
+    | "completed"
+    | "failed_to_start"
+    | "stopped"
+    | "canceled"
+    | "credit_exhausted"
+    | "interrupted"
+    | "terminal_unknown";
 }
 export interface InboxPage {
   items: Array<InboxNotification>;

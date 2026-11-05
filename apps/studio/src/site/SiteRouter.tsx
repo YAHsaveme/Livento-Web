@@ -138,12 +138,19 @@ export function SiteRouter() {
 
   return (
     <>
-      <Suspense fallback={<LiventoLoader />}>{page}</Suspense>
+      <div
+        className={currentPath() === routePaths.studio ? "studio-workspace-layout" : undefined}
+        data-lv-theme={currentPath() === routePaths.studio ? "dark" : undefined}
+      >
+        <Suspense fallback={<LiventoLoader />}>{page}</Suspense>
+        {currentPath() === routePaths.studio && <SupportDock />}
+      </div>
       {!(currentPath() === routePaths.platformAdmin && platformAdminMockFlag()) && (
         <PWAStatusNotice />
       )}
       {currentPath() !== routePaths.runtimeOperations &&
-        currentPath() !== routePaths.platformAdmin && <SupportDock />}
+        currentPath() !== routePaths.platformAdmin &&
+        currentPath() !== routePaths.studio && <SupportDock />}
       {currentPath() !== routePaths.platformAdmin && <WebAnalyticsConsent path={currentPath()} />}
     </>
   );

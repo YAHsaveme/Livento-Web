@@ -201,6 +201,12 @@
   .auth-visual {
     display: none;
   }
+  .auth-panel-brand {
+    display: flex;
+    min-height: 48px;
+    margin-bottom: 16px;
+    align-items: center;
+  }
   .auth-panel {
     padding-right: 24px;
     padding-left: 24px;

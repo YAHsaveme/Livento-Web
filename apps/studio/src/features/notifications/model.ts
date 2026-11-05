@@ -30,6 +30,16 @@ function itemValid(value: unknown): value is InboxNotification {
   return (
     uuid.test(n.id) &&
     kinds.includes(n.kind) &&
+    [
+      "",
+      "completed",
+      "failed_to_start",
+      "stopped",
+      "canceled",
+      "credit_exhausted",
+      "interrupted",
+      "terminal_unknown",
+    ].includes(n.outcome) &&
     typeof n.title === "string" &&
     n.title.length <= 200 &&
     typeof n.plain_text === "string" &&

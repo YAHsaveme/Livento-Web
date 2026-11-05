@@ -65,7 +65,7 @@ export function CinematicMedia({ mediaId, className = "" }: CinematicMediaProps)
         height={media.height}
         sizes="100vw"
         loading={isHero ? "eager" : "lazy"}
-        fetchPriority={isHero ? "high" : "auto"}
+        fetchPriority="auto"
       />
       {shouldPlay ? (
         <video

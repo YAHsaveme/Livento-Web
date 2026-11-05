@@ -2,6 +2,10 @@
 export const creditConversionText =
   "1 credit = 1 phút live được tính phí. Hạn dùng theo từng gói. Phút hết hạn không được hoàn tiền.";
 
+/** Trial grants are account-specific; presentation must not invent quantities. */
+export const trialPolicyText =
+  "Liên hệ quản trị để kiểm tra quyền dùng thử. Số phút và hạn dùng được xác nhận khi cấp; xem thông tin được cấp trong tài khoản trước khi sử dụng.";
+
 const numbers = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 
 function display(value: number, tenths: number): string {

@@ -112,71 +112,6 @@
   z-index: 1;
 }
 
-.scene-navigation {
-  position: fixed;
-  z-index: 60;
-  top: 50%;
-  right: clamp(12px, 2vw, 32px);
-  color: var(--lv-white);
-  transform: translateY(-50%);
-}
-
-.scene-navigation ol {
-  display: grid;
-  gap: var(--lv-space-8);
-  margin: 0;
-  padding: var(--lv-space-8);
-  list-style: none;
-  border: 1px solid color-mix(in srgb, var(--lv-mist) 18%, transparent);
-  border-radius: var(--lv-r-pill);
-  background: color-mix(in srgb, var(--lv-navy) 76%, transparent);
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--lv-navy) 34%, transparent);
-  backdrop-filter: blur(14px);
-}
-
-.scene-navigation a {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  color: var(--lv-mist);
-  border-radius: 50%;
-  text-decoration: none;
-}
-
-.scene-navigation a::before {
-  position: absolute;
-  inset: 8px;
-  border: 1px solid currentColor;
-  border-radius: inherit;
-  content: "";
-  opacity: 0.5;
-  transform: scale(0.58);
-  transition:
-    transform var(--lv-motion-fast) var(--lv-motion-ease-out),
-    background-color var(--lv-motion-fast) var(--lv-motion-ease-out);
-}
-
-.scene-navigation a[aria-current="location"] {
-  color: var(--lv-navy);
-  background: var(--lv-white);
-}
-
-.scene-navigation a[aria-current="location"]::before {
-  background: var(--lv-mist);
-  transform: scale(0.82);
-}
-
-.scene-navigation a span,
-.scene-navigation a strong {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
 .cinematic-hero {
   min-height: calc(100svh - 80px);
   color: var(--lv-white);
@@ -453,6 +388,16 @@
   color: var(--lv-ink-2);
 }
 
+/* Desktop chapters sit directly on the scene gradient (it ramps to --lv-sky): the shared slate/deep
+   tokens measured 4.1-4.2:1 there. Darken only this scene's chapter copy. */
+.commerce-world__chapters span {
+  color: color-mix(in srgb, var(--lv-deep) 62%, var(--lv-navy));
+}
+
+.public-p1 .commerce-world__chapters p {
+  color: color-mix(in srgb, var(--lv-ink-2) 55%, var(--lv-navy));
+}
+
 .host-stage {
   color: var(--lv-white);
   background:
@@ -558,7 +503,8 @@
 }
 
 .host-stage__chapters span,
-.host-stage__chapters p {
+.host-stage__chapters p,
+.public-p1 .host-stage__chapters p {
   color: var(--lv-mist);
 }
 
@@ -605,10 +551,13 @@
   z-index: 2;
   inset: 0;
   content: "";
+  /* Keep the navy scrim dense through the caption zone ("01 → 04" + title) so light copy stays
+     >= 4.5:1 over bright photo areas (measured 3.3:1 with the old 60% fade). */
   background: linear-gradient(
     0deg,
-    color-mix(in srgb, var(--lv-navy) 92%, transparent),
-    transparent 60%
+    color-mix(in srgb, var(--lv-navy) 94%, transparent),
+    color-mix(in srgb, var(--lv-navy) 74%, transparent) 38%,
+    transparent 72%
   );
 }
 
@@ -859,8 +808,11 @@
   align-self: center;
 }
 
+/* The kicker sits over the translucent world image, so its real backdrop varies with the picture and
+   the shared --lv-deep step measured 4.08-4.47:1 on some frames. A navy-weighted deep keeps >= 7:1
+   against the whole light range this scene can paint, independent of the image. */
 .knowledge-trust__intro .cinematic-kicker {
-  color: var(--lv-deep);
+  color: color-mix(in srgb, var(--lv-deep) 62%, var(--lv-navy));
 }
 
 .knowledge-trust__intro > p:last-child {
@@ -882,6 +834,13 @@
   border: 1px solid color-mix(in srgb, var(--lv-deep) 20%, transparent);
   border-radius: 32px 96px 32px 32px;
   box-shadow: 0 30px 76px color-mix(in srgb, var(--lv-navy) 20%, transparent);
+}
+
+/* The orb overlaps the panel's bottom-right corner; the "illustrative image" disclosure must not
+   run underneath it (it was clipped to "...Trợ lý AI LIV" at 390px). Stop the caption at the orb's
+   inner edge: orb width minus its -18px overhang, plus the caption's own 12px gutter. */
+.knowledge-trust__assistant > .livento-visual:first-child figcaption {
+  right: calc(clamp(130px, 15vw, 210px) - 6px);
 }
 
 .knowledge-trust__assistant-orb {
@@ -1049,10 +1008,15 @@
   background: var(--lv-white);
 }
 
-.final-cinematic-close :is(.button-secondary, .site-button-outline) {
+.cinematic-home .final-cinematic-close :is(.button-secondary, .site-button-outline) {
   color: var(--lv-white);
   border-color: var(--lv-mist);
   background: color-mix(in srgb, var(--lv-navy) 46%, transparent);
+}
+
+.cinematic-home .final-cinematic-close :is(.button-secondary, .site-button-outline):hover {
+  color: var(--lv-white);
+  background: var(--lv-night-2);
 }
 
 .public-site-shell:has(> .cinematic-home) > .site-header {
@@ -1062,10 +1026,6 @@
 }
 
 @media (max-width: 1023px) {
-  .scene-navigation {
-    display: none;
-  }
-
   .commerce-world__intro,
   .host-stage__heading,
   .cinematic-pricing__heading {
@@ -1221,6 +1181,12 @@
     font-size: clamp(38px, 11vw, 58px);
   }
 
+  // Leave room for Vietnamese diacritics inside the mobile heading box.
+  .commerce-world__intro h2 {
+    line-height: 1.2;
+    padding-block: 0.15em;
+  }
+
   .commerce-world__story,
   .host-stage__story {
     gap: var(--lv-space-32);
@@ -1304,6 +1270,10 @@
   .knowledge-trust__assistant-orb {
     right: -8px;
     bottom: -16px;
+  }
+
+  .knowledge-trust__assistant > .livento-visual:first-child figcaption {
+    right: calc(clamp(130px, 15vw, 210px) + 4px); /* orb overhang is -8px here */
   }
 
   .knowledge-trust__resources {
@@ -1448,10 +1418,6 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .scene-navigation a:hover::before {
-    transform: scale(0.82);
-  }
-
   .knowledge-trust__resources a:hover {
     background: color-mix(in srgb, var(--lv-white) 54%, transparent);
   }

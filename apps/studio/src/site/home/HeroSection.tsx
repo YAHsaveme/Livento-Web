@@ -17,7 +17,9 @@ export function HeroSection() {
               Xem cách hoạt động
             </a>
           </div>
-          <p className="hero-price-note">Từ 49.000đ cho 30 phút. Có hạn 24 giờ.</p>
+          <p className="hero-price-note">
+            Xem giá, số phút và hạn dùng của từng gói trước khi thanh toán.
+          </p>
         </div>
         <div className="hero-product-stage">
           <PreparationPreview />

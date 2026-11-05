@@ -1,10 +1,10 @@
+import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { publicFAQs, publicHomepageSchema, routePaths } from "@livento/web-contract";
 import { headers } from "next/headers";
 import { CinematicMedia } from "@/components/home/CinematicMedia";
 import { LiventoVisual } from "@/components/home/LiventoVisual";
-import { SceneNavigation } from "@/components/home/SceneNavigation";
 import { PlanCredits } from "@/components/PlanCredits";
 import { migrationHref } from "@/lib/legacy";
 
@@ -72,7 +72,6 @@ export default async function HomePage() {
           __html: JSON.stringify(publicHomepageSchema).replace(/</g, "\\u003c"),
         }}
       />
-      <SceneNavigation />
 
       <section
         className="cinematic-scene cinematic-hero"
@@ -323,7 +322,7 @@ export default async function HomePage() {
                 <span>{resource.type}</span>
                 <h3>{resource.title}</h3>
                 <p>{resource.body}</p>
-                <strong aria-hidden="true">↗</strong>
+                <ArrowUpRight aria-hidden="true" size={20} />
               </a>
             ))}
           </div>

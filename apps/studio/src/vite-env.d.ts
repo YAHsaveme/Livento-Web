@@ -4,6 +4,7 @@
 interface ImportMetaEnv {
   readonly VITE_LIVENTO_PRODUCT_USAGE_ENABLED?: string;
   readonly VITE_LIVENTO_API_BASE_URL?: string;
+  readonly VITE_LIVENTO_SITE_ORIGIN?: string;
   readonly VITE_LIVENTO_CONTACT_EMAIL?: string;
   readonly VITE_LIVENTO_ENABLE_DEMO_AUTH?: string;
   readonly VITE_LIVENTO_ENABLE_DEMO_DATA?: string;
