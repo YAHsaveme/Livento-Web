@@ -110,7 +110,6 @@ export function createAnalyticsActions(context: AnalyticsContext) {
         ),
       (result) => {
         const action = analyticsAnswerAction(current(), startedFor, currentStreamID());
-        if (action === "refetch") refetchForCurrentStream();
         if (action !== "apply") return;
         setAnalyticsOverview(result.overview);
         setAnalyticsSeries(result.series);
@@ -123,6 +122,10 @@ export function createAnalyticsActions(context: AnalyticsContext) {
         markAnalyticsLoaded?.();
       },
     );
+    // runAction suppresses onSuccess after a session switch. Recovery must still run,
+    // but only while this analytics attempt owns the gate (never after a newer read).
+    if (analyticsAnswerAction(current(), startedFor, currentStreamID()) === "refetch")
+      refetchForCurrentStream();
   }
 
   function changeAnalyticsMetric(metric: AnalyticsMetric) {

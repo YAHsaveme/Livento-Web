@@ -7,11 +7,71 @@ import { createRuntimeActions } from "../src/features/studio-actions/runtime";
 import { createHostsActions } from "../src/features/studio-actions/hosts";
 import { createBroadcastActions } from "../src/features/studio-actions/broadcast";
 import { createRunAction } from "../src/features/studio-actions/runAction";
+import { createAnalyticsActions } from "../src/features/studio-actions/analytics";
+import { createRequestGate } from "../src/studio/startupData";
 import { ApiError } from "../src/api";
 import { aiConfigs, aiHosts, streams } from "../src/mockData";
 import type { LiveKitEgress, StreamSession } from "../src/types";
 
 type Context = Parameters<typeof createProjectsActions>[0];
+for (const superseded of [false, true]) {
+  test(`analytics retry after switching sessions refetches only if current (superseded=${superseded})`, async (t) => {
+    let session = "s1";
+    let release!: (value: any) => void;
+    let refetches = 0;
+    const gate = createRequestGate();
+    const noop = () => {};
+    const forbiddenWrite = () => assert.fail("old session must not publish analytics");
+    const runAction = createRunAction({
+      getContext: () => `tenant|${session}`,
+      setBusyAction: noop,
+      setToast: noop,
+      addActivity: noop,
+      setConnection: noop,
+    });
+    for (const method of [
+      "getAnalyticsOverview",
+      "getAnalyticsTimeSeries",
+      "getAnalyticsUsage",
+      "getAnalyticsPlatforms",
+      "getAnalyticsViewers",
+      "getAnalyticsLatency",
+      "getAnalyticsWebTraffic",
+    ] as const)
+      t.mock.method(api, method, async () => ({}) as any);
+    t.mock.method(api, "getAnalyticsCost", () => new Promise<any>((r) => (release = r)));
+    const actions = createAnalyticsActions({
+      runAction,
+      activeTenantID: "tenant",
+      selectedStreamID: "s1",
+      analyticsMetric: "engagements",
+      setBudgetSummary: noop,
+      setAnalyticsOverview: forbiddenWrite,
+      setAnalyticsSeries: forbiddenWrite,
+      setAnalyticsUsage: forbiddenWrite,
+      setAnalyticsPlatforms: forbiddenWrite,
+      setAnalyticsViewers: forbiddenWrite,
+      setAnalyticsLatency: forbiddenWrite,
+      setAnalyticsCost: forbiddenWrite,
+      setAnalyticsWebTraffic: forbiddenWrite,
+      setAnalyticsMetric: noop,
+      markAnalyticsLoaded: forbiddenWrite,
+      beginAnalytics: () => gate.begin("analytics"),
+      currentStreamID: () => session,
+      refetchForCurrentStream: () => {
+        assert.equal(session, "s2");
+        refetches++;
+      },
+    });
+    const pending = actions.reloadAnalytics();
+    session = "s2";
+    if (superseded) gate.begin("analytics");
+    release({});
+    await pending;
+    assert.equal(refetches, superseded ? 0 : 1);
+  });
+}
+
 test("switching sessions resumes B's running script while an old A request is pending", async (t) => {
   let scope = "tenant|A";
   let finishA!: (value: any) => void;
