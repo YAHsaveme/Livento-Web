@@ -123,6 +123,23 @@ export function isTrustedLegacyCheckoutSession(session: {
   return session.provider === "payos" && isTrustedCheckoutURL(session.checkout_url, ["payos.vn"]);
 }
 
+/**
+ * Provider name shown on the pay button. Capability-driven checkout shows only the verified server
+ * display_label; the exact "PayOS" fallback exists solely for the pre-capabilities PayOS contract.
+ */
+export function checkoutProviderLabel({
+  selectedCapability,
+  legacyPayOS,
+  selectedProvider,
+}: {
+  selectedCapability: PaymentProviderCapability | undefined;
+  legacyPayOS: boolean;
+  selectedProvider: string;
+}): string {
+  if (selectedCapability) return selectedCapability.display_label;
+  return legacyPayOS && selectedProvider === "payos" ? "PayOS" : "";
+}
+
 /** Shared by the payment button and checkout initiation guard. */
 export function isCheckoutReady({
   submitting,

@@ -13,6 +13,7 @@ import {
 } from "../../customer/billingText";
 import {
   availableCheckoutProviders,
+  checkoutProviderLabel,
   isCheckoutReady,
   defaultCheckoutProvider,
   isTrustedCheckoutSession,
@@ -54,6 +55,11 @@ export function CheckoutPage() {
   const [capabilityAttempt, setCapabilityAttempt] = useState(0);
   const providers = availableCheckoutProviders(capabilities);
   const selectedCapability = providers.find((provider) => provider.id === selectedProvider);
+  const providerLabel = checkoutProviderLabel({
+    selectedCapability,
+    legacyPayOS,
+    selectedProvider,
+  });
   const checkoutReady = isCheckoutReady({
     submitting,
     tenantID,
@@ -490,8 +496,7 @@ export function CheckoutPage() {
                   ) : (
                     <>
                       Thanh toán {formatVND(plan.amount_vnd)}
-                      {selectedCapability ? ` qua ${selectedCapability.display_label}` : ""}{" "}
-                      <ArrowRight size={18} />
+                      {providerLabel ? ` qua ${providerLabel}` : ""} <ArrowRight size={18} />
                     </>
                   )}
                 </button>

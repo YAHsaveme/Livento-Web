@@ -71,6 +71,10 @@ const jwt = () =>
       const tenantB = "22222222-2222-4222-8222-222222222222";
       const orderID = "33333333-3333-4333-8333-333333333333";
       let grantStatus = "pending";
+      // enabled | 404 | 405 | 503 | malformed | empty-label for /customer/payments/capabilities.
+      let capabilitiesMode = "enabled",
+        capabilityCalls = 0;
+      const checkoutProviders = [];
       let staleCheckout = false;
       let staleStatus = "pending";
       const staleID = "72000000-0000-4000-8000-0000000000aa";
@@ -144,6 +148,43 @@ const jwt = () =>
               live_credit_minutes: 60,
             },
           ]);
+        if (p.endsWith("/customer/payments/capabilities")) {
+          capabilityCalls++;
+          // Old backends have no such route: the router answers 404 (or 405 for a wrong method).
+          if (capabilitiesMode === "404" || capabilitiesMode === "405")
+            return route.fulfill({
+              status: Number(capabilitiesMode),
+              json: { success: false, error: { code: "NOT_FOUND", message: "not found" } },
+            });
+          if (capabilitiesMode === "503")
+            return route.fulfill({
+              status: 503,
+              json: { success: false, error: { code: "UNAVAILABLE", message: "temporary" } },
+            });
+          if (capabilitiesMode === "malformed") return ok([]);
+          const payos = {
+            id: "payos",
+            enabled: true,
+            checkout_available: true,
+            display_label: capabilitiesMode === "enabled" ? "PayOS" : "",
+            checkout_host_suffixes: ["payos.vn"],
+          };
+          const momo = {
+            id: "momo",
+            enabled: false,
+            checkout_available: false,
+            display_label: "",
+            checkout_host_suffixes: [],
+          };
+          return ok({
+            version: 1,
+            observed_at: "2026-11-05T00:00:00Z",
+            checkout_enabled: true,
+            default_provider: "payos",
+            // "empty-label" = enabled PayOS without a label: the server contract is violated.
+            providers: [payos, momo],
+          });
+        }
         if (p.endsWith("/invitations/accept"))
           return ok({ tenant_id: tenantB, user_id: "owner-test", role: "operator" });
         if (p.endsWith("/tenants/workspaces/") && workspacesDown)
@@ -159,7 +200,9 @@ const jwt = () =>
         if (p.endsWith("/billing/checkout")) {
           assert.ok(p.includes(tenantB), "checkout must purchase for selected workspace B");
           assert.equal(req.postDataJSON().plan_code, "topup-qa");
-          checkoutKeys.push(req.headers()["idempotency-key"]);
+          checkoutProviders.push(req.postDataJSON().provider);
+          // The idempotency journey below counts keys for the capabilities-enabled flow only.
+          if (capabilitiesMode === "enabled") checkoutKeys.push(req.headers()["idempotency-key"]);
           if (staleCheckout)
             return ok({
               order_id: staleID,
@@ -285,6 +328,41 @@ const jwt = () =>
       await page.goto(origin + "/thanh-toan?plan=qa", { waitUntil: "networkidle" });
       refreshFails = false;
       await page.getByRole("button", { name: "Thử tải lại thanh toán", exact: true }).click();
+      await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).waitFor();
+      // (a) Explicit capabilities: enabled PayOS with a server label; disabled MoMo is never offered.
+      assert.ok(capabilityCalls > 0, "capabilities endpoint is really requested");
+      await page.getByRole("radio", { name: "PayOS", exact: true }).waitFor();
+      assert.equal(await page.getByRole("radio").count(), 1, "disabled MoMo is not selectable");
+      assert.equal(await page.getByText(/momo/i).count(), 0);
+      // (b) Old backend: /customer/payments/capabilities is 404 or 405 -> legacy PayOS contract,
+      // same visible provider label on the button, no provider radios.
+      for (const status of ["404", "405"]) {
+        capabilitiesMode = status;
+        await page.goto(origin + `/thanh-toan?plan=topup-qa&workspace=${tenantB}`, {
+          waitUntil: "networkidle",
+        });
+        const pay = page.getByRole("button", { name: /Thanh toán.*qua PayOS/ });
+        await pay.waitFor();
+        assert.match(await pay.innerText(), /^Thanh toán 10\.000\s?(đ|₫) qua PayOS$/);
+        assert.equal(await pay.isEnabled(), true, `legacy ${status} keeps checkout enabled`);
+        assert.equal(await page.getByRole("radio").count(), 0);
+        await page.getByText("Thanh toán qua PayOS", { exact: true }).waitFor();
+        const before = checkoutProviders.length;
+        await pay.click();
+        await page.getByRole("alert").waitFor();
+        assert.deepEqual(checkoutProviders.slice(before), ["payos"], `legacy ${status} purchase`);
+      }
+      // Rejected capabilities are NOT legacy: 503, malformed success and an enabled provider without
+      // a label block checkout and never show the PayOS fallback label.
+      for (const mode of ["503", "malformed", "empty-label"]) {
+        capabilitiesMode = mode;
+        await page.goto(origin + `/thanh-toan?plan=qa`, { waitUntil: "networkidle" });
+        await page.getByRole("button", { name: "Thử lại cổng thanh toán", exact: true }).waitFor();
+        assert.equal(await page.getByRole("button", { name: /qua PayOS/ }).count(), 0, mode);
+        assert.equal(await page.getByRole("button", { name: /^Thanh toán 10/ }).isDisabled(), true);
+      }
+      capabilitiesMode = "enabled";
+      await page.goto(origin + `/thanh-toan?plan=qa`, { waitUntil: "networkidle" });
       await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).waitFor();
       // Workspace list 503 after a valid session: retry only, no create-business form.
       workspacesDown = true;

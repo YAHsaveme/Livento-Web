@@ -155,6 +155,35 @@ test("capability policy honors only a valid default and never selects the first 
   );
 });
 
+test("pay button label: verified server label, exact PayOS fallback only for legacy payos", () => {
+  const label = (
+    selectedCapability: (typeof provider & object) | undefined,
+    legacyPayOS: boolean,
+    selectedProvider: string,
+  ) => checkout.checkoutProviderLabel({ selectedCapability, legacyPayOS, selectedProvider });
+  assert.equal(label(provider, false, provider.id), provider.display_label);
+  assert.equal(label(undefined, true, "payos"), "PayOS");
+  // A server label is never replaced by the fallback, and other providers never become PayOS.
+  assert.equal(label({ ...provider, display_label: "Cổng khác" }, true, "payos"), "Cổng khác");
+  for (const [legacy, id] of [
+    [true, "momo"],
+    [true, ""],
+    [false, "payos"],
+    [false, ""],
+  ] as const)
+    assert.equal(label(undefined, legacy, id), "");
+  // Rejected capabilities (empty label) are not selectable, so no label can be derived for them.
+  const rejected = { ...capabilities, providers: [{ ...provider, display_label: " " }] };
+  assert.equal(
+    label(
+      checkout.availableCheckoutProviders(rejected).find((p) => p.id === provider.id),
+      false,
+      provider.id,
+    ),
+    "",
+  );
+});
+
 test("session trust follows its own available capability", () => {
   const session = { provider: provider.id, checkout_url: "https://pay.gateway.example/x" };
   assert.equal(checkout.isTrustedCheckoutSession(session, capabilities), true);
