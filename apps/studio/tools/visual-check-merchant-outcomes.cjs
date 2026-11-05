@@ -1,6 +1,6 @@
 // P0-FB-021 Web: truthful merchant outcomes. Renders the real RescueControls (with the real hook,
-// adapters and fencing), UsagePanel LiveCreditBlock and CommandCenter against a running Vite
-// dev server (LIVENTO_VISUAL_BASE_URL, default http://127.0.0.1:4174) at 1440 and 390 px. The
+// adapters and fencing), UsagePanel LiveCreditBlock and CommandCenter against an isolated Vite
+// dev server (or explicit LIVENTO_VISUAL_BASE_URL) at 1440 and 390 px. The
 // only mock is window.fetch, which serves the API's golden fixtures
 // (tests/fixtures/merchantOutcomes, exact bodies of the real handlers). Screenshots go to the
 // git-ignored output/ directory.
@@ -8,7 +8,7 @@ const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const base = process.env.LIVENTO_VISUAL_BASE_URL || "http://127.0.0.1:4174";
+const { withFixtureServer } = require("./merchant-outcomes-server.cjs");
 const output = path.resolve(__dirname, "../../../output/playwright/021-merchant-outcomes");
 const fixtureDir = path.resolve(__dirname, "../tests/fixtures/merchantOutcomes");
 const fixture = (name) => fs.readFileSync(path.join(fixtureDir, name + ".json"), "utf8");
@@ -18,10 +18,15 @@ const fixtures = Object.fromEntries(
     .map((f) => [f.replace(/\.json$/, ""), JSON.parse(fixture(f.slice(0, -5)))]),
 );
 
-const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="fixture" style="padding:24px;max-width:100%;box-sizing:border-box"></main>
+const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="livento-fixture" content="merchant-outcomes-021"></head><body><main id="fixture" style="padding:24px;max-width:100%;box-sizing:border-box"></main>
 <script type="module">
-import React from 'react';
-import {createRoot} from 'react-dom/client';
+window.__fixtureState={status:'loading'};
+const fail=(error)=>{window.__fixtureState={status:'error',error:String(error?.stack||error?.message||error)};};
+window.addEventListener('error',event=>fail(event.error||event.message));
+window.addEventListener('unhandledrejection',event=>fail(event.reason));
+try {
+const {default:React}=await import('react');
+const {createRoot}=await import('react-dom/client');
 await import('/src/styles.scss'); await import('/src/studio-experience.scss');
 const {RescueControls}=await import('/src/components/RescueControls.tsx');
 const {LiveCreditBlock}=await import('/src/components/budget/LiveCreditBlock.tsx');
@@ -92,7 +97,12 @@ const el={
   'cmd-banner':()=>command(true),
   'cmd-banner-flagoff':()=>command(false),
 }[cfg.component||'rescue']();
-createRoot(document.getElementById('fixture')).render(el);
+function Mounted(){
+  React.useLayoutEffect(()=>{if(window.__fixtureState.status!=='error') window.__fixtureState={status:'ready'};},[]);
+  return el;
+}
+createRoot(document.getElementById('fixture'),{onUncaughtError:fail}).render(React.createElement(Mounted));
+} catch(error) { fail(error); }
 </script></body></html>`;
 
 const ok = (body) => [200, body];
@@ -1192,11 +1202,12 @@ const cases = {
   },
 };
 
-(async () => {
+withFixtureServer(html, async (base) => {
   fs.mkdirSync(output, { recursive: true });
-  const browser = await chromium.launch({ headless: true });
-  const preview = path.join(__dirname, ".021-preview.html");
-  fs.writeFileSync(preview, html);
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.LIVENTO_BROWSER_PATH || undefined,
+  });
   const results = [];
   try {
     for (const width of [1440, 390]) {
@@ -1205,48 +1216,124 @@ const cases = {
           viewport: { width, height: width === 390 ? 844 : 900 },
         });
         const errors = [];
-        page.on("pageerror", (error) => errors.push(error.message));
-        await page.addInitScript(
-          (cfg) => {
-            window.name = JSON.stringify(cfg);
-          },
-          { ...spec.config, component: spec.component, pending: spec.pending },
+        const diagnostics = {
+          name,
+          width,
+          url: null,
+          status: null,
+          console: [],
+          failedRequests: [],
+          httpErrors: [],
+        };
+        page.on("console", (message) => {
+          if (message.type() === "error") diagnostics.console.push(message.text());
+        });
+        page.on("requestfailed", (request) =>
+          diagnostics.failedRequests.push({
+            url: request.url(),
+            error: request.failure()?.errorText,
+          }),
         );
-        page.on("dialog", (d) => d.accept());
-        await page.goto(base + "/tools/.021-preview.html?case=" + name);
-        await page.locator("#fixture > *").first().waitFor();
-        if (!spec.component) {
-          // wait until the first outcomes/commands read has settled
+        page.on("response", (response) => {
+          if (response.status() >= 400)
+            diagnostics.httpErrors.push({ url: response.url(), status: response.status() });
+        });
+        try {
+          page.on("pageerror", (error) => errors.push(error.message));
+          await page.addInitScript(
+            (cfg) => {
+              window.name = JSON.stringify(cfg);
+            },
+            { ...spec.config, component: spec.component, pending: spec.pending },
+          );
+          page.on("dialog", (d) => d.accept());
+          const response = await page.goto(base + "/tools/.021-preview.html?case=" + name, {
+            timeout: 10000,
+            waitUntil: "domcontentloaded",
+          });
+          diagnostics.url = page.url();
+          diagnostics.status = response?.status();
+          assert.equal(response?.ok(), true, "fixture HTML response must succeed");
+          assert.equal(
+            await page.locator('meta[name="livento-fixture"]').count(),
+            1,
+            "Expected Merchant Outcomes fixture HTML; check the Vite base URL and source worktree",
+          );
+          assert.equal(
+            await page.locator('meta[name="livento-fixture"]').getAttribute("content"),
+            "merchant-outcomes-021",
+            "Vite must serve the fixture, not the application fallback",
+          );
           await page.waitForFunction(
-            () => !document.querySelector("#fixture").innerText.includes("Đang tải kết quả phiên"),
+            () =>
+              window.__fixtureState?.status === "ready" ||
+              window.__fixtureState?.status === "error",
             null,
             { timeout: 8000 },
           );
+          const mounted = await page.evaluate(() => window.__fixtureState);
+          assert.equal(mounted.status, "ready", mounted.error);
+          await page.locator("#fixture > *").first().waitFor();
+          if (!spec.component) {
+            // wait until the first outcomes/commands read has settled
+            await page.waitForFunction(
+              () =>
+                !document.querySelector("#fixture").innerText.includes("Đang tải kết quả phiên"),
+              null,
+              { timeout: 8000 },
+            );
+          }
+          if (spec.steps) await spec.steps(page);
+          await page.waitForTimeout(300);
+          const body = await page.locator("#fixture").innerText();
+          await spec.check(body, page);
+          if (spec.after) spec.after(await page.evaluate(() => window.__requests));
+          await page.screenshot({
+            path: path.join(output, "merchant-outcomes-" + name + "-" + width + ".png"),
+            fullPage: true,
+          });
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth > innerWidth + 1,
+          );
+          assert.equal(overflow, false, "overflow at " + width + " in " + name);
+          assert.deepEqual(errors, []);
+          results.push({ width, name, overflow });
+        } catch (error) {
+          diagnostics.url = page.url();
+          diagnostics.html = (await page.content().catch(() => "unavailable")).slice(0, 4000);
+          diagnostics.pageErrors = errors;
+          diagnostics.fixture = await page
+            .evaluate(() => ({
+              state: window.__fixtureState,
+              text: document.querySelector("#fixture")?.innerText,
+              requests: window.__requests,
+            }))
+            .catch(() => null);
+          fs.writeFileSync(
+            path.join(output, name + "-" + width + "-failure.json"),
+            JSON.stringify(diagnostics, null, 2),
+          );
+          throw new Error(
+            "Merchant Outcomes fixture " +
+              name +
+              " at " +
+              width +
+              "px: " +
+              error.message +
+              "\n" +
+              JSON.stringify(diagnostics, null, 2),
+            { cause: error },
+          );
+        } finally {
+          await page.close();
         }
-        if (spec.steps) await spec.steps(page);
-        await page.waitForTimeout(300);
-        const body = await page.locator("#fixture").innerText();
-        await spec.check(body, page);
-        if (spec.after) spec.after(await page.evaluate(() => window.__requests));
-        await page.screenshot({
-          path: path.join(output, "merchant-outcomes-" + name + "-" + width + ".png"),
-          fullPage: true,
-        });
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth > innerWidth + 1,
-        );
-        assert.equal(overflow, false, "overflow at " + width + " in " + name);
-        assert.deepEqual(errors, []);
-        results.push({ width, name, overflow });
-        await page.close();
       }
     }
     console.log(JSON.stringify(results));
   } finally {
     await browser.close();
-    if (!process.env.KEEP) fs.unlinkSync(preview);
   }
-})().catch((error) => {
+}).catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });
