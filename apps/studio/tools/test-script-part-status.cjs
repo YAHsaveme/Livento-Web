@@ -54,6 +54,15 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
           theme,
         );
         const cards = page.locator(".merchant-script-part");
+        // Cards render by review group; their headings retain the source part index.
+        const part = (index) => cards.filter({ has: page.locator("#script-part-denim-" + index) });
+        const expandClearParts = async () => {
+          for (const details of await page
+            .locator(".merchant-script-item > details.merchant-script-group")
+            .all())
+            if ((await details.getAttribute("open")) === null)
+              await details.locator(":scope > summary").click();
+        };
         const summary = page.getByRole("group", { name: "Phần cần xem" });
         const noOverflow = async (label) =>
           assert.equal(
@@ -67,30 +76,31 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
           await page.evaluate(() => sessionStorage.clear());
           await page.reload();
           await cards.first().waitFor();
+          await expandClearParts();
         };
 
-        // 1. All four states side by side.
+        // 1. Flagged cards render first; each source part keeps its own state.
         await open("");
         assert.equal(await cards.count(), 4);
         assert.match(await summary.innerText(), /2 phần cần xem/);
         assert.deepEqual(await cards.evaluateAll((n) => n.map((c) => c.dataset.status)), [
+          "attention",
+          "attention",
           "llm",
-          "attention",
           "manual",
-          "attention",
         ]);
-        assert.match(await cards.nth(0).innerText(), /AI đã viết/);
-        assert.match(await cards.nth(1).innerText(), /Cần xem/);
+        assert.match(await part(0).innerText(), /AI đã viết/);
+        assert.match(await part(1).innerText(), /Cần xem/);
         assert.match(
-          await cards.nth(1).innerText(),
+          await part(1).innerText(),
           /AI chưa viết được lời thoại phù hợp\. Đang giữ thông tin gốc\./,
         );
-        assert.match(await cards.nth(2).innerText(), /Đã sửa tay/);
-        assert.doesNotMatch(await cards.nth(0).innerText(), /Cần xem/);
+        assert.match(await part(2).innerText(), /Đã sửa tay/);
+        assert.doesNotMatch(await part(0).innerText(), /Cần xem/);
         // The friendly reason hides behind "Vì sao?" and never shows a technical code.
-        const why = cards.nth(1).getByText("Vì sao?");
+        const why = part(1).getByText("Vì sao?");
         await why.click();
-        assert.match(await cards.nth(1).innerText(), /Chưa giữ đủ thông tin/);
+        assert.match(await part(1).innerText(), /Chưa giữ đủ thông tin/);
         assert.doesNotMatch(
           await page.locator("body").innerText(),
           /coverage_missing|fallback_reason/,
@@ -124,37 +134,35 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
         assert.equal(await page.evaluate(() => document.activeElement?.id), "script-part-denim-1");
 
         // 3. Editing hides the warning at once; undo brings it back; spacing is not an edit.
-        const box = cards.nth(1).locator("textarea");
+        const box = part(1).locator("textarea");
         await box.focus();
         await box.fill(FALLBACK_TEXT + "  ");
-        assert.match(await cards.nth(1).innerText(), /Cần xem/, "trailing spaces are not an edit");
+        assert.match(await part(1).innerText(), /Cần xem/, "trailing spaces are not an edit");
         await box.fill("Mình sửa lại cho đúng ý.");
-        assert.match(await cards.nth(1).innerText(), /Đã sửa · Chưa lưu/);
-        assert.doesNotMatch(await cards.nth(1).innerText(), /Cần xem|Đang giữ thông tin gốc/);
+        assert.match(await part(1).innerText(), /Đã sửa · Chưa lưu/);
+        assert.doesNotMatch(await part(1).innerText(), /Cần xem|Đang giữ thông tin gốc/);
         assert.match(await summary.innerText(), /1 phần cần xem/);
         await box.fill(FALLBACK_TEXT);
-        assert.match(await cards.nth(1).innerText(), /Cần xem/, "undo restores the warning");
+        assert.match(await part(1).innerText(), /Cần xem/, "undo restores the warning");
         assert.match(await summary.innerText(), /2 phần cần xem/);
         await box.fill("Mình sửa lại cho đúng ý.");
         await page.reload();
         await cards.first().waitFor();
-        assert.equal(
-          await cards.nth(1).locator("textarea").inputValue(),
-          "Mình sửa lại cho đúng ý.",
-        );
-        assert.match(await cards.nth(1).innerText(), /Đã sửa · Chưa lưu/, "draft survives reload");
+        await expandClearParts();
+        assert.equal(await part(1).locator("textarea").inputValue(), "Mình sửa lại cho đúng ý.");
+        assert.match(await part(1).innerText(), /Đã sửa · Chưa lưu/, "draft survives reload");
 
         // 4. Successful rewrite: only the target loads, a double click makes one call.
         await open("?result=success");
-        const regen = cards.nth(1).getByRole("button", { name: "Tạo lại phần này" });
+        const regen = part(1).getByRole("button", { name: "Tạo lại phần này" });
         // Two clicks in the same tick, as a fast double click would.
         await regen.evaluate((button) => {
           button.click();
           button.click();
         });
-        await cards.nth(1).getByRole("button", { name: "Đang tạo lại…" }).waitFor();
+        await part(1).getByRole("button", { name: "Đang tạo lại…" }).waitFor();
         assert.equal(
-          await cards.nth(3).getByRole("button", { name: "Tạo lại phần này" }).count(),
+          await part(3).getByRole("button", { name: "Tạo lại phần này" }).count(),
           1,
           "other cards keep their label",
         );
@@ -163,10 +171,10 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
           .filter({ hasText: "Đã viết lại phần 2." })
           .waitFor({ state: "attached" });
         assert.equal(await page.getByLabel("Số lần gọi AI").textContent(), "1");
-        assert.match(await cards.nth(1).innerText(), /AI đã viết/);
-        assert.doesNotMatch(await cards.nth(1).innerText(), /Cần xem/);
+        assert.match(await part(1).innerText(), /AI đã viết/);
+        assert.doesNotMatch(await part(1).innerText(), /Cần xem/);
         assert.match(await summary.innerText(), /1 phần cần xem/);
-        assert.match(await cards.nth(1).locator("textarea").inputValue(), /cả nhà yên tâm/);
+        assert.match(await part(1).locator("textarea").inputValue(), /cả nhà yên tâm/);
         assert.equal(
           await page.locator("[role=status][aria-live=polite]", { hasText: "Đã viết lại" }).count(),
           1,
@@ -180,23 +188,23 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
 
         // 5. Failure keeps the text and the warning.
         await open("?result=fail");
-        await cards.nth(1).getByRole("button", { name: "Tạo lại phần này" }).click();
+        await part(1).getByRole("button", { name: "Tạo lại phần này" }).click();
         await page
           .getByRole("status")
           .filter({ hasText: "Chưa viết lại được. Nội dung hiện tại được giữ." })
           .waitFor({ state: "attached" });
-        assert.match(await cards.nth(1).innerText(), /Cần xem/);
-        assert.equal(await cards.nth(1).locator("textarea").inputValue(), FALLBACK_TEXT);
+        assert.match(await part(1).innerText(), /Cần xem/);
+        assert.equal(await part(1).locator("textarea").inputValue(), FALLBACK_TEXT);
         assert.match(await summary.innerText(), /2 phần cần xem/);
 
         // 6. A 200 answer that is still the fallback is not a success.
         await open("?result=still-fallback");
-        await cards.nth(1).getByRole("button", { name: "Tạo lại phần này" }).click();
+        await part(1).getByRole("button", { name: "Tạo lại phần này" }).click();
         await page
           .getByRole("status")
           .filter({ hasText: "Chưa viết lại được" })
           .waitFor({ state: "attached" });
-        assert.match(await cards.nth(1).innerText(), /Cần xem/);
+        assert.match(await part(1).innerText(), /Cần xem/);
         assert.match(await summary.innerText(), /2 phần cần xem/);
 
         // 7. Older server: no AI label, no fallback label, no new summary.
@@ -231,23 +239,23 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
 
         // 10. Moving a part first, then rewriting it: the rewrite lands on that same part.
         await open("?result=success");
-        await cards.nth(1).getByRole("button", { name: "Đưa phần này lên trên" }).click();
-        assert.match(await cards.nth(0).locator("textarea").inputValue(), /Áo khoác denim giá/);
-        await cards.nth(0).getByRole("button", { name: "Tạo lại phần này" }).click();
+        await part(1).getByRole("button", { name: "Đưa phần này lên trên" }).click();
+        assert.match(await part(0).locator("textarea").inputValue(), /Áo khoác denim giá/);
+        await part(0).getByRole("button", { name: "Tạo lại phần này" }).click();
         await page
           .getByRole("status")
           .filter({ hasText: "Đã viết lại phần 1." })
           .waitFor({ state: "attached" });
-        assert.match(await cards.nth(0).locator("textarea").inputValue(), /cả nhà yên tâm/);
-        assert.match(await cards.nth(0).innerText(), /AI đã viết/);
+        assert.match(await part(0).locator("textarea").inputValue(), /cả nhà yên tâm/);
+        assert.match(await part(0).innerText(), /AI đã viết/);
         assert.equal(
-          await cards.nth(1).locator("textarea").inputValue(),
+          await part(1).locator("textarea").inputValue(),
           "Chào cả nhà, hôm nay mình giới thiệu áo khoác denim.",
         );
 
         // 11. Older server: a rewrite is never reported as confirmed.
         await open("?legacy=1&result=success");
-        await cards.nth(1).getByRole("button", { name: "Tạo lại phần này" }).click();
+        await part(1).getByRole("button", { name: "Tạo lại phần này" }).click();
         await page
           .getByRole("status")
           .filter({ hasText: "chưa xác nhận kết quả" })
@@ -272,13 +280,13 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
 
         // 13. An older part with no saved purpose: ask recap or intro, then rewrite with that choice.
         await open("?result=needs-intent");
-        await cards.nth(1).getByRole("button", { name: "Tạo lại phần này" }).click();
+        await part(1).getByRole("button", { name: "Tạo lại phần này" }).click();
         const ask = page.getByRole("group", { name: "Chọn ý cho phần này" });
         await ask.waitFor();
         assert.match(await ask.innerText(), /Nhắc lại[\s\S]*Giới thiệu[\s\S]*Sửa tay/);
         for (const button of await ask.getByRole("button").all())
           assert.ok((await button.boundingBox()).height >= 44, "intent button is 44px tall");
-        assert.match(await cards.nth(1).innerText(), /Cần xem/, "nothing changed yet");
+        assert.match(await part(1).innerText(), /Cần xem/, "nothing changed yet");
         await noOverflow("intent");
         await page.screenshot({
           path: path.join(output, `intent-${theme}-${width}.png`),
@@ -287,7 +295,7 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
         await ask.getByRole("button", { name: "Sửa tay" }).click();
         assert.equal(await ask.count(), 0);
         assert.equal(await page.evaluate(() => document.activeElement?.tagName), "TEXTAREA");
-        await cards.nth(1).getByRole("button", { name: "Tạo lại phần này" }).click();
+        await part(1).getByRole("button", { name: "Tạo lại phần này" }).click();
         await ask.waitFor();
         await ask.getByRole("button", { name: "Nhắc lại" }).click();
         await page
@@ -296,28 +304,28 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
           .waitFor({ state: "attached" });
         assert.equal(await page.getByLabel("Ý đã chọn").textContent(), "recap");
         assert.equal(await ask.count(), 0);
-        assert.match(await cards.nth(1).innerText(), /AI đã viết/);
+        assert.match(await part(1).innerText(), /AI đã viết/);
 
         // 14. A part the owner added gets its server id after saving: it can be rewritten, and the
         // next save sends that id instead of a new part.
         await open("?save=assign");
         await page.getByRole("button", { name: "Thêm phần", exact: true }).click();
-        await cards.nth(4).locator("textarea").fill("Phần tôi thêm");
+        await part(4).locator("textarea").fill("Phần tôi thêm");
         assert.equal(
-          await cards.nth(4).getByRole("button", { name: "Tạo lại phần này" }).count(),
+          await part(4).getByRole("button", { name: "Tạo lại phần này" }).count(),
           0,
           "no rewrite before it has a server identity",
         );
         await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
-        await cards.nth(4).getByText("tạo lại chưa hỗ trợ").waitFor();
-        assert.match(await cards.nth(4).innerText(), /Đã sửa tay/);
-        assert.doesNotMatch(await cards.nth(4).innerText(), /Phần tự thêm/);
+        await part(4).getByText("tạo lại chưa hỗ trợ").waitFor();
+        assert.match(await part(4).innerText(), /Đã sửa tay/);
+        assert.doesNotMatch(await part(4).innerText(), /Phần tự thêm/);
         assert.equal(
-          await cards.nth(4).getByRole("button", { name: "Tạo lại phần này" }).count(),
+          await part(4).getByRole("button", { name: "Tạo lại phần này" }).count(),
           0,
           "a part the owner wrote cannot be rewritten",
         );
-        await cards.nth(0).locator("textarea").fill("Chào cả nhà, mình sửa mở đầu.");
+        await part(0).locator("textarea").fill("Chào cả nhà, mình sửa mở đầu.");
         await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
         await page.waitForFunction(
           () =>
@@ -337,12 +345,9 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
 
         // 15. Parts the owner wrote (no brief) show a short note instead of a rewrite button.
         await open("");
-        assert.equal(
-          await cards.nth(2).getByRole("button", { name: "Tạo lại phần này" }).count(),
-          0,
-        );
+        assert.equal(await part(2).getByRole("button", { name: "Tạo lại phần này" }).count(), 0);
         assert.match(
-          await cards.nth(2).innerText(),
+          await part(2).innerText(),
           /Phần bạn tự viết — tạo lại chưa hỗ trợ\. Bạn có thể sửa trực tiếp\./,
         );
         assert.equal(
@@ -354,18 +359,15 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
         // 15b. An AI part with no brief gets the neutral wording, not the "you wrote it" one.
         await open("?nobrief=1");
         assert.match(
-          await cards.nth(0).innerText(),
+          await part(0).innerText(),
           /Phần này chưa hỗ trợ tạo lại\. Bạn có thể sửa trực tiếp\./,
         );
-        assert.doesNotMatch(await cards.nth(0).innerText(), /Phần bạn tự viết/);
-        assert.equal(
-          await cards.nth(0).getByRole("button", { name: "Tạo lại phần này" }).count(),
-          0,
-        );
+        assert.doesNotMatch(await part(0).innerText(), /Phần bạn tự viết/);
+        assert.equal(await part(0).getByRole("button", { name: "Tạo lại phần này" }).count(), 0);
 
         // 16. Asked once; if it still cannot be rewritten after the choice, say so, never ask again.
         await open("?result=needs-intent-always");
-        await cards.nth(1).getByRole("button", { name: "Tạo lại phần này" }).click();
+        await part(1).getByRole("button", { name: "Tạo lại phần này" }).click();
         await ask16(page).waitFor();
         await ask16(page).getByRole("button", { name: "Giới thiệu" }).click();
         await page
@@ -373,7 +375,7 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
           .filter({ hasText: "Chưa tạo lại được phần này. Bạn có thể sửa trực tiếp." })
           .waitFor({ state: "attached" });
         assert.equal(await ask16(page).count(), 0, "no second question");
-        assert.match(await cards.nth(1).innerText(), /Cần xem/);
+        assert.match(await part(1).innerText(), /Cần xem/);
 
         assert.deepEqual(errors, []);
         console.log(`PASS script part status ${theme} ${width}`);

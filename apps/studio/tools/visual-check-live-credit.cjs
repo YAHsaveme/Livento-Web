@@ -68,7 +68,7 @@ const output = path.resolve(__dirname, "../../../output/playwright/credit-batch2
             await dialog.getByText("Đã hết credit", { exact: true }).waitFor();
           if (scenario === "free") {
             await dialog.getByText(trialPolicyText, { exact: true }).waitFor();
-            assert.doesNotMatch(await dialog.innerText(), /10s*phút|14s*ngày/);
+            assert.doesNotMatch(await dialog.innerText(), /10\s*phút|14\s*ngày/);
           }
           if (scenario === "expiry") await dialog.getByText(/sắp hết hạn trong 24 giờ/).waitFor();
           if (scenario === "error")

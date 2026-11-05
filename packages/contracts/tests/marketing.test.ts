@@ -48,8 +48,18 @@ test("Studio trial copy does not invent quantities and uses the shared policy", 
   assert.match(visual, /import\("\.\.\/\.\.\/\.\.\/packages\/contracts\/src\/credit\.ts"\)/);
   assert.match(visual, /getByText\(trialPolicyText, \{ exact: true \}\)/);
   assert.ok(
-    visual.includes("assert.doesNotMatch(await dialog.innerText(), /10\s*phút|14\s*ngày/)"),
+    visual.includes(
+      String.raw`assert.doesNotMatch(await dialog.innerText(), /10\s*phút|14\s*ngày/)`,
+    ),
   );
+});
+
+test("Studio no-JavaScript fallback discloses the shared account-specific trial policy", () => {
+  const html = readFileSync(new URL("../../../apps/studio/index.html", import.meta.url), "utf8");
+  const fallback = html.match(/<noscript>([\s\S]*?)<\/noscript>/)?.[1];
+  assert.ok(fallback, "a no-JavaScript fallback must remain available");
+  assert.ok(fallback.replace(/\s+/g, " ").includes(credit.trialPolicyText));
+  assert.doesNotMatch(fallback, /10\s*phút|14\s*ngày/);
 });
 
 test("billing browser fixture proves server CTA and workspace checkout contract", () => {
