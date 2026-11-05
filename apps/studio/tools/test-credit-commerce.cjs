@@ -44,6 +44,7 @@ const plans = [
   product_kind: "plan",
 }));
 (async () => {
+  const { trialPolicyText } = await import("../../../packages/contracts/src/credit.ts");
   const browser = await chromium.launch();
   fs.mkdirSync(output, { recursive: true });
   try {
@@ -83,7 +84,8 @@ const plans = [
       for (const price of ["49.000đ", "79.000đ", "499.000đ", "1.799.000đ"])
         assert.ok(body.includes(price));
       assert.ok(body.includes("không hoàn tiền"));
-      assert.ok(body.includes("do quản trị cấp"));
+      await page.locator("#nap-them-credit").getByText(trialPolicyText, { exact: true }).waitFor();
+      assert.doesNotMatch(body, /10\s*phút|14\s*ngày/);
       assert.doesNotMatch(body, /phút AI KOL|trọn vẹn|999 credit|Thời gian Live Credit/);
       await page.screenshot({
         path: path.join(output, "pricing-" + width + ".png"),
@@ -94,6 +96,8 @@ const plans = [
       );
       await page.getByText("Credit được cộng: 5 credit", { exact: true }).waitFor();
       await page.getByText("Shop của Anh", { exact: true }).last().waitFor();
+      await page.locator(".billing-plan").getByText(trialPolicyText, { exact: true }).waitFor();
+      assert.doesNotMatch(await page.locator(".billing-plan").innerText(), /10\s*phút|14\s*ngày/);
       assert.ok(
         (await page.locator(".billing-plan").innerText()).includes(
           "1 credit = 1 phút live được tính phí.",

@@ -128,7 +128,10 @@ createRoot(document.getElementById('root')).render(React.createElement(Harness))
         // Help is the LIVENTO AI assistant (SupportDock). The old "Trợ giúp" menu button is gone and
         // must not come back; the assistant is the single accessible help entry.
         assert.equal(await page.getByRole("button", { name: "Trợ giúp", exact: true }).count(), 0);
-        const assistant = page.getByRole("group", { name: "Trợ lý AI LIVENTO", exact: true });
+        const assistant = page.getByRole("complementary", {
+          name: "Trợ lý AI LIVENTO",
+          exact: true,
+        });
         const launcher = assistant.getByRole("button", {
           name: "Mở Trợ lý AI LIVENTO",
           exact: true,
