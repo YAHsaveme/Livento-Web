@@ -7,6 +7,7 @@ import {
   parseLines,
   normalizeBrandPronunciation,
   planClaimChanges,
+  softWarnings,
   pronunciationRejection,
   validateFields,
   valuesFromClaims,
@@ -268,4 +269,90 @@ test("completeness counts the core groups and says which are missing", () => {
   assert.equal(result.filled, 2);
   assert.ok(result.total > 2);
   assert.ok(result.missing.some((field) => field.type === "limitation"));
+});
+
+const hamster = {
+  feature: 'Sống ở những đồng cỏ gần nguồn nước\nTên là "Gặm nhấm"',
+  ingredient: "Sản xuất tại Việt Nam\nBằng da bằng thịt 100%",
+  promotion: "Giảm 100% vì dễ bắt",
+  warranty: "Mua rồi miễn đổi trả",
+  faq: "Có đổi trả được không? Được 100%",
+};
+
+test("validateFields refuses a return denial that contradicts a return promise, naming both lines", () => {
+  const problem = validateFields({ warranty: hamster.warranty, faq: hamster.faq }, "");
+  assert.match(problem, /Mua rồi miễn đổi trả/);
+  assert.match(problem, /Có đổi trả được không\? Được 100%/);
+});
+
+test("validateFields refuses a 100% product discount", () => {
+  assert.match(validateFields({ promotion: hamster.promotion }, ""), /100%/);
+});
+
+test("validateFields keeps a free-shipping discount", () => {
+  assert.equal(validateFields({ promotion: "Giảm 100% phí vận chuyển cho đơn từ 300k" }, ""), "");
+});
+
+test("validateFields keeps scoped denials and agreeing policies", () => {
+  assert.equal(
+    validateFields(
+      {
+        warranty: "Bảo hành 12 tháng\nKhông bảo hành khi rơi vỡ",
+        faq: "Có đổi trả được không? Được trong 7 ngày",
+      },
+      "",
+    ),
+    "",
+  );
+});
+
+test("validateFields keeps a return denial next to a warranty promise", () => {
+  assert.equal(validateFields({ warranty: "Không đổi trả\nBảo hành 12 tháng" }, ""), "");
+});
+
+test("softWarnings flags a vague trust line but not a specific one", () => {
+  const vague = softWarnings({ compliance: "Hàng tự nhiên" }, "", "Chuột");
+  const specific = softWarnings({ compliance: "Hàng chính hãng, có hóa đơn đầy đủ" }, "", "Chuột");
+  assert.deepEqual([vague.length, specific.length], [1, 0]);
+});
+
+test("softWarnings flags a 100% material line", () => {
+  assert.equal(softWarnings({ ingredient: hamster.ingredient }, "", "Chuột").length, 1);
+});
+
+test("softWarnings flags a quoted name that is not the product name", () => {
+  assert.match(
+    softWarnings({ feature: hamster.feature }, "", "Chuột Hamster đuôi dài").join("\n"),
+    /tên khác tên sản phẩm/,
+  );
+});
+
+test("softWarnings accepts a quoted name that is the product name", () => {
+  assert.equal(
+    softWarnings({ feature: 'Tên là "Chuột Hamster"' }, "", "Chuột Hamster đuôi dài").length,
+    0,
+  );
+});
+
+test("softWarnings flags near-duplicate lines", () => {
+  const out = softWarnings(
+    {
+      feature:
+        "Chuột hamster đuôi dài có chiếc đuôi dài nổi bật.\nChuột Hamster đuôi dài nhỏ bé, có cái đuôi dài",
+    },
+    "",
+    "Chuột",
+  );
+  assert.match(out.join("\n"), /gần giống nhau/);
+});
+
+test("softWarnings stays quiet for different lines", () => {
+  assert.deepEqual(
+    softWarnings(
+      { feature: "Lông nâu xám, bụng sáng màu\nHoạt động chủ yếu về đêm, thích đào hang" },
+      "",
+      "Chuột",
+    ),
+    [],
+  );
 });

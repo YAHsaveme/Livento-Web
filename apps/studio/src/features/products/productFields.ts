@@ -145,7 +145,125 @@ export function validateFields(values: Record<string, string>, extra: string): s
   if (total === 0) return "Hãy điền ít nhất một thông tin để người dẫn AI có gì để giới thiệu.";
   if (total > maxClaimsPerProduct)
     return `Mỗi sản phẩm tối đa ${maxClaimsPerProduct} dòng thông tin (hiện có ${total}). Hãy gộp bớt các dòng gần giống nhau.`;
+  return contradictionProblem(typedLines(values, extra));
+}
+
+interface TypedLine {
+  field: ProductField;
+  line: string;
+}
+
+function typedLines(values: Record<string, string>, extra: string): TypedLine[] {
+  return allProductFields.flatMap((field) =>
+    parseLines(
+      field.type === "feature" ? `${values[field.type] || ""}\n${extra}` : values[field.type] || "",
+    ).map((line) => ({ field, line })),
+  );
+}
+
+// Lowercase, accents and đ removed: the view the rules below match on.
+const foldText = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{Mn}/gu, "")
+    .replace(/đ/g, "d");
+
+// Contradicting return/warranty statements and a 100% product discount. Copies the API (ai-host-service
+// usecase product_rules.go) and the Runtime planner (unsafe_claims): the form refuses what the API refuses,
+// before anything is saved, so a refusal never leaves half of the lines stored. Change all three together.
+const policyKinds: Record<string, RegExp> = {
+  return: /\bdoi tra\b|\bdoi hang\b|\btra hang\b|\btra lai\b|\bhoan tien\b|\bhoan lai\b/,
+  warranty: /\bbao hanh\b/,
+};
+const policyNo =
+  /\bmien (?:doi|tra)\b|\bkhong (?:duoc |ho tro |cho |chap nhan )?(?:doi|tra|hoan|bao hanh)\b/;
+const policyYes =
+  /\b(?:duoc|co|ho tro|cho phep|mien phi) (?:doi|tra|hoan|bao hanh)\b|\b(?:doi|tra|hoan)\b[^.?]*?\b(?:duoc|mien phi)\b|\bbao hanh \d/;
+const answerYes = /^\W*(?:duoc|co|vang|da|dung)\b/;
+const answerNo = /^\W*(?:khong|chua)\b/;
+// A denial with a scope ("không bảo hành khi rơi vỡ") qualifies a promise instead of contradicting it.
+const policyScope = /\b(?:khi|neu|tru|ngoai tru|doi voi|sau|qua|bi|da|pin|phu kien|\d+)\b/;
+const freeDiscount = /\bgiam\s*(?:gia\s*)?(?:100|[1-9]\d{2,})\s*%/;
+const freeDiscountOk = /\b(?:ship|phi|van chuyen|giao hang)\b/;
+
+function policyPolarity(folded: string): "yes" | "no" | "" {
+  const q = folded.lastIndexOf("?");
+  if (q >= 0) {
+    const answer = folded.slice(q + 1);
+    return answerNo.test(answer) ? "no" : answerYes.test(answer) ? "yes" : "";
+  }
+  if (policyNo.test(folded)) return policyScope.test(folded) ? "" : "no";
+  return policyYes.test(folded) ? "yes" : "";
+}
+
+function contradictionProblem(lines: TypedLine[]): string {
+  const folded = lines.map((entry) => foldText(entry.line));
+  for (let i = 0; i < lines.length; i++) {
+    if (freeDiscount.test(folded[i]) && !freeDiscountOk.test(folded[i]))
+      return `Mục “${lines[i].field.label}”: dòng “${lines[i].line}” giảm từ 100% trở lên thì sản phẩm thành miễn phí. Hãy sửa mức giảm, hoặc ghi rõ là giảm phí ship.`;
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const polarity = policyPolarity(folded[i]);
+    if (!polarity) continue;
+    for (let j = i + 1; j < lines.length; j++) {
+      const other = policyPolarity(folded[j]);
+      if (!other || other === polarity) continue;
+      if (Object.values(policyKinds).some((rx) => rx.test(folded[i]) && rx.test(folded[j])))
+        return `Hai dòng mâu thuẫn nhau: “${lines[i].line}” (mục “${lines[i].field.label}”) và “${lines[j].line}” (mục “${lines[j].field.label}”). Hãy giữ một trong hai.`;
+    }
+  }
   return "";
+}
+
+const stopWords = new Set(
+  "la va cua cho co duoc cac nhung mot nay do de voi trong tren o tai tu den nen thi ma cung rat se da dang boi nhu khi neu hay hoac chiec cai".split(
+    " ",
+  ),
+);
+const vagueText = /\b(?:tu nhien|an toan|chinh hang)\b|100\s*%/;
+const maxWarnings = 5;
+
+// Things worth a second look that never block the save: near-duplicate lines, vague trust words, a
+// quoted name that is not the product's name. Shown under the form; the owner decides.
+export function softWarnings(
+  values: Record<string, string>,
+  extra: string,
+  productName: string,
+): string[] {
+  const lines = typedLines(values, extra);
+  const folded = lines.map((entry) => foldText(entry.line));
+  const words = folded.map(
+    (text) => new Set(foldWords(text).filter((w) => !stopWords.has(w) && !/^\d+$/.test(w))),
+  );
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const { field, line } = lines[i];
+    if (
+      (field.type === "compliance" || field.type === "ingredient") &&
+      vagueText.test(folded[i]) &&
+      foldWords(folded[i]).length <= 5
+    )
+      out.push(
+        `Mục “${field.label}”: “${line}” còn chung chung. Nên ghi cụ thể (chất liệu, giấy tờ, chứng nhận) hoặc bỏ dòng này.`,
+      );
+    const quoted = /^ten la\s*["“'‘](.+?)["”'’]/.exec(folded[i]);
+    if (quoted && !foldText(productName).includes(quoted[1].trim()))
+      out.push(
+        `Dòng “${line}” nói một tên khác tên sản phẩm. Người dẫn AI sẽ đọc đúng như vậy; hãy kiểm tra lại.`,
+      );
+    for (let j = i + 1; j < lines.length; j++) {
+      const small = Math.min(words[i].size, words[j].size);
+      if (small < 3) continue;
+      let shared = 0;
+      for (const w of words[i]) if (words[j].has(w)) shared++;
+      if (shared / small >= 0.6)
+        out.push(
+          `Hai dòng gần giống nhau: “${line}” và “${lines[j].line}”. Nên gộp thành một dòng.`,
+        );
+    }
+  }
+  return out.slice(0, maxWarnings);
 }
 
 // The brand pronunciation rules below copy the API (ai-host-service usecase clean +
