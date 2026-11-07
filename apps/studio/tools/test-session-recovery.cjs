@@ -169,7 +169,9 @@ server.stderr.on("data", (chunk) => (output += chunk));
         await page.getByRole("alert").filter({ hasText: "LemonSlice hết credit" }).waitFor();
       } else {
         assert.equal(
-          await page.getByText(/Phiên chuẩn bị đã hết hạn sau 10 phút|LemonSlice hết credit/).count(),
+          await page
+            .getByText(/Phiên chuẩn bị đã hết hạn sau 10 phút|LemonSlice hết credit/)
+            .count(),
           0,
         );
       }
