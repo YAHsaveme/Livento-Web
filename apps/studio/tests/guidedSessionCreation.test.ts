@@ -390,3 +390,10 @@ test("execution_failed:runtime_error reads as ready expiry only for a session th
   assert.equal(avatarCreditMessage(reason), null);
   assert.equal(avatarCreditMessage("other_failure:runtime_error", true), null);
 });
+
+test("ready expiry wording: definite for the exact code, uncertain for the runtime_error fallback", () => {
+  assert.match(readySessionExpiredMessage, /đã hết hạn sau 10 phút/);
+  assert.match(readySessionLikelyExpiredMessage, /có thể do quá 10 phút/);
+  assert.doesNotMatch(readySessionLikelyExpiredMessage, /đã hết hạn/);
+  assert.equal(avatarCreditMessage("RUNTIME_READY_TTL_EXPIRED", true), readySessionExpiredMessage);
+});
