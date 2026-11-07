@@ -10,6 +10,7 @@ import {
   planClaimChanges,
   productFieldGroups,
   pronunciationRejection,
+  softWarnings,
   valuesFromClaims,
   validateFields,
 } from "../../features/products/productFields";
@@ -86,6 +87,7 @@ export function ProductGuidedEditor({
   const locked = busy !== "" || intakeBusy;
   const frame = useRef<HTMLDivElement>(null);
   const progress = useMemo(() => completeness(values, extra), [values, extra]);
+  const warnings = useMemo(() => softWarnings(values, extra, name), [values, extra, name]);
   const priceValue = toInt(price);
 
   // The editor opens below the list, out of sight. Bring it into view and move keyboard focus into it.
@@ -162,19 +164,27 @@ export function ProductGuidedEditor({
         persistedPronunciation.current = saved.brand_pronunciation || "";
         const current = await api.getProduct(tenantID, saved.id);
         try {
-          for (const field of allProductFields) {
+          const plans = allProductFields.map((field) => {
             const typed =
               field.type === "feature"
                 ? `${values[field.type] || ""}\n${extra}`
                 : values[field.type] || "";
-            const plan = planClaimChanges(
-              current.claims || [],
-              field.type,
-              parseLines(typed),
-              shown.current,
-            );
+            return {
+              field,
+              plan: planClaimChanges(
+                current.claims || [],
+                field.type,
+                parseLines(typed),
+                shown.current,
+              ),
+            };
+          });
+          // Every removal goes first: the server refuses a line that contradicts a line still stored, and
+          // the person may be fixing a contradiction by rewording one line and deleting the other.
+          for (const { plan } of plans)
             for (const claim of plan.archive)
               await api.updateProductClaim(tenantID, saved.id, claim.id, { status: "archived" });
+          for (const { field, plan } of plans) {
             for (const claim of plan.approve)
               await api.updateProductClaim(tenantID, saved.id, claim.id, {
                 status: "approved",
@@ -370,6 +380,16 @@ export function ProductGuidedEditor({
           </label>
         </fieldset>
 
+        {warnings.length > 0 && (
+          <div className="products-notice warn" role="status">
+            <strong>Nên xem lại (vẫn lưu được):</strong>
+            <ul>
+              {warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {formError && (
           <p className="products-notice danger" role="alert">
             {formError}
