@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { LiventoApi } from "../src/api";
+import { typedErrorMessage } from "../src/api/helpers";
 import {
   entitlementExhausted,
   formatLiveCreditTime,
@@ -326,4 +327,9 @@ test("unexpected balance reader rejection is unavailable and can retry", async (
   await flush();
   assert.deepEqual(seen, ["unavailable", "off"]);
   stop();
+});
+
+test("prepare rejections map by API code to Vietnamese copy", () => {
+  assert.match(typedErrorMessage("ENTITLEMENT_EXHAUSTED") || "", /hết phút live/);
+  assert.match(typedErrorMessage("PREPARE_LIMIT_REACHED") || "", /3 phiên/);
 });

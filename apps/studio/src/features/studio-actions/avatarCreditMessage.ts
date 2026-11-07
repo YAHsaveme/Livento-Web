@@ -5,7 +5,7 @@ import { SESSION_AND_FEATURE_CODES } from "../avatar-connections/messages.ts";
 export const lemonSliceCreditMessage =
   "LemonSlice hết credit nên người dẫn AI chưa thể hoạt động. Hãy liên hệ quản trị viên để nạp credit LemonSlice rồi chuẩn bị lại phiên.";
 export const readySessionExpiredMessage =
-  "Phiên chuẩn bị đã hết thời gian chờ lên sóng và người dẫn AI đã được giải phóng. Hãy bắt đầu chuẩn bị lại.";
+  "Phiên chuẩn bị đã hết hạn sau 10 phút không lên sóng. Bấm Bắt đầu chuẩn bị để tạo lại.";
 
 // BYOK avatar codes (own provider account) that may appear inside a Runtime/API failure text.
 const BYOK_CODE =

@@ -44,6 +44,9 @@ const typedErrorMessages: Record<string, string> = {
   PRODUCT_INVALID: "Thông tin sản phẩm chưa hợp lệ. Hãy kiểm tra tên, giá và tồn kho.",
   PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm hoặc phiên này.",
   PRODUCT_FAILED: "Hệ thống chưa lưu được sản phẩm. Hãy thử lại sau.",
+  ENTITLEMENT_EXHAUSTED: "Bạn đã hết phút live. Mua thêm gói để chuẩn bị phiên.",
+  PREPARE_LIMIT_REACHED:
+    "Hôm nay bạn đã chuẩn bị 3 phiên mà chưa lên sóng. Hãy thử lại vào ngày mai hoặc lên sóng phiên đã chuẩn bị.",
   LIVE_CREDIT_INTERNAL_ERROR: "Hệ thống chưa đọc được credit. Hãy thử lại sau.",
 };
 
