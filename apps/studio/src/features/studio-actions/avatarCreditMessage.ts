@@ -4,6 +4,8 @@ import { SESSION_AND_FEATURE_CODES } from "../avatar-connections/messages.ts";
 // Older Runtime/API releases keep their existing messages when the marker is absent.
 export const lemonSliceCreditMessage =
   "LemonSlice hết credit nên người dẫn AI chưa thể hoạt động. Hãy liên hệ quản trị viên để nạp credit LemonSlice rồi chuẩn bị lại phiên.";
+export const readySessionLikelyExpiredMessage =
+  "Phiên chuẩn bị đã dừng vì không lên sóng trong 10 phút. Bấm Bắt đầu chuẩn bị để tạo lại.";
 export const readySessionExpiredMessage =
   "Phiên chuẩn bị đã hết hạn sau 10 phút không lên sóng. Bấm Bắt đầu chuẩn bị để tạo lại.";
 
@@ -11,10 +13,14 @@ export const readySessionExpiredMessage =
 const BYOK_CODE =
   /\bAVATAR_(?:PLAN_REQUIRED|KEY_INVALID|OUT_OF_CREDIT|NOT_FOUND|PROVIDER_UNAVAILABLE|CONCURRENCY_LIMIT|CONNECTION_UNAVAILABLE)\b/;
 
-export function avatarCreditMessage(reason: unknown): string | null {
+// Runtime stops an unused ready session as execution_failed:runtime_error (no dedicated code reaches
+// failure_reason), so that exact text counts as the likely ready expiry only when the session never broadcast.
+export function avatarCreditMessage(reason: unknown, neverBroadcast = false): string | null {
   if (typeof reason !== "string") return null;
   if (/\bLEMONSLICE_CREDIT_EXHAUSTED\b/.test(reason)) return lemonSliceCreditMessage;
   if (/\bRUNTIME_READY_TTL_EXPIRED\b/.test(reason)) return readySessionExpiredMessage;
+  if (neverBroadcast && reason === "execution_failed:runtime_error")
+    return readySessionLikelyExpiredMessage;
   const byok = BYOK_CODE.exec(reason);
   if (byok) return SESSION_AND_FEATURE_CODES[byok[0]] ?? null;
   return null;

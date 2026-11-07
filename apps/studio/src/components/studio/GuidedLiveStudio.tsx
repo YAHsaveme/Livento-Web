@@ -52,7 +52,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   const creditNotice =
     props.avatarNotice ||
     (selectedStream.status === "failed"
-      ? avatarCreditMessage(selectedStream.failure_reason)
+      ? avatarCreditMessage(selectedStream.failure_reason, !selectedStream.actual_start_at)
       : null);
   const runtimeBelongsToStream = runtimeSession?.stream_session_id === selectedStream.id;
   const runtimeActive =
