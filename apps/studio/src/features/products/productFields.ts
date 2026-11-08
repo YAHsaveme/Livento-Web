@@ -145,7 +145,7 @@ export function validateFields(values: Record<string, string>, extra: string): s
   if (total === 0) return "Hãy điền ít nhất một thông tin để người dẫn AI có gì để giới thiệu.";
   if (total > maxClaimsPerProduct)
     return `Mỗi sản phẩm tối đa ${maxClaimsPerProduct} dòng thông tin (hiện có ${total}). Hãy gộp bớt các dòng gần giống nhau.`;
-  return contradictionProblem(typedLines(values, extra));
+  return discountProblem(typedLines(values, extra));
 }
 
 interface TypedLine {
@@ -169,9 +169,9 @@ const foldText = (text: string) =>
     .replace(/\p{Mn}/gu, "")
     .replace(/đ/g, "d");
 
-// Contradicting return/warranty statements and a 100% product discount. Copies the API (ai-host-service
-// usecase product_rules.go) and the Runtime planner (unsafe_claims): the form refuses what the API refuses,
-// before anything is saved, so a refusal never leaves half of the lines stored. Change all three together.
+// A 100% product discount blocks the save (the API answers PRODUCT_INVALID); contradicting return/warranty
+// statements only warn (the API saves them and the Runtime script skips them). Copies the API
+// (ai-host-service usecase product_rules.go) and the Runtime planner (unsafe_claims). Change all together.
 const policyKinds: Record<string, RegExp> = {
   return: /\bdoi tra\b|\bdoi hang\b|\btra hang\b|\btra lai\b|\bhoan tien\b|\bhoan lai\b/,
   warranty: /\bbao hanh\b/,
@@ -197,12 +197,17 @@ function policyPolarity(folded: string): "yes" | "no" | "" {
   return policyYes.test(folded) ? "yes" : "";
 }
 
-function contradictionProblem(lines: TypedLine[]): string {
-  const folded = lines.map((entry) => foldText(entry.line));
-  for (let i = 0; i < lines.length; i++) {
-    if (freeDiscount.test(folded[i]) && !freeDiscountOk.test(folded[i]))
-      return `Mục “${lines[i].field.label}”: dòng “${lines[i].line}” giảm từ 100% trở lên thì sản phẩm thành miễn phí. Hãy sửa mức giảm, hoặc ghi rõ là giảm phí ship.`;
+function discountProblem(lines: TypedLine[]): string {
+  for (const entry of lines) {
+    const folded = foldText(entry.line);
+    if (freeDiscount.test(folded) && !freeDiscountOk.test(folded))
+      return `Mục “${entry.field.label}”: dòng “${entry.line}” giảm từ 100% trở lên thì sản phẩm thành miễn phí. Hãy sửa mức giảm, hoặc ghi rõ là giảm phí ship.`;
   }
+  return "";
+}
+
+function contradictionWarnings(lines: TypedLine[], folded: string[]): string[] {
+  const out: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     const polarity = policyPolarity(folded[i]);
     if (!polarity) continue;
@@ -210,10 +215,12 @@ function contradictionProblem(lines: TypedLine[]): string {
       const other = policyPolarity(folded[j]);
       if (!other || other === polarity) continue;
       if (Object.values(policyKinds).some((rx) => rx.test(folded[i]) && rx.test(folded[j])))
-        return `Hai dòng mâu thuẫn nhau: “${lines[i].line}” (mục “${lines[i].field.label}”) và “${lines[j].line}” (mục “${lines[j].field.label}”). Hãy giữ một trong hai.`;
+        out.push(
+          `Hai dòng mâu thuẫn nhau: “${lines[i].line}” (mục “${lines[i].field.label}”) và “${lines[j].line}” (mục “${lines[j].field.label}”). Vẫn lưu được, nhưng kịch bản sẽ bỏ qua các dòng mâu thuẫn; nên giữ một trong hai.`,
+        );
     }
   }
-  return "";
+  return out;
 }
 
 const stopWords = new Set(
@@ -236,7 +243,7 @@ export function softWarnings(
   const words = folded.map(
     (text) => new Set(foldWords(text).filter((w) => !stopWords.has(w) && !/^\d+$/.test(w))),
   );
-  const out: string[] = [];
+  const out: string[] = contradictionWarnings(lines, folded);
   for (let i = 0; i < lines.length; i++) {
     const { field, line } = lines[i];
     if (

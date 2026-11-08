@@ -159,7 +159,9 @@ export function StudioProjectLauncher({
           const time = listTime(project);
           const finished = isFinished(project.status);
           const creditNotice =
-            project.status === "failed" ? avatarCreditMessage(project.failure_reason) : null;
+            project.status === "failed"
+              ? avatarCreditMessage(project.failure_reason, !project.actual_start_at)
+              : null;
           return (
             <article className="studio-project-card" key={project.id}>
               <button

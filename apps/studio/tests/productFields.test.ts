@@ -279,10 +279,13 @@ const hamster = {
   faq: "Có đổi trả được không? Được 100%",
 };
 
-test("validateFields refuses a return denial that contradicts a return promise, naming both lines", () => {
-  const problem = validateFields({ warranty: hamster.warranty, faq: hamster.faq }, "");
-  assert.match(problem, /Mua rồi miễn đổi trả/);
-  assert.match(problem, /Có đổi trả được không\? Được 100%/);
+test("a return denial that contradicts a return promise warns, naming both lines, and does not block", () => {
+  const values = { warranty: hamster.warranty, faq: hamster.faq };
+  assert.equal(validateFields(values, ""), "");
+  const warning = softWarnings(values, "", "Chuột").join("\n");
+  assert.match(warning, /Mua rồi miễn đổi trả/);
+  assert.match(warning, /Có đổi trả được không\? Được 100%/);
+  assert.match(warning, /bỏ qua/);
 });
 
 test("validateFields refuses a 100% product discount", () => {

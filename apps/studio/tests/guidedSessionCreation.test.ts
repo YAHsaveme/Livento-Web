@@ -23,6 +23,7 @@ import {
   avatarCreditMessage,
   lemonSliceCreditMessage,
   readySessionExpiredMessage,
+  readySessionLikelyExpiredMessage,
 } from "../src/features/studio-actions/avatarCreditMessage.ts";
 
 test("LemonSlice credit marker survives wrapped preparation errors and stream failure_reason", () => {
@@ -380,4 +381,19 @@ test("readinessMessage tells the owner when Facebook cannot see the stream", () 
     blockers: ["session_not_ready", "facebook_ingest_not_received"],
   } as StreamReadiness);
   assert.match(message, /Facebook chưa nhận được hình/);
+});
+
+test("execution_failed:runtime_error reads as ready expiry only for a session that never broadcast", () => {
+  const reason = "execution_failed:runtime_error";
+  assert.equal(avatarCreditMessage(reason, true), readySessionLikelyExpiredMessage);
+  assert.equal(avatarCreditMessage(reason, false), null);
+  assert.equal(avatarCreditMessage(reason), null);
+  assert.equal(avatarCreditMessage("other_failure:runtime_error", true), null);
+});
+
+test("ready expiry wording: definite for the exact code, uncertain for the runtime_error fallback", () => {
+  assert.match(readySessionExpiredMessage, /đã hết hạn sau 10 phút/);
+  assert.match(readySessionLikelyExpiredMessage, /có thể do quá 10 phút/);
+  assert.doesNotMatch(readySessionLikelyExpiredMessage, /đã hết hạn/);
+  assert.equal(avatarCreditMessage("RUNTIME_READY_TTL_EXPIRED", true), readySessionExpiredMessage);
 });
