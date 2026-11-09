@@ -1,5 +1,6 @@
 import type { ApiEnvelope } from "../types";
 import { SESSION_AND_FEATURE_CODES } from "../features/avatar-connections/messages";
+import { MEDIA_ORDER_ERROR_CODES } from "../features/media-orders/model";
 
 export function httpErrorMessage(status: number): string {
   switch (status) {
@@ -27,6 +28,7 @@ export function httpErrorMessage(status: number): string {
 const typedErrorMessages: Record<string, string> = {
   // BYOK avatar: feature routes and the provider codes a session start can return.
   ...SESSION_AND_FEATURE_CODES,
+  ...MEDIA_ORDER_ERROR_CODES,
   DIRECT_INPUT_DISABLED:
     "Phiên AI P0 không nhận nội dung nhập trực tiếp. Bình luận của người xem chỉ đến người dẫn AI sau khi được kiểm duyệt.",
   CHAT_APPROVAL_REQUIRES_DECISION:

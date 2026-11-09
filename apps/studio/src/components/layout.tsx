@@ -36,7 +36,7 @@ function dismissDisclosure(event: KeyboardEvent<HTMLDetailsElement>) {
 const advancedModules = modules.filter(
   (item) =>
     !primaryKeys.has(item.key) &&
-    !["assets", "audit", "command", "stream", "realtime"].includes(item.key),
+    !["assets", "audit", "command", "stream", "realtime", "media-orders"].includes(item.key),
 );
 
 const moduleHeaderArt: Partial<Record<BackendModuleKey, string>> = {
@@ -54,13 +54,23 @@ export function Sidebar({
   connection,
   canOperate,
   accountControls,
+  showMediaOrders = false,
 }: {
   activeModule: BackendModuleKey;
   onSelect: (key: BackendModuleKey) => void;
   connection: ConnectionMode;
   canOperate: boolean;
   accountControls?: ReactNode;
+  /** Only when the API says media orders are on (GET .../media-orders/config). */
+  showMediaOrders?: boolean;
 }) {
+  const navigation = showMediaOrders
+    ? [
+        ...primaryNavigation.slice(0, 3),
+        { key: "media-orders" as const, label: "Đặt ảnh/video" },
+        ...primaryNavigation.slice(3),
+      ]
+    : primaryNavigation;
   const moduleNavRef = useRef<HTMLElement>(null);
 
   // On narrow screens the primary tabs live in a horizontal scroller; keep the active tab inside
@@ -90,7 +100,7 @@ export function Sidebar({
 
       <div className="sidebar-navigation-region">
         <nav ref={moduleNavRef} className="module-nav" aria-label="Điều hướng Studio LIVENTO">
-          {primaryNavigation.map((navigationItem) => {
+          {navigation.map((navigationItem) => {
             const item = modules.find((module) => module.key === navigationItem.key);
             if (!item) return null;
             const Icon = moduleIcons[navigationItem.key];

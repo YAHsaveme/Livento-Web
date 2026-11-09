@@ -16,6 +16,7 @@ import { createLiveCreditsApi } from "./api/liveCredits";
 import { createWalletApi } from "./api/wallet";
 import { createMerchantOutcomesApi } from "./api/merchantOutcomes";
 import { createOrderTrackingApi } from "./api/orderTracking";
+import { createMediaOrdersApi } from "./api/mediaOrders";
 import { createProductIntakeApi } from "./api/productIntake";
 import { createAvatarConnectionsApi } from "./api/avatarConnections";
 import { createAnalyticsApi } from "./api/analytics";
@@ -43,6 +44,7 @@ export interface LiventoApi
     ReturnType<typeof createWalletApi>,
     ReturnType<typeof createMerchantOutcomesApi>,
     ReturnType<typeof createOrderTrackingApi>,
+    ReturnType<typeof createMediaOrdersApi>,
     ReturnType<typeof createProductIntakeApi>,
     ReturnType<typeof createAvatarConnectionsApi>,
     ReturnType<typeof createAnalyticsApi>,
@@ -70,6 +72,7 @@ export class LiventoApi extends ApiTransport {
       createWalletApi(this),
       createMerchantOutcomesApi(this),
       createOrderTrackingApi(this),
+      createMediaOrdersApi(this),
       createProductIntakeApi(this),
       createAvatarConnectionsApi(this),
       createAnalyticsApi(this),
