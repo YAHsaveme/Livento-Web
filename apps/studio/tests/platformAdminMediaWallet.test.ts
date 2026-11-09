@@ -771,3 +771,241 @@ test("review: history messages are cut at 2000 Unicode code points, not UTF-16 u
   assert.equal(Array.from(order.history[0].message).length, 2000);
   assert.equal(order.history[0].message.length, 4000);
 });
+
+// ---- internal order notes, plan management and the audit rows viewer ----
+import * as plansC from "../src/features/platform-admin/planAdminContracts.ts";
+import { createPlansApi } from "../src/features/platform-admin/planAdminApi.ts";
+import { createMockPlansApi } from "../src/features/platform-admin/planAdminMock.ts";
+import * as auditC from "../src/features/platform-admin/auditRowsContracts.ts";
+import { readAuditRows } from "../src/features/platform-admin/client.ts";
+
+const rawPlan = (patch: Record<string, unknown> = {}) => ({
+  code: "pro",
+  name: "Chuyên nghiệp",
+  description: "",
+  amount_vnd: 399000,
+  original_amount_vnd: 399000,
+  product_kind: "plan",
+  billing_period_unit: "day",
+  billing_period_count: 30,
+  validity_days: 30,
+  live_minutes: 300,
+  photo_units: 30,
+  video_units: 3,
+  validity_seconds: 2592000,
+  benefit_groups: [],
+  badge: "",
+  value_note: "",
+  cta_label: "Mua gói",
+  is_active: true,
+  is_featured: false,
+  checkout_enabled: true,
+  sort_order: 3,
+  eligibility_rank: null,
+  created_at: at,
+  updated_at: "2026-11-09T02:00:00.123456Z",
+  ...patch,
+});
+
+test("notes: parse oldest-first list, 201 envelope, and refuse a bad shape", () => {
+  const note = { id: 5, author: "op-1", text: "Khách cần gấp", created_at: at };
+  assert.deepEqual(orders.parseNoteList({ success: true, data: { notes: [note] } }), [note]);
+  assert.deepEqual(orders.parseNoteEnvelope({ success: true, data: note }), note);
+  assert.throws(() => orders.parseNoteList({ success: true, data: {} }));
+  assert.throws(() => orders.parseNoteEnvelope({ success: true, data: { ...note, id: "x" } }));
+  assert.equal(orders.noteToSend("   "), "");
+  assert.equal(orders.noteToSend("  ok  "), "ok");
+  assert.equal(orders.noteToSend("a".repeat(2001)), "");
+  assert.equal(orders.noteToSend("\u{1F600}".repeat(2000)), "\u{1F600}".repeat(2000));
+});
+
+test("notes API: GET and POST the notes path, 403 shows a clear message", async () => {
+  const note = { id: 1, author: "op", text: "x", created_at: at };
+  const api = createMediaOrdersApi(token);
+  const calls = await withFetch(
+    [
+      { body: ok({ notes: [note] }) },
+      { status: 201, body: ok(note) },
+      { status: 403, body: { error: { code: "PLATFORM_ADMIN_INSUFFICIENT_SCOPE" } } },
+    ],
+    async () => {
+      assert.equal((await api.listNotes(orderId, new AbortController().signal)).length, 1);
+      assert.equal((await api.addNote(orderId, "x")).id, 1);
+      await assert.rejects(api.addNote(orderId, "y"), (e) => {
+        assert.match(mediaOrderErrorText(e), /chưa được cấp quyền/);
+        return true;
+      });
+    },
+  );
+  assert.match(calls[0].url, new RegExp(`/media-orders/${orderId}/notes$`));
+  assert.equal(calls[1].init.method, "POST");
+  assert.deepEqual(JSON.parse(String(calls[1].init.body)), { text: "x" });
+  const mock = createMockMediaOrdersApi();
+  await mock.addNote(orderId, "a");
+  assert.equal((await mock.listNotes(orderId, new AbortController().signal)).length, 1);
+});
+
+test("plans: parse list and conflict body; form validation, patch and price check", () => {
+  const plan = plansC.parsePlan(rawPlan());
+  assert.equal(plan.updated_at, "2026-11-09T02:00:00.123456Z");
+  assert.equal(plansC.parsePlanList({ items: [rawPlan()] }).length, 1);
+  assert.throws(() => plansC.parsePlan(rawPlan({ amount_vnd: "399000" })));
+  assert.equal(plansC.conflictPlan({ current: rawPlan() })?.code, "pro");
+  assert.equal(plansC.conflictPlan({}), null);
+  const form = plansC.planToForm(plan);
+  assert.equal(plansC.planFormProblem(form, "edit"), "");
+  assert.deepEqual(plansC.planPatchFromForm(plan, form), {});
+  const patch = plansC.planPatchFromForm(plan, {
+    ...form,
+    amount_vnd: "299000",
+    name: " Chuyên nghiệp ",
+  });
+  assert.deepEqual(patch, { amount_vnd: 299000 });
+  assert.ok(plansC.priceChanged(patch));
+  assert.match(plansC.planFormProblem({ ...form, amount_vnd: "-1" }, "edit"), /Giá/);
+  assert.match(plansC.planFormProblem({ ...form, validity_days: "366" }, "edit"), /ngày/);
+  assert.equal(plansC.planFormProblem({ ...form, validity_days: "0" }, "edit", false), "");
+  assert.match(plansC.planFormProblem({ ...form, code: "Pro" }, "create"), /Mã gói/);
+  assert.equal(plansC.planFormProblem({ ...form, code: "pro-3" }, "create"), "");
+  const body = plansC.planCreateBody({ ...form, code: "pro-3", copy_entitlements_from: "pro" });
+  assert.equal(body.validity_days, 30);
+  assert.equal(body.copy_entitlements_from, "pro");
+  assert.equal("is_active" in body, false);
+  const month = plansC.parsePlan(rawPlan({ billing_period_unit: "month", validity_days: 0 }));
+  const monthForm = { ...plansC.planToForm(month), validity_days: "9" };
+  assert.equal("validity_days" in plansC.planPatchFromForm(month, monthForm), false);
+});
+
+test("plans API: list, create, patch with expected_updated_at, conflict and error texts", async () => {
+  const plan = plansC.parsePlan(rawPlan());
+  const api = createPlansApi(token);
+  const calls = await withFetch(
+    [
+      { body: { items: [rawPlan()] } },
+      {
+        status: 201,
+        body: rawPlan({ code: "new-plan", is_active: false, checkout_enabled: false }),
+      },
+      { body: rawPlan({ name: "B" }) },
+      { status: 409, body: { error: { code: "PLAN_VERSION_CONFLICT" }, current: rawPlan() } },
+      { status: 422, body: { error: { code: "PLAN_INVALID", field: "amount_vnd" } } },
+      { status: 404, body: { error: { code: "PLANS_UNAVAILABLE" } } },
+    ],
+    async () => {
+      assert.equal((await api.list(new AbortController().signal)).length, 1);
+      const form = { ...plansC.emptyPlanForm, code: "new-plan", name: "N" };
+      assert.equal((await api.create(form)).is_active, false);
+      await api.update(plan, { name: "B" });
+      await assert.rejects(api.update(plan, { name: "C" }), (e) => {
+        assert.ok(e instanceof plansC.PlanApiError);
+        assert.equal(e.status, 409);
+        assert.equal(e.current?.code, "pro");
+        assert.equal(plansC.planErrorText(e), "Gói vừa được người khác sửa, tải lại");
+        return true;
+      });
+      await assert.rejects(api.update(plan, { amount_vnd: -5 }), (e) => {
+        assert.match(plansC.planErrorText(e), /Giá/);
+        return true;
+      });
+      await assert.rejects(api.list(new AbortController().signal), (e) => {
+        assert.equal((e as plansC.PlanApiError).status, 404); // the screen turns this into "not enabled"
+        return true;
+      });
+    },
+  );
+  assert.match(calls[0].url, /\/platform-admin\/plans$/);
+  assert.equal(calls[1].init.method, "POST");
+  assert.equal(calls[2].init.method, "PATCH");
+  assert.match(calls[2].url, /\/platform-admin\/plans\/pro$/);
+  assert.deepEqual(JSON.parse(String(calls[2].init.body)), {
+    name: "B",
+    expected_updated_at: "2026-11-09T02:00:00.123456Z",
+  });
+  const mock = createMockPlansApi();
+  const [first] = await mock.list(new AbortController().signal);
+  await mock.update(first, { name: "Z" });
+  await assert.rejects(mock.update(first, { name: "again" }), { status: 409 });
+});
+
+test("audit rows: parse, query string bounds, filter problems and paged read", async () => {
+  const row = {
+    id: orderId,
+    recorded_at: at,
+    subject_id: null,
+    route: "plans",
+    outcome: "denied",
+    event_count: 1,
+    window_from: null,
+    window_to: null,
+    page_limit: null,
+    page_offset: null,
+  };
+  const page = auditC.parseAuditRows({
+    items: [row],
+    limit: 25,
+    offset: 0,
+    has_more: true,
+    next_offset: 25,
+  });
+  assert.equal(page.has_more, true);
+  assert.equal(page.items[0].subject_id, null);
+  assert.throws(() =>
+    auditC.parseAuditRows({ items: [{ ...row, event_count: "1" }], limit: 25, offset: 0 }),
+  );
+  const query = {
+    operator: "",
+    route: "plans",
+    outcome: "denied",
+    from: "2026-11-01",
+    to: "2026-11-08",
+    limit: 25,
+    offset: 50,
+  };
+  const now = new Date("2026-11-09T00:00:00Z");
+  const qs = new URLSearchParams(auditC.auditRowsQueryString(query, now));
+  assert.equal(qs.get("limit"), "25");
+  assert.equal(qs.get("offset"), "50");
+  assert.equal(qs.get("route"), "plans");
+  assert.equal(qs.get("outcome"), "denied");
+  assert.equal(qs.get("from"), "2026-10-31T17:00:00.000Z"); // 00:00 Vietnam time
+  assert.equal(qs.get("to"), "2026-11-08T17:00:00.000Z");
+  assert.equal(qs.has("operator"), false);
+  const future = new URLSearchParams(
+    auditC.auditRowsQueryString({ ...query, to: "2026-11-30" }, now),
+  );
+  assert.equal(future.get("to"), "2026-11-09T00:00:00.000Z"); // never later than now
+  assert.match(auditC.auditFilterProblem({ ...query, operator: "nope" }), /UUID/);
+  assert.match(auditC.auditFilterProblem({ ...query, route: "Bad Route" }), /Khu vực/);
+  assert.match(
+    auditC.auditFilterProblem({ ...query, from: "2026-11-09", to: "2026-11-01" }),
+    /Ngày/,
+  );
+  assert.equal(auditC.auditFilterProblem(query), "");
+  const calls = await withFetch(
+    [{ body: { items: [row], limit: 25, offset: 0, has_more: false, next_offset: null } }],
+    async () => {
+      const read = await readAuditRows(
+        token,
+        { ...query, offset: 0 },
+        new AbortController().signal,
+      );
+      assert.equal(read.items.length, 1);
+    },
+  );
+  assert.match(calls[0].url, /\/platform-admin\/audit\/rows\?/);
+  assert.equal(calls[0].init.method, "GET");
+});
+
+test("new screens: wired to the navigation and the dashboard, no legacy word", () => {
+  const nav = source("AdminNavigation.tsx");
+  assert.match(nav, /\["plans", "Gói"\]/);
+  assert.match(nav, /\["audit-rows", "Nhật ký chi tiết"\]/);
+  const dash = source("PlatformAdminDashboard.tsx");
+  assert.match(dash, /activeView === "plans"/);
+  assert.match(dash, /activeView === "audit-rows"/);
+  const files = ["views/PlansView.tsx", "views/AuditRowsView.tsx", "views/MediaOrderNotes.tsx"];
+  for (const file of [...files, "planAdminContracts.ts"])
+    assert.doesNotMatch(source(file), /credit/i, file);
+  assert.match(source("views/MediaOrderNotes.tsx"), /maxLength=\{maxNoteChars\}/);
+  assert.match(source("views/PlansView.tsx"), /showModal\(\)/);
+});

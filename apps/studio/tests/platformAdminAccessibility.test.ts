@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { parseAdminSessionCosts } from "../src/features/platform-admin/sessionCostContracts.ts";
 import { parseRevenuePlans } from "../src/features/platform-admin/revenuePlansContracts.ts";
 import { parseTeamOrderPage } from "../src/features/platform-admin/mediaOrderContracts.ts";
+import { parsePlanList } from "../src/features/platform-admin/planAdminContracts.ts";
+import { parseAuditRows } from "../src/features/platform-admin/auditRowsContracts.ts";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createRequire, stripTypeScriptTypes } from "node:module";
@@ -1284,6 +1286,7 @@ function navigationKeyboardHarness(
     "overview",
     "revenue",
     "media-orders",
+    "plans",
     "users",
     "merchants",
     "customer-care",
@@ -1301,6 +1304,7 @@ function navigationKeyboardHarness(
     "authoring-settings",
     "data-quality",
     "audit-security",
+    "audit-rows",
   ]);
   assert.match(navigation, /items\.some\(\(\[included\]\) => included === id\)/);
   assert.match(navigation, /<option key=\{id\} value=\{id\}>\s*\{label\}/);
@@ -1486,6 +1490,8 @@ test("M8 synthetic route fixtures satisfy the real delivered contracts for every
     overview: contracts.parseAdminOverview,
     revenue: contracts.parseAdminRevenue,
     "revenue/orders": contracts.parseAdminRevenueOrders,
+    plans: parsePlanList,
+    "audit/rows": parseAuditRows,
     "revenue/plans": parseRevenuePlans,
     "media-orders": parseTeamOrderPage,
     "costs/sessions": parseAdminSessionCosts,

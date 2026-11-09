@@ -132,6 +132,8 @@ const endpoints = [
   "revenue/orders",
   "revenue/plans",
   "media-orders",
+  "plans",
+  "audit/rows",
   "costs/sessions",
   "users",
   "merchants",
@@ -736,6 +738,50 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
             : outbox(3, 1, 120, 2, 4),
       };
     },
+    plans: () => ({
+      items: zero
+        ? []
+        : ["free", "starter", "pro"].map((code, index) => ({
+            code,
+            name: `Gói ${code}`,
+            description: "",
+            amount_vnd: index * 199000,
+            original_amount_vnd: index * 199000,
+            product_kind: "plan",
+            billing_period_unit: "day",
+            validity_days: 30,
+            live_minutes: index * 120,
+            photo_units: index * 10,
+            video_units: index,
+            is_active: true,
+            is_featured: false,
+            checkout_enabled: index > 0,
+            sort_order: index + 1,
+            updated_at: from,
+          })),
+    }),
+    "audit/rows": () => ({
+      window: { from, to },
+      items: zero
+        ? []
+        : Array.from({ length: Math.min(limit, 30 - offset) }, (_, index) => ({
+            id: `7d000000-0000-4000-8000-${String(offset + index).padStart(12, "0")}`,
+            recorded_at: new Date(Date.parse(to) - (offset + index) * 1000).toISOString(),
+            subject_id: id(3),
+            route: index % 2 ? "plans" : "media-orders",
+            outcome: index % 2 ? "denied" : "allowed",
+            event_count: 1,
+            window_from: null,
+            window_to: null,
+            page_limit: null,
+            page_offset: null,
+          })),
+      limit,
+      offset,
+      has_more: !zero && offset + limit < 30,
+      next_offset: !zero && offset + limit < 30 ? offset + limit : null,
+      observed_at: to,
+    }),
     "audit-security": () => ({
       ...paged,
       total_events: zero ? 0 : 50,

@@ -1,5 +1,5 @@
 import type { MediaOrdersApi } from "./mediaOrdersApi.ts";
-import { parseTeamOrder, type TeamOrder } from "./mediaOrderContracts.ts";
+import { parseTeamOrder, type MediaNote, type TeamOrder } from "./mediaOrderContracts.ts";
 
 // Preview and test double: a tiny in-memory queue with the same transitions the server allows.
 const at = "2026-11-09T02:00:00Z";
@@ -45,6 +45,7 @@ export function createMockMediaOrdersApi(): MediaOrdersApi {
     orders = orders.map((o) => (o.id === id ? next : o));
     return next;
   };
+  const notes: Record<string, MediaNote[]> = {};
   return {
     list: async (q) => ({
       orders: orders.filter(
@@ -69,5 +70,16 @@ export function createMockMediaOrdersApi(): MediaOrdersApi {
       change(id, { status: decision === "accept" ? "redo_in_progress" : "delivered" }),
     refund: async (id, reason) =>
       change(id, { status: "refunded", refund_reason: reason, refund_state: "done" }),
+    listNotes: async (id) => notes[id] ?? [],
+    addNote: async (id, text) => {
+      const note = {
+        id: (notes[id]?.length ?? 0) + 1,
+        author: "preview-operator",
+        text,
+        created_at: at,
+      };
+      notes[id] = [...(notes[id] ?? []), note];
+      return note;
+    },
   };
 }

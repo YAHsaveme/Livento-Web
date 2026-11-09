@@ -1,8 +1,11 @@
 import { adminBase } from "./client.ts";
 import { hasPlatformClaim } from "./session.ts";
 import {
+  parseNoteEnvelope,
+  parseNoteList,
   parseTeamOrderEnvelope,
   parseTeamOrderPage,
+  type MediaNote,
   resultFileProblem,
   type TeamOrder,
   type TeamOrderPage,
@@ -34,6 +37,9 @@ export interface MediaOrdersApi {
   deliver(id: string, note: string): Promise<TeamOrder>;
   decideFix(id: string, decision: "accept" | "reject", reason: string): Promise<TeamOrder>;
   refund(id: string, reason: string): Promise<TeamOrder>;
+  /** Internal team notes, oldest first. Never visible to customers. */
+  listNotes(id: string, signal: AbortSignal): Promise<MediaNote[]>;
+  addNote(id: string, text: string): Promise<MediaNote>;
 }
 
 export class MediaOrderError extends Error {
@@ -152,6 +158,12 @@ export function createMediaOrdersApi(token: string): MediaOrdersApi {
     decideFix: (orderId, decision, reason) =>
       order(`/${id(orderId)}/fix-decision`, { decision, ...(reason ? { reason } : {}) }),
     refund: (orderId, reason) => order(`/${id(orderId)}/refund`, { reason }),
+    async listNotes(orderId, signal) {
+      return parseNoteList(await call(token, "GET", `/${id(orderId)}/notes`, undefined, signal));
+    },
+    async addNote(orderId, text) {
+      return parseNoteEnvelope(await call(token, "POST", `/${id(orderId)}/notes`, { text }));
+    },
     async uploadResults(target, files, onProgress) {
       // Check every file first so nothing is uploaded when one of them cannot be accepted.
       if (files.length < 1 || files.length > maxResultFiles)

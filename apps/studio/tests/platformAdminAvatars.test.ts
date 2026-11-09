@@ -451,7 +451,14 @@ test("the screen is wired for every admin, hides provider_ref outside the form, 
   const nav = source("AdminNavigation.tsx");
   assert.ok(
     nav.includes(
-      `pick("avatars", "account", "authoring-settings", "data-quality", "audit-security")`,
+      `pick(
+      "avatars",
+      "account",
+      "authoring-settings",
+      "data-quality",
+      "audit-security",
+      "audit-rows",
+    )`,
     ),
   );
   assert.ok(nav.indexOf('"avatars"') < nav.indexOf('"audit-security"'));
