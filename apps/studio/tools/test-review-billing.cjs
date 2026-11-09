@@ -1,4 +1,4 @@
-// WEB 4/8: real Credit and payment-history components against synthetic API responses.
+// WEB 4/8: real balance and payment-history components against synthetic API responses.
 const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
@@ -7,9 +7,8 @@ const { chromium } = require("playwright");
 const cwd = path.resolve(__dirname, "..");
 const origin = "http://127.0.0.1:46218";
 const tenantID = "72000000-0000-4000-8000-000000000002";
-const serverCtaLabel = "Nạp phút từ danh mục máy chủ";
-const serverPackName = "Nạp 60 phút";
-const topupAccessibleName = `${serverCtaLabel}: ${serverPackName}`;
+const serverPackName = "Ảnh 10";
+const planAccessibleName = `Chọn gói ${serverPackName}`;
 const server = spawn(
   process.execPath,
   [
@@ -61,23 +60,27 @@ server.stderr.on("data", (value) => {
       let historyReads = 0;
       await page.route("**/api/v1/**", (route) => {
         const pathname = new URL(route.request().url()).pathname;
-        if (pathname.endsWith("/customer/topups"))
+        if (pathname.endsWith("/customer/plans"))
           return route.fulfill({
             json: [
               {
-                id: "pack-60",
-                code: "day-60m",
+                id: "plan-img10",
+                code: "img10",
                 name: serverPackName,
-                description: "Phút live bổ sung",
-                product_kind: "topup",
+                description: "Gói tạo ảnh",
+                product_kind: "plan",
                 checkout_enabled: true,
-                cta_label: serverCtaLabel,
-                live_credit_minutes: 60,
-                amount_vnd: 79000,
-                credit_validity_seconds: 86400,
+                live_minutes: 0,
+                photo_units: 10,
+                video_units: 0,
+                amount_vnd: 50000,
+                credit_validity_seconds: 2592000,
               },
             ],
           });
+        // The wallet route answers 503: the page must say so instead of showing zeros.
+        if (pathname === `/api/v1/workspaces/${tenantID}/wallet`)
+          return route.fulfill({ status: 503, json: { error: { code: "WALLET_UNAVAILABLE" } } });
         if (pathname === `/api/v1/workspaces/${tenantID}/billing/orders`) {
           historyReads++;
           return route.fulfill({
@@ -99,21 +102,18 @@ server.stderr.on("data", (value) => {
         return route.fulfill({ status: 404, json: { error: "unexpected fixture route" } });
       });
       await page.goto(origin + "/tools/fixtures/review-billing.html", { waitUntil: "networkidle" });
-      const topup = page
+      const buy = page
         .locator("#nap-them-credit")
-        .getByRole("link", { name: topupAccessibleName, exact: true });
-      await topup.waitFor();
-      assert.equal(await topup.count(), 1);
-      assert.equal(await topup.innerText(), serverCtaLabel);
-      assert.equal(await topup.getAttribute("aria-label"), topupAccessibleName);
-      assert.equal(
-        await topup.getAttribute("href"),
-        `/thanh-toan?plan=day-60m&workspace=${tenantID}`,
-      );
+        .getByRole("link", { name: planAccessibleName, exact: true });
+      await buy.waitFor();
+      assert.equal(await buy.count(), 1);
+      assert.equal(await buy.innerText(), "Chọn gói");
+      assert.equal(await buy.getAttribute("href"), `/thanh-toan?plan=img10&workspace=${tenantID}`);
+      await page.getByText("Chưa xem được số dư lúc này", { exact: false }).waitFor();
       const history = page.locator("#billing-history");
-      await history.getByText("Đang chờ cộng 60 credit.", { exact: false }).waitFor();
-      await history.getByText("Chưa cộng được 60 credit.", { exact: false }).waitFor();
-      await history.getByText("Đã cộng 60 credit.", { exact: true }).waitFor();
+      await history.getByText("Đang chờ cộng 60 phút.", { exact: false }).waitFor();
+      await history.getByText("Chưa cộng được 60 phút.", { exact: false }).waitFor();
+      await history.getByText("Đã cộng 60 phút.", { exact: true }).waitFor();
       assert.equal(await history.getByRole("link", { name: "Liên hệ hỗ trợ đối soát" }).count(), 2);
       assert.equal(await history.getByText(/Không thanh toán lại/).count(), 2);
       const initialHistoryReads = historyReads;
@@ -122,7 +122,7 @@ server.stderr.on("data", (value) => {
         () =>
           !document.querySelector('[role="status"]')?.textContent?.includes("Đang tải giao dịch"),
       );
-      await history.getByText("Đã cộng 60 credit.", { exact: true }).waitFor();
+      await history.getByText("Đã cộng 60 phút.", { exact: true }).waitFor();
       assert.equal(historyReads, initialHistoryReads + 1);
       assert.deepEqual(errors, []);
       await page.screenshot({
@@ -130,7 +130,7 @@ server.stderr.on("data", (value) => {
         fullPage: true,
       });
       console.log(
-        `PASS review billing ${width}: server CTA "${serverCtaLabel}" preserves checkout plan and workspace; paid history distinguishes pending, failed and granted; manual refresh`,
+        `PASS review billing ${width}: plan CTA "${planAccessibleName}" preserves checkout plan and workspace; paid history distinguishes pending, failed and granted; manual refresh`,
       );
       await page.close();
     }

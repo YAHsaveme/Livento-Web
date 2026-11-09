@@ -5,7 +5,7 @@ import { ApiError } from "../../api/errors";
 import { describeOrder, orderLookupErrorView, type OrderView } from "../../customer/billingText";
 import { customerApi } from "../../customer/api";
 import { formatVND } from "../../customer/format";
-import type { PaymentOrder } from "../../customer/types";
+import type { PaymentOrder, ServicePlan } from "../../customer/types";
 import { SiteFrame } from "../components/SiteFrame";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { forgetCheckoutOrder } from "../../customer/checkoutAttempt";
@@ -97,13 +97,21 @@ export function PaymentResultPage() {
         // Only the API's own final state frees the key; "?status=cancel" alone may leave the order pending and reusable.
         if (["paid", "failed", "expired"].includes(order.status))
           forgetCheckoutOrder(window.sessionStorage, order.id);
-        const name = await productName(order.plan_code);
+        const plan = await productPlan(order.plan_code);
+        const name = plan?.name || order.plan_code;
+        // After a paid order the balance is read once so the page can say what is left in total.
+        const wallet =
+          order.status === "paid" && order.credit_grant_status !== "pending"
+            ? await api.getWallet(order.tenant_id)
+            : null;
         if (!active) return;
         const next = describeOrder(order, {
           cancelled,
           waitedMs:
             polls >= maxPolls ? Math.max(180_000, Date.now() - startedAt) : Date.now() - startedAt,
           productName: name,
+          plan,
+          wallet: wallet?.kind === "ready" ? wallet.wallet : null,
           workspaceName: (await api.listWorkspaces().catch(() => [])).find(
             (workspace) => workspace.id === order.tenant_id,
           )?.name,
@@ -122,7 +130,7 @@ export function PaymentResultPage() {
             { label: "Liên hệ hỗ trợ", href: "/lien-he" },
           ];
         }
-        if (order.credit_grant_status === "granted") {
+        if (order.status === "paid" && order.credit_grant_status !== "pending") {
           try {
             window.localStorage.setItem("livento.credit.updated", String(Date.now()));
           } catch {
@@ -201,22 +209,22 @@ export function PaymentResultPage() {
   );
 }
 
-let nameCache: Map<string, string> | null = null;
+let planCache: Map<string, ServicePlan> | null = null;
 
-/** The name the customer knows the product by (plan or top-up pack); the code when the lists cannot be read. */
-async function productName(code: string): Promise<string> {
-  if (!nameCache) {
-    nameCache = new Map();
+/** The plan or top-up pack that was bought (its name and its three numbers); null when the lists cannot be read. */
+async function productPlan(code: string): Promise<ServicePlan | null> {
+  if (!planCache) {
+    planCache = new Map();
     try {
       const [plans, topups] = await Promise.all([
         customerApi.listPlans(),
-        customerApi.listTopups(),
+        customerApi.listTopups().catch(() => [] as ServicePlan[]),
       ]);
-      for (const item of [...plans, ...topups]) nameCache.set(item.code, item.name);
+      for (const item of [...plans, ...topups]) planCache.set(item.code, item);
     } catch {
-      nameCache = null;
-      return code;
+      planCache = null;
+      return null;
     }
   }
-  return nameCache.get(code) || code;
+  return planCache.get(code) ?? null;
 }

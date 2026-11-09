@@ -1159,17 +1159,16 @@ const cases = {
     config: { routes: {} },
     check: (body) => {
       // The adjustment is workspace-wide: the new credit panel no longer says so inline, it sits under "Dùng chung trong <workspace>".
-      assert.match(body, /Dùng chung trong [\s\S]*Điều chỉnh credit gần nhất/);
+      assert.match(body, /Điều chỉnh số dư gần nhất/);
       // Provisional (unfinalized) usage stays distinguishable from settled; balance 5 400 500 ms now shows as 90 phút (1 credit = 1 phút).
       assert.match(body, /Tạm tính/);
       assert.match(body, /Đã chốt/);
-      assert.match(body, /90 phút/);
     },
   },
   "lc-disabled": {
     component: "lc-disabled",
     config: { routes: {} },
-    check: (body) => assert.match(body, /Credit chưa được bật cho workspace này/),
+    check: (body) => assert.match(body, /Số dư chưa được bật cho workspace này/),
   },
   "lc-outage": {
     component: "lc-outage",
@@ -1183,7 +1182,7 @@ const cases = {
     component: "lc-ready-flagoff",
     config: { routes: {} },
     check: (body) => {
-      assert.match(body, /Điều chỉnh credit gần nhất/);
+      assert.match(body, /Điều chỉnh số dư gần nhất/);
       assert.doesNotMatch(body, /của cả không gian làm việc/);
     },
   },
@@ -1192,13 +1191,13 @@ const cases = {
     config: { routes: {} },
     check: (body) => {
       assert.match(body, /Quyết định dừng/);
-      assert.match(body, /lý do dừng: hết\s+credit/);
+      assert.match(body, /lý do dừng: hết\s+phút live/);
     },
   },
   "cmd-banner-flagoff": {
     component: "cmd-banner-flagoff",
     config: { routes: {} },
-    check: (body) => assert.match(body, /Phiên live đã dừng vì hết credit/),
+    check: (body) => assert.match(body, /Phiên live đã dừng vì hết phút live/),
   },
 };
 

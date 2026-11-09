@@ -3,7 +3,7 @@ import { SESSION_AND_FEATURE_CODES } from "../avatar-connections/messages.ts";
 // Runtime emits this fixed marker inside the existing error text. The API may wrap it.
 // Older Runtime/API releases keep their existing messages when the marker is absent.
 export const lemonSliceCreditMessage =
-  "LemonSlice hết credit nên người dẫn AI chưa thể hoạt động. Hãy liên hệ quản trị viên để nạp credit LemonSlice rồi chuẩn bị lại phiên.";
+  "LemonSlice đã hết hạn mức nên người dẫn AI chưa thể hoạt động. Hãy liên hệ quản trị viên để nạp thêm LemonSlice rồi chuẩn bị lại phiên.";
 export const readySessionLikelyExpiredMessage =
   "Phiên chuẩn bị đã dừng trước khi lên sóng, có thể do quá 10 phút chưa phát. Hãy tạo lại phiên để chuẩn bị lại.";
 export const readySessionExpiredMessage =

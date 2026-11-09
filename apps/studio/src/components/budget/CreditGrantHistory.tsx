@@ -6,7 +6,7 @@ import type { PaymentOrder } from "../../customer/types";
 
 type Page = { orders: Array<PaymentOrder & { plan: string }>; has_more: boolean };
 
-// Only granted orders are proof of credit delivery. This is purchase history, not a full ledger.
+// Only granted orders are proof of delivery. This is purchase history, not a full ledger.
 export function CreditGrantHistory({ tenantID }: { tenantID: string }) {
   const [offset, setOffset] = useState(0);
   const [attempt, setAttempt] = useState(0);
@@ -30,18 +30,18 @@ export function CreditGrantHistory({ tenantID }: { tenantID: string }) {
     return () => controller.abort();
   }, [tenantID, offset, attempt]);
   const granted = page?.orders.filter(
-    (order) => order.status === "paid" && order.credit_grant_status === "granted",
+    (order) => order.status === "paid" && ["granted", "none"].includes(order.credit_grant_status),
   );
   return (
     <section aria-labelledby="credit-grant-history-title">
-      <h3 id="credit-grant-history-title">Lịch sử cộng credit</h3>
+      <h3 id="credit-grant-history-title">Lịch sử cộng số dư</h3>
       <p className="budget-caption">
-        Các đơn thanh toán đã cộng credit. Điều chỉnh khác hiển thị riêng bên dưới.
+        Các đơn thanh toán đã cộng số dư. Điều chỉnh khác hiển thị riêng bên dưới.
       </p>
-      {!page && !error && <p role="status">Đang tải lịch sử cộng credit…</p>}
+      {!page && !error && <p role="status">Đang tải lịch sử cộng số dư…</p>}
       {error && (
         <p>
-          Chưa tải được lịch sử cộng credit.{" "}
+          Chưa tải được lịch sử cộng số dư.{" "}
           <button type="button" onClick={() => setAttempt((value) => value + 1)}>
             Thử lại
           </button>
@@ -52,14 +52,18 @@ export function CreditGrantHistory({ tenantID }: { tenantID: string }) {
           <ul>
             {granted.map((order) => (
               <li key={order.id}>
-                <strong>+{formatCredit(order.credit_grant_ms)} credit</strong> ·{" "}
-                {formatVND(order.amount_vnd)} ·{" "}
+                <strong>
+                  {order.credit_grant_ms > 0
+                    ? `+${formatCredit(order.credit_grant_ms)} phút`
+                    : `Gói ${order.plan_code}`}
+                </strong>{" "}
+                · {formatVND(order.amount_vnd)} ·{" "}
                 {new Date(order.paid_at || order.created_at).toLocaleString("vi-VN")}
               </li>
             ))}
           </ul>
         ) : (
-          <p>Chưa có đơn đã cộng credit trong trang này.</p>
+          <p>Chưa có đơn đã cộng số dư trong trang này.</p>
         ))}
       {page && (offset > 0 || page.has_more) && (
         <div className="button-row">
