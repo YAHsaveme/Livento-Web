@@ -310,8 +310,8 @@ export const emptyForm = (type: OrderType): OrderForm => ({
   must_avoid_notes: "",
 });
 
-// Tab, newline and carriage return are fine; other control characters are rejected by the API.
-const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+// Same as the API (unicode.IsControl): only tab and newline pass; CR and C1 (U+0080-U+009F) are rejected.
+const CONTROL_CHARS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/;
 export const hasControlChars = (s: string): boolean => CONTROL_CHARS.test(s);
 export const CONTROL_CHARS_TEXT = "Nội dung có ký tự đặc biệt không hợp lệ. Hãy xóa rồi nhập lại.";
 

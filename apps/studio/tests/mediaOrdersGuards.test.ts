@@ -11,6 +11,9 @@ import { createMediaOrdersApi } from "../src/api/mediaOrders.ts";
 test("control characters are caught before sending", () => {
   assert.equal(hasControlChars("a\tb\nc"), false);
   assert.equal(hasControlChars("a\u0007b"), true);
+  for (const bad of ["a\rb", "a\u0085b", "a\u009bb", "a\u007fb"]) {
+    assert.equal(hasControlChars(bad), true, JSON.stringify(bad));
+  }
   const f = { ...emptyForm("photo"), product_name: "A", product_type: "B", style_notes: "x\u0000" };
   assert.ok(validateOrder("photo", f, 1, 1, parseConfig({ enabled: true })).style_notes);
 });

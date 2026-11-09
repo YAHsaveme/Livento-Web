@@ -174,6 +174,11 @@ function UploadPicker({
           e.target.value = "";
         }}
       />
+      {maxFiles <= 0 && (
+        <small className="media-orders__warn">
+          Đơn đã đủ số ảnh tối đa nên không thể thêm ảnh. Bạn vẫn có thể gửi câu trả lời bằng chữ.
+        </small>
+      )}
       {error && <small className="media-orders__error">{error}</small>}
       {uploads.overflow && <small className="media-orders__error">{uploads.overflow}</small>}
       <ul className="media-orders__files">
@@ -577,15 +582,9 @@ function OrderDetail({
   const [reply, setReply] = useState("");
   const [fixing, setFixing] = useState(false);
   const [link, setLink] = useState<{ url: string; name: string } | null>(null);
-  const replyUploads = useUploads(
-    tenantID,
-    config,
-    Math.max(
-      1,
-      (order.order_type === "photo" ? config.maxPhotoInputs : config.maxVideoInputs) -
-        order.files.filter((f) => f.role === "input").length,
-    ),
-  );
+  const replyLimit = order.order_type === "photo" ? config.maxPhotoInputs : config.maxVideoInputs;
+  const replyRoom = Math.max(0, replyLimit - order.files.filter((f) => f.role === "input").length);
+  const replyUploads = useUploads(tenantID, config, replyRoom);
   const [now] = useState(() => Date.now());
 
   useEffect(() => {
@@ -708,11 +707,7 @@ function OrderDetail({
                 label="Ảnh bổ sung (không bắt buộc)"
                 uploads={replyUploads}
                 config={config}
-                maxFiles={Math.max(
-                  1,
-                  (order.order_type === "photo" ? config.maxPhotoInputs : config.maxVideoInputs) -
-                    order.files.filter((f) => f.role === "input").length,
-                )}
+                maxFiles={replyRoom}
               />
               <button type="submit" className="studio-primary-button" disabled={busy}>
                 Gửi câu trả lời
