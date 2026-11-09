@@ -18,7 +18,7 @@ export function CreditSessionSummary({
         session &&
         session.billed_ms !== null && (
           <p>
-            Credit phiên này: {formatCredit(session.billed_ms)} ·{" "}
+            Phút live của phiên này: {formatCredit(session.billed_ms)} ·{" "}
             {session.finalized ? "Đã chốt" : "Tạm tính"}
           </p>
         )
@@ -27,7 +27,7 @@ export function CreditSessionSummary({
           <p>
             Số dư:{" "}
             {state.kind === "ready"
-              ? formatCredit(state.summary.balance_ms) + " credit"
+              ? formatCredit(state.summary.balance_ms) + " phút"
               : state.kind === "loading"
                 ? "Đang tải…"
                 : "Chưa tải được số dư"}
@@ -40,7 +40,7 @@ export function CreditSessionSummary({
         state.summary.balance_ms !== null &&
         state.summary.balance_ms <= 60000 && (
           <p role="status">
-            {state.summary.balance_ms <= 0 ? "Đã hết credit" : "Credit sắp hết"} ·{" "}
+            {state.summary.balance_ms <= 0 ? "Đã hết phút live" : "Phút live sắp hết"} ·{" "}
             <a href="?module=usage#nap-them-credit">Nạp thêm</a>
           </p>
         )}

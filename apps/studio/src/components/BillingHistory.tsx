@@ -88,7 +88,7 @@ export function BillingHistory({
     <div className="billing-history" id="billing-history">
       <Panel title="Lịch sử thanh toán" icon={FileText}>
         <p>
-          Biên nhận giao dịch không phải hóa đơn VAT. Hiệu chỉnh credit không phải hoàn tiền mặt.
+          Biên nhận giao dịch không phải hóa đơn VAT. Hiệu chỉnh số dư không phải hoàn tiền mặt.
         </p>
         {!page && !error && <p role="status">Đang tải giao dịch…</p>}
         {error && (

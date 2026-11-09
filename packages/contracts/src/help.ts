@@ -87,7 +87,7 @@ export const helpArticles: readonly HelpArticle[] = [
     summary: "Chỉ bắt đầu khi phiên, nền tảng và số dư đều sẵn sàng trên màn hình.",
     steps: [
       "Kiểm tra đúng workspace, phiên, Page, Người dẫn AI, sản phẩm và kịch bản.",
-      "Xem số dư credit và tình trạng giọng/avatar đang được cung cấp. Nếu một lựa chọn không khả dụng, kiểm tra thông báo trên màn hình.",
+      "Xem số dư phút, lượt ảnh, lượt video và tình trạng giọng/avatar đang được cung cấp. Nếu một lựa chọn không khả dụng, kiểm tra thông báo trên màn hình.",
       "Nhấn bắt đầu một lần và theo dõi trạng thái. Khi đang chuẩn bị hoặc đang phát, không tạo phiên khác để thay thế chỉ vì thao tác chưa phản hồi ngay.",
     ],
     action: { label: "Mở bảng điều phối", href: routePaths.studio },
@@ -105,16 +105,17 @@ export const helpArticles: readonly HelpArticle[] = [
     action: { label: "Liên hệ hỗ trợ", href: routePaths.contact },
   },
   {
-    id: "credit-live",
+    id: "so-du-live",
     category: "Thanh toán",
-    title: "Xem số dư và credit live",
-    summary: "Credit là thời lượng dùng trong Livento; hãy kiểm tra số dư trước mỗi phiên.",
+    title: "Xem số dư phút live, lượt ảnh và lượt video",
+    summary:
+      "Số dư gồm phút live, lượt ảnh và lượt video, tính riêng; hãy kiểm tra trước mỗi phiên.",
     steps: [
       "Xem số dư trong Studio và kiểm tra gói muốn mua trên trang thanh toán.",
-      "Credit đã dùng và tiền thanh toán là hai thông tin khác nhau. Một điều chỉnh credit không đồng nghĩa với hoàn tiền mặt.",
+      "Số đã dùng và tiền thanh toán là hai thông tin khác nhau. Một điều chỉnh số dư không đồng nghĩa với hoàn tiền mặt.",
       "Nếu thấy số liệu cần kiểm tra, cung cấp mã đơn hoặc mã phiên cho hỗ trợ; không tự suy ra mức phí từ thông báo chưa có đủ dữ liệu.",
     ],
-    action: { label: "Xem gói credit", href: routePaths.checkout },
+    action: { label: "Xem bảng giá", href: routePaths.checkout },
   },
   {
     id: "thanh-toan-dang-cho",
@@ -123,7 +124,7 @@ export const helpArticles: readonly HelpArticle[] = [
     summary: "Kiểm tra trạng thái đơn hiện tại trước khi tạo hoặc thanh toán thêm đơn khác.",
     steps: [
       "Mở lại trang kết quả thanh toán hoặc Lịch sử thanh toán trong Cài đặt workspace.",
-      "Đối chiếu mã đơn, số tiền và trạng thái giao dịch. Không chuyển tiền lần nữa chỉ vì credit chưa xuất hiện ngay.",
+      "Đối chiếu mã đơn, số tiền và trạng thái giao dịch. Không chuyển tiền lần nữa chỉ vì số dư chưa cập nhật ngay.",
       "Nếu trạng thái chưa cập nhật, liên hệ hỗ trợ kèm mã đơn và thời điểm giao dịch; che thông tin ngân hàng không cần thiết trong ảnh gửi kèm.",
     ],
     action: { label: "Kiểm tra lịch sử trong Studio", href: routePaths.studio },

@@ -280,9 +280,9 @@ export function RescueControls({
       }
     >
       <p>
-        Tạm giữ AI dừng lời nói ở điểm an toàn; tín hiệu Facebook Live vẫn tiếp tục phát và credit
-        vẫn được tính khi phiên hoạt động. Chọn Tiếp tục AI để người dẫn nói tiếp, hoặc Kết thúc để
-        dừng phiên.
+        Tạm giữ AI dừng lời nói ở điểm an toàn; tín hiệu Facebook Live vẫn tiếp tục phát và phút
+        live vẫn được tính khi phiên hoạt động. Chọn Tiếp tục AI để người dẫn nói tiếp, hoặc Kết
+        thúc để dừng phiên.
       </p>
       <div className="command-actions">
         <ActionButton

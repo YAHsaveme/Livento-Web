@@ -14,13 +14,12 @@ test("pricing and checkout retain approved policy without numeric marketing prom
     assert.doesNotMatch(read(file), /49[.,]000|30 phút|24 giờ/);
   }
   for (const file of [
-    "../../../apps/studio/src/customer/TopupPacks.tsx",
     "../../../apps/site/components/PlanCredits.tsx",
     "../../../apps/studio/src/site/billing/CheckoutPage.tsx",
   ]) {
     const source = read(file);
     assert.match(source, /trialPolicyText/);
-    assert.match(source, /không cộng dồn, không hoàn tiền/);
+    assert.match(source, /không hoàn tiền/);
     assert.match(source, /(?:packValidityText|validityText|billingPeriodText)\(/);
   }
 });
@@ -62,22 +61,17 @@ test("Studio no-JavaScript fallback discloses the shared account-specific trial 
   assert.doesNotMatch(fallback, /10\s*phút|14\s*ngày/);
 });
 
-test("billing browser fixture proves server CTA and workspace checkout contract", () => {
+test("billing browser fixture proves the plan CTA and workspace checkout contract", () => {
   const gate = readFileSync(
     new URL("../../../apps/studio/tools/test-review-billing.cjs", import.meta.url),
     "utf8",
   );
-  assert.match(gate, /cta_label: serverCtaLabel/);
-  assert.match(gate, /const serverPackName = "Nạp 60 phút"/);
+  assert.match(gate, /const serverPackName = "Ảnh 10"/);
   assert.match(gate, /name: serverPackName/);
-  assert.ok(gate.includes("const topupAccessibleName = `${serverCtaLabel}: ${serverPackName}`;"));
-  assert.match(gate, /name: topupAccessibleName, exact: true/);
-  assert.ok(gate.includes("assert.equal(await topup.count(), 1);"));
-  assert.ok(gate.includes("assert.equal(await topup.innerText(), serverCtaLabel);"));
-  assert.ok(
-    gate.includes('assert.equal(await topup.getAttribute("aria-label"), topupAccessibleName);'),
-  );
-  assert.match(gate, /\/thanh-toan\?plan=day-60m&workspace=\$\{tenantID\}/);
+  assert.ok(gate.includes("const planAccessibleName = `Chọn gói ${serverPackName}`;"));
+  assert.match(gate, /name: planAccessibleName, exact: true/);
+  assert.ok(gate.includes("assert.equal(await buy.count(), 1);"));
+  assert.match(gate, /\/thanh-toan\?plan=img10&workspace=\$\{tenantID\}/);
 });
 
 test("prices are never hard-coded in the contract: they come from the plan API", () => {

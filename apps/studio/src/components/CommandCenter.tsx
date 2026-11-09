@@ -111,18 +111,18 @@ export function CommandCenter({
           {merchantOutcomes ? (
             <>
               <StatusPill label="Quyết định dừng" tone="danger" /> Hệ thống ghi nhận lý do dừng: hết
-              credit. Kết quả kết thúc, đồng bộ trạng thái phiên và dọn dẹp xem ở mục điều khiển cứu
-              hộ.
+              phút live. Kết quả kết thúc, đồng bộ trạng thái phiên và dọn dẹp xem ở mục điều khiển
+              cứu hộ.
             </>
           ) : (
             <>
-              <StatusPill label="Đã dừng" tone="danger" /> Phiên live đã dừng vì hết credit. Thông
-              tin này lấy từ bản ghi của hệ thống.
+              <StatusPill label="Đã dừng" tone="danger" /> Phiên live đã dừng vì hết phút live.
+              Thông tin này lấy từ bản ghi của hệ thống.
             </>
           )}
           {tenantID && (
             <a href={`/?workspace=${encodeURIComponent(tenantID)}#nap-them-credit`}>
-              Nạp thêm credit
+              Mua thêm phút
             </a>
           )}
         </div>

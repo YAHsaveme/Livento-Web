@@ -1,6 +1,7 @@
 import type { BudgetPolicyUpdate, BudgetSummary, LiveCreditState } from "../types";
 import { LiveCreditBlock } from "./budget/LiveCreditBlock";
-import { TopupPacks } from "../customer/TopupPacks";
+import { PricingPlans } from "../customer/PricingPlans";
+import { WalletPanel } from "./WalletPanel";
 import { CreditGrantHistory } from "./budget/CreditGrantHistory";
 // USD policy editors remain in budget/* for operations; merchant views only show consequences.
 export function UsagePanel({
@@ -31,15 +32,14 @@ export function UsagePanel({
           <a href="/lien-he">Liên hệ hỗ trợ</a>
         </div>
       )}
+      <WalletPanel tenantID={tenantID} workspaceName={workspaceName} />
       <LiveCreditBlock
         state={liveCredit}
-        workspaceName={workspaceName}
-        onReload={onReload}
         grantHistory={
           tenantID ? <CreditGrantHistory key={tenantID} tenantID={tenantID} /> : undefined
         }
       />
-      <TopupPacks tenantID={tenantID} />
+      <PricingPlans tenantID={tenantID} />
     </div>
   );
 }

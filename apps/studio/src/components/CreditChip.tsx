@@ -93,7 +93,7 @@ export function CreditChip({
           view.tone === "loading"
             ? view.message
             : view.amount === "—"
-              ? `${view.message}. Mở chi tiết credit`
+              ? `${view.message}. Mở chi tiết số dư`
               : `Số dư ${spokenCredit(view.amount)} phút. Mở chi tiết`
         }
         onFocus={() => {
@@ -118,10 +118,10 @@ export function CreditChip({
         )}
       </button>
       {open && (
-        <div id={id} role="dialog" aria-label="Credit" className="credit-popover">
+        <div id={id} role="dialog" aria-label="Số dư phút live" className="credit-popover">
           <div className="credit-popover-heading">
-            <strong>Credit</strong>
-            <button type="button" aria-label="Đóng chi tiết credit" onClick={() => close(true)}>
+            <strong>Phút live</strong>
+            <button type="button" aria-label="Đóng chi tiết số dư" onClick={() => close(true)}>
               <X size={18} />
             </button>
           </div>
@@ -131,7 +131,7 @@ export function CreditChip({
             <>
               <p className="credit-amount">
                 {view.amount}
-                {view.amount !== "—" && <small> credit</small>}
+                {view.amount !== "—" && <small> phút</small>}
               </p>
               <p className="credit-message">{view.message}</p>
               {view.tone === "error" && (
@@ -154,7 +154,7 @@ export function CreditChip({
             state.summary.outstanding_lease_ms !== null &&
             state.summary.outstanding_lease_ms > 0 && (
               <p>
-                Đang giữ cho phiên: {formatCredit(state.summary.outstanding_lease_ms)} credit. Chưa
+                Đang giữ cho phiên: {formatCredit(state.summary.outstanding_lease_ms)} phút. Chưa
                 phải đã dùng.
               </p>
             )}

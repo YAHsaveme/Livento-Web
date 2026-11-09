@@ -138,8 +138,8 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
     <Panel title="Lịch sử và báo cáo live" icon={History}>
       <div className="session-history">
         <p>
-          Xem thời lượng, credit và kết quả đã được ghi nhận theo từng phiên. Ngày và giờ hiển thị
-          theo giờ Việt Nam (UTC+7).
+          Xem thời lượng, phút live và kết quả đã được ghi nhận theo từng phiên. Ngày và giờ hiển
+          thị theo giờ Việt Nam (UTC+7).
         </p>
         <form onSubmit={apply} className="session-history-filters">
           <label>
@@ -202,8 +202,8 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
                 <dd>{minutesText(summary.live_duration_ms)}</dd>
               </div>
               <div>
-                <dt>Credit đã ghi nhận</dt>
-                <dd>{formatCredit(summary.credit_used_ms) + " credit"}</dd>
+                <dt>Phút live đã ghi nhận</dt>
+                <dd>{formatCredit(summary.credit_used_ms) + " phút"}</dd>
               </div>
               <div>
                 <dt>Kết thúc bình thường</dt>
@@ -217,7 +217,7 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
             {(summary.duration_unknown_sessions > 0 || summary.credit_unknown_sessions > 0) && (
               <p role="status">
                 Chưa đủ dữ liệu: {summary.duration_unknown_sessions} phiên thiếu thời lượng,{" "}
-                {summary.credit_unknown_sessions} phiên thiếu credit. Các tổng trên chỉ gồm phần đã
+                {summary.credit_unknown_sessions} phiên thiếu số phút. Các tổng trên chỉ gồm phần đã
                 ghi nhận.
               </p>
             )}
@@ -240,7 +240,7 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
                 </p>
                 <p>
                   {item.page_name ?? "Chưa có dữ liệu Page"} · {minutesText(item.duration_ms)} ·
-                  Credit: {formatCredit(item.credit_used_ms) + " credit"}
+                  Phút live: {formatCredit(item.credit_used_ms) + " phút"}
                 </p>
               </div>
               <button
@@ -322,8 +322,8 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
                 <dd>{minutesText(selected.duration_ms)}</dd>
               </div>
               <div>
-                <dt>Credit</dt>
-                <dd>{formatCredit(selected.credit_used_ms) + " credit"}</dd>
+                <dt>Phút live</dt>
+                <dd>{formatCredit(selected.credit_used_ms) + " phút"}</dd>
               </div>
               <div>
                 <dt>Kết quả</dt>

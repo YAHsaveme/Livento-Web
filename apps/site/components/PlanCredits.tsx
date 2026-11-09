@@ -51,7 +51,7 @@ export function PlanCredits() {
 
   return (
     <div className="plan-credits">
-      <p>Mỗi gói có hạn riêng, không cộng dồn, không hoàn tiền.</p>
+      <p>Mỗi gói có hạn riêng, phần hết hạn không hoàn tiền.</p>
       <p>{trialPolicyText}</p>
       <p ref={statusRef} className="pricing-status" role="status" tabIndex={-1}>
         {state === "loading"

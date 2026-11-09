@@ -103,7 +103,7 @@ server.stderr.on("data", (x) => (log += x));
       await page.getByRole("button", { name: "Tiếp tục AI", exact: true }).click();
       assert.deepEqual(await page.evaluate(() => window.commands), ["hold", "resume"]);
       await page
-        .getByText("tín hiệu Facebook Live vẫn tiếp tục phát và credit", { exact: false })
+        .getByText("tín hiệu Facebook Live vẫn tiếp tục phát và phút live", { exact: false })
         .waitFor();
       await page.goto(origin + "/tools/.review-studio.html?live&nohold");
       const unavailable = page.getByRole("button", { name: "Tạm giữ AI", exact: true });

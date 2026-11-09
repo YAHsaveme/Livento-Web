@@ -21,9 +21,15 @@ export interface ServicePlan {
   catalog_version: number;
   featured: boolean;
   checkout_enabled: boolean;
-  /** Live minutes a purchase delivers; absent when the plan carries no credit. */
+  /** Live minutes a purchase delivers (0 when none). */
+  live_minutes?: number;
+  /** Deprecated API alias of live_minutes; read through planLiveMinutes, never directly. */
   live_credit_minutes?: number;
-  /** "plan" is a subscription period, "topup" is credit minutes only (never changes the plan). */
+  /** Photo units (lượt tạo ảnh) a purchase delivers; 1 unit = 1 lượt. */
+  photo_units?: number;
+  /** Video units (lượt tạo video) a purchase delivers. Never exchangeable with photo units. */
+  video_units?: number;
+  /** "plan" is a fixed bundle of the three wallets; "topup" is the older minutes-only pack. */
   product_kind?: "plan" | "topup";
 }
 
@@ -116,6 +122,9 @@ export interface PaymentOrder {
   created_at: string;
   /** Credit this order delivers, frozen at checkout (milliseconds; shown to customers as minutes). */
   credit_grant_ms: number;
+  /** Photo and video units this order delivers, frozen at checkout like credit_grant_ms. Absent on older orders. */
+  photo_units?: number;
+  video_units?: number;
   credit_grant_status: "none" | "pending" | "granted" | "failed";
   credit_granted_at?: string;
 }
