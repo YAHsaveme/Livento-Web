@@ -75,6 +75,14 @@ export const modules: BackendModule[] = [
     endpoints: ["/api/v1/workspaces/{tenantID}/products/"],
   },
   {
+    key: "media-orders",
+    label: "Đặt ảnh và video",
+    description: "Đặt ảnh, video làm thủ công, theo dõi đơn, tải kết quả và yêu cầu sửa lỗi.",
+    readiness: 80,
+    risk: "low",
+    endpoints: ["/api/v1/workspaces/{tenantID}/media-orders"],
+  },
+  {
     key: "stream",
     label: "Điều khiển trực tiếp",
     description:

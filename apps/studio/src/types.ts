@@ -8,6 +8,7 @@ export type BackendModuleKey =
   | "workspace"
   | "ai-host"
   | "products"
+  | "media-orders"
   | "stream"
   | "platform"
   | "moderation"
