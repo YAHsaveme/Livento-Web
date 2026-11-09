@@ -1281,6 +1281,7 @@ function navigationKeyboardHarness(
   assert.deepEqual(destinations, [
     "overview",
     "revenue",
+    "media-orders",
     "users",
     "merchants",
     "customer-care",

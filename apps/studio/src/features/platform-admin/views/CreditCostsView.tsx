@@ -6,23 +6,22 @@ import {
 } from "./LegacyOperationalMetricGrid";
 import { ManualCreditPanel } from "./ManualCreditPanel";
 
-// 1 credit = 1 billable live minute (decided); the ledger itself stays in milliseconds.
 const creditMetrics = [
   {
     id: "live_credit_minutes_used",
-    label: "Credit đã dùng",
+    label: "Phút live đã dùng",
     helper: "Đã trừ ròng sau hiệu chỉnh.",
     credit: true,
   },
   {
     id: "live_credit_minutes_sold",
-    label: "Credit đã cấp",
-    helper: "Cấp credit chưa chắc là doanh thu đã thanh toán.",
+    label: "Phút live đã cấp",
+    helper: "Cấp phút chưa chắc là doanh thu đã thanh toán.",
     credit: true,
   },
   {
     id: "live_credit_minutes_refunded",
-    label: "Credit hoàn lại (hiệu chỉnh)",
+    label: "Phút live hoàn lại (hiệu chỉnh)",
     helper: "Không có nghĩa là hoàn tiền cho khách.",
     credit: true,
   },
@@ -47,7 +46,7 @@ const budgetMetrics = [
 ] as const;
 
 const tabs = [
-  { id: "credit", label: "Credit khách hàng" },
+  { id: "credit", label: "Ví khách hàng" },
   { id: "sessions", label: "Chi phí phiên" },
   { id: "budget", label: "Ngân sách hệ thống" },
 ] as const;
@@ -70,10 +69,10 @@ export function CreditCostsView({
   const [tab, setTab] = useState<CreditTab>("credit");
   return (
     <section aria-labelledby="admin-costs-title">
-      <h2 id="admin-costs-title">Credit & chi phí</h2>
+      <h2 id="admin-costs-title">Ví & chi phí</h2>
       <AdminTabs
         prefix="admin-costs"
-        label="Credit và chi phí"
+        label="Ví và chi phí"
         tabs={tabs}
         active={tab}
         onChange={setTab}
@@ -84,7 +83,7 @@ export function CreditCostsView({
         aria-labelledby="admin-costs-tab-credit"
         hidden={tab !== "credit"}
       >
-        <p>Credit của khách: 1 credit = 1 phút live tính phí.</p>
+        <p>Ví của khách gồm phút live, lượt ảnh và lượt video. Số liệu bên dưới là phút live.</p>
         <LegacyOperationalMetricGrid state={state} items={creditMetrics} />
         <ManualCreditPanel
           key={`${token}|${preview}|${initialTenant}`}
@@ -107,7 +106,9 @@ export function CreditCostsView({
         aria-labelledby="admin-costs-tab-budget"
         hidden={tab !== "budget"}
       >
-        <p>Đơn giá và chênh lệch ước tính theo cấu hình. Không suy ra doanh thu từ credit.</p>
+        <p>
+          Đơn giá và chênh lệch ước tính theo cấu hình. Không suy ra doanh thu từ số phút đã cấp.
+        </p>
         <LegacyOperationalMetricGrid state={state} items={budgetMetrics} />
       </div>
     </section>

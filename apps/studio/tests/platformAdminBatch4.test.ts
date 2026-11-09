@@ -84,13 +84,13 @@ test("web analytics and contact lists say empty, not enabled, no access or retry
   assert.ok(src("components/AdminState.tsx").includes("Thử lại"));
 });
 
-test("credit and cost page has three tabs and keeps the manual grant under customer credit", () => {
+test("credit and cost page has three tabs and keeps the manual grant under the customer wallet tab", () => {
   const view = src("views/CreditCostsView.tsx");
   for (const text of [
-    "Credit khách hàng",
+    "Ví khách hàng",
     "Chi phí phiên",
     "Ngân sách hệ thống",
-    "1 credit = 1 phút",
+    "Ví của khách gồm phút live, lượt ảnh và lượt video",
   ])
     assert.ok(view.includes(text), text);
   assert.doesNotMatch(view, /Thời gian Live Credit/);

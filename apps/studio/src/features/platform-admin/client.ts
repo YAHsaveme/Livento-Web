@@ -12,6 +12,8 @@ import {
   type CreditCommand,
   type CreditInput,
 } from "./creditContracts.ts";
+import { parseTenantWallets } from "./walletContracts.ts";
+import { parseRevenuePlans } from "./revenuePlansContracts.ts";
 import { parseLemonSliceAgent } from "./avatarQuickAdd.ts";
 import {
   AvatarApiError,
@@ -102,9 +104,12 @@ import {
 
 export class PlatformReadError extends Error {
   public readonly status: number;
-  constructor(status: number) {
+  /** The API error code of a failed write, when the body carried one. */
+  public readonly code: string;
+  constructor(status: number, code = "") {
     super("PLATFORM_READ_FAILED");
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -262,6 +267,7 @@ for (const path of [
   "overview",
   "revenue",
   "revenue/orders",
+  "revenue/plans",
   "costs/sessions",
   "users",
   "merchants",
@@ -283,7 +289,7 @@ function isVerifiedReadRoute(path: string): boolean {
   if (verifiedAggregateRoutes.has(path)) return true;
   if (path === "operations/communications") return true;
   if (
-    /^tenants\/[0-9a-f-]{36}\/credit-summary$/.test(path) ||
+    /^tenants\/[0-9a-f-]{36}\/(credit-summary|wallets)$/.test(path) ||
     /^credit-commands\/[0-9a-f-]{36}$/.test(path) ||
     /^customers\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(path)
   )
@@ -342,6 +348,25 @@ export async function readTenantCreditSummary(token: string, tenant: string, sig
     parseCreditSummary,
   );
 }
+export async function readTenantWallets(token: string, tenant: string, signal: AbortSignal) {
+  tenant = creditUUID(tenant);
+  const data = await adminRead(token, `tenants/${tenant}/wallets`, "", signal, parseTenantWallets);
+  if (data.tenant_id !== tenant) throw Error("MISMATCHED_RESPONSE_SCOPE");
+  return data;
+}
+export async function readRevenueByPlan(
+  token: string,
+  query: { from: string; to: string },
+  signal: AbortSignal,
+) {
+  return adminRead(
+    token,
+    "revenue/plans",
+    new URLSearchParams({ from: query.from, to: query.to }).toString(),
+    signal,
+    parseRevenuePlans,
+  );
+}
 export async function readCreditCommand(token: string, id: string, signal: AbortSignal) {
   id = creditUUID(id);
   const command = await adminRead(token, `credit-commands/${id}`, "", signal, parseCreditCommand);
@@ -369,7 +394,12 @@ async function creditWrite(
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  if (!response.ok) throw new PlatformReadError(response.status);
+  if (!response.ok) {
+    const body: unknown = await response.json().catch(() => null);
+    const error = body && typeof body === "object" ? (body as { error?: unknown }).error : null;
+    const code = error && typeof error === "object" ? (error as { code?: unknown }).code : "";
+    throw new PlatformReadError(response.status, typeof code === "string" ? code : "");
+  }
   return parseCreditCommand(await response.json());
 }
 export async function createCreditCommand(token: string, input: CreditInput, signal: AbortSignal) {

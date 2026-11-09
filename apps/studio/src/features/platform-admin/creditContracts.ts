@@ -10,12 +10,30 @@ export const creditStatuses = [
   "pending_reconciliation",
 ] as const;
 export type CreditStatus = (typeof creditStatuses)[number];
+export type CreditWallet = "minutes" | "photo" | "video";
+export type CreditAction = "grant" | "deduct" | "refund";
+// Group 3A: one command is one operation on one wallet. Minutes use `minutes`; photo and video use
+// `units` (lượt). Fields left out mean the original minute grant. A trial or a unit wallet sends no minutes.
 export interface CreditInput {
   tenant_id: string;
+  minutes?: number;
+  reason: string;
+  wallet?: CreditWallet;
+  action?: CreditAction;
+  units?: number;
+  expires_at?: string;
+  trial?: boolean;
+  confirm_duplicate_trial?: boolean;
+}
+export interface CreditCommand {
+  tenant_id: string;
+  /** 0 for a photo or video command. */
   minutes: number;
   reason: string;
-}
-export interface CreditCommand extends CreditInput {
+  wallet: CreditWallet;
+  action: CreditAction;
+  units?: number;
+  trial?: boolean;
   id: string;
   amount_ms: number;
   status: CreditStatus;
@@ -39,37 +57,97 @@ export function creditUUID(v: unknown): string {
     throw Error("INVALID_CREDIT_ID");
   return v.toLowerCase();
 }
-export function parseCreditInput(value: unknown): CreditInput {
-  if (
-    !object(value) ||
-    Object.keys(value).some((k) => !["tenant_id", "minutes", "reason"].includes(k)) ||
-    !Number.isSafeInteger(value.minutes) ||
-    Number(value.minutes) < 1 ||
-    Number(value.minutes) > Math.floor(Number.MAX_SAFE_INTEGER / 60000) ||
-    typeof value.reason !== "string"
-  )
-    throw Error("INVALID_CREDIT_INPUT");
-  const reason = value.reason.trim();
+const maxUnits = 5000; // the server default cap (LIVENTO_PLATFORM_ADMIN_MAX_GRANT_UNITS); it enforces its own
+const wallets: readonly unknown[] = ["minutes", "photo", "video"];
+const actions: readonly unknown[] = ["grant", "deduct", "refund"];
+const posInt = (v: unknown, max: number) =>
+  Number.isSafeInteger(v) && Number(v) >= 1 && Number(v) <= max;
+function cleanReason(v: unknown): string {
+  if (typeof v !== "string") throw Error("INVALID_CREDIT_INPUT");
+  const reason = v.trim();
   if ([...reason].length < 3 || [...reason].length > 64 || /[\p{C}\p{Zl}\p{Zp}]/u.test(reason))
     throw Error("INVALID_CREDIT_INPUT");
-  return { tenant_id: creditUUID(value.tenant_id), minutes: Number(value.minutes), reason };
+  return reason;
+}
+const inputKeys = [
+  "tenant_id",
+  "minutes",
+  "reason",
+  "wallet",
+  "action",
+  "units",
+  "expires_at",
+  "trial",
+  "confirm_duplicate_trial",
+];
+export function parseCreditInput(value: unknown): CreditInput {
+  if (!object(value) || Object.keys(value).some((k) => !inputKeys.includes(k)))
+    throw Error("INVALID_CREDIT_INPUT");
+  const wallet = value.wallet ?? "minutes",
+    action = value.action ?? "grant",
+    trial = value.trial === true,
+    minutesWallet = wallet === "minutes";
+  if (
+    !wallets.includes(wallet) ||
+    !actions.includes(action) ||
+    (minutesWallet && (action === "refund" || value.units !== undefined)) ||
+    (!minutesWallet && (trial || value.minutes !== undefined)) ||
+    (trial && (action !== "grant" || value.expires_at !== undefined)) ||
+    (value.confirm_duplicate_trial !== undefined && !trial) ||
+    (value.expires_at !== undefined &&
+      (action === "deduct" ||
+        typeof value.expires_at !== "string" ||
+        !Number.isFinite(Date.parse(value.expires_at)))) ||
+    // A trial has a fixed size on the server, so no minutes are sent with it.
+    (minutesWallet
+      ? trial
+        ? value.minutes !== undefined
+        : !posInt(value.minutes, Math.floor(Number.MAX_SAFE_INTEGER / 60000))
+      : !posInt(value.units, maxUnits))
+  )
+    throw Error("INVALID_CREDIT_INPUT");
+  return {
+    tenant_id: creditUUID(value.tenant_id),
+    ...(minutesWallet && !trial ? { minutes: Number(value.minutes) } : {}),
+    reason: cleanReason(value.reason),
+    ...(minutesWallet ? {} : { wallet: wallet as CreditWallet, units: Number(value.units) }),
+    ...(action === "grant" ? {} : { action: action as CreditAction }),
+    ...(trial ? { trial: true } : {}),
+    ...(value.confirm_duplicate_trial === true ? { confirm_duplicate_trial: true } : {}),
+    ...(value.expires_at !== undefined ? { expires_at: value.expires_at as string } : {}),
+  };
 }
 export function parseCreditCommand(value: unknown): CreditCommand {
   if (!object(value) || !object(value.command)) throw Error("INVALID_CREDIT_COMMAND");
   const c = value.command;
-  const input = parseCreditInput({ tenant_id: c.tenant_id, minutes: c.minutes, reason: c.reason });
+  const wallet = c.wallet || "minutes",
+    action = c.action || "grant",
+    minutesWallet = wallet === "minutes";
+  const amountOk = minutesWallet
+    ? Number.isSafeInteger(c.minutes) &&
+      Number(c.minutes) >= 1 &&
+      c.amount_ms === Number(c.minutes) * 60000
+    : posInt(c.amount_units, maxUnits * 1000);
   if (
+    !wallets.includes(wallet) ||
+    !actions.includes(action) ||
+    !amountOk ||
     !(creditStatuses as readonly unknown[]).includes(c.status) ||
-    c.amount_ms !== input.minutes * 60000 ||
     !isAdminTimestamp(c.created_at) ||
     !isAdminTimestamp(c.updated_at)
   )
     throw Error("INVALID_CREDIT_COMMAND");
   // Project only the review fields. Actor, grant key and backend details never reach the view.
   return {
-    ...input,
+    tenant_id: creditUUID(c.tenant_id),
+    minutes: minutesWallet ? Number(c.minutes) : 0,
+    reason: cleanReason(c.reason),
+    wallet: wallet as CreditWallet,
+    action: action as CreditAction,
+    ...(minutesWallet ? {} : { units: Number(c.amount_units) }),
+    ...(c.trial === true ? { trial: true } : {}),
     id: creditUUID(c.id),
-    amount_ms: Number(c.amount_ms),
+    amount_ms: minutesWallet ? Number(c.amount_ms) : 0,
     status: c.status as CreditStatus,
     created_at: c.created_at as string,
     updated_at: c.updated_at as string,

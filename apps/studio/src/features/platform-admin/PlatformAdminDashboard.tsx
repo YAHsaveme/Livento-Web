@@ -9,7 +9,8 @@ import {
   loginPlatformAdmin,
   readAdminCustomerDetail as realReadAdminCustomerDetail,
   readAdminMerchants as realreadAdminMerchants,
-  readTenantCreditSummary,
+  readTenantWallets,
+  readRevenueByPlan as realReadRevenueByPlan,
   revealCustomerContact,
   readAdminOverview as realreadAdminOverview,
   readAdminRevenue as realreadAdminRevenue,
@@ -76,6 +77,9 @@ import { TtsEndpointView } from "./views/TtsEndpointView";
 import { ErrorBoundary } from "../../studio/StudioFaults";
 import { CommunicationsPanel } from "./views/CommunicationsPanel";
 import { CreditCostsView } from "./views/CreditCostsView";
+import { MediaOrdersView } from "./views/MediaOrdersView";
+import { createMediaOrdersApi } from "./mediaOrdersApi";
+import { createMockMediaOrdersApi } from "./mediaOrdersMock";
 import { SessionCostsSection } from "./views/SessionCostsSection";
 import { DataQualityView } from "./views/DataQualityView";
 import { FeedbackView } from "./views/FeedbackView";
@@ -534,12 +538,12 @@ export function PlatformAdminDashboard() {
         ? {
             read: (id) => mockData.readAdminCustomerDetail(token, id),
             reveal: (id, input) => mockData.revealCustomerContact(token, id, input),
-            credit: (tenant) => mockData.readTenantCreditSummary(token, tenant),
+            wallets: (tenant) => mockData.readTenantWallets(token, tenant),
           }
         : {
             read: (id, signal) => realReadAdminCustomerDetail(token, id, signal),
             reveal: (id, input, signal) => revealCustomerContact(token, id, input, signal),
-            credit: (tenant, signal) => readTenantCreditSummary(token, tenant, signal),
+            wallets: (tenant, signal) => readTenantWallets(token, tenant, signal),
           },
     [mock, token],
   );
@@ -574,6 +578,19 @@ export function PlatformAdminDashboard() {
     enabled: authorized && activeView === "revenue",
     load: (signal) => readAdminRevenueOrders(token, revenueOrdersQuery, signal),
   });
+  const revenuePlansState = useAdminQuery({
+    token,
+    key: `revenue-plans|${v2Key}`,
+    enabled: authorized && activeView === "revenue",
+    load: (signal) =>
+      mock
+        ? mockData.readRevenueByPlan(token, v2Range)
+        : realReadRevenueByPlan(token, v2Range, signal),
+  });
+  const mediaOrdersApi = useMemo(
+    () => (mock ? createMockMediaOrdersApi() : createMediaOrdersApi(token)),
+    [mock, token],
+  );
   const webState = useAdminQuery({
     token,
     key: `web|${v2Key}`,
@@ -1393,10 +1410,14 @@ export function PlatformAdminDashboard() {
             <RevenueView
               state={revenueState}
               orders={revenueOrdersState}
+              plans={revenuePlansState}
               orderFilters={revenueOrdersFilters}
               onOrderFiltersChange={changeRevenueOrdersFilters}
               onOrderPageChange={setRevenueOrdersOffset}
             />
+          ) : null}
+          {activeView === "media-orders" ? (
+            <MediaOrdersView token={token} api={mediaOrdersApi} preview={Boolean(mock)} />
           ) : null}
           {activeView === "users" ? (
             <UsersView

@@ -6,8 +6,8 @@ import {
   type ContactRevealInput,
   type ContactRevealResult,
 } from "../contracts";
-import type { CreditSummary } from "../creditContracts";
-import { creditsFromMs } from "../creditFormat";
+import type { TenantWallets } from "../walletContracts";
+import { WalletBalances } from "./WalletBalances";
 
 export interface CustomerDetailApi {
   read: (id: string, signal: AbortSignal) => Promise<AdminCustomerDetailV2>;
@@ -16,17 +16,16 @@ export interface CustomerDetailApi {
     input: ContactRevealInput,
     signal: AbortSignal,
   ) => Promise<ContactRevealResult>;
-  credit: (tenant: string, signal: AbortSignal) => Promise<CreditSummary>;
+  wallets: (tenant: string, signal: AbortSignal) => Promise<TenantWallets>;
 }
 type Remote<T> =
   { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; data: T };
-// At most this many workspaces are read automatically; credit reads are per workspace.
+// At most this many workspaces are read automatically; wallet reads are per workspace.
 const creditReadLimit = 10;
 
 const datetime = (value: string) =>
   new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 const number = (value: number) => new Intl.NumberFormat("vi-VN").format(value);
-const minutes = (ms: number) => `${creditsFromMs(ms)} credit`;
 const roleLabels: Record<string, string> = {
   owner: "Chủ doanh nghiệp",
   admin: "Quản trị",
@@ -195,7 +194,7 @@ export function CustomerDetailBody({
   onOpenCredit,
 }: {
   data: AdminCustomerDetailV2;
-  credits: Record<string, Remote<CreditSummary>>;
+  credits: Record<string, Remote<TenantWallets>>;
   reveal: CustomerDetailApi["reveal"];
   onOpenCredit?: (tenant: string) => void;
 }) {
@@ -252,11 +251,11 @@ export function CustomerDetailBody({
         )}
       </section>
       <section aria-labelledby="customer-detail-workspaces">
-        <h4 id="customer-detail-workspaces">Cửa hàng, gói và credit</h4>
+        <h4 id="customer-detail-workspaces">Cửa hàng, gói và ví</h4>
         {customer.workspaces.length ? (
           <ul>
             {customer.workspaces.map((workspace) => {
-              const credit = credits[workspace.id];
+              const balance = credits[workspace.id];
               const live = lives.get(workspace.id);
               return (
                 <li key={workspace.id}>
@@ -269,14 +268,16 @@ export function CustomerDetailBody({
                     </div>
                   ))}
                   <div>
-                    Credit còn lại:{" "}
-                    {credit?.kind === "ready"
-                      ? minutes(credit.data.balance_ms)
-                      : credit?.kind === "error"
-                        ? credit.message
-                        : credit?.kind === "loading"
-                          ? "Đang tải..."
-                          : "Chưa tải"}
+                    Ví của khách:{" "}
+                    {balance?.kind === "ready" ? (
+                      <WalletBalances wallets={balance.data} />
+                    ) : balance?.kind === "error" ? (
+                      balance.message
+                    ) : balance?.kind === "loading" ? (
+                      "Đang tải..."
+                    ) : (
+                      "Chưa tải"
+                    )}
                   </div>
                   <div>
                     Livestream:{" "}
@@ -289,7 +290,7 @@ export function CustomerDetailBody({
                   <CopyTenant id={workspace.id} />
                   {onOpenCredit ? (
                     <button type="button" onClick={() => onOpenCredit(workspace.id)}>
-                      Mở màn hình cấp credit
+                      Mở màn hình cấp thủ công
                     </button>
                   ) : null}
                 </li>
@@ -303,7 +304,7 @@ export function CustomerDetailBody({
           <p>Danh sách cửa hàng hoặc gói chưa đầy đủ.</p>
         ) : null}
         {customer.workspaces.length > creditReadLimit ? (
-          <p>Chỉ tự động tải credit của {creditReadLimit} cửa hàng đầu tiên.</p>
+          <p>Chỉ tự động tải số dư ví của {creditReadLimit} cửa hàng đầu tiên.</p>
         ) : null}
       </section>
       <section aria-labelledby="customer-detail-usage">
@@ -347,7 +348,7 @@ export function CustomerDetailPanel({
   onOpenCredit?: (tenant: string) => void;
 }) {
   const [detail, setDetail] = useState<Remote<AdminCustomerDetailV2>>({ kind: "loading" });
-  const [credits, setCredits] = useState<Record<string, Remote<CreditSummary>>>({});
+  const [credits, setCredits] = useState<Record<string, Remote<TenantWallets>>>({});
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     title.current?.focus();
@@ -364,7 +365,7 @@ export function CustomerDetailPanel({
         const tenants = data.customer.workspaces.slice(0, creditReadLimit).map((item) => item.id);
         setCredits(Object.fromEntries(tenants.map((id) => [id, { kind: "loading" }])));
         for (const tenant of tenants)
-          api.credit(tenant, signal).then(
+          api.wallets(tenant, signal).then(
             (summary) => {
               if (!signal.aborted)
                 setCredits((prev) => ({ ...prev, [tenant]: { kind: "ready", data: summary } }));
@@ -373,7 +374,7 @@ export function CustomerDetailPanel({
               if (!signal.aborted)
                 setCredits((prev) => ({
                   ...prev,
-                  [tenant]: { kind: "error", message: "Chưa đọc được credit." },
+                  [tenant]: { kind: "error", message: "Chưa đọc được số dư các ví." },
                 }));
             },
           );

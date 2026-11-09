@@ -7,6 +7,8 @@ import { TrendChart } from "../components/TrendChart";
 import { vnd } from "../components/metricFormatting";
 import { DataTable } from "../components/DataTable";
 import { RevenueOrdersPanel } from "./RevenueOrdersPanel";
+import { RevenuePlansPanel } from "./RevenuePlansPanel";
+import type { RevenuePlans } from "../revenuePlansContracts";
 
 const signedVnd = (value: number) =>
   new Intl.NumberFormat("vi-VN", {
@@ -31,12 +33,14 @@ const datetime = (value: string) =>
 export function RevenueView({
   state,
   orders,
+  plans,
   orderFilters,
   onOrderFiltersChange,
   onOrderPageChange,
 }: {
   state: AdminQueryState<AdminRevenueV2>;
   orders?: AdminQueryState<AdminRevenueOrdersV2>;
+  plans?: AdminQueryState<RevenuePlans>;
   orderFilters?: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">;
   onOrderFiltersChange?: (
     filters: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">,
@@ -244,6 +248,7 @@ export function RevenueView({
           ) : (
             <p>Chưa có dữ liệu vận hành thanh toán từ nguồn.</p>
           )}
+          {plans ? <RevenuePlansPanel state={plans} /> : null}
           {orders ? (
             <RevenueOrdersPanel
               state={orders}
