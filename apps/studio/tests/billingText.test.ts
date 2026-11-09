@@ -9,6 +9,9 @@ import {
   describeOrder,
   creditLabel,
   orderLookupErrorView,
+  checkoutOrderDiffers,
+  orderBenefitText,
+  orderUnits,
 } from "../src/customer/billingText.ts";
 import type { PaymentOrder } from "../src/customer/types.ts";
 import "./checkoutRecovery.test.ts";
@@ -115,7 +118,7 @@ test("order states", () => {
   );
   assert.match(
     describeOrder(order({ credit_grant_status: "none", credit_grant_ms: 0 }), ctx).body,
-    /kích hoạt/,
+    /ghi nhận/,
   );
   for (const status of ["failed", "expired", "cancelled"] as const) {
     assert.equal(describeOrder(order({ status }), ctx).poll, false);
@@ -138,23 +141,53 @@ test("frozen fractional grants use shared display, independent of catalog and wo
   assert.equal(view.actions[0].label, "Về Studio");
 });
 
-test("a paid order says what was added from the plan and the total left from the wallet", () => {
-  const plan = { name: "Combo Shop", live_minutes: 55, photo_units: 20, video_units: 2 } as never;
+test("a paid order says what was added from the ORDER and the total left from the wallet", () => {
   const wallet = {
     live_minutes: { remaining: 60, nearest_expires_at: null, lots: [] },
     photo_units: { remaining: 25, nearest_expires_at: null, lots: [] },
     video_units: { remaining: 2, nearest_expires_at: null, lots: [] },
   };
-  const view = describeOrder(order({ credit_grant_ms: 55 * 60_000 }), { ...ctx, plan, wallet });
+  const frozen = { credit_grant_ms: 55 * 60_000, photo_units: 20, video_units: 2 };
+  // The catalog now says something else (or nothing): the order's frozen numbers win.
+  const plan = { name: "Combo Shop", live_minutes: 99, photo_units: 99, video_units: 99 } as never;
+  const view = describeOrder(order(frozen), { ...ctx, plan, wallet });
   assert.match(view.body, /Đã cộng 55 phút, 20 lượt ảnh, 2 lượt video\./);
   assert.match(view.body, /Tổng còn: 60 phút, 25 lượt ảnh, 2 lượt video\./);
-  // Without the wallet the page never invents a total.
-  const noWallet = describeOrder(order({}), { ...ctx, plan });
-  assert.doesNotMatch(noWallet.body, /Tổng còn/);
-  // A plan without minutes (photo only) has no minutes grant on the order but still reports the units.
-  const photoOnly = describeOrder(order({ credit_grant_status: "none", credit_grant_ms: 0 }), {
-    ...ctx,
-    plan: { photo_units: 10 } as never,
-  });
-  assert.match(photoOnly.body, /Đã cộng 10 lượt ảnh\./);
+  const noCatalog = describeOrder(order(frozen), { ...ctx, plan: null });
+  assert.match(noCatalog.body, /Đã cộng 55 phút, 20 lượt ảnh, 2 lượt video\./);
+  assert.doesNotMatch(noCatalog.body, /Tổng còn/);
+  // An order that does not report photo/video never turns them into 0: it says to look in Studio.
+  const old = describeOrder(order({}), ctx);
+  assert.match(old.body, /Đã cộng 60 phút\. Xem lượt ảnh và lượt video trong Studio\./);
+});
+
+test("an order that granted nothing ('none') is never reported as added", () => {
+  const view = describeOrder(order({ credit_grant_status: "none", credit_grant_ms: 0 }), ctx);
+  assert.doesNotMatch(view.title + view.body, /Đã cộng/);
+  assert.equal(view.title, "Đã nhận thanh toán");
+  assert.equal(view.poll, false);
+  // pending still polls and failed still warns.
+  assert.equal(describeOrder(order({ credit_grant_status: "pending" }), ctx).poll, true);
+  assert.equal(describeOrder(order({ credit_grant_status: "failed" }), ctx).tone, "warn");
+});
+
+test("a reused order is stale when photo or video units differ, and the warning names all three", () => {
+  const plan = {
+    code: "combo-shop",
+    amount_vnd: 499000,
+    live_minutes: 55,
+    photo_units: 20,
+    video_units: 2,
+  };
+  const same = {
+    plan_code: "combo-shop",
+    amount_vnd: 499000,
+    credit_grant_ms: 55 * 60_000,
+    photo_units: 20,
+    video_units: 2,
+  };
+  assert.equal(checkoutOrderDiffers(same, plan), false);
+  assert.equal(checkoutOrderDiffers({ ...same, photo_units: 10 }, plan), true);
+  assert.equal(checkoutOrderDiffers({ ...same, video_units: undefined }, plan), true);
+  assert.equal(orderBenefitText(orderUnits(same)), "55 phút, 20 lượt ảnh, 2 lượt video");
 });

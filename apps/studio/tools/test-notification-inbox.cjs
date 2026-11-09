@@ -25,7 +25,7 @@ const item = (title, read = false) => ({
   id: "00000000-0000-4000-8000-000000000001",
   kind: "credit_granted",
   title,
-  plain_text: "Credit đã được ghi nhận cho workspace.",
+  plain_text: "Số dư đã được ghi nhận cho workspace.",
   severity: "info",
   created_at: "2026-10-22T00:00:00Z",
   expires_at: "2027-01-20T00:00:00Z",
@@ -123,7 +123,7 @@ const item = (title, read = false) => ({
       await page.getByRole("button", { name: "Thông báo, 0 chưa đọc", exact: true }).waitFor();
       assert.equal(puts, 1);
       assert.equal(await page.getByText("Chưa đọc", { exact: true }).count(), 0);
-      await page.getByRole("button", { name: "Xem credit", exact: true }).click();
+      await page.getByRole("button", { name: "Xem số dư", exact: true }).click();
       await page.getByText("Đi tới usage", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Thông báo, 0 chưa đọc", exact: true }).click();
       fail = true;

@@ -13,7 +13,7 @@ const rows = [
   ["vid3", "Video 3", 147000, 0, 5, 3],
   ["vid5", "Video 5", 245000, 0, 0, 6],
   ["live30", "Live Basic", 249000, 30, 10, 0],
-  ["live55", "Live Standard", 419000, 55, 20, 0],
+  ["live55", "Live Standard", 419000, 55, 10, 1],
   ["combo-shop", "Combo Shop", 499000, 55, 20, 2],
   ["combo-pro", "Combo Pro", 999000, 110, 45, 4],
 ];
@@ -73,7 +73,10 @@ const plans = rows.map(([code, name, amount, live, photo, video]) => ({
         "55 phút AI live",
         "Tặng 10 ảnh",
         "Tặng 1 video",
+        "Tặng 1 video và 10 ảnh",
         "Gợi ý cho shop nhỏ",
+        "617.000đ",
+        "1.259.000đ",
         "Mỗi gói dùng trong 30 ngày kể từ ngày mua.",
       ])
         assert.ok(body.includes(text), text);

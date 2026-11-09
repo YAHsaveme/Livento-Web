@@ -19,6 +19,22 @@
   margin: 0;
   padding-left: 18px;
 }
+// Own colours: the shared primary button takes its fill from a public-page variable that Studio does not define.
+.wallet__buy {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  color: #0c1446;
+  background: #b3cde0;
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.wallet__banner .wallet__buy {
+  color: #fff;
+  background: #0c1446;
+}
 .wallet__kinds {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -60,6 +76,22 @@
   font-size: 14px;
 }
 @media (min-width: 641px) {
+  // Own colours: the shared primary button takes its fill from a public-page variable that Studio does not define.
+  .wallet__buy {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 18px;
+    color: #0c1446;
+    background: #b3cde0;
+    border-radius: 8px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .wallet__banner .wallet__buy {
+    color: #fff;
+    background: #0c1446;
+  }
   .wallet__kinds {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

@@ -133,6 +133,21 @@
   font-weight: 600;
   letter-spacing: -0.01em;
 }
+.pricing-plans__was {
+  display: block;
+  color: var(--pp-ink-2);
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+.pricing-plans__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .pricing-plans__items {
   display: grid;
   gap: 6px;

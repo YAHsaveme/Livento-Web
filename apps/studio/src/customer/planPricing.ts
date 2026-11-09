@@ -27,8 +27,27 @@ const gifts: Record<string, Gift> = {
   vid3: { photo: 5 },
   vid5: { video: 1 },
   live30: { photo: 10 },
-  live55: { photo: 20 },
+  live55: { photo: 10, video: 1 },
 };
+
+// What the same plan costs bought one by one (rounded to thousands), by plan code. Shown struck through next to the
+// plan price only when it is higher; a code that is not here, or whose value is not higher, shows nothing.
+const retailValue: Record<string, number> = {
+  img20: 110_000,
+  img50: 275_000,
+  vid3: 172_000,
+  vid5: 294_000,
+  live30: 279_000,
+  live55: 518_000,
+  "combo-shop": 617_000,
+  "combo-pro": 1_259_000,
+};
+
+/** The retail value to strike through, or null when there is none or it is not above the plan price. */
+export function planRetailPrice(plan: Pick<ServicePlan, "code" | "amount_vnd">): number | null {
+  const value = retailValue[plan.code];
+  return value !== undefined && value > plan.amount_vnd ? value : null;
+}
 
 // Only Combo Shop carries a badge until there is sales data; the API badge wins when it sends one.
 const suggested = "combo-shop";
@@ -62,8 +81,21 @@ export function isPricedPlan(plan: ServicePlan): boolean {
   return plan.checkout_enabled && live + photo + video > 0;
 }
 
+function giftOf(plan: ServicePlan) {
+  const { photo, video } = planUnits(plan);
+  const gift = gifts[plan.code] ?? {};
+  // A gift larger than the total would be a stale table: ignore it rather than show a negative main line.
+  return {
+    photo: gift.photo && gift.photo <= photo ? gift.photo : 0,
+    video: gift.video && gift.video <= video ? gift.video : 0,
+  };
+}
+
+/** The block is read from what the customer pays for, not from the gift: Live Standard gifts a video and stays "AI livestream". */
 export function planGroup(plan: ServicePlan): PlanGroup {
-  const { live, video } = planUnits(plan);
+  const units = planUnits(plan);
+  const live = units.live;
+  const video = units.video - giftOf(plan).video;
   if (live > 0 && video > 0) return "combo";
   if (live > 0) return "live";
   if (video > 0) return "video";
@@ -72,16 +104,17 @@ export function planGroup(plan: ServicePlan): PlanGroup {
 
 export function planLines(plan: ServicePlan): PlanLine[] {
   const { live, photo, video } = planUnits(plan);
-  const gift = gifts[plan.code] ?? {};
-  // A gift larger than the total would be a stale table: ignore it rather than show a negative main line.
-  const giftPhoto = gift.photo && gift.photo <= photo ? gift.photo : 0;
-  const giftVideo = gift.video && gift.video <= video ? gift.video : 0;
+  const { photo: giftPhoto, video: giftVideo } = giftOf(plan);
   const lines: PlanLine[] = [];
   if (live > 0) lines.push({ text: `${count(live)} phút AI live`, gift: false });
   if (photo - giftPhoto > 0) lines.push({ text: `${count(photo - giftPhoto)} ảnh`, gift: false });
   if (video - giftVideo > 0) lines.push({ text: `${count(video - giftVideo)} video`, gift: false });
-  if (giftPhoto) lines.push({ text: `Tặng ${count(giftPhoto)} ảnh`, gift: true });
-  if (giftVideo) lines.push({ text: `Tặng ${count(giftVideo)} video`, gift: true });
+  // One gift line, however many kinds: "Tặng 1 video và 10 ảnh".
+  const given = [
+    giftVideo ? `${count(giftVideo)} video` : "",
+    giftPhoto ? `${count(giftPhoto)} ảnh` : "",
+  ].filter(Boolean);
+  if (given.length) lines.push({ text: `Tặng ${given.join(" và ")}`, gift: true });
   return lines;
 }
 

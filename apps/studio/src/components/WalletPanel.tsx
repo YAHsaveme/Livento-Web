@@ -62,7 +62,7 @@ export function WalletPanel({
               <li key={warning.kind}>{warning.text}</li>
             ))}
           </ul>
-          <a className="site-button site-button-primary" href="/#bang-gia">
+          <a className="wallet__buy" href="/#bang-gia">
             Mua thêm
           </a>
         </div>
@@ -110,7 +110,7 @@ export function WalletPanel({
           hạn không được hoàn tiền.
         </p>
         <div className="button-row">
-          <a className="site-button site-button-primary" href="#nap-them-credit">
+          <a className="wallet__buy" href="#nap-them-credit">
             Mua thêm
           </a>
           <button type="button" onClick={reload}>

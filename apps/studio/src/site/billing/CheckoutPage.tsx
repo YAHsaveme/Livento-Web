@@ -6,14 +6,14 @@ import { customerApi } from "../../customer/api";
 import {
   checkoutErrorText,
   checkoutOrderDiffers,
-  creditMinutes,
-  creditLabel,
+  orderBenefitText,
+  orderUnits,
   billingPeriodText,
   packValidityText,
 } from "../../customer/billingText";
 import { CHECKOUT_PROVIDER, isTrustedCheckoutURL } from "../../customer/checkoutProvider";
 import { formatVND } from "../../customer/format";
-import { planLines } from "../../customer/planPricing";
+import { planLines, planRetailPrice, planUnits } from "../../customer/planPricing";
 import {
   workspaceCreateAttempt,
   type WorkspaceCreateAttempt,
@@ -231,8 +231,14 @@ export function CheckoutPage() {
               <article className="billing-plan">
                 <span>Gói đã chọn</span>
                 <h2>{plan.name}</h2>
-                {plan.original_amount_vnd > plan.amount_vnd && (
+                {plan.original_amount_vnd > plan.amount_vnd ? (
                   <del>{formatVND(plan.original_amount_vnd)}</del>
+                ) : (
+                  planRetailPrice(plan) !== null && (
+                    <del aria-label={`Giá gốc ${formatVND(planRetailPrice(plan) as number)}`}>
+                      {formatVND(planRetailPrice(plan) as number)}
+                    </del>
+                  )
                 )}
                 <strong>{formatVND(plan.amount_vnd)}</strong>
                 <ul className="billing-plan-lines">
@@ -307,11 +313,11 @@ export function CheckoutPage() {
                     <p>
                       Đơn đã tạo:{" "}
                       <strong>
-                        {formatCredit(stale.order.credit_grant_ms)} phút ·{" "}
+                        {orderBenefitText(orderUnits(stale.order))} ·{" "}
                         {formatVND(stale.order.amount_vnd)}
                       </strong>
-                      . Hiện tại: {creditLabel(creditMinutes(plan) ?? 0)} ·{" "}
-                      {formatVND(plan.amount_vnd)}. Chọn đơn để tiếp tục.
+                      . Hiện tại: {orderBenefitText(planUnits(plan))} · {formatVND(plan.amount_vnd)}
+                      . Chọn đơn để tiếp tục.
                     </p>
                     <button
                       className="site-button site-button-outline"

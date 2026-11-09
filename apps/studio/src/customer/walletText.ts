@@ -35,17 +35,14 @@ export function expiryDay(iso: string | null | undefined): string | null {
   return `${parts.find((p) => p.type === "day")?.value}/${parts.find((p) => p.type === "month")?.value}`;
 }
 
-/** "Sắp hết hạn: 12 phút vào ngày 15/12", or null when nothing is left or no date is known. */
+/**
+ * "Sắp hết hạn vào ngày 15/12", or null when nothing is left or no date is known. Only the date: the API sends at
+ * most 5 lots, so an amount summed from them could be short and is never claimed.
+ */
 export function nearestExpiryText(kind: WalletKind, balance: WalletBalance): string | null {
   const day = expiryDay(balance.nearest_expires_at);
   if (!day || balance.remaining <= 0) return null;
-  const nearest = balance.nearest_expires_at ? Date.parse(balance.nearest_expires_at) : NaN;
-  // The amount that goes first is the sum of the lots that share the nearest expiry.
-  const expiring = balance.lots
-    .filter((lot) => lot.expires_at && Date.parse(lot.expires_at) === nearest)
-    .reduce((sum, lot) => sum + lot.remaining, 0);
-  const amount = expiring > 0 ? `${walletAmount(kind, expiring)} ` : "";
-  return `Sắp hết hạn: ${amount}vào ngày ${day}`;
+  return `Sắp hết hạn: một phần ${walletLabels[kind].title.toLowerCase()} vào ngày ${day}`;
 }
 
 export function lotText(kind: WalletKind, lot: { remaining: number; expires_at: string | null }) {
@@ -76,24 +73,30 @@ export function expiryWarnings(
   return out;
 }
 
+/** null = the order did not report that kind: it is left out and the text says so, never 0. */
 export interface Granted {
   live: number;
-  photo: number;
-  video: number;
+  photo: number | null;
+  video: number | null;
 }
 
 function grantedParts(granted: Granted): string[] {
   const parts: string[] = [];
   if (granted.live > 0) parts.push(walletAmount("live_minutes", granted.live));
-  if (granted.photo > 0) parts.push(walletAmount("photo_units", granted.photo));
-  if (granted.video > 0) parts.push(walletAmount("video_units", granted.video));
+  if (granted.photo !== null && granted.photo > 0)
+    parts.push(walletAmount("photo_units", granted.photo));
+  if (granted.video !== null && granted.video > 0)
+    parts.push(walletAmount("video_units", granted.video));
   return parts;
 }
 
 /** "Đã cộng 55 phút, 20 lượt ảnh. Tổng còn: …" after a paid order. Totals only when the wallet could be read. */
 export function creditedText(granted: Granted, wallet: Wallet | null): string {
   const parts = grantedParts(granted);
-  const added = parts.length ? `Đã cộng ${parts.join(", ")}.` : "Gói đã được kích hoạt.";
+  const unknown = granted.photo === null || granted.video === null;
+  const added =
+    (parts.length ? `Đã cộng ${parts.join(", ")}.` : "Gói đã được kích hoạt.") +
+    (unknown ? " Xem lượt ảnh và lượt video trong Studio." : "");
   if (!wallet) return `${added} Xem tổng số còn lại trong Studio.`;
   const total = walletKinds
     .filter((kind) => wallet[kind].remaining > 0)

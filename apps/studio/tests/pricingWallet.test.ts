@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ApiError } from "../src/api/errors.ts";
 import { classifyWalletError, parseWallet } from "../src/api/wallet.ts";
-import { commonValidityDays, groupPlans, planLines } from "../src/customer/planPricing.ts";
+import {
+  commonValidityDays,
+  groupPlans,
+  planLines,
+  planRetailPrice,
+} from "../src/customer/planPricing.ts";
 import type { ServicePlan } from "../src/customer/types.ts";
 import {
   creditedText,
@@ -19,7 +24,7 @@ const rows: [string, string, number, number, number, number][] = [
   ["vid3", "Video 3", 147000, 0, 5, 3],
   ["vid5", "Video 5", 245000, 0, 0, 6],
   ["live30", "Live Basic", 249000, 30, 10, 0],
-  ["live55", "Live Standard", 419000, 55, 20, 0],
+  ["live55", "Live Standard", 419000, 55, 10, 1],
   ["combo-shop", "Combo Shop", 499000, 55, 20, 2],
   ["combo-pro", "Combo Pro", 999000, 110, 45, 4],
 ];
@@ -62,6 +67,7 @@ test("gifts are a separate line and never added into the pack's own number", () 
   assert.deepEqual(text("vid3"), ["3 video", "+Tặng 5 ảnh"]);
   assert.deepEqual(text("vid5"), ["5 video", "+Tặng 1 video"]);
   assert.deepEqual(text("live30"), ["30 phút AI live", "+Tặng 10 ảnh"]);
+  assert.deepEqual(text("live55"), ["55 phút AI live", "+Tặng 1 video và 10 ảnh"]);
   assert.deepEqual(text("combo-pro"), ["110 phút AI live", "45 ảnh", "4 video"]);
   assert.deepEqual(text("img10"), ["10 ảnh"]);
 });
@@ -134,10 +140,10 @@ test("a 503 or an unreadable wallet is unavailable, never zero", () => {
   assert.deepEqual(classifyWalletError(new TypeError("fetch failed")), { kind: "unavailable" });
 });
 
-test("nearest expiry reads: amount going first and the dd/mm date", () => {
+test("nearest expiry names only the date, never a summed amount (the API sends at most 5 lots)", () => {
   assert.equal(
     nearestExpiryText("live_minutes", wallet.live_minutes),
-    "Sắp hết hạn: 12 phút vào ngày 15/12",
+    "Sắp hết hạn: một phần phút live vào ngày 15/12",
   );
   assert.equal(nearestExpiryText("photo_units", wallet.photo_units), null);
   assert.equal(
@@ -154,7 +160,7 @@ test("the banner shows only what expires within 3 days, once per kind", () => {
     near.map((warning) => warning.kind),
     ["live_minutes"],
   );
-  assert.match(near[0].text, /12 phút vào ngày 15\/12/);
+  assert.match(near[0].text, /một phần phút live vào ngày 15\/12/);
   // Already past: no banner (it is gone from the balance, not "about to").
   assert.equal(expiryWarnings(wallet, at("2026-12-16T00:00:00Z")).length, 0);
 });
@@ -166,4 +172,24 @@ test("after payment: what was added, then the total left", () => {
   );
   assert.match(creditedText({ live: 0, photo: 10, video: 0 }, null), /^Đã cộng 10 lượt ảnh\./);
   assert.doesNotMatch(creditedText({ live: 5, photo: 0, video: 0 }, wallet), /credit/i);
+});
+
+test("the struck-through retail price shows only when it is above the plan price", () => {
+  const retail = Object.fromEntries(plans.map((plan) => [plan.code, planRetailPrice(plan)]));
+  assert.deepEqual(retail, {
+    img10: null,
+    img20: 110_000,
+    img50: 275_000,
+    vid1: null,
+    vid3: 172_000,
+    vid5: 294_000,
+    live30: 279_000,
+    live55: 518_000,
+    "combo-shop": 617_000,
+    "combo-pro": 1_259_000,
+  });
+  // An unknown code shows nothing; a plan priced at or above its retail value shows nothing.
+  assert.equal(planRetailPrice({ code: "new-pack", amount_vnd: 10 }), null);
+  assert.equal(planRetailPrice({ code: "img20", amount_vnd: 110_000 }), null);
+  assert.equal(planRetailPrice({ code: "img20", amount_vnd: 120_000 }), null);
 });

@@ -122,6 +122,9 @@ export interface PaymentOrder {
   created_at: string;
   /** Credit this order delivers, frozen at checkout (milliseconds; shown to customers as minutes). */
   credit_grant_ms: number;
+  /** Photo and video units this order delivers, frozen at checkout like credit_grant_ms. Absent on older orders. */
+  photo_units?: number;
+  video_units?: number;
   credit_grant_status: "none" | "pending" | "granted" | "failed";
   credit_granted_at?: string;
 }

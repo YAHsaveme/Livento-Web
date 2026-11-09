@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { customerApi } from "./api";
 import { formatVND } from "./format";
-import { commonValidityDays, fromPrice, groupPlans } from "./planPricing";
+import { commonValidityDays, fromPrice, groupPlans, planRetailPrice } from "./planPricing";
 import type { ServicePlan } from "./types";
 
 const choiceNotes: Record<string, string> = {
@@ -125,7 +125,15 @@ export function PricingPlans({ tenantID = "" }: { tenantID?: string }) {
               >
                 {badge && <span className="pricing-plans__badge">{badge}</span>}
                 <h4>{plan.name}</h4>
-                <p className="pricing-plans__price">{formatVND(plan.amount_vnd)}</p>
+                <p className="pricing-plans__price">
+                  {planRetailPrice(plan) !== null && (
+                    <s className="pricing-plans__was">
+                      <span className="pricing-plans__sr">Giá gốc </span>
+                      {formatVND(planRetailPrice(plan) as number)}
+                    </s>
+                  )}
+                  {formatVND(plan.amount_vnd)}
+                </p>
                 <ul className="pricing-plans__items">
                   {lines.map((line) => (
                     <li key={line.text} className={line.gift ? "is-gift" : undefined}>

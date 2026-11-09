@@ -50,14 +50,43 @@ export function creditLabel(minutes: number | null | undefined): string {
 
 /** A pending order is reused with its FROZEN price/minutes: true when it no longer matches what the page showed. */
 export function checkoutOrderDiffers(
-  order: Pick<PaymentOrder, "plan_code" | "amount_vnd" | "credit_grant_ms">,
-  plan: Pick<ServicePlan, "code" | "amount_vnd" | "live_minutes" | "live_credit_minutes">,
+  order: Pick<
+    PaymentOrder,
+    "plan_code" | "amount_vnd" | "credit_grant_ms" | "photo_units" | "video_units"
+  >,
+  plan: Pick<
+    ServicePlan,
+    "code" | "amount_vnd" | "live_minutes" | "live_credit_minutes" | "photo_units" | "video_units"
+  >,
 ): boolean {
+  const { photo, video } = planUnits(plan);
   return (
     order.plan_code !== plan.code ||
     order.amount_vnd !== plan.amount_vnd ||
-    order.credit_grant_ms !== (creditMinutes(plan) ?? 0) * 60_000
+    order.credit_grant_ms !== (creditMinutes(plan) ?? 0) * 60_000 ||
+    (order.photo_units ?? 0) !== photo ||
+    (order.video_units ?? 0) !== video
   );
+}
+
+/** The three frozen numbers of an order as one line, for the "đơn cũ / hiện tại" warning. */
+export function orderBenefitText(units: { live: number; photo: number; video: number }): string {
+  const parts = [
+    units.live > 0 ? `${formatCreditAmount(units.live)} phút` : "",
+    units.photo > 0 ? `${units.photo} lượt ảnh` : "",
+    units.video > 0 ? `${units.video} lượt video` : "",
+  ].filter(Boolean);
+  return parts.join(", ") || "không có số dư";
+}
+
+export function orderUnits(
+  order: Pick<PaymentOrder, "credit_grant_ms" | "photo_units" | "video_units">,
+) {
+  return {
+    live: order.credit_grant_ms / 60_000,
+    photo: order.photo_units ?? 0,
+    video: order.video_units ?? 0,
+  };
 }
 
 /** The Vietnamese text for a failed checkout or payment lookup. Never the raw server message. */
@@ -132,10 +161,13 @@ export const creditGrantWaitMs = 180_000;
 
 const support: OrderAction = { label: "Liên hệ hỗ trợ", href: "/lien-he" };
 
-/** What an order added: the plan's three numbers when known, otherwise the minutes frozen on the order. */
-function grantedOf(order: PaymentOrder, plan?: ServicePlan | null) {
-  if (plan) return planUnits(plan);
-  return { live: order.credit_grant_ms / 60_000, photo: 0, video: 0 };
+/** What an order added, read from the order itself (frozen at checkout); the catalog is never consulted. A kind the order does not report stays unknown (null), never 0. */
+function grantedOf(order: PaymentOrder) {
+  return {
+    live: order.credit_grant_ms / 60_000,
+    photo: order.photo_units ?? null,
+    video: order.video_units ?? null,
+  };
 }
 
 /** What the result page says for one state of the order. `order` is null while the first answer is awaited. */
@@ -231,10 +263,21 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
           poll: false,
         };
       }
+      if (order.credit_grant_status === "none") {
+        // The order granted nothing by itself: never say "added".
+        return {
+          tone: "success",
+          title: "Đã nhận thanh toán",
+          body: `${context.productName} đã được ghi nhận. Đơn này không có lần cộng số dư riêng; xem số dư hiện tại trong Studio.`,
+          showAmount: true,
+          actions: [studio],
+          poll: false,
+        };
+      }
       return {
         tone: "success",
         title: `Đã cộng số dư vào ${context.workspaceName || "workspace của bạn"}`,
-        body: `${creditedText(grantedOf(order, context.plan), context.wallet ?? null)} ${
+        body: `${creditedText(grantedOf(order), context.wallet ?? null)} ${
           order.credit_validity_seconds
             ? `${packValidityText(order.credit_validity_seconds)} Phần hết hạn không được hoàn tiền.`
             : "Xem hạn dùng trong mục Số dư."
