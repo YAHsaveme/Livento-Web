@@ -2,6 +2,7 @@ export const adminNavigationItems = [
   ["overview", "Tổng quan"],
   ["revenue", "Doanh thu & giao dịch"],
   ["media-orders", "Đơn ảnh và video"],
+  ["plans", "Gói"],
   ["users", "Khách hàng"],
   ["merchants", "Cửa hàng"],
   ["customer-care", "Chăm sóc khách hàng"],
@@ -19,6 +20,7 @@ export const adminNavigationItems = [
   ["authoring-settings", "Cấu hình kịch bản"],
   ["data-quality", "Chất lượng dữ liệu"],
   ["audit-security", "Nhật ký quản trị"],
+  ["audit-rows", "Nhật ký chi tiết"],
 ] as const;
 
 export type AdminNavigationItem = (typeof adminNavigationItems)[number];
@@ -46,7 +48,7 @@ export const adminNavigationGroups = [
   {
     id: "business",
     label: "Kinh doanh",
-    items: pick("revenue", "media-orders", "users", "merchants", "customer-care"),
+    items: pick("revenue", "media-orders", "plans", "users", "merchants", "customer-care"),
   },
   {
     id: "analytics",
@@ -62,7 +64,14 @@ export const adminNavigationGroups = [
   {
     id: "system",
     label: "Hệ thống",
-    items: pick("avatars", "account", "authoring-settings", "data-quality", "audit-security"),
+    items: pick(
+      "avatars",
+      "account",
+      "authoring-settings",
+      "data-quality",
+      "audit-security",
+      "audit-rows",
+    ),
   },
 ] as const;
 

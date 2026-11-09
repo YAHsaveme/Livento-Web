@@ -57,6 +57,7 @@ const views = [
   "overview",
   "revenue",
   "media-orders",
+  "plans",
   "users",
   "merchants",
   "customer-care",
@@ -75,6 +76,7 @@ const views = [
   "avatars",
   "account",
   "audit-security",
+  "audit-rows",
 ];
 const detailView = {
   users: "users",
@@ -104,6 +106,8 @@ const headingIDs = {
   "tts-endpoint": "admin-tts-endpoint-title",
   account: "admin-account-title",
   "audit-security": "admin-audit-title",
+  plans: "admin-plans-title",
+  "audit-rows": "admin-audit-rows-title",
 };
 async function check(name, run) {
   try {
@@ -726,7 +730,7 @@ async function routeMatrix(enabled) {
           await state.page.locator(".platform-admin__navigation-groups h2").allTextContents(),
           ["Kinh doanh", "Phân tích", "Vận hành", "Hệ thống"],
         );
-        assert.equal(await state.page.locator("[data-admin-view]").count(), 20);
+        assert.equal(await state.page.locator("[data-admin-view]").count(), 22);
         assert.ok(
           (await state.page.locator(".platform-admin__navigation").boundingBox()).x <
             (await state.page.locator("#admin-content").boundingBox()).x,

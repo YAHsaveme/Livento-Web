@@ -236,3 +236,38 @@ export const historyLabels: Record<string, string> = {
   refunded: "Đã hoàn lượt",
   refund_done: "Hoàn lượt xong",
 };
+
+/** Internal team note: never shown to customers. `author` is an opaque operator id. */
+export interface MediaNote {
+  id: number;
+  author: string;
+  text: string;
+  created_at: string;
+}
+export const maxNoteChars = 2000;
+function parseNote(v: unknown): MediaNote {
+  if (!object(v) || !Number.isSafeInteger(v.id) || !isAdminTimestamp(v.created_at))
+    throw Error("INVALID_MEDIA_NOTE");
+  return {
+    id: v.id as number,
+    author: text(v.author),
+    text: Array.from(text(v.text)).slice(0, maxNoteChars).join(""),
+    created_at: v.created_at,
+  };
+}
+/** `{success:true, data:{notes:[...]}}`, oldest first. */
+export function parseNoteList(v: unknown): MediaNote[] {
+  if (!object(v) || v.success !== true || !object(v.data) || !Array.isArray(v.data.notes))
+    throw Error("INVALID_MEDIA_NOTE");
+  return v.data.notes.map(parseNote);
+}
+/** `{success:true, data:Note}` answered with 201. */
+export function parseNoteEnvelope(v: unknown): MediaNote {
+  if (!object(v) || v.success !== true) throw Error("INVALID_MEDIA_NOTE");
+  return parseNote(v.data);
+}
+/** The text to send, or "" when it cannot be sent (empty after trimming or over the limit). */
+export function noteToSend(raw: string): string {
+  const t = raw.trim();
+  return t && Array.from(t).length <= maxNoteChars ? t : "";
+}

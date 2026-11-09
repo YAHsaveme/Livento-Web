@@ -14,6 +14,7 @@ import {
 } from "./creditContracts.ts";
 import { parseTenantWallets } from "./walletContracts.ts";
 import { parseRevenuePlans } from "./revenuePlansContracts.ts";
+import { auditRowsQueryString, parseAuditRows, type AuditRowsQuery } from "./auditRowsContracts.ts";
 import { parseLemonSliceAgent } from "./avatarQuickAdd.ts";
 import {
   AvatarApiError,
@@ -280,6 +281,7 @@ for (const path of [
   "analytics/geography",
   "data-quality",
   "audit-security",
+  "audit/rows",
   "support-cases",
   "support-cases/summary",
 ])
@@ -649,6 +651,19 @@ export async function readAuditSecurity(
     parseAuditSecurity,
   );
   assertPage(data, query);
+  return data;
+}
+
+/** Row-level access log, newest first. */
+export async function readAuditRows(token: string, query: AuditRowsQuery, signal: AbortSignal) {
+  const data = await adminRead(
+    token,
+    "audit/rows",
+    auditRowsQueryString(query),
+    signal,
+    parseAuditRows,
+  );
+  if (data.offset !== query.offset) throw new Error("MISMATCHED_RESPONSE_SCOPE");
   return data;
 }
 

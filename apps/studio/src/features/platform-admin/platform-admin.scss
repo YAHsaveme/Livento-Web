@@ -1399,3 +1399,64 @@
 .platform-admin__error {
   font-weight: 600;
 }
+.platform-admin__notes {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+.platform-admin__notes li {
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--pa-line-strong);
+}
+.platform-admin__notes li > span {
+  color: var(--pa-text-muted);
+  font-size: 0.8125rem;
+}
+.platform-admin__note-text {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+}
+.platform-admin__dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--pa-line-strong);
+  border-radius: 0.75rem;
+  background: var(--pa-surface);
+  color: var(--pa-text);
+}
+.platform-admin__dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+.platform-admin__dialog form,
+.platform-admin__dialog label {
+  display: grid;
+  gap: 0.375rem;
+}
+.platform-admin__dialog form {
+  gap: 0.875rem;
+}
+.platform-admin__dialog input,
+.platform-admin__dialog select,
+.platform-admin__dialog textarea {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--pa-line-strong);
+  border-radius: 0.5rem;
+  background: var(--pa-surface-raised);
+  color: inherit;
+  font: inherit;
+}
+.platform-admin__dialog :focus-visible {
+  outline: 2px solid var(--pa-focus);
+  outline-offset: 2px;
+}
+.platform-admin__dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

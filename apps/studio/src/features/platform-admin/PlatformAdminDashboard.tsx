@@ -17,6 +17,7 @@ import {
   readAdminRevenueOrders as realreadAdminRevenueOrders,
   readAdminUsers,
   readAuditSecurity as realreadAuditSecurity,
+  readAuditRows,
   readDashboard as realreadDashboard,
   readCommunications as realreadCommunications,
   readDataQuality as realreadDataQuality,
@@ -79,6 +80,11 @@ import { CommunicationsPanel } from "./views/CommunicationsPanel";
 import { CreditCostsView } from "./views/CreditCostsView";
 import { MediaOrdersView } from "./views/MediaOrdersView";
 import { createMediaOrdersApi } from "./mediaOrdersApi";
+import { createPlansApi } from "./planAdminApi";
+import { createMockPlansApi } from "./planAdminMock";
+import { mockAuditRows } from "./auditRowsMock";
+import { PlansView } from "./views/PlansView";
+import { AuditRowsView } from "./views/AuditRowsView";
 import { createMockMediaOrdersApi } from "./mediaOrdersMock";
 import { SessionCostsSection } from "./views/SessionCostsSection";
 import { DataQualityView } from "./views/DataQualityView";
@@ -589,6 +595,10 @@ export function PlatformAdminDashboard() {
   });
   const mediaOrdersApi = useMemo(
     () => (mock ? createMockMediaOrdersApi() : createMediaOrdersApi(token)),
+    [mock, token],
+  );
+  const plansApi = useMemo(
+    () => (mock ? createMockPlansApi() : createPlansApi(token)),
     [mock, token],
   );
   const webState = useAdminQuery({
@@ -1509,6 +1519,22 @@ export function PlatformAdminDashboard() {
           {activeView === "account" ? (
             <ErrorBoundary label="Mật khẩu quản trị">
               <AdminAccountView key={token} token={token} mock={Boolean(mock)} />
+            </ErrorBoundary>
+          ) : null}
+          {activeView === "plans" ? (
+            <ErrorBoundary label="Gói">
+              <PlansView key={token} token={token} api={plansApi} preview={Boolean(mock)} />
+            </ErrorBoundary>
+          ) : null}
+          {activeView === "audit-rows" ? (
+            <ErrorBoundary label="Nhật ký chi tiết">
+              <AuditRowsView
+                key={token}
+                preview={Boolean(mock)}
+                load={(query, signal) =>
+                  mock ? mockAuditRows(query) : readAuditRows(token, query, signal)
+                }
+              />
             </ErrorBoundary>
           ) : null}
           {activeView === "audit-security" ? (

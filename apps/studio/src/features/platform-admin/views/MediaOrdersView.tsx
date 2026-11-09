@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { MediaOrderNotes } from "./MediaOrderNotes";
 import { AdminState } from "../components/AdminState";
 import { DataTable } from "../components/DataTable";
 import {
@@ -507,6 +508,8 @@ function MediaOrderDetail({
         />
       ) : null}
       {!Object.values(can).some(Boolean) ? <p>Đơn đã đóng, không còn thao tác.</p> : null}
+
+      <MediaOrderNotes api={api} orderId={order.id} />
 
       <h4>Lịch sử đơn</h4>
       <ul>
