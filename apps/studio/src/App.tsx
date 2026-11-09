@@ -117,6 +117,8 @@ import {
   syncStudioAnalyticsConsent,
 } from "./analytics/productUsage";
 import { ProductsPanel } from "./components/ProductsPanel";
+import { MediaOrdersPanel } from "./features/media-orders/MediaOrdersPanel";
+import { useMediaOrdersConfig } from "./features/media-orders/useMediaOrdersConfig";
 import {
   defaultSessionID,
   defaultTenantID,
@@ -264,6 +266,7 @@ function MerchantApp() {
     return () => window.removeEventListener("popstate", onPopState);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const mediaOrders = useMediaOrdersConfig(activeTenantID, studioPhase === "ready");
   const [analyticsPreference, setAnalyticsPreference] = useState(() =>
     readStudioAnalyticsPreference(api.userID),
   );
@@ -1625,6 +1628,8 @@ function MerchantApp() {
             canManage={capabilities.has("product.manage")}
           />
         );
+      case "media-orders":
+        return <MediaOrdersPanel tenantID={activeTenantID} config={mediaOrders} />;
       case "ai-host":
         return (
           <AIHostPanel
@@ -1975,6 +1980,7 @@ function MerchantApp() {
         connection={connection}
         canOperate={canOperate}
         accountControls={sidebarAccountControls}
+        showMediaOrders={mediaOrders.enabled}
       />
       <div className="app-main">
         <ActionToast message={toast} error={toastError} onClose={() => setToast("")} />

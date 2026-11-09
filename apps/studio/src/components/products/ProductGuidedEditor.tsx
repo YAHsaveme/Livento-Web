@@ -1,4 +1,4 @@
-import { Package, ShieldCheck } from "lucide-react";
+import { Package, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "../../api";
 import {
@@ -316,9 +316,19 @@ export function ProductGuidedEditor({
               onBusyChange={setIntakeBusy}
             />
           ) : (
-            <p className="products-help">
-              Lưu sản phẩm trước để dùng tính năng dán mô tả và tự tách thông tin.
-            </p>
+            <div className="products-advanced products-intake-feature is-pending">
+              <p>
+                <Sparkles size={18} aria-hidden="true" />
+                <span>
+                  <strong>Dán mô tả để tự tách thông tin</strong>
+                  <small>
+                    Lưu sản phẩm trước (tên và giá), sau đó dán mô tả vào đây để hệ thống tự điền
+                    thông tin còn lại.
+                  </small>
+                </span>
+                <b className="products-intake-badge">Khuyên dùng</b>
+              </p>
+            </div>
           ))}
 
         {productFieldGroups.map((group) => (

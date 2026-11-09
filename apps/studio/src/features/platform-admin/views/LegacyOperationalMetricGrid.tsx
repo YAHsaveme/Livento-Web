@@ -12,7 +12,7 @@ export interface LegacyMetricDefinition {
   id: string;
   label: string;
   helper?: string;
-  /** The source value is minutes; show it as credit (1 credit = 1 billable live minute). */
+  /** The source value is minutes; show it as live minutes. */
   credit?: boolean;
 }
 
@@ -61,7 +61,7 @@ export function LegacyOperationalMetricGrid({
               label={item.label}
               availability={metric.availability}
               value={metric.value}
-              unit={item.credit ? "credit" : units[metric.unit] || undefined}
+              unit={item.credit ? "phút live" : units[metric.unit] || undefined}
               format={item.credit ? formatCreditMinutes : undefined}
               helper={item.helper}
             />

@@ -3,6 +3,8 @@ import type * as C from "./contracts.ts";
 import type { Communications } from "./operationsContracts.ts";
 import type { AdminRangeQuery as Q, AdminPagedQuery as P, RevenueOrdersQuery } from "./query.ts";
 import type * as SC from "./sessionCostContracts.ts";
+import type { TenantWallets } from "./walletContracts.ts";
+import type { RevenuePlans } from "./revenuePlansContracts.ts";
 const m = (value: number): C.MeasuredValue => ({ availability: "available", value });
 const business = (value: number): C.BusinessMeasuredValue => ({
   availability: "available",
@@ -1157,6 +1159,58 @@ export async function revealCustomerContact(
     field: input.field,
     value: input.field === "email" ? "khach.mau@example.invalid" : "0900000000",
     disclosed_at: now(),
+  };
+}
+export async function readTenantWallets(_token: string, tenant: string): Promise<TenantWallets> {
+  const expires = "2026-12-01T00:00:00Z";
+  const side = (unit: "ms" | "units", balance: number): TenantWallets["minutes"] => ({
+    unit,
+    balance,
+    nearest_expires_at: balance ? expires : null,
+    lots_truncated: false,
+    lots: balance
+      ? [
+          {
+            id: "7d000000-0000-4000-8000-000000000001",
+            source_type: "order",
+            granted: balance,
+            remaining: balance,
+            available_at: "2026-11-01T00:00:00Z",
+            expires_at: expires,
+            status: "active",
+          },
+        ]
+      : [],
+  });
+  return {
+    tenant_id: tenant,
+    observed_at: "2026-11-09T02:00:00Z",
+    minutes: side("ms", 90 * 60000),
+    photo_units: side("units", 12),
+    video_units: side("units", 0),
+  };
+}
+export async function readRevenueByPlan(
+  _token: string,
+  query: { from: string; to: string },
+): Promise<RevenuePlans> {
+  const row = (plan_code: string, paid: number, total: number, photo: number, video: number) => ({
+    plan_code,
+    product_kind: "plan",
+    paid_count: paid,
+    total_vnd: total,
+    refunded_count: 0,
+    refunded_vnd: 0,
+    net_vnd: total,
+    photo_units_sold: photo,
+    video_units_sold: video,
+  });
+  const items = [row("photo_10", 4, 1_596_000, 40, 0), row("video_2", 1, 590_000, 0, 2)];
+  return {
+    window: query,
+    items,
+    totals: { ...row("*", 5, 2_186_000, 40, 2), product_kind: "*" },
+    units_used: { photo_units: 18, video_units: 1 },
   };
 }
 export async function readTenantCreditSummary(_token: string, _tenant: string) {

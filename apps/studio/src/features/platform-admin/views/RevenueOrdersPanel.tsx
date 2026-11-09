@@ -14,9 +14,9 @@ const orderStatuses = {
 } as const;
 const creditStatuses = {
   none: "Không áp dụng",
-  pending: "Đang cộng credit",
-  granted: "Đã cộng credit",
-  failed: "Cộng credit thất bại",
+  pending: "Đang cộng phút và lượt",
+  granted: "Đã cộng phút và lượt",
+  failed: "Cộng phút và lượt thất bại",
 } as const;
 const productKinds = { plan: "Gói", topup: "Nạp thêm phút" } as const;
 const providerNames = { momo: "MoMo", payos: "PayOS" } as const;
@@ -63,7 +63,7 @@ export function RevenueOrdersPanel({
           </select>
         </label>
         <label>
-          Trạng thái cộng credit
+          Trạng thái cộng phút và lượt
           <select
             value={filters.credit_grant ?? ""}
             onChange={(event) =>
@@ -93,7 +93,7 @@ export function RevenueOrdersPanel({
             )
           }
         >
-          Đã thanh toán nhưng chưa cộng credit
+          Đã thanh toán nhưng chưa cộng phút và lượt
         </button>
       </div>
       {state.kind !== "ready" ? (
@@ -136,7 +136,7 @@ export function RevenueOrdersPanel({
               },
               {
                 key: "credit",
-                label: "Cộng credit",
+                label: "Cộng phút và lượt",
                 render: (row) => (
                   <span className="platform-admin__wrap-text">
                     {creditStatuses[row.credit_grant_status]}

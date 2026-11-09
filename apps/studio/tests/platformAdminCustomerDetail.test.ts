@@ -257,13 +257,28 @@ function loadPanel() {
   };
 }
 
+const side = (unit: string, balance: number) => ({
+  unit,
+  balance,
+  nearest_expires_at: null,
+  lots_truncated: false,
+  lots: [],
+});
+const wallets = {
+  tenant_id: tenantId,
+  observed_at: "2026-11-09T00:00:00Z",
+  minutes: side("ms", 90 * 60000),
+  photo_units: side("units", 12),
+  video_units: side("units", 0),
+};
+
 test("panel renders every section as inert text and never a raw contact before reveal", () => {
   const { p, React, renderToStaticMarkup } = loadPanel();
   const data = parseAdminCustomerDetail(detail());
   const html = renderToStaticMarkup(
     React.createElement(p.CustomerDetailBody, {
       data,
-      credits: { [tenantId]: { kind: "ready", data: { balance_ms: 90 * 60000 } } },
+      credits: { [tenantId]: { kind: "ready", data: wallets } },
       reveal() {
         assert.fail("rendering must not reveal");
       },
@@ -273,14 +288,15 @@ test("panel renders every section as inert text and never a raw contact before r
   for (const text of [
     "Thông tin khách hàng",
     "Thanh toán",
-    "Cửa hàng, gói và credit",
+    "Cửa hàng, gói và ví",
     "Hoạt động sử dụng",
     "Hỗ trợ và phản hồi",
     "998.000",
-    "90 credit",
+    "90 phút live",
+    "12 lượt ảnh",
     "4 lượt bắt đầu",
     "Sao chép mã doanh nghiệp",
-    "Mở màn hình cấp credit",
+    "Mở màn hình cấp thủ công",
     "ghi nhật ký kiểm toán",
     "k***@e***.invalid",
   ])

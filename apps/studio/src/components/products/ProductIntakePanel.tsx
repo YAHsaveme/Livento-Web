@@ -148,8 +148,19 @@ export function ProductIntakePanel({
     );
 
   return (
-    <details className="products-advanced" data-testid="product-intake">
-      <summary>Dán mô tả để tự tách thông tin</summary>
+    <details
+      className="products-advanced products-intake-feature"
+      data-testid="product-intake"
+      open
+    >
+      <summary>
+        <Sparkles size={18} aria-hidden="true" />
+        <span>
+          <strong>Dán mô tả để tự tách thông tin</strong>
+          <small>Nhanh nhất: dán một lần, hệ thống tự điền các thông tin sản phẩm cho bạn.</small>
+        </span>
+        <b className="products-intake-badge">Khuyên dùng</b>
+      </summary>
       <div className="products-group">
         <p className="products-help">
           Dán mô tả, bảng giá hoặc nội dung trang bán hàng. Hệ thống đề xuất các ý, bạn tick ý đúng

@@ -150,7 +150,7 @@ test("revenue orders panel renders semantic table controls, Vietnamese labels an
     "utf8",
   );
   assert.match(source, /Giao dịch gần đây/);
-  assert.match(source, /Đã thanh toán nhưng chưa cộng credit/);
+  assert.match(source, /Đã thanh toán nhưng chưa cộng phút và lượt/);
   assert.match(source, /order_status: "paid", credit_grant: "failed"/);
   assert.match(source, /<DataTable/);
   assert.match(source, /Tạo đơn \(giờ Việt Nam\)/);

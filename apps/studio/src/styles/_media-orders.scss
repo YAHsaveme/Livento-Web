@@ -1,0 +1,249 @@
+// Đặt ảnh/video làm thủ công (khách). One column at every width (390px safe); long names wrap.
+// Local tokens: dark by default, light under [data-theme="light"].
+
+.media-orders {
+  --mo-text: #eaf3ff;
+  --mo-muted: #b4c4da;
+  --mo-line: rgba(124, 233, 240, 0.34);
+  --mo-good: #7ee2a8;
+  --mo-warn: #ffd37a;
+  --mo-bad: #ff9aa2;
+  --mo-accent: #7ce9f0;
+
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+  gap: 14px;
+  color: var(--mo-text);
+
+  p,
+  h3,
+  small,
+  li {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+
+  &__balances {
+    color: var(--mo-muted);
+  }
+
+  &__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+
+    button {
+      min-height: 44px;
+      padding: 0 14px;
+      color: inherit;
+      background: transparent;
+      border: 1px solid var(--mo-line);
+      border-radius: 7px;
+      cursor: pointer;
+
+      &.is-active {
+        color: var(--mo-accent);
+        border-color: var(--mo-accent);
+        font-weight: 800;
+      }
+    }
+  }
+
+  &__form {
+    display: grid;
+    max-width: 640px;
+    gap: 12px;
+  }
+
+  &__field {
+    display: grid;
+    min-width: 0;
+    gap: 4px;
+
+    input,
+    select,
+    textarea {
+      min-height: 44px;
+      max-width: 100%;
+      padding: 8px 10px;
+      color: inherit;
+      background: transparent;
+      border: 1px solid var(--mo-line);
+      border-radius: 7px;
+      font: inherit;
+    }
+  }
+
+  &__fieldset {
+    display: grid;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    gap: 6px;
+    border: 0;
+  }
+
+  &__choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-height: 44px;
+
+    input {
+      flex: none;
+      width: 24px;
+      height: 24px;
+    }
+  }
+
+  &__files {
+    display: grid;
+    margin: 6px 0 0;
+    padding: 0;
+    gap: 8px;
+    list-style: none;
+
+    li {
+      display: grid;
+      padding: 8px 10px;
+      gap: 4px;
+      border: 1px solid var(--mo-line);
+      border-radius: 8px;
+    }
+
+    button {
+      min-height: 44px;
+    }
+  }
+
+  &__cost,
+  &__box,
+  &__confirm {
+    display: grid;
+    padding: 12px;
+    gap: 6px;
+    border: 1px solid var(--mo-line);
+    border-radius: 8px;
+  }
+
+  &__confirm button,
+  &__box button,
+  &__detail > button,
+  &__form > button {
+    min-height: 44px;
+  }
+
+  &__notice.is-good {
+    color: var(--mo-good);
+  }
+
+  &__notice.is-danger,
+  &__error {
+    color: var(--mo-bad);
+  }
+
+  &__warn {
+    color: var(--mo-warn);
+  }
+
+  &__list {
+    display: grid;
+    margin: 0 0 10px;
+    padding: 0;
+    gap: 8px;
+    list-style: none;
+
+    button {
+      display: grid;
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      gap: 4px;
+      color: inherit;
+      text-align: left;
+      background: transparent;
+      border: 1px solid var(--mo-line);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+  }
+
+  &__status {
+    font-weight: 800;
+
+    &.is-needs_info {
+      color: var(--mo-warn);
+    }
+
+    &.is-delivered {
+      color: var(--mo-good);
+    }
+
+    &.is-cancelled,
+    &.is-refunded {
+      color: var(--mo-muted);
+    }
+  }
+
+  &__detail {
+    display: grid;
+    max-width: 720px;
+    gap: 12px;
+
+    textarea {
+      width: 100%;
+      min-height: 44px;
+      color: inherit;
+      background: transparent;
+      border: 1px solid var(--mo-line);
+      border-radius: 7px;
+      font: inherit;
+    }
+  }
+
+  &__info {
+    display: grid;
+    max-width: 720px;
+    gap: 18px;
+
+    ul {
+      display: grid;
+      margin: 8px 0;
+      padding-left: 20px;
+      gap: 6px;
+    }
+  }
+
+  &__samples {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+
+  &__placeholder {
+    display: grid;
+    min-height: 120px;
+    padding: 14px;
+    gap: 6px;
+    align-content: center;
+    color: var(--mo-muted);
+    border: 1px dashed var(--mo-line);
+    border-radius: 8px;
+  }
+}
+
+[data-theme="light"] .media-orders {
+  --mo-text: #172b46;
+  --mo-muted: #3f536e;
+  --mo-line: #8a98aa;
+  --mo-good: #146c3a;
+  --mo-warn: #8a5a00;
+  --mo-bad: #a11d2e;
+  --mo-accent: #0a5a8f;
+}

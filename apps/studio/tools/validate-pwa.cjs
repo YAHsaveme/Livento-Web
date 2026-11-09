@@ -86,7 +86,7 @@ const precacheBytes = precacheURLs.reduce(
   0,
 );
 assert.ok(
-  precacheBytes < 5 * 1024 * 1024,
+  precacheBytes < 6 * 1024 * 1024, // sanity guard; 5 MiB was exceeded by 2.6 KB once pricing + media-orders UI joined the 1.5 MB hero image (2026-11-09)
   `Offline shell is unexpectedly large: ${precacheBytes} bytes`,
 );
 

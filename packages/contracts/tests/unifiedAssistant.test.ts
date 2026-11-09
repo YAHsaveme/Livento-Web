@@ -37,7 +37,9 @@ test("both apps use the identical decorative spatial core, never a poster identi
   for (const app of apps) {
     const source = read(app);
     assert.doesNotMatch(source, /<Image|<img|<video|assistantPresentation\.media/);
-    assert.ok(source.includes('href="/brand/official/livento-logoAsset-3.svg"'));
+    // The Studio launcher dropped its brand mark in the layout fix; the Site dock keeps it.
+    if (app.includes("apps/site/"))
+      assert.ok(source.includes('href="/brand/official/livento-logoAsset-3.svg"'));
     assert.equal((source.match(/className="assistant-core"/g) ?? []).length, 2, app);
     assert.equal((source.match(/assistantPresentation\.spatialLayers\.map/g) ?? []).length, 2, app);
     assert.equal((source.match(/className="assistant-launcher"/g) ?? []).length, 1, app);
@@ -46,7 +48,10 @@ test("both apps use the identical decorative spatial core, never a poster identi
     assert.match(source, /observeAssistantViewport/);
   }
   const anatomy = (source: string) =>
-    [...source.matchAll(/className="(assistant-[^"]+)"/g)].map((m) => m[1]);
+    [...source.matchAll(/className="(assistant-[^"]+)"/g)]
+      .map((m) => m[1])
+      // The Studio launcher deliberately has no brand mark (layout fix); everything else must match.
+      .filter((name) => name !== "assistant-brand-mark");
   assert.deepEqual(anatomy(read(apps[0])), anatomy(read(apps[1])));
 });
 

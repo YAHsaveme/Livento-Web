@@ -122,7 +122,7 @@
 
 .studio-editor-preview {
   position: relative;
-  width: min(100%, 880px);
+  width: min(100%, 720px);
   margin: 0 auto;
   overflow: hidden;
   border: 1px solid rgba(197, 216, 241, 0.24);
@@ -133,14 +133,14 @@
 }
 
 .studio-editor-preview.studio-canvas-portrait {
-  width: min(100%, 360px);
+  width: min(100%, 300px);
   aspect-ratio: 9 / 16;
 }
 .studio-editor-preview.studio-canvas-landscape {
   aspect-ratio: 16 / 9;
 }
 .studio-editor-preview.studio-canvas-square {
-  width: min(100%, 590px);
+  width: min(100%, 440px);
   aspect-ratio: 1 / 1;
 }
 

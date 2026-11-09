@@ -42,7 +42,7 @@ test("session start: the AVATAR_* codes reach the user through the shared error 
     );
   }
   assert.equal(avatarCreditMessage("AVATAR_SOMETHING_ELSE"), null);
-  assert.match(avatarCreditMessage("LEMONSLICE_CREDIT_EXHAUSTED") ?? "", /LemonSlice/); // unchanged
+  assert.match(avatarCreditMessage("LEMONSLICE_CREDIT_EXHAUSTED") ?? "", /hết hạn mức/); // no "credit" wording
 });
 
 test("flag off: every API method refuses before the transport (no network call)", async () => {

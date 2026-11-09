@@ -275,15 +275,6 @@ export function SupportChat() {
             <span key={layer} className={layer} />
           ))}
         </span>
-        <svg
-          className="assistant-brand-mark"
-          aria-hidden="true"
-          width={20}
-          height={26}
-          viewBox="0 0 33 42"
-        >
-          <image href="/brand/official/livento-logoAsset-3.svg" width="33" height="42" />
-        </svg>
         <span className="support-trigger-label">{assistantPresentation.identity}</span>
       </button>
     </aside>
