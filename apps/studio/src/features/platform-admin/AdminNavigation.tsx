@@ -1,6 +1,7 @@
 export const adminNavigationItems = [
   ["overview", "Tổng quan"],
   ["revenue", "Doanh thu & giao dịch"],
+  ["media-orders", "Đơn ảnh và video"],
   ["users", "Khách hàng"],
   ["merchants", "Cửa hàng"],
   ["customer-care", "Chăm sóc khách hàng"],
@@ -12,7 +13,7 @@ export const adminNavigationItems = [
   ["live-sessions", "Phiên live treo"],
   ["tts-endpoint", "Máy chủ giọng nói"],
   ["notifications", "Thông báo"],
-  ["credit-costs", "Credit & chi phí"],
+  ["credit-costs", "Ví & chi phí"],
   ["avatars", "Avatar"],
   ["account", "Mật khẩu quản trị"],
   ["authoring-settings", "Cấu hình kịch bản"],
@@ -45,7 +46,7 @@ export const adminNavigationGroups = [
   {
     id: "business",
     label: "Kinh doanh",
-    items: pick("revenue", "users", "merchants", "customer-care"),
+    items: pick("revenue", "media-orders", "users", "merchants", "customer-care"),
   },
   {
     id: "analytics",

@@ -2,6 +2,8 @@ import { parseAvatarList } from "../src/features/platform-admin/avatarContracts.
 import { parseLiveSessions, parseTtsEndpoint } from "../src/features/platform-admin/opsApi.ts";
 import assert from "node:assert/strict";
 import { parseAdminSessionCosts } from "../src/features/platform-admin/sessionCostContracts.ts";
+import { parseRevenuePlans } from "../src/features/platform-admin/revenuePlansContracts.ts";
+import { parseTeamOrderPage } from "../src/features/platform-admin/mediaOrderContracts.ts";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createRequire, stripTypeScriptTypes } from "node:module";
@@ -1281,6 +1283,7 @@ function navigationKeyboardHarness(
   assert.deepEqual(destinations, [
     "overview",
     "revenue",
+    "media-orders",
     "users",
     "merchants",
     "customer-care",
@@ -1483,6 +1486,8 @@ test("M8 synthetic route fixtures satisfy the real delivered contracts for every
     overview: contracts.parseAdminOverview,
     revenue: contracts.parseAdminRevenue,
     "revenue/orders": contracts.parseAdminRevenueOrders,
+    "revenue/plans": parseRevenuePlans,
+    "media-orders": parseTeamOrderPage,
     "costs/sessions": parseAdminSessionCosts,
     users: contracts.parseAdminUsers,
     merchants: contracts.parseAdminMerchants,

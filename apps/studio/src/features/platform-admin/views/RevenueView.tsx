@@ -7,6 +7,8 @@ import { TrendChart } from "../components/TrendChart";
 import { vnd } from "../components/metricFormatting";
 import { DataTable } from "../components/DataTable";
 import { RevenueOrdersPanel } from "./RevenueOrdersPanel";
+import { RevenuePlansPanel } from "./RevenuePlansPanel";
+import type { RevenuePlans } from "../revenuePlansContracts";
 
 const signedVnd = (value: number) =>
   new Intl.NumberFormat("vi-VN", {
@@ -31,12 +33,14 @@ const datetime = (value: string) =>
 export function RevenueView({
   state,
   orders,
+  plans,
   orderFilters,
   onOrderFiltersChange,
   onOrderPageChange,
 }: {
   state: AdminQueryState<AdminRevenueV2>;
   orders?: AdminQueryState<AdminRevenueOrdersV2>;
+  plans?: AdminQueryState<RevenuePlans>;
   orderFilters?: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">;
   onOrderFiltersChange?: (
     filters: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">,
@@ -216,11 +220,11 @@ export function RevenueView({
                       state.data.payment_operations.unsettled_orders,
                     ],
                     [
-                      "Đã thanh toán, đang chờ cấp credit",
+                      "Đã thanh toán, đang chờ cộng phút và lượt",
                       state.data.payment_operations.credit_grant_pending,
                     ],
                     [
-                      "Đã thanh toán, cấp credit thất bại",
+                      "Đã thanh toán, cộng phút và lượt thất bại",
                       state.data.payment_operations.credit_grant_failed,
                     ],
                     [
@@ -236,14 +240,15 @@ export function RevenueView({
               {state.data.payment_operations.credit_grant_failed > 0 ||
               state.data.payment_operations.paid_after_expiry > 0 ? (
                 <p role="alert">
-                  Cần kiểm tra vận hành: có đơn đã thanh toán nhưng cấp credit thất bại hoặc thanh
-                  toán sau khi hết hạn.
+                  Cần kiểm tra vận hành: có đơn đã thanh toán nhưng cộng phút và lượt thất bại hoặc
+                  thanh toán sau khi hết hạn.
                 </p>
               ) : null}
             </section>
           ) : (
             <p>Chưa có dữ liệu vận hành thanh toán từ nguồn.</p>
           )}
+          {plans ? <RevenuePlansPanel state={plans} /> : null}
           {orders ? (
             <RevenueOrdersPanel
               state={orders}
@@ -265,10 +270,10 @@ export function RevenueView({
             <p>{state.data.transaction_status_semantics}</p>
           </details>
           <section aria-labelledby="admin-revenue-estimates">
-            <h3 id="admin-revenue-estimates">Chi phí ước tính và Live Credit</h3>
+            <h3 id="admin-revenue-estimates">Chi phí ước tính và phút live</h3>
             <p>
-              Chi phí được cấu hình là ước tính. Live Credit là tín dụng sử dụng dịch vụ. Các khoản
-              này được xem riêng với doanh thu đã thanh toán.
+              Chi phí được cấu hình là ước tính. Phút live là số phút khách được dùng để lên sóng.
+              Các khoản này được xem riêng với doanh thu đã thanh toán.
             </p>
           </section>
         </>
