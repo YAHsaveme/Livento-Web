@@ -12,9 +12,14 @@ export function useMediaOrdersConfig(tenantID: string, ready: boolean): MediaOrd
   useEffect(() => {
     if (!ready || !tenantID) return;
     const c = new AbortController();
-    void api.getMediaOrderConfig(tenantID, c.signal).then((config) => {
-      if (!c.signal.aborted) setState({ key: tenantID, config });
-    });
+    api
+      .getMediaOrderConfig(tenantID, c.signal)
+      .then((config) => {
+        if (!c.signal.aborted) setState({ key: tenantID, config });
+      })
+      .catch(() => {
+        // Any failure keeps the feature off (also when a test double lacks this call).
+      });
     return () => c.abort();
   }, [tenantID, ready]);
   return state.key === tenantID ? state.config : OFF_CONFIG;
