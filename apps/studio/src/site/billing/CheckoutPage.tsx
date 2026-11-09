@@ -231,14 +231,11 @@ export function CheckoutPage() {
               <article className="billing-plan">
                 <span>Gói đã chọn</span>
                 <h2>{plan.name}</h2>
-                {plan.original_amount_vnd > plan.amount_vnd ? (
-                  <del>{formatVND(plan.original_amount_vnd)}</del>
-                ) : (
-                  planRetailPrice(plan) !== null && (
-                    <del aria-label={`Giá gốc ${formatVND(planRetailPrice(plan) as number)}`}>
-                      {formatVND(planRetailPrice(plan) as number)}
-                    </del>
-                  )
+                {planRetailPrice(plan) !== null && (
+                  <del>
+                    <span className="pricing-plans__sr">Giá gốc </span>
+                    {formatVND(planRetailPrice(plan) as number)}
+                  </del>
                 )}
                 <strong>{formatVND(plan.amount_vnd)}</strong>
                 <ul className="billing-plan-lines">
