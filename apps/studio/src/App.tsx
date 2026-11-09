@@ -1907,7 +1907,7 @@ function MerchantApp() {
         </div>
         {activeModule === "usage" ? (
           <main className="content-grid">
-            <h1>Credit & sử dụng</h1>
+            <h1>Số dư & sử dụng</h1>
             <button type="button" onClick={() => setActiveModule("live-studio", true)}>
               Về thiết lập Studio
             </button>

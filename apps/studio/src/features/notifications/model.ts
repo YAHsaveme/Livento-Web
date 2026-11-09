@@ -4,11 +4,11 @@ export function creditNotificationCopy(
   item: Pick<InboxNotification, "kind" | "title" | "plain_text">,
 ) {
   if (item.kind === "balance_low")
-    return { title: "Credit sắp hết", body: "Xem số dư và nạp thêm credit để tiếp tục live." };
+    return { title: "Số dư sắp hết", body: "Xem số dư và mua thêm để tiếp tục." };
   if (item.kind === "credit_exhausted")
     return {
-      title: "Credit đã hết",
-      body: "Nạp thêm credit để tiếp tục live. Xem trạng thái phiên trong Studio.",
+      title: "Số dư đã hết",
+      body: "Mua thêm để tiếp tục. Xem trạng thái phiên trong Studio.",
     };
   return { title: item.title, body: item.plain_text };
 }

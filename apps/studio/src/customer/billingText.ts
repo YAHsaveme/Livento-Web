@@ -1,11 +1,9 @@
 import { formatCredit, formatCreditAmount } from "@livento/web-contract";
 import { ApiError } from "../api/errors.ts";
+import type { Wallet } from "../api/wallet.ts";
+import { planLiveMinutes, planUnits } from "./planPricing.ts";
 import type { PaymentOrder, ServicePlan } from "./types";
-
-/** Keep the active API catalog during rollout, including legacy packs and their prices. */
-export function availableTopupPacks(items: ServicePlan[]): ServicePlan[] {
-  return items.filter((item) => item.checkout_enabled && item.product_kind === "topup");
-}
+import { creditedText } from "./walletText.ts";
 
 export function packValidityText(seconds: number | null | undefined): string {
   if (typeof seconds !== "number" || seconds <= 0 || !Number.isFinite(seconds))
@@ -39,44 +37,56 @@ export function billingPeriodText(
 // never reach the customer.
 
 /** Whole live minutes a plan or top-up delivers, or null when it carries none. */
-export function creditMinutes(plan: Pick<ServicePlan, "live_credit_minutes">): number | null {
-  const minutes = plan.live_credit_minutes;
-  return typeof minutes === "number" && minutes > 0 ? minutes : null;
+export function creditMinutes(
+  plan: Pick<ServicePlan, "live_minutes" | "live_credit_minutes">,
+): number | null {
+  const minutes = planLiveMinutes(plan);
+  return minutes > 0 ? minutes : null;
 }
 
 export function creditLabel(minutes: number | null | undefined): string {
-  return `${formatCreditAmount(minutes)} credit`;
-}
-
-/** Translate legacy catalog copy only where it explicitly describes purchased credit. */
-export function creditBenefitText(
-  text: string | null | undefined,
-  plan?: Pick<ServicePlan, "live_credit_minutes">,
-): string {
-  return (text ?? "")
-    .replace(/([\d.,]+) phút (?:AI KOL|live)/gi, (_, amount: string) =>
-      plan
-        ? plan.live_credit_minutes === 0
-          ? "Mô phỏng"
-          : creditLabel(plan.live_credit_minutes)
-        : creditLabel(Number(amount.replaceAll(".", "").replace(",", "."))),
-    )
-    .replace(
-      /một phiên livestream trọn vẹn/gi,
-      plan ? `live thử với ${creditLabel(plan.live_credit_minutes)}` : "live thử",
-    );
+  return `${formatCreditAmount(minutes)} phút`;
 }
 
 /** A pending order is reused with its FROZEN price/minutes: true when it no longer matches what the page showed. */
 export function checkoutOrderDiffers(
-  order: Pick<PaymentOrder, "plan_code" | "amount_vnd" | "credit_grant_ms">,
-  plan: Pick<ServicePlan, "code" | "amount_vnd" | "live_credit_minutes">,
+  order: Pick<
+    PaymentOrder,
+    "plan_code" | "amount_vnd" | "credit_grant_ms" | "photo_units" | "video_units"
+  >,
+  plan: Pick<
+    ServicePlan,
+    "code" | "amount_vnd" | "live_minutes" | "live_credit_minutes" | "photo_units" | "video_units"
+  >,
 ): boolean {
+  const { photo, video } = planUnits(plan);
   return (
     order.plan_code !== plan.code ||
     order.amount_vnd !== plan.amount_vnd ||
-    order.credit_grant_ms !== (creditMinutes(plan) ?? 0) * 60_000
+    order.credit_grant_ms !== (creditMinutes(plan) ?? 0) * 60_000 ||
+    (order.photo_units ?? 0) !== photo ||
+    (order.video_units ?? 0) !== video
   );
+}
+
+/** The three frozen numbers of an order as one line, for the "đơn cũ / hiện tại" warning. */
+export function orderBenefitText(units: { live: number; photo: number; video: number }): string {
+  const parts = [
+    units.live > 0 ? `${formatCreditAmount(units.live)} phút` : "",
+    units.photo > 0 ? `${units.photo} lượt ảnh` : "",
+    units.video > 0 ? `${units.video} lượt video` : "",
+  ].filter(Boolean);
+  return parts.join(", ") || "không có số dư";
+}
+
+export function orderUnits(
+  order: Pick<PaymentOrder, "credit_grant_ms" | "photo_units" | "video_units">,
+) {
+  return {
+    live: order.credit_grant_ms / 60_000,
+    photo: order.photo_units ?? 0,
+    video: order.video_units ?? 0,
+  };
 }
 
 /** The Vietnamese text for a failed checkout or payment lookup. Never the raw server message. */
@@ -140,12 +150,25 @@ export interface OrderViewContext {
   /** Customer-facing name of the product when known, otherwise the code. */
   productName: string;
   workspaceName?: string;
+  /** The plan that was bought, when the catalog could be read: what the order added is read from it. */
+  plan?: ServicePlan | null;
+  /** The balance after the purchase, when it could be read. */
+  wallet?: Wallet | null;
 }
 
 export const pendingNoticeAfterMs = 60_000;
 export const creditGrantWaitMs = 180_000;
 
 const support: OrderAction = { label: "Liên hệ hỗ trợ", href: "/lien-he" };
+
+/** What an order added, read from the order itself (frozen at checkout); the catalog is never consulted. A kind the order does not report stays unknown (null), never 0. */
+function grantedOf(order: PaymentOrder) {
+  return {
+    live: order.credit_grant_ms / 60_000,
+    photo: order.photo_units ?? null,
+    video: order.video_units ?? null,
+  };
+}
 
 /** What the result page says for one state of the order. `order` is null while the first answer is awaited. */
 export function describeOrder(order: PaymentOrder | null, context: OrderViewContext): OrderView {
@@ -186,7 +209,7 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
         return {
           tone: "wait",
           title: "Bạn đã quay lại từ trang thanh toán",
-          body: "LIVENTO chưa nhận được xác nhận. Nếu bạn đã hủy, bạn có thể thử lại sau ít phút. Nếu bạn đã chuyển tiền, đừng thanh toán lại: credit sẽ được cộng ngay khi có xác nhận.",
+          body: "LIVENTO chưa nhận được xác nhận. Nếu bạn đã hủy, bạn có thể thử lại sau ít phút. Nếu bạn đã chuyển tiền, đừng thanh toán lại: số dư sẽ được cộng ngay khi có xác nhận.",
           showAmount: false,
           actions: waited ? [retry, support] : [],
           poll: true,
@@ -196,7 +219,7 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
         return {
           tone: "wait",
           title: "Chưa nhận được xác nhận",
-          body: "Nếu bạn đã chuyển tiền, credit sẽ được cộng trong ít phút. Bạn có thể rời trang này, chúng tôi sẽ cộng ngay khi nhận được xác nhận.",
+          body: "Nếu bạn đã chuyển tiền, số dư sẽ được cộng trong ít phút. Bạn có thể rời trang này, chúng tôi sẽ cộng ngay khi nhận được xác nhận.",
           showAmount: false,
           actions: [support],
           poll: true,
@@ -216,15 +239,15 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
           return {
             tone: "warn",
             title: "Đã nhận thanh toán, đang đối soát chậm",
-            body: "Việc cộng credit đang lâu hơn dự kiến. Bạn không cần thanh toán lại. Hãy kiểm tra lại hoặc gửi mã đơn cho LIVENTO để được hỗ trợ.",
+            body: "Việc cộng số dư đang lâu hơn dự kiến. Bạn không cần thanh toán lại. Hãy kiểm tra lại hoặc gửi mã đơn cho LIVENTO để được hỗ trợ.",
             showAmount: true,
             actions: [history, support],
             poll: false,
           };
         return {
           tone: "success",
-          title: `Đã nhận thanh toán · Đang cộng ${formatCredit(order.credit_grant_ms)} credit`,
-          body: `Chúng tôi đang cộng ${formatCredit(order.credit_grant_ms)} credit vào workspace của bạn. Bạn không cần thanh toán lại.`,
+          title: "Đã nhận thanh toán · Đang cộng số dư",
+          body: "Chúng tôi đang cộng số dư vào workspace của bạn. Bạn không cần thanh toán lại.",
           showAmount: true,
           actions: [],
           poll: true,
@@ -233,20 +256,19 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
       if (order.credit_grant_status === "failed") {
         return {
           tone: "warn",
-          title: "Đã nhận thanh toán, credit chưa được cộng",
+          title: "Đã nhận thanh toán, số dư chưa được cộng",
           body: "Đội ngũ LIVENTO sẽ xử lý giúp bạn, bạn không cần thanh toán lại.",
           showAmount: true,
           actions: [history, support, studio],
           poll: false,
         };
       }
-      if (order.credit_grant_status === "granted") {
+      if (order.credit_grant_status === "none") {
+        // The order granted nothing by itself: never say "added".
         return {
           tone: "success",
-          title: `Đã cộng ${formatCredit(order.credit_grant_ms)} credit vào ${context.workspaceName || "workspace của bạn"}`,
-          body: order.credit_validity_seconds
-            ? `${packValidityText(order.credit_validity_seconds)} Phút hết hạn không được hoàn tiền.`
-            : "Xem hạn dùng của phút trong mục Số dư.",
+          title: "Đã nhận thanh toán",
+          body: `${context.productName} đã được ghi nhận. Đơn này không có lần cộng số dư riêng; xem số dư hiện tại trong Studio.`,
           showAmount: true,
           actions: [studio],
           poll: false,
@@ -254,8 +276,12 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
       }
       return {
         tone: "success",
-        title: "Thanh toán thành công",
-        body: `Gói ${context.productName} đã được kích hoạt cho doanh nghiệp của bạn.`,
+        title: `Đã cộng số dư vào ${context.workspaceName || "workspace của bạn"}`,
+        body: `${creditedText(grantedOf(order), context.wallet ?? null)} ${
+          order.credit_validity_seconds
+            ? `${packValidityText(order.credit_validity_seconds)} Phần hết hạn không được hoàn tiền.`
+            : "Xem hạn dùng trong mục Số dư."
+        }`,
         showAmount: true,
         actions: [studio],
         poll: false,
@@ -299,13 +325,12 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
   }
 }
 
-/** Payment and minute delivery are separate outcomes in payment history. */
+/** Payment and minute delivery are separate outcomes in payment history (photo and video units are not on the order). */
 export function creditGrantText(
   order: Pick<PaymentOrder, "status" | "credit_grant_status" | "credit_grant_ms">,
 ): string {
-  if (order.status !== "paid") return "Chưa cộng credit: thanh toán chưa hoàn tất.";
-  const minutes = order.credit_grant_ms / 60_000;
-  const amount = `${formatCredit(order.credit_grant_ms)} credit`;
+  if (order.status !== "paid") return "Chưa cộng số dư: thanh toán chưa hoàn tất.";
+  const amount = `${formatCredit(order.credit_grant_ms)} phút`;
   switch (order.credit_grant_status) {
     case "granted":
       return `Đã cộng ${amount}.`;
@@ -314,7 +339,7 @@ export function creditGrantText(
     case "failed":
       return `Chưa cộng được ${amount}. Không thanh toán lại; liên hệ hỗ trợ kèm mã giao dịch để đối soát.`;
     default:
-      return "Gói này không có lần cấp credit riêng.";
+      return "Gói này không có lần cộng phút live riêng.";
   }
 }
 

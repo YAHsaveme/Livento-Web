@@ -143,7 +143,7 @@ test("Facebook P0 on-air room replaces business pause with the existing capabili
   assert.match(studio, /executionControls=\{props.executionControls\}/);
   assert.match(app, /executionControls=\{[\s\S]*?p0Execution[\s\S]*?<RescueControls/);
   assert.match(controls, /canRunCommand\(shown\?\.capabilities, command\)/);
-  assert.match(controls, /tín hiệu Facebook Live vẫn tiếp tục phát và credit/);
+  assert.match(controls, /tín hiệu Facebook Live vẫn tiếp tục phát và\s+phút\s+live/);
   assert.match(controls, /vẫn được tính khi phiên hoạt động/);
 });
 

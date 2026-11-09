@@ -277,8 +277,8 @@ export default async function HomePage() {
         <div className="shell-container cinematic-pricing__content">
           <div className="cinematic-pricing__heading">
             <p className="cinematic-kicker">Cảnh 05 · Pricing Landscape</p>
-            <h2 id="pricing-title">Chọn phút live theo lịch bán hàng.</h2>
-            <p>1 credit = 1 phút livestream AI được tính phí.</p>
+            <h2 id="pricing-title">Chọn gói cho shop của bạn.</h2>
+            <p>Phút live, lượt ảnh và lượt video tính riêng.</p>
           </div>
           <PlanCredits />
         </div>

@@ -1,43 +1,52 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { trialPolicyText } from "@livento/web-contract";
+import {
+  commonValidityDays,
+  fromPrice,
+  groupPlans,
+  planRetailPrice,
+} from "@livento/web-contract/plan-pricing";
 import { migrationHref } from "@/lib/legacy";
+import { deadlineRead, parsePlans, type PublicPlan } from "@/lib/publicReads";
 
-import { deadlineRead, parseTopups, type TopupPack } from "@/lib/publicReads";
+const money = (value: number) => `${new Intl.NumberFormat("vi-VN").format(value)}đ`;
 
-const number = new Intl.NumberFormat("vi-VN");
+const choiceNotes: Record<string, string> = {
+  combo: "Live + ảnh + video",
+  live: "AI dẫn live thay bạn",
+  photo: "Ảnh đẹp để đăng bán",
+  video: "Video 15 giây",
+};
+const choiceTitles: Record<string, string> = {
+  combo: "Đủ bộ",
+  live: "AI livestream",
+  photo: "Ảnh sản phẩm",
+  video: "Video quảng cáo",
+};
 
-// Prices and validity come from the customer API (same source as Studio); never hard-code them here.
-function validityText(seconds: number | null | undefined) {
-  if (typeof seconds !== "number" || seconds <= 0 || !Number.isFinite(seconds))
-    return "Hạn dùng theo thông tin gói thanh toán.";
-  const hours = seconds / 3600;
-  if (hours >= 48 && hours % 24 === 0) return `Có hạn ${number.format(hours / 24)} ngày`;
-  return `Có hạn ${number.format(hours)} giờ`;
-}
-
+// Prices come from the public customer API (the same source as Studio); the plan blocks, gifts and struck-through
+// retail prices come from the shared @livento/web-contract/plan-pricing, so Studio and this page cannot drift.
 export function PlanCredits() {
-  const [packs, setPacks] = useState<TopupPack[]>([]);
+  const [plans, setPlans] = useState<PublicPlan[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
-
   const statusRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     let active = true;
     const request = deadlineRead(async (signal) => {
-      const response = await fetch("/api/v1/customer/topups", {
+      const response = await fetch("/api/v1/customer/plans", {
         signal,
         headers: { Accept: "application/json" },
       });
       if (!response.ok) throw new Error(String(response.status));
-      return parseTopups(await response.json());
+      return parsePlans(await response.json());
     });
     void request.promise
       .then((items) => {
         if (!active) return;
-        setPacks(items);
+        setPlans(items);
         setState("ready");
       })
       .catch(() => {
@@ -49,96 +58,104 @@ export function PlanCredits() {
     };
   }, [attempt]);
 
+  const groups = state === "ready" ? groupPlans(plans) : [];
+  const days = commonValidityDays(groups.flatMap((group) => group.items.map((view) => view.plan)));
+
   return (
-    <div className="plan-credits">
-      <p>Mỗi gói có hạn riêng, không cộng dồn, không hoàn tiền.</p>
-      <p>{trialPolicyText}</p>
-      <p ref={statusRef} className="pricing-status" role="status" tabIndex={-1}>
-        {state === "loading"
-          ? "Đang tải bảng giá…"
-          : state === "error"
-            ? "Chưa tải được bảng giá. Vui lòng thử lại."
-            : "Đã tải bảng giá."}
+    <div className="pricing-plans" aria-busy={state === "loading"}>
+      <p ref={statusRef} role="status" tabIndex={-1}>
+        {state === "loading" ? "Đang tải bảng giá…" : ""}
+        {state === "ready" && days !== null
+          ? `Mỗi gói dùng trong ${days} ngày kể từ ngày mua.`
+          : ""}
       </p>
       {state === "error" && (
-        <button
-          type="button"
-          className="button button-secondary"
-          onClick={() => {
-            setState("loading");
-            setAttempt((value) => value + 1);
-            statusRef.current?.focus();
-          }}
-        >
-          Thử lại
-        </button>
+        <div role="alert">
+          <p>Chưa tải được bảng giá. Vui lòng thử lại.</p>
+          <button
+            type="button"
+            className="button button-secondary"
+            onClick={() => {
+              setState("loading");
+              setAttempt((value) => value + 1);
+              statusRef.current?.focus();
+            }}
+          >
+            Thử lại
+          </button>
+        </div>
       )}
-      {state === "ready" && packs.length === 0 && (
+      {state === "ready" && groups.length === 0 && (
         <p>
           Bảng giá mới đang được cập nhật. <a href={migrationHref("/lien-he")}>Liên hệ hỗ trợ</a>
         </p>
       )}
-      <div className="minute-pack-grid" aria-busy={state === "loading"}>
-        {state === "loading" && (
-          <div className="pricing-skeleton pricing-catalog-loading" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-            <span />
+      {groups.length > 1 && (
+        <nav className="pricing-plans__choices" aria-label="Chọn nhu cầu">
+          {groups.map((group) => (
+            <a key={group.id} className="pricing-plans__choice" href={`#goi-${group.id}`}>
+              <strong>{choiceTitles[group.id]}</strong>
+              <span>{choiceNotes[group.id]}</span>
+              <em>từ {money(fromPrice(group.items))}</em>
+            </a>
+          ))}
+        </nav>
+      )}
+      {groups.map((group) => (
+        <section
+          className="pricing-plans__block"
+          id={`goi-${group.id}`}
+          key={group.id}
+          aria-labelledby={`goi-${group.id}-title`}
+        >
+          <div className="pricing-plans__head">
+            <h3 id={`goi-${group.id}-title`}>{group.title}</h3>
+            {group.note && <p>{group.note}</p>}
           </div>
-        )}
-        {state === "ready" &&
-          packs.map((pack) => (
-            <article
-              className="minute-pack"
-              key={pack.code}
-              data-featured={pack.featured || undefined}
-            >
-              {pack.badge?.trim() && <p className="minute-pack-badge">{pack.badge}</p>}
-              <h3>{pack.name}</h3>
-              {pack.description?.trim() && <p>{pack.description}</p>}
-              <p className="minute-pack-amount">
-                {number.format(pack.live_credit_minutes)} <span>phút</span>
-              </p>
-              <strong className="minute-pack-price">{number.format(pack.amount_vnd)}đ</strong>
-              {!!pack.original_amount_vnd && (
-                <p>
-                  Giá gốc: <s>{number.format(pack.original_amount_vnd)}đ</s>
-                </p>
-              )}
-              {!!pack.discount_amount_vnd && <p>Giảm {number.format(pack.discount_amount_vnd)}đ</p>}
-              {!!pack.discount_percent && <p>Giảm {number.format(pack.discount_percent)}%</p>}
-              <p>{validityText(pack.credit_validity_seconds)}</p>
-              {pack.value_note?.trim() && (
-                <p className="minute-pack-value-note">{pack.value_note}</p>
-              )}
-              {!!pack.features?.length && (
-                <ul>
-                  {pack.features.map((feature) => (
-                    <li key={feature}>{feature}</li>
-                  ))}
-                </ul>
-              )}
-              {pack.benefit_groups?.map((group) => (
-                <div className="minute-pack-benefits" key={group.title}>
-                  <h4>{group.title}</h4>
-                  <ul>
-                    {group.items.map((item) => (
-                      <li key={item}>{item}</li>
+          <div className="pricing-plans__cards" data-count={group.items.length}>
+            {group.items.map(({ plan, badge, featured, lines }) => {
+              const was = planRetailPrice(plan);
+              return (
+                <article
+                  className={featured ? "pricing-plans__card is-featured" : "pricing-plans__card"}
+                  key={plan.code}
+                >
+                  {badge && <span className="pricing-plans__badge">{badge}</span>}
+                  <h4>{plan.name}</h4>
+                  <p className="pricing-plans__price">
+                    {was !== null && (
+                      <s className="pricing-plans__was">
+                        <span className="pricing-plans__sr">Giá gốc </span>
+                        {money(was)}
+                      </s>
+                    )}
+                    {money(plan.amount_vnd)}
+                  </p>
+                  <ul className="pricing-plans__items">
+                    {lines.map((line) => (
+                      <li key={line.text} className={line.gift ? "is-gift" : undefined}>
+                        {line.text}
+                      </li>
                     ))}
                   </ul>
-                </div>
-              ))}
-              <a
-                className="button button-secondary"
-                href={migrationHref("/thanh-toan?plan=" + encodeURIComponent(pack.code))}
-                aria-label={(pack.cta_label?.trim() || "Chọn gói") + ": " + pack.name}
-              >
-                {pack.cta_label?.trim() || "Chọn gói"}
-              </a>
-            </article>
-          ))}
-      </div>
+                  <a
+                    className={
+                      featured
+                        ? "site-button site-button-primary"
+                        : "site-button site-button-outline"
+                    }
+                    aria-label={`Chọn gói ${plan.name}`}
+                    href={migrationHref(`/thanh-toan?plan=${encodeURIComponent(plan.code)}`)}
+                  >
+                    Chọn gói
+                  </a>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+      {groups.length > 0 && <p>Phần hết hạn không hoàn tiền.</p>}
     </div>
   );
 }

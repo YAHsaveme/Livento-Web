@@ -69,7 +69,7 @@ export async function exportPaymentsCSV(tenantID: string): Promise<void> {
       "Trạng thái",
       "Tạo lúc",
       "Thanh toán lúc",
-      "Credit theo đơn",
+      "Phút live theo đơn",
     ],
   ];
   let offset = 0;

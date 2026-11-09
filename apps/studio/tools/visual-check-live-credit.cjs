@@ -48,7 +48,7 @@ const output = path.resolve(__dirname, "../../../output/playwright/credit-batch2
           assert.doesNotMatch(await chip.innerText(), /Còn/);
           if (scenario === "loading") {
             assert.equal(await chip.innerText(), "");
-            await page.getByLabel("Đang tải số dư credit", { exact: true }).waitFor();
+            await page.getByLabel("Đang tải số dư phút live", { exact: true }).waitFor();
           }
           if (scenario === "error") assert.equal(await chip.innerText(), "—");
           if (scenario === "low") assert.equal(await chip.innerText(), "4,5 phút");
@@ -57,15 +57,15 @@ const output = path.resolve(__dirname, "../../../output/playwright/credit-batch2
             fullPage: true,
           });
           await chip.focus();
-          await page.getByRole("dialog", { name: "Credit", exact: true }).waitFor();
+          await page.getByRole("dialog", { name: "Số dư phút live", exact: true }).waitFor();
           await chip.press("Enter");
-          const dialog = page.getByRole("dialog", { name: "Credit", exact: true });
-          await dialog.getByText(/1 credit = 1 phút/).waitFor();
+          const dialog = page.getByRole("dialog", { name: "Số dư phút live", exact: true });
+          await dialog.getByText(/Phút live, lượt ảnh và lượt video tính riêng/).waitFor();
           await dialog.getByText("Dùng chung trong Shop của Anh", { exact: true }).waitFor();
           if (scenario === "low")
-            await dialog.getByText("Credit sắp hết", { exact: true }).waitFor();
+            await dialog.getByText("Phút live sắp hết", { exact: true }).waitFor();
           if (scenario === "empty")
-            await dialog.getByText("Đã hết credit", { exact: true }).waitFor();
+            await dialog.getByText("Đã hết phút live", { exact: true }).waitFor();
           if (scenario === "free") {
             await dialog.getByText(trialPolicyText, { exact: true }).waitFor();
             assert.doesNotMatch(await dialog.innerText(), /10\s*phút|14\s*ngày/);
@@ -80,7 +80,7 @@ const output = path.resolve(__dirname, "../../../output/playwright/credit-batch2
             path: path.join(output, [scenario, width, theme, "popover.png"].join("-")),
             fullPage: true,
           });
-          await page.getByRole("button", { name: "Đóng chi tiết credit" }).click();
+          await page.getByRole("button", { name: "Đóng chi tiết số dư" }).click();
           await dialog.waitFor({ state: "hidden" });
           assert.equal(await chip.evaluate((el) => el === document.activeElement), true);
           await chip.press("Space");

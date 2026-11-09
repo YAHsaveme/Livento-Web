@@ -1,9 +1,4 @@
-import {
-  creditConversionText,
-  formatCredit,
-  formatCreditAmount,
-  trialPolicyText,
-} from "@livento/web-contract";
+import { creditConversionText, formatCredit, trialPolicyText } from "@livento/web-contract";
 import { ArrowRight, Building2, Check, LoaderCircle, ShieldCheck } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../../api";
@@ -11,14 +6,14 @@ import { customerApi } from "../../customer/api";
 import {
   checkoutErrorText,
   checkoutOrderDiffers,
-  creditMinutes,
-  creditBenefitText,
-  creditLabel,
+  orderBenefitText,
+  orderUnits,
   billingPeriodText,
   packValidityText,
 } from "../../customer/billingText";
 import { CHECKOUT_PROVIDER, isTrustedCheckoutURL } from "../../customer/checkoutProvider";
 import { formatVND } from "../../customer/format";
+import { planLines, planRetailPrice, planUnits } from "../../customer/planPricing";
 import {
   workspaceCreateAttempt,
   type WorkspaceCreateAttempt,
@@ -67,7 +62,7 @@ export function CheckoutPage() {
     let active = true;
     async function load() {
       try {
-        // A top-up pack ("nạp thêm credit") is bought through the same page as a plan.
+        // An older minutes-only top-up pack is bought through the same page as a plan.
         const [plans, topups] = await Promise.all([
           customerApi.listPlans(),
           customerApi.listTopups().catch(() => [] as ServicePlan[]),
@@ -182,12 +177,12 @@ export function CheckoutPage() {
           <header>
             <span className="site-eyebrow">Thanh toán bảo mật</span>
             <h1>
-              {plan?.product_kind === "topup" ? "Xác nhận nạp thêm credit" : "Xác nhận gói LIVENTO"}
+              {plan?.product_kind === "topup" ? "Xác nhận mua thêm phút" : "Xác nhận gói LIVENTO"}
             </h1>
             <p>
               {plan?.product_kind === "topup"
-                ? "Credit được cộng sau khi thanh toán được xác nhận. Gói đang dùng không thay đổi."
-                : "Gói dịch vụ chỉ được kích hoạt sau khi thanh toán được xác nhận. Quyền lợi đã mua được giữ nguyên trong suốt chu kỳ."}
+                ? "Số phút được cộng sau khi thanh toán được xác nhận. Gói đang dùng không thay đổi."
+                : "Số dư chỉ được cộng sau khi thanh toán được xác nhận. Quyền lợi đã mua được giữ nguyên trong suốt hạn dùng."}
             </p>
           </header>
           {loading && (
@@ -236,44 +231,30 @@ export function CheckoutPage() {
               <article className="billing-plan">
                 <span>Gói đã chọn</span>
                 <h2>{plan.name}</h2>
-                {plan.original_amount_vnd > plan.amount_vnd && (
-                  <del>{formatVND(plan.original_amount_vnd)}</del>
+                {planRetailPrice(plan) !== null && (
+                  <del>
+                    <span className="pricing-plans__sr">Giá gốc </span>
+                    {formatVND(planRetailPrice(plan) as number)}
+                  </del>
                 )}
                 <strong>{formatVND(plan.amount_vnd)}</strong>
-                <p>
-                  {plan.product_kind === "topup"
-                    ? "Chỉ cộng credit, không thay đổi gói đang dùng."
-                    : plan.billing_period_unit === "day"
-                      ? Number.isFinite(plan.live_credit_minutes)
-                        ? `Live thử với ${formatCreditAmount(plan.live_credit_minutes)} credit`
-                        : "Live thử"
-                      : creditBenefitText(plan.description, plan)}
-                </p>
-                {creditMinutes(plan) !== null && (
-                  <small>
-                    <strong>Credit được cộng: {creditLabel(creditMinutes(plan) as number)}</strong>
-                    <br />
-                    {creditConversionText}
-                    {plan.credit_validity_seconds && (
-                      <span>
-                        {packValidityText(plan.credit_validity_seconds)} Phút hết hạn không được
-                        hoàn tiền.
-                      </span>
-                    )}
-                  </small>
-                )}
-                <small>{billingPeriodText(plan)}</small>
-                <p>Mỗi gói có hạn riêng, không cộng dồn, không hoàn tiền.</p>
-                <p>{trialPolicyText}</p>
-                <em>{creditBenefitText(plan.value_note, plan)}</em>
-                <ul>
-                  {plan.features.slice(0, 6).map((feature) => (
-                    <li key={feature}>
+                <ul className="billing-plan-lines">
+                  {planLines(plan).map((line) => (
+                    <li key={line.text}>
                       <Check size={15} aria-hidden="true" />
-                      <span>{creditBenefitText(feature, plan)}</span>
+                      <span>{line.text}</span>
                     </li>
                   ))}
                 </ul>
+                <small>
+                  {creditConversionText}
+                  {plan.credit_validity_seconds && (
+                    <span> {packValidityText(plan.credit_validity_seconds)}</span>
+                  )}
+                </small>
+                <small>{billingPeriodText(plan)}</small>
+                <p>Mỗi gói có hạn riêng, không hoàn tiền phần hết hạn.</p>
+                <p>{trialPolicyText}</p>
               </article>
               <section className="billing-action">
                 <div>
@@ -329,11 +310,11 @@ export function CheckoutPage() {
                     <p>
                       Đơn đã tạo:{" "}
                       <strong>
-                        {formatCredit(stale.order.credit_grant_ms)} credit ·{" "}
+                        {orderBenefitText(orderUnits(stale.order))} ·{" "}
                         {formatVND(stale.order.amount_vnd)}
                       </strong>
-                      . Hiện tại: {creditLabel(creditMinutes(plan) ?? 0)} ·{" "}
-                      {formatVND(plan.amount_vnd)}. Chọn đơn để tiếp tục.
+                      . Hiện tại: {orderBenefitText(planUnits(plan))} · {formatVND(plan.amount_vnd)}
+                      . Chọn đơn để tiếp tục.
                     </p>
                     <button
                       className="site-button site-button-outline"

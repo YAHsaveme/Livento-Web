@@ -26,7 +26,7 @@ function validCreditDate(value: unknown): string | null {
 export function parseLiveCreditSummary(raw: unknown): LiveCreditSummary {
   const body = raw as Record<string, unknown> | null;
   if (typeof body !== "object" || body === null || body.unit !== "ms") {
-    throw new ApiError("Dữ liệu credit không hợp lệ.", "LIVE_CREDIT_SHAPE", 502);
+    throw new ApiError("Dữ liệu số dư không hợp lệ.", "LIVE_CREDIT_SHAPE", 502);
   }
   const sessions = Array.isArray(body.sessions) ? body.sessions : [];
   const adj = body.last_adjustment as Record<string, unknown> | null | undefined;

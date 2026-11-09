@@ -857,13 +857,3 @@ body:has(.app-shell) {
     top: auto;
   }
 }
-
-/* TopupPacks cards use the dark Studio panel; on the white public homepage the public `p` ink
-   and the white primary button text (!important) became unreadable (about 1.4:1 and 1.7:1). */
-.pricing-section #nap-them-credit .pricing-card :is(p, h4) {
-  color: rgba(255, 255, 255, 0.88);
-}
-
-.pricing-section #nap-them-credit .pricing-card .site-button {
-  color: var(--lv-navy) !important;
-}

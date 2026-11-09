@@ -32,7 +32,7 @@ export const SESSION_AND_FEATURE_CODES: Record<string, string> = {
   AVATAR_KEY_INVALID:
     "Khóa avatar riêng không hợp lệ hoặc đã bị thu hồi. Hãy thêm lại khóa trong Cài đặt.",
   AVATAR_OUT_OF_CREDIT:
-    "Tài khoản avatar riêng đã hết credit. Hãy nạp thêm ở nhà cung cấp rồi chuẩn bị lại phiên.",
+    "Tài khoản avatar riêng đã hết hạn mức. Hãy nạp thêm ở nhà cung cấp rồi chuẩn bị lại phiên.",
   AVATAR_CONCURRENCY_LIMIT:
     "Tài khoản avatar riêng đang chạy tối đa số phiên cho phép. Hãy đợi một phiên kết thúc rồi thử lại.",
 };
