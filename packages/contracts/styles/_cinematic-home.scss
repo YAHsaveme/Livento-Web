@@ -668,7 +668,7 @@
   background:
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--lv-white) 18%, transparent),
+      color-mix(in srgb, var(--lv-white) 62%, transparent),
       color-mix(in srgb, var(--lv-mist-wash) 88%, transparent) 76%
     ),
     radial-gradient(
@@ -694,13 +694,13 @@
 
 .cinematic-pricing__heading .cinematic-kicker {
   grid-column: 1 / -1;
-  color: var(--lv-deep);
+  color: var(--lv-navy);
   margin-bottom: calc(var(--lv-space-16) * -1);
 }
 
 .cinematic-pricing__heading p:last-child {
   margin: 0;
-  color: var(--lv-ink-2);
+  color: var(--lv-ink);
   font-size: var(--lv-type-body-l-size);
 }
 

@@ -20,15 +20,15 @@ const plan = (code: string, amount: number, units: Partial<PricingPlan>): Pricin
 // The ten plans as the customer API sends them: totals only, gifts come from the code table.
 const ten = [
   plan("img10", 50_000, { photo_units: 10 }),
-  plan("img20", 90_000, { photo_units: 22 }),
-  plan("img50", 220_000, { photo_units: 55 }),
-  plan("vid1", 99_000, { video_units: 1 }),
-  plan("vid3", 149_000, { video_units: 3, photo_units: 5 }),
-  plan("vid5", 249_000, { video_units: 6 }),
+  plan("img20", 100_000, { photo_units: 22 }),
+  plan("img50", 250_000, { photo_units: 55 }),
+  plan("vid1", 49_000, { video_units: 1 }),
+  plan("vid3", 147_000, { video_units: 3, photo_units: 5 }),
+  plan("vid5", 245_000, { video_units: 6 }),
   plan("live30", 249_000, { live_minutes: 30, photo_units: 10 }),
-  plan("live55", 449_000, { live_credit_minutes: 55, photo_units: 10, video_units: 1 }),
-  plan("combo-shop", 499_000, { live_minutes: 30, photo_units: 10, video_units: 3 }),
-  plan("combo-pro", 999_000, { live_minutes: 60, photo_units: 30, video_units: 6 }),
+  plan("live55", 419_000, { live_minutes: 55, photo_units: 10, video_units: 1 }),
+  plan("combo-shop", 499_000, { live_minutes: 55, photo_units: 20, video_units: 2 }),
+  plan("combo-pro", 999_000, { live_minutes: 110, photo_units: 45, video_units: 4 }),
 ];
 
 test("plans fall into four blocks, cheapest first, unpriced or disabled plans left out", () => {
