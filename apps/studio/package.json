@@ -28,6 +28,7 @@
     "dev:operations-preview": "vite --config tools/vite.runtimeops-preview.ts",
     "typecheck": "tsc --noEmit",
     "test:visual:media-orders": "node tools/test-media-orders.cjs",
+    "test:visual:studio-layout": "node tools/test-studio-layout-fixes.cjs",
     "test:visual:fault-isolation": "node tools/test-fault-isolation.cjs",
     "test:visual:authoring-quality": "node tools/visual-check-authoring-quality.cjs",
     "test:visual:ux-web-batch1": "node tools/test-ux-web-batch1.cjs && node tools/test-ux-web-batch1-app.cjs",

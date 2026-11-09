@@ -574,6 +574,68 @@
   margin: 0 0 14px;
   color: var(--muted);
 }
+/* The paste-to-extract card must be seen first: accent border, glow, icon and a short promise. */
+.app-shell .products-advanced.products-intake-feature,
+.products-advanced.products-intake-feature {
+  padding: 16px;
+  color: var(--soft);
+  border: 2px solid var(--cyan);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(92, 225, 230, 0.14), rgba(92, 225, 230, 0.04));
+  box-shadow: 0 0 0 4px rgba(92, 225, 230, 0.1);
+}
+.products-intake-feature > summary,
+.products-intake-feature.is-pending > p {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 0;
+  color: var(--paper);
+  cursor: pointer;
+  list-style: none;
+}
+.products-intake-feature.is-pending > p {
+  cursor: default;
+}
+.products-intake-feature > summary::-webkit-details-marker {
+  display: none;
+}
+.products-intake-feature > summary > svg,
+.products-intake-feature.is-pending > p > svg {
+  flex-shrink: 0;
+  color: var(--cyan);
+}
+.products-intake-feature > summary > span,
+.products-intake-feature.is-pending > p > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.products-intake-feature > summary strong,
+.products-intake-feature.is-pending > p strong {
+  font-size: 17px;
+}
+.products-intake-feature > summary small,
+.products-intake-feature.is-pending > p small {
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.products-advanced.products-intake-feature .products-intake-badge {
+  opacity: 1;
+  flex-shrink: 0;
+  padding: 3px 10px;
+  color: #04202e;
+  background: var(--cyan, #68dce0);
+  border-radius: 999px;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 800;
+}
+.products-intake-feature[open] > summary {
+  margin-bottom: 12px;
+}
 
 .merchant-script-intent {
   display: flex;
