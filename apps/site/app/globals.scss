@@ -11,6 +11,7 @@
 @use "@livento/web-contract/help.scss";
 @use "@livento/web-contract/cinematic-home.scss";
 @use "@livento/web-contract/public.scss";
+@use "@livento/web-contract/pricing-plans.scss";
 @use "@livento/web-contract/brand.scss";
 
 body:has(.analytics-consent) .support-dock.support-dock-compact:not(.livento-assistant) {

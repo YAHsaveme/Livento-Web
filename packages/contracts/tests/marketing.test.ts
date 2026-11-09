@@ -13,15 +13,17 @@ test("pricing and checkout retain approved policy without numeric marketing prom
   ]) {
     assert.doesNotMatch(read(file), /49[.,]000|30 phút|24 giờ/);
   }
-  for (const file of [
-    "../../../apps/site/components/PlanCredits.tsx",
-    "../../../apps/studio/src/site/billing/CheckoutPage.tsx",
-  ]) {
-    const source = read(file);
+  {
+    const source = read("../../../apps/studio/src/site/billing/CheckoutPage.tsx");
     assert.match(source, /trialPolicyText/);
     assert.match(source, /không hoàn tiền/);
     assert.match(source, /(?:packValidityText|validityText|billingPeriodText)\(/);
   }
+  // The home pricing block reads the shared plan logic and keeps the no-refund line; no "credit" wording or per-unit price.
+  const home = read("../../../apps/site/components/PlanCredits.tsx");
+  assert.match(home, /@livento\/web-contract\/plan-pricing/);
+  assert.match(home, /không hoàn tiền/);
+  assert.doesNotMatch(home, /credit(?!_validity|s)|đơn giá|số phiên/i);
 });
 
 test("public FAQ and Studio consume one neutral trial policy", () => {
