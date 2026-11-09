@@ -10,6 +10,7 @@ import type { StudioExperienceProps, StudioStepIndex } from "./StudioExperienceT
 import { StudioJourneyRail } from "./StudioJourneyRail";
 import { StudioKolStep } from "./StudioKolStep";
 import { StudioOnAirRoom } from "./StudioOnAirRoom";
+import { StudioFailedSession } from "./StudioFailedSession";
 import { StudioChannelStep, StudioLaunchStep } from "./StudioPreparationSteps";
 import { StudioProjectEditor } from "./StudioProjectEditor";
 import { StudioProjectLauncher } from "./StudioProjectLauncher";
@@ -332,6 +333,21 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     return duplicatedID;
   }
 
+  // TikTok sessions can be duplicated (same cast, new draft). Facebook duplication is refused by the
+  // API, so the normal creation flow starts again with the failed session's cast pre-filled.
+  async function startFromFailedSession(failed: StreamSession) {
+    if (failed.platform !== "facebook") {
+      if (await duplicateAndOpen(failed.id)) return;
+      setVoiceFeedback(
+        "Chưa thể tạo phiên mới từ phiên lỗi. Hãy thử lại hoặc tạo từ danh sách phiên.",
+      );
+      return;
+    }
+    startNewJourney();
+    setSelectedHostIDs(castFromStream(failed, activeHost.id));
+    setPickedAvatars(choicesFromCast(failed.cast));
+  }
+
   async function handleVoiceCommand(action: StudioVoiceAction) {
     const mutationUnavailable = !canOperate || Boolean(busyAction);
     const explainMutationUnavailable = () =>
@@ -598,6 +614,28 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
           onCopyOBSBrowserSource={props.onCopyOBSBrowserSource}
           onCreateCommentRelay={props.onCreateCommentRelay}
           onRevokeCommentRelay={props.onRevokeCommentRelay}
+        />
+      </div>
+    );
+  }
+
+  if (selectedStream.status === "failed" && !creatingNew) {
+    return (
+      <div className="guided-studio">
+        <StudioToolbar
+          {...props}
+          onNewJourney={startNewJourney}
+          onProjects={() => showLauncher()}
+          voiceControl={voiceControl}
+        />
+        {!canOperate && <PermissionBanner />}
+        <StudioFailedSession
+          title={selectedStream.title}
+          reasonMessage={creditNotice}
+          canOperate={canOperate}
+          busy={Boolean(busyAction)}
+          onCreateNew={() => void startFromFailedSession(selectedStream)}
+          onProjects={() => showLauncher()}
         />
       </div>
     );

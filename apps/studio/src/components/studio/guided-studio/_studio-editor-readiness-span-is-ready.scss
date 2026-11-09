@@ -18,7 +18,7 @@
 
 @media (max-width: 1280px) {
   .studio-editor-workspace {
-    grid-template-columns: minmax(190px, 0.7fr) minmax(410px, 2fr) minmax(210px, 0.76fr);
+    grid-template-columns: minmax(160px, 0.5fr) minmax(270px, 1.5fr) minmax(250px, 1fr);
   }
 
   .studio-media-grid {
@@ -42,6 +42,9 @@
 
   .studio-editor-inspector {
     grid-column: 1 / -1;
+    align-self: stretch;
+    max-height: none;
+    overflow-y: visible;
     border-top: 1px solid var(--studio-line);
     border-left: 0;
   }
@@ -138,6 +141,8 @@
 
   .studio-editor-inspector {
     order: 3;
+    max-height: none;
+    overflow-y: visible;
   }
 
   .studio-media-grid {
