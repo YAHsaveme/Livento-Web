@@ -18,7 +18,9 @@
     "./help.scss": "./styles/help.scss",
     "./cinematic-home.scss": "./styles/_cinematic-home.scss",
     "./brand.scss": "./styles/brand.scss",
-    "./public.scss": "./styles/public.scss"
+    "./public.scss": "./styles/public.scss",
+    "./pricing-plans.scss": "./styles/_pricing-plans.scss",
+    "./plan-pricing": "./src/planPricing.ts"
   },
   "files": [
     "src",

@@ -8,8 +8,10 @@ import {
   creditMinutes,
   describeOrder,
   creditLabel,
-  creditBenefitText,
   orderLookupErrorView,
+  checkoutOrderDiffers,
+  orderBenefitText,
+  orderUnits,
 } from "../src/customer/billingText.ts";
 import type { PaymentOrder } from "../src/customer/types.ts";
 import "./checkoutRecovery.test.ts";
@@ -68,11 +70,13 @@ test("billing periods preserve catalog quantities and authoritative credit valid
   }
 });
 
-test("credit minutes", () => {
+test("live minutes of a plan read live_minutes first, then the deprecated alias", () => {
   assert.equal(creditMinutes({ live_credit_minutes: 0 }), null);
   assert.equal(creditMinutes({}), null);
+  assert.equal(creditMinutes({ live_minutes: 0, photo_units: 10 } as never), null);
   assert.equal(creditMinutes({ live_credit_minutes: 610 }), 610);
-  assert.equal(creditLabel(60), "60 credit");
+  assert.equal(creditMinutes({ live_minutes: 55, live_credit_minutes: 610 }), 55);
+  assert.equal(creditLabel(60), "60 phút");
 });
 
 test("checkout errors are Vietnamese and never raw", () => {
@@ -106,13 +110,16 @@ test("order states", () => {
   );
   const pending = describeOrder(order({ credit_grant_status: "pending" }), ctx);
   assert.equal(pending.poll, true);
-  assert.match(pending.body, /60 credit/);
+  assert.doesNotMatch(pending.body, /credit/i);
   assert.match(describeOrder(order({}), ctx).body, /Xem hạn dùng/);
   assert.match(
     describeOrder(order({ credit_grant_status: "failed" }), ctx).title,
     /chưa được cộng/,
   );
-  assert.match(describeOrder(order({ credit_grant_status: "none" }), ctx).body, /Gói Pro/);
+  assert.match(
+    describeOrder(order({ credit_grant_status: "none", credit_grant_ms: 0 }), ctx).body,
+    /ghi nhận/,
+  );
   for (const status of ["failed", "expired", "cancelled"] as const) {
     assert.equal(describeOrder(order({ status }), ctx).poll, false);
   }
@@ -129,17 +136,58 @@ test("frozen fractional grants use shared display, independent of catalog and wo
     ...ctx,
     workspaceName: "Shop mới",
   });
-  assert.equal(view.title, "Đã cộng 4,9 credit vào Shop mới");
+  assert.equal(view.title, "Đã cộng số dư vào Shop mới");
+  assert.match(view.body, /Đã cộng 4,9 phút\./);
   assert.equal(view.actions[0].label, "Về Studio");
-  assert.equal(creditBenefitText("60 phút AI KOL"), "60 credit");
-  assert.equal(creditBenefitText("Thời lượng 60 phút"), "Thời lượng 60 phút");
-  assert.equal(
-    creditBenefitText("Một phiên livestream trọn vẹn", { live_credit_minutes: 5 }),
-    "live thử với 5 credit",
-  );
 });
 
-test("catalog prose uses the actual purchased grant when legacy entitlement differs", () => {
-  assert.equal(creditBenefitText("999 phút AI KOL", { live_credit_minutes: 5 }), "5 credit");
-  assert.equal(creditBenefitText(undefined), "");
+test("a paid order says what was added from the ORDER and the total left from the wallet", () => {
+  const wallet = {
+    live_minutes: { remaining: 60, nearest_expires_at: null, lots: [] },
+    photo_units: { remaining: 25, nearest_expires_at: null, lots: [] },
+    video_units: { remaining: 2, nearest_expires_at: null, lots: [] },
+  };
+  const frozen = { credit_grant_ms: 55 * 60_000, photo_units: 20, video_units: 2 };
+  // The catalog now says something else (or nothing): the order's frozen numbers win.
+  const plan = { name: "Combo Shop", live_minutes: 99, photo_units: 99, video_units: 99 } as never;
+  const view = describeOrder(order(frozen), { ...ctx, plan, wallet });
+  assert.match(view.body, /Đã cộng 55 phút, 20 lượt ảnh, 2 lượt video\./);
+  assert.match(view.body, /Tổng còn: 60 phút, 25 lượt ảnh, 2 lượt video\./);
+  const noCatalog = describeOrder(order(frozen), { ...ctx, plan: null });
+  assert.match(noCatalog.body, /Đã cộng 55 phút, 20 lượt ảnh, 2 lượt video\./);
+  assert.doesNotMatch(noCatalog.body, /Tổng còn/);
+  // An order that does not report photo/video never turns them into 0: it says to look in Studio.
+  const old = describeOrder(order({}), ctx);
+  assert.match(old.body, /Đã cộng 60 phút\. Xem lượt ảnh và lượt video trong Studio\./);
+});
+
+test("an order that granted nothing ('none') is never reported as added", () => {
+  const view = describeOrder(order({ credit_grant_status: "none", credit_grant_ms: 0 }), ctx);
+  assert.doesNotMatch(view.title + view.body, /Đã cộng/);
+  assert.equal(view.title, "Đã nhận thanh toán");
+  assert.equal(view.poll, false);
+  // pending still polls and failed still warns.
+  assert.equal(describeOrder(order({ credit_grant_status: "pending" }), ctx).poll, true);
+  assert.equal(describeOrder(order({ credit_grant_status: "failed" }), ctx).tone, "warn");
+});
+
+test("a reused order is stale when photo or video units differ, and the warning names all three", () => {
+  const plan = {
+    code: "combo-shop",
+    amount_vnd: 499000,
+    live_minutes: 55,
+    photo_units: 20,
+    video_units: 2,
+  };
+  const same = {
+    plan_code: "combo-shop",
+    amount_vnd: 499000,
+    credit_grant_ms: 55 * 60_000,
+    photo_units: 20,
+    video_units: 2,
+  };
+  assert.equal(checkoutOrderDiffers(same, plan), false);
+  assert.equal(checkoutOrderDiffers({ ...same, photo_units: 10 }, plan), true);
+  assert.equal(checkoutOrderDiffers({ ...same, video_units: undefined }, plan), true);
+  assert.equal(orderBenefitText(orderUnits(same)), "55 phút, 20 lượt ảnh, 2 lượt video");
 });

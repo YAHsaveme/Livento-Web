@@ -301,7 +301,7 @@ const jwt = () =>
       await page.goto(origin + `/thanh-toan?plan=topup-qa&workspace=${tenantB}`, {
         waitUntil: "networkidle",
       });
-      await page.getByRole("heading", { name: "Xác nhận nạp thêm credit" }).waitFor();
+      await page.getByRole("heading", { name: "Xác nhận mua thêm phút" }).waitFor();
       assert.equal(await page.getByLabel("Doanh nghiệp thanh toán").inputValue(), tenantB);
       await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).click();
       await page.getByRole("alert").waitFor();
@@ -366,9 +366,7 @@ const jwt = () =>
         origin + `/thanh-toan/ket-qua?livento_order_id=${orderID}&workspace=${tenantB}`,
         { waitUntil: "networkidle" },
       );
-      await page
-        .getByRole("heading", { name: /Đã nhận thanh toán · Đang cộng 60 credit/ })
-        .waitFor();
+      await page.getByRole("heading", { name: /Đã nhận thanh toán · Đang cộng số dư/ }).waitFor();
       await page.clock.setSystemTime(Date.now() + 190000);
       await page.clock.runFor(3100);
       await page
@@ -384,7 +382,7 @@ const jwt = () =>
       await page.getByRole("link", { name: "Liên hệ hỗ trợ", exact: true }).waitFor();
       grantStatus = "granted";
       await page.getByRole("button", { name: "Kiểm tra lại", exact: true }).click();
-      await page.getByRole("heading", { name: /Đã cộng 60 credit vào/ }).waitFor();
+      await page.getByRole("heading", { name: /Đã cộng số dư vào/ }).waitFor();
       assert.equal(
         await page.getByRole("link", { name: "Về Studio", exact: true }).getAttribute("href"),
         `/studio?workspace=${tenantB}`,

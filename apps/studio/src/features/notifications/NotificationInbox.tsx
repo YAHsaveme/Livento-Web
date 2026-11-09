@@ -8,7 +8,7 @@ import { badgeText, inboxPage, notificationTime } from "./model";
 
 const actionLabels = {
   billing: "Xem thanh toán",
-  usage: "Xem credit",
+  usage: "Xem số dư",
   history: "Xem lịch sử live",
   connections: "Kiểm tra kết nối",
 };

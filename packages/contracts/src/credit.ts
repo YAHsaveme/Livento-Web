@@ -1,6 +1,6 @@
 /** Presentation only. Ledger values and frozen checkout grants stay in milliseconds. */
 export const creditConversionText =
-  "1 credit = 1 phút live được tính phí. Hạn dùng theo từng gói. Phút hết hạn không được hoàn tiền.";
+  "Phút live, lượt ảnh và lượt video tính riêng. Hạn dùng theo từng gói. Phần hết hạn không được hoàn tiền.";
 
 /** Trial grants are account-specific; presentation must not invent quantities. */
 export const trialPolicyText =

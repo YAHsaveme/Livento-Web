@@ -20,67 +20,34 @@ export function deadlineRead<T>(read: (signal: AbortSignal) => Promise<T>, timeo
   return { promise, cancel };
 }
 
-export interface TopupBenefitGroup {
-  title: string;
-  items: string[];
-}
-
-export interface TopupPack {
+export interface PublicPlan {
   code: string;
   name: string;
   amount_vnd: number;
-  live_credit_minutes: number;
+  checkout_enabled: boolean;
   credit_validity_seconds?: number | null;
-  checkout_enabled?: boolean;
-  product_kind?: string;
-  // Optional presentation facts supplied by the customer API; never invented client-side.
-  description?: string;
+  live_minutes?: number;
+  live_credit_minutes?: number;
+  photo_units?: number;
+  video_units?: number;
   badge?: string;
-  value_note?: string;
-  cta_label?: string;
   featured?: boolean;
-  original_amount_vnd?: number;
-  discount_amount_vnd?: number;
-  discount_percent?: number;
-  features?: string[];
-  benefit_groups?: TopupBenefitGroup[];
 }
 
-const isText = (value: unknown) => typeof value === "string";
-const isStrings = (value: unknown) => Array.isArray(value) && value.every(isText);
-const isAmount = (value: unknown) =>
-  typeof value === "number" && Number.isFinite(value) && value >= 0;
+const optionalCount = (value: unknown) =>
+  value == null || (typeof value === "number" && Number.isFinite(value) && value >= 0);
 
-/** Optional presentation fields may be absent, but a present field must have its documented shape. */
-function validatePresentation(item: TopupPack) {
-  const text = [item.description, item.badge, item.value_note, item.cta_label];
-  const amounts = [item.original_amount_vnd, item.discount_amount_vnd, item.discount_percent];
-  if (
-    text.some((value) => value != null && !isText(value)) ||
-    amounts.some((value) => value != null && !isAmount(value)) ||
-    (item.featured != null && typeof item.featured !== "boolean") ||
-    (item.features != null && !isStrings(item.features)) ||
-    (item.benefit_groups != null &&
-      (!Array.isArray(item.benefit_groups) ||
-        item.benefit_groups.some(
-          (group) =>
-            !group || typeof group !== "object" || !isText(group.title) || !isStrings(group.items),
-        )))
-  ) {
-    throw new Error("bad pack");
-  }
-}
-
-export function parseTopups(body: unknown): TopupPack[] {
+/** Reads GET /api/v1/customer/plans. A malformed envelope or plan throws, so the page shows the retry state instead of a wrong price. */
+export function parsePlans(body: unknown): PublicPlan[] {
   if (!body || typeof body !== "object") throw new Error("bad envelope");
   const envelope = body as { success?: boolean; data?: unknown[] };
   if (envelope.success === false || !Array.isArray(envelope.data)) throw new Error("bad envelope");
-  const packs: TopupPack[] = [];
+  const plans: PublicPlan[] = [];
   const codes = new Set<string>();
   for (const value of envelope.data) {
-    if (!value || typeof value !== "object") throw new Error("bad pack");
-    const item = value as TopupPack;
-    if (item.checkout_enabled !== true || item.product_kind !== "topup") continue;
+    if (!value || typeof value !== "object") throw new Error("bad plan");
+    const item = value as PublicPlan;
+    if (item.checkout_enabled !== true) continue;
     if (
       typeof item.code !== "string" ||
       !item.code.trim() ||
@@ -90,21 +57,23 @@ export function parseTopups(body: unknown): TopupPack[] {
       typeof item.amount_vnd !== "number" ||
       !Number.isFinite(item.amount_vnd) ||
       item.amount_vnd <= 0 ||
-      typeof item.live_credit_minutes !== "number" ||
-      !Number.isFinite(item.live_credit_minutes) ||
-      item.live_credit_minutes <= 0 ||
+      !optionalCount(item.live_minutes) ||
+      !optionalCount(item.live_credit_minutes) ||
+      !optionalCount(item.photo_units) ||
+      !optionalCount(item.video_units) ||
       (item.credit_validity_seconds != null &&
         (typeof item.credit_validity_seconds !== "number" ||
           !Number.isFinite(item.credit_validity_seconds) ||
-          item.credit_validity_seconds <= 0))
+          item.credit_validity_seconds <= 0)) ||
+      (item.badge != null && typeof item.badge !== "string") ||
+      (item.featured != null && typeof item.featured !== "boolean")
     ) {
-      throw new Error("bad pack");
+      throw new Error("bad plan");
     }
     codes.add(item.code);
-    validatePresentation(item);
-    packs.push(item);
+    plans.push(item);
   }
-  return packs;
+  return plans;
 }
 
 export async function readPublicSession(signal: AbortSignal): Promise<boolean | null> {

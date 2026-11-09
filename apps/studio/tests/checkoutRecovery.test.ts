@@ -34,12 +34,12 @@ test("history distinguishes payment from delivery and shows the purchased minute
     credit_grant_status: "pending",
     credit_grant_ms: 3600000,
   } as PaymentOrder;
-  assert.match(creditGrantText(paid), /Đang chờ cộng 60 credit/);
+  assert.match(creditGrantText(paid), /Đang chờ cộng 60 phút/);
   assert.match(
     creditGrantText({ ...paid, credit_grant_status: "failed" }),
-    /Chưa cộng được 60 credit.*Không thanh toán lại/,
+    /Chưa cộng được 60 phút.*Không thanh toán lại/,
   );
-  assert.equal(creditGrantText({ ...paid, credit_grant_status: "granted" }), "Đã cộng 60 credit.");
+  assert.equal(creditGrantText({ ...paid, credit_grant_status: "granted" }), "Đã cộng 60 phút.");
   assert.match(creditGrantText({ ...paid, status: "pending" }), /thanh toán chưa hoàn tất/);
 });
 

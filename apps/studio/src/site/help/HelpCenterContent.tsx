@@ -40,7 +40,7 @@ export function HelpCenterContent() {
           id="help-search"
           type="search"
           maxLength={200}
-          placeholder="Ví dụ: xác minh email, credit, xuất dữ liệu"
+          placeholder="Ví dụ: xác minh email, số dư, xuất dữ liệu"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
