@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { api } from "../../api";
 import {
   BUY_PLAN_HREF,
+  CONTROL_CHARS_TEXT,
+  hasControlChars,
   FIX_REASONS,
   PURPOSES,
   SAMPLES_PLACEHOLDER,
@@ -96,6 +98,116 @@ interface UploadItem {
   error?: string;
 }
 
+// Upload state shared by the order form and the "Cần bổ sung" reply.
+function useUploads(tenantID: string, config: MediaOrderConfig, maxFiles: number) {
+  const [items, setItems] = useState<UploadItem[]>([]);
+  const [overflow, setOverflow] = useState("");
+  async function add(list: FileList | null) {
+    if (!list) return;
+    const room = Math.max(0, maxFiles - items.length);
+    const chosen = Array.from(list).slice(0, room);
+    setOverflow(list.length > room ? `Tối đa ${maxFiles} ảnh cho lần gửi này.` : "");
+    for (const file of chosen) {
+      const localID = crypto.randomUUID();
+      const bad = fileTypeError(file.type, file.size, config);
+      if (bad) {
+        setItems((v) => [
+          ...v,
+          { localID, name: file.name, state: "error", warnings: [], error: bad },
+        ]);
+        continue;
+      }
+      setItems((v) => [...v, { localID, name: file.name, state: "uploading", warnings: [] }]);
+      const patch = (p: Partial<UploadItem>) =>
+        setItems((v) => v.map((i) => (i.localID === localID ? { ...i, ...p } : i)));
+      void inspectImage(file).then((warnings) => patch({ warnings }));
+      try {
+        patch({ state: "done", fileID: await api.uploadMediaOrderFile(tenantID, file) });
+      } catch (error) {
+        patch({ state: "error", error: orderErrorText(error).text });
+      }
+    }
+  }
+  const remove = (localID: string) => setItems((v) => v.filter((x) => x.localID !== localID));
+  const clear = () => setItems([]);
+  const readyIDs = items.flatMap((i) => (i.state === "done" && i.fileID ? [i.fileID] : []));
+  return {
+    items,
+    overflow,
+    add,
+    remove,
+    clear,
+    readyIDs,
+    uploading: items.some((i) => i.state === "uploading"),
+    failed: items.some((i) => i.state === "error"),
+  };
+}
+
+function UploadPicker({
+  label,
+  uploads,
+  config,
+  maxFiles,
+  error,
+  onChange,
+}: {
+  label: string;
+  uploads: ReturnType<typeof useUploads>;
+  config: MediaOrderConfig;
+  maxFiles: number;
+  error?: string;
+  onChange?: () => void;
+}) {
+  const { items } = uploads;
+  return (
+    <div className="media-orders__field">
+      <span>{label}</span>
+      <input
+        type="file"
+        accept={config.inputContentTypes.join(",")}
+        multiple
+        disabled={items.length >= maxFiles}
+        aria-label={label}
+        onChange={(e) => {
+          onChange?.();
+          void uploads.add(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      {error && <small className="media-orders__error">{error}</small>}
+      {uploads.overflow && <small className="media-orders__error">{uploads.overflow}</small>}
+      <ul className="media-orders__files">
+        {items.map((i) => (
+          <li key={i.localID}>
+            <span>
+              {i.name}
+              {" · "}
+              {i.state === "uploading" && "Đang tải lên…"}
+              {i.state === "done" && "Đã tải lên"}
+              {i.state === "error" && <span className="media-orders__error">{i.error}</span>}
+            </span>
+            {i.warnings.map((w) => (
+              <small key={w} className="media-orders__warn">
+                {w}
+              </small>
+            ))}
+            <button
+              type="button"
+              className="studio-secondary-button"
+              onClick={() => {
+                onChange?.();
+                uploads.remove(i.localID);
+              }}
+            >
+              {i.state === "error" ? "Bỏ ảnh lỗi" : "Bỏ ảnh"}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Field({
   label,
   error,
@@ -129,13 +241,13 @@ function OrderFormView({
 }) {
   const [form, setForm] = useState<OrderForm>(() => emptyForm(type));
   const [quantity, setQuantity] = useState(1);
-  const [items, setItems] = useState<UploadItem[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const keyRef = useRef<{ key: string; body: string } | null>(null);
   const maxFiles = type === "photo" ? config.maxPhotoInputs : config.maxVideoInputs;
+  const uploads = useUploads(tenantID, config, maxFiles);
   const maxQty = type === "photo" ? config.maxPhotoQuantity : config.maxVideoQuantity;
   const units = unitsFor(type, quantity);
   const have = type === "photo" ? balances.photo : balances.video;
@@ -144,45 +256,22 @@ function OrderFormView({
     setForm((f) => ({ ...f, [k]: e.target.value }));
   };
 
-  async function addFiles(list: FileList | null) {
-    if (!list) return;
-    setConfirming(false);
-    const room = Math.max(0, maxFiles - items.length);
-    const chosen = Array.from(list).slice(0, room);
-    if (list.length > room)
-      setNotice({ tone: "danger", text: `Tối đa ${maxFiles} ảnh sản phẩm cho đơn này.` });
-    for (const file of chosen) {
-      const localID = crypto.randomUUID();
-      const bad = fileTypeError(file.type, file.size, config);
-      if (bad) {
-        setItems((v) => [
-          ...v,
-          { localID, name: file.name, state: "error", warnings: [], error: bad },
-        ]);
-        continue;
-      }
-      setItems((v) => [...v, { localID, name: file.name, state: "uploading", warnings: [] }]);
-      const patch = (p: Partial<UploadItem>) =>
-        setItems((v) => v.map((i) => (i.localID === localID ? { ...i, ...p } : i)));
-      void inspectImage(file).then((warnings) => patch({ warnings }));
-      try {
-        patch({ state: "done", fileID: await api.uploadMediaOrderFile(tenantID, file) });
-      } catch (error) {
-        patch({ state: "error", error: orderErrorText(error).text });
-      }
-    }
-  }
-
-  const ready = items.filter((i) => i.state === "done" && i.fileID);
-
   function review(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (items.some((i) => i.state === "uploading")) {
+    if (uploads.uploading) {
       setNotice({ tone: "danger", text: "Ảnh đang được tải lên. Hãy đợi một chút rồi thử lại." });
       return;
     }
-    const found = validateOrder(type, form, quantity, ready.length, config);
+    if (uploads.failed) {
+      setConfirming(false);
+      setNotice({
+        tone: "danger",
+        text: "Có ảnh chưa tải lên được. Hãy bấm “Bỏ ảnh lỗi” rồi tải lại ảnh đó, hoặc bỏ ảnh lỗi nếu không cần. Đơn sẽ không được gửi khi còn ảnh lỗi.",
+      });
+      return;
+    }
+    const found = validateOrder(type, form, quantity, uploads.readyIDs.length, config);
     setErrors(found);
     setNotice(null);
     setConfirming(Object.keys(found).length === 0);
@@ -190,12 +279,7 @@ function OrderFormView({
 
   async function confirm() {
     if (busy) return;
-    const body = buildCreateBody(
-      type,
-      form,
-      quantity,
-      ready.map((i) => i.fileID as string),
-    );
+    const body = buildCreateBody(type, form, quantity, uploads.readyIDs);
     // A retry of the same body reuses the key, so a dropped answer never charges twice.
     keyRef.current = reuseKey(
       keyRef.current,
@@ -208,7 +292,7 @@ function OrderFormView({
       const order = await api.createMediaOrder(tenantID, body, keyRef.current.key);
       keyRef.current = null;
       setForm(emptyForm(type));
-      setItems([]);
+      uploads.clear();
       setQuantity(1);
       setConfirming(false);
       onCreated(order);
@@ -322,48 +406,14 @@ function OrderFormView({
           }}
         />
       </Field>
-      <div className="media-orders__field">
-        <span>Ảnh sản phẩm của bạn (JPG, PNG, WebP, tối đa {maxFiles} ảnh)</span>
-        <input
-          type="file"
-          accept={config.inputContentTypes.join(",")}
-          multiple
-          disabled={items.length >= maxFiles}
-          onChange={(e) => {
-            void addFiles(e.target.files);
-            e.target.value = "";
-          }}
-        />
-        {errors.files && <small className="media-orders__error">{errors.files}</small>}
-        <ul className="media-orders__files">
-          {items.map((i) => (
-            <li key={i.localID}>
-              <span>
-                {i.name}
-                {" · "}
-                {i.state === "uploading" && "Đang tải lên…"}
-                {i.state === "done" && "Đã tải lên"}
-                {i.state === "error" && <span className="media-orders__error">{i.error}</span>}
-              </span>
-              {i.warnings.map((w) => (
-                <small key={w} className="media-orders__warn">
-                  {w}
-                </small>
-              ))}
-              <button
-                type="button"
-                className="studio-secondary-button"
-                onClick={() => {
-                  setConfirming(false);
-                  setItems((v) => v.filter((x) => x.localID !== i.localID));
-                }}
-              >
-                Bỏ ảnh
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <UploadPicker
+        label={`Ảnh sản phẩm của bạn (JPG, PNG, WebP, tối đa ${maxFiles} ảnh)`}
+        uploads={uploads}
+        config={config}
+        maxFiles={maxFiles}
+        error={errors.files}
+        onChange={() => setConfirming(false)}
+      />
 
       <section className="media-orders__cost" aria-live="polite">
         <strong>
@@ -444,7 +494,7 @@ function FixForm({
         await api.requestMediaOrderFix(tenantID, order.id, {
           reason,
           file_ids: fileIDs,
-          note: note.trim(),
+          ...(note.trim() ? { note: note.trim() } : {}),
         }),
       );
     } catch (error) {
@@ -473,7 +523,11 @@ function FixForm({
         {errors.reason && <small className="media-orders__error">{errors.reason}</small>}
       </fieldset>
       <fieldset className="media-orders__fieldset">
-        <legend>{order.order_type === "photo" ? "Ảnh bị lỗi" : "Video bị lỗi"}</legend>
+        <legend>
+          {order.order_type === "photo"
+            ? "Ảnh bị lỗi (nếu chỉ một vài ảnh)"
+            : "Video bị lỗi (nếu chỉ một vài video)"}
+        </legend>
         {results.map((f) => (
           <label key={f.id} className="media-orders__choice">
             <input
@@ -488,7 +542,7 @@ function FixForm({
         ))}
         {errors.files && <small className="media-orders__error">{errors.files}</small>}
       </fieldset>
-      <Field label="Mô tả lỗi" error={errors.note}>
+      <Field label="Mô tả lỗi (không bắt buộc, nên có)" error={errors.note}>
         <textarea
           rows={3}
           value={note}
@@ -507,10 +561,12 @@ function FixForm({
 function OrderDetail({
   tenantID,
   initial,
+  config,
   onChanged,
   onBack,
 }: {
   tenantID: string;
+  config: MediaOrderConfig;
   initial: MediaOrder;
   onChanged: () => void;
   onBack: () => void;
@@ -520,6 +576,16 @@ function OrderDetail({
   const [busy, setBusy] = useState(false);
   const [reply, setReply] = useState("");
   const [fixing, setFixing] = useState(false);
+  const [link, setLink] = useState<{ url: string; name: string } | null>(null);
+  const replyUploads = useUploads(
+    tenantID,
+    config,
+    Math.max(
+      1,
+      (order.order_type === "photo" ? config.maxPhotoInputs : config.maxVideoInputs) -
+        order.files.filter((f) => f.role === "input").length,
+    ),
+  );
   const [now] = useState(() => Date.now());
 
   useEffect(() => {
@@ -533,26 +599,36 @@ function OrderDetail({
     return () => c.abort();
   }, [tenantID, initial.id]);
 
-  async function act(work: () => Promise<MediaOrder>, okText: string) {
-    if (busy) return;
+  // Resolves true only when the API confirmed the action, so callers clear input only on success.
+  async function act(work: () => Promise<MediaOrder>, okText: string): Promise<boolean> {
+    if (busy) return false;
     setBusy(true);
     setNotice(null);
     try {
       setOrder(await work());
       setNotice({ tone: "good", text: okText });
       onChanged();
+      return true;
     } catch (error) {
       setNotice({ tone: "danger", text: orderErrorText(error).text });
+      return false;
     } finally {
       setBusy(false);
     }
   }
 
   async function download(fileID: string) {
+    setLink(null);
+    // Open the tab inside the click, before awaiting the API, so popup blockers allow it.
+    const tab = window.open("about:blank", "_blank");
     try {
       const d = await api.mediaOrderDownloadURL(tenantID, order.id, fileID);
-      window.open(d.url, "_blank", "noopener");
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = d.url;
+      } else setLink({ url: d.url, name: d.file_name });
     } catch (error) {
+      tab?.close();
       setNotice({ tone: "danger", text: orderErrorText(error).text });
     }
   }
@@ -579,6 +655,14 @@ function OrderDetail({
       </p>
       <p>{deliveryText(order.order_type, order.quantity)}</p>
       <NoticeLine notice={notice} />
+      {link && (
+        <p role="status">
+          Trình duyệt đã chặn cửa sổ tải về.{" "}
+          <a href={link.url} target="_blank" rel="noopener noreferrer">
+            Bấm vào đây để tải {link.name}
+          </a>
+        </p>
+      )}
 
       {order.info_request && (
         <section className="media-orders__box">
@@ -590,10 +674,27 @@ function OrderDetail({
                 e.preventDefault();
                 if (!reply.trim())
                   return setNotice({ tone: "danger", text: "Hãy nhập nội dung trả lời." });
+                if (hasControlChars(reply))
+                  return setNotice({ tone: "danger", text: CONTROL_CHARS_TEXT });
+                if (replyUploads.uploading)
+                  return setNotice({
+                    tone: "danger",
+                    text: "Ảnh đang được tải lên. Hãy đợi một chút.",
+                  });
+                if (replyUploads.failed)
+                  return setNotice({
+                    tone: "danger",
+                    text: "Có ảnh chưa tải lên được. Hãy bỏ ảnh lỗi rồi tải lại, hoặc bỏ ảnh đó.",
+                  });
                 void act(
-                  () => api.replyMediaOrder(tenantID, order.id, reply.trim(), []),
+                  () =>
+                    api.replyMediaOrder(tenantID, order.id, reply.trim(), replyUploads.readyIDs),
                   "Đã gửi câu trả lời. Đơn đã vào lại hàng đợi.",
-                ).then(() => setReply(""));
+                ).then((ok) => {
+                  if (!ok) return;
+                  setReply("");
+                  replyUploads.clear();
+                });
               }}
             >
               <textarea
@@ -602,6 +703,16 @@ function OrderDetail({
                 maxLength={2000}
                 aria-label="Câu trả lời"
                 onChange={(e) => setReply(e.target.value)}
+              />
+              <UploadPicker
+                label="Ảnh bổ sung (không bắt buộc)"
+                uploads={replyUploads}
+                config={config}
+                maxFiles={Math.max(
+                  1,
+                  (order.order_type === "photo" ? config.maxPhotoInputs : config.maxVideoInputs) -
+                    order.files.filter((f) => f.role === "input").length,
+                )}
               />
               <button type="submit" className="studio-primary-button" disabled={busy}>
                 Gửi câu trả lời
@@ -701,11 +812,13 @@ function OrderDetail({
 
 function OrdersView({
   tenantID,
+  config,
   refreshKey,
   focusID,
   onChanged,
 }: {
   tenantID: string;
+  config: MediaOrderConfig;
   refreshKey: number;
   focusID: string;
   onChanged: () => void;
@@ -753,6 +866,7 @@ function OrdersView({
       <OrderDetail
         key={open.id}
         tenantID={tenantID}
+        config={config}
         initial={open}
         onBack={() => setOpen(null)}
         onChanged={() => {
@@ -828,9 +942,13 @@ function InfoView({ config }: { config: MediaOrderConfig }) {
       <section aria-labelledby="mo-terms">
         <h3 id="mo-terms">Điều khoản đặt ảnh và video</h3>
         <ul>
-          <li>Ảnh đến 10 ảnh: giao trong 24 giờ làm việc. Từ 11 đến 55 ảnh: 48 giờ làm việc.</li>
           <li>
-            Video 1 đến 2 video: giao trong 48 giờ làm việc. Từ 3 video trở lên: 72 giờ làm việc.
+            Ảnh đến 10 ảnh: giao trong 24 giờ làm việc. Từ 11 ảnh trở lên: 48 giờ làm việc (mỗi đơn
+            tối đa {config.maxPhotoQuantity} ảnh).
+          </li>
+          <li>
+            Video 1 đến 2 video: giao trong 48 giờ làm việc. Từ 3 video trở lên: 72 giờ làm việc
+            (mỗi đơn tối đa {config.maxVideoQuantity} video).
           </li>
           <li>Đồng hồ tạm dừng khi đơn ở trạng thái “Cần bổ sung” và chạy lại khi bạn trả lời.</li>
           <li>
@@ -929,6 +1047,7 @@ export function MediaOrdersPanel({
         {tab === "orders" && (
           <OrdersView
             tenantID={tenantID}
+            config={config}
             refreshKey={refreshKey}
             focusID={created?.id ?? ""}
             onChanged={loadBalances}

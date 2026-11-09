@@ -78,6 +78,18 @@ const delivered = {
   history: [],
 };
 
+const needsInfo = {
+  ...delivered,
+  id: "o-2",
+  code: "ZZ99",
+  quantity: 1,
+  units_charged: 1,
+  status: "needs_info",
+  info_request: "Cần ảnh mặt sau của sản phẩm",
+  fix_deadline: null,
+  files: [],
+};
+
 async function newPage(width, state) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   const errors = [];
@@ -122,6 +134,12 @@ async function newPage(width, state) {
       };
       return route.fulfill(ok(state.orders[0]));
     }
+    if (p === "/media-orders/o-2" && m === "GET") return route.fulfill(ok(needsInfo));
+    if (p === "/media-orders/o-2/reply") {
+      state.replies.push(JSON.parse(request.postData()));
+      if (state.replyFail) return route.fulfill(fail(409, "ORDER_STATE_CONFLICT"));
+      return route.fulfill(ok({ ...needsInfo, status: "in_progress", info_request: null }));
+    }
     return route.fulfill(fail(404, "NOT_FOUND"));
   });
   await page.goto(origin + "/tools/fixtures/media-orders.html", { waitUntil: "networkidle" });
@@ -162,7 +180,9 @@ async function newPage(width, state) {
       const state = {
         calls: [],
         posts: [],
-        orders: [delivered],
+        orders: [delivered, needsInfo],
+        replies: [],
+        replyFail: true,
         config: () => ok(cfg),
         create: () => fail(409, "PHOTO_UNITS_INSUFFICIENT"),
       };
@@ -178,6 +198,15 @@ async function newPage(width, state) {
         .setInputFiles({ name: "a.png", mimeType: "image/png", buffer: PNG });
       await page.getByText("Đã tải lên").waitFor();
       await page.getByText(/Ảnh khá nhỏ/).waitFor();
+      // a failed upload blocks the order until the customer drops or re-uploads it
+      await page
+        .locator('input[type="file"]')
+        .setInputFiles({ name: "b.gif", mimeType: "image/gif", buffer: PNG });
+      await page.getByText("Chỉ nhận ảnh JPG, PNG hoặc WebP.").waitFor();
+      await page.getByRole("button", { name: "Xem lại và đặt đơn" }).click();
+      await page.getByText(/Đơn sẽ không được gửi khi còn ảnh lỗi/).waitFor();
+      assert.equal(await page.getByRole("button", { name: "Xác nhận đặt đơn" }).count(), 0);
+      await page.getByRole("button", { name: "Bỏ ảnh lỗi" }).click();
       await page.getByLabel(/Số ảnh cần làm/).fill("5");
       await page.getByText("Đơn này sẽ trừ 5 lượt ảnh").waitFor();
       await page.getByText("Chưa đủ lượt cho đơn này.").waitFor();
@@ -198,7 +227,7 @@ async function newPage(width, state) {
       assert.equal(state.posts[0].body.order_type, "photo");
       assert.deepEqual(state.posts[0].body.file_ids.length, 1);
       // detail of a delivered order: results, commitment, one fix request
-      state.orders = [delivered];
+      state.orders = [delivered, needsInfo];
       // a new order opens its own detail; go back to the list and open it again
       await page.getByRole("button", { name: "Quay lại danh sách" }).click();
       await page.getByRole("button", { name: /AB12CD34/ }).click();
@@ -221,6 +250,22 @@ async function newPage(width, state) {
         await page.getByRole("button", { name: "Yêu cầu sửa lỗi", exact: true }).count(),
         0,
       );
+      // needs_info reply: text is kept when the API refuses, cleared only after success; extra photo is sent
+      await page.getByRole("button", { name: "Quay lại danh sách" }).click();
+      await page.getByRole("button", { name: /ZZ99/ }).click();
+      await page.getByLabel("Câu trả lời").fill("Đây là thông tin thêm");
+      await page
+        .getByLabel("Ảnh bổ sung (không bắt buộc)")
+        .setInputFiles({ name: "c.png", mimeType: "image/png", buffer: PNG });
+      await page.getByText("Đã tải lên").waitFor();
+      await page.getByRole("button", { name: "Gửi câu trả lời" }).click();
+      await page.getByRole("alert").waitFor();
+      assert.equal(await page.getByLabel("Câu trả lời").inputValue(), "Đây là thông tin thêm");
+      state.replyFail = false;
+      await page.getByRole("button", { name: "Gửi câu trả lời" }).click();
+      await page.getByText(/Đã gửi câu trả lời/).waitFor();
+      assert.equal(state.replies.length, 2);
+      assert.equal(state.replies[1].file_ids.length, 1);
       // samples + terms frame
       await page.getByRole("tab", { name: "Ảnh mẫu và điều khoản" }).click();
       await page

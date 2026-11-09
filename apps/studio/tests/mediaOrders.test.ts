@@ -17,6 +17,7 @@ import {
   parseOrder,
   reuseKey,
   sizeWarnings,
+  hasControlChars,
   validateFix,
   validateOrder,
 } from "../src/features/media-orders/model.ts";
@@ -74,7 +75,19 @@ test("each units error has its own sentence, hints a plan, and never says credit
   assert.equal(down.buyPlan, false);
   assert.equal(new Set([photo.text, video.text, down.text]).size, 3);
   for (const text of Object.values(MEDIA_ORDER_ERROR_CODES)) assert.ok(!/credit/i.test(text));
-  assert.equal(orderErrorText({ code: "NEW_CODE", message: "Server" }).text, "Server");
+  // Never the raw server message: generic and unknown codes get Vietnamese sentences.
+  const raw = { message: "form.style_notes: contains control characters" };
+  for (const code of [
+    "VALIDATION_ERROR",
+    "IDEMPOTENCY_CONFLICT",
+    "FORBIDDEN",
+    "NOT_FOUND",
+    "INTERNAL_ERROR",
+    "NEW_CODE",
+  ]) {
+    const t = orderErrorText({ code, ...raw }).text;
+    assert.ok(!/style_notes|control/.test(t) && /[À-ỹ]/.test(t), code);
+  }
 });
 
 test("order form validation and body", () => {
@@ -136,11 +149,10 @@ test("fix request: once per order, delivered only, within the window, reason fro
     FIX_REASONS.map((r) => r.code),
     ["product_shape_or_color", "text_logo_wrong", "image_defect", "not_per_form", "file_broken"],
   );
-  assert.deepEqual(Object.keys(validateFix({ reason: "", fileIDs: [], note: "" })).sort(), [
-    "files",
-    "note",
-    "reason",
-  ]);
+  // Only the reason is required (contract); files and note are optional.
+  assert.deepEqual(Object.keys(validateFix({ reason: "", fileIDs: [], note: "" })), ["reason"]);
+  assert.deepEqual(validateFix({ reason: "image_defect", fileIDs: [], note: "" }), {});
+  assert.ok(validateFix({ reason: "image_defect", fileIDs: [], note: "a\u0001b" }).note);
   assert.deepEqual(validateFix({ reason: "image_defect", fileIDs: ["a"], note: "mờ" }), {});
 });
 

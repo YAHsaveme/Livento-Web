@@ -268,9 +268,9 @@ export interface FixForm {
 export function validateFix(form: FixForm): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!FIX_REASONS.some((r) => r.code === form.reason)) errors.reason = "Hãy chọn lý do sửa lỗi.";
-  if (form.fileIDs.length === 0) errors.files = "Hãy đánh dấu ít nhất một ảnh hoặc video bị lỗi.";
-  if (form.note.trim() === "") errors.note = "Hãy mô tả ngắn lỗi bạn thấy.";
+  // The contract requires only the reason; marking files and describing the error stay optional.
   if (form.note.length > 2000) errors.note = "Mô tả tối đa 2000 ký tự.";
+  else if (hasControlChars(form.note)) errors.note = CONTROL_CHARS_TEXT;
   return errors;
 }
 
@@ -310,6 +310,11 @@ export const emptyForm = (type: OrderType): OrderForm => ({
   must_avoid_notes: "",
 });
 
+// Tab, newline and carriage return are fine; other control characters are rejected by the API.
+const CONTROL_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+export const hasControlChars = (s: string): boolean => CONTROL_CHARS.test(s);
+export const CONTROL_CHARS_TEXT = "Nội dung có ký tự đặc biệt không hợp lệ. Hãy xóa rồi nhập lại.";
+
 const RATIO = /^[1-9][0-9]?:[1-9][0-9]?$/;
 
 export function validateOrder(
@@ -326,6 +331,8 @@ export function validateOrder(
   if (type === "photo" && !form.product_type.trim()) e.product_type = "Hãy nhập loại sản phẩm.";
   if (type === "video" && !form.key_message.trim())
     e.key_message = "Hãy nhập thông điệp chính của video.";
+  for (const [k, v] of Object.entries(form))
+    if (!e[k] && hasControlChars(v)) e[k] = CONTROL_CHARS_TEXT;
   if (!RATIO.test(form.aspect_ratio.trim()))
     e.aspect_ratio = "Tỉ lệ khung dạng 1:1, 4:5 hoặc 9:16.";
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > maxQty)
@@ -474,11 +481,26 @@ export const MEDIA_ORDER_ERROR_CODES: Record<string, string> = {
 
 export const INSUFFICIENT_CODES = new Set(["PHOTO_UNITS_INSUFFICIENT", "VIDEO_UNITS_INSUFFICIENT"]);
 
+// Generic codes stay local (not spread into the app-wide table).
+const GENERIC_ERROR_CODES: Record<string, string> = {
+  VALIDATION_ERROR: "Thông tin đơn chưa hợp lệ. Hãy kiểm tra lại các ô đã điền rồi thử lại.",
+  IDEMPOTENCY_CONFLICT:
+    "Yêu cầu này đã được gửi trước đó với nội dung khác. Hãy tải lại trang rồi đặt lại đơn.",
+  FORBIDDEN: "Bạn không có quyền thực hiện thao tác này trong không gian làm việc này.",
+  NOT_FOUND: "Không tìm thấy đơn hoặc file này.",
+  INTERNAL_ERROR: "Hệ thống đang bận. Hãy thử lại sau ít phút.",
+  // Raised by the web client itself.
+  NETWORK_ERROR: "Không kết nối được hệ thống. Hãy kiểm tra mạng rồi thử lại.",
+  SESSION_EXPIRED: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.",
+  MEDIA_ORDER_SHAPE: "Dữ liệu đơn trả về không hợp lệ. Hãy thử lại sau.",
+};
+export const GENERIC_ERROR_TEXT = "Chưa thực hiện được. Hãy thử lại sau.";
+
+// Never shows the server's raw message (English, technical field names).
 export function orderErrorText(error: unknown): { text: string; buyPlan: boolean } {
   const code = isObj(error) ? str(error.code) : "";
-  const message = isObj(error) ? str(error.message) : "";
   return {
-    text: MEDIA_ORDER_ERROR_CODES[code] ?? (message || "Chưa thực hiện được. Hãy thử lại sau."),
+    text: MEDIA_ORDER_ERROR_CODES[code] ?? GENERIC_ERROR_CODES[code] ?? GENERIC_ERROR_TEXT,
     buyPlan: INSUFFICIENT_CODES.has(code),
   };
 }

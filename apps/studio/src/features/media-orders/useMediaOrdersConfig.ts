@@ -18,7 +18,7 @@ export function useMediaOrdersConfig(tenantID: string, ready: boolean): MediaOrd
         if (!c.signal.aborted) setState({ key: tenantID, config });
       })
       .catch(() => {
-        // Any failure keeps the feature off (also when a test double lacks this call).
+        // getMediaOrderConfig already maps failures to off; this only guards a rejected promise (for example a test double).
       });
     return () => c.abort();
   }, [tenantID, ready]);

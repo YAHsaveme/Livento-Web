@@ -34,14 +34,14 @@ export function createMediaOrdersApi(transport: Pick<ApiTransport, "request">) {
     },
 
     async listMediaOrders(tenantID: string, offset = 0, signal?: AbortSignal) {
-      const raw = await call<{ orders?: unknown[]; has_more?: boolean }>(
+      const raw = await call<{ orders?: unknown; has_more?: unknown }>(
         `${base(tenantID)}?limit=25&offset=${offset}`,
         { signal },
       );
-      const orders = (Array.isArray(raw?.orders) ? raw.orders : [])
-        .map(parseOrder)
-        .filter((o): o is MediaOrder => o !== null);
-      return { orders, hasMore: raw?.has_more === true };
+      // A list that is not an array of valid orders is an error, never "no orders yet".
+      if (!raw || !Array.isArray(raw.orders))
+        throw new ApiError("Dữ liệu đơn không hợp lệ.", "MEDIA_ORDER_SHAPE", 502);
+      return { orders: raw.orders.map(order), hasMore: raw.has_more === true };
     },
 
     async getMediaOrder(tenantID: string, orderID: string, signal?: AbortSignal) {
@@ -101,7 +101,7 @@ export function createMediaOrdersApi(transport: Pick<ApiTransport, "request">) {
     async requestMediaOrderFix(
       tenantID: string,
       orderID: string,
-      body: { reason: string; file_ids: string[]; note: string },
+      body: { reason: string; file_ids: string[]; note?: string },
     ) {
       return order(
         await call<unknown>(`${one(tenantID, orderID)}/fix-request`, { method: "POST", body }),
