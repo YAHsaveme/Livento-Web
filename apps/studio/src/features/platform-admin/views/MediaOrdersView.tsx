@@ -477,7 +477,8 @@ function MediaOrderDetail({
           }
         />
       ) : null}
-      {order.refund_state === "pending" && order.refund_reason ? (
+      {can.refundWaiting ? <p role="note">Lượt đang chờ hệ thống xử lý.</p> : null}
+      {can.refund && order.refund_state === "pending" && order.refund_reason ? (
         <div>
           <p role="note">
             Lượt chưa về ví của khách. Hệ thống tự thử lại; bấm bên dưới để thử ngay (an toàn, lệnh

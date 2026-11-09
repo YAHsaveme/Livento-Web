@@ -150,7 +150,9 @@ export function parseTeamOrder(v: unknown): TeamOrder {
           type: text(h.type),
           created_at: text(h.created_at),
           actor_kind: text(h.actor_kind),
-          message: object(h.detail) ? text(h.detail.message).slice(0, 2000) : "",
+          message: object(h.detail)
+            ? Array.from(text(h.detail.message)).slice(0, 2000).join("")
+            : "",
         }))
       : [],
   };
@@ -184,7 +186,10 @@ export function orderActions(order: TeamOrder) {
     needsInfo: working,
     deliver: working,
     decideFix: order.status === "delivered" && order.fix_request?.status === "requested",
-    refund: !["refunded", "cancelled"].includes(order.status) || order.refund_state === "pending",
+    // The API refunds open and delivered orders, or replays a refund that is still pending on a refunded order.
+    refund:
+      order.status === "refunded" ? order.refund_state === "pending" : order.status !== "cancelled",
+    refundWaiting: order.status === "cancelled" && order.refund_state === "pending",
   };
 }
 

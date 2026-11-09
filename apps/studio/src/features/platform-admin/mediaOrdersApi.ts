@@ -109,9 +109,11 @@ async function call(
 export const maxResultFiles = 60;
 export function createMediaOrdersApi(token: string): MediaOrdersApi {
   // Files already stored for an order, so a retry after a failure in the middle of a batch does not upload them again.
-  const stored = new Map<string, string>();
-  const keyOf = (orderId: string, f: File) =>
-    [orderId, f.name, f.size, f.type, f.lastModified].join("|");
+  // Keyed by the File object itself: metadata cannot tell two files with different content apart.
+  const stored = new WeakMap<File, { orderId: string; fileId: string }>();
+  const forget = (orderId: string, files: File[]) => {
+    for (const f of files) if (stored.get(f)?.orderId === orderId) stored.delete(f);
+  };
   const order = async (path: string, body?: unknown) =>
     parseTeamOrderEnvelope(await call(token, "POST", path, body ?? {}));
   const id = (value: string) => creditUUID(value);
@@ -160,9 +162,9 @@ export function createMediaOrdersApi(token: string): MediaOrdersApi {
       }
       const fileIds: string[] = [];
       for (const file of files) {
-        const known = stored.get(keyOf(target.id, file));
-        if (known) {
-          fileIds.push(known);
+        const known = stored.get(file);
+        if (known && known.orderId === target.id) {
+          fileIds.push(known.fileId);
           onProgress(fileIds.length);
           continue;
         }
@@ -185,18 +187,18 @@ export function createMediaOrdersApi(token: string): MediaOrdersApi {
         });
         if (!put.ok) throw new MediaOrderError(put.status, "STORAGE_UNAVAILABLE");
         const fileId = creditUUID(t.file_id);
-        stored.set(keyOf(target.id, file), fileId);
+        stored.set(file, { orderId: target.id, fileId });
         fileIds.push(fileId);
         onProgress(fileIds.length);
       }
       try {
         const result = await order(`/${id(target.id)}/results`, { file_ids: fileIds });
-        for (const file of files) stored.delete(keyOf(target.id, file));
+        forget(target.id, files);
         return result;
       } catch (error) {
         // The server refused the stored objects: forget them so the next try uploads fresh copies.
         if (error instanceof MediaOrderError && error.code === "FILE_INVALID")
-          for (const file of files) stored.delete(keyOf(target.id, file));
+          forget(target.id, files);
         throw error;
       }
     },

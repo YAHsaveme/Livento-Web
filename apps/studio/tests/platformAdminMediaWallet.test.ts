@@ -549,7 +549,7 @@ test("no admin source shows the word credit; internal ids and comments are exemp
           ? [new URL(e.name, dir)]
           : [],
     );
-  const exempt = [/"credit"/g, /\bcredit\??:/g, /\.credit\b/g, /credit-costs/g, /\/\/.*$/];
+  const exempt = [/"credit"/g, /\bcredit\??:/g, /\.credit\b/g, /credit-costs/g, /\s\/\/\s.*$/];
   const hits: string[] = [];
   for (const file of files(root))
     readFileSync(file, "utf8")
@@ -697,4 +697,77 @@ test("review: result uploads are capped at 60 files before any request and resum
     "7e000000-0000-4000-8000-000000000003",
   ]);
   assert.match(mediaOrderErrorText(Object.assign(new Error("x"), {})), /Chưa thực hiện/);
+});
+
+test("review: uploads are cached per File object, so equal metadata with other content is never reused", async () => {
+  const api = createMediaOrdersApi(token);
+  const target = orders.parseTeamOrder(rawOrder({ status: "in_progress" }));
+  const ticket = (n: number) => ({
+    status: 201,
+    body: ok({
+      file_id: `7e000000-0000-4000-8000-00000000000${n}`,
+      upload_url: "https://store.example/put",
+      method: "PUT",
+      headers: {},
+      expires_at: at,
+    }),
+  });
+  const meta = { type: "image/png", lastModified: 5 };
+  const old = new File(["old"], "same.png", meta);
+  const fresh = new File(["new"], "same.png", meta);
+  await withFetch([ticket(1), { status: 200 }, ticket(2), { status: 500 }], async () => {
+    await assert.rejects(
+      api.uploadResults(target, [old, new File(["z"], "z.png", { type: "image/png" })], () => {}),
+    );
+  });
+  // A different File with the same name, size, type and date is uploaded again, not swapped for the old one.
+  const calls = await withFetch(
+    [ticket(3), { status: 200 }, { body: ok(rawOrder({ status: "in_progress" })) }],
+    async () => {
+      await api.uploadResults(target, [fresh], () => {});
+    },
+  );
+  assert.equal(calls.length, 3);
+  assert.deepEqual(JSON.parse(String(calls[2].init.body)).file_ids, [
+    "7e000000-0000-4000-8000-000000000003",
+  ]);
+  // Two distinct files with equal metadata in one batch both upload.
+  const twin = new File(["tw!"], "same.png", meta);
+  const both = await withFetch(
+    [
+      ticket(4),
+      { status: 200 },
+      ticket(5),
+      { status: 200 },
+      { body: ok(rawOrder({ status: "in_progress" })) },
+    ],
+    async () => {
+      await api.uploadResults(target, [fresh, twin], () => {});
+    },
+  );
+  assert.equal(JSON.parse(String(both[4].init.body)).file_ids.length, 2);
+});
+
+test("review: refund is offered only where the API supports it; a cancelled order waits for the system", () => {
+  const can = (status: string, refund_state: string | null = null) =>
+    orders.orderActions(orders.parseTeamOrder(rawOrder({ status, refund_state })));
+  assert.equal(can("new").refund, true);
+  assert.equal(can("delivered").refund, true);
+  assert.equal(can("refunded", "pending").refund, true);
+  assert.equal(can("refunded", "done").refund, false);
+  assert.equal(can("cancelled").refund, false);
+  assert.equal(can("cancelled", "pending").refund, false);
+  assert.equal(can("cancelled", "pending").refundWaiting, true);
+  assert.match(source("views/MediaOrdersView.tsx"), /chờ hệ thống xử lý/);
+});
+
+test("review: history messages are cut at 2000 Unicode code points, not UTF-16 units", () => {
+  const message = "😀".repeat(2500);
+  const order = orders.parseTeamOrder(
+    rawOrder({
+      history: [{ type: "needs_info", created_at: at, actor_kind: "team", detail: { message } }],
+    }),
+  );
+  assert.equal(Array.from(order.history[0].message).length, 2000);
+  assert.equal(order.history[0].message.length, 4000);
 });
