@@ -22,19 +22,20 @@ await import('/src/components/studio/guided-studio.scss');
 const params = new URL(location.href).searchParams;
 const platform = params.get('platform') || 'tiktok';
 const tenant = data.workspaces[0].id;
-const base = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform, external_session_id:platform==='facebook'?'facebook-live':'', status:'preparing', metadata:{ai_host_ids:[data.aiHosts[0].id]}};
-const failed = {...base, status:'failed', failure_reason:'execution_failed:runtime_error', actual_start_at:undefined};
-window.fixtureCalls=[]; window.failNow=false;
+const base = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform, external_session_id:platform==='facebook'?'facebook-live':'', status:'preparing', metadata:{ai_host_ids:[data.aiHosts[0].id]}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
+const reason = params.get('reason')==='credit' ? 'runtime start failed: LEMONSLICE_CREDIT_EXHAUSTED' : 'execution_failed:runtime_error';
+const failed = {...base, status:'failed', failure_reason:reason, actual_start_at:undefined};
+window.fixtureCalls=[]; window.failNow=params.has('failed');
 const names=['Áo sơ mi cotton tay dài Livento Classic','Giày sneaker trắng basic nữ đế cao','Túi đeo chéo da mềm dáng hộp nhỏ','Kem chống nắng dưỡng ẩm SPF50 PA++++ dịu nhẹ','Bình giữ nhiệt inox 500ml nắp bật','Tai nghe không dây chống ồn chủ động','Đồng hồ thông minh theo dõi sức khỏe','Ốp lưng điện thoại trong suốt chống sốc'];
 const products=names.map((name,i)=>({id:'p'+i,tenant_id:tenant,name,status:'active',price_vnd:150000+i*1000,stock:5,approved_claims:25,pending_claims:0,claims:[]}));
 for (const name of Object.keys(api)) if(typeof api[name]==='function') api[name]=async()=>{throw new Error('Unconfigured fixture: '+name)};
-const mocks={listWorkspaces:data.workspaces,listMembers:[{...data.members[0],user_id:'owner-test',role:'owner'}],listAIHosts:data.aiHosts,listAIConfigs:data.aiConfigs,listModerationQueue:{items:[]},getBudgetSummary:data.budgetSummary,listPlatformIntegrations:{items:[]},listInvitations:[],getAIRuntimeHealth:{ok:true},listAIRuntimeAvatars:[],listLiveKitEgress:[],listBroadcastDestinations:[],listCommentRelayGrants:[],getLiveAvatarHealth:null,getLiveAvatarSession:null,listStudioMedia:[],listSessionAssets:[],mintAIRuntimeMediaSources:{sources:[]},listTTSVoiceProfiles:[],getProduct:products[0],listProducts:products,getSessionProducts:{session_id:'s-1',product_ids:products.map(p=>p.id),locked:false},getMerchantScriptGeneration:{status:'idle',products:[]},getFacebookLiveBinding:null,getAIRuntimeSession:null,getAIRuntimeExecution:null};
+const mocks={listWorkspaces:data.workspaces,listMembers:[{...data.members[0],user_id:'owner-test',role:'owner'}],listAIHosts:data.aiHosts,listAIConfigs:data.aiConfigs,listModerationQueue:{items:[]},getBudgetSummary:data.budgetSummary,listPlatformIntegrations:{items:[]},listInvitations:[],getAIRuntimeHealth:{ok:true},listAIRuntimeAvatars:[],listAvatarCatalog:[{id:'av-1',slug:'av-1',display_name:'Trúc Ly Thử',gender:'female',language:'vi',sample_line:'Xin chào',tier:'standard',eligible:true,suggested_voice_id:'vo-1'}],listLiveKitEgress:[],listBroadcastDestinations:[],listCommentRelayGrants:[],getLiveAvatarHealth:null,getLiveAvatarSession:null,listStudioMedia:[],listSessionAssets:[],mintAIRuntimeMediaSources:{sources:[]},listTTSVoiceProfiles:[],getProduct:products[0],listProducts:products,getSessionProducts:{session_id:'s-1',product_ids:products.map(p=>p.id),locked:false},getMerchantScriptGeneration:{status:'idle',products:[]},getFacebookLiveBinding:null,getAIRuntimeSession:null,getAIRuntimeExecution:null};
 for(const [name,result] of Object.entries(mocks)) api[name]=async()=>result;
 api.listStreams=async()=>[window.failNow?failed:base];
 api.getStream=async()=>window.failNow?failed:base;
 api.getMerchantPreparation=async()=>null;
 api.getStreamReadiness=async()=>({session_id:'s-1',status:'preparing',blockers:[],evidence_source:'server_verified'});
-api.duplicateStream=async(_t,id)=>{window.fixtureCalls.push('duplicate:'+id);return {...base,id:'s-2',title:'Bản chỉnh sửa'}};
+api.duplicateStream=async(_t,id)=>{window.fixtureCalls.push('duplicate:'+id);await new Promise(r=>setTimeout(r,300));if(params.has('dupfail'))throw new Error('Không tạo được bản sao');return {...base,id:'s-2',title:'Bản chỉnh sửa',status:'draft',cast:[]}};
 api.checkGateway=async()=>{api.mode='connected';return 'connected'};
 api.setTokens({access_token:'h.'+btoa(JSON.stringify({sub:'owner-test',exp:Math.floor(Date.now()/1000)+3600}))+'.s',expires_in:3600});
 createRoot(document.getElementById('root')).render(React.createElement(App));
@@ -107,6 +108,23 @@ async function open(browser, route, width, height, sessionID) {
   await page.goto(origin + route);
   return { context, page, errors };
 }
+// Click the recovery button (double click on purpose) and check the platform-specific outcome.
+async function recover(page, platform, button) {
+  assert.equal(await button.isEnabled(), true);
+  await button.dblclick();
+  if (platform === "tiktok") {
+    // The real API returns status "draft" for a duplicate; one click, one request.
+    await page.waitForFunction(() => window.fixtureCalls.includes("duplicate:s-1"));
+    await page.waitForTimeout(600);
+    assert.deepEqual(await page.evaluate(() => window.fixtureCalls), ["duplicate:s-1"]);
+    await page.getByText("Bước 2 / 5", { exact: true }).waitFor({ timeout: 10000 });
+  } else {
+    // Facebook refuses /duplicate: no request, creation flow with cast, avatar and voice kept.
+    await page.getByText("Bước 1 / 5", { exact: true }).waitFor({ timeout: 10000 });
+    assert.deepEqual(await page.evaluate(() => window.fixtureCalls), []);
+    await page.getByText(/Diện mạo Trúc Ly Thử · Giọng vo-1/).waitFor({ timeout: 10000 });
+  }
+}
 const shot = (page, name) =>
   page.screenshot({ path: path.join(dir, `${prefix}-${name}.png`), fullPage: true });
 
@@ -176,7 +194,9 @@ const shot = (page, name) =>
           `${width}: right column too narrow (${m.insWidth}px)`,
         );
         assert.equal(m.insOverflowY, "auto");
+        assert.equal(m.insScrolls, true, `${width}: long right column must scroll by itself`);
       }
+      assert.ok(m.previewWidth <= 300, `${width}: preview frame too wide (${m.previewWidth}px)`);
       assert.deepEqual(errors, []);
       await shot(page, `editor-${width}`);
       await context.close();
@@ -208,17 +228,69 @@ const shot = (page, name) =>
         assert.doesNotMatch(await alert.innerText(), /credit/i);
         await shot(page, `failed-${platform}-${width}`);
         if (width === 1440) {
-          await button.click();
-          if (platform === "tiktok") {
-            await page.waitForFunction(() => window.fixtureCalls.includes("duplicate:s-1"));
-          } else {
-            assert.equal(await page.evaluate(() => window.fixtureCalls.length), 0);
-            await page.getByText("Bước 1 / 5", { exact: true }).waitFor({ timeout: 10000 });
-          }
+          await recover(page, platform, button);
         }
         assert.deepEqual(errors, []);
         await context.close();
       }
+    }
+
+    // A3 after a reload (the launcher is the entry point), with the provider-limit reason, and
+    // through the launcher's "Tạo phiên tương tự" button.
+    for (const platform of ["tiktok", "facebook"]) {
+      const { context, page, errors } = await open(
+        browser,
+        `/studio?platform=${platform}&failed=1&reason=credit`,
+        1440,
+        900,
+      );
+      const card = page.locator(".studio-project-card").first();
+      await card.waitFor({ timeout: 30000 });
+      assert.doesNotMatch(await card.innerText(), /credit/i);
+      assert.match(await card.innerText(), /hết hạn mức/);
+      await shot(page, `reload-failed-${platform}`);
+      await recover(page, platform, card.getByRole("button", { name: "Tạo phiên tương tự" }));
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+
+    // Studio open on the failed session: the panel's own message must not mention "credit" either.
+    {
+      const { context, page } = await open(
+        browser,
+        "/studio?platform=tiktok&reason=credit",
+        1440,
+        900,
+        "s-1",
+      );
+      await page.getByText("Khung phát", { exact: true }).waitFor({ timeout: 30000 });
+      await page.evaluate(() => (window.failNow = true));
+      await page.getByRole("button", { name: "Đồng bộ dữ liệu Studio" }).click();
+      const alert = page.getByRole("alert").filter({ hasText: "chưa chuẩn bị được" });
+      await alert.waitFor({ timeout: 10000 });
+      assert.match(await alert.innerText(), /hết hạn mức/);
+      assert.doesNotMatch(await alert.innerText(), /credit/i);
+      await context.close();
+    }
+
+    // Duplicate failure: a visible error and the button stays usable.
+    {
+      const { context, page } = await open(
+        browser,
+        "/studio?platform=tiktok&dupfail=1",
+        1440,
+        900,
+        "s-1",
+      );
+      await page.getByText("Khung phát", { exact: true }).waitFor({ timeout: 30000 });
+      await page.evaluate(() => (window.failNow = true));
+      await page.getByRole("button", { name: "Đồng bộ dữ liệu Studio" }).click();
+      const alert = page.getByRole("alert").filter({ hasText: "chưa chuẩn bị được" });
+      await alert.waitFor({ timeout: 10000 });
+      await alert.getByRole("button", { name: "Tạo phiên mới" }).click();
+      await alert.getByText("Chưa tạo được phiên mới").waitFor({ timeout: 10000 });
+      assert.equal(await alert.getByRole("button", { name: "Tạo phiên mới" }).isEnabled(), true);
+      await context.close();
     }
 
     // A2: product form.

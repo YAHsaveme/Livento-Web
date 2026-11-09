@@ -5,6 +5,7 @@ import { FolderOpen, Plus, ShieldAlert } from "lucide-react";
 export function StudioFailedSession({
   title,
   reasonMessage,
+  error,
   canOperate,
   busy,
   onCreateNew,
@@ -12,6 +13,7 @@ export function StudioFailedSession({
 }: {
   title: string;
   reasonMessage: string | null;
+  error?: string;
   canOperate: boolean;
   busy: boolean;
   onCreateNew: () => void;
@@ -30,6 +32,7 @@ export function StudioFailedSession({
           Hãy tạo phiên mới để thử lại. Người dẫn AI được giữ lại; bạn cần chọn lại sản phẩm và soạn
           lại kịch bản cho phiên mới (kịch bản của phiên lỗi không tự chuyển sang).
         </p>
+        {error && <p className="studio-failed-error">{error}</p>}
         <div className="studio-failed-actions">
           <button
             type="button"

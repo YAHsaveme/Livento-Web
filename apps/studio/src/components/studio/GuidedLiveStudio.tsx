@@ -125,6 +125,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   // What will be saved: an explicit pick, else the default avatar, so the merchant always sees a real choice.
   const avatarChoices = effectiveChoices(selectedHostIDs, pickedAvatars, props.avatarCatalog);
   const [voiceFeedback, setVoiceFeedback] = useState("");
+  const [recoveryError, setRecoveryError] = useState("");
   const castDisplayName =
     selectedHostIDs.length > 1
       ? `${activeHost.name} · đội hình ${selectedHostIDs.length}`
@@ -323,29 +324,38 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   const connectedChannelCount =
     selectedStream.platform === "facebook" ? Number(channelReady) : selectedDestinationIDs.length;
 
+  // Facebook duplication is refused by the API (400), so for Facebook the normal creation flow
+  // starts again with the source session's cast and avatar/voice choices pre-filled. TikTok
+  // duplicates into a new draft. Every entry point (launcher, voice, failed panel) goes through here.
+  const duplicating = useRef(false);
   async function duplicateAndOpen(sourceID: string) {
-    const duplicatedID = await props.onDuplicateProject(sourceID);
-    if (duplicatedID) {
-      setOpenedProjectID(duplicatedID);
-      setStep(1);
-      setEntryMode("studio");
+    if (duplicating.current) return null;
+    const source = streams.find((item) => item.id === sourceID);
+    if (source?.platform === "facebook") {
+      startNewJourney();
+      setSelectedHostIDs(castFromStream(source, activeHost.id));
+      setPickedAvatars(choicesFromCast(source.cast));
+      return sourceID;
     }
-    return duplicatedID;
+    duplicating.current = true;
+    try {
+      const duplicatedID = await props.onDuplicateProject(sourceID);
+      if (duplicatedID) {
+        setOpenedProjectID(duplicatedID);
+        setStep(1);
+        setEntryMode("studio");
+      }
+      return duplicatedID;
+    } finally {
+      duplicating.current = false;
+    }
   }
 
-  // TikTok sessions can be duplicated (same cast, new draft). Facebook duplication is refused by the
-  // API, so the normal creation flow starts again with the failed session's cast pre-filled.
   async function startFromFailedSession(failed: StreamSession) {
-    if (failed.platform !== "facebook") {
-      if (await duplicateAndOpen(failed.id)) return;
-      setVoiceFeedback(
-        "Chưa thể tạo phiên mới từ phiên lỗi. Hãy thử lại hoặc tạo từ danh sách phiên.",
-      );
-      return;
-    }
-    startNewJourney();
-    setSelectedHostIDs(castFromStream(failed, activeHost.id));
-    setPickedAvatars(choicesFromCast(failed.cast));
+    setRecoveryError("");
+    if (duplicating.current) return;
+    if (await duplicateAndOpen(failed.id)) return;
+    setRecoveryError("Chưa tạo được phiên mới từ phiên lỗi. Hãy thử lại sau ít phút.");
   }
 
   async function handleVoiceCommand(action: StudioVoiceAction) {
@@ -632,6 +642,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         <StudioFailedSession
           title={selectedStream.title}
           reasonMessage={creditNotice}
+          error={recoveryError}
           canOperate={canOperate}
           busy={Boolean(busyAction)}
           onCreateNew={() => void startFromFailedSession(selectedStream)}

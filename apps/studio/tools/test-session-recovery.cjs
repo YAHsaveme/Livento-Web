@@ -166,11 +166,14 @@ server.stderr.on("data", (chunk) => (output += chunk));
           .filter({ hasText: "Phiên chuẩn bị đã hết hạn sau 10 phút không lên sóng" })
           .waitFor();
       } else if (failure === "credit") {
-        await page.getByRole("alert").filter({ hasText: "LemonSlice hết credit" }).waitFor();
+        await page
+          .getByRole("alert")
+          .filter({ hasText: "Nhà cung cấp avatar đã hết hạn mức" })
+          .waitFor();
       } else {
         assert.equal(
           await page
-            .getByText(/Phiên chuẩn bị đã hết hạn sau 10 phút|LemonSlice hết credit/)
+            .getByText(/Phiên chuẩn bị đã hết hạn sau 10 phút|Nhà cung cấp avatar đã hết hạn mức/)
             .count(),
           0,
         );
