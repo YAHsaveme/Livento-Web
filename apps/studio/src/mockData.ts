@@ -131,8 +131,8 @@ export const modules: BackendModule[] = [
   },
   {
     key: "usage",
-    label: "Credit & sử dụng",
-    description: "Xem số dư, nạp thêm và theo dõi credit đã dùng.",
+    label: "Số dư & sử dụng",
+    description: "Xem số dư, nạp thêm và theo dõi số đã dùng.",
     readiness: 94,
     risk: "medium",
     endpoints: [

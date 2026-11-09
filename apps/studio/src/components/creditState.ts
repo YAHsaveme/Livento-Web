@@ -3,11 +3,11 @@ import type { LiveCreditState } from "../types";
 
 export function creditPresentation(state: LiveCreditState) {
   if (state.kind === "loading")
-    return { tone: "loading", amount: "", message: "Đang tải số dư credit" };
+    return { tone: "loading", amount: "", message: "Đang tải số dư phút live" };
   if (state.kind === "off")
-    return { tone: "unknown", amount: "—", message: "Credit chưa được bật cho workspace này." };
+    return { tone: "unknown", amount: "—", message: "Số dư chưa được bật cho workspace này." };
   if (state.kind === "forbidden")
-    return { tone: "unknown", amount: "—", message: "Bạn không có quyền xem số dư credit." };
+    return { tone: "unknown", amount: "—", message: "Bạn không có quyền xem số dư." };
   if (state.kind !== "ready" || state.summary.balance_ms === null)
     return { tone: "error", amount: "—", message: "Chưa tải được số dư" };
   const balance = state.summary.balance_ms;
@@ -18,9 +18,9 @@ export function creditPresentation(state: LiveCreditState) {
       balance < 0
         ? "Số dư đang âm, chờ đối soát."
         : balance === 0
-          ? "Đã hết credit"
+          ? "Đã hết phút live"
           : balance < 300000
-            ? "Credit sắp hết"
+            ? "Phút live sắp hết"
             : "Số dư",
   };
 }

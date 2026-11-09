@@ -23,9 +23,9 @@ export const publicFAQs = [
       "Mỗi phiên sử dụng một Người dẫn AI. Bạn chọn trong thư viện, nghe thử giọng nói và kiểm tra nội dung trước khi phát.",
   },
   {
-    question: "Credit được tính như thế nào?",
+    question: "Phút live, lượt ảnh và lượt video được tính như thế nào?",
     answer:
-      "1 credit = 1 phút livestream AI được tính phí. Chọn gói theo số phút và hạn dùng phù hợp với lịch bán hàng; kiểm tra quyền lợi hiển thị trước khi thanh toán.",
+      "Phút live tính theo thời gian AI livestream; mỗi ảnh hoặc video đặt làm dùng 1 lượt tương ứng. Ba loại số dư tính riêng. Chọn gói theo nhu cầu và hạn dùng phù hợp với lịch bán hàng; kiểm tra quyền lợi hiển thị trước khi thanh toán.",
   },
   {
     question: "Phút còn dư có được giữ lại không?",

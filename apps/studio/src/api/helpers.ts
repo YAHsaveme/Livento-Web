@@ -33,8 +33,8 @@ const typedErrorMessages: Record<string, string> = {
     "Bình luận chỉ được duyệt bằng thao tác Duyệt trong hàng đợi kiểm duyệt, không đổi trạng thái trực tiếp.",
   CHAT_APPROVAL_UNAVAILABLE:
     "Chưa ghi nhận được quyết định duyệt vì kho lưu trữ chưa sẵn sàng. Hãy thử lại sau.",
-  TENANT_ACCESS_DENIED: "Bạn không có quyền xem credit của không gian làm việc này.",
-  LIVE_CREDIT_INVALID: "Yêu cầu credit không hợp lệ.",
+  TENANT_ACCESS_DENIED: "Bạn không có quyền xem số dư của không gian làm việc này.",
+  LIVE_CREDIT_INVALID: "Yêu cầu về số dư không hợp lệ.",
   PRODUCT_SKU_TAKEN: "Mã sản phẩm này đã được dùng trong workspace. Hãy chọn mã khác.",
   PRODUCT_SESSION_LOCKED:
     "Phiên này đã bắt đầu chuẩn bị nội dung nên chưa đổi được sản phẩm. Hãy chọn sản phẩm trước khi bắt đầu chuẩn bị, hoặc tạo phiên mới.",
@@ -47,7 +47,7 @@ const typedErrorMessages: Record<string, string> = {
   ENTITLEMENT_EXHAUSTED: "Bạn đã hết phút live. Mua thêm gói để chuẩn bị phiên.",
   PREPARE_LIMIT_REACHED:
     "Hôm nay bạn đã chuẩn bị 3 phiên mà chưa lên sóng. Hãy thử lại vào ngày mai hoặc lên sóng phiên đã chuẩn bị.",
-  LIVE_CREDIT_INTERNAL_ERROR: "Hệ thống chưa đọc được credit. Hãy thử lại sau.",
+  LIVE_CREDIT_INTERNAL_ERROR: "Hệ thống chưa đọc được số dư. Hãy thử lại sau.",
 };
 
 export function typedErrorMessage(code: string): string | undefined {

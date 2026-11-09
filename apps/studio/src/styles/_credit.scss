@@ -170,34 +170,6 @@
 .credit-page > * {
   min-width: 0;
 }
-#nap-them-credit .pricing-grid {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-}
-#nap-them-credit .pricing-card {
-  min-height: 0;
-  gap: 12px;
-  padding: 20px;
-  color: var(--paper);
-  background: var(--panel);
-  border: 1px solid var(--line-strong);
-}
-#nap-them-credit .pricing-card h4,
-#nap-them-credit .pricing-card p {
-  margin: 0;
-}
-#nap-them-credit .pricing-card .site-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  margin-top: 8px;
-  padding: 10px 16px;
-  border-radius: 8px;
-  color: var(--lv-navy);
-  background: var(--lv-mist);
-  font-weight: 650;
-  text-decoration: none;
-}
 .credit-session-summary {
   margin-bottom: 16px;
   font-size: 14px;

@@ -188,7 +188,7 @@ async function go(page, label) {
     // 3) A render error in one panel is confined to that panel.
     for (const width of [1440, 390]) {
       const { context, page, errors, logs } = await open(browser, ["panel-throw"], width);
-      await go(page, "Credit & sử dụng");
+      await go(page, "Số dư & sử dụng");
       await page.getByText("Có lỗi, thử lại", { exact: true }).waitFor();
       await page.screenshot({ path: path.join(shots, "panel-throw-" + width + ".png") });
       const body = await page.locator("body").innerText();
@@ -203,7 +203,7 @@ async function go(page, label) {
       await page.getByText("Có lỗi, thử lại", { exact: true }).waitFor({ state: "detached" });
       await go(page, "Sản phẩm");
       await page.locator("main.content-grid").waitFor();
-      await go(page, "Credit & sử dụng");
+      await go(page, "Số dư & sử dụng");
       await page.getByRole("button", { name: "Thử lại" }).waitFor();
       results.push({ case: "panel-throw", width, isolated: true, pageErrors: errors.length });
       await context.close();
@@ -213,7 +213,7 @@ async function go(page, label) {
     // is replaced by the approved root handlers).
     {
       const { context, page, errors, logs } = await open(browser, ["render-secret"]);
-      await go(page, "Credit & sử dụng");
+      await go(page, "Số dư & sử dụng");
       await page.getByText("Có lỗi, thử lại", { exact: true }).waitFor();
       const body = await page.locator("body").innerText();
       // Vite dev-client chatter (websocket blocked in this sandbox) is dev tooling, not app output.

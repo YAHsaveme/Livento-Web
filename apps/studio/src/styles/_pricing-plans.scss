@@ -1,0 +1,242 @@
+// Pricing blocks. One markup for the light public homepage and the dark Studio usage page: the palette is a set of
+// local variables and the Studio page only swaps them.
+.pricing-plans {
+  --pp-ink: var(--lv-navy, #0c1446);
+  --pp-ink-2: #3d4a6b;
+  --pp-line: rgba(12, 20, 70, 0.14);
+  --pp-surface: #f6f9fc;
+  --pp-raised: #eef4f9;
+  --pp-accent: #2b5c92;
+  --pp-on-accent: #fff;
+  --pp-ok: #1e7a4c;
+  --pp-badge-bg: #0c1446;
+  --pp-badge-fg: #fff;
+  --pp-bg: #fff;
+  display: grid;
+  gap: 40px;
+  min-width: 0;
+  padding: clamp(16px, 3vw, 32px);
+  color: var(--pp-ink);
+  // Its own surface: the ink is readable whether the page around it is light (home) or dark (Studio).
+  background: var(--pp-bg);
+  border-radius: 16px;
+}
+.credit-page .pricing-plans {
+  --pp-ink: #eef4f9;
+  --pp-ink-2: #c7d6e6;
+  --pp-line: rgba(179, 205, 224, 0.2);
+  --pp-surface: rgba(255, 255, 255, 0.04);
+  --pp-raised: rgba(255, 255, 255, 0.08);
+  --pp-accent: #b3cde0;
+  --pp-on-accent: #0c1446;
+  --pp-ok: #7fd6a4;
+  --pp-badge-bg: #b3cde0;
+  --pp-badge-fg: #0c1446;
+  --pp-bg: #0f1640;
+}
+.pricing-plans :is(h3, h4, p, ul, ol) {
+  margin: 0;
+  color: inherit;
+}
+.pricing-plans__validity {
+  font-weight: 600;
+}
+.pricing-plans__choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pricing-plans__choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 96px;
+  padding: 16px;
+  color: var(--pp-ink);
+  text-decoration: none;
+  background: var(--pp-surface);
+  border: 1.5px solid var(--pp-line);
+  border-radius: 10px;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+.pricing-plans__choice:hover {
+  background: var(--pp-raised);
+  border-color: var(--pp-accent);
+}
+.pricing-plans__choice span {
+  color: var(--pp-ink-2);
+  font-size: 14px;
+}
+.pricing-plans__choice em {
+  margin-top: auto;
+  color: var(--pp-accent);
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 600;
+}
+.pricing-plans__block {
+  display: grid;
+  gap: 16px;
+  scroll-margin-top: 16px;
+}
+.pricing-plans__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.pricing-plans__head h3 {
+  font-size: 24px;
+  font-weight: 600;
+}
+.pricing-plans__head p {
+  color: var(--pp-ink-2);
+  font-size: 15px;
+}
+.pricing-plans__cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.pricing-plans__card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 22px;
+  background: var(--pp-surface);
+  border: 1.5px solid var(--pp-line);
+  border-radius: 12px;
+}
+.pricing-plans__card.is-featured {
+  border: 2.5px solid var(--pp-accent);
+}
+.pricing-plans__card h4 {
+  font-size: 22px;
+  font-weight: 600;
+}
+.pricing-plans__badge {
+  align-self: flex-start;
+  padding: 4px 10px;
+  color: var(--pp-badge-fg);
+  background: var(--pp-badge-bg);
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pricing-plans__price {
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.pricing-plans__items {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+.pricing-plans__items li {
+  font-size: 18px;
+  font-weight: 600;
+}
+.pricing-plans__items .is-gift {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--pp-ok);
+  font-size: 15px;
+}
+.pricing-plans__items .is-gift::before {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--pp-ok);
+  border-radius: 50%;
+  content: "+";
+  font-size: 14px;
+  line-height: 1;
+}
+.pricing-plans__card .site-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  margin-top: auto;
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.pricing-plans__card .site-button-primary {
+  color: var(--pp-on-accent) !important;
+  background: var(--pp-accent);
+  border: 1.5px solid var(--pp-accent);
+}
+.pricing-plans__card .site-button-outline {
+  color: var(--pp-accent) !important;
+  background: transparent;
+  border: 1.5px solid var(--pp-accent);
+}
+.pricing-plans__steps {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.pricing-plans__steps li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 16px;
+  background: var(--pp-surface);
+  border: 1.5px solid var(--pp-line);
+  border-radius: 10px;
+  counter-increment: step;
+  font-weight: 600;
+}
+.pricing-plans__steps li::before {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--pp-on-accent);
+  background: var(--pp-accent);
+  border-radius: 50%;
+  content: counter(step);
+  font-size: 14px;
+}
+.pricing-plans__faq {
+  padding: 4px 0;
+  border-top: 1px solid var(--pp-line);
+}
+.pricing-plans__faq summary {
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.pricing-plans__faq p {
+  max-width: 70ch;
+  padding-bottom: 12px;
+  color: var(--pp-ink-2);
+}
+@media (min-width: 641px) {
+  .pricing-plans__choices {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .pricing-plans__cards[data-count="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pricing-plans__cards[data-count="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pricing-plans__steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
