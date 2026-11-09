@@ -5,7 +5,6 @@ import type { AvatarCatalogItem } from "../types";
 const PROVIDER_IDS: readonly AvatarProviderID[] = [
   "lemonslice",
   "simli",
-  "bithuman",
   "beyondpresence",
   "tavus",
   "anam",
