@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import * as wallet from "../src/features/platform-admin/walletContracts.ts";
 import * as credit from "../src/features/platform-admin/creditContracts.ts";
 import { createCreditWorkflow } from "../src/features/platform-admin/creditWorkflow.ts";
@@ -539,19 +539,162 @@ test("revenue by plan parses rows and totals and reads the route with the page w
   assert.match(calls[0].url, /\/platform-admin\/revenue\/plans\?from=2026-11-09T02%3A00%3A00Z&to=/);
 });
 
-test("new admin surfaces show no 'credit' wording and keep the three wallets separate", () => {
-  for (const name of [
-    "views/MediaOrdersView.tsx",
-    "views/WalletBalances.tsx",
-    "views/RevenuePlansPanel.tsx",
-    "views/ManualCreditPanel.tsx",
-    "views/CustomerDetailPanel.tsx",
-    "mediaOrderContracts.ts",
-    "mediaOrdersApi.ts",
-    "walletContracts.ts",
-  ])
-    assert.doesNotMatch(source(name), /(?<![-\w])credit(?![-\w])/i, `${name} shows the old word`);
+test("no admin source shows the word credit; internal ids and comments are exempt", () => {
+  const root = new URL("../src/features/platform-admin/", import.meta.url);
+  const files = (dir: URL): URL[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory()
+        ? files(new URL(`${e.name}/`, dir))
+        : /\.(tsx?)$/.test(e.name)
+          ? [new URL(e.name, dir)]
+          : [],
+    );
+  const exempt = [/"credit"/g, /\bcredit\??:/g, /\.credit\b/g, /credit-costs/g, /\/\/.*$/];
+  const hits: string[] = [];
+  for (const file of files(root))
+    readFileSync(file, "utf8")
+      .split("\n")
+      .forEach((line, i) => {
+        if (/^\s*(\/?\*|\/\/)/.test(line)) return;
+        const rest = exempt.reduce((l, re) => l.replace(re, ""), line);
+        if (/(^|[^\w-])credit([^\w-]|$)/i.test(rest))
+          hits.push(`${file.pathname.split("/").pop()}:${i + 1}`);
+      });
+  assert.deepEqual(hits, []);
   const nav = source("AdminNavigation.tsx");
   assert.match(nav, /\["media-orders", "Đơn ảnh và video"\]/);
   assert.match(nav, /Ví & chi phí/);
+});
+
+test("review: the customer's reply in an info_replied event is kept as plain text", () => {
+  const order = orders.parseTeamOrder(
+    rawOrder({
+      history: [
+        {
+          type: "info_replied",
+          created_at: at,
+          actor_kind: "customer",
+          actor_id: "x",
+          detail: { message: "<b>Logo xanh</b>", files: 1, secret: "s" },
+        },
+        {
+          type: "claimed",
+          created_at: at,
+          actor_kind: "operator",
+          actor_id: "x",
+          detail: { message: 5 },
+        },
+      ],
+    }),
+  );
+  assert.equal(order.history[0].message, "<b>Logo xanh</b>");
+  assert.equal(order.history[1].message, "");
+  assert.equal(JSON.stringify(order).includes("secret"), false);
+  assert.match(source("views/MediaOrdersView.tsx"), /\{h\.message \? \(/);
+});
+
+test("review: refund state is kept; only done counts as finished and pending can be retried", async () => {
+  const pending = orders.parseTeamOrder(
+    rawOrder({ status: "refunded", refund_state: "pending", refund_reason: "Giao trễ" }),
+  );
+  assert.equal(pending.refund_state, "pending");
+  assert.equal(orders.orderActions(pending).refund, true);
+  const done = orders.parseTeamOrder(rawOrder({ status: "refunded", refund_state: "done" }));
+  assert.equal(orders.orderActions(done).refund, false);
+  assert.equal(orders.parseTeamOrder(rawOrder()).refund_state, null);
+  const view = source("views/MediaOrdersView.tsx");
+  assert.match(view, /order\.refund_state === "done"/);
+  assert.match(view, /Thử hoàn lượt lại/);
+  assert.doesNotMatch(view, /"Đã hoàn lượt và đóng đơn\."\)/);
+  // The retry repeats the same refund command, which the server treats as idempotent.
+  const calls = await withFetch(
+    [{ body: ok(rawOrder({ status: "refunded", refund_state: "done" })) }],
+    async () => {
+      const result = await createMediaOrdersApi(token).refund(orderId, "Giao trễ");
+      assert.equal(result.refund_state, "done");
+    },
+  );
+  assert.deepEqual(JSON.parse(String(calls[0].init.body)), { reason: "Giao trễ" });
+});
+
+test("review: wallet commands keep expiry, validity, consume key and ref but never the grant key", () => {
+  const raw = {
+    id: fileId,
+    tenant_id: tenant,
+    reason: "Hoàn lỗi",
+    status: "draft",
+    created_at: at,
+    updated_at: at,
+    amount_ms: 0,
+    minutes: 0,
+    wallet: "photo",
+    action: "refund",
+    amount_units: 3,
+    expires_at: "2026-12-31T16:59:59Z",
+    consume_key: "req-123",
+    ref: "ORDER-1",
+    grant_key: "admin:secret",
+    validity_seconds: 604800,
+    duplicate_trial_confirmed: true,
+  };
+  const c = credit.parseCreditCommand({ command: raw });
+  assert.deepEqual(
+    [c.expires_at, c.consume_key, c.ref, c.validity_seconds, c.duplicate_trial_confirmed],
+    ["2026-12-31T16:59:59Z", "req-123", "ORDER-1", 604800, true],
+  );
+  assert.equal(JSON.stringify(c).includes("secret"), false);
+  const panel = source("views/ManualCreditPanel.tsx");
+  assert.match(panel, /Hạn của lô/);
+  assert.match(panel, /Tạo một lô mới/);
+  assert.match(panel, /giữ hạn của các lô này/);
+});
+
+test("review: result uploads are capped at 60 files before any request and resume after a failed PUT", async () => {
+  const api = createMediaOrdersApi(token);
+  const target = orders.parseTeamOrder(rawOrder({ status: "in_progress" }));
+  const many = Array.from(
+    { length: 61 },
+    (_, i) => new File(["x"], `f${i}.png`, { type: "image/png" }),
+  );
+  const none = await withFetch([], async () => {
+    await assert.rejects(
+      api.uploadResults(target, many, () => {}),
+      (e: Error) => /1 đến 60/.test(mediaOrderErrorText(e)),
+    );
+    await assert.rejects(api.uploadResults(target, [], () => {}));
+  });
+  assert.equal(none.length, 0);
+  const a = new File(["a"], "a.png", { type: "image/png", lastModified: 1 });
+  const b = new File(["b"], "b.png", { type: "image/png", lastModified: 2 });
+  const ticket = (n: number) => ({
+    status: 201,
+    body: ok({
+      file_id: `7e000000-0000-4000-8000-00000000000${n}`,
+      upload_url: "https://store.example/put",
+      method: "PUT",
+      headers: {},
+      expires_at: at,
+    }),
+  });
+  // First try: a uploads, b's PUT fails.
+  const first = await withFetch(
+    [ticket(1), { status: 200 }, ticket(2), { status: 500 }],
+    async () => {
+      await assert.rejects(api.uploadResults(target, [a, b], () => {}));
+    },
+  );
+  assert.equal(first.length, 4);
+  // Retry: only b is presigned and uploaded again; a is reused, then both are attached.
+  const second = await withFetch(
+    [ticket(3), { status: 200 }, { body: ok(rawOrder({ status: "in_progress" })) }],
+    async () => {
+      await api.uploadResults(target, [a, b], () => {});
+    },
+  );
+  assert.equal(second.length, 3);
+  assert.deepEqual(JSON.parse(String(second[2].init.body)).file_ids, [
+    "7e000000-0000-4000-8000-000000000001",
+    "7e000000-0000-4000-8000-000000000003",
+  ]);
+  assert.match(mediaOrderErrorText(Object.assign(new Error("x"), {})), /Chưa thực hiện/);
 });

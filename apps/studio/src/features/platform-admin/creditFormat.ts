@@ -12,4 +12,4 @@ export function formatCreditMinutes(minutes: number): string {
   return decimal.format(tenths / 10);
 }
 export const creditsFromMs = (ms: number) => formatCreditMinutes(ms / 60000);
-export const creditText = (ms: number) => `${creditsFromMs(ms)} credit`;
+export const creditText = (ms: number) => `${creditsFromMs(ms)} phút live`;

@@ -102,7 +102,7 @@ const categories: [Category, string][] = [
   ["operations", "Vận hành"],
   ["live_quality", "Chất lượng livestream"],
   ["ai_quality", "Chất lượng AI"],
-  ["money", "Credit và chi phí"],
+  ["money", "Ví và chi phí"],
   ["merchants", "Cửa hàng"],
   ["business", "Chỉ số kinh doanh"],
 ];
@@ -129,10 +129,10 @@ const labels: Record<string, string> = {
   llm_error_rate: "Tỷ lệ lỗi LLM",
   tts_error_rate: "Tỷ lệ lỗi giọng nói",
   lemonslice_error_rate: "Tỷ lệ lỗi LemonSlice",
-  live_credit_minutes_sold: "Phút Credit đã bán",
-  live_credit_minutes_used: "Phút Credit đã dùng ròng",
-  live_credit_minutes_refunded: "Phút Credit hoàn lại",
-  live_credit_adjustments: "Điều chỉnh Credit",
+  live_credit_minutes_sold: "Phút live đã bán",
+  live_credit_minutes_used: "Phút live đã dùng ròng",
+  live_credit_minutes_refunded: "Phút live hoàn lại",
+  live_credit_adjustments: "Điều chỉnh phút live",
   provider_cost_per_live_minute: "Chi phí dịch vụ mỗi phút live",
   margin: "Biên lợi nhuận",
   active_merchants: "Cửa hàng có phiên được tạo trong khoảng đã chọn",
@@ -148,15 +148,15 @@ const labels: Record<string, string> = {
   successful_lives: "Lượt thực thi kết thúc thành công",
   live_duration_median_ms: "Thời lượng lên sóng trung vị",
   live_duration_p90_ms: "Thời lượng lên sóng p90",
-  credit_exhaustion_share: "Tỷ lệ lượt lên sóng kết thúc do hết credit",
-  credit_granted_minutes: "Phút credit được cấp",
+  credit_exhaustion_share: "Tỷ lệ lượt lên sóng kết thúc do hết phút live",
+  credit_granted_minutes: "Phút live được cấp",
   credit_usage_minutes_gross: "Phút ghi nợ trước hiệu chỉnh",
   credit_adjusted_minutes: "Phút hiệu chỉnh có dấu",
   credit_utilization: "Phút dùng so với phút cấp trong kỳ",
-  low_balance_merchant_share: "Tỷ lệ ví được cấp credit dưới ngưỡng",
+  low_balance_merchant_share: "Tỷ lệ ví được cấp phút live dưới ngưỡng",
   low_balance_threshold: "Ngưỡng số dư thấp đã cấu hình",
   top_five_minutes_share: "Tỷ trọng phút dùng của 5 cửa hàng lớn nhất",
-  credit_minute_price: "Giá mỗi phút credit đã cấu hình",
+  credit_minute_price: "Giá mỗi phút live đã cấu hình",
   estimated_cost_per_live_minute: "Ước tính cấu hình: chi phí mỗi phút live",
   estimated_cost_per_successful_live: "Ước tính cấu hình: chi phí mỗi lượt thành công",
   estimated_margin: "Ước tính cấu hình: chênh lệch doanh thu và chi phí",
@@ -176,7 +176,7 @@ const reasons: Record<string, string> = {
   redacted_other: "Lý do khác đã ẩn chi tiết",
   normal_end: "Kết thúc bình thường",
   merchant_emergency_end: "Cửa hàng dừng khẩn cấp",
-  entitlement_exhausted: "Hết Credit",
+  entitlement_exhausted: "Hết phút live",
   pre_live_cancel: "Hủy trước khi lên sóng",
   execution_failed: "Thực thi lỗi",
   runtime_lost: "Mất runtime",
@@ -195,7 +195,7 @@ const explanations: Record<string, string> = {
   orphan_egress_count: "Theo bản ghi chưa đóng; chưa chứng minh luồng còn phát.",
   live_credit_minutes_used:
     "Ghi nợ trừ tín dụng hiệu chỉnh được ghi trong khoảng đã chọn; có thể âm khi sửa kỳ trước.",
-  live_credit_minutes_refunded: "Hiệu chỉnh Credit không chứng minh hoàn tiền.",
+  live_credit_minutes_refunded: "Hiệu chỉnh phút live không chứng minh hoàn tiền.",
   margin: "Chỉ có số liệu khi mọi đầu vào chi phí đã được xác minh.",
 };
 const measurementReasons: Record<string, string> = {
@@ -221,7 +221,7 @@ const measurementReasons: Record<string, string> = {
   no_durable_fallback_producer: "Chưa có nguồn ghi nhận bền vững cho phương án dự phòng.",
   no_complete_provider_attempt_denominator:
     "Chưa ghi nhận đầy đủ tổng số lượt gọi dịch vụ để tính tỷ lệ lỗi.",
-  credit_grants_do_not_prove_paid_sales: "Cấp Credit chưa chứng minh khách hàng đã thanh toán.",
+  credit_grants_do_not_prove_paid_sales: "Cấp phút live chưa chứng minh khách hàng đã thanh toán.",
   net_ledger_debits_minus_adjustment_credits_booked_in_window:
     explanations.live_credit_minutes_used,
   ledger_corrections_do_not_prove_customer_refunds: explanations.live_credit_minutes_refunded,
@@ -248,7 +248,7 @@ const measurementReasons: Record<string, string> = {
     "Chỉ đếm phiên kinh doanh khác trong 7 ngày; khởi động lại cùng phiên không phải lần live thứ hai.",
   no_recorded_terminal_denominator: "Chưa có kết quả thực thi cuối cùng để tính tỷ lệ.",
   successful_ended_over_recorded_terminal_executions:
-    "Thành công gồm kết thúc bình thường, dừng khẩn cấp và hết credit; chia cho mọi lượt thực thi có kết quả cuối cùng.",
+    "Thành công gồm kết thúc bình thường, dừng khẩn cấp và hết phút live; chia cho mọi lượt thực thi có kết quả cuối cùng.",
   failed_or_supervisor_terminal_executions_counted_once:
     "Lượt lỗi hoặc do bộ bảo vệ kết thúc; mỗi lượt được tính một lần.",
   no_recorded_terminal_evidence: "Chưa có bằng chứng kết quả thực thi cuối cùng.",
@@ -261,20 +261,20 @@ const measurementReasons: Record<string, string> = {
     "Từ bằng chứng phát đầu tiên đến kết quả cuối cùng của đúng lần thực thi; chưa xác nhận dừng phát bên ngoài.",
   on_air_terminal_timestamp_coverage_incomplete:
     "Thiếu mốc bằng chứng phát cho một số lượt; không thay bằng thời lượng 0.",
-  no_recorded_credit_evidence: "Chưa có bằng chứng sổ credit trước cuối kỳ.",
-  recorded_grants_not_paid_sales: "Credit được cấp chưa chứng minh khách hàng đã thanh toán.",
+  no_recorded_credit_evidence: "Chưa có bằng chứng sổ phút live trước cuối kỳ.",
+  recorded_grants_not_paid_sales: "Phút live được cấp chưa chứng minh khách hàng đã thanh toán.",
   usage_debits_booked_in_window_before_adjustments:
     "Ghi nợ được ghi trong kỳ, trước các hiệu chỉnh.",
   signed_adjustment_credits_minus_debits_not_cash_refunds:
     "Tín dụng hiệu chỉnh trừ ghi nợ hiệu chỉnh; có thể âm, không phải hoàn tiền.",
-  no_grant_denominator_in_window: "Không có credit được cấp trong kỳ để tính tỷ lệ.",
+  no_grant_denominator_in_window: "Không có phút live được cấp trong kỳ để tính tỷ lệ.",
   window_usage_debits_over_grants_can_exceed_100:
-    "Ghi nợ trong kỳ chia cho credit cấp trong kỳ; có thể vượt 100% khi dùng số dư kỳ trước.",
+    "Ghi nợ trong kỳ chia cho phút live cấp trong kỳ; có thể vượt 100% khi dùng số dư kỳ trước.",
   low_balance_threshold_not_configured:
     "Chưa cấu hình ngưỡng số dư thấp; không tự chọn một ngưỡng.",
-  no_recorded_granted_merchant_denominator: "Chưa có ví được cấp credit để tính tỷ lệ.",
+  no_recorded_granted_merchant_denominator: "Chưa có ví được cấp phút live để tính tỷ lệ.",
   recorded_funded_wallets_at_window_end_below_configured_threshold:
-    "Số dư sổ credit tại cuối kỳ thấp hơn ngưỡng cấu hình; chỉ gồm ví đã được cấp credit.",
+    "Số dư sổ phút live tại cuối kỳ thấp hơn ngưỡng cấu hình; chỉ gồm ví đã được cấp phút live.",
   no_usage_minute_denominator_in_window: "Không có phút ghi nợ trong kỳ để tính tỷ trọng.",
   top_five_merchants_share_of_booked_usage_debits:
     "Theo phút ghi nợ của mọi cửa hàng trong kỳ, độc lập với phân trang.",
@@ -288,9 +288,9 @@ const measurementReasons: Record<string, string> = {
   configured_costs_and_recorded_usage_and_success_denominator_required:
     "Cần đủ chi phí cấu hình, phút ghi nợ và lượt thành công trong kỳ.",
   configured_price_and_all_costs_and_recorded_credit_units_required:
-    "Cần giá credit, đủ 4 chi phí cấu hình và số phút sổ credit.",
+    "Cần giá phút live, đủ 4 chi phí cấu hình và số phút trong sổ.",
   configured_estimate_not_actual_spend_or_paid_margin:
-    "Ước tính theo cấu hình và đơn vị sổ credit trong kỳ; không phải chi tiêu thực tế hay lợi nhuận đã thu tiền.",
+    "Ước tính theo cấu hình và số phút trong sổ trong kỳ; không phải chi tiêu thực tế hay lợi nhuận đã thu tiền.",
 };
 const costLabels: Record<CostInput["provider"], string> = {
   lemonslice_over_cap: "LemonSlice vượt hạn mức",

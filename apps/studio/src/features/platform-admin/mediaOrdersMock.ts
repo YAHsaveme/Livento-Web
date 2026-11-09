@@ -67,6 +67,7 @@ export function createMockMediaOrdersApi(): MediaOrdersApi {
     deliver: async (id, note) => change(id, { status: "delivered", delivery_note: note || null }),
     decideFix: async (id, decision) =>
       change(id, { status: decision === "accept" ? "redo_in_progress" : "delivered" }),
-    refund: async (id, reason) => change(id, { status: "refunded", refund_reason: reason }),
+    refund: async (id, reason) =>
+      change(id, { status: "refunded", refund_reason: reason, refund_state: "done" }),
   };
 }

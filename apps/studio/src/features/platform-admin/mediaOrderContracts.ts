@@ -49,6 +49,8 @@ export interface MediaHistory {
   type: string;
   created_at: string;
   actor_kind: string;
+  /** The customer text of an info_replied event (plain text, at most 2000 characters). */
+  message: string;
 }
 export interface TeamOrder {
   id: string;
@@ -67,6 +69,8 @@ export interface TeamOrder {
   fix_deadline: string | null;
   files_expire_at: string | null;
   refund_reason: string | null;
+  /** pending: the units are not back yet and the server retries; done: returned. */
+  refund_state: "pending" | "done" | null;
   created_at: string;
   files: MediaFile[];
   fix_request: MediaFix | null;
@@ -137,6 +141,7 @@ export function parseTeamOrder(v: unknown): TeamOrder {
     fix_deadline: time(v.fix_deadline),
     files_expire_at: time(v.files_expire_at),
     refund_reason: textOrNull(v.refund_reason),
+    refund_state: v.refund_state === "pending" || v.refund_state === "done" ? v.refund_state : null,
     created_at: v.created_at,
     files: Array.isArray(v.files) ? v.files.map(parseFile) : [],
     fix_request: parseFix(v.fix_request),
@@ -145,6 +150,7 @@ export function parseTeamOrder(v: unknown): TeamOrder {
           type: text(h.type),
           created_at: text(h.created_at),
           actor_kind: text(h.actor_kind),
+          message: object(h.detail) ? text(h.detail.message).slice(0, 2000) : "",
         }))
       : [],
   };
@@ -178,7 +184,7 @@ export function orderActions(order: TeamOrder) {
     needsInfo: working,
     deliver: working,
     decideFix: order.status === "delivered" && order.fix_request?.status === "requested",
-    refund: !["refunded", "cancelled"].includes(order.status),
+    refund: !["refunded", "cancelled"].includes(order.status) || order.refund_state === "pending",
   };
 }
 

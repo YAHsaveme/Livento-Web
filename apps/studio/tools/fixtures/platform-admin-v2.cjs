@@ -130,6 +130,8 @@ const endpoints = [
   "overview",
   "revenue",
   "revenue/orders",
+  "revenue/plans",
+  "media-orders",
   "costs/sessions",
   "users",
   "merchants",
@@ -512,6 +514,54 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
         order_status: orderStatus,
         credit_grant: creditGrant,
         time_zone: "Asia/Ho_Chi_Minh",
+        observed_at: to,
+      };
+    },
+    "media-orders": () => ({
+      success: true,
+      data: {
+        orders: zero
+          ? []
+          : [
+              {
+                id: "7a000000-0000-4000-8000-000000000001",
+                code: "AB12CD34",
+                order_type: "photo",
+                quantity: 3,
+                units_charged: 3,
+                unit_kind: "photo",
+                status: "new",
+                tenant_id: id(2),
+                form: { product_name: "Kem dưỡng da" },
+                created_at: from,
+                updated_at: from,
+              },
+            ],
+        limit: 25,
+        offset: 0,
+        has_more: false,
+      },
+    }),
+    "revenue/plans": () => {
+      const row = (plan_code, product_kind, paid) => ({
+        plan_code,
+        product_kind,
+        paid_count: paid,
+        total_vnd: paid * 399000,
+        refunded_count: 0,
+        refunded_vnd: 0,
+        net_vnd: paid * 399000,
+        photo_units_sold: paid * 10,
+        video_units_sold: 0,
+      });
+      return {
+        window,
+        time_zone: "Asia/Ho_Chi_Minh",
+        plan_code: "",
+        product_kind: "",
+        items: zero ? [] : [row("photo_10", "plan", 2)],
+        totals: row("*", "*", zero ? 0 : 2),
+        units_used: { photo_units: 0, video_units: 0 },
         observed_at: to,
       };
     },

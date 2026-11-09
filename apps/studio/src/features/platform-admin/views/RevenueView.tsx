@@ -220,11 +220,11 @@ export function RevenueView({
                       state.data.payment_operations.unsettled_orders,
                     ],
                     [
-                      "Đã thanh toán, đang chờ cấp credit",
+                      "Đã thanh toán, đang chờ cộng phút và lượt",
                       state.data.payment_operations.credit_grant_pending,
                     ],
                     [
-                      "Đã thanh toán, cấp credit thất bại",
+                      "Đã thanh toán, cộng phút và lượt thất bại",
                       state.data.payment_operations.credit_grant_failed,
                     ],
                     [
@@ -240,8 +240,8 @@ export function RevenueView({
               {state.data.payment_operations.credit_grant_failed > 0 ||
               state.data.payment_operations.paid_after_expiry > 0 ? (
                 <p role="alert">
-                  Cần kiểm tra vận hành: có đơn đã thanh toán nhưng cấp credit thất bại hoặc thanh
-                  toán sau khi hết hạn.
+                  Cần kiểm tra vận hành: có đơn đã thanh toán nhưng cộng phút và lượt thất bại hoặc
+                  thanh toán sau khi hết hạn.
                 </p>
               ) : null}
             </section>
@@ -270,10 +270,10 @@ export function RevenueView({
             <p>{state.data.transaction_status_semantics}</p>
           </details>
           <section aria-labelledby="admin-revenue-estimates">
-            <h3 id="admin-revenue-estimates">Chi phí ước tính và Live Credit</h3>
+            <h3 id="admin-revenue-estimates">Chi phí ước tính và phút live</h3>
             <p>
-              Chi phí được cấu hình là ước tính. Live Credit là tín dụng sử dụng dịch vụ. Các khoản
-              này được xem riêng với doanh thu đã thanh toán.
+              Chi phí được cấu hình là ước tính. Phút live là số phút khách được dùng để lên sóng.
+              Các khoản này được xem riêng với doanh thu đã thanh toán.
             </p>
           </section>
         </>

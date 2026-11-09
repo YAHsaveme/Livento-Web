@@ -55,7 +55,8 @@ const messages: Record<string, string> = {
   PLATFORM_ADMIN_INVALID_REQUEST: "Thông tin chưa hợp lệ. Kiểm tra nội dung đã nhập.",
   NOT_FOUND: "Không tìm thấy đơn hoặc file này.",
   PLATFORM_ADMIN_INSUFFICIENT_SCOPE: "Tài khoản này chưa được cấp quyền xử lý đơn ảnh và video.",
-  PLATFORM_ADMIN_RATE_LIMITED: "Thao tác quá nhanh. Chờ một lát rồi thử lại.",
+  PLATFORM_ADMIN_RATE_LIMITED:
+    "Thao tác quá nhanh (giới hạn 30 yêu cầu mỗi phút). Chờ một lát rồi bấm tải lại: các file đã tải xong không phải tải lại.",
   PLATFORM_ADMIN_OWNER_UNAVAILABLE: "Hệ thống đơn hàng tạm thời chưa sẵn sàng. Thử lại sau.",
   PLATFORM_ADMIN_AUDIT_UNAVAILABLE:
     "Chưa ghi được nhật ký truy cập nên chưa thực hiện. Thử lại sau.",
@@ -104,7 +105,13 @@ async function call(
   return response.json();
 }
 
+/** The API takes 1 to 60 result files per attach call. */
+export const maxResultFiles = 60;
 export function createMediaOrdersApi(token: string): MediaOrdersApi {
+  // Files already stored for an order, so a retry after a failure in the middle of a batch does not upload them again.
+  const stored = new Map<string, string>();
+  const keyOf = (orderId: string, f: File) =>
+    [orderId, f.name, f.size, f.type, f.lastModified].join("|");
   const order = async (path: string, body?: unknown) =>
     parseTeamOrderEnvelope(await call(token, "POST", path, body ?? {}));
   const id = (value: string) => creditUUID(value);
@@ -145,12 +152,20 @@ export function createMediaOrdersApi(token: string): MediaOrdersApi {
     refund: (orderId, reason) => order(`/${id(orderId)}/refund`, { reason }),
     async uploadResults(target, files, onProgress) {
       // Check every file first so nothing is uploaded when one of them cannot be accepted.
+      if (files.length < 1 || files.length > maxResultFiles)
+        throw Error(`FILE_PROBLEM:Mỗi lần tải lên nhận từ 1 đến ${maxResultFiles} file.`);
       for (const file of files) {
         const problem = resultFileProblem(target.order_type, file);
         if (problem) throw Error(`FILE_PROBLEM:${problem}`);
       }
       const fileIds: string[] = [];
       for (const file of files) {
+        const known = stored.get(keyOf(target.id, file));
+        if (known) {
+          fileIds.push(known);
+          onProgress(fileIds.length);
+          continue;
+        }
         const ticket = (await call(token, "POST", `/${id(target.id)}/result-uploads`, {
           file_name: file.name.slice(0, 200),
           content_type: file.type,
@@ -169,10 +184,21 @@ export function createMediaOrdersApi(token: string): MediaOrdersApi {
           body: file,
         });
         if (!put.ok) throw new MediaOrderError(put.status, "STORAGE_UNAVAILABLE");
-        fileIds.push(creditUUID(t.file_id));
+        const fileId = creditUUID(t.file_id);
+        stored.set(keyOf(target.id, file), fileId);
+        fileIds.push(fileId);
         onProgress(fileIds.length);
       }
-      return order(`/${id(target.id)}/results`, { file_ids: fileIds });
+      try {
+        const result = await order(`/${id(target.id)}/results`, { file_ids: fileIds });
+        for (const file of files) stored.delete(keyOf(target.id, file));
+        return result;
+      } catch (error) {
+        // The server refused the stored objects: forget them so the next try uploads fresh copies.
+        if (error instanceof MediaOrderError && error.code === "FILE_INVALID")
+          for (const file of files) stored.delete(keyOf(target.id, file));
+        throw error;
+      }
     },
   };
 }

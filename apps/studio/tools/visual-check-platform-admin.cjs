@@ -56,6 +56,7 @@ const fulfill = (route, body, status = 200) =>
 const views = [
   "overview",
   "revenue",
+  "media-orders",
   "users",
   "merchants",
   "customer-care",
@@ -83,6 +84,7 @@ const detailView = {
 const headingIDs = {
   overview: "admin-overview-title",
   revenue: "admin-revenue-title",
+  "media-orders": "admin-media-orders-title",
   users: "admin-users-title",
   merchants: "admin-merchants-title",
   feedback: "admin-feedback-title",
@@ -724,7 +726,7 @@ async function routeMatrix(enabled) {
           await state.page.locator(".platform-admin__navigation-groups h2").allTextContents(),
           ["Kinh doanh", "Phân tích", "Vận hành", "Hệ thống"],
         );
-        assert.equal(await state.page.locator("[data-admin-view]").count(), 19);
+        assert.equal(await state.page.locator("[data-admin-view]").count(), 20);
         assert.ok(
           (await state.page.locator(".platform-admin__navigation").boundingBox()).x <
             (await state.page.locator("#admin-content").boundingBox()).x,

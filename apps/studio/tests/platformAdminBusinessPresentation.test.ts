@@ -59,7 +59,7 @@ test("revenue view preserves paid evidence and missing recurring metrics", () =>
     assert.ok(source.includes(field), `missing revenue field ${field}`);
   assert.match(source, /TrendChart/);
   assert.match(source, /format=\{vnd\}/);
-  assert.match(source, /Chi phí ước tính và Live Credit/);
+  assert.match(source, /Chi phí ước tính và phút live/);
   assert.doesNotMatch(
     source,
     /\bmrr\b[^\n]*\?\?\s*0|\barr\b[^\n]*\?\?\s*0|\brefunds\b[^\n]*\?\?\s*0/,
@@ -677,7 +677,7 @@ test("revenue presents signed comparisons, created-order status and paid-time gr
     "kỳ trước",
     "được tạo trong kỳ",
     "60",
-    "Chi phí ước tính và Live Credit",
+    "Chi phí ước tính và phút live",
   ])
     assert.ok(html.includes(text), `missing revenue ${text}`);
   assert.match(

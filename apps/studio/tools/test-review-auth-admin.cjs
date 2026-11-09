@@ -120,30 +120,30 @@ const jwt = (claims) =>
         waitUntil: "networkidle",
       });
       await page.getByLabel("Mã doanh nghiệp (UUID)", { exact: true }).fill(tenant);
-      await page.getByRole("button", { name: "Đọc số dư hiện tại", exact: true }).click();
-      await page.getByLabel("Số credit cấp", { exact: true }).fill("5");
+      await page.getByRole("button", { name: "Đọc số dư các ví", exact: true }).click();
+      await page.getByLabel("Số phút live", { exact: true }).fill("5");
       await page.getByLabel("Lý do", { exact: true }).fill("Điều chỉnh QA");
       await page.getByRole("button", { name: "Tạo nháp để xem lại", exact: true }).click();
       await page.getByRole("checkbox").check();
       assert.equal(
-        await page.getByRole("button", { name: "Tạo lần cấp mới", exact: true }).count(),
+        await page.getByRole("button", { name: "Tạo lệnh mới", exact: true }).count(),
         0,
       );
-      await page.getByRole("button", { name: "Xác nhận cấp credit", exact: true }).click();
-      await page.getByRole("button", { name: "Tạo lần cấp mới", exact: true }).click();
+      await page.getByRole("button", { name: "Xác nhận thực hiện", exact: true }).click();
+      await page.getByRole("button", { name: "Tạo lệnh mới", exact: true }).click();
       assert.equal(writes, 2, "new grant reset sends no write");
       assert.equal(
         await page.getByLabel("Mã doanh nghiệp (UUID)", { exact: true }).isEnabled(),
         true,
       );
       assert.equal(
-        await page.getByLabel("Số credit cấp", { exact: true }).count(),
+        await page.getByLabel("Số phút live", { exact: true }).count(),
         0,
         "new grant requires fresh balance lookup",
       );
-      await page.getByRole("button", { name: "Đọc số dư hiện tại", exact: true }).click();
-      await page.getByLabel("Số credit cấp", { exact: true }).waitFor();
-      assert.equal(await page.getByLabel("Số credit cấp", { exact: true }).inputValue(), "");
+      await page.getByRole("button", { name: "Đọc số dư các ví", exact: true }).click();
+      await page.getByLabel("Số phút live", { exact: true }).waitFor();
+      assert.equal(await page.getByLabel("Số phút live", { exact: true }).inputValue(), "");
       assert.equal(await page.getByLabel("Lý do", { exact: true }).inputValue(), "");
       assert.deepEqual(errors, []);
       console.log(

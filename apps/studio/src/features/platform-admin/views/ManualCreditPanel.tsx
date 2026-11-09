@@ -38,6 +38,22 @@ const amountText = (c: CreditCommand) =>
       : `${c.minutes} phút live`
     : `${c.units} ${walletLabels[c.wallet].toLowerCase()}`;
 
+const dayOf = (iso: string) =>
+  new Date(iso).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+// What the command does to expiry, in the server's terms.
+function expiryText(c: CreditCommand): string {
+  if (c.action === "deduct") return "Trừ từ lô sắp hết hạn trước; không tạo lô mới.";
+  if (c.action === "refund" && c.consume_key)
+    return "Trả về đúng các lô đã bị trừ bởi lượt tiêu đó, giữ hạn của các lô này.";
+  const base =
+    c.expires_at !== undefined
+      ? `Hết hạn ngày ${dayOf(c.expires_at)}.`
+      : c.validity_seconds !== undefined
+        ? `Hạn ${Math.round(c.validity_seconds / 86400)} ngày kể từ lúc thực hiện.`
+        : "Không hết hạn.";
+  return c.action === "refund" ? `Tạo một lô mới. ${base}` : base;
+}
+
 export function ManualCreditPanel({
   token,
   preview = false,
@@ -314,6 +330,26 @@ export function ManualCreditPanel({
             <dd>{actionLabels[command.action]}</dd>
             <dt>Số lượng</dt>
             <dd>{amountText(command)}</dd>
+            <dt>Hạn của lô</dt>
+            <dd>{expiryText(command)}</dd>
+            {command.consume_key ? (
+              <>
+                <dt>Hoàn theo lượt đã tiêu</dt>
+                <dd>{command.consume_key}</dd>
+              </>
+            ) : null}
+            {command.ref ? (
+              <>
+                <dt>Tham chiếu</dt>
+                <dd>{command.ref}</dd>
+              </>
+            ) : null}
+            {command.duplicate_trial_confirmed ? (
+              <>
+                <dt>Dùng thử trùng</dt>
+                <dd>Đã xác nhận cấp trùng</dd>
+              </>
+            ) : null}
             <dt>Lý do</dt>
             <dd>{command.reason}</dd>
             <dt>Trạng thái nguồn</dt>

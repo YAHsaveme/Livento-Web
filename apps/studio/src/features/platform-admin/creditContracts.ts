@@ -34,6 +34,14 @@ export interface CreditCommand {
   action: CreditAction;
   units?: number;
   trial?: boolean;
+  /** Explicit expiry of the lot this command makes, when one was set. */
+  expires_at?: string;
+  /** Lot lifetime counted from the moment of dispatch (a trial). */
+  validity_seconds?: number;
+  /** Photo or video refund: the request key of the consumption being returned. */
+  consume_key?: string;
+  ref?: string;
+  duplicate_trial_confirmed?: boolean;
   id: string;
   amount_ms: number;
   status: CreditStatus;
@@ -146,6 +154,15 @@ export function parseCreditCommand(value: unknown): CreditCommand {
     action: action as CreditAction,
     ...(minutesWallet ? {} : { units: Number(c.amount_units) }),
     ...(c.trial === true ? { trial: true } : {}),
+    ...(isAdminTimestamp(c.expires_at) ? { expires_at: c.expires_at } : {}),
+    ...(posInt(c.validity_seconds, 36 * 31 * 86400)
+      ? { validity_seconds: Number(c.validity_seconds) }
+      : {}),
+    ...(typeof c.consume_key === "string" && c.consume_key
+      ? { consume_key: c.consume_key.slice(0, 200) }
+      : {}),
+    ...(typeof c.ref === "string" && c.ref ? { ref: c.ref.slice(0, 64) } : {}),
+    ...(c.duplicate_trial_confirmed === true ? { duplicate_trial_confirmed: true } : {}),
     id: creditUUID(c.id),
     amount_ms: minutesWallet ? Number(c.amount_ms) : 0,
     status: c.status as CreditStatus,

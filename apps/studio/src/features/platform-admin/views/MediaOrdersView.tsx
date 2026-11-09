@@ -224,6 +224,12 @@ export function MediaOrdersView({
   );
 }
 
+// The refund answer says whether the units are back; only "done" is reported as finished.
+const refundDone = (order: TeamOrder) =>
+  order.refund_state === "done"
+    ? "Đã hoàn lượt và đóng đơn."
+    : "Đơn đã đóng nhưng lượt chưa về ví khách (đang chờ). Hệ thống tự thử lại; có thể bấm thử lại sau.";
+
 function MediaOrderDetail({
   api,
   orderId,
@@ -258,14 +264,18 @@ function MediaOrderDetail({
   }, [order?.id]);
 
   // Every action answers with the full order, so the screen never guesses the next state.
-  async function run(work: () => Promise<TeamOrder>, done: string): Promise<boolean> {
+  async function run(
+    work: () => Promise<TeamOrder>,
+    done: string | ((next: TeamOrder) => string),
+  ): Promise<boolean> {
     if (busy) return false;
     setBusy(true);
     setMessage("");
     setFailed(false);
     try {
-      setOrder(await work());
-      setMessage(done);
+      const next = await work();
+      setOrder(next);
+      setMessage(typeof done === "function" ? done(next) : done);
       onChanged();
       return true;
     } catch (error) {
@@ -349,6 +359,16 @@ function MediaOrderDetail({
             <dd>{when(order.fix_deadline)}</dd>
             <dt>File bị xóa lúc</dt>
             <dd>{when(order.files_expire_at)}</dd>
+          </>
+        ) : null}
+        {order.refund_state ? (
+          <>
+            <dt>Hoàn lượt</dt>
+            <dd>
+              {order.refund_state === "done"
+                ? `Đã hoàn ${unitLabel(order)} cho khách`
+                : `Đang chờ hoàn ${unitLabel(order)}: hệ thống ví chưa nhận, sẽ tự thử lại`}
+            </dd>
           </>
         ) : null}
         {order.refund_reason ? (
@@ -457,7 +477,23 @@ function MediaOrderDetail({
           }
         />
       ) : null}
-      {can.refund ? (
+      {order.refund_state === "pending" && order.refund_reason ? (
+        <div>
+          <p role="note">
+            Lượt chưa về ví của khách. Hệ thống tự thử lại; bấm bên dưới để thử ngay (an toàn, lệnh
+            hoàn chỉ thực hiện một lần).
+          </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void run(() => api.refund(order.id, order.refund_reason ?? ""), refundDone)
+            }
+          >
+            Thử hoàn lượt lại
+          </button>
+        </div>
+      ) : can.refund ? (
         <TextAction
           id="refund"
           legend="Hoàn lượt cho khách"
@@ -466,7 +502,7 @@ function MediaOrderDetail({
           max={500}
           confirm={`Tôi xác nhận hoàn ${unitLabel(order)} cho khách; đơn sẽ đóng.`}
           disabled={busy}
-          onSubmit={(text) => run(() => api.refund(order.id, text), "Đã hoàn lượt và đóng đơn.")}
+          onSubmit={(text) => run(() => api.refund(order.id, text), refundDone)}
         />
       ) : null}
       {!Object.values(can).some(Boolean) ? <p>Đơn đã đóng, không còn thao tác.</p> : null}
@@ -476,6 +512,9 @@ function MediaOrderDetail({
         {order.history.map((h, i) => (
           <li key={i}>
             {when(h.created_at)} · {historyLabels[h.type] ?? h.type}
+            {h.message ? (
+              <blockquote className="platform-admin__wrap-text">{h.message}</blockquote>
+            ) : null}
           </li>
         ))}
       </ul>
