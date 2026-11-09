@@ -2,7 +2,7 @@
 // The provider API key exists only in CreateConnectionBody; no response type has a key field.
 
 export type AvatarProviderID =
-  "lemonslice" | "simli" | "bithuman" | "beyondpresence" | "tavus" | "anam" | "runway";
+  "lemonslice" | "simli" | "beyondpresence" | "tavus" | "anam" | "runway";
 export type ConnectionStatus = "unverified" | "valid" | "invalid" | "revoked";
 export type CheckCode = "ok" | "invalid_key" | "not_found" | "unknown" | "provider_error";
 

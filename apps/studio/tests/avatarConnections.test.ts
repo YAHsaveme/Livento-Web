@@ -75,7 +75,7 @@ test("contract fixtures parse", () => {
   assert.deepEqual(
     availableProviders(list.providers).map((p) => p.provider),
     ["lemonslice", "simli"],
-  ); // bitHuman available:false is hidden
+  ); // available:false providers are hidden
   const avatar = parseAvatar(fx.avatar);
   assert.equal(avatar.unavailable_reason, "connection_deleted");
   assert.equal(parseAvatarList({ avatars: [fx.avatar] }).length, 1);
@@ -229,7 +229,7 @@ test("add form: validation mirrors the server", () => {
   const err = (patch: object) =>
     Object.keys(connectionFormErrors({ ...goodForm(), ...patch }, providers));
   assert.deepEqual(err({ provider: "" }), ["provider"]);
-  assert.deepEqual(err({ provider: "bithuman" }), ["provider"]); // not available
+  assert.deepEqual(err({ provider: "bithuman" }), ["provider"]); // unsupported
   assert.deepEqual(err({ label: "   " }), ["label"]);
   assert.deepEqual(err({ label: "x".repeat(61) }), ["label"]);
   assert.deepEqual(err({ apiKey: "short" }), ["apiKey"]);
@@ -382,14 +382,14 @@ const allOn = (): any => {
   return d;
 };
 
-test("wave 2: all 7 providers parse, in the server order, with secret_label and params", () => {
+test("wave 2: all 6 providers parse, in the server order, with secret_label and params", () => {
   assert.deepEqual(
     allProviders.map((p) => p.provider),
     [...PROVIDER_IDS],
   );
   assert.deepEqual(
     allProviders.map((p) => p.secret_label),
-    ["API key", "API key", "API key", "API key", "API key", "API key", "API secret"],
+    ["API key", "API key", "API key", "API key", "API key", "API secret"],
   );
   assert.deepEqual(spec("beyondpresence").avatar_params, []);
   const [pal] = spec("tavus").avatar_params;
@@ -410,7 +410,7 @@ test("wave 2: all 7 providers parse, in the server order, with secret_label and 
     availableProviders(allProviders).map((p) => p.provider),
     ["lemonslice", "simli"],
   );
-  assert.equal(availableProviders(parseConnectionList(allOn()).providers).length, 7);
+  assert.equal(availableProviders(parseConnectionList(allOn()).providers).length, 6);
   for (const id of PROVIDER_IDS) assert.ok(PROVIDER_NAME[id]);
   assert.equal(secretLabel(spec("runway")), "API secret");
   assert.equal(secretLabel(spec("simli")), "API key");
@@ -426,15 +426,15 @@ test("wave 2: strict parsing of secret_label, avatar_params and avatar.avatar_pa
     ["avatar_params missing", (d) => delete d.providers[0].avatar_params],
     ["avatar_params null", (d) => (d.providers[0].avatar_params = null)],
     ["avatar_params object", (d) => (d.providers[0].avatar_params = {})],
-    ["param key missing", (d) => delete d.providers[4].avatar_params[0].key],
-    ["param label number", (d) => (d.providers[4].avatar_params[0].label = 3)],
-    ["param pattern missing", (d) => delete d.providers[4].avatar_params[0].pattern],
-    ["param pattern not compilable", (d) => (d.providers[4].avatar_params[0].pattern = "(")],
-    ["param required string", (d) => (d.providers[4].avatar_params[0].required = "no")],
-    ["param default number", (d) => (d.providers[6].avatar_params[0].default = 1)],
-    ["options object", (d) => (d.providers[6].avatar_params[0].options = {})],
-    ["option value missing", (d) => delete d.providers[6].avatar_params[0].options[0].value],
-    ["option label number", (d) => (d.providers[6].avatar_params[0].options[1].label = 2)],
+    ["param key missing", (d) => delete d.providers[3].avatar_params[0].key],
+    ["param label number", (d) => (d.providers[3].avatar_params[0].label = 3)],
+    ["param pattern missing", (d) => delete d.providers[3].avatar_params[0].pattern],
+    ["param pattern not compilable", (d) => (d.providers[3].avatar_params[0].pattern = "(")],
+    ["param required string", (d) => (d.providers[3].avatar_params[0].required = "no")],
+    ["param default number", (d) => (d.providers[5].avatar_params[0].default = 1)],
+    ["options object", (d) => (d.providers[5].avatar_params[0].options = {})],
+    ["option value missing", (d) => delete d.providers[5].avatar_params[0].options[0].value],
+    ["option label number", (d) => (d.providers[5].avatar_params[0].options[1].label = 2)],
   ]);
   bad("avatar", parseAvatar, fx.avatar, [
     ["params missing", (d) => delete d.avatar_params],
@@ -577,7 +577,7 @@ test("wave 2: panel takes the key label from the server and builds param inputs 
   );
 });
 
-test("wave 2: the picker label and catalog parsing know all 7 providers", () => {
+test("wave 2: the picker label and catalog parsing know all 6 providers", () => {
   const base = {
     id: "a1",
     slug: "s",

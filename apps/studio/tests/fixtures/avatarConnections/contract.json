@@ -24,16 +24,6 @@
         "avatar_params": []
       },
       {
-        "provider": "bithuman",
-        "name": "bitHuman",
-        "available": false,
-        "avatar_id_label": "Agent code",
-        "avatar_id_pattern": "^[A-Za-z0-9_-]{3,64}$",
-        "help_url": "https://docs.bithuman.ai",
-        "secret_label": "API key",
-        "avatar_params": []
-      },
-      {
         "provider": "beyondpresence",
         "name": "Beyond Presence",
         "available": false,

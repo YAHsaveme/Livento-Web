@@ -5,7 +5,6 @@ import type { AvatarProviderID } from "../avatar-connections/types";
 export const PROVIDER_NAME: Record<AvatarProviderID, string> = {
   lemonslice: "LemonSlice",
   simli: "Simli",
-  bithuman: "bitHuman",
   beyondpresence: "Beyond Presence",
   tavus: "Tavus",
   anam: "Anam",

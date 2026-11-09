@@ -59,7 +59,6 @@ const optStr = (v: unknown): string | undefined => (v === undefined ? undefined 
 export const PROVIDER_IDS = [
   "lemonslice",
   "simli",
-  "bithuman",
   "beyondpresence",
   "tavus",
   "anam",
