@@ -18,7 +18,7 @@ export const adminNavigationItems = [
   ["cost-tenants", "Chi phí theo gói & khách"],
   ["avatars", "Avatar"],
   ["account", "Mật khẩu quản trị"],
-  ["authoring-settings", "Cấu hình kịch bản"],
+  ["authoring-settings", "Cấu hình hệ thống"],
   ["data-quality", "Chất lượng dữ liệu"],
   ["audit-security", "Nhật ký quản trị"],
   ["audit-rows", "Nhật ký chi tiết"],
