@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -484,4 +485,18 @@ test("commit goes to the ai-runtime products route with the facts", async () => 
     [calls[0].path, out.skipped_duplicates],
     ["/workspaces/t/ai-runtime/products/p/intake/commit", 2],
   );
+});
+
+test("the product editor keeps one key while a new product is saved (no remount, no lost paste)", () => {
+  const panel = readFileSync(
+    new URL("../src/components/ProductsPanel.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(panel, /key=\{editorKey\.current\}/);
+  assert.doesNotMatch(panel, /key=\{editing === "new"/);
+  const intake = readFileSync(
+    new URL("../src/components/products/ProductIntakePanel.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(intake, /if \(before === "" && productID !== ""\) return;/);
 });

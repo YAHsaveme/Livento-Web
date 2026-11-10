@@ -39,8 +39,21 @@ const facts=rows.map(([g,text,fl],i)=>({index:i,type:G[g],text,evidence:text.rep
 api.extractProductIntake=async()=>({facts,dropped_count:1,dropped:[{reason:'number_not_in_source',count:1,label:'có số hoặc giá không có trong văn bản gốc'}],warnings:[{code:'policy_period_conflict',kind:'return',facts:[15,18],message:'Hai ý về đổi trả/bảo hành có thời hạn khác nhau, hãy kiểm tra trước khi dùng'}]});
 api.commitProductIntake=async()=>({created:[],skipped_duplicates:0});
 const product={id:'p1',tenant_id:'t',name:'Máy xay Fresho M2',short_description:'',description:'',status:'active',price_vnd:289000,stock:5,approved_claims:0,pending_claims:0,claims:[],created_at:'',updated_at:''};
-const isNew=new URL(location.href).searchParams.has('new');
-createRoot(document.getElementById('fixture')).render(React.createElement(ProductGuidedEditor,{tenantID:'t',product:isNew?null:product,canManage:true,busy:'',messageNode:null,run:async()=>{},onSaved:async()=>{},onClose:()=>{}}));
+const q=new URL(location.href).searchParams; const isNew=q.has('new');
+const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
+window.calls=[]; let failOnce=q.has('fail');
+api.createProduct=async(_t,input)=>{window.calls.push('create');await sleep(300);if(failOnce){failOnce=false;throw new Error('Lỗi lưu thử');}return {...product,name:input.name};};
+api.updateProduct=async()=>{window.calls.push('update');return product;};
+api.getProduct=async()=>product;
+// Host mimics ProductsPanel: onSaved swaps the product prop, then awaits a list refresh (editor re-renders meanwhile).
+function Host(){
+  const [prod,setProd]=React.useState(isNew?null:product);
+  const [busy,setBusy]=React.useState('');
+  const busyRef=React.useRef('');
+  const run=async(key,action)=>{if(busyRef.current)return;busyRef.current=key;setBusy(key);try{await action();}catch(e){window.runError=e.message;}finally{busyRef.current='';setBusy('');}};
+  return React.createElement(ProductGuidedEditor,{key:'k',tenantID:'t',product:prod,canManage:true,busy,messageNode:null,run,onSaved:async(p)=>{setProd(p);await sleep(250);},onClose:()=>{}});
+}
+createRoot(document.getElementById('fixture')).render(React.createElement(Host));
 </script></body></html>`;
 const file = path.join(studio, "tools/.intake-preview.html");
 fs.writeFileSync(file, html);
@@ -111,6 +124,38 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         console.log(name, JSON.stringify(m));
         await context.close();
       }
+    // Regression: extract before the product is saved (draft save in the middle).
+    for (const mode of ["", "&fail=1"]) {
+      const page = await browser.newPage({ viewport: { width: 390, height: 900 } });
+      await page.goto(origin + "/tools/.intake-preview.html?new=1" + mode);
+      await page.getByLabel("Văn bản gốc").waitFor({ timeout: 15000 });
+      await page.getByLabel(/^Tên sản phẩm/).fill("Máy xay Fresho M2");
+      await page.getByLabel(/^Giá bán/).fill("289000");
+      await page.getByLabel("Văn bản gốc").fill("Dung tích 380 ml. Bảo hành 6 tháng.");
+      const go = page.getByRole("button", { name: "Tách thông tin" });
+      await go.dblclick();
+      if (mode === "") {
+        await page.getByText(/Tìm thấy 20 ý/).waitFor({ timeout: 10000 });
+        assert.equal(
+          await page.getByLabel("Văn bản gốc").inputValue(),
+          "Dung tích 380 ml. Bảo hành 6 tháng.",
+        );
+        assert.deepEqual(await page.evaluate(() => window.calls), ["create"]);
+      } else {
+        await page.waitForFunction(() => window.runError);
+        await page.waitForTimeout(500);
+        assert.equal(
+          await page.getByLabel("Văn bản gốc").inputValue(),
+          "Dung tích 380 ml. Bảo hành 6 tháng.",
+        );
+        assert.equal(await page.getByText(/Tìm thấy/).count(), 0);
+        // retry works and creates the product once more (the first create failed)
+        await go.click();
+        await page.getByText(/Tìm thấy 20 ý/).waitFor({ timeout: 10000 });
+        assert.deepEqual(await page.evaluate(() => window.calls), ["create", "create"]);
+      }
+      await page.close();
+    }
     for (const width of [390, 1280]) {
       // Unsaved new product: the paste box is already open; extracting saves a minimal draft first.
       const page = await browser.newPage({ viewport: { width, height: 900 } });

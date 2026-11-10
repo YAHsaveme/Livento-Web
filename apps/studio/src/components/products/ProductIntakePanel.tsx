@@ -78,12 +78,13 @@ export function ProductIntakePanel({
     onBusyChange?.(busy !== "");
   }, [busy, onBusyChange]);
   // A different product is a different intake: nothing of the previous one may carry over. Going from
-  // "not saved yet" to the draft saved from here is the same intake and keeps the pasted text.
+  // "not saved yet" to the draft just saved (the parent re-renders with the new id while the extract is
+  // still waiting for it) is the same intake: the pasted text and the running extract must survive.
   const previousID = useRef(productID);
   useEffect(() => {
     const before = previousID.current;
     previousID.current = productID;
-    if (before === "" && productID !== "" && productID === resolvedID.current) return;
+    if (before === "" && productID !== "") return;
     resolvedID.current = "";
     abort.current?.abort();
     submitting.current = false;
