@@ -21,6 +21,7 @@ import {
   validateFix,
   validateOrder,
 } from "../src/features/media-orders/model.ts";
+import { formEntries } from "../src/features/media-orders/briefOptions.ts";
 import { createMediaOrdersApi } from "../src/api/mediaOrders.ts";
 
 const cfg = parseConfig({ enabled: true });
@@ -92,26 +93,115 @@ test("each units error has its own sentence, hints a plan, and never says credit
 
 test("order form validation and body", () => {
   assert.deepEqual(Object.keys(validateOrder("photo", emptyForm("photo"), 1, 0, cfg)).sort(), [
+    "colors_materials",
     "files",
     "product_name",
     "product_type",
+    "selling_points",
   ]);
-  const f = { ...emptyForm("video"), product_name: "A", key_message: "B" };
+  const f = {
+    ...emptyForm("video"),
+    product_name: "A",
+    product_type: "Thời trang",
+    selling_points: "S",
+    colors_materials: "C",
+    key_message: "B",
+  };
   assert.deepEqual(validateOrder("video", f, 2, 1, cfg), {});
   assert.ok(validateOrder("video", f, 2, 6, cfg).files); // video: at most 5 photos
-  assert.ok(validateOrder("photo", { ...f, product_type: "x" }, 51, 1, cfg).quantity);
+  assert.ok(validateOrder("photo", f, 51, 1, cfg).quantity);
+  assert.ok(validateOrder("photo", { ...f, reference_url: "abc" }, 1, 1, cfg).reference_url);
   const body = buildCreateBody(
     "photo",
-    { ...emptyForm("photo"), product_name: " A ", product_type: "B" },
+    {
+      ...emptyForm("photo"),
+      product_name: " A ",
+      product_type: "B",
+      selling_points: "S",
+      colors_materials: "C",
+    },
     3,
     ["f1"],
   );
   assert.deepEqual(body, {
     order_type: "photo",
     quantity: 3,
-    form: { product_name: "A", product_type: "B", purpose: "shopee", aspect_ratio: "1:1" },
+    form: {
+      product_name: "A",
+      product_type: "B",
+      purpose: "shopee",
+      aspect_ratio: "1:1",
+      image_role: "cover",
+      selling_points: "S",
+      colors_materials: "C",
+    },
     file_ids: ["f1"],
   });
+});
+
+test("brief fields: optional choices are sent only when picked, video gets its own fields", () => {
+  const photo = buildCreateBody(
+    "photo",
+    {
+      ...emptyForm("photo"),
+      product_name: "A",
+      product_type: "B",
+      selling_points: "S",
+      colors_materials: "C",
+      background: "white",
+      input_angles: ["front", "detail"],
+      avoid_options: ["cut_logo"],
+      overlay_text: "Giảm 20%",
+      overlay_position: "top",
+      reference_url: " https://a.vn/x ",
+    },
+    1,
+    ["f"],
+  ).form as Record<string, unknown>;
+  assert.equal(photo.background, "white");
+  assert.deepEqual(photo.input_angles, ["front", "detail"]);
+  assert.deepEqual(photo.avoid_options, ["cut_logo"]);
+  assert.deepEqual(photo.reference_urls, ["https://a.vn/x"]);
+  assert.equal(photo.overlay_position, "top");
+  assert.ok(!("lighting" in photo) && !("duration_seconds" in photo));
+  // A position without text is dropped.
+  const noText = buildCreateBody(
+    "photo",
+    { ...emptyForm("photo"), overlay_position: "top", product_name: "A", product_type: "B" },
+    1,
+    ["f"],
+  ).form as Record<string, unknown>;
+  assert.ok(!("overlay_position" in noText));
+  const video = buildCreateBody(
+    "video",
+    {
+      ...emptyForm("video"),
+      product_name: "A",
+      product_type: "B",
+      key_message: "K",
+      music: "calm",
+    },
+    1,
+    ["f"],
+  ).form as Record<string, unknown>;
+  assert.equal(video.duration_seconds, 15);
+  assert.equal(video.music, "calm");
+  assert.ok(!("image_role" in video) && !("input_angles" in video));
+});
+
+test("team view shows every form field in a fixed order with Vietnamese labels", () => {
+  const rows = formEntries({
+    background: "white",
+    product_name: "A",
+    avoid_options: ["cut_logo", "x_new"],
+    future_key: 5,
+  });
+  assert.deepEqual(rows, [
+    ["Tên sản phẩm", "A"],
+    ["Nền, bối cảnh", "Nền trắng sạch"],
+    ["Không được làm", "Cắt hoặc che logo, x_new"],
+    ["future_key", "5"],
+  ]);
 });
 
 test("idempotency key is reused for the same body and renewed when it changes", () => {

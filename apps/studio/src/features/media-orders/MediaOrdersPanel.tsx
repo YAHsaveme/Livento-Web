@@ -5,7 +5,6 @@ import {
   CONTROL_CHARS_TEXT,
   hasControlChars,
   FIX_REASONS,
-  PURPOSES,
   SAMPLES_PLACEHOLDER,
   TERMS_PLACEHOLDER,
   FIX_RULE_TEXT,
@@ -39,6 +38,25 @@ import {
   type UnitBalances,
   ASPECT_RATIO_PRESETS,
 } from "./model";
+import {
+  AVOID_OPTIONS,
+  BACKGROUNDS,
+  CATEGORIES,
+  DURATIONS,
+  IMAGE_ROLES,
+  INPUT_ANGLES,
+  LIGHTINGS,
+  LOGO_MODES,
+  MODEL_TYPES,
+  MUSICS,
+  OVERLAY_POSITIONS,
+  PACES,
+  PURPOSES,
+  SUBTITLES,
+  TONES,
+  VOICES,
+  type Option,
+} from "./briefOptions";
 
 type Tab = "photo" | "video" | "orders" | "info";
 type Notice = { tone: "good" | "danger"; text: string; buyPlan?: boolean } | null;
@@ -232,6 +250,67 @@ function Field({
   );
 }
 
+// Dropdown từ danh sách mã/nhãn. `optional` thêm dòng trống "Không chọn" (trường không bắt buộc).
+function ChoiceField({
+  label,
+  value,
+  options,
+  onChange,
+  error,
+  optional,
+}: {
+  label: string;
+  value: string;
+  options: Option[];
+  onChange: (v: string) => void;
+  error?: string;
+  optional?: boolean;
+}) {
+  return (
+    <Field label={optional ? `${label} (không bắt buộc)` : label} error={error}>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {(optional || !value) && <option value="">{optional ? "Không chọn" : "Hãy chọn"}</option>}
+        {options.map((o) => (
+          <option key={o.code} value={o.code}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+
+// Chọn nhiều bằng ô tích.
+function ChipsField({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string[];
+  options: Option[];
+  onChange: (v: string[]) => void;
+}) {
+  return (
+    <fieldset className="media-orders__fieldset">
+      <legend>{label} (không bắt buộc)</legend>
+      {options.map((o) => (
+        <label key={o.code} className="media-orders__choice">
+          <input
+            type="checkbox"
+            checked={value.includes(o.code)}
+            onChange={(e) =>
+              onChange(e.target.checked ? [...value, o.code] : value.filter((c) => c !== o.code))
+            }
+          />
+          {o.label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 function OrderFormView({
   type,
   tenantID,
@@ -258,10 +337,16 @@ function OrderFormView({
   const maxQty = type === "photo" ? config.maxPhotoQuantity : config.maxVideoQuantity;
   const units = unitsFor(type, quantity);
   const have = type === "photo" ? balances.photo : balances.video;
-  const set = (k: keyof OrderForm) => (e: { target: { value: string } }) => {
+  const setValue = (k: keyof OrderForm) => (value: string) => {
     setConfirming(false);
-    setForm((f) => ({ ...f, [k]: e.target.value }));
+    setForm((f) => ({ ...f, [k]: value }));
   };
+  const setList = (k: keyof OrderForm) => (value: string[]) => {
+    setConfirming(false);
+    setForm((f) => ({ ...f, [k]: value }));
+  };
+  const set = (k: keyof OrderForm) => (e: { target: { value: string } }) =>
+    setValue(k)(e.target.value);
 
   function review(event: FormEvent) {
     event.preventDefault();
@@ -319,44 +404,217 @@ function OrderFormView({
           ? "Đội ngũ LIVENTO làm ảnh sản phẩm theo yêu cầu của bạn. Mỗi ảnh trừ 1 lượt ảnh."
           : "Đội ngũ LIVENTO làm video sản phẩm theo yêu cầu của bạn. Mỗi video trừ 1 lượt video."}
       </p>
-      <Field label="Tên sản phẩm" error={errors.product_name}>
-        <input
-          type="text"
-          value={form.product_name}
-          maxLength={200}
-          onChange={set("product_name")}
+      <fieldset className="media-orders__group">
+        <legend>1. Sản phẩm</legend>
+        <Field label="Tên sản phẩm" error={errors.product_name}>
+          <input
+            type="text"
+            value={form.product_name}
+            maxLength={200}
+            onChange={set("product_name")}
+          />
+        </Field>
+        <ChoiceField
+          label="Ngành hàng"
+          value={form.product_type}
+          options={CATEGORIES.map((c) => ({ code: c, label: c }))}
+          onChange={setValue("product_type")}
+          error={errors.product_type}
         />
-      </Field>
-      {type === "photo" ? (
-        <>
-          <Field label="Loại sản phẩm" error={errors.product_type}>
+        <Field
+          label="Điểm bán chính (ví dụ: nhỏ gọn, sạc USB-C, bảo hành 6 tháng)"
+          error={errors.selling_points}
+        >
+          <textarea
+            rows={2}
+            value={form.selling_points}
+            maxLength={500}
+            onChange={set("selling_points")}
+          />
+        </Field>
+        <Field
+          label="Màu sắc và chất liệu thật (ví dụ: nhựa Tritan màu kem)"
+          error={errors.colors_materials}
+        >
+          <input
+            type="text"
+            value={form.colors_materials}
+            maxLength={300}
+            onChange={set("colors_materials")}
+          />
+        </Field>
+      </fieldset>
+
+      <fieldset className="media-orders__group">
+        <legend>2. Dùng để làm gì</legend>
+        <ChoiceField
+          label="Dùng đăng ở đâu"
+          value={form.purpose}
+          options={PURPOSES}
+          onChange={setValue("purpose")}
+        />
+        {type === "photo" ? (
+          <>
+            <ChoiceField
+              label="Loại ảnh cần"
+              value={form.image_role}
+              options={IMAGE_ROLES}
+              onChange={setValue("image_role")}
+            />
+            <ChipsField
+              label="Các góc ảnh sản phẩm bạn đã tải lên"
+              value={form.input_angles}
+              options={INPUT_ANGLES}
+              onChange={setList("input_angles")}
+            />
+          </>
+        ) : (
+          <>
+            <Field label="Thông điệp chính của video" error={errors.key_message}>
+              <textarea
+                rows={2}
+                value={form.key_message}
+                maxLength={500}
+                onChange={set("key_message")}
+              />
+            </Field>
+            <ChoiceField
+              label="Độ dài video"
+              value={form.duration_seconds}
+              options={DURATIONS}
+              onChange={setValue("duration_seconds")}
+            />
+          </>
+        )}
+        <Field label="Tỉ lệ khung" error={errors.aspect_ratio}>
+          <select
+            value={
+              ratioOther || !(ASPECT_RATIO_PRESETS as readonly string[]).includes(form.aspect_ratio)
+                ? "other"
+                : form.aspect_ratio
+            }
+            onChange={(e) => {
+              const value = e.target.value;
+              setConfirming(false);
+              setRatioOther(value === "other");
+              if (value !== "other") setForm((f) => ({ ...f, aspect_ratio: value }));
+            }}
+          >
+            {ASPECT_RATIO_PRESETS.map((ratio) => (
+              <option key={ratio} value={ratio}>
+                {ratio}
+              </option>
+            ))}
+            <option value="other">Khác</option>
+          </select>
+        </Field>
+        {(ratioOther ||
+          !(ASPECT_RATIO_PRESETS as readonly string[]).includes(form.aspect_ratio)) && (
+          <Field label="Nhập tỉ lệ khác (ví dụ 2:3)">
             <input
               type="text"
-              value={form.product_type}
-              maxLength={100}
-              onChange={set("product_type")}
+              value={form.aspect_ratio}
+              maxLength={5}
+              onChange={set("aspect_ratio")}
             />
           </Field>
-          <Field label="Dùng đăng ở đâu">
-            <select value={form.purpose} onChange={set("purpose")}>
-              {PURPOSES.map((p) => (
-                <option key={p.code} value={p.code}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </>
-      ) : (
-        <>
-          <Field label="Thông điệp chính của video" error={errors.key_message}>
-            <textarea
-              rows={2}
-              value={form.key_message}
-              maxLength={500}
-              onChange={set("key_message")}
+        )}
+      </fieldset>
+
+      <fieldset className="media-orders__group">
+        <legend>3. Bối cảnh và phong cách (không bắt buộc)</legend>
+        <ChoiceField
+          label="Nền, bối cảnh"
+          value={form.background}
+          options={BACKGROUNDS}
+          onChange={setValue("background")}
+          optional
+        />
+        <ChoiceField
+          label="Ánh sáng"
+          value={form.lighting}
+          options={LIGHTINGS}
+          onChange={setValue("lighting")}
+          optional
+        />
+        <ChoiceField
+          label="Tông màu"
+          value={form.tone}
+          options={TONES}
+          onChange={setValue("tone")}
+          optional
+        />
+        <ChoiceField
+          label="Người mẫu"
+          value={form.model_type}
+          options={MODEL_TYPES}
+          onChange={setValue("model_type")}
+          optional
+        />
+        {type === "video" && (
+          <>
+            <ChoiceField
+              label="Nhịp video"
+              value={form.pace}
+              options={PACES}
+              onChange={setValue("pace")}
+              optional
             />
-          </Field>
+            <Field label="Cảnh mở đầu (không bắt buộc)">
+              <input
+                type="text"
+                value={form.opening_scene}
+                maxLength={300}
+                onChange={set("opening_scene")}
+              />
+            </Field>
+          </>
+        )}
+        <Field label="Mô tả phong cách mong muốn (không bắt buộc)">
+          <textarea
+            rows={2}
+            value={form.style_notes}
+            maxLength={2000}
+            onChange={set("style_notes")}
+          />
+        </Field>
+        <Field
+          label="Đường dẫn ảnh hoặc video mẫu tham khảo (không bắt buộc)"
+          error={errors.reference_url}
+        >
+          <input
+            type="url"
+            value={form.reference_url}
+            maxLength={500}
+            onChange={set("reference_url")}
+          />
+        </Field>
+      </fieldset>
+
+      {type === "video" && (
+        <fieldset className="media-orders__group">
+          <legend>4. Âm thanh và lời thoại (không bắt buộc)</legend>
+          <ChoiceField
+            label="Nhạc nền"
+            value={form.music}
+            options={MUSICS}
+            onChange={setValue("music")}
+            optional
+          />
+          <ChoiceField
+            label="Giọng đọc"
+            value={form.voice}
+            options={VOICES}
+            onChange={setValue("voice")}
+            optional
+          />
+          <ChoiceField
+            label="Phụ đề"
+            value={form.subtitles}
+            options={SUBTITLES}
+            onChange={setValue("subtitles")}
+            optional
+          />
           <Field label="Lời đọc hoặc chữ trên video (không bắt buộc)">
             <textarea
               rows={3}
@@ -365,67 +623,63 @@ function OrderFormView({
               onChange={set("voiceover_or_text")}
             />
           </Field>
-          <Field label="Lời kêu gọi hành động (không bắt buộc)">
+          <Field label="Lời kêu gọi hành động ở cuối (không bắt buộc)">
             <input type="text" value={form.cta} maxLength={200} onChange={set("cta")} />
           </Field>
-        </>
+        </fieldset>
       )}
-      <Field label="Tỉ lệ khung" error={errors.aspect_ratio}>
-        <select
-          value={
-            ratioOther || !(ASPECT_RATIO_PRESETS as readonly string[]).includes(form.aspect_ratio)
-              ? "other"
-              : form.aspect_ratio
-          }
-          onChange={(e) => {
-            const value = e.target.value;
-            setConfirming(false);
-            setRatioOther(value === "other");
-            if (value !== "other") setForm((f) => ({ ...f, aspect_ratio: value }));
-          }}
-        >
-          {ASPECT_RATIO_PRESETS.map((ratio) => (
-            <option key={ratio} value={ratio}>
-              {ratio}
-            </option>
-          ))}
-          <option value="other">Khác</option>
-        </select>
-      </Field>
-      {(ratioOther || !(ASPECT_RATIO_PRESETS as readonly string[]).includes(form.aspect_ratio)) && (
-        <Field label="Nhập tỉ lệ khác (ví dụ 2:3)">
+
+      <fieldset className="media-orders__group">
+        <legend>
+          {type === "video" ? "5" : "4"}. Chữ, logo và điều không được làm (không bắt buộc)
+        </legend>
+        <Field label="Chữ cần chèn lên hình, ghi đúng từng chữ (để trống nếu không chèn)">
           <input
             type="text"
-            value={form.aspect_ratio}
-            maxLength={5}
-            onChange={set("aspect_ratio")}
+            value={form.overlay_text}
+            maxLength={300}
+            onChange={set("overlay_text")}
           />
         </Field>
-      )}
-      <Field label="Mô tả phong cách mong muốn (không bắt buộc)">
-        <textarea
-          rows={3}
-          value={form.style_notes}
-          maxLength={2000}
-          onChange={set("style_notes")}
+        {form.overlay_text.trim() && (
+          <ChoiceField
+            label="Vị trí chữ"
+            value={form.overlay_position}
+            options={OVERLAY_POSITIONS}
+            onChange={setValue("overlay_position")}
+            optional
+          />
+        )}
+        <ChoiceField
+          label="Logo"
+          value={form.logo_mode}
+          options={LOGO_MODES}
+          onChange={setValue("logo_mode")}
+          optional
         />
-      </Field>
-      <Field label="Chữ, logo, chi tiết phải giữ nguyên (không bắt buộc)">
-        <textarea
-          rows={2}
-          value={form.must_keep_notes}
-          maxLength={2000}
-          onChange={set("must_keep_notes")}
+        <Field label="Chữ, logo, chi tiết phải giữ nguyên (không bắt buộc)">
+          <textarea
+            rows={2}
+            value={form.must_keep_notes}
+            maxLength={2000}
+            onChange={set("must_keep_notes")}
+          />
+        </Field>
+        <ChipsField
+          label="Điều không được làm"
+          value={form.avoid_options}
+          options={AVOID_OPTIONS}
+          onChange={setList("avoid_options")}
         />
-      </Field>
-      <Field label="Điều cần tránh (không bắt buộc)">
-        <textarea
-          rows={2}
-          value={form.must_avoid_notes}
-          maxLength={2000}
-          onChange={set("must_avoid_notes")}
-        />
-      </Field>
+        <Field label="Điều cần tránh khác (không bắt buộc)">
+          <textarea
+            rows={2}
+            value={form.must_avoid_notes}
+            maxLength={2000}
+            onChange={set("must_avoid_notes")}
+          />
+        </Field>
+      </fieldset>
       <Field
         label={`Số ${type === "photo" ? "ảnh" : "video"} cần làm (1 đến ${maxQty})`}
         error={errors.quantity}

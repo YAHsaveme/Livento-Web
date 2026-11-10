@@ -80,6 +80,24 @@
     }
   }
 
+  // Nhóm trường của form đặt đơn: khung nhẹ, tiêu đề nhóm rõ, một cột.
+  &__group {
+    display: grid;
+    min-width: 0;
+    margin: 0;
+    padding: 14px;
+    gap: 12px;
+    border: 1px solid var(--mo-line);
+    border-radius: 10px;
+
+    > legend {
+      padding: 0 6px;
+      color: var(--mo-accent);
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+  }
+
   &__fieldset {
     display: grid;
     min-width: 0;
@@ -87,6 +105,12 @@
     padding: 0;
     gap: 6px;
     border: 0;
+
+    > legend {
+      padding: 0;
+      margin-bottom: 4px;
+      color: var(--mo-muted);
+    }
   }
 
   &__choice {
