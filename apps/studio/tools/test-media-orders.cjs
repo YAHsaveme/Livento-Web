@@ -179,6 +179,11 @@ async function newPage(width, state) {
     return route.fulfill(fail(404, "NOT_FOUND"));
   });
   await page.goto(origin + "/tools/fixtures/media-orders.html", { waitUntil: "networkidle" });
+  if (process.env.MO_THEME)
+    await page.evaluate(
+      (t) => document.documentElement.setAttribute("data-theme", t),
+      process.env.MO_THEME,
+    );
   return { page, errors };
 }
 
@@ -245,9 +250,13 @@ async function newPage(width, state) {
       await page.getByText("Lượt ảnh còn lại:").waitFor();
       assert.ok((await page.locator(".media-orders__balances").innerText()).includes("3"));
       const shot = async (name) => {
+        // MO_SHOT_PREFIX: write review screenshots elsewhere (e.g. form-v2-polish-dark-)
+        const prefix = process.env.MO_SHOT_PREFIX;
         mkdirSync(path.join(cwd, "test-results/media-orders"), { recursive: true });
         await page.screenshot({
-          path: path.join(cwd, `test-results/media-orders/form-v2-${name}-${width}.png`),
+          path: prefix
+            ? `${prefix}${name}-${width}.png`
+            : path.join(cwd, `test-results/media-orders/form-v2-${name}-${width}.png`),
           fullPage: true,
         });
       };
@@ -310,6 +319,12 @@ async function newPage(width, state) {
       await page.getByText("Phong cách", { exact: false }).first().waitFor();
       await page.getByText("Trắng sạch").waitFor();
       await shot("step2");
+      if (process.env.MO_SHOT_PREFIX && width === 390) {
+        // sticky Quay lại / Tiếp tục bar as the customer sees it (viewport, not full page)
+        await page.evaluate(() => window.scrollTo(0, 400));
+        await page.screenshot({ path: `${process.env.MO_SHOT_PREFIX}step2-sticky-${width}.png` });
+        await page.evaluate(() => window.scrollTo(0, 0));
+      }
       await page.getByText("Tùy chọn thêm").click();
       await page.getByLabel(/Chữ chèn lên hình/).fill("Giảm 20%");
       await page.getByText("Vị trí chữ").waitFor();

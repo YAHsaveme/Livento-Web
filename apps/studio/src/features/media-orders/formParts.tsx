@@ -208,18 +208,31 @@ export function UploadPicker({
     <div className="media-orders__field media-orders__upload">
       <span>{label}</span>
       {hint && <small className="media-orders__hint">{hint}</small>}
-      <input
-        type="file"
-        accept={accept}
-        multiple={multiple}
-        disabled={items.length >= maxFiles}
-        aria-label={label}
-        onChange={(e) => {
-          onChange?.();
-          void uploads.add(e.target.files);
-          e.target.value = "";
-        }}
-      />
+      <div className={`media-orders__drop${items.length >= maxFiles ? " is-disabled" : ""}`}>
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden focusable="false">
+          <path
+            d="M12 16V5m0 0-4 4m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <strong>Chọn ảnh hoặc kéo thả</strong>
+        <input
+          type="file"
+          accept={accept}
+          multiple={multiple}
+          disabled={items.length >= maxFiles}
+          aria-label={label}
+          onChange={(e) => {
+            onChange?.();
+            void uploads.add(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      </div>
       {maxFiles <= 0 && (
         <small className="media-orders__warn">
           Đơn đã đủ số ảnh tối đa nên không thể thêm ảnh. Bạn vẫn có thể gửi câu trả lời bằng chữ.
@@ -412,7 +425,7 @@ export function Stepper({
   error?: string;
 }) {
   return (
-    <div className="media-orders__field">
+    <div className="media-orders__field is-row">
       <span id={`stp-${label}`}>{label}</span>
       <div className="media-orders__stepper" role="group" aria-labelledby={`stp-${label}`}>
         <button
