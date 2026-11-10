@@ -112,7 +112,7 @@ const item = (title, read = false) => ({
       });
       const bell = page.getByRole("button", { name: "Thông báo, 1 chưa đọc", exact: true });
       await bell.click();
-      await page.getByRole("heading", { name: "Thông báo workspace" }).waitFor();
+      await page.getByRole("heading", { name: "Thông báo không gian làm việc" }).waitFor();
       assert.equal(puts, 0);
       await page.getByText("Thông báo A", { exact: true }).waitFor();
       await page.keyboard.press("Escape");
