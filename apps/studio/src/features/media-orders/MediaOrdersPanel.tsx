@@ -293,10 +293,10 @@ function ChipsField({
   onChange: (v: string[]) => void;
 }) {
   return (
-    <fieldset className="media-orders__field">
+    <fieldset className="media-orders__fieldset">
       <legend>{label} (không bắt buộc)</legend>
       {options.map((o) => (
-        <label key={o.code} style={{ display: "inline-flex", gap: 6, marginRight: 14 }}>
+        <label key={o.code} className="media-orders__choice">
           <input
             type="checkbox"
             checked={value.includes(o.code)}
