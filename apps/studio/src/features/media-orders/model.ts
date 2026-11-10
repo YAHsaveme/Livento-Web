@@ -2,6 +2,27 @@
 // Contract: Livento-API docs/openapi/customer-media-orders.openapi.yaml. Always switch on the error
 // code, never on the server's English message. No customer-visible text may say "credit".
 
+import {
+  AVOID_OPTIONS_UI,
+  AUDIO_MODES,
+  CTA_TYPES,
+  FASHION_ONLY_PRESENTATIONS,
+  IMAGE_ROLES_UI,
+  MUSICS_UI,
+  OPENING_STYLES,
+  OVERLAY_POSITIONS,
+  PACES,
+  PEOPLE_PRESENTATIONS,
+  PLACEMENTS,
+  PRESENTATION_TYPES,
+  PURPOSES,
+  SCRIPT_MODES,
+  STYLE_PRESETS,
+  VIDEO_TYPES,
+  VOICES_UI,
+  type Option,
+} from "./briefOptions.ts";
+
 export type OrderType = "photo" | "video";
 
 export type OrderStatus =
@@ -23,6 +44,11 @@ export interface MediaOrderConfig {
   inputContentTypes: string[];
   fixWindowDays: number;
   retentionDays: number;
+  // Form v2: 2 khi API đã hỗ trợ; thiếu hoặc khác 2 = API cũ, Web không được gửi form mới.
+  formVersion: number;
+  fashionCategories: string[];
+  aspectDefaults: AspectDefaults;
+  unitsPerItem: { photo: number; video: number };
 }
 
 export interface MediaFile {
@@ -70,6 +96,34 @@ const strOrNull = (v: unknown): string | null => (typeof v === "string" && v !==
 const int = (v: unknown, fallback: number): number =>
   typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : fallback;
 
+export interface PlacementDefault {
+  placement: string;
+  aspect_ratio: string;
+}
+export type AspectDefaults = Record<OrderType, Record<string, PlacementDefault[]>>;
+const pd = (placement: string, aspect_ratio: string): PlacementDefault => ({
+  placement,
+  aspect_ratio,
+});
+export const FALLBACK_ASPECT_DEFAULTS: AspectDefaults = {
+  photo: {
+    shopee: [pd("listing", "1:1")],
+    tiktok: [pd("listing", "1:1")],
+    facebook: [pd("feed", "4:5"), pd("story", "9:16"), pd("banner", "16:9")],
+    web: [pd("listing", "1:1"), pd("banner", "16:9")],
+    ads: [pd("feed", "4:5"), pd("story", "9:16"), pd("banner", "16:9")],
+    other: [pd("listing", "1:1"), pd("feed", "4:5"), pd("story", "9:16"), pd("banner", "16:9")],
+  },
+  video: {
+    shopee: [pd("listing", "9:16")],
+    tiktok: [pd("listing", "9:16")],
+    facebook: [pd("feed", "4:5"), pd("story", "9:16")],
+    web: [pd("listing", "1:1"), pd("banner", "16:9")],
+    ads: [pd("feed", "4:5"), pd("story", "9:16")],
+    other: [pd("listing", "1:1"), pd("feed", "4:5"), pd("story", "9:16"), pd("banner", "16:9")],
+  },
+};
+
 export const OFF_CONFIG: MediaOrderConfig = {
   enabled: false,
   maxPhotoQuantity: 50,
@@ -80,7 +134,37 @@ export const OFF_CONFIG: MediaOrderConfig = {
   inputContentTypes: ["image/jpeg", "image/png", "image/webp"],
   fixWindowDays: 7,
   retentionDays: 30,
+  formVersion: 1,
+  fashionCategories: ["Thời trang"],
+  aspectDefaults: FALLBACK_ASPECT_DEFAULTS,
+  unitsPerItem: { photo: 1, video: 1 },
 };
+
+// aspect_defaults: { photo|video: { purpose: [{placement, aspect_ratio}, ...] } }; mục đầu là mặc định.
+// Dạng { placement: "ratio" } cũng nhận. Thiếu hoặc sai dạng thì dùng bảng dự phòng.
+function parseAspectDefaults(raw: unknown): AspectDefaults {
+  const out: AspectDefaults = { photo: {}, video: {} };
+  for (const type of ["photo", "video"] as const) {
+    const byPurpose = isObj(raw) && isObj(raw[type]) ? (raw[type] as Record<string, unknown>) : {};
+    for (const [purpose, list] of Object.entries(byPurpose)) {
+      const rows: PlacementDefault[] = Array.isArray(list)
+        ? list
+            .filter(isObj)
+            .map((r) => ({ placement: str(r.placement), aspect_ratio: str(r.aspect_ratio) }))
+        : isObj(list)
+          ? Object.entries(list).map(([placement, ratio]) => ({
+              placement,
+              aspect_ratio: str(ratio),
+            }))
+          : [];
+      const good = rows.filter((r) => r.placement && aspectRatioError(r.aspect_ratio) === null);
+      if (good.length) out[type][purpose] = good;
+    }
+    for (const [purpose, rows] of Object.entries(FALLBACK_ASPECT_DEFAULTS[type]))
+      out[type][purpose] ??= rows;
+  }
+  return out;
+}
 
 // The feature is on only for an explicit `enabled: true`. Anything else (off, garbage) is off.
 export function parseConfig(raw: unknown): MediaOrderConfig {
@@ -98,6 +182,15 @@ export function parseConfig(raw: unknown): MediaOrderConfig {
     inputContentTypes: types.length ? types : OFF_CONFIG.inputContentTypes,
     fixWindowDays: int(raw.fix_window_days, OFF_CONFIG.fixWindowDays),
     retentionDays: int(raw.retention_days, OFF_CONFIG.retentionDays),
+    formVersion: int(raw.form_version, 1),
+    fashionCategories: Array.isArray(raw.fashion_categories)
+      ? raw.fashion_categories.filter((c): c is string => typeof c === "string")
+      : OFF_CONFIG.fashionCategories,
+    aspectDefaults: parseAspectDefaults(raw.aspect_defaults),
+    unitsPerItem: {
+      photo: int(isObj(raw.units_per_item) ? raw.units_per_item.photo : 0, 1) || 1,
+      video: int(isObj(raw.units_per_item) ? raw.units_per_item.video : 0, 1) || 1,
+    },
   };
 }
 
@@ -170,8 +263,12 @@ export const unitLabel = (kind: OrderType): string =>
   kind === "photo" ? "lượt ảnh" : "lượt video";
 export const typeLabel = (type: OrderType): string => (type === "photo" ? "Ảnh" : "Video");
 
-// Units charged = quantity; photo orders take photo units, video orders take video units.
-export const unitsFor = (_type: OrderType, quantity: number): number => quantity;
+// Lượt trừ = số lượng × lượt mỗi mục do server báo (/config.units_per_item, hiện 1 và 1). Ví ảnh và ví video tách nhau.
+export const unitsFor = (
+  type: OrderType,
+  quantity: number,
+  config?: Pick<MediaOrderConfig, "unitsPerItem">,
+): number => quantity * (config?.unitsPerItem[type] ?? 1);
 
 // ---- Delivery promise (business hours; the clock stops while the order needs more info) --------
 
@@ -185,8 +282,9 @@ export function deliveryText(type: OrderType, quantity: number): string {
   return `Cam kết giao trong ${hours} giờ làm việc. Thời gian giao hàng được tính lại từ lúc bạn gửi bổ sung.`;
 }
 
-export const FIX_RULE_TEXT =
-  "Mỗi đơn được yêu cầu sửa lỗi 1 lần, trong vòng 7 ngày kể từ khi giao, và chỉ với lỗi khách quan.";
+export const fixRuleText = (days = 7): string =>
+  `Mỗi đơn được yêu cầu sửa lỗi 1 lần, trong vòng ${days} ngày kể từ khi giao, và chỉ với lỗi khách quan.`;
+export const FIX_RULE_TEXT = fixRuleText();
 
 export function orderStatusNote(order: MediaOrder): string {
   switch (order.status) {
@@ -274,71 +372,111 @@ export function validateFix(form: FixForm): Record<string, string> {
   return errors;
 }
 
-// ---- Order form -----------------------------------------------------------------------------
+// ---- Order form (v2) --------------------------------------------------------------------------
+// Hợp đồng: 023-prep/BUSINESS_MODEL_2026-11/MEDIA_FORM_V2_CONTRACT_2026-11-10.md (mục D). Server là nguồn
+// chân lý; Web chỉ phản chiếu để hiện/ẩn tức thì, và chỉ gửi trường đang hiện (trường ẩn không gửi).
 
-// Trường chọn (mã khớp API, rỗng = khách không chọn, không gửi) và trường chọn nhiều (mảng mã).
+// Hằng số một chỗ (hợp đồng C-9, rủi ro R6): cần Anh/đội xác nhận trước khi đưa lên production.
+export const QUANTITY_NOTE = "Mỗi lượt là một phiên bản khác nhau về cảnh, góc hoặc bố cục.";
+export const UPDATING_TEXT = "Tính năng đang được cập nhật, vui lòng thử lại sau ít phút.";
+export const RIGHTS_TEXT =
+  "Tôi có quyền sử dụng ảnh, logo, ảnh mẫu đã tải lên và chịu trách nhiệm về nội dung quảng cáo tôi cung cấp.";
+export const MUSIC_NOTE = "Đội ngũ sẽ chọn nhạc phù hợp theo phong cách bạn chọn.";
+
+export const FORM_VERSION = 2;
+export const SCRIPT_MIN = 20;
+export const SCRIPT_MAX = 250;
+const MARKETPLACES = ["shopee", "tiktok"];
+
+// Trường chọn (mã khớp API, rỗng = khách chưa chọn/không gửi) và trường chọn nhiều (mảng mã).
 export interface OrderForm {
   product_name: string;
   product_type: string; // ngành hàng
   selling_points: string;
   colors_materials: string;
+  product_size: string;
+  presentation_type: string;
   purpose: string;
+  placement: string;
   aspect_ratio: string;
+  aspect_custom: boolean; // chỉ UI: khách đã bấm "Đổi" và tự nhập tỉ lệ
+  style_preset: string; // rỗng = tự điền theo purpose/image_role (stylePresetOf)
   image_role: string; // photo
-  input_angles: string[]; // photo
-  key_message: string; // video
-  voiceover_or_text: string; // video
-  cta: string; // video
-  duration_seconds: string; // video
-  pace: string; // video
-  music: string; // video
-  voice: string; // video
-  subtitles: string; // video
-  opening_scene: string; // video
-  background: string;
-  lighting: string;
-  tone: string;
-  model_type: string;
-  reference_url: string; // một đường dẫn mẫu tham khảo, gửi thành reference_urls
+  mix: Record<MixKind, number>; // photo, khi image_role = mixed
+  primary_file_id: string;
+  reference_url: string; // một đường dẫn mẫu, gửi thành reference_urls
+  style_notes: string;
   overlay_text: string;
   overlay_position: string;
-  logo_mode: string;
-  style_notes: string;
-  must_keep_notes: string;
+  logo_on: boolean; // bật = add_logo, tắt = keep_on_product
   avoid_options: string[];
-  must_avoid_notes: string;
+  customer_notes: string;
+  // video
+  video_type: string;
+  opening_style: string;
+  opening_scene: string;
+  pace: string;
+  audio_mode: string;
+  music: string;
+  voice: string;
+  script_mode: string;
+  script_text: string;
+  subtitles: string; // "on" | "off"
+  cta_type: string;
+  cta: string;
 }
+export type MixKind = "cover" | "detail" | "lifestyle";
+
+// File đã upload theo từng khe (id server).
+export interface OrderFiles {
+  product: string[];
+  reference: string[];
+  logo: string;
+  referenceVideo: string;
+  minInputSidePx: number | null;
+}
+export const noFiles = (): OrderFiles => ({
+  product: [],
+  reference: [],
+  logo: "",
+  referenceVideo: "",
+  minInputSidePx: null,
+});
 
 export const emptyForm = (type: OrderType): OrderForm => ({
   product_name: "",
   product_type: "",
   selling_points: "",
   colors_materials: "",
+  product_size: "",
+  presentation_type: "",
   purpose: "shopee",
+  placement: "listing",
   aspect_ratio: type === "video" ? "9:16" : "1:1",
+  aspect_custom: false,
+  style_preset: "",
   image_role: "cover",
-  input_angles: [],
-  key_message: "",
-  voiceover_or_text: "",
-  cta: "",
-  duration_seconds: "15",
-  pace: "",
-  music: "",
-  voice: "",
-  subtitles: "",
-  opening_scene: "",
-  background: "",
-  lighting: "",
-  tone: "",
-  model_type: "",
+  mix: { cover: 1, detail: 0, lifestyle: 0 },
+  primary_file_id: "",
   reference_url: "",
-  overlay_text: "",
-  overlay_position: "",
-  logo_mode: "",
   style_notes: "",
-  must_keep_notes: "",
+  overlay_text: "",
+  overlay_position: "ai_choose",
+  logo_on: false,
   avoid_options: [],
-  must_avoid_notes: "",
+  customer_notes: "",
+  video_type: "team_choice",
+  opening_style: "team_choice",
+  opening_scene: "",
+  pace: "medium",
+  audio_mode: "music_only",
+  music: "ai_choose",
+  voice: "team_choice",
+  script_mode: "team_writes",
+  script_text: "",
+  subtitles: "on",
+  cta_type: "team_choice",
+  cta: "",
 });
 
 // Same rules as the API: http(s) only, a host, no user:password, at most 500 bytes.
@@ -363,104 +501,412 @@ const CONTROL_CHARS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/;
 export const hasControlChars = (s: string): boolean => CONTROL_CHARS.test(s);
 export const CONTROL_CHARS_TEXT = "Nội dung có ký tự đặc biệt không hợp lệ. Hãy xóa rồi nhập lại.";
 
-const RATIO = /^[1-9][0-9]?:[1-9][0-9]?$/;
+const RATIO = /^([1-9][0-9]?):([1-9][0-9]?)$/;
 
-// Common ratios for the dropdown. The API accepts any "W:H" (same RATIO pattern), so "Khác" stays free text.
+// Common ratios for the "Đổi" dropdown. Custom "W:H" must stay within 1:3 .. 3:1 (contract D2).
 export const ASPECT_RATIO_PRESETS = ["1:1", "4:5", "3:4", "9:16", "16:9"] as const;
+export function aspectRatioError(raw: string): string | null {
+  const m = RATIO.exec(raw.trim());
+  if (!m) return "Tỉ lệ khung dạng 1:1, 4:5 hoặc 9:16.";
+  const r = Number(m[1]) / Number(m[2]);
+  return r < 1 / 3 - 1e-9 || r > 3 + 1e-9 ? "Tỉ lệ khung chỉ trong khoảng từ 1:3 đến 3:1." : null;
+}
+
+// ---- Điều kiện hiện/ẩn (hợp đồng D2 cột "Hiện khi") ----------------------------------------------
+
+export const isFashion = (category: string, config: Pick<MediaOrderConfig, "fashionCategories">) =>
+  config.fashionCategories.includes(category);
+
+// Thời trang: thêm 3 cách thể hiện riêng; ngành khác không thấy.
+export function presentationOptions(
+  category: string,
+  config: Pick<MediaOrderConfig, "fashionCategories">,
+): Option[] {
+  const fashion = isFashion(category, config);
+  return PRESENTATION_TYPES.filter((p) => fashion || !FASHION_ONLY_PRESENTATIONS.includes(p.code));
+}
+
+export const showPlacement = (purpose: string) => !MARKETPLACES.includes(purpose);
+export const showMix = (type: OrderType, f: OrderForm) =>
+  type === "photo" && f.image_role === "mixed";
+export const hasAudioMusic = (f: OrderForm) =>
+  f.audio_mode === "music_only" || f.audio_mode === "voiceover_music";
+export const hasVoice = (f: OrderForm) =>
+  f.audio_mode === "voiceover_music" || f.audio_mode === "voiceover_only";
+export const showCustomScript = (f: OrderForm) =>
+  hasVoice(f) && f.script_mode === "customer_provides";
+export const showCtaText = (f: OrderForm) => f.cta_type === "promo" || f.cta_type === "custom";
+export const showRetouchSkin = (f: OrderForm) => PEOPLE_PRESENTATIONS.includes(f.presentation_type);
+
+// Phong cách tự điền: sàn + ảnh + ảnh bìa -> trắng sạch; còn lại để đội chọn. "" = khách chưa chọn.
+export function stylePresetOf(type: OrderType, f: OrderForm): string {
+  if (f.style_preset) return f.style_preset;
+  return type === "photo" && MARKETPLACES.includes(f.purpose) && f.image_role === "cover"
+    ? "white_clean"
+    : "team_choice";
+}
+
+// ---- Ma trận purpose -> placement -> tỉ lệ (nguồn: /config.aspect_defaults; bản này là dự phòng) ----
+
+export function placementsFor(
+  config: Pick<MediaOrderConfig, "aspectDefaults">,
+  type: OrderType,
+  purpose: string,
+): PlacementDefault[] {
+  return (
+    config.aspectDefaults[type]?.[purpose] ??
+    FALLBACK_ASPECT_DEFAULTS[type][purpose] ??
+    FALLBACK_ASPECT_DEFAULTS[type].other
+  );
+}
+
+// Đổi purpose: placement và tỉ lệ về mặc định (giữ tỉ lệ khách tự đổi, nhưng placement vẫn kiểm lại).
+export function applyPurpose(
+  type: OrderType,
+  f: OrderForm,
+  purpose: string,
+  config: Pick<MediaOrderConfig, "aspectDefaults">,
+): OrderForm {
+  const first = placementsFor(config, type, purpose)[0];
+  return {
+    ...f,
+    purpose,
+    placement: first.placement,
+    aspect_ratio: f.aspect_custom ? f.aspect_ratio : first.aspect_ratio,
+  };
+}
+
+export function applyPlacement(
+  type: OrderType,
+  f: OrderForm,
+  placement: string,
+  config: Pick<MediaOrderConfig, "aspectDefaults">,
+): OrderForm {
+  const hit = placementsFor(config, type, f.purpose).find((p) => p.placement === placement);
+  return {
+    ...f,
+    placement,
+    aspect_ratio: f.aspect_custom || !hit ? f.aspect_ratio : hit.aspect_ratio,
+  };
+}
+
+// Chia đều số ảnh cho các loại khi chọn "Bộ nhiều loại" (phần dư vào loại đầu).
+export function evenSplit(quantity: number): Record<MixKind, number> {
+  const base = Math.floor(quantity / 3);
+  const rest = quantity - base * 3;
+  if (quantity <= 1) return { cover: 1, detail: 0, lifestyle: 0 };
+  if (quantity === 2) return { cover: 1, detail: 1, lifestyle: 0 };
+  return { cover: base + (rest > 0 ? 1 : 0), detail: base + (rest > 1 ? 1 : 0), lifestyle: base };
+}
+export const mixTotal = (m: Record<MixKind, number>) => m.cover + m.detail + m.lifestyle;
+
+// ---- Cờ rủi ro và cảnh báo (hợp đồng D5 cảnh báo mềm, D7) ----------------------------------------
+
+// Cùng quy tắc với server; server vẫn tự tính lại và là nguồn chân lý. Thứ tự cố định theo D7.
+export function riskFlags(
+  type: OrderType,
+  f: OrderForm,
+  files: Pick<OrderFiles, "minInputSidePx" | "referenceVideo">,
+  config: Pick<MediaOrderConfig, "fashionCategories">,
+): string[] {
+  const out: string[] = [];
+  if (type === "video" && f.video_type === "demo") out.push("demo_video");
+  if (f.logo_on) out.push("add_logo");
+  if (f.overlay_text.trim()) out.push("overlay_text");
+  if (
+    isFashion(f.product_type, config) &&
+    (f.presentation_type === "model_female" || f.presentation_type === "model_male")
+  )
+    out.push("fashion_on_model");
+  if (files.minInputSidePx !== null && files.minInputSidePx < 1000) out.push("low_res_input");
+  if (type === "video" && files.referenceVideo) out.push("reference_video");
+  if (type === "video" && showCustomScript(f)) out.push("custom_script");
+  return out;
+}
+
+// Câu cảnh báo cho khách ở bước 3 (khớp bảng D7; reference_video không cảnh báo).
+export const RISK_WARNING_TEXT: Record<string, string> = {
+  demo_video:
+    "Video trình diễn cách dùng khó nhất, nên có ảnh/video thật của sản phẩm đang dùng để kết quả đúng ý.",
+  add_logo: "Logo sẽ được chèn theo file bạn tải; hãy kiểm tra file logo rõ nét, nền trong.",
+  overlay_text: "Chữ chèn sẽ giữ đúng từng chữ bạn nhập. Hãy kiểm tra chính tả.",
+  fashion_on_model:
+    "Quần áo trên người mẫu dễ lệch dáng/màu, hãy tải ảnh rõ cả mặt trước và chi tiết.",
+  low_res_input: "Ảnh gốc khá nhỏ nên kết quả có thể kém nét. Bạn vẫn có thể gửi.",
+  custom_script: "Đội ngũ sẽ đọc đúng lời thoại bạn cung cấp.",
+};
+
+// Gợi ý mềm, không chặn và không lưu (trừ khi trùng một cờ rủi ro).
+export function softWarnings(type: OrderType, f: OrderForm): string[] {
+  const out: string[] = [];
+  if (type === "video" && f.video_type === "demo" && f.presentation_type === "product_only")
+    out.push(
+      "Video trình diễn thường cần có người dùng sản phẩm. Hãy cân nhắc chọn “Có bàn tay cầm/dùng” hoặc tải video thật tham khảo.",
+    );
+  if (
+    stylePresetOf(type, f) === "white_clean" &&
+    (f.image_role === "lifestyle" || PEOPLE_PRESENTATIONS.includes(f.presentation_type))
+  )
+    out.push("Nền trắng sạch ít hợp với ảnh đời thường hoặc ảnh có người. Bạn có chắc không?");
+  if ([...f.overlay_text.trim()].length > 40)
+    out.push("Chữ chèn dài hơn 40 ký tự sẽ khó đọc trên hình. Hãy rút gọn nếu được.");
+  return out;
+}
+
+// ---- Validation (cùng luật với API; server vẫn kiểm lại) ----------------------------------------
+
+export interface OrderChecks {
+  fileCount: number;
+  files: OrderFiles;
+  rightsConfirmed?: boolean;
+}
+
+// Bước (1 Sản phẩm, 2 Yêu cầu sáng tạo, 3 Xem lại) mà lỗi của từng khóa thuộc về.
+export const STEP_OF_FIELD: Record<string, 1 | 2 | 3> = {
+  product_name: 1,
+  product_type: 1,
+  selling_points: 1,
+  colors_materials: 1,
+  product_size: 1,
+  presentation_type: 1,
+  files: 1,
+  primary_file_id: 1,
+  rights_confirmed: 3,
+};
+export const stepOfField = (k: string): 1 | 2 | 3 => STEP_OF_FIELD[k] ?? 2;
 
 export function validateOrder(
   type: OrderType,
   form: OrderForm,
   quantity: number,
-  fileCount: number,
+  checks: OrderChecks | number,
   config: MediaOrderConfig,
 ): Record<string, string> {
+  const c: OrderChecks =
+    typeof checks === "number" ? { fileCount: checks, files: noFiles() } : checks;
   const e: Record<string, string> = {};
   const maxQty = type === "photo" ? config.maxPhotoQuantity : config.maxVideoQuantity;
   const maxFiles = type === "photo" ? config.maxPhotoInputs : config.maxVideoInputs;
+  const len = (s: string) => [...s.trim()].length;
+  const txt = (k: keyof OrderForm, v: string, max: number, label: string) => {
+    if (!e[k] && len(v) > max) e[k] = `${label} tối đa ${max} ký tự.`;
+  };
+
   if (!form.product_name.trim()) e.product_name = "Hãy nhập tên sản phẩm.";
+  else txt("product_name", form.product_name, 200, "Tên sản phẩm");
   if (!form.product_type.trim()) e.product_type = "Hãy chọn ngành hàng.";
-  if (!form.selling_points.trim()) e.selling_points = "Hãy nhập điểm bán chính của sản phẩm.";
-  if (!form.colors_materials.trim()) e.colors_materials = "Hãy nhập màu sắc và chất liệu thật.";
-  if (type === "video" && !form.key_message.trim())
-    e.key_message = "Hãy nhập thông điệp chính của video.";
+  const sp = len(form.selling_points);
+  if (!sp) e.selling_points = "Hãy nhập điểm bán chính của sản phẩm.";
+  else if (sp < 5) e.selling_points = "Điểm bán chính cần ít nhất 5 ký tự.";
+  else txt("selling_points", form.selling_points, 500, "Điểm bán chính");
+  const cm = len(form.colors_materials);
+  if (!cm) e.colors_materials = "Hãy nhập màu sắc và chất liệu thật.";
+  else if (cm < 2) e.colors_materials = "Màu sắc và chất liệu cần ít nhất 2 ký tự.";
+  else txt("colors_materials", form.colors_materials, 300, "Màu sắc và chất liệu");
+  txt("product_size", form.product_size, 100, "Kích thước");
+  if (isFashion(form.product_type, config) && !form.presentation_type)
+    e.presentation_type = "Hãy chọn cách thể hiện sản phẩm thời trang.";
+  if (
+    form.presentation_type &&
+    !presentationOptions(form.product_type, config).some((p) => p.code === form.presentation_type)
+  )
+    e.presentation_type = "Cách thể hiện này chỉ dành cho ngành thời trang.";
+
   if (form.reference_url.trim() && !isReferenceUrl(form.reference_url.trim()))
     e.reference_url =
       "Đường dẫn mẫu cần bắt đầu bằng http:// hoặc https://, không kèm tên đăng nhập, tối đa 500 ký tự.";
+  txt("style_notes", form.style_notes, 1000, "Mô tả thêm");
+  txt("customer_notes", form.customer_notes, 1000, "Lưu ý khác");
+  txt("overlay_text", form.overlay_text, 120, "Chữ chèn");
+  txt("opening_scene", form.opening_scene, 300, "Ghi chú cảnh mở đầu");
   for (const [k, v] of Object.entries(form))
     if (!e[k] && typeof v === "string" && hasControlChars(v)) e[k] = CONTROL_CHARS_TEXT;
-  if (!RATIO.test(form.aspect_ratio.trim()))
-    e.aspect_ratio = "Tỉ lệ khung dạng 1:1, 4:5 hoặc 9:16.";
+
+  const aspect = aspectRatioError(form.aspect_ratio);
+  if (aspect) e.aspect_ratio = aspect;
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > maxQty)
     e.quantity = `Số lượng từ 1 đến ${maxQty}.`;
-  if (fileCount < 1) e.files = "Hãy tải lên ít nhất 1 ảnh sản phẩm.";
-  if (fileCount > maxFiles) e.files = `Tối đa ${maxFiles} ảnh sản phẩm cho đơn này.`;
+  if (c.fileCount < 1) e.files = "Hãy tải lên ít nhất 1 ảnh sản phẩm.";
+  if (c.fileCount > maxFiles) e.files = `Tối đa ${maxFiles} ảnh sản phẩm cho đơn này.`;
+  if (c.fileCount >= 2 && form.primary_file_id && !c.files.product.includes(form.primary_file_id))
+    e.primary_file_id = "Ảnh chuẩn màu phải là một trong các ảnh sản phẩm đã tải.";
+
+  if (showMix(type, form)) {
+    const m = form.mix;
+    if (quantity < 2)
+      e.mix = "“Bộ nhiều loại” cần ít nhất 2 ảnh. Hãy tăng số lượng hoặc chọn một loại ảnh.";
+    else if (mixTotal(m) !== quantity)
+      e.mix = `Tổng số ảnh theo loại phải bằng ${quantity} (đang là ${mixTotal(m)}).`;
+    else if (Object.values(m).filter((n) => n > 0).length < 2)
+      e.mix = "Hãy chia ảnh cho ít nhất 2 loại.";
+  }
+  if (form.logo_on && !c.files.logo) e.logo = "Hãy tải lên file logo (PNG nền trong).";
+  if (type === "video") {
+    if (hasVoice(form) && showCustomScript(form)) {
+      const n = len(form.script_text);
+      if (n < SCRIPT_MIN || n > SCRIPT_MAX)
+        e.script_text = `Lời thoại cần từ ${SCRIPT_MIN} đến ${SCRIPT_MAX} ký tự (đang ${n}).`;
+    }
+    if (showCtaText(form)) {
+      if (!form.cta.trim()) e.cta = "Hãy nhập nội dung kêu gọi.";
+      else txt("cta", form.cta, 100, "Nội dung kêu gọi");
+    }
+  }
+  if (c.rightsConfirmed === false) e.rights_confirmed = "Hãy xác nhận quyền sử dụng để gửi đơn.";
   return e;
 }
 
-// Body for POST /media-orders. Optional empty fields are left out.
+// Body for POST /media-orders (form_version 2). Chỉ gửi trường đang hiện; trường ẩn bị bỏ, đúng như server.
+// Không gửi: duration_seconds, key_message, background/lighting/tone/model_type, risk_flags (server tự ghi).
 export function buildCreateBody(
   type: OrderType,
   form: OrderForm,
   quantity: number,
-  fileIDs: string[],
+  files: OrderFiles | string[],
+  config?: Pick<MediaOrderConfig, "fashionCategories">,
 ) {
-  const opt = (o: Record<string, string>) =>
-    Object.fromEntries(
-      Object.entries(o)
-        .filter(([, v]) => v.trim() !== "")
-        .map(([k, v]) => [k, v.trim()]),
-    );
-  const ref = form.reference_url.trim();
-  const shared = {
-    ...opt({
-      selling_points: form.selling_points,
-      colors_materials: form.colors_materials,
-      background: form.background,
-      lighting: form.lighting,
-      tone: form.tone,
-      model_type: form.model_type,
-      overlay_text: form.overlay_text,
-      // Vị trí chữ chỉ có nghĩa khi có chữ chèn.
-      overlay_position: form.overlay_text.trim() ? form.overlay_position : "",
-      logo_mode: form.logo_mode,
-      style_notes: form.style_notes,
-      must_keep_notes: form.must_keep_notes,
-      must_avoid_notes: form.must_avoid_notes,
-    }),
-    ...(form.avoid_options.length ? { avoid_options: form.avoid_options } : {}),
-    ...(ref ? { reference_urls: [ref] } : {}),
+  const fl: OrderFiles = Array.isArray(files) ? { ...noFiles(), product: files } : files;
+  const t = (v: string) => v.trim();
+  const put = (o: Record<string, unknown>, k: string, v: string) => {
+    if (t(v)) o[k] = t(v);
   };
-  const body =
-    type === "photo"
-      ? {
-          product_name: form.product_name.trim(),
-          product_type: form.product_type.trim(),
-          purpose: form.purpose,
-          aspect_ratio: form.aspect_ratio.trim(),
-          ...opt({ image_role: form.image_role }),
-          ...(form.input_angles.length ? { input_angles: form.input_angles } : {}),
-          ...shared,
-        }
-      : {
-          product_name: form.product_name.trim(),
-          product_type: form.product_type.trim(),
-          key_message: form.key_message.trim(),
-          aspect_ratio: form.aspect_ratio.trim(),
-          purpose: form.purpose,
-          duration_seconds: Number(form.duration_seconds) || 15,
-          ...opt({
-            voiceover_or_text: form.voiceover_or_text,
-            cta: form.cta,
-            pace: form.pace,
-            music: form.music,
-            voice: form.voice,
-            subtitles: form.subtitles,
-            opening_scene: form.opening_scene,
-          }),
-          ...shared,
-        };
-  return { order_type: type, quantity, form: body, file_ids: fileIDs };
+  const f: Record<string, unknown> = { form_version: FORM_VERSION, rights_confirmed: true };
+  put(f, "product_name", form.product_name);
+  put(f, "product_type", form.product_type);
+  put(f, "selling_points", form.selling_points);
+  put(f, "colors_materials", form.colors_materials);
+  put(f, "product_size", form.product_size);
+  const fashion = config
+    ? isFashion(form.product_type, config)
+    : form.product_type === "Thời trang";
+  // Ngành khác thời trang: server tự đặt team_choice; không gửi cách thể hiện riêng của thời trang.
+  if (
+    form.presentation_type &&
+    (fashion || !FASHION_ONLY_PRESENTATIONS.includes(form.presentation_type))
+  )
+    f.presentation_type = form.presentation_type;
+  f.purpose = form.purpose;
+  f.placement = showPlacement(form.purpose) ? form.placement : "listing";
+  f.aspect_ratio = t(form.aspect_ratio);
+  f.style_preset = stylePresetOf(type, form);
+  if (fl.product.length >= 2 && form.primary_file_id && fl.product.includes(form.primary_file_id))
+    f.primary_file_id = form.primary_file_id;
+  if (fl.minInputSidePx !== null)
+    f.min_input_side_px = Math.min(20000, Math.max(1, Math.round(fl.minInputSidePx)));
+  if (fl.reference.length) f.reference_file_ids = fl.reference.slice(0, 3);
+  if (t(form.reference_url)) f.reference_urls = [t(form.reference_url)];
+  put(f, "style_notes", form.style_notes);
+  if (t(form.overlay_text)) {
+    f.overlay_text = t(form.overlay_text);
+    f.overlay_position = form.overlay_position || "ai_choose";
+  }
+  f.logo_mode = form.logo_on ? "add_logo" : "keep_on_product";
+  if (form.logo_on && fl.logo) f.logo_file_id = fl.logo;
+  const avoid = form.avoid_options.filter((a) => a !== "retouch_skin" || showRetouchSkin(form));
+  if (avoid.length) f.avoid_options = avoid;
+  put(f, "customer_notes", form.customer_notes);
+  if (type === "photo") {
+    f.image_role = form.image_role;
+    if (showMix(type, form)) f.mix_allocation = { ...form.mix };
+  } else {
+    f.video_type = form.video_type;
+    f.opening_style = form.opening_style;
+    put(f, "opening_scene", form.opening_scene);
+    f.pace = form.pace;
+    f.audio_mode = form.audio_mode;
+    if (hasAudioMusic(form)) f.music = form.music;
+    if (hasVoice(form)) {
+      f.voice = form.voice;
+      f.script_mode = form.script_mode;
+      if (showCustomScript(form)) put(f, "script_text", form.script_text);
+      f.subtitles = form.subtitles;
+    }
+    f.cta_type = form.cta_type;
+    if (showCtaText(form)) put(f, "cta", form.cta);
+    if (fl.referenceVideo) f.reference_video_file_id = fl.referenceVideo;
+  }
+  return { order_type: type, quantity, form: f, file_ids: [...fl.product] };
+}
+
+// ---- Nhân bản đơn (client-side, hợp đồng D8): copy brief, bỏ mọi file và xác nhận quyền -----------
+
+const OPTIONS_OF = (list: Option[]) => new Set(list.map((x) => x.code));
+export function cloneForm(order: Pick<MediaOrder, "order_type" | "quantity" | "form">): {
+  type: OrderType;
+  form: OrderForm;
+  quantity: number;
+} {
+  const type = order.order_type;
+  const src = order.form;
+  const s = (k: string) => (typeof src[k] === "string" ? (src[k] as string) : "");
+  const pick = (k: string, allowed: Option[], fallback: string) =>
+    OPTIONS_OF(allowed).has(s(k)) ? s(k) : fallback;
+  const base = emptyForm(type);
+  const v2 = src.form_version === 2;
+  const purpose = pick("purpose", PURPOSES, base.purpose);
+  const form: OrderForm = {
+    ...base,
+    product_name: s("product_name"),
+    product_type: s("product_type"),
+    selling_points: s("selling_points"),
+    colors_materials: s("colors_materials"),
+    product_size: s("product_size"),
+    presentation_type: pick("presentation_type", PRESENTATION_TYPES, ""),
+    purpose,
+    placement: pick("placement", PLACEMENTS, "listing"),
+    aspect_ratio: aspectRatioError(s("aspect_ratio")) ? base.aspect_ratio : s("aspect_ratio"),
+    aspect_custom:
+      !!s("aspect_ratio") &&
+      !(ASPECT_RATIO_PRESETS as readonly string[]).includes(s("aspect_ratio")),
+    style_preset: v2 ? pick("style_preset", STYLE_PRESETS, "") : "",
+    image_role: pick("image_role", IMAGE_ROLES_UI, base.image_role),
+    reference_url:
+      Array.isArray(src.reference_urls) && typeof src.reference_urls[0] === "string"
+        ? src.reference_urls[0]
+        : "",
+    style_notes: s("style_notes"),
+    overlay_text: s("overlay_text"),
+    overlay_position: pick("overlay_position", OVERLAY_POSITIONS, "ai_choose"),
+    logo_on: s("logo_mode") === "add_logo", // file logo bị bỏ: khách phải tải lại
+    avoid_options: Array.isArray(src.avoid_options)
+      ? src.avoid_options.filter((a): a is string => OPTIONS_OF(AVOID_OPTIONS_UI).has(String(a)))
+      : [],
+    // v2 có customer_notes; v1 gộp hai ô ghi chú cũ
+    customer_notes: v2
+      ? s("customer_notes")
+      : [s("must_keep_notes"), s("must_avoid_notes")].filter(Boolean).join("\n"),
+    video_type: pick("video_type", VIDEO_TYPES, base.video_type),
+    opening_style: pick("opening_style", OPENING_STYLES, base.opening_style),
+    opening_scene: s("opening_scene"),
+    pace: pick("pace", PACES, base.pace),
+    audio_mode: pick("audio_mode", AUDIO_MODES, base.audio_mode),
+    music: pick("music", MUSICS_UI, base.music),
+    voice: pick("voice", VOICES_UI, base.voice),
+    script_mode: pick("script_mode", SCRIPT_MODES, base.script_mode),
+    script_text: s("script_text"),
+    subtitles: s("subtitles") === "off" ? "off" : "on",
+    cta_type: pick("cta_type", CTA_TYPES, base.cta_type),
+    cta: s("cta"),
+  };
+  // Đơn v1 không có audio_mode: suy từ giọng đọc cũ (giọng thật -> có giọng, còn lại nhạc nền).
+  if (
+    !v2 &&
+    type === "video" &&
+    OPTIONS_OF(VOICES_UI).has(s("voice")) &&
+    s("voice") !== "team_choice"
+  )
+    form.audio_mode = "voiceover_music";
+  if (!v2 && type === "video" && s("cta")) form.cta_type = "custom";
+  const m = src.mix_allocation;
+  if (m && typeof m === "object" && form.image_role === "mixed") {
+    const r = m as Record<string, unknown>;
+    form.mix = {
+      cover: Number(r.cover) || 0,
+      detail: Number(r.detail) || 0,
+      lifestyle: Number(r.lifestyle) || 0,
+    };
+  } else if (form.image_role === "mixed") form.mix = evenSplit(order.quantity);
+  return { type, form, quantity: Math.max(1, order.quantity) };
 }
 
 // The same Idempotency-Key must be reused for a retry of the SAME body (nothing is charged twice),
@@ -473,13 +919,52 @@ export function reuseKey(
   return prev && prev.body === body ? prev : { key: make(), body };
 }
 
-// ---- Input photo checks (client side, soft warnings only) ----------------------------------------
+// ---- Upload slots and input checks (client side) ---------------------------------------------------
 
-export const MIN_SIDE_PX = 800;
+// Khe tải file (hợp đồng E): `kind` gửi lên POST /uploads. Server kiểm lại loại và dung lượng.
+export type UploadKind = "product" | "reference" | "logo" | "reference_video";
+export const UPLOAD_SLOTS: Record<
+  UploadKind,
+  { types: string[] | null; maxBytes: number | null; typeError: string }
+> = {
+  product: { types: null, maxBytes: null, typeError: "Chỉ nhận ảnh JPG, PNG hoặc WebP." }, // theo config
+  reference: {
+    types: ["image/jpeg", "image/png", "image/webp"],
+    maxBytes: 10 * 1048576,
+    typeError: "Chỉ nhận ảnh JPG, PNG hoặc WebP.",
+  },
+  logo: {
+    types: ["image/png"],
+    maxBytes: 5 * 1048576,
+    typeError: "Logo cần là file PNG nền trong.",
+  },
+  reference_video: {
+    types: ["video/mp4", "video/quicktime"],
+    maxBytes: 100 * 1048576,
+    typeError: "Video tham khảo chỉ nhận MP4 hoặc MOV.",
+  },
+};
+export const MAX_REFERENCE_IMAGES = 3;
+export const MAX_REFERENCE_VIDEO_SECONDS = 30;
+
+export const HARD_MIN_SIDE_PX = 500;
+export const MIN_SIDE_PX = 1000;
 export const BLUR_VARIANCE_LIMIT = 40;
 
+export const HEIC_TEXT =
+  "Chưa hỗ trợ ảnh HEIC của iPhone. Hãy chọn “Tương thích nhất” trong Cài đặt Camera, chụp lại hoặc xuất ảnh sang JPG, rồi tải lên.";
+const isHeic = (type: string, name = "") =>
+  /^image\/hei[cf]/i.test(type) || /\.hei[cf]$/i.test(name);
+
+// Cạnh ngắn dưới 500px: chặn cứng. Từ 500 đến dưới 1000px: chỉ cảnh báo mềm (sizeWarnings).
+export function sideBlockError(width: number, height: number): string | null {
+  return Math.min(width, height) < HARD_MIN_SIDE_PX
+    ? `Ảnh quá nhỏ (${width}×${height} px). Cạnh ngắn cần từ ${HARD_MIN_SIDE_PX} px trở lên để làm ra kết quả đẹp.`
+    : null;
+}
+
 export function sizeWarnings(width: number, height: number): string[] {
-  return Math.min(width, height) < MIN_SIDE_PX
+  return Math.min(width, height) >= HARD_MIN_SIDE_PX && Math.min(width, height) < MIN_SIDE_PX
     ? [
         `Ảnh khá nhỏ (${width}×${height} px). Ảnh có cạnh ngắn dưới ${MIN_SIDE_PX} px có thể cho kết quả kém nét. Bạn vẫn có thể gửi.`,
       ]
@@ -511,14 +996,28 @@ export function blurWarning(variance: number): string[] {
     : [];
 }
 
+// RGBA bytes: does any pixel have alpha < 255? (a logo without it has a solid background)
+export const hasAlphaChannel = (rgba: ArrayLike<number>): boolean => {
+  for (let i = 3; i < rgba.length; i += 4) if (rgba[i] < 255) return true;
+  return false;
+};
+export const NO_ALPHA_TEXT =
+  "Logo này có vẻ không có nền trong. Logo nền trong (PNG) sẽ chèn đẹp hơn. Bạn vẫn có thể gửi.";
+
 export function fileTypeError(
   type: string,
   bytes: number,
   config: MediaOrderConfig,
+  kind: UploadKind = "product",
+  name = "",
 ): string | null {
-  if (!config.inputContentTypes.includes(type)) return "Chỉ nhận ảnh JPG, PNG hoặc WebP.";
-  if (bytes > config.maxInputBytes)
-    return `Ảnh vượt quá ${Math.floor(config.maxInputBytes / 1048576)} MB.`;
+  if (isHeic(type, name)) return HEIC_TEXT;
+  const slot = UPLOAD_SLOTS[kind];
+  const types = slot.types ?? config.inputContentTypes;
+  const max = slot.maxBytes ?? config.maxInputBytes;
+  if (!types.includes(type)) return slot.typeError;
+  if (bytes > max)
+    return `${kind === "reference_video" ? "Video" : "File"} vượt quá ${Math.floor(max / 1048576)} MB.`;
   if (bytes <= 0) return "File rỗng.";
   return null;
 }
