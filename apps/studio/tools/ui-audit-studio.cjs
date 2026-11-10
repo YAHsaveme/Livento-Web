@@ -55,6 +55,37 @@ const orders = ["granted", "pending", "failed"].map((s, i) => ({
   created_at: "2026-10-01T00:00:00Z",
   paid_at: "2026-10-01T00:00:01Z",
 }));
+const jwt =
+  "h." +
+  Buffer.from(
+    JSON.stringify({
+      user_id: "u1",
+      email_verified: true,
+      legal_version: "2026-10-21",
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    }),
+  ).toString("base64url") +
+  ".s";
+const product = (n, name, price, status, stock, claims) => ({
+  id: "p" + n,
+  tenant_id: tenantID,
+  name,
+  short_description: "Mô tả ngắn cho " + name,
+  description: "",
+  brand: "Livento",
+  status,
+  price_vnd: price,
+  stock,
+  approved_claims: claims,
+  pending_claims: n === 2 ? 2 : 0,
+  created_at: "2026-10-01T00:00:00Z",
+  updated_at: "2026-10-01T00:00:00Z",
+});
+const products = [
+  product(1, "Máy xay sinh tố cầm tay mini sạc USB Fresho M2", 289000, "active", 25, 18),
+  product(2, "Áo cotton cổ tròn", 129000, "active", 0, 3),
+  product(3, "Kem dưỡng da ban đêm", 459000, "out_of_stock", 0, 0),
+];
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const srv = spawn(
@@ -90,6 +121,8 @@ const orders = ["granted", "pending", "failed"].map((s, i) => ({
     ["login", "/dang-nhap"],
     ["register", "/dang-ky"],
     ["checkout", `/thanh-toan?plan=pro&workspace=${tenantID}`],
+    ["products", "/tools/fixtures/ui-audit-panels.html?view=products"],
+    ["onboarding", "/tools/fixtures/ui-audit-panels.html?view=onboarding"],
   ];
   try {
     for (const theme of ["light", "dark"])
@@ -103,6 +136,20 @@ const orders = ["granted", "pending", "failed"].map((s, i) => ({
           const page = await ctx.newPage();
           await page.route("**/api/v1/**", (route) => {
             const p = new URL(route.request().url()).pathname;
+            if (p.endsWith("/auth/refresh"))
+              return route.fulfill({
+                json: { access_token: jwt, refresh_token: "", expires_in: 3600 },
+              });
+            if (p.endsWith("/tenants/workspaces/") || p.endsWith("/tenants/workspaces"))
+              return route.fulfill({
+                json: [{ id: tenantID, name: "Cửa hàng Minh Thy", slug: "minh-thy" }],
+              });
+            if (p.endsWith("/products/") || p.endsWith("/products"))
+              return route.fulfill({ json: products });
+            if (p.includes("/products/sessions/"))
+              return route.fulfill({
+                json: { session_id: "s1", product_ids: ["p1"], locked: false },
+              });
             if (p.endsWith("/customer/plans"))
               return route.fulfill({ json: plans.filter((x) => x.product_kind === "plan") });
             if (p.endsWith("/customer/topups"))

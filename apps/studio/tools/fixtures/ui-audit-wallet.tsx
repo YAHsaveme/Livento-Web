@@ -16,7 +16,7 @@ import "../../src/components/studio/guided-studio.scss";
 
 const tenantID = "72000000-0000-4000-8000-000000000002";
 createRoot(document.getElementById("root")!).render(
-  <div className="app-shell" style={{ display: "block" }}>
+  <div className="app-shell credit-page" style={{ display: "block" }}>
     <main className="content-grid" style={{ maxWidth: 1200, padding: 16, margin: "0 auto" }}>
       <WalletPanel tenantID={tenantID} workspaceName="Cửa hàng Minh Thy" />
       <PricingPlans tenantID={tenantID} />
