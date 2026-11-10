@@ -1,3 +1,4 @@
+import "./versionSkew.test.ts"; // plan 6.5: runs under test:unit (package.json is not edited)
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
