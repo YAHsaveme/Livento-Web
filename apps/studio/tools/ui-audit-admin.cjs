@@ -98,7 +98,10 @@ const notMocked = JSON.stringify({ error: { code: "NOT_MOCKED" } });
                 .selectOption(view);
             await page.waitForTimeout(900);
             const tag = `${width}${theme === "dark" ? "-dark" : ""}${suffix}`;
-            await page.screenshot({ path: path.join(out, `admin-${view}-${tag}.png`), fullPage: true });
+            await page.screenshot({
+              path: path.join(out, `admin-${view}-${tag}.png`),
+              fullPage: true,
+            });
             if (view === "users" && theme === "light") {
               const b = page
                 .locator("#admin-content")
