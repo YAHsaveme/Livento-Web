@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { MediaOrdersApi } from "../mediaOrdersApi";
-import { mediaOrderErrorText } from "../mediaOrdersApi";
-import { maxNoteChars, noteToSend, type MediaNote } from "../mediaOrderContracts";
+import { answeredButUnreadable, mediaOrderErrorText, refusedByServer } from "../mediaOrdersApi";
+import { maxNoteChars, noteToSend, noteWasStored, type MediaNote } from "../mediaOrderContracts";
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -35,12 +35,27 @@ export function MediaOrderNotes({ api, orderId }: { api: MediaOrdersApi; orderId
     if (sending || !sendable) return;
     setSending(true);
     setSendError("");
+    const sentAt = Date.now();
     try {
       const note = await api.addNote(orderId, sendable);
       setNotes((list) => [...(list ?? []), note]);
       setText("");
     } catch (error) {
-      setSendError(mediaOrderErrorText(error));
+      if (refusedByServer(error)) {
+        setSendError(mediaOrderErrorText(error));
+      } else {
+        // The note may have been stored even though the answer was lost: look before offering a retry.
+        let stored = answeredButUnreadable(error);
+        try {
+          const list = await api.listNotes(orderId, new AbortController().signal);
+          setNotes(list);
+          stored = stored || noteWasStored(list, sendable, sentAt);
+        } catch {
+          setReload((n) => n + 1);
+        }
+        if (stored) setText("");
+        else setSendError(mediaOrderErrorText(error));
+      }
     } finally {
       setSending(false);
     }

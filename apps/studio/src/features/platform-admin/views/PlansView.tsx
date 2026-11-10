@@ -23,11 +23,14 @@ function Modal({
   id,
   title,
   onClose,
+  locked = false,
   children,
 }: {
   id: string;
   title: string;
   onClose: () => void;
+  /** While true Escape does not close the dialog (a save is in flight). */
+  locked?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -39,7 +42,15 @@ function Modal({
     };
   }, []);
   return (
-    <dialog ref={ref} className="platform-admin__dialog" aria-labelledby={id} onClose={onClose}>
+    <dialog
+      ref={ref}
+      className="platform-admin__dialog"
+      aria-labelledby={id}
+      onClose={onClose}
+      onCancel={(e) => {
+        if (locked) e.preventDefault();
+      }}
+    >
       <h3 id={id}>{title}</h3>
       {children}
     </dialog>
@@ -64,6 +75,7 @@ function PlanFormDialog({
   onClose,
   onSaved,
   onStale,
+  onSettled,
 }: {
   mode: "create" | "edit";
   plan?: AdminPlan;
@@ -72,15 +84,20 @@ function PlanFormDialog({
   onClose: () => void;
   onSaved: (message: string) => void;
   onStale: () => void;
+  /** Runs after every save attempt, success or not, so the list never stays stale. */
+  onSettled: () => void;
 }) {
+  // The edit dialog owns the plan version it edits; a 409 replaces it with the server's current one.
+  const [base, setBase] = useState(plan);
+  const inFlight = useRef(false);
   const [form, setForm] = useState<PlanForm>(plan ? planToForm(plan) : emptyPlanForm);
   const [step, setStep] = useState<"edit" | "confirm">("edit");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [stale, setStale] = useState(false);
   const set = (patch: Partial<PlanForm>) => setForm({ ...form, ...patch });
-  const dayPlan = !plan || plan.billing_period_unit === "day";
-  const patch = plan ? planPatchFromForm(plan, form) : {};
+  const dayPlan = !base || base.billing_period_unit === "day";
+  const patch = base ? planPatchFromForm(base, form) : {};
   const text = (key: keyof PlanForm, label: string, extra: Record<string, unknown> = {}) => (
     <Field label={label}>
       <input
@@ -107,42 +124,50 @@ function PlanFormDialog({
   );
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || inFlight.current) return;
     const problem = planFormProblem(form, mode, dayPlan);
     if (problem) return setError(problem);
-    if (plan && Object.keys(patch).length === 0) return setError("Chưa có thay đổi nào để lưu.");
-    if (plan && priceChanged(patch) && step === "edit") {
+    if (base && Object.keys(patch).length === 0) return setError("Chưa có thay đổi nào để lưu.");
+    if (base && priceChanged(patch) && step === "edit") {
       setError("");
       return setStep("confirm");
     }
+    inFlight.current = true;
     setBusy(true);
     setError("");
     try {
-      if (plan) await api.update(plan, patch);
+      if (base) await api.update(base, patch);
       else await api.create(form);
       onSaved(
         mode === "create"
           ? `Đã tạo gói ${form.code} (chưa bật, chưa mở bán).`
-          : `Đã lưu gói ${plan!.code}.`,
+          : `Đã lưu gói ${base!.code}.`,
       );
     } catch (e) {
       setError(planErrorText(e));
       if (e instanceof PlanApiError && e.status === 409 && e.code === "PLAN_VERSION_CONFLICT") {
-        setStale(true);
         setStep("edit");
+        if (base && e.current) {
+          // Show the values the server holds now; the next save is based on that version.
+          setBase(e.current);
+          setForm(planToForm(e.current));
+          setError("Gói vừa được người khác sửa. Đã tải giá trị mới nhất, kiểm tra rồi lưu lại.");
+        } else setStale(true);
       }
     } finally {
+      inFlight.current = false;
       setBusy(false);
+      onSettled();
     }
   }
-  const title = mode === "create" ? "Tạo gói mới" : `Sửa gói ${plan!.code}`;
+  const title = mode === "create" ? "Tạo gói mới" : `Sửa gói ${base!.code}`;
   return (
-    <Modal id="plan-dialog-title" title={title} onClose={onClose}>
+    <Modal id="plan-dialog-title" title={title} onClose={onClose} locked={busy}>
       <form onSubmit={submit} aria-busy={busy}>
-        {step === "confirm" && plan ? (
+        {step === "confirm" && base ? (
           <div role="group" aria-labelledby="plan-price-confirm">
             <p id="plan-price-confirm">
-              <strong>Xác nhận đổi giá:</strong> {vnd(plan.amount_vnd)} thành{" "}
+              <strong>Xác nhận đổi giá:</strong> {vnd(base.amount_vnd)} thành{" "}
               {vnd(Number(form.amount_vnd))}.
             </p>
             <p>
@@ -263,6 +288,7 @@ export function PlansView({
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const [busyCode, setBusyCode] = useState("");
+  const lastPlans = useRef<AdminPlan[] | null>(null);
   const state = useAdminQuery({
     token,
     key: `plans|${reload}`,
@@ -285,7 +311,12 @@ export function PlansView({
       refresh();
     }
   }
-  const plans = state.kind === "ready" ? state.data : [];
+  // Keep showing the last loaded plans while a reload runs or fails (the dialogs depend on them).
+  if (state.kind === "ready") lastPlans.current = state.data;
+  const loaded = lastPlans.current;
+  const plans = loaded ?? [];
+  const reloadFailed =
+    state.kind === "forbidden" || state.kind === "disabled" || state.kind === "unavailable";
   const editing = plans.find((p) => p.code === dialog);
   return (
     <section aria-labelledby="admin-plans-title">
@@ -296,7 +327,7 @@ export function PlansView({
       </p>
       {preview ? <p role="note">Bản xem trước: dữ liệu mẫu, không ảnh hưởng gói thật.</p> : null}
       <div className="platform-admin__filters">
-        <button type="button" onClick={() => setDialog("create")} disabled={state.kind !== "ready"}>
+        <button type="button" onClick={() => setDialog("create")} disabled={loaded === null}>
           Tạo gói mới
         </button>
         <button type="button" className="platform-admin__ghost" onClick={refresh}>
@@ -310,9 +341,15 @@ export function PlansView({
       >
         {message}
       </div>
-      {state.kind !== "ready" ? (
+      {loaded !== null && reloadFailed ? (
+        <p role="alert" className="platform-admin__error">
+          Chưa tải lại được danh sách. Đang hiển thị dữ liệu đã tải trước đó; bấm "Tải lại danh
+          sách" để thử lại.
+        </p>
+      ) : null}
+      {loaded === null ? (
         <AdminState
-          kind={state.kind === "idle" ? "loading" : state.kind}
+          kind={state.kind === "idle" || state.kind === "ready" ? "loading" : state.kind}
           onRetry={refresh}
           text={{
             forbidden: {
@@ -421,31 +458,28 @@ export function PlansView({
           api={api}
           onClose={() => setDialog("")}
           onStale={() => setDialog("")}
+          onSettled={refresh}
           onSaved={(m) => {
             setDialog("");
             setMessage(m);
             setFailed(false);
-            refresh();
           }}
         />
       ) : null}
       {editing ? (
         <PlanFormDialog
-          key={`${editing.code}|${editing.updated_at}`}
+          key={editing.code}
           mode="edit"
           plan={editing}
           plans={plans}
           api={api}
           onClose={() => setDialog("")}
-          onStale={() => {
-            setDialog("");
-            refresh();
-          }}
+          onStale={() => setDialog("")}
+          onSettled={refresh}
           onSaved={(m) => {
             setDialog("");
             setMessage(m);
             setFailed(false);
-            refresh();
           }}
         />
       ) : null}

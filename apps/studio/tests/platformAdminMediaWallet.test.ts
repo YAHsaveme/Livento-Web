@@ -1009,3 +1009,110 @@ test("new screens: wired to the navigation and the dashboard, no legacy word", (
   assert.match(source("views/MediaOrderNotes.tsx"), /maxLength=\{maxNoteChars\}/);
   assert.match(source("views/PlansView.tsx"), /showModal\(\)/);
 });
+
+// ---- review fixes: plan form helpers, audit query rules, note retry, pagination ----
+test("planFormProblem, planPatchFromForm and planErrorText", () => {
+  const plan = plansC.parsePlan(rawPlan());
+  const form = plansC.planToForm(plan);
+  assert.equal(plansC.planFormProblem(form, "edit"), "");
+  assert.match(plansC.planFormProblem({ ...form, name: "  " }, "edit"), /Tên gói/);
+  assert.match(plansC.planFormProblem({ ...form, amount_vnd: "-1" }, "edit"), /Giá/);
+  assert.match(plansC.planFormProblem({ ...form, live_minutes: "1.5" }, "edit"), /phút live/);
+  assert.match(plansC.planFormProblem({ ...form, validity_days: "0" }, "edit"), /hiệu lực/);
+  assert.equal(plansC.planFormProblem({ ...form, validity_days: "0" }, "edit", false), "");
+  assert.match(plansC.planFormProblem({ ...form, code: "Bad Code" }, "create"), /Mã gói/);
+  assert.match(plansC.planFormProblem({ ...form, description: "x".repeat(501) }, "edit"), /Mô tả/);
+  assert.deepEqual(plansC.planPatchFromForm(plan, form), {});
+  assert.deepEqual(plansC.planPatchFromForm(plan, { ...form, name: " Mới ", photo_units: "9" }), {
+    name: "Mới",
+    photo_units: 9,
+  });
+  const monthly = { ...plan, billing_period_unit: "month" };
+  assert.ok(
+    !("validity_days" in plansC.planPatchFromForm(monthly, { ...form, validity_days: "5" })),
+  );
+  const err = (status: number, code = "", field = "") =>
+    plansC.planErrorText(new plansC.PlanApiError(status, code, field));
+  assert.match(err(409, "PLAN_VERSION_CONFLICT"), /tải lại/);
+  assert.match(err(422, "PLAN_INVALID", "amount_vnd"), /Giá/);
+  assert.match(err(429), /quá nhanh/);
+  assert.match(err(403), /quyền/);
+  assert.match(err(404), /chưa được bật/);
+  assert.match(plansC.planErrorText(new Error("network")), /kết nối/);
+});
+
+test("audit query: lowercase ids, pinned to, date rules", () => {
+  const base = { operator: "", route: "", outcome: "", from: "", to: "", limit: 25, offset: 0 };
+  const now = new Date("2026-11-09T05:00:00Z");
+  const upper = "71000000-0000-4000-8000-00000000ABCD";
+  assert.equal(
+    new URLSearchParams(auditC.auditRowsQueryString({ ...base, operator: ` ${upper} ` }, now)).get(
+      "operator",
+    ),
+    upper.toLowerCase(),
+  );
+  assert.equal(auditC.auditFilterProblem({ ...base, operator: upper }, now), "");
+  assert.match(
+    auditC.auditFilterProblem({ ...base, operator: "00000000-0000-0000-0000-000000000000" }, now),
+    /UUID/,
+  );
+  // no end date: not sent without asOf, pinned to asOf with it, identical for page 1 and 2
+  assert.equal(new URLSearchParams(auditC.auditRowsQueryString(base, now)).has("to"), false);
+  const asOf = "2026-11-09T04:00:00.000Z";
+  const p1 = new URLSearchParams(auditC.auditRowsQueryString({ ...base, asOf }, now));
+  const p2 = new URLSearchParams(
+    auditC.auditRowsQueryString({ ...base, offset: 25, asOf }, new Date("2026-11-09T06:00:00Z")),
+  );
+  assert.equal(p1.get("to"), asOf);
+  assert.equal(p2.get("to"), asOf);
+  // date rules with only one date set
+  assert.match(auditC.auditFilterProblem({ ...base, from: "2026-11-20" }, now), /tương lai/);
+  assert.match(auditC.auditFilterProblem({ ...base, from: "2025-01-01" }, now), /366/);
+  assert.equal(auditC.auditFilterProblem({ ...base, from: "2026-11-01" }, now), "");
+  assert.equal(
+    auditC.auditFilterProblem({ ...base, from: "2025-11-09", to: "2026-11-09" }, now),
+    "",
+  );
+  assert.match(
+    auditC.auditFilterProblem({ ...base, from: "2025-11-01", to: "2026-11-09" }, now),
+    /366/,
+  );
+  assert.equal(auditC.vietnamToday(new Date("2026-11-09T18:00:00Z")), "2026-11-10");
+});
+
+test("audit pagination drops rows already shown", () => {
+  const row = (id: string) => ({
+    id,
+    subject_id: null,
+    route: "plans",
+    outcome: "allowed",
+    event_count: 1,
+    recorded_at: at,
+    window_from: null,
+    window_to: null,
+  });
+  const merged = auditC.appendAuditRows([row("a"), row("b")], [row("b"), row("c"), row("c")]);
+  assert.deepEqual(
+    merged.map((r) => r.id),
+    ["a", "b", "c"],
+  );
+  assert.deepEqual(
+    auditC.appendAuditRows([], [row("x")]).map((r) => r.id),
+    ["x"],
+  );
+});
+
+test("note parsers and retry detection", () => {
+  const note = { id: 3, author: "op-1", text: "gọi lại khách", created_at: "2026-11-09T02:00:30Z" };
+  assert.equal(orders.parseNoteEnvelope({ success: true, data: note }).id, 3);
+  assert.equal(orders.parseNoteList({ success: true, data: { notes: [note] } }).length, 1);
+  assert.throws(() => orders.parseNoteEnvelope({ success: true, data: { ...note, id: "3" } }));
+  assert.throws(() => orders.parseNoteList({ success: true, data: {} }));
+  assert.equal(orders.noteToSend("  hi  "), "hi");
+  assert.equal(orders.noteToSend("   "), "");
+  const sentAt = Date.parse("2026-11-09T02:00:00Z");
+  assert.equal(orders.noteWasStored([note], "gọi lại khách", sentAt), true);
+  assert.equal(orders.noteWasStored([note], "khác", sentAt), false);
+  const old = { ...note, created_at: "2026-11-09T01:00:00Z" }; // same text, written long before
+  assert.equal(orders.noteWasStored([old], "gọi lại khách", sentAt), false);
+});

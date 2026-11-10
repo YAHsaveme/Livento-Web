@@ -271,3 +271,12 @@ export function noteToSend(raw: string): string {
   const t = raw.trim();
   return t && Array.from(t).length <= maxNoteChars ? t : "";
 }
+
+/** Client and server clocks differ a little; a stored note may look this much older than the send time. */
+const noteClockSkewMs = 60_000;
+/** True when `list` holds a note with this exact text created at or after the send time (so the POST did land). */
+export function noteWasStored(list: MediaNote[], text: string, sentAtMs: number): boolean {
+  return list.some(
+    (n) => n.text === text && Date.parse(n.created_at) >= sentAtMs - noteClockSkewMs,
+  );
+}
