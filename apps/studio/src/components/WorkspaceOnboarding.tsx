@@ -24,7 +24,7 @@ export function WorkspaceOnboarding() {
       openWorkspace(workspace.id);
     } catch {
       setError(
-        "Chưa thể tạo workspace. Hãy thử lại; nếu workspace đã được tạo, tải lại trang để tiếp tục.",
+        "Chưa thể tạo không gian làm việc. Hãy thử lại; nếu không gian làm việc đã được tạo, tải lại trang để tiếp tục.",
       );
     } finally {
       lock.current = false;

@@ -499,7 +499,8 @@ test("private avatar: owner is optional in replies, only sent on create, and the
   );
   assert.throws(() => parseAvatar(avatar({ owner_tenant_id: "nope" })), /INVALID_AVATAR/);
   assert.deepEqual(avatarFormErrors(valid({ owner_tenant_id: "nope" }), "create"), {
-    owner_tenant_id: "Mã workspace phải là UUID (để trống nếu avatar dùng chung cho mọi user).",
+    owner_tenant_id:
+      "Mã không gian làm việc phải là UUID (để trống nếu avatar dùng chung cho mọi user).",
   });
   assert.equal(avatarWriteBody(valid(), "create").owner_tenant_id, undefined);
   assert.equal(
@@ -512,7 +513,7 @@ test("private avatar: owner is optional in replies, only sent on create, and the
   );
   assert.equal(
     avatarFieldErrorMessage("AVATAR_OWNER_UNKNOWN"),
-    "Không có workspace nào có mã này.",
+    "Không có không gian làm việc nào có mã này.",
   );
   const api = createMockAvatarApi(mockAvatarSeed());
   const signal = new AbortController().signal;

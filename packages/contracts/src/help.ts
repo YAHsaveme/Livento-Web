@@ -46,12 +46,12 @@ export const helpArticles: readonly HelpArticle[] = [
   {
     id: "workspace-va-quyen",
     category: "Bắt đầu",
-    title: "Tạo workspace và mời đồng đội",
-    summary: "Workspace là nơi nhóm cùng quản lý sản phẩm, Người dẫn AI và phiên live.",
+    title: "Tạo không gian làm việc và mời đồng đội",
+    summary: "Không gian làm việc là nơi nhóm cùng quản lý sản phẩm, Người dẫn AI và phiên live.",
     steps: [
       "Sau khi xác minh tài khoản, vào Studio và tạo doanh nghiệp. Studio tự chuẩn bị doanh nghiệp, sau đó bạn kết nối kênh bán và tạo phiên livestream. Chọn avatar và giọng nói riêng cho từng phiên.",
-      "Nếu tài khoản chưa có workspace, Studio sẽ mở bước tạo workspace. Nếu có nhiều workspace, chọn ở ô Workspace đang sử dụng trên thanh đầu Studio (cần kết thúc phiên đang chạy trước khi chuyển), rồi mời thành viên hoặc đổi quyền trong Cài đặt. Nút Đăng xuất nằm cạnh ô này.",
-      "Một số thao tác chỉ dành cho chủ sở hữu. Nếu không thấy quyền cần dùng, nhờ chủ workspace kiểm tra lời mời và vai trò của bạn.",
+      "Nếu tài khoản chưa có không gian làm việc, Studio sẽ mở bước tạo không gian làm việc. Nếu có nhiều không gian làm việc, chọn ở ô Không gian làm việc đang sử dụng trên thanh đầu Studio (cần kết thúc phiên đang chạy trước khi chuyển), rồi mời thành viên hoặc đổi quyền trong Cài đặt. Nút Đăng xuất nằm cạnh ô này.",
+      "Một số thao tác chỉ dành cho chủ sở hữu. Nếu không thấy quyền cần dùng, nhờ chủ không gian làm việc kiểm tra lời mời và vai trò của bạn.",
     ],
     action: { label: "Vào Studio", href: routePaths.studio },
   },
@@ -86,7 +86,7 @@ export const helpArticles: readonly HelpArticle[] = [
     title: "Kiểm tra trước khi bắt đầu live",
     summary: "Chỉ bắt đầu khi phiên, nền tảng và số dư đều sẵn sàng trên màn hình.",
     steps: [
-      "Kiểm tra đúng workspace, phiên, Page, Người dẫn AI, sản phẩm và kịch bản.",
+      "Kiểm tra đúng không gian làm việc, phiên, Page, Người dẫn AI, sản phẩm và kịch bản.",
       "Xem số dư phút, lượt ảnh, lượt video và tình trạng giọng/avatar đang được cung cấp. Nếu một lựa chọn không khả dụng, kiểm tra thông báo trên màn hình.",
       "Nhấn bắt đầu một lần và theo dõi trạng thái. Khi đang chuẩn bị hoặc đang phát, không tạo phiên khác để thay thế chỉ vì thao tác chưa phản hồi ngay.",
     ],
@@ -123,7 +123,7 @@ export const helpArticles: readonly HelpArticle[] = [
     title: "Đã chuyển tiền nhưng đơn vẫn đang chờ",
     summary: "Kiểm tra trạng thái đơn hiện tại trước khi tạo hoặc thanh toán thêm đơn khác.",
     steps: [
-      "Mở lại trang kết quả thanh toán hoặc Lịch sử thanh toán trong Cài đặt workspace.",
+      "Mở lại trang kết quả thanh toán hoặc Lịch sử thanh toán trong Cài đặt không gian làm việc.",
       "Đối chiếu mã đơn, số tiền và trạng thái giao dịch. Không chuyển tiền lần nữa chỉ vì số dư chưa cập nhật ngay.",
       "Nếu trạng thái chưa cập nhật, liên hệ hỗ trợ kèm mã đơn và thời điểm giao dịch; che thông tin ngân hàng không cần thiết trong ảnh gửi kèm.",
     ],
@@ -135,7 +135,7 @@ export const helpArticles: readonly HelpArticle[] = [
     title: "Tải biên nhận và CSV thanh toán",
     summary: "Các đơn đã thanh toán có biên nhận để bạn tải về và đối chiếu.",
     steps: [
-      "Chọn workspace ở ô Workspace đang sử dụng trên thanh đầu Studio, rồi vào Cài đặt và mở Lịch sử thanh toán.",
+      "Chọn không gian làm việc ở ô Không gian làm việc đang sử dụng trên thanh đầu Studio, rồi vào Cài đặt và mở Lịch sử thanh toán.",
       "Chọn tải biên nhận ở đơn đã thanh toán, hoặc xuất CSV để xem danh sách đơn.",
       "Biên nhận Livento không phải hóa đơn VAT. Với yêu cầu hoàn tiền hoặc điều chỉnh, liên hệ hỗ trợ để được kiểm tra trường hợp cụ thể.",
     ],
@@ -144,12 +144,12 @@ export const helpArticles: readonly HelpArticle[] = [
   {
     id: "xuat-du-lieu",
     category: "Dữ liệu và hỗ trợ",
-    title: "Xuất dữ liệu tài khoản và workspace",
+    title: "Xuất dữ liệu tài khoản và không gian làm việc",
     summary:
-      "Bạn có thể tải hồ sơ của mình; chủ workspace có thêm chức năng xuất dữ liệu doanh nghiệp.",
+      "Bạn có thể tải hồ sơ của mình; chủ không gian làm việc có thêm chức năng xuất dữ liệu doanh nghiệp.",
     steps: [
-      "Vào Cài đặt trong Studio và chọn xuất hồ sơ tài khoản hoặc dữ liệu workspace nếu bạn là chủ sở hữu.",
-      "Bản xuất workspace gồm sản phẩm, biến thể, nội dung giới thiệu, kịch bản đã lưu và thông tin tóm tắt phiên. File media và một số nội dung chỉ tạo khi chạy live không nằm trong bản xuất này.",
+      "Vào Cài đặt trong Studio và chọn xuất hồ sơ tài khoản hoặc dữ liệu không gian làm việc nếu bạn là chủ sở hữu.",
+      "Bản xuất không gian làm việc gồm sản phẩm, biến thể, nội dung giới thiệu, kịch bản đã lưu và thông tin tóm tắt phiên. File media và một số nội dung chỉ tạo khi chạy live không nằm trong bản xuất này.",
       "Dữ liệu có thể thay đổi trong lúc tải. Với bản xuất lớn hoặc yêu cầu đầy đủ hơn, liên hệ hỗ trợ; cất file đã tải ở nơi an toàn.",
     ],
     action: { label: "Mở Cài đặt trong Studio", href: routePaths.studio },
@@ -162,7 +162,7 @@ export const helpArticles: readonly HelpArticle[] = [
     steps: [
       "Gửi yêu cầu từ kênh hỗ trợ, nêu tài khoản và phạm vi dữ liệu bạn muốn xử lý.",
       "Đội hỗ trợ sẽ kiểm tra danh tính, quyền sở hữu và dữ liệu liên quan trước khi xử lý. Không gửi mật khẩu hay mã xác nhận để chứng minh danh tính.",
-      "Xuất dữ liệu không đồng nghĩa với xóa dữ liệu. Việc rời workspace cũng không tự xóa tài khoản hoặc dữ liệu của cả nhóm.",
+      "Xuất dữ liệu không đồng nghĩa với xóa dữ liệu. Việc rời không gian làm việc cũng không tự xóa tài khoản hoặc dữ liệu của cả nhóm.",
     ],
     action: { label: "Gửi yêu cầu hỗ trợ", href: routePaths.contact },
   },

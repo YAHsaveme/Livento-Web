@@ -11,7 +11,7 @@ const content = {
     sections: [
       [
         "Dữ liệu chúng tôi xử lý",
-        "LIVENTO xử lý thông tin tài khoản, workspace, cấu hình Người dẫn AI, dữ liệu sản phẩm, sự kiện livestream, usage và audit log cần thiết để cung cấp dịch vụ. Chúng tôi không yêu cầu đưa mật khẩu hoặc stream key nền tảng xuống trình duyệt.",
+        "LIVENTO xử lý thông tin tài khoản, không gian làm việc, cấu hình Người dẫn AI, dữ liệu sản phẩm, sự kiện livestream, usage và audit log cần thiết để cung cấp dịch vụ. Chúng tôi không yêu cầu đưa mật khẩu hoặc stream key nền tảng xuống trình duyệt.",
       ],
       [
         "Mục đích sử dụng",
@@ -23,7 +23,7 @@ const content = {
       ],
       [
         "Đo lường sử dụng Studio có chấp thuận",
-        "Chỉ khi bạn đã đăng nhập và chọn Cho phép trong Studio, LIVENTO mới ghi nhận cách bạn dùng Studio. Mỗi sự kiện gồm: mã sự kiện ngẫu nhiên, loại sự kiện (bắt đầu phiên, đang hoạt động, xem màn hình, dùng tính năng), màn hình hoặc khu vực chức năng, tính năng đã dùng (tạo dự án, chuẩn bị phiên live), loại thiết bị (điện thoại, máy tính bảng hoặc máy tính), mã workspace, thời điểm xảy ra và thời điểm hệ thống nhận. Mã người dùng và mã phiên trong sự kiện được băm bằng HMAC-SHA256 trước khi lưu. Hệ thống không ghi nhận vị trí, không thu nội dung dự án, kịch bản, sản phẩm, bình luận hay nội dung biểu mẫu và không lưu địa chỉ IP vào dữ liệu đo lường. Giống mọi máy chủ web, nhật ký vận hành và cơ chế giới hạn tần suất truy cập có xử lý tạm thời địa chỉ IP; khóa giới hạn tần suất được băm. Riêng bản ghi chấp thuận lưu mã tài khoản (không băm) cùng trạng thái cho phép hoặc không cho phép, phiên bản chính sách và thời điểm cập nhật, để Studio biết có được đo hay không. Dữ liệu sự kiện được giữ 90 ngày kể từ khi ghi nhận, sau đó hệ thống tự động xóa; việc xóa chạy định kỳ nên có thể diễn ra muộn hơn mốc này một thời gian ngắn. Bản ghi chấp thuận được giữ trong thời gian tài khoản còn tồn tại và được cập nhật mỗi khi bạn đổi lựa chọn. Bạn có thể rút lại chấp thuận bất kỳ lúc nào trong mục Quyền riêng tư của Studio. Khi trình duyệt bật Global Privacy Control hoặc Do Not Track, Studio không gửi sự kiện đo lường.",
+        "Chỉ khi bạn đã đăng nhập và chọn Cho phép trong Studio, LIVENTO mới ghi nhận cách bạn dùng Studio. Mỗi sự kiện gồm: mã sự kiện ngẫu nhiên, loại sự kiện (bắt đầu phiên, đang hoạt động, xem màn hình, dùng tính năng), màn hình hoặc khu vực chức năng, tính năng đã dùng (tạo dự án, chuẩn bị phiên live), loại thiết bị (điện thoại, máy tính bảng hoặc máy tính), mã không gian làm việc, thời điểm xảy ra và thời điểm hệ thống nhận. Mã người dùng và mã phiên trong sự kiện được băm bằng HMAC-SHA256 trước khi lưu. Hệ thống không ghi nhận vị trí, không thu nội dung dự án, kịch bản, sản phẩm, bình luận hay nội dung biểu mẫu và không lưu địa chỉ IP vào dữ liệu đo lường. Giống mọi máy chủ web, nhật ký vận hành và cơ chế giới hạn tần suất truy cập có xử lý tạm thời địa chỉ IP; khóa giới hạn tần suất được băm. Riêng bản ghi chấp thuận lưu mã tài khoản (không băm) cùng trạng thái cho phép hoặc không cho phép, phiên bản chính sách và thời điểm cập nhật, để Studio biết có được đo hay không. Dữ liệu sự kiện được giữ 90 ngày kể từ khi ghi nhận, sau đó hệ thống tự động xóa; việc xóa chạy định kỳ nên có thể diễn ra muộn hơn mốc này một thời gian ngắn. Bản ghi chấp thuận được giữ trong thời gian tài khoản còn tồn tại và được cập nhật mỗi khi bạn đổi lựa chọn. Bạn có thể rút lại chấp thuận bất kỳ lúc nào trong mục Quyền riêng tư của Studio. Khi trình duyệt bật Global Privacy Control hoặc Do Not Track, Studio không gửi sự kiện đo lường.",
       ],
       [
         "Quyền từ chối đo lường",
@@ -31,7 +31,7 @@ const content = {
       ],
       [
         "Dữ liệu TikTok",
-        "Khi người dùng chủ động kết nối TikTok, LIVENTO chỉ yêu cầu các quyền đã hiển thị trên màn hình chấp thuận. Với user.info.basic, chúng tôi xử lý open_id, tên hiển thị và ảnh đại diện để xác định đúng tài khoản được gắn vào workspace. Access token và refresh token chỉ được xử lý ở backend, không được chuyển cho AI Runtime.",
+        "Khi người dùng chủ động kết nối TikTok, LIVENTO chỉ yêu cầu các quyền đã hiển thị trên màn hình chấp thuận. Với user.info.basic, chúng tôi xử lý open_id, tên hiển thị và ảnh đại diện để xác định đúng tài khoản được gắn vào không gian làm việc. Access token và refresh token chỉ được xử lý ở backend, không được chuyển cho AI Runtime.",
       ],
       [
         "Cơ sở và quyền kiểm soát",
@@ -39,7 +39,7 @@ const content = {
       ],
       [
         "Tenant và quyền truy cập",
-        "Mỗi workspace được cô lập theo tenant. Truy cập API yêu cầu xác thực và được kiểm tra theo vai trò, quyền và workspace trong token.",
+        "Mỗi không gian làm việc được cô lập theo tenant. Truy cập API yêu cầu xác thực và được kiểm tra theo vai trò, quyền và không gian làm việc trong token.",
       ],
       [
         "AI và dữ liệu sản phẩm",
@@ -55,7 +55,7 @@ const content = {
       ],
       [
         "Liên hệ",
-        "Yêu cầu truy cập, điều chỉnh, xuất, thu hồi hoặc xóa dữ liệu được tiếp nhận qua trang Liên hệ của LIVENTO. Vui lòng cung cấp email tài khoản và workspace liên quan để chúng tôi xác minh quyền yêu cầu.",
+        "Yêu cầu truy cập, điều chỉnh, xuất, thu hồi hoặc xóa dữ liệu được tiếp nhận qua trang Liên hệ của LIVENTO. Vui lòng cung cấp email tài khoản và không gian làm việc liên quan để chúng tôi xác minh quyền yêu cầu.",
       ],
     ],
   },
@@ -65,8 +65,8 @@ const content = {
     updated: "Có hiệu lực từ ngày 23/07/2026. Cập nhật lần cuối ngày 23/07/2026.",
     sections: [
       [
-        "Tài khoản và workspace",
-        "Người dùng chịu trách nhiệm cung cấp thông tin chính xác, bảo vệ thông tin đăng nhập và chỉ mời thành viên có thẩm quyền vào workspace doanh nghiệp.",
+        "Tài khoản và không gian làm việc",
+        "Người dùng chịu trách nhiệm cung cấp thông tin chính xác, bảo vệ thông tin đăng nhập và chỉ mời thành viên có thẩm quyền vào không gian làm việc doanh nghiệp.",
       ],
       [
         "Nội dung và dữ liệu sản phẩm",
@@ -86,7 +86,7 @@ const content = {
       ],
       [
         "Usage và ngân sách",
-        "Chi phí được ghi nhận theo usage thực tế và gói dịch vụ. Budget Policy hỗ trợ cảnh báo, hạ cấp hoặc khóa nhưng không thay thế trách nhiệm cấu hình hạn mức của chủ workspace.",
+        "Chi phí được ghi nhận theo usage thực tế và gói dịch vụ. Budget Policy hỗ trợ cảnh báo, hạ cấp hoặc khóa nhưng không thay thế trách nhiệm cấu hình hạn mức của chủ không gian làm việc.",
       ],
       [
         "Giới hạn trách nhiệm",

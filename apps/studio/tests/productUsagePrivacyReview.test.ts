@@ -133,7 +133,7 @@ test("LegalPage and public privacy.html carry the same identifier and retention 
   for (const fact of [
     "mã sự kiện ngẫu nhiên",
     "tính năng đã dùng (tạo dự án, chuẩn bị phiên live)",
-    "mã workspace, thời điểm xảy ra và thời điểm hệ thống nhận",
+    "mã không gian làm việc, thời điểm xảy ra và thời điểm hệ thống nhận",
     "Mã người dùng và mã phiên trong sự kiện được băm bằng HMAC-SHA256 trước khi lưu",
     "không lưu địa chỉ IP vào dữ liệu đo lường",
     "bản ghi chấp thuận lưu mã tài khoản (không băm) cùng trạng thái cho phép hoặc không cho phép, phiên bản chính sách và thời điểm cập nhật",

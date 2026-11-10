@@ -140,7 +140,7 @@ export function avatarFormErrors(
   const owner = form.owner_tenant_id.trim();
   if (mode === "create" && owner && !isAvatarUUID(owner))
     errors.owner_tenant_id =
-      "Mã workspace phải là UUID (để trống nếu avatar dùng chung cho mọi user).";
+      "Mã không gian làm việc phải là UUID (để trống nếu avatar dùng chung cho mọi user).";
   const reason = form.reason.trim();
   if (runes(reason) < 3 || runes(reason) > 64 || hasControl(reason))
     errors.reason = "Lý do từ 3 đến 64 ký tự.";
@@ -440,8 +440,8 @@ const fieldCodeMessages: Record<string, string> = {
   AVATAR_EXPECTED_REQUIRED: "Thiếu mốc cập nhật; hãy tải lại avatar.",
   AVATAR_STATUS_INVALID: "Trạng thái không hợp lệ.",
   AVATAR_IMMUTABLE_FIELD: "Trường này không được thay đổi sau khi tạo.",
-  AVATAR_OWNER_INVALID: "Mã workspace không đúng định dạng UUID.",
-  AVATAR_OWNER_UNKNOWN: "Không có workspace nào có mã này.",
+  AVATAR_OWNER_INVALID: "Mã không gian làm việc không đúng định dạng UUID.",
+  AVATAR_OWNER_UNKNOWN: "Không có không gian làm việc nào có mã này.",
 };
 export const avatarFieldErrorMessage = (code: string) =>
   fieldCodeMessages[code] ?? "Giá trị này bị máy chủ từ chối.";

@@ -68,9 +68,9 @@ export function LiveSessionsView({ token, mock }: { token: string; mock: boolean
     <section aria-labelledby="admin-live-sessions-title">
       <h2 id="admin-live-sessions-title">Phiên live chưa kết thúc</h2>
       <p>
-        Danh sách phiên đang chuẩn bị, đang live, tạm dừng hoặc đang kết thúc ở mọi workspace. Phiên
-        nằm ở đây rất lâu mà khách không còn phát nữa là phiên treo: bấm “Kết thúc phiên” để dừng và
-        dọn.
+        Danh sách phiên đang chuẩn bị, đang live, tạm dừng hoặc đang kết thúc ở mọi không gian làm
+        việc. Phiên nằm ở đây rất lâu mà khách không còn phát nữa là phiên treo: bấm “Kết thúc
+        phiên” để dừng và dọn.
       </p>
       {mock ? <p role="note">Bản xem trước: không có dữ liệu thật.</p> : null}
       {message ? <p role="status">{message}</p> : null}
@@ -104,7 +104,7 @@ export function LiveSessionsView({ token, mock }: { token: string; mock: boolean
                       <strong>{row.title || "(chưa đặt tên)"}</strong>
                       <br />
                       <small>
-                        {row.id.slice(0, 8)} · workspace {row.tenant_id.slice(0, 8)}
+                        {row.id.slice(0, 8)} · không gian làm việc {row.tenant_id.slice(0, 8)}
                       </small>
                     </span>
                   ),

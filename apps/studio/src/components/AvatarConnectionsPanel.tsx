@@ -559,7 +559,7 @@ function AvatarSection(props: {
   const nameOf = (a: ByokAvatar) => providerOf(props.providers, a.provider)?.name ?? a.provider;
   return (
     <section aria-labelledby="ac-avatars-title">
-      <h3 id="ac-avatars-title">Avatar riêng của workspace</h3>
+      <h3 id="ac-avatars-title">Avatar riêng của không gian làm việc</h3>
       {props.avatars.length === 0 && <p>Chưa có avatar riêng nào.</p>}
       <ul className="avatar-connections__list">
         {props.avatars.map((a) => {

@@ -1168,7 +1168,7 @@ const cases = {
   "lc-disabled": {
     component: "lc-disabled",
     config: { routes: {} },
-    check: (body) => assert.match(body, /Số dư chưa được bật cho workspace này/),
+    check: (body) => assert.match(body, /Số dư chưa được bật cho không gian làm việc này/),
   },
   "lc-outage": {
     component: "lc-outage",

@@ -5,7 +5,11 @@ export function creditPresentation(state: LiveCreditState) {
   if (state.kind === "loading")
     return { tone: "loading", amount: "", message: "Đang tải số dư phút live" };
   if (state.kind === "off")
-    return { tone: "unknown", amount: "—", message: "Số dư chưa được bật cho workspace này." };
+    return {
+      tone: "unknown",
+      amount: "—",
+      message: "Số dư chưa được bật cho không gian làm việc này.",
+    };
   if (state.kind === "forbidden")
     return { tone: "unknown", amount: "—", message: "Bạn không có quyền xem số dư." };
   if (state.kind !== "ready" || state.summary.balance_ms === null)

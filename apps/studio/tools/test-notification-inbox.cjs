@@ -25,7 +25,7 @@ const item = (title, read = false) => ({
   id: "00000000-0000-4000-8000-000000000001",
   kind: "credit_granted",
   title,
-  plain_text: "Số dư đã được ghi nhận cho workspace.",
+  plain_text: "Số dư đã được ghi nhận cho không gian làm việc.",
   severity: "info",
   created_at: "2026-10-22T00:00:00Z",
   expires_at: "2027-01-20T00:00:00Z",
@@ -148,7 +148,9 @@ const item = (title, read = false) => ({
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       deny = true;
       await page.getByRole("button", { name: "Làm mới từ trang đầu" }).click();
-      await page.getByText("Bạn không còn quyền xem thông báo trong workspace này.").waitFor();
+      await page
+        .getByText("Bạn không còn quyền xem thông báo trong không gian làm việc này.")
+        .waitFor();
       assert.equal(await page.getByText("Thông báo B", { exact: true }).count(), 0);
       await page
         .getByRole("button", { name: "Thông báo, chưa tải được số chưa đọc", exact: true })
@@ -170,7 +172,9 @@ const item = (title, read = false) => ({
       for (let i = 0; i < 100 && held === 0; i++) await page.waitForTimeout(20);
       assert.ok(held > 0, "deferred list request must be in flight before read denial");
       releaseDeniedRead();
-      await page.getByText("Bạn không còn quyền xem thông báo trong workspace này.").waitFor();
+      await page
+        .getByText("Bạn không còn quyền xem thông báo trong không gian làm việc này.")
+        .waitFor();
       release();
       await page.waitForTimeout(150);
       assert.equal(

@@ -411,7 +411,7 @@ const jwt = () =>
       await page.reload({ waitUntil: "networkidle" });
       await page.getByRole("heading", { name: "Các nền tảng livestream" }).waitFor();
       assert.equal(await setupCount("host"), 1, "ready workspace never creates a duplicate");
-      await page.getByLabel("Workspace đang sử dụng", { exact: true }).waitFor();
+      await page.getByLabel("Không gian làm việc đang sử dụng", { exact: true }).waitFor();
       assert.equal(await page.evaluate(() => sessionStorage.getItem("qa-create-calls")), "1");
       assert.match(
         await page.evaluate(() => sessionStorage.getItem("qa-create-key")),
@@ -435,29 +435,31 @@ const jwt = () =>
       assert.equal(await setupCount("stream"), 1);
       await clearSetup();
       await page.goto(origin + "/studio?setup=member", { waitUntil: "networkidle" });
-      await page.getByText("Workspace này chưa có người dẫn AI.", { exact: false }).waitFor();
+      await page
+        .getByText("Không gian làm việc này chưa có người dẫn AI.", { exact: false })
+        .waitFor();
       assert.equal(await setupCount("host"), 0);
       assert.equal(await page.getByRole("button", { name: "Thử lại", exact: true }).count(), 0);
       await page.goto(origin + "/studio?setup=admin", { waitUntil: "networkidle" });
       await page.getByRole("heading", { name: "Các nền tảng livestream" }).waitFor();
       assert.equal(await setupCount("host"), 1, "admin can prepare an older empty workspace");
       await page
-        .getByLabel("Workspace đang sử dụng", { exact: true })
+        .getByLabel("Không gian làm việc đang sử dụng", { exact: true })
         .selectOption("tenant-fashion-002");
       await page.waitForURL("**workspace=tenant-fashion-002");
-      await page.getByLabel("Workspace đang sử dụng", { exact: true }).waitFor();
+      await page.getByLabel("Không gian làm việc đang sử dụng", { exact: true }).waitFor();
       assert.equal(
-        await page.getByLabel("Workspace đang sử dụng", { exact: true }).inputValue(),
+        await page.getByLabel("Không gian làm việc đang sử dụng", { exact: true }).inputValue(),
         "tenant-fashion-002",
       );
       await page.goto(origin + "/studio", { waitUntil: "networkidle" });
       assert.equal(
-        await page.getByLabel("Workspace đang sử dụng", { exact: true }).inputValue(),
+        await page.getByLabel("Không gian làm việc đang sử dụng", { exact: true }).inputValue(),
         "tenant-fashion-002",
       );
       await page.goto(origin + "/studio?active=1", { waitUntil: "networkidle" });
       assert.equal(
-        await page.getByLabel("Workspace đang sử dụng", { exact: true }).isDisabled(),
+        await page.getByLabel("Không gian làm việc đang sử dụng", { exact: true }).isDisabled(),
         true,
       );
       await page.goto(origin + "/studio", { waitUntil: "networkidle" });

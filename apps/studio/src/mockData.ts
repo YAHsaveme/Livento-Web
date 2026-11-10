@@ -594,7 +594,7 @@ export const members: WorkspaceMember[] = [
     tenant_id: defaultTenantID,
     user_id: "owner-001",
     email: "owner@livento.vn",
-    full_name: "Chủ workspace",
+    full_name: "Chủ không gian làm việc",
     is_active: true,
     role: "owner",
     joined_at: "2026-07-01T09:00:00Z",

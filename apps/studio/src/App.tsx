@@ -1466,7 +1466,7 @@ function MerchantApp() {
           busyAction={busyAction}
           onCreateWorkspace={async (name) => {
             if (sessionActive) {
-              setToast("Kết thúc phiên hiện tại trước khi tạo và chuyển workspace.");
+              setToast("Kết thúc phiên hiện tại trước khi tạo và chuyển không gian làm việc.");
               return;
             }
             await createWorkspace(name);
@@ -1741,7 +1741,7 @@ function MerchantApp() {
             summary={budgetSummary}
             workspaceName={
               workspaces.find((workspace) => workspace.id === activeTenantID)?.name ||
-              "workspace này"
+              "không gian làm việc này"
             }
             liveCredit={liveCredit}
             merchantOutcomes={outcomesLive}
@@ -1909,7 +1909,7 @@ function MerchantApp() {
             }
             workspaceName={
               workspaces.find((workspace) => workspace.id === activeTenantID)?.name ||
-              "workspace này"
+              "không gian làm việc này"
             }
             onRetry={() => setCreditAttempt((value) => value + 1)}
             onNavigate={() => {
@@ -2030,7 +2030,7 @@ function MerchantApp() {
               }
               workspaceName={
                 workspaces.find((workspace) => workspace.id === activeTenantID)?.name ||
-                "workspace này"
+                "không gian làm việc này"
               }
               onRetry={() => setCreditAttempt((value) => value + 1)}
               onNavigate={(target) => {

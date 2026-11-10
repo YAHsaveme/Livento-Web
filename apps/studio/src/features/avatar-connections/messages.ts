@@ -10,7 +10,7 @@ export const providerHelp = (p: AvatarProvider) =>
   `${p.avatar_id_label} lấy ở trang avatar bạn đã tạo hoặc chọn bên ${p.name}.`;
 
 export const PLAN_REQUIRED_TEXT =
-  "Avatar riêng chỉ dành cho workspace đang dùng gói trả phí. Hãy nâng cấp gói để kết nối tài khoản avatar của bạn.";
+  "Avatar riêng chỉ dành cho không gian làm việc đang dùng gói trả phí. Hãy nâng cấp gói để kết nối tài khoản avatar của bạn.";
 
 export const SESSION_AND_FEATURE_CODES: Record<string, string> = {
   AVATAR_PLAN_REQUIRED: PLAN_REQUIRED_TEXT,
@@ -24,7 +24,7 @@ export const SESSION_AND_FEATURE_CODES: Record<string, string> = {
   AVATAR_CONNECTION_UNAVAILABLE:
     "Kết nối avatar riêng không còn dùng được. Hãy thêm lại khóa hoặc chọn avatar khác.",
   AVATAR_NOT_FOUND: "Không tìm thấy avatar này ở nhà cung cấp. Hãy kiểm tra lại mã avatar.",
-  AVATAR_DUPLICATE: "Avatar này đã được thêm trong workspace.",
+  AVATAR_DUPLICATE: "Avatar này đã được thêm trong không gian làm việc.",
   AVATAR_IN_USE:
     "Avatar đã được dùng trong phiên nên không đổi được mã hoặc kết nối. Hãy tạo avatar mới.",
   AVATAR_PROVIDER_UNAVAILABLE:

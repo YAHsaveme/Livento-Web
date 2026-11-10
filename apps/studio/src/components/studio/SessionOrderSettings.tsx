@@ -129,7 +129,7 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
         e.code === "ORDER_TRACKING_LOCKED" || e.status === 409
           ? "Phiên đã đổi trạng thái nên phần này đã khóa. Cài đặt hiện tại đã được tải lại."
           : e.status === 403
-            ? "Chỉ chủ hoặc quản trị viên workspace được đổi cài đặt này."
+            ? "Chỉ chủ hoặc quản trị viên không gian làm việc được đổi cài đặt này."
             : e.status === 400 && e.message
               ? e.message
               : "Chưa lưu được. Hãy thử lại.";

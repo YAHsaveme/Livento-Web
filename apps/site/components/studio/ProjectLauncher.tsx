@@ -177,7 +177,8 @@ export function ProjectLauncher() {
             <strong>Dự án gần đây</strong>
             {state.kind === "ready" && (
               <small>
-                {visibleProjects.length} dự án trong {activeWorkspace?.name || "không gian này"}
+                {visibleProjects.length} dự án trong{" "}
+                {activeWorkspace?.name || "không gian làm việc này"}
               </small>
             )}
           </span>

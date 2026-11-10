@@ -40,7 +40,7 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
     setSelected(null);
     setEvents(null);
     if (!tenantID) {
-      setError("Chọn workspace để xem lịch sử.");
+      setError("Chọn không gian làm việc để xem lịch sử.");
       return;
     }
     void api
@@ -55,7 +55,7 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
         if (controller.signal.aborted) return;
         if (cause instanceof ApiError && cause.status === 400 && cursor)
           setError("Danh sách đã được cập nhật. Bấm “Làm mới lịch sử” để xem lại từ đầu.");
-        else setError("Không tải được lịch sử. Kiểm tra quyền workspace và thử lại.");
+        else setError("Không tải được lịch sử. Kiểm tra quyền không gian làm việc và thử lại.");
       });
     return () => controller.abort();
   }, [tenantID, filters, cursor, reload]);
@@ -79,7 +79,7 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
           setSelected(null);
           setResult(null);
           setError(
-            "Bạn không còn quyền xem báo cáo trong workspace này. Chọn workspace khác hoặc đăng nhập lại.",
+            "Bạn không còn quyền xem báo cáo trong không gian làm việc này. Chọn không gian làm việc khác hoặc đăng nhập lại.",
           );
         } else {
           setTimelineError("Chưa tải được dòng thời gian. Tóm tắt phiên vẫn có thể xem bên trên.");
