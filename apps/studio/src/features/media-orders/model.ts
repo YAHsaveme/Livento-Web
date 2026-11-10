@@ -276,39 +276,72 @@ export function validateFix(form: FixForm): Record<string, string> {
 
 // ---- Order form -----------------------------------------------------------------------------
 
-export const PURPOSES: Array<{ code: string; label: string }> = [
-  { code: "shopee", label: "Shopee" },
-  { code: "tiktok", label: "TikTok" },
-  { code: "facebook", label: "Facebook" },
-  { code: "web", label: "Website" },
-  { code: "other", label: "Khác" },
-];
-
+// Trường chọn (mã khớp API, rỗng = khách không chọn, không gửi) và trường chọn nhiều (mảng mã).
 export interface OrderForm {
   product_name: string;
-  product_type: string; // photo
-  purpose: string; // photo
+  product_type: string; // ngành hàng
+  selling_points: string;
+  colors_materials: string;
+  purpose: string;
   aspect_ratio: string;
+  image_role: string; // photo
+  input_angles: string[]; // photo
   key_message: string; // video
   voiceover_or_text: string; // video
   cta: string; // video
+  duration_seconds: string; // video
+  pace: string; // video
+  music: string; // video
+  voice: string; // video
+  subtitles: string; // video
+  opening_scene: string; // video
+  background: string;
+  lighting: string;
+  tone: string;
+  model_type: string;
+  reference_url: string; // một đường dẫn mẫu tham khảo, gửi thành reference_urls
+  overlay_text: string;
+  overlay_position: string;
+  logo_mode: string;
   style_notes: string;
   must_keep_notes: string;
+  avoid_options: string[];
   must_avoid_notes: string;
 }
 
 export const emptyForm = (type: OrderType): OrderForm => ({
   product_name: "",
   product_type: "",
+  selling_points: "",
+  colors_materials: "",
   purpose: "shopee",
   aspect_ratio: type === "video" ? "9:16" : "1:1",
+  image_role: "cover",
+  input_angles: [],
   key_message: "",
   voiceover_or_text: "",
   cta: "",
+  duration_seconds: "15",
+  pace: "",
+  music: "",
+  voice: "",
+  subtitles: "",
+  opening_scene: "",
+  background: "",
+  lighting: "",
+  tone: "",
+  model_type: "",
+  reference_url: "",
+  overlay_text: "",
+  overlay_position: "",
+  logo_mode: "",
   style_notes: "",
   must_keep_notes: "",
+  avoid_options: [],
   must_avoid_notes: "",
 });
+
+const HTTP_URL = /^https?:\/\/\S+$/i;
 
 // Same as the API (unicode.IsControl): only tab and newline pass; CR and C1 (U+0080-U+009F) are rejected.
 const CONTROL_CHARS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/;
@@ -331,11 +364,15 @@ export function validateOrder(
   const maxQty = type === "photo" ? config.maxPhotoQuantity : config.maxVideoQuantity;
   const maxFiles = type === "photo" ? config.maxPhotoInputs : config.maxVideoInputs;
   if (!form.product_name.trim()) e.product_name = "Hãy nhập tên sản phẩm.";
-  if (type === "photo" && !form.product_type.trim()) e.product_type = "Hãy nhập loại sản phẩm.";
+  if (!form.product_type.trim()) e.product_type = "Hãy chọn ngành hàng.";
+  if (!form.selling_points.trim()) e.selling_points = "Hãy nhập điểm bán chính của sản phẩm.";
+  if (!form.colors_materials.trim()) e.colors_materials = "Hãy nhập màu sắc và chất liệu thật.";
   if (type === "video" && !form.key_message.trim())
     e.key_message = "Hãy nhập thông điệp chính của video.";
+  if (form.reference_url.trim() && !HTTP_URL.test(form.reference_url.trim()))
+    e.reference_url = "Đường dẫn cần bắt đầu bằng http:// hoặc https://.";
   for (const [k, v] of Object.entries(form))
-    if (!e[k] && hasControlChars(v)) e[k] = CONTROL_CHARS_TEXT;
+    if (!e[k] && typeof v === "string" && hasControlChars(v)) e[k] = CONTROL_CHARS_TEXT;
   if (!RATIO.test(form.aspect_ratio.trim()))
     e.aspect_ratio = "Tỉ lệ khung dạng 1:1, 4:5 hoặc 9:16.";
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > maxQty)
@@ -358,11 +395,26 @@ export function buildCreateBody(
         .filter(([, v]) => v.trim() !== "")
         .map(([k, v]) => [k, v.trim()]),
     );
-  const shared = opt({
-    style_notes: form.style_notes,
-    must_keep_notes: form.must_keep_notes,
-    must_avoid_notes: form.must_avoid_notes,
-  });
+  const ref = form.reference_url.trim();
+  const shared = {
+    ...opt({
+      selling_points: form.selling_points,
+      colors_materials: form.colors_materials,
+      background: form.background,
+      lighting: form.lighting,
+      tone: form.tone,
+      model_type: form.model_type,
+      overlay_text: form.overlay_text,
+      // Vị trí chữ chỉ có nghĩa khi có chữ chèn.
+      overlay_position: form.overlay_text.trim() ? form.overlay_position : "",
+      logo_mode: form.logo_mode,
+      style_notes: form.style_notes,
+      must_keep_notes: form.must_keep_notes,
+      must_avoid_notes: form.must_avoid_notes,
+    }),
+    ...(form.avoid_options.length ? { avoid_options: form.avoid_options } : {}),
+    ...(ref ? { reference_urls: [ref] } : {}),
+  };
   const body =
     type === "photo"
       ? {
@@ -370,13 +422,26 @@ export function buildCreateBody(
           product_type: form.product_type.trim(),
           purpose: form.purpose,
           aspect_ratio: form.aspect_ratio.trim(),
+          ...opt({ image_role: form.image_role }),
+          ...(form.input_angles.length ? { input_angles: form.input_angles } : {}),
           ...shared,
         }
       : {
           product_name: form.product_name.trim(),
+          product_type: form.product_type.trim(),
           key_message: form.key_message.trim(),
           aspect_ratio: form.aspect_ratio.trim(),
-          ...opt({ voiceover_or_text: form.voiceover_or_text, cta: form.cta }),
+          purpose: form.purpose,
+          duration_seconds: Number(form.duration_seconds) || 15,
+          ...opt({
+            voiceover_or_text: form.voiceover_or_text,
+            cta: form.cta,
+            pace: form.pace,
+            music: form.music,
+            voice: form.voice,
+            subtitles: form.subtitles,
+            opening_scene: form.opening_scene,
+          }),
           ...shared,
         };
   return { order_type: type, quantity, form: body, file_ids: fileIDs };

@@ -209,19 +209,6 @@ export function resultFileProblem(
   return "";
 }
 
-export const formFieldLabels: Record<string, string> = {
-  product_name: "Tên sản phẩm",
-  product_type: "Loại sản phẩm",
-  purpose: "Mục đích sử dụng",
-  aspect_ratio: "Tỷ lệ khung",
-  style_notes: "Phong cách mong muốn",
-  must_keep_notes: "Chữ, logo, chi tiết phải giữ nguyên",
-  must_avoid_notes: "Điều không được làm",
-  reference_urls: "Đường dẫn tham khảo",
-  key_message: "Thông điệp chính",
-  voiceover_or_text: "Lời thoại hoặc chữ chèn",
-  cta: "Lời kêu gọi hành động",
-};
 export const historyLabels: Record<string, string> = {
   created: "Khách đặt đơn",
   claimed: "Team nhận đơn",

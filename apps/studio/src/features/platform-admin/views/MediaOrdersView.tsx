@@ -4,7 +4,6 @@ import { AdminState } from "../components/AdminState";
 import { DataTable } from "../components/DataTable";
 import {
   fixReasonLabels,
-  formFieldLabels,
   historyLabels,
   mediaOrderStatuses,
   mediaStatusLabels,
@@ -15,6 +14,7 @@ import {
 } from "../mediaOrderContracts";
 import { mediaOrderErrorText, type MediaOrderQuery, type MediaOrdersApi } from "../mediaOrdersApi";
 import { useAdminQuery } from "../useAdminQuery";
+import { formEntries } from "../../media-orders/briefOptions";
 
 const pageSize = 25;
 const when = (iso: string | null) =>
@@ -25,9 +25,6 @@ const kb = (bytes: number) =>
   bytes >= 1 << 20
     ? `${(bytes / (1 << 20)).toFixed(1)} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-const formValue = (value: unknown) =>
-  Array.isArray(value) ? value.join(", ") : typeof value === "string" ? value : String(value ?? "");
-
 // The objective-error table (Phụ lục B of the plan), shown beside the fix decision.
 const fixCriteria = [
   [
@@ -381,10 +378,10 @@ function MediaOrderDetail({
       </dl>
       <h4>Yêu cầu của khách</h4>
       <dl className="platform-admin__wrap-text">
-        {Object.entries(order.form).map(([key, value]) => (
-          <div key={key}>
-            <dt>{formFieldLabels[key] ?? key}</dt>
-            <dd>{formValue(value) || "—"}</dd>
+        {formEntries(order.form).map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value || "—"}</dd>
           </div>
         ))}
       </dl>
