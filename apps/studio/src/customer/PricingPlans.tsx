@@ -30,7 +30,7 @@ const faq = [
   ],
   [
     "Bao lâu nhận được kết quả?",
-    "Đến 10 ảnh: trong 24 giờ. 11–55 ảnh hoặc 1–2 video: trong 48 giờ. Từ 3 video: trong 72 giờ (giờ làm việc).",
+    "Ảnh (tối đa 10 ảnh mỗi đơn): trong 24 giờ. 1–2 video: trong 48 giờ. Từ 3 video: trong 72 giờ (giờ làm việc).",
   ],
   [
     "Kết quả bị lỗi thì sao?",

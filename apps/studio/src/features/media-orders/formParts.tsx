@@ -30,7 +30,9 @@ export function NoticeLine({ notice }: { notice: Notice }) {
       {notice.buyPlan && (
         <>
           {" "}
-          <a href={BUY_PLAN_HREF}>Mua thêm gói</a>
+          <a href={BUY_PLAN_HREF} target="_blank" rel="noopener noreferrer">
+            Mua thêm gói
+          </a>
         </>
       )}
     </p>

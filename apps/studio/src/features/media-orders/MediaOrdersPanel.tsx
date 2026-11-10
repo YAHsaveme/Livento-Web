@@ -518,15 +518,15 @@ function InfoView({ config }: { config: MediaOrderConfig }) {
       <section aria-labelledby="mo-terms">
         <h3 id="mo-terms">Điều khoản đặt ảnh và video</h3>
         <ul>
+          <li>Ảnh: giao trong 24 giờ làm việc (mỗi đơn tối đa {config.maxPhotoQuantity} ảnh).</li>
           <li>
-            Ảnh đến 10 ảnh: giao trong 24 giờ làm việc. Từ 11 ảnh trở lên: 48 giờ làm việc (mỗi đơn
-            tối đa {config.maxPhotoQuantity} ảnh).
+            Video: 1 đến 2 video giao trong 48 giờ làm việc, từ 3 video trở lên giao trong 72 giờ
+            làm việc (mỗi đơn tối đa {config.maxVideoQuantity} video).
           </li>
           <li>
-            Video 1 đến 2 video: giao trong 48 giờ làm việc. Từ 3 video trở lên: 72 giờ làm việc
-            (mỗi đơn tối đa {config.maxVideoQuantity} video).
+            Giờ làm việc: đồng hồ giao hàng tạm dừng khi đơn ở trạng thái “Cần bổ sung” và chạy lại
+            từ lúc bạn gửi bổ sung.
           </li>
-          <li>Thời gian giao hàng được tính lại từ lúc bạn gửi bổ sung.</li>
           <li>
             Mỗi đơn được sửa lỗi 1 lần trong vòng {config.fixWindowDays} ngày kể từ khi giao, với
             lỗi khách quan, không trừ thêm lượt.
@@ -554,7 +554,12 @@ export function MediaOrdersPanel({
   const [refreshKey, setRefreshKey] = useState(0);
   const [created, setCreated] = useState<{ id: string; code: string } | null>(null);
   // Nhân bản đơn: brief chép từ đơn cũ (không có file), mở lại form đúng loại.
-  const [draft, setDraft] = useState<{ form: OrderForm; quantity: number; n: number } | null>(null);
+  const [draft, setDraft] = useState<{
+    type: OrderType;
+    form: OrderForm;
+    quantity: number;
+    n: number;
+  } | null>(null);
 
   const loadBalances = useCallback(() => {
     void api.getUnitBalances(tenantID).then((raw) => setBalances(parseBalances(raw)));
@@ -594,6 +599,7 @@ export function MediaOrdersPanel({
             className={tab === key ? "is-active" : undefined}
             onClick={() => {
               setTab(key);
+              setDraft(null); // a clone belongs to one visit of its own form
               setCreated(null);
             }}
           >
@@ -613,7 +619,8 @@ export function MediaOrdersPanel({
             type={tab}
             tenantID={tenantID}
             config={config}
-            draft={draft}
+            draft={draft?.type === tab ? draft : null}
+            onReview={loadBalances}
             balances={balances}
             onCreated={(o) => {
               setDraft(null);
@@ -633,7 +640,12 @@ export function MediaOrdersPanel({
             onChanged={loadBalances}
             onClone={(o) => {
               const c = cloneForm(o);
-              setDraft({ form: c.form, quantity: c.quantity, n: (draft?.n ?? 0) + 1 });
+              setDraft({
+                type: c.type,
+                form: c.form,
+                quantity: c.quantity,
+                n: (draft?.n ?? 0) + 1,
+              });
               setCreated(null);
               setTab(c.type);
             }}

@@ -864,3 +864,32 @@ test("contract: a v2 body only carries keys the API form struct declares", () =>
       assert.ok(!(k in form), k);
   }
 });
+
+test("team view: every code the API can store has a Vietnamese label (no bare codes)", () => {
+  const all: Record<string, string[]> = {
+    ...API_CONFIG.options,
+    purpose: ["shopee", "tiktok", "facebook", "web", "ads", "other"],
+    placement: ["listing", "feed", "story", "banner"],
+    music: ["none", "upbeat", "calm", "trendy", "luxury", "ai_choose"],
+    pace: ["slow", "medium", "fast"],
+    overlay_position: ["top", "center", "bottom", "ai_choose"],
+    logo_mode: ["none", "keep_on_product", "add_logo"],
+    subtitles: ["on", "off"],
+    avoid_options: [
+      "wrong_color",
+      "cut_logo",
+      "add_text",
+      "heavy_effects",
+      "change_shape",
+      "add_props",
+      "retouch_skin",
+    ],
+  };
+  for (const [key, codes] of Object.entries(all))
+    for (const code of codes) {
+      const row = formEntries({ form_version: 2, [key]: code }).find(
+        ([l]) => l !== "Phiên bản form",
+      );
+      assert.ok(row && row[1] !== code, `${key}=${code}`);
+    }
+});

@@ -91,6 +91,7 @@ export function OrderFormView({
   balances,
   draft,
   onCreated,
+  onReview,
 }: {
   type: OrderType;
   tenantID: string;
@@ -99,6 +100,7 @@ export function OrderFormView({
   // Nhân bản đơn: brief copy từ đơn cũ, không có file.
   draft?: { form: OrderForm; quantity: number } | null;
   onCreated: (order: MediaOrder) => void;
+  onReview?: () => void; // reached step 3: refresh the wallet
 }) {
   const [form, setForm] = useState<OrderForm>(() => draft?.form ?? emptyForm(type));
   const [quantity, setQuantity] = useState(draft?.quantity ?? 1);
@@ -119,6 +121,8 @@ export function OrderFormView({
 
   useEffect(() => {
     if (step > 1) top.current?.scrollIntoView?.({ block: "start" });
+    if (step === 3) onReview?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
   if (config.formVersion !== 2)
@@ -198,6 +202,14 @@ export function OrderFormView({
     if (Object.keys(mine).length) {
       const first = Math.min(...Object.keys(mine).map(stepOfField));
       if (first < step) setStep(first);
+      // Keyboard and screen-reader users land on the first field with a problem.
+      setTimeout(() => {
+        const msg = top.current?.querySelector(".media-orders__error");
+        const el = msg?.parentElement?.querySelector<HTMLElement>(
+          "input, select, textarea, button",
+        );
+        el?.focus();
+      }, 0);
       return;
     }
     if (step < 3) setStep(step + 1);
@@ -294,7 +306,7 @@ export function OrderFormView({
       </Field>
       <UploadPicker
         label={`Ảnh sản phẩm (tối đa ${maxFiles} ảnh)`}
-        hint={`JPG, PNG hoặc WebP, mỗi ảnh tối đa 10 MB. ${MIN_SIDE_HINT}. Tải ảnh rõ, đủ sáng.`}
+        hint={`JPG, PNG hoặc WebP, mỗi ảnh tối đa ${Math.floor((config.uploadKinds.product?.maxBytes ?? config.maxInputBytes) / 1048576)} MB. ${MIN_SIDE_HINT}. Tải ảnh rõ, đủ sáng.`}
         uploads={product}
         accept={ACCEPT.product(config)}
         maxFiles={maxFiles}
@@ -722,7 +734,11 @@ export function OrderFormView({
             ? `Số ${unitLabel(type)} còn lại: —`
             : `Bạn còn ${have} ${unitLabel(type)}.${lacking ? " Chưa đủ lượt cho đơn này." : ""}`}
         </span>
-        {lacking && <a href={BUY_PLAN_HREF}>Mua thêm gói có {unitLabel(type)}</a>}
+        {lacking && (
+          <a href={BUY_PLAN_HREF} target="_blank" rel="noopener noreferrer">
+            Mua thêm gói có {unitLabel(type)} (mở tab mới, đơn của bạn được giữ nguyên)
+          </a>
+        )}
         <span>{deliveryText(type, quantity)}</span>
         <span>
           Hệ thống trừ lượt ngay khi đặt. Bạn chỉ hủy và nhận lại lượt được khi đội ngũ chưa nhận
@@ -743,8 +759,8 @@ export function OrderFormView({
     <form className="media-orders__form" onSubmit={next} noValidate ref={top}>
       <p className="media-orders__lead">
         {type === "photo"
-          ? "Đội ngũ LIVENTO làm ảnh sản phẩm theo yêu cầu của bạn. Mỗi ảnh trừ 1 lượt ảnh."
-          : "Đội ngũ LIVENTO làm video sản phẩm theo yêu cầu của bạn. Mỗi video trừ 1 lượt video."}
+          ? `Đội ngũ LIVENTO làm ảnh sản phẩm theo yêu cầu của bạn. Mỗi ảnh trừ ${config.unitsPerItem.photo} lượt ảnh.`
+          : `Đội ngũ LIVENTO làm video sản phẩm theo yêu cầu của bạn. Mỗi video trừ ${config.unitsPerItem.video} lượt video.`}
       </p>
       <StepBar steps={STEPS} current={step} onGo={go} />
       {stepOne}

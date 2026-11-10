@@ -362,7 +362,7 @@ function MediaOrderDetail({
         </dd>
         <dt>Ngày đặt</dt>
         <dd>{when(order.created_at)}</dd>
-        <dt>Mã doanh nghiệp của khách</dt>
+        <dt>Mã không gian làm việc của khách</dt>
         <dd>
           <code>{order.tenant_id}</code>
         </dd>

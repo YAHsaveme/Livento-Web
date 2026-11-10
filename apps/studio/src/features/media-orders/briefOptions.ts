@@ -120,6 +120,11 @@ export const VOICES: Option[] = o([
   ["female", "Giọng nữ"],
   ["male", "Giọng nam"],
   ["ai_choose", "Để đội ngũ chọn"],
+  ["female_north", "Nữ giọng Bắc"],
+  ["female_south", "Nữ giọng Nam"],
+  ["male_north", "Nam giọng Bắc"],
+  ["male_south", "Nam giọng Nam"],
+  ["team_choice", "Để đội ngũ chọn"],
 ]);
 export const SUBTITLES: Option[] = o([
   ["on", "Có phụ đề"],
