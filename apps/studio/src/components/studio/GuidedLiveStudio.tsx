@@ -521,7 +521,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         return;
       default:
         setVoiceFeedback(
-          "Tôi chưa nhận ra lệnh đó. Hãy dùng một câu ngắn giống các gợi ý bên dưới.",
+          "Chưa nhận ra lệnh đó. Hãy dùng một câu ngắn giống các gợi ý bên dưới.",
         );
     }
   }

@@ -181,17 +181,17 @@ export function StudioOnAirRoom({
           <span>
             <Eye size={16} />
             <strong>{formatCompact(viewerCount)}</strong>
-            <small>đang xem</small>
+            <small>Đang xem</small>
           </span>
           <span>
             <Users size={16} />
             <strong>{formatCompact(peakViewerCount)}</strong>
-            <small>cao nhất</small>
+            <small>Cao nhất</small>
           </span>
           <span>
             <MessageCircle size={16} />
             <strong>{chat.length}</strong>
-            <small>bình luận</small>
+            <small>Bình luận</small>
           </span>
           <StatusPill
             label={realtimeState === "connected" ? "Đang nhận dữ liệu" : "Đang kết nối lại"}

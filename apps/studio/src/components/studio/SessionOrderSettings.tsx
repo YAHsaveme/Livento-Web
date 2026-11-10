@@ -127,7 +127,7 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
       const e = error as { status?: number; code?: string; message?: string };
       const text =
         e.code === "ORDER_TRACKING_LOCKED" || e.status === 409
-          ? "Phiên đã đổi trạng thái nên phần này đã khóa. Mình tải lại cài đặt hiện tại."
+          ? "Phiên đã đổi trạng thái nên phần này đã khóa. Cài đặt hiện tại đã được tải lại."
           : e.status === 403
             ? "Chỉ chủ hoặc quản trị viên workspace được đổi cài đặt này."
             : e.status === 400 && e.message
