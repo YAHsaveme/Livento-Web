@@ -68,7 +68,7 @@ export function ProductOverview({ productHref = "/san-pham" }: { productHref?: s
               </div>
               <div className="console-audience">
                 <strong>--</strong>
-                <span>người xem</span>
+                <span>Người xem</span>
               </div>
             </div>
             <div className="console-metrics">
