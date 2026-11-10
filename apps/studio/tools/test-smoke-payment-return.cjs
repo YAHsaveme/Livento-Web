@@ -1,0 +1,79 @@
+// Real flow: pricing/checkout -> PayOS (fixture) -> result page -> "Về Studio" -> Studio with ?workspace=<id>.
+// Regression (Anh): after paying, the "Đặt ảnh/video" tab vanished. The tab must show, ?workspace= must be
+// cleaned from the address, and a reload must keep the same workspace + tab.
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+const {
+  TENANT,
+  ORDER,
+  newState,
+  installApi,
+  startVite,
+  wallet,
+  ok,
+} = require("./fixtures/smoke-api.cjs");
+
+(async () => {
+  const vite = await startVite(Number(process.env.SMOKE_PAY_PORT || 46261));
+  const browser = await chromium.launch({ headless: true });
+  try {
+    for (const width of [390, 1280]) {
+      const state = newState({ paid: true });
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      page.setDefaultTimeout(15000);
+      const errors = [];
+      // A browser-level ViewTransition abort during navigation is harmless (React opts out); anything else fails.
+      page.on("pageerror", (e) => !/ViewTransition/.test(e.message) && errors.push(e.message));
+      await installApi(page, state);
+      await page.addInitScript(() => localStorage.setItem("livento.cookie.consent", "essential"));
+      // 1. checkout page for the plan with the workspace hint
+      await page.goto(`${vite.origin}/thanh-toan?plan=combo-shop&workspace=${TENANT}`);
+      await page.getByText("Shop của Anh", { exact: true }).last().waitFor();
+      const pay = page.getByRole("button", { name: /Thanh toán|Tiếp tục/ }).first();
+      await pay.click();
+      await page.waitForURL("https://pay.payos.vn/**");
+      assert.ok(state.calls.some((c) => c.endsWith("/billing/checkout")));
+      // 2. PayOS returns the customer to the result page
+      await page.goto(`${vite.origin}/thanh-toan/ket-qua?livento_order_id=${ORDER}&status=PAID`);
+      await page.getByRole("heading", { name: /Đã cộng số dư/ }).waitFor();
+      const studio = page.getByRole("link", { name: "Về Studio", exact: true });
+      assert.equal(await studio.getAttribute("href"), `/studio?workspace=${TENANT}`);
+      assert.equal(
+        await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1),
+        false,
+      );
+      // 3. back to Studio: tab present, query spent, survives reload
+      await studio.click();
+      await page.waitForURL(/\/studio/);
+      const tab = page.getByRole("button", { name: "Đặt ảnh/video" });
+      await tab.waitFor();
+      await page.waitForFunction(() => !location.search.includes("workspace="));
+      assert.equal(
+        await page.evaluate(() => sessionStorage.getItem("livento.studio.workspace")),
+        TENANT,
+      );
+      await page.reload();
+      await page.getByRole("button", { name: "Đặt ảnh/video" }).waitFor();
+      assert.ok(state.calls.some((c) => c.includes(`/workspaces/${TENANT}/media-orders/config`)));
+      await tab.click();
+      await page.getByRole("tab", { name: "Đặt ảnh" }).waitFor();
+      assert.deepEqual(errors, []);
+      assert.deepEqual(
+        [...new Set(state.unmatched)].filter((c) =>
+          /media-orders|\/wallet|billing\/(orders|checkout)/.test(c),
+        ),
+        [],
+      );
+      await page.close();
+      console.log(
+        `PASS payment-return ${width}: checkout -> PayOS -> result -> Studio tab stays, query cleaned, reload ok`,
+      );
+    }
+  } finally {
+    await browser.close();
+    vite.stop();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});
