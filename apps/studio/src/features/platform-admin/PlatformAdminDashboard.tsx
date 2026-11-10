@@ -69,6 +69,7 @@ import {
 import { AdminState } from "./components/AdminState";
 import { AdminTabs } from "./components/AdminTabs";
 import { AuthoringSettingsView } from "./views/AuthoringSettingsView";
+import { SystemFlagsView } from "./views/SystemFlagsView";
 import { AIQualityView } from "./views/AIQualityView";
 import { AuditSecurityView } from "./views/AuditSecurityView";
 import { AvatarsView } from "./views/AvatarsView";
@@ -1507,6 +1508,11 @@ export function PlatformAdminDashboard() {
           {activeView === "authoring-settings" ? (
             <ErrorBoundary label="Cấu hình kịch bản">
               <AuthoringSettingsView key={token} token={token} mock={Boolean(mock)} />
+            </ErrorBoundary>
+          ) : null}
+          {activeView === "authoring-settings" ? (
+            <ErrorBoundary label="Trạng thái tính năng">
+              <SystemFlagsView key={token} token={token} mock={Boolean(mock)} />
             </ErrorBoundary>
           ) : null}
           {activeView === "avatars" ? (
