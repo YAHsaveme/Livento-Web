@@ -830,7 +830,7 @@
   align-content: start;
   gap: 10px;
   min-width: 0;
-  min-height: 168px;
+  min-height: 0; /* height follows content; grid rows stay even */
   padding: 18px;
   border: 1px solid var(--pa-line);
   border-radius: 16px;
@@ -1481,4 +1481,37 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+/* Tabs wrap onto a second row on phones instead of being clipped at the edge. */
+@media (max-width: 767px) {
+  .platform-admin__tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .platform-admin__tabs button {
+    flex: 1 1 auto;
+  }
+}
+
+/* Textareas share the input look (they were browser grey); detail lists get label/value rhythm. */
+:where(.platform-admin) textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 96px;
+  padding: 10px 14px;
+  border: 1px solid var(--pa-line-strong);
+  border-radius: 8px;
+  background: var(--pa-panel);
+  color: var(--pa-text);
+  font: inherit;
+  resize: vertical;
+}
+:where(.platform-admin) dt {
+  color: var(--pa-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+:where(.platform-admin) dd {
+  margin: 0 0 10px;
 }
