@@ -367,9 +367,9 @@ export function ProductsPanel({
                 {listed.map((product) => (
                   <tr key={product.id}>
                     <th scope="row">{product.name}</th>
-                    <td>{money.format(product.price_vnd)} đ</td>
-                    <td>{product.stock}</td>
-                    <td>
+                    <td data-label="Giá">{money.format(product.price_vnd)} đ</td>
+                    <td data-label="Tồn kho">{product.stock}</td>
+                    <td data-label="Trạng thái">
                       <StatusPill
                         label={statusLabels[product.status]}
                         tone={
@@ -381,7 +381,7 @@ export function ProductsPanel({
                         }
                       />
                     </td>
-                    <td>
+                    <td data-label="Người dẫn AI được nói">
                       {product.approved_claims} đã duyệt
                       {product.pending_claims > 0 ? `, ${product.pending_claims} chờ duyệt` : ""}
                     </td>
