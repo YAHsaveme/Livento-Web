@@ -502,12 +502,42 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
               plan_code: "topup_60",
               product_kind: "topup",
               credit_grant_status: creditGrant || "granted",
+              refund_state: null,
+              refund_amount_vnd: null,
               paid_after_expiry: false,
               merchant_id: id(2),
               workspace_name: "Cửa hàng mẫu",
               customer_email_masked: "c***@e***.com",
             },
-          ];
+            // Rows that offer the order actions: cancel (pending), refund (paid), refund in progress, refunded.
+            ...[
+              ["02", "pending", null],
+              ["03", "paid", null],
+              ["04", "paid", "pending"],
+              ["05", "paid", "refunded"],
+            ].map(([n, status, refund]) => ({
+              order_id: `81000000-0000-4000-8000-0000000000${n}`,
+              created_at: from,
+              paid_at: status === "paid" ? from : null,
+              status,
+              amount_vnd: 399000,
+              currency: "VND",
+              provider: "payos",
+              plan_code: "pro",
+              product_kind: "plan",
+              credit_grant_status: status === "paid" ? "granted" : "none",
+              refund_state: refund,
+              refund_amount_vnd: refund ? 399000 : null,
+              paid_after_expiry: false,
+              merchant_id: id(2),
+              workspace_name: "Cửa hàng mẫu",
+              customer_email_masked: "c***@e***.com",
+            })),
+          ].filter(
+            (item) =>
+              (!orderStatus || item.status === orderStatus) &&
+              (!creditGrant || item.credit_grant_status === creditGrant),
+          );
       return {
         window,
         items: orders,
@@ -799,4 +829,35 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
   return cases[endpoint]();
 }
 
-module.exports = { endpoints, fixtureResponse, maskedEmail, maskedPhone, prohibited };
+// POST /platform-admin/orders/{id}/(cancel|refund): the answer shapes of the reports OpenAPI.
+const orderCommandPath = /^orders\/([0-9a-f-]{36})\/(cancel|refund)$/;
+function orderCommandResponse(endpoint, body) {
+  const match = orderCommandPath.exec(endpoint);
+  if (!match) return null;
+  if (match[2] === "cancel") return { order_id: match[1], status: "cancelled", replayed: false };
+  const part = (granted, recovered) => ({ granted, recovered, unrecovered: granted - recovered });
+  return {
+    order_id: match[1],
+    state: "refunded",
+    amount_vnd: body.amount_vnd,
+    reason: body.reason,
+    operator: "operator-a",
+    provider_reference: body.provider_reference ?? null,
+    requested_at: "2026-10-08T00:00:00.000Z",
+    completed_at: "2026-10-08T00:00:01.000Z",
+    partial_clawback: true,
+    minutes_ms: part(3600000, 2400000),
+    photo_units: part(10, 10),
+    video_units: part(2, 1),
+    replayed: false,
+  };
+}
+module.exports = {
+  endpoints,
+  fixtureResponse,
+  orderCommandResponse,
+  orderCommandPath,
+  maskedEmail,
+  maskedPhone,
+  prohibited,
+};

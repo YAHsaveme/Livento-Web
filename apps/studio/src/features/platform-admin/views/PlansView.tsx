@@ -19,7 +19,7 @@ import { useAdminQuery } from "../useAdminQuery";
 const count = (n: number) => n.toLocaleString("vi-VN");
 
 /** Native modal dialog: focus moves in, Escape closes, focus goes back to the button that opened it. */
-function Modal({
+export function Modal({
   id,
   title,
   onClose,
@@ -46,7 +46,10 @@ function Modal({
       ref={ref}
       className="platform-admin__dialog"
       aria-labelledby={id}
-      onClose={onClose}
+      // A stale close event (StrictMode remount) must not close a dialog that is open again.
+      onClose={() => {
+        if (!ref.current?.open) onClose();
+      }}
       onCancel={(e) => {
         if (locked) e.preventDefault();
       }}

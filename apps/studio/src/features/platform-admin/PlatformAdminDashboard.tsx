@@ -81,6 +81,8 @@ import { CreditCostsView } from "./views/CreditCostsView";
 import { MediaOrdersView } from "./views/MediaOrdersView";
 import { createMediaOrdersApi } from "./mediaOrdersApi";
 import { createPlansApi } from "./planAdminApi";
+import { createOrderCommandsApi } from "./orderCommandsApi";
+import { createMockOrderCommandsApi } from "./orderCommandsMock";
 import { createMockPlansApi } from "./planAdminMock";
 import { mockAuditRows } from "./auditRowsMock";
 import { PlansView } from "./views/PlansView";
@@ -595,6 +597,10 @@ export function PlatformAdminDashboard() {
   });
   const mediaOrdersApi = useMemo(
     () => (mock ? createMockMediaOrdersApi() : createMediaOrdersApi(token)),
+    [mock, token],
+  );
+  const orderCommandsApi = useMemo(
+    () => (mock ? createMockOrderCommandsApi() : createOrderCommandsApi(token)),
     [mock, token],
   );
   const plansApi = useMemo(
@@ -1420,6 +1426,8 @@ export function PlatformAdminDashboard() {
             <RevenueView
               state={revenueState}
               orders={revenueOrdersState}
+              orderCommands={orderCommandsApi}
+              onOrdersChanged={refresh}
               plans={revenuePlansState}
               orderFilters={revenueOrdersFilters}
               onOrderFiltersChange={changeRevenueOrdersFilters}
