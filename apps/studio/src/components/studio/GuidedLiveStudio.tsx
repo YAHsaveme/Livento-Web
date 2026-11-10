@@ -520,9 +520,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         );
         return;
       default:
-        setVoiceFeedback(
-          "Chưa nhận ra lệnh đó. Hãy dùng một câu ngắn giống các gợi ý bên dưới.",
-        );
+        setVoiceFeedback("Chưa nhận ra lệnh đó. Hãy dùng một câu ngắn giống các gợi ý bên dưới.");
     }
   }
 
