@@ -182,7 +182,7 @@ export function deliveryPromise(type: OrderType, quantity: number): { hours: 24 
 
 export function deliveryText(type: OrderType, quantity: number): string {
   const { hours } = deliveryPromise(type, quantity);
-  return `Cam kết giao trong ${hours} giờ làm việc. Đồng hồ tạm dừng khi đơn ở trạng thái “Cần bổ sung” và chạy lại khi bạn trả lời.`;
+  return `Cam kết giao trong ${hours} giờ làm việc. Thời gian giao hàng được tính lại từ lúc bạn gửi bổ sung.`;
 }
 
 export const FIX_RULE_TEXT =
@@ -316,6 +316,9 @@ export const hasControlChars = (s: string): boolean => CONTROL_CHARS.test(s);
 export const CONTROL_CHARS_TEXT = "Nội dung có ký tự đặc biệt không hợp lệ. Hãy xóa rồi nhập lại.";
 
 const RATIO = /^[1-9][0-9]?:[1-9][0-9]?$/;
+
+// Common ratios for the dropdown. The API accepts any "W:H" (same RATIO pattern), so "Khác" stays free text.
+export const ASPECT_RATIO_PRESETS = ["1:1", "4:5", "3:4", "9:16", "16:9"] as const;
 
 export function validateOrder(
   type: OrderType,

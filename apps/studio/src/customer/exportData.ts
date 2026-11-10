@@ -77,7 +77,7 @@ export async function exportPaymentsCSV(tenantID: string): Promise<void> {
     const page = await api.request<{
       orders: Array<{
         id: string;
-        plan: string;
+        plan_code: string;
         amount_vnd: number;
         status: string;
         created_at: string;
@@ -91,7 +91,7 @@ export async function exportPaymentsCSV(tenantID: string): Promise<void> {
     for (const row of page.orders)
       rows.push([
         row.id,
-        row.plan,
+        row.plan_code,
         String(row.amount_vnd),
         row.status,
         row.created_at,

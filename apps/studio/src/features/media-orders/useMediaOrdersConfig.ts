@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api";
+import { readConfigWithRetry } from "./configRetry";
 import { OFF_CONFIG, type MediaOrderConfig } from "./model";
 
 // Runtime flag from the API (GET .../media-orders/config), never a hardcoded switch. Any failure = off,
@@ -12,10 +13,12 @@ export function useMediaOrdersConfig(tenantID: string, ready: boolean): MediaOrd
   useEffect(() => {
     if (!ready || !tenantID) return;
     const c = new AbortController();
-    api
-      .getMediaOrderConfig(tenantID, c.signal)
+    readConfigWithRetry(
+      () => api.getMediaOrderConfig(tenantID, c.signal),
+      () => c.signal.aborted,
+    )
       .then((config) => {
-        if (!c.signal.aborted) setState({ key: tenantID, config });
+        if (config) setState({ key: tenantID, config });
       })
       .catch(() => {
         // getMediaOrderConfig already maps failures to off; this only guards a rejected promise (for example a test double).

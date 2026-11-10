@@ -191,3 +191,11 @@ test("a reused order is stale when photo or video units differ, and the warning 
   assert.equal(checkoutOrderDiffers({ ...same, video_units: undefined }, plan), true);
   assert.equal(orderBenefitText(orderUnits(same)), "55 phút, 20 lượt ảnh, 2 lượt video");
 });
+
+test("order plan label uses plan_code and the catalog name, never undefined", async () => {
+  const { orderPlanLabel } = await import("../src/customer/billingText.ts");
+  const plans = [{ code: "pro", name: "Gói Pro" }];
+  assert.equal(orderPlanLabel({ plan_code: "pro" }, plans), "Gói Pro");
+  assert.equal(orderPlanLabel({ plan_code: "old_code" }, plans), "old_code");
+  assert.equal(orderPlanLabel({}, plans), "Gói dịch vụ");
+});

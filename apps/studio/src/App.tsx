@@ -117,6 +117,7 @@ import {
   syncStudioAnalyticsConsent,
 } from "./analytics/productUsage";
 import { ProductsPanel } from "./components/ProductsPanel";
+import { withoutWorkspaceParam } from "./features/media-orders/configRetry";
 import { MediaOrdersPanel } from "./features/media-orders/MediaOrdersPanel";
 import { useMediaOrdersConfig } from "./features/media-orders/useMediaOrdersConfig";
 import {
@@ -673,6 +674,12 @@ function MerchantApp() {
         }
         setActiveTenantID(tenantID);
         window.sessionStorage.setItem("livento.studio.workspace", tenantID);
+        // The payment return link's ?workspace= is spent now; keeping it would pin this workspace on every reload.
+        window.history.replaceState(
+          window.history.state,
+          "",
+          withoutWorkspaceParam(window.location.href),
+        );
         // Essential: Studio cannot open without these. Optional parts load on their own (see
         // runOptional) and never block opening.
         for (const key of ["moderation", "budget", "integrations"] as const)
