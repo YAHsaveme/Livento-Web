@@ -125,6 +125,101 @@ function sessionCosts({ from, to, limit, offset }, scenario) {
     observed_at: to,
   };
 }
+function tenantCosts({ from, to, limit, offset }, scenario) {
+  const none = scenario === "measured-zero" || scenario === "empty";
+  const noFx = scenario === "unknown" || scenario === "unsupported";
+  const partial = { availability: "partial", reason: "kinds_missing", value: null };
+  const avatar = (minutes, cost, revenue, margin) => ({
+    minutes,
+    usd: cost === null ? unk("no_cost_evidence") : usd(cost),
+    known_usd: cost,
+    vnd:
+      cost === null
+        ? unk("avatar_usd_unknown")
+        : noFx
+          ? unk("fx_rate_not_configured")
+          : usd(Math.round(cost * 27500)),
+    revenue_vnd: revenue,
+    margin_pct:
+      cost === null
+        ? unk("avatar_vnd_unknown")
+        : noFx
+          ? unk("avatar_vnd_unknown")
+          : revenue <= 0
+            ? unk("no_paid_revenue_in_window")
+            : usd(margin),
+  });
+  const tenant = (n, plan, a) => ({
+    tenant_id: id(40 + n),
+    plan_code: plan,
+    sessions: 3 + n,
+    live_seconds: { availability: "available", reason: "recorded_source_value", value: 3600 },
+    kinds: {
+      LLM: kind(unk("rate_not_configured"), { events: 3 }, "provider"),
+      TTS: kind(unk("rate_not_configured"), { events: 3 }, "measured"),
+      AVATAR: kind(a.usd, a.minutes === null ? {} : { events: 1, seconds: a.minutes * 60 }, null),
+      LIVEKIT: kind(unk("livekit_usd_not_measured"), {}, null),
+    },
+    total_usd: partial,
+    known_usd: a.known_usd,
+    per_live_minute_usd: unk("total_cost_incomplete"),
+    missing_kinds: ["LLM", "TTS", "LIVEKIT"],
+    avatar: a,
+  });
+  const a1 = avatar(31, 5.89, 399000, 59.4);
+  const a2 = avatar(120, 22.8, 399000, -57.14); // negative margin
+  const a3 = avatar(null, null, 0, 0);
+  const all = none ? [] : [tenant(1, "pro", a1), tenant(2, "pro", a2), tenant(3, null, a3)];
+  return {
+    window: { from, to },
+    rates_version: noFx ? null : "mau-2026-10",
+    currency: "USD",
+    plan_source: "latest_paid_plan_order_before_window_end",
+    fx: noFx
+      ? { usd_vnd: null, status: "not_configured" }
+      : { usd_vnd: 27500, status: "configured" },
+    summary: {
+      sessions: all.length,
+      total_usd: unk("tenants_incomplete"),
+      known_usd: none || noFx ? null : 28.69,
+      per_live_minute_usd: unk("not_computed_for_tenant_aggregate"),
+      by_kind: {
+        LLM: unk("tenants_incomplete"),
+        TTS: unk("tenants_incomplete"),
+        AVATAR: unk("tenants_incomplete"),
+        LIVEKIT: unk("livekit_usd_not_measured"),
+      },
+      margin: unk("plan_price_basis_not_configured"),
+    },
+    by_plan: none
+      ? []
+      : [
+          {
+            plan_code: "none",
+            tenants: 1,
+            sessions: 4,
+            total_usd: unk("kinds_missing"),
+            known_usd: null,
+            avatar: avatar(null, null, 0, 0),
+          },
+          {
+            plan_code: "pro",
+            tenants: 2,
+            sessions: 9,
+            total_usd: partial,
+            known_usd: 28.69,
+            avatar: avatar(151, 28.69, 798000, 1.13),
+          },
+        ],
+    tenants: all.slice(offset, offset + limit),
+    total: all.length,
+    truncated: false,
+    limit,
+    offset,
+    next_offset: offset + limit < all.length ? offset + limit : null,
+    observed_at: to,
+  };
+}
 const endpoints = [
   "dashboard",
   "overview",
@@ -135,6 +230,7 @@ const endpoints = [
   "plans",
   "audit/rows",
   "costs/sessions",
+  "costs/tenants",
   "users",
   "merchants",
   "feedback/summary",
@@ -598,6 +694,7 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
       };
     },
     "costs/sessions": () => sessionCosts({ from, to, limit, offset }, scenario),
+    "costs/tenants": () => tenantCosts({ from, to, limit, offset }, scenario),
     users: () => ({ ...paged, total: zero ? 0 : 26, items: zero ? [] : [customer] }),
     merchants: () => ({
       ...paged,

@@ -9,7 +9,19 @@ import {
   avatarUpperBoundNote,
   usdState,
 } from "../src/features/platform-admin/sessionCostFormat.ts";
-import { readAdminSessionCosts } from "../src/features/platform-admin/client.ts";
+import {
+  readAdminSessionCosts,
+  readAdminTenantCosts,
+} from "../src/features/platform-admin/client.ts";
+import { parseAdminTenantCosts } from "../src/features/platform-admin/tenantCostContracts.ts";
+import {
+  avatarMarginText,
+  avatarUsdText,
+  avatarVndText,
+  minutesText,
+  reasonLabel,
+  vndText,
+} from "../src/features/platform-admin/tenantCostFormat.ts";
 import {
   createSessionCostsQueryState,
   resolveSessionCostsQuery,
@@ -355,4 +367,250 @@ test("session costs UI uses the shared fault cards and renders no raw zero fallb
   assert.match(panel, /Chưa có dữ liệu/);
   assert.doesNotMatch(panel, /\|\| 0|\?\? 0/);
   assert.doesNotMatch(panel, /dangerouslySetInnerHTML/);
+});
+
+// ---- costs/tenants (plan item 3.7) -------------------------------------------------------------------
+
+const ok = (value: number, reason = "recorded_source_value") => ({
+  availability: "available",
+  reason,
+  value,
+});
+const avatarBlock = (over: Record<string, unknown> = {}) => ({
+  minutes: 31,
+  usd: ok(5.89),
+  known_usd: 5.89,
+  vnd: ok(161975),
+  revenue_vnd: 399000,
+  margin_pct: ok(59.4),
+  ...over,
+});
+const tenantRow = (avatar?: object) => ({
+  tenant_id: "82000000-0000-4000-8000-000000000101",
+  plan_code: "pro",
+  sessions: 4,
+  live_seconds: ok(3600),
+  kinds: {
+    LLM: kind(unknown("rate_not_configured")),
+    TTS: kind(unknown("rate_not_configured")),
+    AVATAR: kind(ok(5.89), { events: 1, seconds: 1860 }),
+    LIVEKIT: kind(unknown("livekit_usd_not_measured")),
+  },
+  total_usd: { availability: "partial", reason: "kinds_missing", value: null },
+  known_usd: 5.89,
+  per_live_minute_usd: unknown("total_cost_incomplete"),
+  missing_kinds: ["LLM", "TTS", "LIVEKIT"],
+  ...(avatar ? { avatar } : {}),
+});
+const planRow = (avatar?: object) => ({
+  plan_code: "pro",
+  tenants: 1,
+  sessions: 4,
+  total_usd: { availability: "partial", reason: "kinds_missing", value: null },
+  known_usd: 5.89,
+  ...(avatar ? { avatar } : {}),
+});
+/** `withAvatar` false = the API before PR #168: no fx, no avatar anywhere. */
+const tenantResponse = (withAvatar = true, avatar: object = avatarBlock()) => ({
+  window: { from, to },
+  rates_version: "mau-2026-10",
+  currency: "USD",
+  plan_source: "latest_paid_plan_order_before_window_end",
+  ...(withAvatar ? { fx: { usd_vnd: 27500, status: "configured" } } : {}),
+  summary: response().summary,
+  by_plan: [planRow(withAvatar ? avatar : undefined)],
+  tenants: [tenantRow(withAvatar ? avatar : undefined)],
+  total: 1,
+  truncated: false,
+  limit: 25,
+  offset: 0,
+  next_offset: null,
+  observed_at: to,
+});
+const tenantBad = (mutate: (r: any) => void, withAvatar = true) => {
+  const r: any = tenantResponse(withAvatar);
+  mutate(r);
+  assert.throws(() => parseAdminTenantCosts(r), /INVALID_RESPONSE/);
+};
+
+test("tenant costs: the API before #168 (no fx, no avatar) still parses and shows nothing extra", () => {
+  const data = parseAdminTenantCosts(tenantResponse(false));
+  assert.equal(data.fx, undefined);
+  assert.equal(data.tenants[0].avatar, undefined);
+  assert.equal(data.by_plan[0].avatar, undefined);
+  // Half-upgraded responses are refused: fx without avatar, or avatar without fx.
+  tenantBad((r) => (r.fx = { usd_vnd: 27500, status: "configured" }), false);
+  tenantBad((r) => (r.tenants[0].avatar = avatarBlock()), false);
+  tenantBad((r) => delete r.by_plan[0].avatar);
+});
+
+test("tenant costs: the new shape parses strictly (fx + avatar on every plan and tenant)", () => {
+  const data = parseAdminTenantCosts(tenantResponse());
+  assert.equal(data.fx?.status, "configured");
+  assert.equal(data.tenants[0].avatar?.vnd.value, 161975);
+  assert.equal(data.by_plan[0].avatar?.minutes, 31);
+  // Old strictness is kept: an unknown extra key at any level fails.
+  tenantBad((r) => (r.extra = 1));
+  tenantBad((r) => (r.fx.extra = 1));
+  tenantBad((r) => (r.tenants[0].extra = 1));
+  tenantBad((r) => (r.tenants[0].avatar.extra = 1));
+  tenantBad((r) => (r.by_plan[0].extra = 1));
+  tenantBad((r) => delete r.plan_source);
+  tenantBad((r) => delete r.tenants[0].avatar.margin_pct);
+  // Finite, known semantics.
+  tenantBad((r) => (r.fx.usd_vnd = Number.NaN));
+  tenantBad((r) => (r.fx.usd_vnd = 0));
+  tenantBad((r) => (r.fx.status = "maybe"));
+  tenantBad((r) => (r.tenants[0].avatar.revenue_vnd = -1));
+  tenantBad((r) => (r.tenants[0].avatar.revenue_vnd = null));
+  tenantBad((r) => (r.tenants[0].avatar.minutes = Number.POSITIVE_INFINITY));
+  tenantBad((r) => (r.tenants[0].avatar.usd = ok(-1)));
+  tenantBad((r) => (r.tenants[0].avatar.vnd = { availability: "unknown", reason: "x", value: 0 }));
+  tenantBad((r) => (r.tenants[0].avatar.vnd.reason = "Bad Reason"));
+  tenantBad((r) => (r.tenants[0].avatar.margin_pct.value = Number.NaN));
+  tenantBad((r) => (r.tenants[0].tenant_id = "not-a-uuid"));
+  tenantBad((r) => (r.currency = "VND"));
+  tenantBad((r) => (r.limit = 101));
+});
+
+test("tenant costs: unknown values stay unknown (never 0), minutes may be null, margin may be negative", () => {
+  const unknownAvatar = avatarBlock({
+    minutes: null,
+    usd: unknown("no_cost_evidence"),
+    known_usd: null,
+    vnd: unknown("avatar_usd_unknown"),
+    revenue_vnd: 0,
+    margin_pct: unknown("avatar_vnd_unknown"),
+  });
+  const data = parseAdminTenantCosts(tenantResponse(true, unknownAvatar));
+  assert.equal(data.tenants[0].avatar?.minutes, null);
+  assert.equal(data.tenants[0].avatar?.vnd.value, null);
+  // A negative margin (avatar cost above revenue) is legitimate.
+  const negative = avatarBlock({ margin_pct: ok(-57.14), revenue_vnd: 399000 });
+  assert.equal(
+    parseAdminTenantCosts(tenantResponse(true, negative)).tenants[0].avatar?.margin_pct.value,
+    -57.14,
+  );
+  // ...but other money stays non-negative, and a margin cannot appear without revenue or a VND cost.
+  tenantBad((r) => (r.tenants[0].avatar.usd = ok(-5)));
+  tenantBad((r) => (r.tenants[0].avatar.revenue_vnd = 0));
+  tenantBad((r) => (r.tenants[0].avatar.vnd = unknown("fx_rate_not_configured")));
+  // The session-cost parser keeps refusing a negative margin.
+  const session = response();
+  session.summary.margin = { availability: "available", reason: "x", value: -1 };
+  assert.throws(() => parseAdminSessionCosts(session), /INVALID_RESPONSE/);
+});
+
+test("tenant costs: fx not_configured allows no VND value", () => {
+  const noFx = (r: any) => {
+    r.fx = { usd_vnd: null, status: "not_configured" };
+    const a = avatarBlock({
+      vnd: unknown("fx_rate_not_configured"),
+      margin_pct: unknown("avatar_vnd_unknown"),
+    });
+    r.tenants[0].avatar = a;
+    r.by_plan[0].avatar = a;
+  };
+  const r: any = tenantResponse();
+  noFx(r);
+  const data = parseAdminTenantCosts(r);
+  assert.equal(data.fx?.status, "not_configured");
+  assert.equal(data.fx?.usd_vnd, null);
+  // not_configured with a rate, or configured without one, or a VND figure under not_configured: all refused.
+  tenantBad((x) => {
+    noFx(x);
+    x.fx.usd_vnd = 27500;
+  });
+  tenantBad((x) => (x.fx.usd_vnd = null));
+  tenantBad((x) => {
+    noFx(x);
+    x.tenants[0].avatar.vnd = ok(1000);
+  });
+});
+
+test("tenant costs: client path, query, echoed scope and the 31-day limit", async () => {
+  const seen: string[] = [];
+  globalThis.fetch = async (url, init) => {
+    seen.push(String(url));
+    assert.equal(init?.method, "GET");
+    return Response.json(tenantResponse());
+  };
+  await readAdminTenantCosts(
+    jwt(),
+    { from, to, limit: 25, offset: 0 },
+    new AbortController().signal,
+  );
+  assert.deepEqual(seen, [
+    `/api/v1/platform-admin/costs/tenants?${new URLSearchParams({ from, to, limit: "25", offset: "0" })}`,
+  ]);
+  await assert.rejects(
+    () =>
+      readAdminTenantCosts(
+        jwt(),
+        { from: "2026-08-01T00:00:00.000Z", to, limit: 25, offset: 0 },
+        new AbortController().signal,
+      ),
+    /INVALID_QUERY/,
+  );
+  await assert.rejects(
+    () =>
+      readAdminTenantCosts(
+        jwt(),
+        { from, to, limit: 25, offset: 25 },
+        new AbortController().signal,
+      ),
+    /MISMATCHED_RESPONSE_SCOPE/,
+  );
+});
+
+test("tenant costs: formatting never turns unknown into 0 and labels the reasons", () => {
+  const unknownAvatar = avatarBlock({
+    minutes: null,
+    usd: unknown("no_cost_evidence"),
+    known_usd: null,
+    vnd: unknown("fx_rate_not_configured"),
+    revenue_vnd: 0,
+    margin_pct: unknown("no_paid_revenue_in_window"),
+  }) as any;
+  assert.equal(minutesText(null), "Không rõ");
+  assert.equal(minutesText(31), "31 phút");
+  assert.match(avatarVndText(unknownAvatar), /^Không rõ \(chưa cấu hình tỷ giá\)$/);
+  assert.match(avatarMarginText(unknownAvatar), /^Không rõ \(chưa có doanh thu trong kỳ\)$/);
+  assert.match(avatarUsdText(unknownAvatar), /^Không rõ/);
+  assert.equal(avatarMarginText(avatarBlock({ margin_pct: ok(-57.14) }) as any), "-57,14%");
+  assert.equal(avatarMarginText(avatarBlock({ margin_pct: ok(0) }) as any), "0%");
+  assert.match(vndText(161975), /^161\.975 VND$/);
+  assert.match(
+    avatarUsdText(
+      avatarBlock({
+        usd: { availability: "partial", reason: "tenants_incomplete", value: null },
+        known_usd: 2.5,
+      }) as any,
+    ),
+    /Không rõ \(có khách chưa đủ dữ liệu, đã biết 2,50 USD\)/,
+  );
+  // An unrecognised reason falls back to a generic label instead of leaking the raw code.
+  assert.equal(reasonLabel("something_new"), "chưa có dữ liệu");
+  assert.match(
+    avatarUsdText(avatarBlock({ usd: unknown("avatar_usd_unknown") }) as any),
+    /chưa tính được/,
+  );
+});
+
+test("tenant costs UI: wired into the navigation, honest copy, no legacy word, accessible tables", () => {
+  const read = (p: string) =>
+    readFileSync(new URL(`../src/features/platform-admin/${p}`, import.meta.url), "utf8");
+  const panel = read("views/TenantCostsPanel.tsx");
+  const format = read("tenantCostFormat.ts");
+  assert.match(read("AdminNavigation.tsx"), /\["cost-tenants", "Chi phí theo gói & khách"\]/);
+  assert.match(read("PlatformAdminDashboard.tsx"), /activeView === "cost-tenants"/);
+  assert.match(format, /Biên lợi nhuận chỉ trừ chi phí avatar \(cận trên\)/);
+  assert.match(format, /Chưa cấu hình tỷ giá: chi phí VND không rõ/);
+  for (const label of ["Phút avatar", "Chi phí avatar", "Doanh thu (VND)", "Biên lợi nhuận (%)"])
+    assert.ok(panel.includes(label), label);
+  for (const source of [panel, format, read("tenantCostContracts.ts")])
+    assert.doesNotMatch(source, /credit/i);
+  assert.match(panel, /<DataTable/);
+  assert.match(panel, /caption=/);
+  assert.doesNotMatch(panel, /dangerouslySetInnerHTML|\|\| 0|\?\? 0/);
 });

@@ -5,6 +5,11 @@ import {
   type SessionCostsQuery,
 } from "./sessionCostContracts.ts";
 import {
+  parseAdminTenantCosts,
+  type AdminTenantCosts,
+  type TenantCostsQuery,
+} from "./tenantCostContracts.ts";
+import {
   creditUUID,
   parseCreditCommand,
   parseCreditInput,
@@ -270,6 +275,7 @@ for (const path of [
   "revenue/orders",
   "revenue/plans",
   "costs/sessions",
+  "costs/tenants",
   "users",
   "merchants",
   "feedback/summary",
@@ -882,4 +888,20 @@ export async function setAvatarStatus(
   if (avatar.id !== id.toLowerCase() || avatar.status !== body.status)
     throw new Error("MISMATCHED_RESPONSE_SCOPE");
   return avatar;
+}
+export async function readAdminTenantCosts(
+  token: string,
+  query: TenantCostsQuery,
+  signal: AbortSignal,
+): Promise<AdminTenantCosts> {
+  const data = await adminRead(
+    token,
+    "costs/tenants",
+    operationalQueryString(query),
+    signal,
+    parseAdminTenantCosts,
+  );
+  assertWindow(data.window, query);
+  assertPage(data, query);
+  return data;
 }

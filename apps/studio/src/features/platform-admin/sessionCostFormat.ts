@@ -1,6 +1,6 @@
 import type { CostMeasured } from "./sessionCostContracts.ts";
 
-const reasonText: Record<string, string> = {
+export const reasonText: Record<string, string> = {
   no_cost_evidence: "chưa có số đo",
   rate_not_configured: "chưa cấu hình đơn giá",
   usage_missing: "nhà cung cấp chưa báo số lượng",

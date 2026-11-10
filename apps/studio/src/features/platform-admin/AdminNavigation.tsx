@@ -15,6 +15,7 @@ export const adminNavigationItems = [
   ["tts-endpoint", "Máy chủ giọng nói"],
   ["notifications", "Thông báo"],
   ["credit-costs", "Ví & chi phí"],
+  ["cost-tenants", "Chi phí theo gói & khách"],
   ["avatars", "Avatar"],
   ["account", "Mật khẩu quản trị"],
   ["authoring-settings", "Cấu hình kịch bản"],
@@ -60,7 +61,7 @@ export const adminNavigationGroups = [
     label: "Vận hành",
     items: pick("livestream", "live-sessions", "tts-endpoint", "ai-quality", "notifications"),
   },
-  { id: "credit", label: null, items: pick("credit-costs") },
+  { id: "credit", label: null, items: pick("credit-costs", "cost-tenants") },
   {
     id: "system",
     label: "Hệ thống",

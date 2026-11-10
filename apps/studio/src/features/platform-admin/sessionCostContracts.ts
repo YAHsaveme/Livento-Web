@@ -60,17 +60,18 @@ export interface SessionCostsQuery {
   offset: number;
 }
 
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const reasonRE = /^[a-z_]{1,64}$/;
-const rec = (v: unknown): v is Record<string, unknown> =>
+export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export const reasonRE = /^[a-z_]{1,64}$/;
+export const rec = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
-const exact = (v: Record<string, unknown>, keys: readonly string[]) =>
+export const exact = (v: Record<string, unknown>, keys: readonly string[]) =>
   Object.keys(v).length === keys.length && keys.every((k) => k in v);
-const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
-const int = (v: unknown): v is number => num(v) && Number.isInteger(v);
-const nullable = (check: (v: unknown) => boolean) => (v: unknown) => v === null || check(v);
+export const num = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0;
+export const int = (v: unknown): v is number => num(v) && Number.isInteger(v);
+export const nullable = (check: (v: unknown) => boolean) => (v: unknown) => v === null || check(v);
 
-function measured(v: unknown): v is CostMeasured {
+export function measured(v: unknown): v is CostMeasured {
   if (!rec(v) || !exact(v, ["availability", "reason", "value"])) return false;
   if (typeof v.reason !== "string" || !reasonRE.test(v.reason)) return false;
   if (v.availability === "available") return num(v.value);
@@ -89,7 +90,7 @@ function quantities(v: unknown): v is CostQuantities {
     nullable(num)(v.seconds)
   );
 }
-function kindValue(v: unknown): v is CostKindValue {
+export function kindValue(v: unknown): v is CostKindValue {
   if (!rec(v) || !exact(v, ["availability", "reason", "value", "quantities", "usage_source"]))
     return false;
   return (
@@ -99,7 +100,7 @@ function kindValue(v: unknown): v is CostKindValue {
       (typeof v.usage_source === "string" && /^[a-z,]{1,64}$/.test(v.usage_source)))
   );
 }
-function byKind(v: unknown, check: (x: unknown) => boolean): boolean {
+export function byKind(v: unknown, check: (x: unknown) => boolean): boolean {
   return rec(v) && exact(v, costKinds) && costKinds.every((k) => check(v[k]));
 }
 function session(v: unknown): v is SessionCost {
@@ -131,7 +132,7 @@ function session(v: unknown): v is SessionCost {
     new Set(v.missing_kinds).size === v.missing_kinds.length
   );
 }
-function summary(v: unknown): v is SessionCostSummary {
+export function summary(v: unknown): v is SessionCostSummary {
   return (
     rec(v) &&
     exact(v, ["sessions", "total_usd", "known_usd", "per_live_minute_usd", "by_kind", "margin"]) &&
