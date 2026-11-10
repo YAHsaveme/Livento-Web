@@ -357,3 +357,12 @@ export function orderLookupErrorView(error: unknown, retryHref: string): OrderVi
     poll: false,
   };
 }
+
+/** Order rows carry only `plan_code` (older code read a `plan` field that the API never sent, showing "undefined"). */
+export function orderPlanLabel(
+  order: { plan_code?: string; plan?: string },
+  plans: ReadonlyArray<Pick<ServicePlan, "code" | "name">>,
+): string {
+  const code = order.plan_code || order.plan || "";
+  return plans.find((plan) => plan.code === code)?.name || code || "Gói dịch vụ";
+}

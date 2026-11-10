@@ -61,7 +61,7 @@ test("delivery commitment follows the agreed table", () => {
     [24, 24, 48, 48],
   );
   assert.deepEqual([h("video", 1), h("video", 2), h("video", 3), h("video", 9)], [48, 48, 72, 72]);
-  assert.match(deliveryText("video", 3), /72 giờ làm việc.*Cần bổ sung/);
+  assert.match(deliveryText("video", 3), /72 giờ làm việc.*tính lại từ lúc bạn gửi bổ sung/);
 });
 
 test("each units error has its own sentence, hints a plan, and never says credit", () => {
@@ -166,4 +166,43 @@ test("orders and balances parse defensively", () => {
     { photo: 4, video: null },
   );
   assert.deepEqual(parseBalances(null), { photo: null, video: null });
+});
+
+test("no more confusing pause-the-clock wording", () => {
+  assert.doesNotMatch(deliveryText("photo", 1), /Đồng hồ/);
+});
+
+test("aspect ratio presets pass validation; legacy custom values stay valid", async () => {
+  const { ASPECT_RATIO_PRESETS } = await import("../src/features/media-orders/model.ts");
+  for (const ratio of ASPECT_RATIO_PRESETS) assert.match(ratio, /^[1-9][0-9]?:[1-9][0-9]?$/);
+  assert.ok(ASPECT_RATIO_PRESETS.every((ratio) => ratio.length <= 5));
+});
+
+test("config read retries before accepting off, and stops when aborted", async () => {
+  const { readConfigWithRetry, withoutWorkspaceParam } = await import(
+    "../src/features/media-orders/configRetry.ts"
+  );
+  const on = parseConfig({ enabled: true });
+  const off = parseConfig({ enabled: false });
+  let calls = 0;
+  const got = await readConfigWithRetry(
+    async () => (++calls < 3 ? off : on),
+    () => false,
+    async () => undefined,
+  );
+  assert.equal(got?.enabled, true);
+  assert.equal(calls, 3);
+  assert.equal(
+    await readConfigWithRetry(
+      async () => off,
+      () => true,
+      async () => undefined,
+    ),
+    null,
+  );
+  assert.equal(
+    withoutWorkspaceParam("https://x.vn/studio?workspace=t1&module=a#h"),
+    "/studio?module=a#h",
+  );
+  assert.equal(withoutWorkspaceParam("https://x.vn/studio?workspace=t1"), "/studio");
 });

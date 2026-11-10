@@ -2,15 +2,16 @@ import { FileText } from "lucide-react";
 import { Panel } from "./common";
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { creditGrantText } from "../customer/billingText";
-import type { PaymentOrder } from "../customer/types";
+import { customerApi } from "../customer/api";
+import { creditGrantText, orderPlanLabel } from "../customer/billingText";
+import type { PaymentOrder, ServicePlan } from "../customer/types";
 import { formatVND } from "../customer/format";
 import { downloadOwnData } from "../customer/download";
 import { exportPaymentsCSV, exportWorkspaceData } from "../customer/exportData";
 
 type Order = {
   id: string;
-  plan: string;
+  plan_code: string;
   amount_vnd: number;
   status: PaymentOrder["status"];
   created_at: string;
@@ -37,6 +38,13 @@ export function BillingHistory({
   const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState<Page | null>(null);
   const [error, setError] = useState("");
+  const [plans, setPlans] = useState<ServicePlan[]>([]);
+  useEffect(() => {
+    // Names are cosmetic: if the catalogs fail, rows fall back to the plan code.
+    void Promise.all([customerApi.listPlans(), customerApi.listTopups()])
+      .then(([a, b]) => setPlans([...a, ...b]))
+      .catch(() => undefined);
+  }, []);
   const [notice, setNotice] = useState("");
   const [downloading, setDownloading] = useState(false);
   useEffect(() => {
@@ -108,7 +116,7 @@ export function BillingHistory({
                 {page.orders.map((order) => (
                   <li key={order.id}>
                     <strong>
-                      {order.plan} · {formatVND(order.amount_vnd)}
+                      {orderPlanLabel(order, plans)} · {formatVND(order.amount_vnd)}
                     </strong>
                     <p>
                       {labels[order.status] || "Trạng thái chưa xác định"} ·{" "}

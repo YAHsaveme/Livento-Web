@@ -37,6 +37,7 @@ import {
   type OrderForm,
   type OrderType,
   type UnitBalances,
+  ASPECT_RATIO_PRESETS,
 } from "./model";
 
 type Tab = "photo" | "video" | "orders" | "info";
@@ -248,6 +249,7 @@ function OrderFormView({
   const [quantity, setQuantity] = useState(1);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirming, setConfirming] = useState(false);
+  const [ratioOther, setRatioOther] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const keyRef = useRef<{ key: string; body: string } | null>(null);
@@ -368,9 +370,38 @@ function OrderFormView({
           </Field>
         </>
       )}
-      <Field label="Tỉ lệ khung (ví dụ 1:1, 4:5, 9:16)" error={errors.aspect_ratio}>
-        <input type="text" value={form.aspect_ratio} maxLength={5} onChange={set("aspect_ratio")} />
+      <Field label="Tỉ lệ khung" error={errors.aspect_ratio}>
+        <select
+          value={
+            ratioOther || !(ASPECT_RATIO_PRESETS as readonly string[]).includes(form.aspect_ratio)
+              ? "other"
+              : form.aspect_ratio
+          }
+          onChange={(e) => {
+            const value = e.target.value;
+            setConfirming(false);
+            setRatioOther(value === "other");
+            if (value !== "other") setForm((f) => ({ ...f, aspect_ratio: value }));
+          }}
+        >
+          {ASPECT_RATIO_PRESETS.map((ratio) => (
+            <option key={ratio} value={ratio}>
+              {ratio}
+            </option>
+          ))}
+          <option value="other">Khác</option>
+        </select>
       </Field>
+      {(ratioOther || !(ASPECT_RATIO_PRESETS as readonly string[]).includes(form.aspect_ratio)) && (
+        <Field label="Nhập tỉ lệ khác (ví dụ 2:3)">
+          <input
+            type="text"
+            value={form.aspect_ratio}
+            maxLength={5}
+            onChange={set("aspect_ratio")}
+          />
+        </Field>
+      )}
       <Field label="Mô tả phong cách mong muốn (không bắt buộc)">
         <textarea
           rows={3}
@@ -945,7 +976,7 @@ function InfoView({ config }: { config: MediaOrderConfig }) {
             Video 1 đến 2 video: giao trong 48 giờ làm việc. Từ 3 video trở lên: 72 giờ làm việc
             (mỗi đơn tối đa {config.maxVideoQuantity} video).
           </li>
-          <li>Đồng hồ tạm dừng khi đơn ở trạng thái “Cần bổ sung” và chạy lại khi bạn trả lời.</li>
+          <li>Thời gian giao hàng được tính lại từ lúc bạn gửi bổ sung.</li>
           <li>
             Mỗi đơn được sửa lỗi 1 lần trong vòng {config.fixWindowDays} ngày kể từ khi giao, với
             lỗi khách quan, không trừ thêm lượt.
