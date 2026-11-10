@@ -44,8 +44,7 @@ import {
   RIGHTS_TEXT,
   UPDATING_TEXT,
   RISK_WARNING_TEXT,
-  SCRIPT_MAX,
-  SCRIPT_MIN,
+  onlyServerOptions,
   applyPlacement,
   applyPurpose,
   buildCreateBody,
@@ -248,7 +247,10 @@ export function OrderFormView({
       <ChoiceField
         label="Ngành hàng"
         value={form.product_type}
-        options={CATEGORIES.map((c) => ({ code: c, label: c }))}
+        options={(config.categories.length ? config.categories : CATEGORIES).map((c) => ({
+          code: c,
+          label: c,
+        }))}
         onChange={(v) => {
           // Đổi ngành: bỏ cách thể hiện không còn hợp lệ (ba kiểu riêng của thời trang).
           const keep = presentationOptions(v, config).some(
@@ -313,7 +315,11 @@ export function OrderFormView({
         legend="Cách thể hiện sản phẩm"
         required={isFashion(form.product_type, config)}
         value={form.presentation_type}
-        options={presentationOptions(form.product_type, config)}
+        options={onlyServerOptions(
+          config,
+          "presentation_type",
+          presentationOptions(form.product_type, config),
+        )}
         onChange={(v) => patch({ presentation_type: v })}
         error={errors.presentation_type}
       />
@@ -403,7 +409,7 @@ export function OrderFormView({
           <ChoiceField
             label="Loại ảnh cần"
             value={form.image_role}
-            options={IMAGE_ROLES_UI}
+            options={onlyServerOptions(config, "image_role", IMAGE_ROLES_UI)}
             onChange={(v) =>
               patch({ image_role: v, ...(v === "mixed" ? { mix: evenSplit(quantity) } : {}) })
             }
@@ -432,7 +438,7 @@ export function OrderFormView({
             legend="Kiểu video"
             required
             value={form.video_type}
-            options={VIDEO_TYPES}
+            options={onlyServerOptions(config, "video_type", VIDEO_TYPES)}
             onChange={(v) => patch({ video_type: v })}
           />
           {form.video_type === "demo" && (
@@ -448,7 +454,7 @@ export function OrderFormView({
       <ChoiceCards
         legend="Phong cách"
         value={styleValue}
-        options={STYLE_PRESETS.map((s) => ({
+        options={onlyServerOptions(config, "style_preset", STYLE_PRESETS).map((s) => ({
           code: s.code,
           label: s.label,
           hint: s.hint,
@@ -462,7 +468,7 @@ export function OrderFormView({
           <ChoiceField
             label="Âm thanh"
             value={form.audio_mode}
-            options={AUDIO_MODES}
+            options={onlyServerOptions(config, "audio_mode", AUDIO_MODES)}
             onChange={(v) => patch({ audio_mode: v })}
           />
           {hasAudioMusic(form) && (
@@ -478,26 +484,26 @@ export function OrderFormView({
               <ChoiceField
                 label="Giọng đọc"
                 value={form.voice}
-                options={VOICES_UI}
+                options={onlyServerOptions(config, "voice", VOICES_UI)}
                 onChange={(v) => patch({ voice: v })}
               />
               <ChoiceCards
                 legend="Lời thoại"
                 required
                 value={form.script_mode}
-                options={SCRIPT_MODES}
+                options={onlyServerOptions(config, "script_mode", SCRIPT_MODES)}
                 onChange={(v) => patch({ script_mode: v })}
               />
               {showCustomScript(form) && (
                 <Field
                   label="Nội dung lời thoại"
-                  hint={`Từ ${SCRIPT_MIN} đến ${SCRIPT_MAX} ký tự, vừa cho video 15 giây (đang ${[...form.script_text.trim()].length}).`}
+                  hint={`Từ ${config.scriptMin} đến ${config.scriptMax} ký tự, vừa cho video 15 giây (đang ${[...form.script_text.trim()].length}).`}
                   error={errors.script_text}
                 >
                   <textarea
                     rows={4}
                     value={form.script_text}
-                    maxLength={SCRIPT_MAX + 50}
+                    maxLength={config.scriptMax + 50}
                     onChange={set("script_text")}
                   />
                 </Field>
@@ -591,7 +597,7 @@ export function OrderFormView({
               <ChoiceField
                 label="Cảnh mở đầu"
                 value={form.opening_style}
-                options={OPENING_STYLES}
+                options={onlyServerOptions(config, "opening_style", OPENING_STYLES)}
                 onChange={(v) => patch({ opening_style: v })}
               />
               <Field label="Ghi chú cảnh mở đầu" error={errors.opening_scene}>
@@ -611,7 +617,7 @@ export function OrderFormView({
               <ChoiceField
                 label="Kêu gọi cuối video"
                 value={form.cta_type}
-                options={CTA_TYPES}
+                options={onlyServerOptions(config, "cta_type", CTA_TYPES)}
                 onChange={(v) => patch({ cta_type: v })}
               />
               {showCtaText(form) && (

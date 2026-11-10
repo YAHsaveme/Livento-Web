@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   ASPECT_RATIO_PRESETS,
   FALLBACK_ASPECT_DEFAULTS,
+  onlyServerOptions,
   MUSIC_NOTE,
   QUANTITY_NOTE,
   RIGHTS_TEXT,
@@ -69,8 +70,11 @@ test("config: form_version, fashion list, units and aspect defaults come from th
     fashion_categories: ["Thời trang", "Giày dép"],
     units_per_item: { photo: 2, video: 3 },
     aspect_defaults: {
-      photo: { facebook: [{ placement: "story", aspect_ratio: "9:16" }], web: { banner: "16:9" } },
-      video: { facebook: [{ placement: "feed", aspect_ratio: "bad" }] },
+      facebook: {
+        photo: [{ placement: "story", aspect_ratio: "9:16" }],
+        video: [{ placement: "feed", aspect_ratio: "bad" }],
+      },
+      web: { photo: [{ placement: "banner", aspect_ratio: "16:9" }] },
     },
   });
   assert.deepEqual(c.fashionCategories, ["Thời trang", "Giày dép"]);
@@ -590,4 +594,273 @@ test("customer text never says credit and the update notice matches Anh's wordin
     RIGHTS_TEXT,
     /^Tôi có quyền sử dụng ảnh, logo, ảnh mẫu đã tải lên và chịu trách nhiệm/,
   );
+});
+
+// The /config body exactly as the API builds it (cmd/customer-service/internal/domain/media_form_v2.go MediaFormConfig +
+// delivery/http/media_orders.go mediaConfig, API main 9b94e47): purpose -> order type -> rows, upload_kinds with content_types maps.
+const API_CONFIG = {
+  enabled: true,
+  form_version: 2,
+  fashion_categories: ["Thời trang"],
+  categories: [
+    "Thời trang",
+    "Mỹ phẩm, làm đẹp",
+    "Đồ gia dụng, nhà bếp",
+    "Điện tử, phụ kiện",
+    "Thực phẩm, đồ uống",
+    "Mẹ và bé",
+    "Nội thất, trang trí",
+    "Thể thao, sức khỏe",
+    "Khác",
+  ],
+  aspect_defaults: {
+    shopee: {
+      photo: [{ placement: "listing", aspect_ratio: "1:1" }],
+      video: [{ placement: "listing", aspect_ratio: "9:16" }],
+    },
+    tiktok: {
+      photo: [{ placement: "listing", aspect_ratio: "1:1" }],
+      video: [{ placement: "listing", aspect_ratio: "9:16" }],
+    },
+    facebook: {
+      photo: [
+        { placement: "feed", aspect_ratio: "4:5" },
+        { placement: "story", aspect_ratio: "9:16" },
+        { placement: "banner", aspect_ratio: "16:9" },
+      ],
+      video: [
+        { placement: "feed", aspect_ratio: "4:5" },
+        { placement: "story", aspect_ratio: "9:16" },
+      ],
+    },
+    web: {
+      photo: [
+        { placement: "listing", aspect_ratio: "1:1" },
+        { placement: "banner", aspect_ratio: "16:9" },
+      ],
+      video: [
+        { placement: "listing", aspect_ratio: "1:1" },
+        { placement: "banner", aspect_ratio: "16:9" },
+      ],
+    },
+    ads: {
+      photo: [
+        { placement: "feed", aspect_ratio: "4:5" },
+        { placement: "story", aspect_ratio: "9:16" },
+        { placement: "banner", aspect_ratio: "16:9" },
+      ],
+      video: [
+        { placement: "feed", aspect_ratio: "4:5" },
+        { placement: "story", aspect_ratio: "9:16" },
+      ],
+    },
+    other: {
+      photo: [
+        { placement: "listing", aspect_ratio: "1:1" },
+        { placement: "feed", aspect_ratio: "4:5" },
+        { placement: "story", aspect_ratio: "9:16" },
+        { placement: "banner", aspect_ratio: "16:9" },
+      ],
+      video: [
+        { placement: "listing", aspect_ratio: "1:1" },
+        { placement: "feed", aspect_ratio: "4:5" },
+        { placement: "story", aspect_ratio: "9:16" },
+        { placement: "banner", aspect_ratio: "16:9" },
+      ],
+    },
+  },
+  units_per_item: { photo: 1, video: 1 },
+  script_min_chars: 20,
+  script_max_chars: 250,
+  max_extra_inputs: 5,
+  upload_kinds: {
+    product: {
+      content_types: { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" },
+      max_bytes: 10485760,
+    },
+    reference: {
+      content_types: { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" },
+      max_bytes: 10485760,
+    },
+    logo: { content_types: { "image/png": "png" }, max_bytes: 5242880 },
+    reference_video: {
+      content_types: { "video/mp4": "mp4", "video/quicktime": "mov" },
+      max_bytes: 104857600,
+    },
+  },
+  options: {
+    presentation_type: [
+      "product_only",
+      "hands",
+      "model_female",
+      "model_male",
+      "team_choice",
+      "mannequin",
+      "flat_lay",
+      "hanger",
+    ],
+    style_preset: [
+      "white_clean",
+      "bright_modern",
+      "warm_cozy",
+      "luxury_dark",
+      "pastel_cute",
+      "natural_outdoor",
+      "team_choice",
+    ],
+    video_type: ["intro", "demo", "creative_ad", "closeup", "team_choice"],
+    opening_style: [
+      "problem_solution",
+      "feature_first",
+      "before_after",
+      "unboxing_closeup",
+      "lifestyle_use",
+      "team_choice",
+    ],
+    audio_mode: ["silent", "music_only", "voiceover_music", "voiceover_only"],
+    cta_type: [
+      "buy_now",
+      "message_shop",
+      "follow_shop",
+      "see_more",
+      "promo",
+      "custom",
+      "none",
+      "team_choice",
+    ],
+    voice: [
+      "female_north",
+      "female_south",
+      "male_north",
+      "male_south",
+      "team_choice",
+      "none",
+      "female",
+      "male",
+      "ai_choose",
+    ],
+    image_role: ["cover", "detail", "lifestyle", "mixed", "banner"],
+    script_mode: ["team_writes", "customer_provides"],
+  },
+  max_photo_quantity: 10,
+  max_video_quantity: 10,
+  max_photo_inputs: 10,
+  max_video_inputs: 5,
+  max_input_bytes: 10485760,
+  input_content_types: ["image/jpeg", "image/png", "image/webp"],
+  fix_window_days: 7,
+  retention_days: 30,
+};
+
+test("contract: the API /config body parses into every field the form uses", () => {
+  const c = parseConfig(API_CONFIG);
+  assert.equal(c.enabled, true);
+  assert.equal(c.formVersion, 2);
+  assert.deepEqual(c.fashionCategories, ["Thời trang"]);
+  assert.equal(c.categories.length, 9);
+  assert.deepEqual(c.unitsPerItem, { photo: 1, video: 1 });
+  assert.deepEqual([c.scriptMin, c.scriptMax, c.maxExtraInputs], [20, 250, 5]);
+  assert.deepEqual(
+    [c.maxPhotoQuantity, c.maxVideoQuantity, c.maxPhotoInputs, c.maxVideoInputs],
+    [10, 10, 10, 5],
+  );
+  assert.deepEqual(c.uploadKinds.logo, { types: ["image/png"], maxBytes: 5242880 });
+  assert.deepEqual(c.uploadKinds.reference_video.types, ["video/mp4", "video/quicktime"]);
+  assert.equal(c.options.video_type.length, 5);
+  // purpose -> type orientation: every row the server sent is read, and it equals the built-in fallback table
+  assert.deepEqual(c.aspectDefaults, FALLBACK_ASPECT_DEFAULTS);
+  assert.deepEqual(
+    placementsFor(c, "video", "facebook").map((r) => r.placement),
+    ["feed", "story"],
+  );
+  assert.deepEqual(
+    placementsFor(c, "photo", "other").map((r) => r.aspect_ratio),
+    ["1:1", "4:5", "9:16", "16:9"],
+  );
+  // the old (type -> purpose) shape is NOT what the API sends; it must not be read as data
+  const wrong = parseConfig({
+    ...API_CONFIG,
+    aspect_defaults: { photo: { facebook: [{ placement: "banner", aspect_ratio: "16:9" }] } },
+  });
+  assert.deepEqual(wrong.aspectDefaults, FALLBACK_ASPECT_DEFAULTS);
+  // server upload kinds drive the slot checks
+  assert.equal(fileTypeError("video/mp4", 100 * 1048576, c, "reference_video"), null);
+  assert.ok(fileTypeError("video/mp4", 100 * 1048576 + 1, c, "reference_video"));
+  // option filter: only codes the server lists are offered
+  const narrowed = parseConfig({ ...API_CONFIG, options: { video_type: ["intro", "demo"] } });
+  assert.deepEqual(
+    onlyServerOptions(narrowed, "video_type", [
+      { code: "intro" },
+      { code: "demo" },
+      { code: "closeup" },
+    ]).map((o) => o.code),
+    ["intro", "demo"],
+  );
+  assert.equal(onlyServerOptions(c, "unknown_key", [{ code: "a" }]).length, 1);
+  // script limits come from the server
+  const v = base("video", {
+    audio_mode: "voiceover_only",
+    script_mode: "customer_provides",
+    script_text: "x".repeat(30),
+  });
+  const tight = parseConfig({ ...API_CONFIG, script_max_chars: 25 });
+  assert.ok(validateOrder("video", v, 1, { fileCount: 1, files: files() }, tight).script_text);
+  assert.equal(
+    validateOrder("video", v, 1, { fileCount: 1, files: files() }, c).script_text,
+    undefined,
+  );
+});
+
+test("contract: a v2 body only carries keys the API form struct declares", () => {
+  // formV2 json tags in media_form_v2.go (unknown keys are rejected by DisallowUnknownFields)
+  const declared = new Set(
+    "form_version rights_confirmed product_name product_type selling_points colors_materials product_size presentation_type purpose placement aspect_ratio primary_file_id min_input_side_px style_preset reference_file_ids reference_urls style_notes overlay_text overlay_position logo_mode logo_file_id avoid_options customer_notes image_role mix_allocation duration_seconds video_type opening_style opening_scene pace audio_mode music voice script_mode script_text subtitles cta_type cta reference_video_file_id risk_flags background lighting tone model_type key_message must_keep_notes must_avoid_notes voiceover_or_text input_angles".split(
+      " ",
+    ),
+  );
+  const full = files({
+    product: ["a", "b"],
+    reference: ["r"],
+    logo: "l",
+    referenceVideo: "v",
+    minInputSidePx: 800,
+  });
+  for (const t of ["photo", "video"] as const) {
+    const f = base(t, {
+      presentation_type: "model_female",
+      primary_file_id: "a",
+      overlay_text: "x",
+      logo_on: true,
+      reference_url: "https://a.vn",
+      style_notes: "n",
+      customer_notes: "c",
+      avoid_options: ["heavy_effects"],
+      image_role: "mixed",
+      mix: { cover: 1, detail: 1, lifestyle: 0 },
+      audio_mode: "voiceover_music",
+      script_mode: "customer_provides",
+      script_text: "x".repeat(30),
+      cta_type: "promo",
+      cta: "c",
+      opening_scene: "o",
+      product_size: "s",
+    });
+    const form = buildCreateBody(t, f, 2, full, cfg).form as Record<string, unknown>;
+    for (const k of Object.keys(form)) assert.ok(declared.has(k), k);
+    // keys the API refuses from a client must never be sent
+    for (const k of [
+      "risk_flags",
+      "duration_seconds",
+      "key_message",
+      "background",
+      "lighting",
+      "tone",
+      "model_type",
+      "must_keep_notes",
+      "must_avoid_notes",
+      "voiceover_or_text",
+      "input_angles",
+    ])
+      assert.ok(!(k in form), k);
+  }
 });

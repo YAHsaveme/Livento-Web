@@ -49,6 +49,12 @@ export interface MediaOrderConfig {
   fashionCategories: string[];
   aspectDefaults: AspectDefaults;
   unitsPerItem: { photo: number; video: number };
+  categories: string[];
+  options: Record<string, string[]>; // server option lists; the form shows only these codes
+  uploadKinds: Record<string, { types: string[]; maxBytes: number }>;
+  maxExtraInputs: number;
+  scriptMin: number;
+  scriptMax: number;
 }
 
 export interface MediaFile {
@@ -138,31 +144,44 @@ export const OFF_CONFIG: MediaOrderConfig = {
   fashionCategories: ["Thời trang"],
   aspectDefaults: FALLBACK_ASPECT_DEFAULTS,
   unitsPerItem: { photo: 1, video: 1 },
+  categories: [],
+  options: {},
+  uploadKinds: {},
+  maxExtraInputs: 5,
+  scriptMin: 20,
+  scriptMax: 250,
 };
 
-// aspect_defaults: { photo|video: { purpose: [{placement, aspect_ratio}, ...] } }; mục đầu là mặc định.
-// Dạng { placement: "ratio" } cũng nhận. Thiếu hoặc sai dạng thì dùng bảng dự phòng.
+// aspect_defaults (API media_form_v2.go placementMatrix): { purpose: { photo|video: [{placement, aspect_ratio}, ...] } };
+// the first row is the default. A missing or malformed purpose falls back to the built-in table.
 function parseAspectDefaults(raw: unknown): AspectDefaults {
   const out: AspectDefaults = { photo: {}, video: {} };
   for (const type of ["photo", "video"] as const) {
-    const byPurpose = isObj(raw) && isObj(raw[type]) ? (raw[type] as Record<string, unknown>) : {};
-    for (const [purpose, list] of Object.entries(byPurpose)) {
-      const rows: PlacementDefault[] = Array.isArray(list)
-        ? list
-            .filter(isObj)
-            .map((r) => ({ placement: str(r.placement), aspect_ratio: str(r.aspect_ratio) }))
-        : isObj(list)
-          ? Object.entries(list).map(([placement, ratio]) => ({
-              placement,
-              aspect_ratio: str(ratio),
-            }))
-          : [];
-      const good = rows.filter((r) => r.placement && aspectRatioError(r.aspect_ratio) === null);
-      if (good.length) out[type][purpose] = good;
-    }
+    if (isObj(raw))
+      for (const [purpose, byType] of Object.entries(raw)) {
+        const list = isObj(byType) ? byType[type] : null;
+        const good = (Array.isArray(list) ? list : [])
+          .filter(isObj)
+          .map((r) => ({ placement: str(r.placement), aspect_ratio: str(r.aspect_ratio) }))
+          .filter((r) => r.placement && aspectRatioError(r.aspect_ratio) === null);
+        if (good.length) out[type][purpose] = good;
+      }
     for (const [purpose, rows] of Object.entries(FALLBACK_ASPECT_DEFAULTS[type]))
       out[type][purpose] ??= rows;
   }
+  return out;
+}
+
+const strList = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+
+// upload_kinds: { kind: { content_types: { mime: ext }, max_bytes } }
+function parseUploadKinds(raw: unknown): MediaOrderConfig["uploadKinds"] {
+  const out: MediaOrderConfig["uploadKinds"] = {};
+  if (isObj(raw))
+    for (const [kind, v] of Object.entries(raw))
+      if (isObj(v) && isObj(v.content_types) && typeof v.max_bytes === "number" && v.max_bytes > 0)
+        out[kind] = { types: Object.keys(v.content_types), maxBytes: v.max_bytes };
   return out;
 }
 
@@ -187,6 +206,14 @@ export function parseConfig(raw: unknown): MediaOrderConfig {
       ? raw.fashion_categories.filter((c): c is string => typeof c === "string")
       : OFF_CONFIG.fashionCategories,
     aspectDefaults: parseAspectDefaults(raw.aspect_defaults),
+    categories: strList(raw.categories),
+    options: isObj(raw.options)
+      ? Object.fromEntries(Object.entries(raw.options).map(([k, v]) => [k, strList(v)]))
+      : {},
+    uploadKinds: parseUploadKinds(raw.upload_kinds),
+    maxExtraInputs: int(raw.max_extra_inputs, 5) || 5,
+    scriptMin: int(raw.script_min_chars, 20) || 20,
+    scriptMax: int(raw.script_max_chars, 250) || 250,
     unitsPerItem: {
       photo: int(isObj(raw.units_per_item) ? raw.units_per_item.photo : 0, 1) || 1,
       video: int(isObj(raw.units_per_item) ? raw.units_per_item.video : 0, 1) || 1,
@@ -384,8 +411,6 @@ export const RIGHTS_TEXT =
 export const MUSIC_NOTE = "Đội ngũ sẽ chọn nhạc phù hợp theo phong cách bạn chọn.";
 
 export const FORM_VERSION = 2;
-export const SCRIPT_MIN = 20;
-export const SCRIPT_MAX = 250;
 const MARKETPLACES = ["shopee", "tiktok"];
 
 // Trường chọn (mã khớp API, rỗng = khách chưa chọn/không gửi) và trường chọn nhiều (mảng mã).
@@ -744,8 +769,8 @@ export function validateOrder(
   if (type === "video") {
     if (hasVoice(form) && showCustomScript(form)) {
       const n = len(form.script_text);
-      if (n < SCRIPT_MIN || n > SCRIPT_MAX)
-        e.script_text = `Lời thoại cần từ ${SCRIPT_MIN} đến ${SCRIPT_MAX} ký tự (đang ${n}).`;
+      if (n < config.scriptMin || n > config.scriptMax)
+        e.script_text = `Lời thoại cần từ ${config.scriptMin} đến ${config.scriptMax} ký tự (đang ${n}).`;
     }
     if (showCtaText(form)) {
       if (!form.cta.trim()) e.cta = "Hãy nhập nội dung kêu gọi.";
@@ -1013,8 +1038,9 @@ export function fileTypeError(
 ): string | null {
   if (isHeic(type, name)) return HEIC_TEXT;
   const slot = UPLOAD_SLOTS[kind];
-  const types = slot.types ?? config.inputContentTypes;
-  const max = slot.maxBytes ?? config.maxInputBytes;
+  const srv = config.uploadKinds[kind];
+  const types = srv?.types ?? slot.types ?? config.inputContentTypes;
+  const max = srv?.maxBytes ?? slot.maxBytes ?? config.maxInputBytes;
   if (!types.includes(type)) return slot.typeError;
   if (bytes > max)
     return `${kind === "reference_video" ? "Video" : "File"} vượt quá ${Math.floor(max / 1048576)} MB.`;
@@ -1092,3 +1118,11 @@ export const SAMPLES_PLACEHOLDER =
   "[Đang cập nhật] Ảnh và video mẫu sẽ được đội ngũ LIVENTO bổ sung tại đây.";
 export const TERMS_PLACEHOLDER =
   "[Đang cập nhật] Nội dung điều khoản đặt ảnh và video sẽ được đội ngũ LIVENTO bổ sung tại đây.";
+
+// Keep only the codes the server lists for a field (config.options); no list from the server = show them all.
+export const onlyServerOptions = <T extends { code: string }>(
+  config: Pick<MediaOrderConfig, "options">,
+  key: string,
+  list: T[],
+): T[] =>
+  config.options[key]?.length ? list.filter((o) => config.options[key].includes(o.code)) : list;
