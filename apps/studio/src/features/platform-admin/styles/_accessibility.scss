@@ -66,7 +66,29 @@
 .platform-admin__chart-scroll td,
 .platform-admin__chart-scroll th {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+
+.platform-admin__table-scroll caption {
+  padding: 12px 14px;
+  text-align: left;
+  font-weight: 700;
+}
+
+.platform-admin td label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.platform-admin input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
+  accent-color: var(--pa-action-bg);
 }
 
 @media (prefers-reduced-motion: reduce) {

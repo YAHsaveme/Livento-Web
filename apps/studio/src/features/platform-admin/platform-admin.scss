@@ -631,7 +631,7 @@
     }
     tbody tr {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 4px 12px;
       padding: 12px 14px;
       border-top: 1px solid var(--pa-line);
@@ -646,6 +646,11 @@
     }
     tbody th {
       grid-column: 1 / -1;
+    }
+    tbody td {
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
     tbody td::before {
       content: attr(data-label);
@@ -1369,11 +1374,14 @@
 .platform-admin__customer-detail code {
   overflow-wrap: anywhere;
 }
-.platform-admin__link-button {
+.platform-admin[data-theme] button.platform-admin__link-button {
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: none;
+  box-shadow: none;
   color: inherit;
+  text-align: left;
   font: inherit;
   font-weight: 600;
   text-decoration: underline;
