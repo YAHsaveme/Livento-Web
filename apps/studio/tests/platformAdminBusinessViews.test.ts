@@ -345,3 +345,11 @@ test("legacy livestream adapter preserves loading and forbidden before Overview"
   assert.match(adapter, /visible\.kind === "loading"[\s\S]*availability: "loading"/);
   assert.match(adapter, /visible\.kind === "forbidden"[\s\S]*availability: "forbidden"/);
 });
+
+test("a live source that is not measured shows no data, never a misleading not-enabled notice", () => {
+  const model = buildOverviewModel(
+    sources({ livestreamNow: { availability: "unknown", value: null, reason: "not_available" } }),
+  );
+  assert.equal(model.cards.find((card) => card.id === "livestream_live")?.availability, "unknown");
+  assert.ok(!model.notices.some((notice) => notice.includes("trạng thái live")));
+});

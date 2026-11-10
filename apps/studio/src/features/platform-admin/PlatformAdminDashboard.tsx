@@ -826,7 +826,7 @@ export function PlatformAdminDashboard() {
       : visible.kind === "forbidden"
         ? { availability: "forbidden", value: null, reason: "forbidden" }
         : visible.kind === "disabled"
-          ? { availability: "unsupported", value: null, reason: "not_available" }
+          ? { availability: "unknown", value: null, reason: "not_available" }
           : { availability: "unavailable", value: null, reason: "temporarily_unavailable" };
 
   const legacyMetric = (id: string): OverviewOperations["failedRuns"] => {

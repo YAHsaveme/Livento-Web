@@ -1,3 +1,4 @@
+import { limitedFetch, routePriority } from "./requestLimiter.ts";
 import { hasPlatformClaim } from "./session.ts";
 import {
   parseAdminSessionCosts,
@@ -477,13 +478,15 @@ async function adminRead<T>(
   if (!hasPlatformClaim(token)) throw new PlatformReadError(403);
   if (!isVerifiedReadRoute(path)) throw new PlatformReadError(404);
   const suffix = query ? `?${query}` : "";
-  const response = await fetch(`${adminBase()}/platform-admin/${path}${suffix}`, {
-    method: "GET",
-    signal,
-    credentials: "omit",
-    cache: "no-store",
-    headers: { Authorization: `Bearer ${token}`, "X-Livento-Client": "web" },
-  });
+  const response = await limitedFetch(routePriority(path), signal, () =>
+    fetch(`${adminBase()}/platform-admin/${path}${suffix}`, {
+      method: "GET",
+      signal,
+      credentials: "omit",
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${token}`, "X-Livento-Client": "web" },
+    }),
+  );
   if (!response.ok) throw new PlatformReadError(response.status);
   return parse(await response.json());
 }

@@ -14,7 +14,7 @@ export const adminNavigationItems = [
   ["live-sessions", "Phiên live treo"],
   ["tts-endpoint", "Máy chủ giọng nói"],
   ["notifications", "Thông báo"],
-  ["credit-costs", "Ví & chi phí"],
+  ["credit-costs", "Số dư ví"],
   ["cost-tenants", "Chi phí theo gói & khách"],
   ["avatars", "Avatar"],
   ["account", "Mật khẩu quản trị"],

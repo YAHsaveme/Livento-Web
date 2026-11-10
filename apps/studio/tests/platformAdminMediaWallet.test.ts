@@ -563,7 +563,7 @@ test("no admin source shows the word credit; internal ids and comments are exemp
   assert.deepEqual(hits, []);
   const nav = source("AdminNavigation.tsx");
   assert.match(nav, /\["media-orders", "Đơn ảnh và video"\]/);
-  assert.match(nav, /Ví & chi phí/);
+  assert.match(nav, /\["credit-costs", "Số dư ví"\]/);
 });
 
 test("review: the customer's reply in an info_replied event is kept as plain text", () => {
