@@ -233,8 +233,6 @@ export function buildOverviewModel(sources: OverviewSources): OverviewModel {
     notices.push("Không có quyền xem trạng thái live.");
   if (sources.livestreamNow.availability === "unavailable")
     notices.push("Tạm thời chưa thể xác minh trạng thái live.");
-  if (sources.livestreamNow.availability === "unsupported")
-    notices.push("Trạng thái live chưa được bật.");
 
   if (sources.revenue.kind === "ready" && sources.revenue.data.failed > 0)
     notices.push(

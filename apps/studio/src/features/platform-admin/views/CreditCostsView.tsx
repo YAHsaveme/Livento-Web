@@ -69,7 +69,7 @@ export function CreditCostsView({
   const [tab, setTab] = useState<CreditTab>("credit");
   return (
     <section aria-labelledby="admin-costs-title">
-      <h2 id="admin-costs-title">Ví & chi phí</h2>
+      <h2 id="admin-costs-title">Số dư ví</h2>
       <AdminTabs
         prefix="admin-costs"
         label="Ví và chi phí"

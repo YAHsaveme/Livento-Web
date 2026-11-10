@@ -792,7 +792,7 @@ async function routeMatrix(enabled) {
                 exact: true,
               }),
             });
-            assert.match(await live.textContent(), /Chưa được đo/);
+            assert.match(await live.textContent(), /Chưa có dữ liệu/);
             const customers = overview.locator(".platform-admin__metric-card").filter({
               has: state.page.getByRole("heading", { name: "Khách hàng", exact: true }),
             });
