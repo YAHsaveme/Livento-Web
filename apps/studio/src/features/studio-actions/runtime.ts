@@ -536,7 +536,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     const preparation = await api.getMerchantPreparation(tenantID, sessionID);
     if (fx.current()) applyMerchantPreparation(preparation);
     if (scriptCancelRequested.has(scriptKey(tenantID, sessionID)))
-      throw new Error("bạn đã dừng việc soạn. Phần nào đã soạn xong vẫn nằm trong kịch bản.");
+      throw new Error("Bạn đã dừng việc soạn. Phần nào đã soạn xong vẫn nằm trong kịch bản.");
     if (generation.status !== "succeeded") {
       const failed = generation.products.filter((item) => item.state === "failed");
       throw new Error(

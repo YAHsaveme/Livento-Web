@@ -66,7 +66,7 @@ export function RegisterPage() {
     >
       <GoogleButton />
       <div className="auth-separator">
-        <span>hoặc đăng ký bằng email</span>
+        <span>Hoặc đăng ký bằng email</span>
       </div>
       <form className="auth-form" onSubmit={submit} noValidate>
         <label className="auth-field" htmlFor="register-name">

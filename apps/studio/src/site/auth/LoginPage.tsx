@@ -98,7 +98,7 @@ export function LoginPage() {
         <>
           <GoogleButton />
           <div className="auth-separator">
-            <span>hoặc dùng email</span>
+            <span>Hoặc dùng email</span>
           </div>
           <form className="auth-form" onSubmit={submit} noValidate>
             <label className="auth-field" htmlFor="login-email">

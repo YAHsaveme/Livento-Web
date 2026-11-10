@@ -71,9 +71,9 @@ export function AccountControls({
       <div className="account-controls account-controls--topbar">
         {workspaces.length > 0 && (
           <label>
-            <span>Workspace đang sử dụng</span>
+            <span>Không gian làm việc đang sử dụng</span>
             <select
-              aria-label="Workspace đang sử dụng"
+              aria-label="Không gian làm việc đang sử dụng"
               value={activeTenantID}
               disabled={sessionActive}
               onChange={(e) => {
@@ -89,7 +89,9 @@ export function AccountControls({
           </label>
         )}
         {sessionActive && workspaces.length > 1 && (
-          <small>Kết thúc phiên đang chuẩn bị hoặc phát trước khi chuyển workspace.</small>
+          <small>
+            Kết thúc phiên đang chuẩn bị hoặc phát trước khi chuyển không gian làm việc.
+          </small>
         )}
       </div>
     );

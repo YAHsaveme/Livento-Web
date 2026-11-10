@@ -15,7 +15,7 @@ import { Panel } from "./common";
 /** Live minutes, photo units and video units of one workspace, with the nearest expiry and the lots behind each. */
 export function WalletPanel({
   tenantID,
-  workspaceName = "workspace này",
+  workspaceName = "không gian làm việc này",
 }: {
   tenantID: string;
   workspaceName?: string;

@@ -60,7 +60,8 @@ export function guidedCreateSignature(
 
 export const guidedErrorMessages: Record<string, string> = {
   VALIDATION_ERROR: "Thông tin phiên chưa hợp lệ. Hãy kiểm tra người dẫn và tài khoản đã kết nối.",
-  PLATFORM_BINDING_FORBIDDEN: "Kết nối hoặc Page không còn được phép dùng trong workspace này.",
+  PLATFORM_BINDING_FORBIDDEN:
+    "Kết nối hoặc Page không còn được phép dùng trong không gian làm việc này.",
   IDEMPOTENCY_CONFLICT:
     "Yêu cầu tạo phiên đã thay đổi. Hãy kiểm tra phiên đã tạo trước khi thử lại.",
   FACEBOOK_LIVE_ACCESS_DENIED: "Quyền tạo Facebook Live chưa được cấp cho Page này.",

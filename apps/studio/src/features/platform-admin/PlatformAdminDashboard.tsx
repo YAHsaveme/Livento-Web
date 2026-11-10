@@ -150,10 +150,10 @@ const labels: Record<string, string> = {
   viewers: "Người xem",
   comments: "Bình luận",
   activation_workspaces: "Workspace được tạo trong cohort",
-  activation_facebook: "Workspace đã kết nối Facebook",
-  activation_sessions: "Workspace đã tạo phiên Facebook",
-  activation_first_live: "Workspace đã lên sóng lần đầu",
-  activation_repeat_live_7d: "Workspace live lần hai trong 7 ngày",
+  activation_facebook: "Không gian làm việc đã kết nối Facebook",
+  activation_sessions: "Không gian làm việc đã tạo phiên Facebook",
+  activation_first_live: "Không gian làm việc đã lên sóng lần đầu",
+  activation_repeat_live_7d: "Không gian làm việc live lần hai trong 7 ngày",
   live_success_rate: "Tỷ lệ lượt thực thi kết thúc thành công",
   successful_lives: "Lượt thực thi kết thúc thành công",
   live_duration_median_ms: "Thời lượng lên sóng trung vị",
@@ -248,10 +248,10 @@ const measurementReasons: Record<string, string> = {
   inbox_intake_is_not_complete_platform_comment_measurement:
     "Bình luận vào hộp thư chưa phải tổng bình luận trên nền tảng.",
   workspace_creation_cohort_recorded_stages_in_sequence:
-    "Cohort gồm workspace được tạo trong kỳ; đếm từng workspace theo thứ tự tạo → kết nối → tạo phiên → lên sóng trước cuối kỳ.",
+    "Cohort gồm không gian làm việc được tạo trong kỳ; đếm từng không gian làm việc theo thứ tự tạo → kết nối → tạo phiên → lên sóng trước cuối kỳ.",
   cohort_first_broadcast_timestamp_coverage_incomplete:
     "Có lượt đã lên sóng nhưng thiếu mốc bằng chứng phát; chưa thể xác nhận cohort đầy đủ.",
-  no_first_live_cohort: "Chưa có workspace lên sóng lần đầu để theo dõi lần hai.",
+  no_first_live_cohort: "Chưa có không gian làm việc lên sóng lần đầu để theo dõi lần hai.",
   cohort_seven_day_followup_incomplete:
     "Cohort chưa đủ 7 ngày theo dõi kể từ lần lên sóng đầu tiên.",
   distinct_business_sessions_within_seven_days_of_first_live:

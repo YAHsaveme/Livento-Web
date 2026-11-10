@@ -72,7 +72,7 @@ export function SessionProductsSummary({
         if (restored)
           setMessage({
             tone: "good",
-            text: "Mình giữ lại phần bạn đã chọn nhưng chưa lưu. Bấm “Lưu danh sách sản phẩm” để áp dụng.",
+            text: "Phần bạn đã chọn vẫn được giữ lại nhưng chưa lưu. Bấm “Lưu danh sách sản phẩm” để áp dụng.",
           });
         setLocked(Boolean(chosen.locked));
         setState("ready");
@@ -179,7 +179,7 @@ export function SessionProductsSummary({
                   : !usable(product)
                     ? "AI chưa dùng (nháp hoặc đã lưu trữ)"
                     : product.approved_claims === 0
-                      ? "chưa có thông tin nào được duyệt"
+                      ? "Chưa có thông tin nào được duyệt"
                       : `${money.format(product.price_vnd)} đ · ${product.approved_claims} điều đã duyệt`;
                 return (
                   <li key={id}>

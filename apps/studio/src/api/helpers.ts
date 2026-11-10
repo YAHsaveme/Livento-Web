@@ -37,7 +37,7 @@ const typedErrorMessages: Record<string, string> = {
     "Chưa ghi nhận được quyết định duyệt vì kho lưu trữ chưa sẵn sàng. Hãy thử lại sau.",
   TENANT_ACCESS_DENIED: "Bạn không có quyền xem số dư của không gian làm việc này.",
   LIVE_CREDIT_INVALID: "Yêu cầu về số dư không hợp lệ.",
-  PRODUCT_SKU_TAKEN: "Mã sản phẩm này đã được dùng trong workspace. Hãy chọn mã khác.",
+  PRODUCT_SKU_TAKEN: "Mã sản phẩm này đã được dùng trong không gian làm việc. Hãy chọn mã khác.",
   PRODUCT_SESSION_LOCKED:
     "Phiên này đã bắt đầu chuẩn bị nội dung nên chưa đổi được sản phẩm. Hãy chọn sản phẩm trước khi bắt đầu chuẩn bị, hoặc tạo phiên mới.",
   PRODUCT_IN_USE:

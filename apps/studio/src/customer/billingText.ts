@@ -247,7 +247,7 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
         return {
           tone: "success",
           title: "Đã nhận thanh toán · Đang cộng số dư",
-          body: "Chúng tôi đang cộng số dư vào workspace của bạn. Bạn không cần thanh toán lại.",
+          body: "Chúng tôi đang cộng số dư vào không gian làm việc của bạn. Bạn không cần thanh toán lại.",
           showAmount: true,
           actions: [],
           poll: true,
@@ -276,7 +276,7 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
       }
       return {
         tone: "success",
-        title: `Đã cộng số dư vào ${context.workspaceName || "workspace của bạn"}`,
+        title: `Đã cộng số dư vào ${context.workspaceName || "không gian làm việc của bạn"}`,
         body: `${creditedText(grantedOf(order), context.wallet ?? null)} ${
           order.credit_validity_seconds
             ? `${packValidityText(order.credit_validity_seconds)} Phần hết hạn không được hoàn tiền.`

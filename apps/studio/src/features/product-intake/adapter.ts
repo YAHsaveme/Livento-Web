@@ -320,7 +320,7 @@ export function intakeErrorMessage(error: unknown): string {
     case "INTAKE_TOO_MANY_CLAIMS":
       return `Sản phẩm đã đủ ${maxClaimsPerProduct} ý. Hãy bỏ bớt ý cũ hoặc ý đã tick.`;
   }
-  if (e.status === 404) return "Tính năng tách thông tin chưa bật cho workspace này.";
+  if (e.status === 404) return "Tính năng tách thông tin chưa bật cho không gian làm việc này.";
   if (e.status === 429) return "Bạn đã tách quá nhiều lần. Hãy thử lại sau ít phút.";
   if (e.status === 503 || e.code === "NETWORK_ERROR")
     return "Chưa kết nối được máy chủ. Hãy thử lại sau.";

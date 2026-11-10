@@ -270,14 +270,14 @@ export function AvatarEditorPanel({
         </Field>
         <Field
           name="owner_tenant_id"
-          label="Cấp riêng cho workspace"
+          label="Cấp riêng cho không gian làm việc"
           error={shown.owner_tenant_id}
           hint={
             mode === "edit"
               ? "Khóa sau khi tạo."
               : wsFailed
-                ? "Không tải được danh sách workspace. Thử gõ lại ô tìm kiếm."
-                : "Chọn workspace để chỉ workspace đó thấy avatar này. Mặc định: dùng chung cho mọi user."
+                ? "Không tải được danh sách không gian làm việc. Thử gõ lại ô tìm kiếm."
+                : "Chọn không gian làm việc để chỉ không gian làm việc đó thấy avatar này. Mặc định: dùng chung cho mọi user."
           }
         >
           <select
@@ -288,19 +288,19 @@ export function AvatarEditorPanel({
             <option value="">Dùng chung cho mọi user</option>
             {form.owner_tenant_id && !workspaces.some((w) => w.id === form.owner_tenant_id) ? (
               <option value={form.owner_tenant_id}>
-                Workspace {form.owner_tenant_id.slice(0, 8)}
+                Không gian làm việc {form.owner_tenant_id.slice(0, 8)}
               </option>
             ) : null}
             {workspaces.map((w) => (
               <option key={w.id} value={w.id}>
-                {(w.name ?? "Workspace chưa đặt tên") +
+                {(w.name ?? "Không gian làm việc chưa đặt tên") +
                   ` · ${w.customers} người dùng · ${w.id.slice(0, 8)}`}
               </option>
             ))}
           </select>
         </Field>
         {mode === "create" ? (
-          <Field name="owner_search" label="Tìm workspace (tên hoặc email chủ)">
+          <Field name="owner_search" label="Tìm không gian làm việc (tên hoặc email chủ)">
             <input
               value={wsSearch}
               onChange={(event) => setWsSearch(event.target.value)}

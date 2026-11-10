@@ -180,7 +180,7 @@ const item = (id, title, measured = true) => ({
       await page.getByRole("button", { name: "Xem báo cáo Phiên workspace B" }).click();
       await page
         .getByText(
-          "Bạn không còn quyền xem báo cáo trong workspace này. Chọn workspace khác hoặc đăng nhập lại.",
+          "Bạn không còn quyền xem báo cáo trong không gian làm việc này. Chọn không gian làm việc khác hoặc đăng nhập lại.",
           { exact: true },
         )
         .waitFor();

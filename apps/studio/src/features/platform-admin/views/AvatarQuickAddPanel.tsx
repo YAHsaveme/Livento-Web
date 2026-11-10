@@ -16,7 +16,7 @@ import { AvatarThumbnail } from "../components/AvatarThumbnail";
 
 type Workflow = ReturnType<typeof createAvatarWorkflow>;
 const workspaceLabel = (w: AvatarWorkspace) =>
-  `${w.name ?? "Workspace chưa đặt tên"} · ${w.customers} người dùng · ${w.id.slice(0, 8)}`;
+  `${w.name ?? "Không gian làm việc chưa đặt tên"} · ${w.customers} người dùng · ${w.id.slice(0, 8)}`;
 
 // Pick a workspace, paste a LemonSlice agent id, check the preview, one button creates AND activates the private avatar.
 export function AvatarQuickAddPanel({
@@ -126,7 +126,7 @@ export function AvatarQuickAddPanel({
       setPending(null);
       setAgent(null);
       setAgentId("");
-      setNotice(`Đã tạo và bật avatar “${created.display_name}” cho workspace đã chọn.`);
+      setNotice(`Đã tạo và bật avatar “${created.display_name}” cho không gian làm việc đã chọn.`);
     } catch (error) {
       if (!alive.current) return;
       setPending(created);
@@ -190,12 +190,12 @@ export function AvatarQuickAddPanel({
     >
       <h3 id="avatar-quick-title">Cấp avatar riêng nhanh</h3>
       <p>
-        Chọn workspace, dán mã agent LemonSlice. Tên và ảnh tự lấy từ LemonSlice; avatar được bật
-        ngay.
+        Chọn không gian làm việc, dán mã agent LemonSlice. Tên và ảnh tự lấy từ LemonSlice; avatar
+        được bật ngay.
       </p>
       <div className="platform-admin__avatar-field">
         <label>
-          Tìm workspace (tên hoặc email chủ)
+          Tìm không gian làm việc (tên hoặc email chủ)
           <input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -207,7 +207,7 @@ export function AvatarQuickAddPanel({
       </div>
       <div className="platform-admin__avatar-field">
         <label>
-          Workspace nhận avatar
+          Không gian làm việc nhận avatar
           <select
             value={workspaceId}
             onChange={(event) => {
@@ -216,7 +216,7 @@ export function AvatarQuickAddPanel({
             }}
             disabled={busy}
           >
-            <option value="">Chọn workspace…</option>
+            <option value="">Chọn không gian làm việc…</option>
             {workspaces.map((w) => (
               <option key={w.id} value={w.id}>
                 {workspaceLabel(w)}
@@ -275,8 +275,8 @@ export function AvatarQuickAddPanel({
           ) : null}
           {existing ? (
             <p role="alert" className="platform-admin__avatar-error">
-              Agent này đã được cấp cho workspace này (avatar “{existing.display_name}”). Không tạo
-              trùng.
+              Agent này đã được cấp cho không gian làm việc này (avatar “{existing.display_name}”).
+              Không tạo trùng.
             </p>
           ) : null}
           <div className="platform-admin__avatar-field">
@@ -290,8 +290,8 @@ export function AvatarQuickAddPanel({
               />
             </label>
             <small>
-              Tự đặt theo tên trên LemonSlice; nếu tên chung chung thì dùng “Avatar” + tên
-              workspace. Sửa được.
+              Tự đặt theo tên trên LemonSlice; nếu tên chung chung thì dùng “Avatar” + tên không
+              gian làm việc. Sửa được.
             </small>
           </div>
           <div className="platform-admin__avatar-field">
@@ -312,8 +312,8 @@ export function AvatarQuickAddPanel({
           </div>
           {duplicate ? (
             <p role="alert" className="platform-admin__avatar-error">
-              Agent này đã được cấp cho workspace này trước đó (kể cả khi chưa thấy trong danh
-              sách). Không tạo trùng.
+              Agent này đã được cấp cho không gian làm việc này trước đó (kể cả khi chưa thấy trong
+              danh sách). Không tạo trùng.
             </p>
           ) : null}
           <div className="platform-admin__avatar-actions">

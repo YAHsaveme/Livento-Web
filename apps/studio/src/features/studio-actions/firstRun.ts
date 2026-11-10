@@ -104,7 +104,8 @@ async function setupInsideLock(
         ai_host_id: host.id,
         ai_host_config_id: config.id,
         title: "Phiên livestream đầu tiên (chưa chọn kênh)",
-        description: "Phiên nháp tạo khi thiết lập workspace. Chọn kênh phát ở bước kết nối.",
+        description:
+          "Phiên nháp tạo khi thiết lập không gian làm việc. Chọn kênh phát ở bước kết nối.",
         platform: "tiktok",
         platform_account_id: "pending-connection",
         status: "draft",

@@ -14,12 +14,12 @@ const roleLabels: Record<string, string> = {
   viewer: "Chỉ xem",
 };
 const subscriptionStatusLabels: Record<string, string> = {
-  active: "đang dùng",
-  trialing: "dùng thử",
-  past_due: "quá hạn",
-  cancelled: "đã hủy",
-  canceled: "đã hủy",
-  expired: "hết hạn",
+  active: "Đang dùng",
+  trialing: "Dùng thử",
+  past_due: "Quá hạn",
+  cancelled: "Đã hủy",
+  canceled: "Đã hủy",
+  expired: "Hết hạn",
 };
 const labelOf = (labels: Record<string, string>, value: string) => labels[value] ?? value;
 type UserFilters = Pick<AdminPagedQuery, "search" | "state" | "plan">;

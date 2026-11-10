@@ -42,7 +42,7 @@ export function NotificationInbox({
     setBusy(false);
     setPage(null);
     setNotice("");
-    setError("Bạn không còn quyền xem thông báo trong workspace này.");
+    setError("Bạn không còn quyền xem thông báo trong không gian làm việc này.");
   }
   const cursor = cursors.at(-1) || "";
   function refresh() {
@@ -190,14 +190,15 @@ export function NotificationInbox({
         >
           <header>
             <h2 id="notification-heading" tabIndex={-1} ref={heading}>
-              Thông báo workspace
+              Thông báo không gian làm việc
             </h2>
             <button type="button" onClick={() => close()} aria-label="Đóng thông báo">
               <X size={18} />
             </button>
           </header>
           <p className="notification-caption">
-            Chỉ thông báo của bạn trong workspace hiện tại. Mở bảng không tự đánh dấu đã đọc.
+            Chỉ thông báo của bạn trong không gian làm việc hiện tại. Mở bảng không tự đánh dấu đã
+            đọc.
           </p>
           {error && (
             <div role="alert">
@@ -210,7 +211,7 @@ export function NotificationInbox({
           {busy && <p role="status">Đang cập nhật thông báo…</p>}
           {notice && <p role="status">{notice}</p>}
           {page && page.items.length === 0 && !busy && !error && (
-            <p>Bạn chưa có thông báo trong workspace này.</p>
+            <p>Bạn chưa có thông báo trong không gian làm việc này.</p>
           )}
           <ul>
             {page?.items.map((item) => (

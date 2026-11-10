@@ -1,8 +1,8 @@
 const capabilities = [
-  { value: "Facebook Live", label: "kết nối và kiểm tra trước khi phát" },
-  { value: "Kiểm duyệt", label: "kiểm tra nội dung trước khi phản hồi" },
-  { value: "Ngân sách", label: "cảnh báo và chủ động điều chỉnh chi phí" },
-  { value: "Báo cáo", label: "người xem, tương tác và chi phí rõ ràng" },
+  { value: "Facebook Live", label: "Kết nối và kiểm tra trước khi phát" },
+  { value: "Kiểm duyệt", label: "Kiểm tra nội dung trước khi phản hồi" },
+  { value: "Ngân sách", label: "Cảnh báo và chủ động điều chỉnh chi phí" },
+  { value: "Báo cáo", label: "Người xem, tương tác và chi phí rõ ràng" },
 ];
 
 export function TrustBand() {

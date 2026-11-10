@@ -33,12 +33,12 @@ const roleLabels: Record<string, string> = {
   viewer: "Chỉ xem",
 };
 const statusLabels: Record<string, string> = {
-  active: "đang dùng",
-  trialing: "dùng thử",
-  past_due: "quá hạn",
-  cancelled: "đã hủy",
-  canceled: "đã hủy",
-  expired: "hết hạn",
+  active: "Đang dùng",
+  trialing: "Dùng thử",
+  past_due: "Quá hạn",
+  cancelled: "Đã hủy",
+  canceled: "Đã hủy",
+  expired: "Hết hạn",
 };
 const consentLabels: Record<string, string> = {
   opted_in: "Đã đồng ý",
