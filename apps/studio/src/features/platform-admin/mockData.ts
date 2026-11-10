@@ -179,7 +179,30 @@ export async function readAdminRevenueOrders(
       merchant_id: "82000000-0000-4000-8000-000000000001",
       workspace_name: "Cửa hàng mẫu",
       customer_email_masked: "c***@e***.com",
+      refund_state: null,
+      refund_amount_vnd: null,
     },
+    ...(["02:pending", "03:paid", "04:paid"] as const).map((spec): C.AdminRevenueOrder => {
+      const [n, status] = spec.split(":") as [string, "pending" | "paid"];
+      return {
+        order_id: `81000000-0000-4000-8000-0000000000${n}`,
+        created_at: q.to,
+        paid_at: status === "paid" ? q.to : null,
+        status,
+        amount_vnd: 399000,
+        currency: "VND",
+        provider: "payos",
+        plan_code: "pro",
+        product_kind: "plan",
+        credit_grant_status: status === "paid" ? "granted" : "none",
+        refund_state: null,
+        refund_amount_vnd: null,
+        paid_after_expiry: false,
+        merchant_id: "82000000-0000-4000-8000-000000000001",
+        workspace_name: "Cửa hàng mẫu",
+        customer_email_masked: "c***@e***.com",
+      };
+    }),
   ];
   const items = orders.filter(
     (item) =>

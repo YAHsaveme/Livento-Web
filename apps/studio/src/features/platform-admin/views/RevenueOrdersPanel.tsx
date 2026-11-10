@@ -1,4 +1,14 @@
-import type { AdminRevenueOrdersV2 } from "../contracts";
+import { useRef, useState } from "react";
+import type { AdminRevenueOrder, AdminRevenueOrdersV2 } from "../contracts";
+import type { OrderCommandsApi } from "../orderCommandsApi";
+import {
+  applyPatches,
+  canCancel,
+  canRefund,
+  refundIsResume,
+  type OrderPatch,
+} from "../orderCommandsContracts";
+import { OrderCommandDialog, type OrderCommandKind } from "./OrderCommandDialog";
 import type { RevenueOrdersQuery } from "../query";
 import type { AdminQueryState } from "../useAdminQuery";
 import { AdminState } from "../components/AdminState";
@@ -20,6 +30,12 @@ const creditStatuses = {
 } as const;
 const productKinds = { plan: "Gói", topup: "Nạp thêm phút" } as const;
 const providerNames = { momo: "MoMo", payos: "PayOS" } as const;
+const refundText = (row: AdminRevenueOrder) =>
+  row.refund_state === "refunded"
+    ? `Đã hoàn tiền${row.refund_amount_vnd ? ` ${vnd(row.refund_amount_vnd)}` : ""}`
+    : row.refund_state === "pending"
+      ? "Hoàn tiền đã ghi nhận, đang thu hồi phút và lượt"
+      : "";
 const vietnamTime = (value: string | null) =>
   value
     ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })
@@ -27,20 +43,67 @@ const vietnamTime = (value: string | null) =>
 
 type Filters = Pick<RevenueOrdersQuery, "order_status" | "credit_grant">;
 export function RevenueOrdersPanel({
-  state,
+  state: liveState,
   filters,
   onFiltersChange,
   onPageChange,
+  orderCommands,
+  onOrdersChanged,
 }: {
   state: AdminQueryState<AdminRevenueOrdersV2>;
   filters: Filters;
   onFiltersChange: (filters: Filters) => void;
   onPageChange: (offset: number) => void;
+  /** Cancel / refund commands; without it the list is read-only. */
+  orderCommands?: OrderCommandsApi;
+  /** Called after a command changed an order, so the list reloads from the server. */
+  onOrdersChanged?: () => void;
 }) {
+  // Keep the last loaded page on screen while a reload runs (the dialogs and row actions depend on it).
+  const lastData = useRef<AdminRevenueOrdersV2 | null>(null);
+  if (liveState.kind === "ready") lastData.current = liveState.data;
+  const state: AdminQueryState<AdminRevenueOrdersV2> =
+    liveState.kind === "loading" && lastData.current
+      ? { key: liveState.key, kind: "ready", data: lastData.current }
+      : liveState;
+  // Rows changed by a command stay consistent until the next page of data arrives.
+  const [patched, setPatched] = useState<{
+    base: AdminRevenueOrdersV2 | null;
+    map: Record<string, OrderPatch>;
+  }>({ base: null, map: {} });
+  const [dialog, setDialog] = useState<{
+    order: AdminRevenueOrder;
+    kind: OrderCommandKind;
+  } | null>(null);
+  const changed = useRef(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const current = state.kind === "ready" ? state.data : null;
+  const patches = current && patched.base === current ? patched.map : {};
+  function applied(orderId: string, patch: OrderPatch) {
+    changed.current = true;
+    setPatched((previous) => {
+      const map = previous.base === current ? previous.map : {};
+      return { base: current, map: { ...map, [orderId]: { ...map[orderId], ...patch } } };
+    });
+  }
+  function closeDialog() {
+    setDialog(null);
+    if (changed.current) {
+      changed.current = false;
+      onOrdersChanged?.();
+    }
+    // The row buttons may be gone after a change: do not drop keyboard focus on the page body.
+    requestAnimationFrame(() => {
+      if (!document.activeElement || document.activeElement === document.body)
+        titleRef.current?.focus();
+    });
+  }
   const failedGrantSelected = filters.order_status === "paid" && filters.credit_grant === "failed";
   return (
     <section aria-labelledby="admin-revenue-orders-title">
-      <h3 id="admin-revenue-orders-title">Giao dịch gần đây</h3>
+      <h3 id="admin-revenue-orders-title" ref={titleRef} tabIndex={-1}>
+        Giao dịch gần đây
+      </h3>
       <p>Đơn được tạo trong khoảng thời gian đã chọn; email khách hàng luôn ở dạng đã che.</p>
       <div className="platform-admin__filters">
         <label>
@@ -104,7 +167,7 @@ export function RevenueOrdersPanel({
           <DataTable
             caption="Giao dịch thanh toán gần đây"
             label="Bảng giao dịch thanh toán gần đây"
-            rows={state.data.items}
+            rows={applyPatches(state.data.items, patches)}
             rowKey={(row) => row.order_id}
             columns={[
               {
@@ -120,6 +183,12 @@ export function RevenueOrdersPanel({
                     {orderStatuses[row.status]} · {vnd(row.amount_vnd)}
                     <br />
                     {vietnamTime(row.paid_at)}
+                    {refundText(row) ? (
+                      <>
+                        <br />
+                        <strong>{refundText(row)}</strong>
+                      </>
+                    ) : null}
                   </span>
                 ),
               },
@@ -155,6 +224,36 @@ export function RevenueOrdersPanel({
                   </span>
                 ),
               },
+              ...(orderCommands
+                ? [
+                    {
+                      key: "actions",
+                      label: "Thao tác",
+                      render: (row: AdminRevenueOrder) => (
+                        <span className="platform-admin__row-actions">
+                          {canCancel(row) ? (
+                            <button
+                              type="button"
+                              className="platform-admin__ghost"
+                              onClick={() => setDialog({ order: row, kind: "cancel" })}
+                            >
+                              Hủy đơn
+                            </button>
+                          ) : null}
+                          {canRefund(row) ? (
+                            <button
+                              type="button"
+                              className="platform-admin__ghost"
+                              onClick={() => setDialog({ order: row, kind: "refund" })}
+                            >
+                              {refundIsResume(row) ? "Tiếp tục hoàn tiền" : "Ghi nhận hoàn tiền"}
+                            </button>
+                          ) : null}
+                        </span>
+                      ),
+                    },
+                  ]
+                : []),
             ]}
           />
           {!state.data.items.length ? <p>Không có giao dịch phù hợp.</p> : null}
@@ -180,6 +279,15 @@ export function RevenueOrdersPanel({
           </nav>
         </>
       )}
+      {dialog && orderCommands ? (
+        <OrderCommandDialog
+          api={orderCommands}
+          order={dialog.order}
+          kind={dialog.kind}
+          onClose={closeDialog}
+          onApplied={applied}
+        />
+      ) : null}
     </section>
   );
 }

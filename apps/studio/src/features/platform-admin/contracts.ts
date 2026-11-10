@@ -364,6 +364,9 @@ export interface AdminRevenueOrder {
   plan_code: string;
   product_kind: "plan" | "topup";
   credit_grant_status: Exclude<RevenueCreditGrantStatus, "">;
+  /** Manual refund record: null/absent when none. A refunded order keeps status "paid". */
+  refund_state?: "pending" | "refunded" | null;
+  refund_amount_vnd?: number | null;
   paid_after_expiry: boolean;
   merchant_id: string;
   workspace_name: string | null;
@@ -993,7 +996,10 @@ export function parseAdminRevenueOrders(value: unknown): AdminRevenueOrdersV2 {
     "credit_grant",
     "time_zone",
     "observed_at",
+    "plan_code",
+    "product_kind",
   ]);
+  const optionalRoot = new Set(["plan_code", "product_kind"]);
   const allowedOrder = new Set([
     "order_id",
     "created_at",
@@ -1009,11 +1015,23 @@ export function parseAdminRevenueOrders(value: unknown): AdminRevenueOrdersV2 {
     "merchant_id",
     "workspace_name",
     "customer_email_masked",
+    "refund_state",
+    "refund_amount_vnd",
   ]);
+  const optionalOrder = new Set(["refund_state", "refund_amount_vnd"]);
+  const hasAll = (item: Record<string, unknown>, allowed: Set<string>, optional: Set<string>) =>
+    [...allowed].every((key) => optional.has(key) || key in item);
   const validOrder = (item: unknown) =>
     record(item) &&
     Object.keys(item).every((key) => allowedOrder.has(key)) &&
-    Object.keys(item).length === allowedOrder.size &&
+    hasAll(item, allowedOrder, optionalOrder) &&
+    (item.refund_state === undefined ||
+      item.refund_state === null ||
+      item.refund_state === "pending" ||
+      item.refund_state === "refunded") &&
+    (item.refund_amount_vnd === undefined ||
+      item.refund_amount_vnd === null ||
+      nonNegativeNumber(item.refund_amount_vnd)) &&
     uuidRE.test(String(item.order_id)) &&
     validDate(item.created_at) &&
     nullableDate(item.paid_at) &&
@@ -1038,7 +1056,7 @@ export function parseAdminRevenueOrders(value: unknown): AdminRevenueOrdersV2 {
   if (
     !record(value) ||
     Object.keys(value).some((key) => !allowedRoot.has(key)) ||
-    Object.keys(value).length !== allowedRoot.size ||
+    !hasAll(value, allowedRoot, optionalRoot) ||
     !adminWindow(value.window) ||
     !Array.isArray(value.items) ||
     value.items.length > 100 ||

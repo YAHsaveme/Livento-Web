@@ -6,6 +6,8 @@ const path = require("node:path");
 const { spawn } = require("node:child_process");
 const {
   fixtureResponse,
+  orderCommandResponse,
+  orderCommandPath,
   endpoints,
   maskedEmail,
   maskedPhone,
@@ -231,6 +233,11 @@ async function pageFor(
       handler &&
       endpoint === "support-cases/71000000-0000-4000-8000-000000000001/commands" &&
       request.method() === "POST";
+    if (request.method() === "POST" && orderCommandPath.test(endpoint)) {
+      const sent = request.postDataJSON();
+      state.orderCommands = [...(state.orderCommands || []), { endpoint, sent }];
+      return fulfill(route, orderCommandResponse(endpoint, sent));
+    }
     if (!supportCommand && (request.method() !== "GET" || !endpoints.includes(endpoint))) {
       state.violations.push(`UNMATCHED_FIXTURE_ROUTE: ${request.method()} ${url.pathname}`);
       return fulfill(route, { error: { code: "NOT_MOCKED" } }, 500);
@@ -1146,6 +1153,59 @@ async function behaviorChecks(enabled, disabled) {
       await page.close();
     },
   );
+  for (const width of [390, 1280])
+    await check(`order commands dialog ${width}`, async () => {
+      const state = await pageFor(enabled, width),
+        { page } = state;
+      await page.getByRole("heading", { name: "Tổng quan kinh doanh", exact: true }).waitFor();
+      await settle(state);
+      await navigate(state, "revenue");
+      await page.locator("#admin-revenue-orders-title").waitFor();
+      const pending = page.getByRole("row").filter({ hasText: "Đang chờ" });
+      assert.equal(await pending.getByRole("button", { name: "Ghi nhận hoàn tiền" }).count(), 0);
+      const refunded = page.getByRole("row").filter({ hasText: /Đã hoàn tiền/ });
+      assert.equal(await refunded.getByRole("button").count(), 0);
+      await pending.getByRole("button", { name: "Hủy đơn" }).first().click();
+      const dialog = page.locator("dialog[open]");
+      await dialog.waitFor();
+      await dialog.getByRole("button", { name: "Xác nhận hủy đơn" }).click();
+      await dialog.getByText("Nhập lý do.").waitFor();
+      await dialog.getByLabel(/^Lý do/).fill("Khách không thanh toán");
+      await dialog.getByRole("button", { name: "Xác nhận hủy đơn" }).click();
+      await dialog.getByText("Đã hủy đơn.", { exact: false }).waitFor();
+      await noOverflow(page);
+      await dialog.getByRole("button", { name: "Đóng" }).click();
+      await page.locator("dialog[open]").waitFor({ state: "detached" });
+      const paid = page
+        .getByRole("row")
+        .filter({ hasText: "Đã thanh toán" })
+        .filter({ has: page.getByRole("button", { name: "Ghi nhận hoàn tiền" }) });
+      await paid.first().getByRole("button", { name: "Ghi nhận hoàn tiền" }).click();
+      await dialog.waitFor();
+      await dialog
+        .getByText("Hệ thống chỉ ghi nhận. Tiền phải được chuyển cho khách ngoài hệ thống.")
+        .first()
+        .waitFor();
+      assert.equal(await dialog.getByLabel(/^Số tiền hoàn/).getAttribute("readonly"), "");
+      await noOverflow(page);
+      await dialog.getByLabel(/^Lý do/).fill("Khách yêu cầu hoàn tiền");
+      await dialog.getByLabel(/^Mã chuyển khoản/).fill("FT123");
+      await dialog.getByRole("button", { name: "Ghi nhận hoàn tiền" }).click();
+      await dialog.getByText("Thu hồi một phần").waitFor();
+      await dialog.getByText("thu hồi 40/60 phút, chưa thu hồi 20 phút").waitFor();
+      await noOverflow(page);
+      await dialog.getByRole("button", { name: "Đóng" }).click();
+      await page.getByText("Đã hoàn tiền", { exact: false }).first().waitFor();
+      assert.deepEqual(
+        state.orderCommands.map((c) => c.endpoint.split("/")[2]),
+        ["cancel", "refund"],
+      );
+      assert.deepEqual(state.orderCommands[0].sent, { reason: "Khách không thanh toán" });
+      assert.equal(state.orderCommands[1].sent.amount_vnd, 990000);
+      assert.equal(state.orderCommands[1].sent.provider_reference, "FT123");
+      await privacy(state);
+      await page.close();
+    });
   for (const scenario of ["measured-zero", "unknown", "unsupported", "empty", "stale"])
     await check(`truth/${scenario}`, async () => {
       const state = await pageFor(enabled, 320, { scenario }),

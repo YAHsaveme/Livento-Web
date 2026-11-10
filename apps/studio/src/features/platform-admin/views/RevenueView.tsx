@@ -1,5 +1,6 @@
 import type { AdminRevenueV2, AdminRevenueOrdersV2 } from "../contracts";
 import type { RevenueOrdersQuery } from "../query";
+import type { OrderCommandsApi } from "../orderCommandsApi";
 import type { AdminQueryState } from "../useAdminQuery";
 import { AdminState } from "../components/AdminState";
 import { MetricCard } from "../components/MetricCard";
@@ -33,6 +34,8 @@ const datetime = (value: string) =>
 export function RevenueView({
   state,
   orders,
+  orderCommands,
+  onOrdersChanged,
   plans,
   orderFilters,
   onOrderFiltersChange,
@@ -40,6 +43,8 @@ export function RevenueView({
 }: {
   state: AdminQueryState<AdminRevenueV2>;
   orders?: AdminQueryState<AdminRevenueOrdersV2>;
+  orderCommands?: OrderCommandsApi;
+  onOrdersChanged?: () => void;
   plans?: AdminQueryState<RevenuePlans>;
   orderFilters?: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">;
   onOrderFiltersChange?: (
@@ -255,6 +260,8 @@ export function RevenueView({
               filters={orderFilters ?? {}}
               onFiltersChange={onOrderFiltersChange ?? (() => {})}
               onPageChange={onOrderPageChange ?? (() => {})}
+              orderCommands={orderCommands}
+              onOrdersChanged={onOrdersChanged}
             />
           ) : null}
           <details>
