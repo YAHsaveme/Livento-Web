@@ -96,3 +96,14 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+// "Cập nhật số dư": same secondary button as the payment history (was browser grey on wide screens).
+.wallet .button-row button {
+  padding: 10px 16px;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  background: rgba(179, 205, 224, 0.07);
+  border: 1px solid var(--lv-release-line-strong, rgba(179, 205, 224, 0.36));
+  border-radius: 8px;
+  cursor: pointer;
+}
