@@ -2059,3 +2059,27 @@ for (const channel of ["email", "phone"] as const) {
     );
   });
 }
+
+test("overview live_sessions_now is optional (old API) and validated when present", async () => {
+  const { livestreamNowFromOverview } =
+    await import("../src/features/platform-admin/views/overviewModel.ts");
+  const ready = (data: unknown) => ({ key: "k", kind: "ready" as const, data: data as never });
+  assert.equal(parseAdminOverview(overview).live_sessions_now, undefined);
+  assert.deepEqual(livestreamNowFromOverview(ready(parseAdminOverview(overview))), {
+    availability: "unknown",
+    value: null,
+    reason: "not_available",
+  });
+  const withLive = parseAdminOverview({
+    ...overview,
+    live_sessions_now: { availability: "available", reason: "r", value: 2 },
+  });
+  assert.equal(livestreamNowFromOverview(ready(withLive)).value, 2);
+  assert.throws(() =>
+    parseAdminOverview({
+      ...overview,
+      live_sessions_now: { availability: "available", value: -1 },
+    }),
+  );
+  assert.equal(livestreamNowFromOverview({ key: "k", kind: "loading" }).availability, "loading");
+});

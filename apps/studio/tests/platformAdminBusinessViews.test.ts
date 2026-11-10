@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { buildOverviewModel } from "../src/features/platform-admin/views/overviewModel.ts";
+import {
+  buildOverviewModel,
+  livestreamNowFromOverview,
+} from "../src/features/platform-admin/views/overviewModel.ts";
 
 const from = "2026-10-01T00:00:00Z";
 const to = "2026-10-08T00:00:00Z";
@@ -334,16 +337,16 @@ test("legacy operational detail uses a correct heading hierarchy and accessible 
   assert.match(legacy, /aria-hidden="true"/);
 });
 
-test("legacy livestream adapter preserves loading and forbidden before Overview", () => {
-  const dashboard = readFileSync(
-    new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url),
-    "utf8",
+test("live-now adapter preserves loading and forbidden from the overview route", () => {
+  assert.equal(livestreamNowFromOverview({ key: "k", kind: "loading" }).availability, "loading");
+  assert.equal(
+    livestreamNowFromOverview({ key: "k", kind: "forbidden" }).availability,
+    "forbidden",
   );
-  const start = dashboard.indexOf("const livestreamNow");
-  const end = dashboard.indexOf("if (!authorized)", start);
-  const adapter = dashboard.slice(start, end);
-  assert.match(adapter, /visible\.kind === "loading"[\s\S]*availability: "loading"/);
-  assert.match(adapter, /visible\.kind === "forbidden"[\s\S]*availability: "forbidden"/);
+  assert.equal(
+    livestreamNowFromOverview({ key: "k", kind: "unavailable" }).availability,
+    "unavailable",
+  );
 });
 
 test("a live source that is not measured shows no data, never a misleading not-enabled notice", () => {

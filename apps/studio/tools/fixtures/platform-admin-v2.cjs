@@ -546,6 +546,11 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
       account_state_semantics:
         "current_account_flags_not_product_activity_or_historical_account_state",
       signup_payment_funnel: funnel,
+      live_sessions_now: {
+        availability: "available",
+        reason: "business_status_snapshot_not_provider_health",
+        value: 3,
+      },
     }),
     revenue: () => ({
       window,

@@ -67,6 +67,20 @@ function queryAvailability<T>(state: AdminQueryState<T>): AdminUIAvailability {
   return "unavailable";
 }
 
+/** Live-now card source: only the verified overview route; an older API without the field stays "unknown". */
+export function livestreamNowFromOverview(
+  state: AdminQueryState<AdminOverviewV2>,
+): OverviewSources["livestreamNow"] {
+  if (state.kind === "ready") {
+    const m = state.data.live_sessions_now;
+    return m
+      ? { availability: m.availability, value: m.value, reason: m.reason }
+      : { availability: "unknown", value: null, reason: "not_available" };
+  }
+  const availability = queryAvailability(state);
+  return { availability: availability === "unsupported" ? "unknown" : availability, value: null };
+}
+
 export function realtimeContextLabel(state: AdminQueryState<AnalyticsRealtimeV2>): string {
   if (state.kind === "ready") {
     const shown = new Date(state.data.now).toLocaleString("vi-VN", {
