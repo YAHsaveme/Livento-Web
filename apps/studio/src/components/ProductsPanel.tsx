@@ -57,6 +57,9 @@ export function ProductsPanel({
   const [saved, setSaved] = useState<SessionProducts | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [editing, setEditing] = useState<Product | "new" | null>(null);
+  // Saving a new product swaps "new" for the saved product; the editor must not remount then, or the
+  // pasted text and typed lines would be lost.
+  const editorKey = useRef("");
   const [showArchived, setShowArchived] = useState(false);
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -315,6 +318,7 @@ export function ProductsPanel({
               disabled={locked}
               onClick={() => {
                 setNotice(null);
+                editorKey.current = `new-${Date.now()}`;
                 setEditing("new");
               }}
             />
@@ -391,7 +395,10 @@ export function ProductsPanel({
                           const seq = ++openSeq.current;
                           void run("open", async () => {
                             const full = await api.getProduct(tenantID, product.id);
-                            if (seq === openSeq.current) setEditing(full);
+                            if (seq === openSeq.current) {
+                              editorKey.current = full.id;
+                              setEditing(full);
+                            }
                           });
                         }}
                       >
@@ -408,7 +415,7 @@ export function ProductsPanel({
 
       {editing && (
         <ProductGuidedEditor
-          key={editing === "new" ? "new" : editing.id}
+          key={editorKey.current}
           tenantID={tenantID}
           product={editing === "new" ? null : editing}
           canManage={canManage}

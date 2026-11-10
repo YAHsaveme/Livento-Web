@@ -116,7 +116,8 @@ test("a repeated stored line is archived once, not kept twice", () => {
 });
 
 test("validation explains what to fix", () => {
-  assert.match(validateFields({}, ""), /ít nhất một thông tin/);
+  // name + price alone must save: information is optional here
+  assert.equal(validateFields({}, ""), "");
   assert.match(validateFields({ feature: "ok" }, ""), /quá ngắn/);
   assert.equal(validateFields({ feature: "Áo cotton cổ tròn" }, ""), "");
   assert.equal(validateFields({}, "Có thêm quà tặng nhỏ"), "");

@@ -189,20 +189,39 @@ test("mergeCommitted does not repeat a line that is already there", () => {
   assert.equal(out.faq, "Có đổi size không? Được.");
 });
 
-test("dropped summary names the count and the reasons", () => {
+test("dropped summary names the count and the reasons, preferring the Runtime's label", () => {
   const text = droppedSummary({
     facts: [],
     dropped_count: 3,
+    warnings: [],
     dropped: [
       { reason: "evidence_not_in_source", count: 2 },
-      { reason: "duplicate", count: 1 },
+      { reason: "duplicate", count: 1, label: "trùng ý khác" },
     ],
   });
-  assert.match(text, /^3 ý bị loại.*2 không có trong văn bản gốc; 1 trùng ý khác/);
+  assert.equal(text, "2 ý bị loại vì không có trong văn bản gốc; 1 ý bị loại vì trùng ý khác.");
 });
 
 test("dropped summary is empty when nothing was dropped", () => {
-  assert.equal(droppedSummary({ facts: [], dropped_count: 0, dropped: [] }), "");
+  assert.equal(droppedSummary({ facts: [], dropped_count: 0, dropped: [], warnings: [] }), "");
+});
+
+test("parseExtract keeps policy warnings and tolerates a Runtime that sends none", () => {
+  const facts = [
+    { index: 0, type: "warranty", text: "Lỗi do nhà sản xuất đổi mới trong 7 ngày", evidence: "x" },
+    { index: 1, type: "warranty", text: "Đổi trả trong 30 ngày", evidence: "y" },
+  ];
+  const message = "Hai ý về đổi trả/bảo hành có thời hạn khác nhau, hãy kiểm tra trước khi dùng";
+  const out = parseExtract({
+    facts,
+    dropped_count: 0,
+    warnings: [
+      { code: "policy_period_conflict", kind: "return", facts: [0, 1], message },
+      { code: 5 },
+    ],
+  });
+  assert.deepEqual(out.warnings, [{ code: "policy_period_conflict", message, facts: [0, 1] }]);
+  assert.deepEqual(parseExtract({ facts }).warnings, []);
 });
 
 test("an unknown drop reason gets a safe generic text", () => {

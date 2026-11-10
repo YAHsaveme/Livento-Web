@@ -35,6 +35,7 @@ export function ProductIntakePanel({
   productID,
   existingClaims,
   disabled,
+  ensureProduct,
   onCommitted,
   onBusyChange,
 }: {
@@ -42,6 +43,8 @@ export function ProductIntakePanel({
   productID: string;
   existingClaims: number;
   disabled: boolean;
+  // "" while the product is not saved yet: returns the id of the minimal draft it just saved ("" if it could not).
+  ensureProduct: () => Promise<string>;
   onCommitted: (created: Created) => Promise<void> | void;
   // The editor locks Đóng and Lưu while an extract or a commit is in flight.
   onBusyChange?: (busy: boolean) => void;
@@ -54,11 +57,15 @@ export function ProductIntakePanel({
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
   const [tried, setTried] = useState(false);
+  // Open by default and remembered while the form is being filled in.
+  const [open, setOpen] = useState(true);
   const manualCount = useRef(0);
   const results = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
   const abort = useRef<AbortController | null>(null);
   const submitting = useRef(false);
+  // The product the pasted text belongs to; set once a draft was saved from here.
+  const resolvedID = useRef("");
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -70,8 +77,14 @@ export function ProductIntakePanel({
   useEffect(() => {
     onBusyChange?.(busy !== "");
   }, [busy, onBusyChange]);
-  // A different product is a different intake: nothing of the previous one may carry over.
+  // A different product is a different intake: nothing of the previous one may carry over. Going from
+  // "not saved yet" to the draft saved from here is the same intake and keeps the pasted text.
+  const previousID = useRef(productID);
   useEffect(() => {
+    const before = previousID.current;
+    previousID.current = productID;
+    if (before === "" && productID !== "" && productID === resolvedID.current) return;
+    resolvedID.current = "";
     abort.current?.abort();
     submitting.current = false;
     setBusy("");
@@ -97,7 +110,14 @@ export function ProductIntakePanel({
     setError("");
     setDone("");
     try {
-      const result = await api.extractProductIntake(tenantID, productID, text, controller.signal);
+      let id = productID || resolvedID.current;
+      if (!id) {
+        // The parent shows its own message (draft saved, or what is missing); nothing is lost on failure.
+        id = await ensureProduct();
+        if (!id) return;
+        resolvedID.current = id;
+      }
+      const result = await api.extractProductIntake(tenantID, id, text, controller.signal);
       if (controller.signal.aborted) return;
       setExtract(result);
       setRows(initialRows(result.facts));
@@ -119,7 +139,7 @@ export function ProductIntakePanel({
     try {
       const result = await api.commitProductIntake(
         tenantID,
-        productID,
+        productID || resolvedID.current,
         buildCommitBody(rows).facts,
       );
       // The editor may have been closed or switched meanwhile: never reopen or update it then.
@@ -151,7 +171,8 @@ export function ProductIntakePanel({
     <details
       className="products-advanced products-intake-feature"
       data-testid="product-intake"
-      open
+      open={open}
+      onToggle={(e) => setOpen(e.currentTarget.open)}
     >
       <summary>
         <Sparkles size={18} aria-hidden="true" />
@@ -165,6 +186,8 @@ export function ProductIntakePanel({
         <p className="products-help">
           Dán mô tả, bảng giá hoặc nội dung trang bán hàng. Hệ thống đề xuất các ý, bạn tick ý đúng
           và sửa tự do. Chỉ ý đã tick mới được lưu cho người dẫn AI.
+          {productID === "" &&
+            " Chưa lưu sản phẩm? Điền tên và giá ở trên, hệ thống sẽ tự lưu bản nháp khi bạn bấm Tách thông tin."}
         </p>
         <label className="products-field" htmlFor={`${ids}-src`}>
           <strong>Văn bản gốc</strong>
@@ -213,39 +236,59 @@ export function ProductIntakePanel({
                   : ""}{" "}
               {droppedSummary(extract)}
             </p>
-            <ul className="products-intake-list">
+            {extract.warnings.map((w) => (
+              <p key={w.code + w.facts.join(",")} className="products-notice warn" role="status">
+                <strong>Nên xem lại: </strong>
+                {w.message}
+              </p>
+            ))}
+            <ul className="products-intake-list" aria-label="Danh sách ý đề xuất">
               {rows.map((row) => {
                 const risky = isRisky(row.flags);
+                const factIndex = Number(row.key.slice(1).split("-")[0]);
+                const conflict =
+                  !row.manual &&
+                  extract.warnings.some(
+                    (w) => w.code === "policy_period_conflict" && w.facts.includes(factIndex),
+                  );
                 const problem = check?.byRow[row.key];
                 const rid = `${ids}-${row.key}`;
                 return (
-                  <li key={row.key} className="products-field">
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={row.checked}
+                  <li
+                    key={row.key}
+                    className={`intake-row${row.checked ? " is-checked" : ""}${risky ? " is-risky" : ""}`}
+                  >
+                    <div className="intake-row-head">
+                      <label className="intake-use">
+                        <input
+                          type="checkbox"
+                          checked={row.checked}
+                          disabled={locked}
+                          aria-label={`Dùng ý này: ${row.text.trim() || "ý mới"}`}
+                          onChange={(e) => patch(row.key, { checked: e.target.checked })}
+                        />
+                        <span>Dùng ý này</span>
+                      </label>
+                      <select
+                        id={`${rid}-type`}
+                        className="intake-type"
+                        aria-label="Nhóm thông tin"
+                        value={row.type}
                         disabled={locked}
-                        aria-label={`Dùng ý này: ${row.text.trim() || "ý mới"}`}
-                        onChange={(e) => patch(row.key, { checked: e.target.checked })}
-                      />{" "}
-                      Dùng ý này
-                    </label>
-                    <label htmlFor={`${rid}-type`}>Loại</label>
-                    <select
-                      id={`${rid}-type`}
-                      value={row.type}
-                      disabled={locked}
-                      onChange={(e) => patch(row.key, { type: e.target.value })}
-                    >
-                      {allProductFields.map((f) => (
-                        <option key={f.type} value={f.type}>
-                          {f.label}
-                        </option>
-                      ))}
-                    </select>
-                    <label htmlFor={`${rid}-text`}>Nội dung</label>
-                    <input
+                        onChange={(e) => patch(row.key, { type: e.target.value })}
+                      >
+                        {allProductFields.map((f) => (
+                          <option key={f.type} value={f.type}>
+                            {f.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <textarea
                       id={`${rid}-text`}
+                      className="intake-text"
+                      rows={2}
+                      aria-label="Nội dung"
                       value={row.text}
                       disabled={locked}
                       maxLength={600}
@@ -253,25 +296,28 @@ export function ProductIntakePanel({
                       aria-describedby={problem ? `${rid}-err` : undefined}
                       onChange={(e) => patch(row.key, { text: e.target.value })}
                     />
-                    <div>
-                      {ownerTouched(row) && (
-                        <small className="products-notice">{OWNER_LABEL}</small>
-                      )}{" "}
-                      {hasNameHint(row.flags) && <small>{NAME_HINT}</small>}{" "}
-                      {riskFlags(row.flags).map((f) => (
-                        <strong key={f} className="products-notice danger">
-                          {RISK_LABEL[f]}{" "}
-                        </strong>
-                      ))}
-                    </div>
+                    {(ownerTouched(row) || hasNameHint(row.flags) || risky || conflict) && (
+                      <div className="intake-chips">
+                        {ownerTouched(row) && <span className="intake-chip">{OWNER_LABEL}</span>}
+                        {hasNameHint(row.flags) && <span className="intake-chip">{NAME_HINT}</span>}
+                        {conflict && (
+                          <span className="intake-chip warn">Cần kiểm tra thời hạn</span>
+                        )}
+                        {riskFlags(row.flags).map((f) => (
+                          <span key={f} className="intake-chip risk">
+                            {RISK_LABEL[f]}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     {row.evidence && (
-                      <details>
+                      <details className="intake-evidence">
                         <summary>Trích từ văn bản gốc</summary>
                         <blockquote>{row.evidence}</blockquote>
                       </details>
                     )}
                     {risky && (
-                      <label className="products-confirm">
+                      <label className="intake-confirm">
                         <input
                           type="checkbox"
                           checked={row.confirmed}
@@ -285,7 +331,7 @@ export function ProductIntakePanel({
                       <small role="status">Bạn vừa sửa ý này nên cần xác nhận lại.</small>
                     )}
                     {problem && (
-                      <small id={`${rid}-err`} className="products-notice danger" role="alert">
+                      <small id={`${rid}-err`} className="intake-error" role="alert">
                         {problem}
                       </small>
                     )}
@@ -303,7 +349,7 @@ export function ProductIntakePanel({
                 );
               })}
             </ul>
-            <div className="button-row">
+            <div className="button-row intake-footer">
               <button
                 type="button"
                 disabled={locked}

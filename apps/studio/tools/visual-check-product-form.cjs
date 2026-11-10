@@ -53,16 +53,11 @@ createRoot(document.getElementById('fixture')).render(React.createElement(Host))
         "Thông tin khác",
       ])
         assert.match(text, new RegExp(label.replace(/[()]/g, "\\$&")));
-      await page.getByRole("button", { name: "Lưu sản phẩm và thông tin" }).click();
+      await page.getByRole("button", { name: /^Lưu sản phẩm/ }).click();
       assert.match(await page.locator('[role="alert"]').first().innerText(), /Tên sản phẩm/);
       await page.getByLabel("Tên sản phẩm (bắt buộc)").fill("Áo cotton");
       await page.getByLabel("Giá bán (đồng, bắt buộc)").fill("100000");
       await page.getByLabel("Thương hiệu").fill("Livento");
-      await page.getByRole("button", { name: "Lưu sản phẩm và thông tin" }).click();
-      assert.match(
-        await page.locator('[role="alert"]').first().innerText(),
-        /ít nhất một thông tin/,
-      );
       const NL = "\n";
       await page
         .getByRole("textbox", { name: /^Đặc điểm nổi bật/ })
@@ -71,11 +66,11 @@ createRoot(document.getElementById('fixture')).render(React.createElement(Host))
         .getByRole("textbox", { name: /^Bảo hành và đổi trả/ })
         .fill("Miễn phí đổi trả trong 15 ngày");
       await page.getByRole("textbox", { name: /^Thông tin khác/ }).fill("Tặng kèm túi vải");
-      await page.getByRole("button", { name: "Lưu sản phẩm và thông tin" }).click();
+      await page.getByRole("button", { name: /^Lưu sản phẩm/ }).click();
       assert.match(await page.locator('[role="alert"]').first().innerText(), /xác nhận/);
       await page.screenshot({ path: path.join(output, `new-${width}.png`), fullPage: true });
       await page.getByRole("checkbox").check();
-      await page.getByRole("button", { name: "Lưu sản phẩm và thông tin" }).click();
+      await page.getByRole("button", { name: /^Lưu sản phẩm/ }).click();
       await page.waitForFunction(() => window.notice);
       assert.equal(
         await page.evaluate(() => window.notice),
@@ -107,7 +102,7 @@ createRoot(document.getElementById('fixture')).render(React.createElement(Host))
         "Đổi trả 15 ngày",
       );
       await edit.getByRole("checkbox").check();
-      await edit.getByRole("button", { name: "Lưu sản phẩm và thông tin" }).click();
+      await edit.getByRole("button", { name: /^Lưu sản phẩm/ }).click();
       await edit.waitForFunction(() => window.notice);
       const editCalls = await edit.evaluate(() => window.calls);
       assert.deepEqual(

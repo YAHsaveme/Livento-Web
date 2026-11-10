@@ -120,23 +120,21 @@ export function ProductGuidedEditor({
     }
   }
 
-  function save() {
+  // Checks the basics (name, price, stock, brand reading) and builds the product write. Used by the
+  // full save and by the draft save that opens the intake before anything else was filled in.
+  function basicsInput() {
     const stockValue = toInt(stock);
-    if (name.trim().length < 2) return setFormError("Tên sản phẩm cần ít nhất 2 ký tự.");
+    if (name.trim().length < 2) return void setFormError("Tên sản phẩm cần ít nhất 2 ký tự.");
     if (priceValue === null || priceValue > maxPrice)
-      return setFormError("Giá bán là số nguyên không âm, tối đa 100 tỷ đồng.");
+      return void setFormError("Giá bán là số nguyên không âm, tối đa 100 tỷ đồng.");
     if (stockValue === null || stockValue > maxStock)
-      return setFormError("Tồn kho là số nguyên không âm, tối đa 1.000.000.");
+      return void setFormError("Tồn kho là số nguyên không âm, tối đa 1.000.000.");
     // The pronunciation field is hidden while the brand is empty, so it is cleared with the brand.
     const spoken = normalizeBrandPronunciation(brand.trim(), hasBrand ? brandPronunciation : "");
     setPronunciationError(spoken.error);
-    if (spoken.error) return setFormError(spoken.error);
-    const problem = validateFields(values, extra);
-    if (problem) return setFormError(problem);
-    if (!confirmed)
-      return setFormError("Hãy tick xác nhận thông tin trên là đúng sự thật trước khi lưu.");
+    if (spoken.error) return void setFormError(spoken.error);
     setFormError("");
-    const input = {
+    return {
       name: name.trim(),
       sku: sku.trim(),
       short_description: shortDescription.trim(),
@@ -147,21 +145,51 @@ export function ProductGuidedEditor({
       stock: stockValue,
       status,
     };
+  }
+
+  async function writeProduct(input: NonNullable<ReturnType<typeof basicsInput>>) {
+    const existingID = product?.id || createdID.current;
+    try {
+      const saved = existingID
+        ? await api.updateProduct(tenantID, existingID, input)
+        : await api.createProduct(tenantID, input);
+      createdID.current = saved.id;
+      persistedPronunciation.current = saved.brand_pronunciation || "";
+      return saved;
+    } catch (error) {
+      setPronunciationError(pronunciationRejection(error, input.brand_pronunciation));
+      throw error;
+    }
+  }
+
+  // The intake needs a product to attach to: opening it first saves a minimal draft (name and price).
+  async function ensureProduct(): Promise<string> {
+    if (intakeProductID) return intakeProductID;
+    const input = basicsInput();
+    if (!input) return "";
+    await run(
+      "product",
+      async () => {
+        const saved = await writeProduct(input);
+        await onSaved(await api.getProduct(tenantID, saved.id));
+      },
+      "Đã lưu bản nháp với tên và giá. Dán mô tả để tách thông tin tiếp.",
+    );
+    return createdID.current;
+  }
+
+  function save() {
+    const input = basicsInput();
+    if (!input) return;
+    const problem = validateFields(values, extra);
+    if (problem) return setFormError(problem);
+    // Only typed information needs the owner's confirmation; name and price alone save without it.
+    if (typedClaims > 0 && !confirmed)
+      return setFormError("Hãy tick xác nhận thông tin trên là đúng sự thật trước khi lưu.");
     void run(
       "product",
       async () => {
-        const existingID = product?.id || createdID.current;
-        let saved: Product;
-        try {
-          saved = existingID
-            ? await api.updateProduct(tenantID, existingID, input)
-            : await api.createProduct(tenantID, input);
-        } catch (error) {
-          setPronunciationError(pronunciationRejection(error, input.brand_pronunciation));
-          throw error;
-        }
-        createdID.current = saved.id;
-        persistedPronunciation.current = saved.brand_pronunciation || "";
+        const saved = await writeProduct(input);
         const current = await api.getProduct(tenantID, saved.id);
         try {
           const plans = allProductFields.map((field) => {
@@ -215,7 +243,9 @@ export function ProductGuidedEditor({
         setExtra("");
         await onSaved(fresh);
       },
-      "Đã lưu sản phẩm và thông tin cho người dẫn AI.",
+      typedClaims > 0
+        ? "Đã lưu sản phẩm và thông tin cho người dẫn AI."
+        : "Đã lưu sản phẩm. Bây giờ hãy dán mô tả để tách thông tin, hoặc tự điền các mục bên dưới.",
     );
   }
 
@@ -304,32 +334,17 @@ export function ProductGuidedEditor({
           </div>
         </fieldset>
 
-        {intakeOn &&
-          canManage &&
-          (intakeProductID ? (
-            <ProductIntakePanel
-              tenantID={tenantID}
-              productID={intakeProductID}
-              existingClaims={typedClaims}
-              disabled={locked}
-              onCommitted={intakeCommitted}
-              onBusyChange={setIntakeBusy}
-            />
-          ) : (
-            <div className="products-advanced products-intake-feature is-pending">
-              <p>
-                <Sparkles size={18} aria-hidden="true" />
-                <span>
-                  <strong>Dán mô tả để tự tách thông tin</strong>
-                  <small>
-                    Lưu sản phẩm trước (tên và giá), sau đó dán mô tả vào đây để hệ thống tự điền
-                    thông tin còn lại.
-                  </small>
-                </span>
-                <b className="products-intake-badge">Khuyên dùng</b>
-              </p>
-            </div>
-          ))}
+        {intakeOn && canManage && (
+          <ProductIntakePanel
+            tenantID={tenantID}
+            productID={intakeProductID}
+            existingClaims={typedClaims}
+            disabled={locked}
+            ensureProduct={ensureProduct}
+            onCommitted={intakeCommitted}
+            onBusyChange={setIntakeBusy}
+          />
+        )}
 
         {productFieldGroups.map((group) => (
           <fieldset className="products-group" key={group.title} disabled={!canManage || locked}>
@@ -377,17 +392,19 @@ export function ProductGuidedEditor({
               : ". Rất tốt."}{" "}
             Thông tin càng đủ, kịch bản càng sinh động.
           </p>
-          <label className="products-confirm">
-            <input
-              type="checkbox"
-              checked={confirmed}
-              onChange={(e) => setConfirmed(e.target.checked)}
-            />
-            <span>
-              Tôi xác nhận các thông tin trên là đúng sự thật. Người dẫn AI sẽ dùng những điều này
-              khi giới thiệu và trả lời. Không ghi cam kết về sức khỏe, thu nhập hay “rẻ nhất”.
-            </span>
-          </label>
+          {typedClaims > 0 && (
+            <label className="products-confirm">
+              <input
+                type="checkbox"
+                checked={confirmed}
+                onChange={(e) => setConfirmed(e.target.checked)}
+              />
+              <span>
+                Tôi xác nhận các thông tin trên là đúng sự thật. Người dẫn AI sẽ dùng những điều này
+                khi giới thiệu và trả lời. Không ghi cam kết về sức khỏe, thu nhập hay “rẻ nhất”.
+              </span>
+            </label>
+          )}
         </fieldset>
 
         {warnings.length > 0 && (
@@ -436,7 +453,7 @@ export function ProductGuidedEditor({
           <div className="button-row">
             <ActionButton
               icon={ShieldCheck}
-              label="Lưu sản phẩm và thông tin"
+              label={typedClaims > 0 ? "Lưu sản phẩm và thông tin" : "Lưu sản phẩm"}
               busy={busy === "product"}
               disabled={locked}
               onClick={save}

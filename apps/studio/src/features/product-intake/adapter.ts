@@ -52,7 +52,10 @@ export interface ExtractedFact {
 export interface ExtractResult {
   facts: ExtractedFact[];
   dropped_count: number;
-  dropped: Array<{ reason: string; count: number }>;
+  // label: Vietnamese reason sent by the newer Runtime (absent on an older one).
+  dropped: Array<{ reason: string; count: number; label?: string }>;
+  // Do-not-block notes such as policy_period_conflict; `facts` are fact indexes. Absent on an older Runtime.
+  warnings: Array<{ code: string; message: string; facts: number[] }>;
 }
 export interface IntakeRow {
   key: string;
@@ -106,12 +109,33 @@ export function parseExtract(raw: unknown): ExtractResult {
   const dropped = Array.isArray(raw.dropped)
     ? raw.dropped.flatMap((d) =>
         isRecord(d) && typeof d.reason === "string" && typeof d.count === "number"
-          ? [{ reason: d.reason, count: d.count }]
+          ? [
+              {
+                reason: d.reason,
+                count: d.count,
+                ...(typeof d.label === "string" && d.label.trim() ? { label: d.label.trim() } : {}),
+              },
+            ]
+          : [],
+      )
+    : [];
+  const warnings = Array.isArray(raw.warnings)
+    ? raw.warnings.flatMap((w) =>
+        isRecord(w) && typeof w.code === "string" && typeof w.message === "string" && w.message
+          ? [
+              {
+                code: w.code,
+                message: w.message,
+                facts: Array.isArray(w.facts)
+                  ? w.facts.filter((n): n is number => typeof n === "number")
+                  : [],
+              },
+            ]
           : [],
       )
     : [];
   const count = typeof raw.dropped_count === "number" ? raw.dropped_count : 0;
-  return { facts, dropped_count: count, dropped };
+  return { facts, dropped_count: count, dropped, warnings };
 }
 
 export const isRisky = (flags: string[]): boolean =>
@@ -257,8 +281,12 @@ export const dropReasonText = (reason: string): string => DROP_TEXT[reason] || "
 
 export function droppedSummary(result: ExtractResult): string {
   if (result.dropped_count <= 0) return "";
-  const parts = result.dropped.map((d) => `${d.count} ${dropReasonText(d.reason)}`);
-  return `${result.dropped_count} ý bị loại vì không đạt kiểm tra${parts.length ? ` (${parts.join("; ")})` : ""}.`;
+  const parts = result.dropped.map(
+    (d) => `${d.count} ý bị loại vì ${d.label || dropReasonText(d.reason)}`,
+  );
+  return parts.length
+    ? `${parts.join("; ")}.`
+    : `${result.dropped_count} ý bị loại vì không đạt kiểm tra.`;
 }
 
 type ErrorLike = {
