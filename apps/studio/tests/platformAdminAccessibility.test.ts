@@ -2,6 +2,7 @@ import { parseAvatarList } from "../src/features/platform-admin/avatarContracts.
 import { parseLiveSessions, parseTtsEndpoint } from "../src/features/platform-admin/opsApi.ts";
 import assert from "node:assert/strict";
 import { parseAdminSessionCosts } from "../src/features/platform-admin/sessionCostContracts.ts";
+import { parseAdminTenantCosts } from "../src/features/platform-admin/tenantCostContracts.ts";
 import { parseRevenuePlans } from "../src/features/platform-admin/revenuePlansContracts.ts";
 import { parseTeamOrderPage } from "../src/features/platform-admin/mediaOrderContracts.ts";
 import { parsePlanList } from "../src/features/platform-admin/planAdminContracts.ts";
@@ -1299,6 +1300,7 @@ function navigationKeyboardHarness(
     "tts-endpoint",
     "notifications",
     "credit-costs",
+    "cost-tenants",
     "avatars",
     "account",
     "authoring-settings",
@@ -1495,6 +1497,7 @@ test("M8 synthetic route fixtures satisfy the real delivered contracts for every
     "revenue/plans": parseRevenuePlans,
     "media-orders": parseTeamOrderPage,
     "costs/sessions": parseAdminSessionCosts,
+    "costs/tenants": parseAdminTenantCosts,
     users: contracts.parseAdminUsers,
     merchants: contracts.parseAdminMerchants,
     "feedback/summary": contracts.parseFeedbackSummary,

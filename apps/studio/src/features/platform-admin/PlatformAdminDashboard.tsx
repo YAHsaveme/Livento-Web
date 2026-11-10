@@ -89,6 +89,7 @@ import { PlansView } from "./views/PlansView";
 import { AuditRowsView } from "./views/AuditRowsView";
 import { createMockMediaOrdersApi } from "./mediaOrdersMock";
 import { SessionCostsSection } from "./views/SessionCostsSection";
+import { TenantCostsSection } from "./views/TenantCostsSection";
 import { DataQualityView } from "./views/DataQualityView";
 import { FeedbackView } from "./views/FeedbackView";
 import { GeographyView } from "./views/GeographyView";
@@ -369,7 +370,12 @@ const careTabs = [
   { id: "survey", label: "Khảo sát" },
 ] as const;
 function operationalView(view: AdminViewID): boolean {
-  return view === "livestream" || view === "ai-quality" || view === "credit-costs";
+  return (
+    view === "livestream" ||
+    view === "ai-quality" ||
+    view === "credit-costs" ||
+    view === "cost-tenants"
+  );
 }
 
 export function PlatformAdminDashboard() {
@@ -1495,6 +1501,15 @@ export function PlatformAdminDashboard() {
                   revision={revision}
                 />
               }
+            />
+          ) : null}
+          {activeView === "cost-tenants" ? (
+            <TenantCostsSection
+              key={token}
+              token={token}
+              mock={Boolean(mock)}
+              window={windowRange}
+              revision={revision}
             />
           ) : null}
           {activeView === "data-quality" ? <DataQualityView state={dataQualityState} /> : null}

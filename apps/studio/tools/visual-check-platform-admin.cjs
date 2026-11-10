@@ -74,6 +74,7 @@ const views = [
   "tts-endpoint",
   "notifications",
   "credit-costs",
+  "cost-tenants",
   "data-quality",
   "avatars",
   "account",
@@ -102,6 +103,7 @@ const headingIDs = {
   livestream: "admin-livestream-title",
   "ai-quality": "admin-ai-quality-title",
   "credit-costs": "admin-costs-title",
+  "cost-tenants": "admin-cost-tenants-title",
   "data-quality": "admin-data-quality-title",
   avatars: "admin-avatars-title",
   "live-sessions": "admin-live-sessions-title",
@@ -737,7 +739,7 @@ async function routeMatrix(enabled) {
           await state.page.locator(".platform-admin__navigation-groups h2").allTextContents(),
           ["Kinh doanh", "Phân tích", "Vận hành", "Hệ thống"],
         );
-        assert.equal(await state.page.locator("[data-admin-view]").count(), 22);
+        assert.equal(await state.page.locator("[data-admin-view]").count(), 23);
         assert.ok(
           (await state.page.locator(".platform-admin__navigation").boundingBox()).x <
             (await state.page.locator("#admin-content").boundingBox()).x,
@@ -759,6 +761,16 @@ async function routeMatrix(enabled) {
             await state.page.getByText("Quản lý hồ sơ", { exact: true }).focus();
             await state.page.keyboard.press("Enter");
             await keyboardAndTargets(state.page);
+          }
+          if (view === "cost-tenants") {
+            const body = state.page.locator("#admin-content");
+            await body.getByText("Biên lợi nhuận chỉ trừ chi phí avatar (cận trên)").waitFor();
+            await body.getByRole("table", { name: /Chi phí theo gói/ }).waitFor();
+            await body.getByRole("table", { name: /Chi phí theo khách/ }).waitFor();
+            const text = await body.innerText();
+            assert.match(text, /-57,14%/, "negative margin shown");
+            assert.match(text, /Không rõ/, "unknown avatar values say Không rõ");
+            assert.doesNotMatch(text, /credit/i);
           }
           if (view === "overview") {
             const legacy = state.page.locator(".platform-admin__legacy-detail");

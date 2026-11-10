@@ -3,6 +3,7 @@ import type * as C from "./contracts.ts";
 import type { Communications } from "./operationsContracts.ts";
 import type { AdminRangeQuery as Q, AdminPagedQuery as P, RevenueOrdersQuery } from "./query.ts";
 import type * as SC from "./sessionCostContracts.ts";
+import type * as TC from "./tenantCostContracts.ts";
 import type { TenantWallets } from "./walletContracts.ts";
 import type { RevenuePlans } from "./revenuePlansContracts.ts";
 const m = (value: number): C.MeasuredValue => ({ availability: "available", value });
@@ -1357,6 +1358,117 @@ export async function readAdminSessionCosts(
     },
     sessions,
     total: all.length,
+    limit: q.limit,
+    offset: q.offset,
+    next_offset: next,
+    observed_at: now(),
+  };
+}
+export async function readAdminTenantCosts(
+  _t: string,
+  q: TC.TenantCostsQuery,
+): Promise<TC.AdminTenantCosts> {
+  const kinds = (avatar: SC.CostMeasured, seconds: number | null) => ({
+    LLM: kindOf(unk("rate_not_configured"), { events: 3 }, "provider"),
+    TTS: kindOf(unk("rate_not_configured"), { events: 3 }, "measured"),
+    AVATAR: kindOf(avatar, seconds === null ? {} : { events: 1, seconds }, null),
+    LIVEKIT: kindOf(unk("livekit_usd_not_measured"), {}, null),
+  });
+  const partialTotal: SC.CostMeasured = {
+    availability: "partial",
+    reason: "kinds_missing",
+    value: null,
+  };
+  const av = (
+    minutes: number | null,
+    usdValue: SC.CostMeasured,
+    vnd: SC.CostMeasured,
+    revenue: number,
+    margin: SC.CostMeasured,
+  ): TC.AvatarCost => ({
+    minutes,
+    usd: usdValue,
+    known_usd: usdValue.value,
+    vnd,
+    revenue_vnd: revenue,
+    margin_pct: margin,
+  });
+  const row = (
+    n: number,
+    plan: string | null,
+    sessions: number,
+    avatar: TC.AvatarCost,
+  ): TC.TenantCost => ({
+    tenant_id: "82000000-0000-4000-8000-00000000010" + n,
+    plan_code: plan,
+    sessions,
+    live_seconds: { availability: "available", reason: "recorded_source_value", value: 3600 },
+    kinds: kinds(avatar.usd, avatar.minutes === null ? null : avatar.minutes * 60),
+    total_usd: partialTotal,
+    known_usd: avatar.known_usd,
+    per_live_minute_usd: unk("total_cost_incomplete"),
+    missing_kinds: ["LLM", "TTS", "LIVEKIT"],
+    avatar,
+  });
+  const a1 = av(31, usd(5.89), usd(161975), 399000, usd(59.4));
+  // Negative margin: the avatar cost more than the revenue of the window.
+  const a2 = av(120, usd(22.8), usd(627000), 399000, usd(-57.14));
+  const a3 = av(
+    null,
+    unk("no_cost_evidence"),
+    unk("avatar_usd_unknown"),
+    0,
+    unk("avatar_vnd_unknown"),
+  );
+  const all = [row(1, "pro", 4, a1), row(2, "pro", 9, a2), row(3, null, 1, a3)];
+  const tenants = all.slice(q.offset, q.offset + q.limit);
+  const next = q.offset + q.limit < all.length ? q.offset + q.limit : null;
+  return {
+    window: win(q),
+    rates_version: "mau-2026-10",
+    currency: "USD",
+    plan_source: "latest_paid_plan_order_before_window_end",
+    fx: { usd_vnd: 27500, status: "configured" },
+    summary: {
+      sessions: 14,
+      total_usd: partialTotal,
+      known_usd: 28.69,
+      per_live_minute_usd: unk("not_computed_for_tenant_aggregate"),
+      by_kind: {
+        LLM: unk("tenants_incomplete"),
+        TTS: unk("tenants_incomplete"),
+        AVATAR: partialTotal,
+        LIVEKIT: unk("livekit_usd_not_measured"),
+      },
+      margin: unk("plan_price_basis_not_configured"),
+    },
+    by_plan: [
+      {
+        plan_code: "none",
+        tenants: 1,
+        sessions: 1,
+        total_usd: unk("kinds_missing"),
+        known_usd: null,
+        avatar: av(
+          null,
+          unk("tenants_incomplete"),
+          unk("avatar_usd_unknown"),
+          0,
+          unk("avatar_vnd_unknown"),
+        ),
+      },
+      {
+        plan_code: "pro",
+        tenants: 2,
+        sessions: 13,
+        total_usd: partialTotal,
+        known_usd: 28.69,
+        avatar: av(151, usd(28.69), usd(788975), 798000, usd(1.13)),
+      },
+    ],
+    tenants,
+    total: all.length,
+    truncated: false,
     limit: q.limit,
     offset: q.offset,
     next_offset: next,
