@@ -177,7 +177,7 @@ function jwt(verified, legalVersion) {
         orders: [
           {
             id: "fixture-order",
-            plan: "=SUM(1,2)",
+            plan_code: "=SUM(1,2)",
             amount_vnd: 49000,
             status: "paid",
             created_at: "2026-10-21T00:00:00Z",

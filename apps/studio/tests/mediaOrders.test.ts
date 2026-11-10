@@ -179,9 +179,8 @@ test("aspect ratio presets pass validation; legacy custom values stay valid", as
 });
 
 test("config read retries before accepting off, and stops when aborted", async () => {
-  const { readConfigWithRetry, withoutWorkspaceParam } = await import(
-    "../src/features/media-orders/configRetry.ts"
-  );
+  const { readConfigWithRetry, withoutWorkspaceParam } =
+    await import("../src/features/media-orders/configRetry.ts");
   const on = parseConfig({ enabled: true });
   const off = parseConfig({ enabled: false });
   let calls = 0;
