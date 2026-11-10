@@ -106,14 +106,14 @@ test("strict list parsing: any shape violation is a bad answer", () => {
     ["providers missing", (d) => delete d.providers],
     ["providers null", (d) => (d.providers = null)],
     ["connections object", (d) => (d.connections = {})],
-    ["provider unknown", (d) => (d.providers[0].provider = "heygen")],
+    ["provider missing", (d) => delete d.providers[0].provider],
     ["provider available string", (d) => (d.providers[0].available = "true")],
     ["pattern missing", (d) => delete d.providers[0].avatar_id_pattern],
     ["pattern not compilable", (d) => (d.providers[0].avatar_id_pattern = "(")],
     ["help_url missing", (d) => delete d.providers[1].help_url],
     ["label number", (d) => (d.providers[1].avatar_id_label = 5)],
     ["conn status unknown", (d) => (d.connections[0].status = "good")],
-    ["conn provider unknown", (d) => (d.connections[0].provider = "x")],
+    ["conn provider not a string", (d) => (d.connections[0].provider = 7)],
     ["hint number", (d) => (d.connections[0].secret_hint = 1234)],
     ["label missing", (d) => delete d.connections[0].label],
     ["last_checked bad", (d) => (d.connections[0].last_checked_at = "yesterday")],
@@ -623,4 +623,23 @@ test("catalog: own BYOK avatars get a label; platform avatars keep their shape",
     parseAvatarCatalog({ avatars: [{ ...base, custom: false, provider: "simli" }] })[0].custom,
     undefined,
   );
+});
+
+test("legacy provider entries are dropped from lists, not fatal", () => {
+  const raw = clone(fx.list);
+  const legacyConn = { ...clone(raw.connections[0]), id: "legacy", provider: "bithuman" };
+  raw.connections.push(legacyConn);
+  raw.providers.push({ ...clone(raw.providers[0]), provider: "bithuman" });
+  const list = parseConnectionList(raw);
+  assert.ok(
+    list.connections.every((c) => (PROVIDER_IDS as readonly string[]).includes(c.provider)),
+  );
+  assert.equal(list.connections.length, fx.list.connections.length);
+  assert.equal(list.providers.length, fx.list.providers.length);
+  const legacyAvatar = { ...clone(fx.avatar), id: "legacy", provider: "bithuman" };
+  assert.equal(parseAvatarList({ avatars: [fx.avatar, legacyAvatar] }).length, 1);
+  // a single object is still strict, and a malformed (non-object) entry is still a bad answer
+  assert.throws(() => parseConnection(legacyConn), { code: "BAD_SHAPE" });
+  assert.throws(() => parseAvatar(legacyAvatar), { code: "BAD_SHAPE" });
+  assert.throws(() => parseAvatarList({ avatars: [null] }), { code: "BAD_SHAPE" });
 });

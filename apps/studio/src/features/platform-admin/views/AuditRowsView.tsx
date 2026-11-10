@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AdminState, type AdminStateKind } from "../components/AdminState";
 import { DataTable } from "../components/DataTable";
 import {
+  appendAuditRows,
   auditFilterProblem,
   auditOutcomeLabels,
   auditOutcomes,
+  vietnamToday,
   type AuditRow,
   type AuditRowsPage,
   type AuditRowsQuery,
@@ -45,6 +47,7 @@ export function AuditRowsView({
   const [moreError, setMoreError] = useState(false);
   const [retry, setRetry] = useState(0);
   const offset = useRef(0);
+  const asOf = useRef("");
   const controller = useRef<AbortController | null>(null);
   const loadPage = useRef<(append: boolean) => void>(() => undefined);
   loadPage.current = (append) => {
@@ -52,13 +55,14 @@ export function AuditRowsView({
     const mine = new AbortController();
     controller.current = mine;
     const start = append ? offset.current : 0;
+    if (!append) asOf.current = new Date().toISOString(); // pinned for "Tải thêm" until filters change
     setMoreError(false);
     setStatus(append ? "more" : "loading");
-    load({ ...applied, limit: pageSize, offset: start }, mine.signal).then(
+    load({ ...applied, limit: pageSize, offset: start, asOf: asOf.current }, mine.signal).then(
       (page) => {
         if (mine.signal.aborted) return;
         offset.current = page.next_offset ?? start + page.items.length;
-        setRows((old) => (append ? [...old, ...page.items] : page.items));
+        setRows((old) => appendAuditRows(append ? old : [], page.items));
         setHasMore(page.has_more);
         setStatus("done");
       },
@@ -128,6 +132,7 @@ export function AuditRowsView({
           Từ ngày
           <input
             type="date"
+            max={vietnamToday()}
             value={draft.from}
             onChange={(e) => setDraft({ ...draft, from: e.target.value })}
           />
@@ -136,6 +141,7 @@ export function AuditRowsView({
           Đến ngày
           <input
             type="date"
+            max={vietnamToday()}
             value={draft.to}
             onChange={(e) => setDraft({ ...draft, to: e.target.value })}
           />

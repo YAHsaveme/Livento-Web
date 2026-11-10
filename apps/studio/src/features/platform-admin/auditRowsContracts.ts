@@ -44,6 +44,8 @@ export interface AuditRowsQuery {
   to: string;
   limit: number;
   offset: number;
+  /** ISO instant pinned when the first page loaded; reused for every later page of the same filters. */
+  asOf?: string;
 }
 
 const object = (v: unknown): v is Record<string, unknown> =>
@@ -89,28 +91,56 @@ export function parseAuditRows(v: unknown): AuditRowsPage {
 }
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const nilUuid = "00000000-0000-0000-0000-000000000000";
 const routeName = /^[a-z][a-z0-9-]{0,63}$/;
+const DAY = 86400000;
+const vietnamStart = (day: string) => new Date(`${day}T00:00:00+07:00`);
+/** Today as yyyy-mm-dd in Vietnam time: the latest day the date inputs accept. */
+export const vietnamToday = (now = new Date()) =>
+  new Date(now.getTime() + 7 * 3600000).toISOString().slice(0, 10);
+/** The instant the query ends at: end of the chosen day, never after `now` (the API refuses the future). */
+function effectiveTo(q: Pick<AuditRowsQuery, "to">, now: Date): Date {
+  const end = q.to ? new Date(vietnamStart(q.to).getTime() + DAY) : now;
+  return end > now ? now : end;
+}
 /** The first thing wrong with the filters, in Vietnamese; "" when the query can be sent. */
-export function auditFilterProblem(q: Pick<AuditRowsQuery, "operator" | "route" | "from" | "to">) {
-  if (q.operator && !uuid.test(q.operator.trim())) return "Mã nhân viên phải là một mã UUID.";
+export function auditFilterProblem(
+  q: Pick<AuditRowsQuery, "operator" | "route" | "from" | "to">,
+  now = new Date(),
+) {
+  const operator = q.operator.trim().toLowerCase();
+  if (operator && (!uuid.test(operator) || operator === nilUuid))
+    return "Mã nhân viên phải là một mã UUID hợp lệ.";
   if (q.route && !routeName.test(q.route.trim()))
     return "Khu vực gồm chữ thường, số và gạch ngang, bắt đầu bằng chữ cái (ví dụ: media-orders).";
+  if (q.from && Number.isNaN(vietnamStart(q.from).getTime())) return "Ngày bắt đầu chưa hợp lệ.";
+  if (q.to && Number.isNaN(vietnamStart(q.to).getTime())) return "Ngày kết thúc chưa hợp lệ.";
   if (q.from && q.to && q.to < q.from) return "Ngày kết thúc phải sau hoặc cùng ngày bắt đầu.";
-  if (q.from && q.to && Date.parse(q.to) - Date.parse(q.from) > 365 * 86400000)
-    return "Khoảng ngày tối đa 366 ngày.";
+  if (q.from) {
+    const from = vietnamStart(q.from);
+    if (from >= now) return "Ngày bắt đầu không được ở tương lai.";
+    const to = effectiveTo(q, now);
+    if (to <= from) return "Ngày kết thúc phải sau ngày bắt đầu.";
+    if (to.getTime() - from.getTime() > 366 * DAY) return "Khoảng ngày tối đa 366 ngày.";
+  }
   return "";
 }
-const vietnamStart = (day: string) => new Date(`${day}T00:00:00+07:00`);
-/** Query string of the API. `to` is the end of the chosen day, never in the future (the API refuses that). */
+/**
+ * Query string of the API. With `asOf` (the instant the first page was loaded) an empty `to` is
+ * pinned to it, so later pages are not shifted by the audit rows the earlier pages wrote.
+ */
 export function auditRowsQueryString(q: AuditRowsQuery, now = new Date()): string {
+  if (q.asOf) now = new Date(q.asOf);
   const params = new URLSearchParams({ limit: String(q.limit), offset: String(q.offset) });
-  if (q.operator.trim()) params.set("operator", q.operator.trim());
+  if (q.operator.trim()) params.set("operator", q.operator.trim().toLowerCase());
   if (q.route.trim()) params.set("route", q.route.trim());
   if (q.outcome) params.set("outcome", q.outcome);
   if (q.from) params.set("from", vietnamStart(q.from).toISOString());
-  if (q.to) {
-    const end = new Date(vietnamStart(q.to).getTime() + 86400000);
-    params.set("to", (end > now ? now : end).toISOString());
-  }
+  if (q.to || q.asOf) params.set("to", effectiveTo(q, now).toISOString());
   return params.toString();
+}
+/** Appends a page, dropping rows already shown (a newest-first log can shift between pages). */
+export function appendAuditRows(shown: AuditRow[], incoming: AuditRow[]): AuditRow[] {
+  const seen = new Set(shown.map((r) => r.id));
+  return [...shown, ...incoming.filter((r) => !seen.has(r.id) && seen.add(r.id))];
 }

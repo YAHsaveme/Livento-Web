@@ -108,8 +108,17 @@ async function call(
     const code = error && typeof error === "object" ? (error as { code?: unknown }).code : "";
     throw new MediaOrderError(response.status, typeof code === "string" ? code : "");
   }
-  return response.json();
+  // A 2xx whose body cannot be read: the server did act, so callers must not treat it as "not done".
+  return response.json().catch(() => {
+    throw new MediaOrderError(response.status, "UNREADABLE_RESPONSE");
+  });
 }
+/** The request reached the server and was answered 2xx, but the answer could not be used. */
+export const answeredButUnreadable = (e: unknown) =>
+  e instanceof MediaOrderError && e.status >= 200 && e.status < 300;
+/** The server refused the request outright (4xx other than rate limit): nothing was stored. */
+export const refusedByServer = (e: unknown) =>
+  e instanceof MediaOrderError && e.status >= 400 && e.status < 500 && e.status !== 429;
 
 /** The API takes 1 to 60 result files per attach call. */
 export const maxResultFiles = 60;
@@ -162,7 +171,12 @@ export function createMediaOrdersApi(token: string): MediaOrdersApi {
       return parseNoteList(await call(token, "GET", `/${id(orderId)}/notes`, undefined, signal));
     },
     async addNote(orderId, text) {
-      return parseNoteEnvelope(await call(token, "POST", `/${id(orderId)}/notes`, { text }));
+      const raw = await call(token, "POST", `/${id(orderId)}/notes`, { text });
+      try {
+        return parseNoteEnvelope(raw);
+      } catch {
+        throw new MediaOrderError(201, "UNREADABLE_RESPONSE");
+      }
     },
     async uploadResults(target, files, onProgress) {
       // Check every file first so nothing is uploaded when one of them cannot be accepted.

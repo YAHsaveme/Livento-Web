@@ -64,6 +64,12 @@ export const PROVIDER_IDS = [
   "anam",
   "runway",
 ] as const;
+// List parsers drop entries of a provider this build does not know (e.g. a legacy row), so one
+// old row cannot break the whole list. Malformed entries (no string provider) are kept so the entry parser still rejects them.
+const knownProvider = (v: unknown): boolean => {
+  const p = v && typeof v === "object" ? (v as { provider?: unknown }).provider : undefined;
+  return typeof p !== "string" || PROVIDER_IDS.includes(p as AvatarProviderID);
+};
 const STATUSES = ["unverified", "valid", "invalid", "revoked"] as const;
 const CHECK_CODES = ["ok", "invalid_key", "not_found", "unknown", "provider_error"] as const;
 const GENDERS = ["male", "female", "neutral"] as const;
@@ -142,8 +148,8 @@ export function parseConnectionList(raw: unknown): ConnectionList {
   return {
     max_connections: posInt(d.max_connections),
     byok_allowed: d.byok_allowed === true, // missing or malformed = not allowed
-    providers: arr(d.providers).map(provider),
-    connections: arr(d.connections).map(parseConnection),
+    providers: arr(d.providers).filter(knownProvider).map(provider),
+    connections: arr(d.connections).filter(knownProvider).map(parseConnection),
   };
 }
 
@@ -191,7 +197,7 @@ export function parseAvatar(raw: unknown): ByokAvatar {
 }
 
 export function parseAvatarList(raw: unknown): ByokAvatar[] {
-  return arr(obj(raw).avatars).map(parseAvatar);
+  return arr(obj(raw).avatars).filter(knownProvider).map(parseAvatar);
 }
 
 export function parseRetired(raw: unknown): { id: string; retired: true } {
