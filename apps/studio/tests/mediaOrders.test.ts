@@ -18,6 +18,7 @@ import {
   reuseKey,
   sizeWarnings,
   hasControlChars,
+  isReferenceUrl,
   validateFix,
   validateOrder,
 } from "../src/features/media-orders/model.ts";
@@ -294,4 +295,21 @@ test("config read retries before accepting off, and stops when aborted", async (
     "/studio?module=a#h",
   );
   assert.equal(withoutWorkspaceParam("https://x.vn/studio?workspace=t1"), "/studio");
+});
+
+test("reference link rules match the API", () => {
+  for (const ok of ["https://a.vn/x", "http://b.vn/y?q=1"])
+    assert.equal(isReferenceUrl(ok), true, ok);
+  for (const bad of [
+    "javascript:alert(1)",
+    "data:text/html,x",
+    "ftp://a.vn/x",
+    "https://u:p@a.vn/x",
+    "https://u@a.vn/x",
+    "https:///x",
+    "abc",
+    "",
+    "https://a.vn/" + "x".repeat(500),
+  ])
+    assert.equal(isReferenceUrl(bad), false, bad);
 });

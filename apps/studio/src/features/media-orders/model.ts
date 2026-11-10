@@ -341,7 +341,22 @@ export const emptyForm = (type: OrderType): OrderForm => ({
   must_avoid_notes: "",
 });
 
-const HTTP_URL = /^https?:\/\/\S+$/i;
+// Same rules as the API: http(s) only, a host, no user:password, at most 500 bytes.
+export function isReferenceUrl(raw: string): boolean {
+  // The scheme must be followed by a host: new URL() quietly accepts "https:///x" as host "x", Go does not.
+  if (new TextEncoder().encode(raw).length > 500 || !/^https?:\/\/[^/?#]/i.test(raw)) return false;
+  try {
+    const u = new URL(raw);
+    return (
+      (u.protocol === "http:" || u.protocol === "https:") &&
+      !!u.hostname &&
+      !u.username &&
+      !u.password
+    );
+  } catch {
+    return false;
+  }
+}
 
 // Same as the API (unicode.IsControl): only tab and newline pass; CR and C1 (U+0080-U+009F) are rejected.
 const CONTROL_CHARS = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/;
@@ -369,8 +384,9 @@ export function validateOrder(
   if (!form.colors_materials.trim()) e.colors_materials = "Hãy nhập màu sắc và chất liệu thật.";
   if (type === "video" && !form.key_message.trim())
     e.key_message = "Hãy nhập thông điệp chính của video.";
-  if (form.reference_url.trim() && !HTTP_URL.test(form.reference_url.trim()))
-    e.reference_url = "Đường dẫn cần bắt đầu bằng http:// hoặc https://.";
+  if (form.reference_url.trim() && !isReferenceUrl(form.reference_url.trim()))
+    e.reference_url =
+      "Đường dẫn mẫu cần bắt đầu bằng http:// hoặc https://, không kèm tên đăng nhập, tối đa 500 ký tự.";
   for (const [k, v] of Object.entries(form))
     if (!e[k] && typeof v === "string" && hasControlChars(v)) e[k] = CONTROL_CHARS_TEXT;
   if (!RATIO.test(form.aspect_ratio.trim()))
