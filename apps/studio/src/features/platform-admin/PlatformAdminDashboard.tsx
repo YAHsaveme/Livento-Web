@@ -99,7 +99,8 @@ import type { LegacyDashboardViewState } from "./views/LegacyOperationalMetricGr
 import { OverviewView } from "./views/OverviewView";
 import { ProductUsageView } from "./views/ProductUsageView";
 import { RealtimeView } from "./views/RealtimeView";
-import type { OverviewOperations, OverviewSources } from "./views/overviewModel";
+import type { OverviewOperations } from "./views/overviewModel";
+import { livestreamNowFromOverview } from "./views/overviewModel";
 import { RevenueView } from "./views/RevenueView";
 import { SurveyContactsPanel } from "./views/SurveyContactsPanel";
 import { UsersView } from "./views/UsersView";
@@ -811,23 +812,7 @@ export function PlatformAdminDashboard() {
       : []),
   ];
   const active = tabs.some((item) => item.id === tab) ? tab : (tabs[0]?.id ?? "");
-  const liveMetric =
-    visible?.kind === "ready"
-      ? visible.data.metrics.find((item) => item.id === "live_sessions_now")
-      : undefined;
-  const livestreamNow: OverviewSources["livestreamNow"] = liveMetric
-    ? {
-        availability: liveMetric.availability,
-        value: liveMetric.value,
-        reason: liveMetric.reason ?? undefined,
-      }
-    : !visible || visible.kind === "loading"
-      ? { availability: "loading", value: null, reason: "loading" }
-      : visible.kind === "forbidden"
-        ? { availability: "forbidden", value: null, reason: "forbidden" }
-        : visible.kind === "disabled"
-          ? { availability: "unknown", value: null, reason: "not_available" }
-          : { availability: "unavailable", value: null, reason: "temporarily_unavailable" };
+  const livestreamNow = livestreamNowFromOverview(overviewState);
 
   const legacyMetric = (id: string): OverviewOperations["failedRuns"] => {
     if (!visible || visible.kind === "loading") return { availability: "loading", value: null };

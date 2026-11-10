@@ -101,6 +101,7 @@ export async function readAdminOverview(_t: string, q: P): Promise<C.AdminOvervi
     customers_with_phone: 5420,
     survey_email_eligible: 3260,
     survey_phone_eligible: 1840,
+    live_sessions_now: { availability: "available", reason: "mock", value: 2 },
     signup_series: points(q).map((p, i) => ({ at: p.at, users: counts(684)[i] })),
   };
 }

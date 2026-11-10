@@ -301,6 +301,8 @@ export interface AdminOverviewV2 {
   time_zone: "Asia/Ho_Chi_Minh";
   account_state_semantics: "current_account_flags_not_product_activity_or_historical_account_state";
   signup_payment_funnel: SignupPaymentFunnelV2;
+  /** Added by API #173; absent on older API deployments (render "Chưa có dữ liệu"). */
+  live_sessions_now?: MeasuredValue;
 }
 /** `label` is the readable name when the id is opaque (the plan code for a plan group). */
 export interface RevenueGroupV2 {
@@ -717,7 +719,8 @@ export function parseAdminOverview(value: unknown): AdminOverviewV2 {
     value.time_zone !== "Asia/Ho_Chi_Minh" ||
     value.account_state_semantics !==
       "current_account_flags_not_product_activity_or_historical_account_state" ||
-    !signupPaymentFunnel(value.signup_payment_funnel, value)
+    !signupPaymentFunnel(value.signup_payment_funnel, value) ||
+    (value.live_sessions_now !== undefined && !measuredValue(value.live_sessions_now))
   )
     throw new Error("INVALID_RESPONSE");
   for (const key of [
