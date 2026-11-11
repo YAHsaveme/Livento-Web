@@ -5,6 +5,7 @@ import {
   type MediaOrder,
   type MediaOrderConfig,
   type buildCreateBody,
+  type UploadKind,
 } from "../features/media-orders/model.ts";
 import { ApiError } from "./errors.ts";
 import type { ApiTransport } from "./transport";
@@ -49,7 +50,7 @@ export function createMediaOrdersApi(transport: Pick<ApiTransport, "request">) {
     },
 
     // Ticket, then PUT the bytes straight to storage (no cookies, no auth header), then return the file id.
-    async uploadMediaOrderFile(tenantID: string, file: File): Promise<string> {
+    async uploadMediaOrderFile(tenantID: string, file: File, kind?: UploadKind): Promise<string> {
       const ticket = await call<{
         file_id: string;
         upload_url: string;
@@ -60,6 +61,8 @@ export function createMediaOrdersApi(transport: Pick<ApiTransport, "request">) {
           file_name: file.name.slice(0, 200),
           content_type: file.type,
           size_bytes: file.size,
+          // Khe tải (hợp đồng E): mặc định product thì không gửi, giữ nguyên body cho API cũ.
+          ...(kind && kind !== "product" ? { kind } : {}),
         },
       });
       let response: Response;

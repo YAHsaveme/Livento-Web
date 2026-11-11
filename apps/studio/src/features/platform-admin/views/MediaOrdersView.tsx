@@ -14,7 +14,13 @@ import {
 } from "../mediaOrderContracts";
 import { mediaOrderErrorText, type MediaOrderQuery, type MediaOrdersApi } from "../mediaOrdersApi";
 import { useAdminQuery } from "../useAdminQuery";
-import { formEntries } from "../../media-orders/briefOptions";
+import {
+  FIXED_RULES_TEXT,
+  fileRoleLabel,
+  formEntries,
+  formVersionOf,
+  riskChips,
+} from "../../media-orders/briefOptions";
 
 const pageSize = 25;
 const when = (iso: string | null) =>
@@ -25,6 +31,18 @@ const kb = (bytes: number) =>
   bytes >= 1 << 20
     ? `${(bytes / (1 << 20)).toFixed(1)} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+// Cờ rủi ro server đã tính (form.risk_flags) hiện dạng chip; không có cờ thì không hiện gì.
+function RiskChips({ form }: { form: Record<string, unknown> }) {
+  const chips = riskChips(form);
+  if (!chips.length) return null;
+  return (
+    <ul className="platform-admin__chips" aria-label="Cờ rủi ro của đơn">
+      {chips.map((c) => (
+        <li key={c}>{c}</li>
+      ))}
+    </ul>
+  );
+}
 // The objective-error table (Phụ lục B of the plan), shown beside the fix decision.
 const fixCriteria = [
   [
@@ -169,6 +187,11 @@ export function MediaOrdersView({
                 render: (o) => `${o.quantity} · ${unitLabel(o)}`,
               },
               { key: "status", label: "Trạng thái", render: (o) => mediaStatusLabels[o.status] },
+              {
+                key: "flags",
+                label: "Cờ rủi ro",
+                render: (o) => <RiskChips form={o.form} />,
+              },
               {
                 key: "assignee",
                 label: "Người nhận",
@@ -339,7 +362,7 @@ function MediaOrderDetail({
         </dd>
         <dt>Ngày đặt</dt>
         <dd>{when(order.created_at)}</dd>
-        <dt>Mã doanh nghiệp của khách</dt>
+        <dt>Mã không gian làm việc của khách</dt>
         <dd>
           <code>{order.tenant_id}</code>
         </dd>
@@ -376,7 +399,15 @@ function MediaOrderDetail({
           </>
         ) : null}
       </dl>
-      <h4>Yêu cầu của khách</h4>
+      <RiskChips form={order.form} />
+      <section className="platform-admin__fixed-rules" aria-labelledby="media-order-rules">
+        <h4 id="media-order-rules">Luật cố định cho đội</h4>
+        <p>{FIXED_RULES_TEXT}</p>
+      </section>
+      <h4>
+        Yêu cầu của khách
+        {formVersionOf(order.form) === 2 ? "" : " (đơn dùng form phiên bản cũ)"}
+      </h4>
       <dl className="platform-admin__wrap-text">
         {formEntries(order.form).map(([label, value]) => (
           <div key={label}>
@@ -385,7 +416,12 @@ function MediaOrderDetail({
           </div>
         ))}
       </dl>
-      <FileList title="Ảnh sản phẩm khách gửi" files={inputs} onOpen={openFile} />
+      <FileList
+        title="File khách gửi"
+        files={inputs}
+        onOpen={openFile}
+        roleOf={formVersionOf(order.form) === 2 ? (id) => fileRoleLabel(order.form, id) : undefined}
+      />
       <FileList
         title="File kết quả"
         files={results}
@@ -528,11 +564,13 @@ function FileList({
   files,
   onOpen,
   empty = "Không có file.",
+  roleOf,
 }: {
   title: string;
   files: MediaFile[];
   onOpen: (file: MediaFile) => void;
   empty?: string;
+  roleOf?: (fileID: string) => string;
 }) {
   return (
     <section>
@@ -543,6 +581,7 @@ function FileList({
         <ul>
           {files.map((file) => (
             <li key={file.id} className="platform-admin__wrap-text">
+              {roleOf ? <strong>{roleOf(file.id)}: </strong> : null}
               {file.file_name} ({kb(file.size_bytes)}){" "}
               {file.status === "ready" ? (
                 <button

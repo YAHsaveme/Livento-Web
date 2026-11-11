@@ -9,11 +9,16 @@
   --mo-warn: #ffd37a;
   --mo-bad: #ff9aa2;
   --mo-accent: #7ce9f0;
+  --mo-on-accent: #031522;
+  --mo-field-bg: rgba(255, 255, 255, 0.04);
+  --mo-bar-bg: #0a1a3d;
 
   display: grid;
+  width: 100%;
   min-width: 0;
-  max-width: 100%;
-  gap: 14px;
+  max-width: 720px;
+  margin-inline: auto;
+  gap: var(--lv-space-16, 16px);
   color: var(--mo-text);
 
   p,
@@ -31,6 +36,264 @@
 
   &__balances {
     color: var(--mo-muted);
+  }
+
+  &__group[hidden] {
+    display: none;
+  }
+
+  &__hint {
+    color: var(--mo-muted);
+  }
+
+  &__fixed {
+    margin: 0;
+    padding: 10px 12px;
+    font-weight: 700;
+    border: 1px dashed var(--mo-line);
+    border-radius: 8px;
+  }
+
+  // Thanh 3 bước: số + tên; ở màn hẹp chỉ bước hiện tại giữ tên (xem @media bên dưới).
+  &__steps {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    gap: var(--lv-space-8, 8px);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    list-style: none;
+
+    // So tren, ten duoi, can giua: ca 3 buoc luon hien ten, deu nhau o 390px.
+    button {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      min-height: 64px;
+      padding: 8px 6px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: var(--mo-muted);
+      text-align: center;
+      background: transparent;
+      border: 1px solid var(--mo-line);
+      border-radius: 10px;
+      font: inherit;
+      font-size: 0.78rem;
+      line-height: 1.2;
+      cursor: pointer;
+
+      &:disabled {
+        cursor: default;
+      }
+    }
+
+    .is-current button {
+      color: var(--mo-accent);
+      border-color: var(--mo-accent);
+      box-shadow: inset 0 0 0 1px var(--mo-accent);
+      font-weight: 800;
+    }
+
+    .is-done button {
+      color: var(--mo-text);
+    }
+  }
+
+  &__step-no {
+    display: inline-grid;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    border: 1px solid currentcolor;
+    border-radius: 50%;
+    font-weight: 800;
+  }
+
+  &__cards {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    &.is-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  &__card {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    min-height: 56px;
+    padding: 10px;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid var(--mo-line);
+    border-radius: 10px;
+    cursor: pointer;
+
+    // Ô chọn thật phủ kín thẻ, ẩn mắt nhưng vẫn focus được bằng bàn phím.
+    input {
+      position: absolute;
+      opacity: 0;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    &.is-selected {
+      border-color: var(--mo-accent);
+      box-shadow: inset 0 0 0 1px var(--mo-accent);
+    }
+
+    &:focus-within {
+      outline: 2px solid var(--mo-accent);
+      outline-offset: 2px;
+    }
+  }
+
+  &__card-text {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+    overflow-wrap: anywhere;
+
+    small {
+      color: var(--mo-muted);
+    }
+  }
+
+  &__swatch {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--mo-line);
+    border-radius: 8px;
+  }
+
+  &__stepper {
+    display: inline-grid;
+    width: 168px;
+    max-width: 100%;
+    background: var(--mo-field-bg);
+    grid-template-columns: 52px 1fr 52px;
+    align-items: stretch;
+    border: 1px solid var(--mo-line);
+    border-radius: 10px;
+
+    button {
+      min-height: 48px;
+      color: inherit;
+      background: transparent;
+      border: 0;
+      font-size: 1.4rem;
+      cursor: pointer;
+
+      &:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+    }
+
+    output {
+      display: grid;
+      place-items: center;
+      font-size: 1.1rem;
+      font-weight: 800;
+    }
+  }
+
+  &__ratio {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--lv-space-12, 12px);
+    padding: 0 0 0 var(--lv-space-12, 12px);
+    background: var(--mo-field-bg);
+    border: 1px solid var(--mo-line);
+    border-radius: 10px;
+
+    > span {
+      min-width: 0;
+    }
+  }
+
+  &__more {
+    border: 1px solid var(--mo-line);
+    border-radius: 10px;
+
+    > summary {
+      min-height: 44px;
+      padding: 12px 14px;
+      color: var(--mo-accent);
+      font-weight: 700;
+      cursor: pointer;
+    }
+  }
+
+  &__more-body {
+    display: grid;
+    padding: 0 14px 14px;
+    gap: 12px;
+  }
+
+  &__summary {
+    display: grid;
+    margin: 0;
+    gap: 8px;
+
+    > div {
+      display: grid;
+      padding-bottom: 8px;
+      gap: 2px;
+      border-bottom: 1px solid var(--mo-line);
+    }
+
+    dt {
+      color: var(--mo-muted);
+      font-size: 0.85rem;
+    }
+
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__link {
+    min-height: 44px;
+    padding: 0 6px;
+    color: var(--mo-accent);
+    background: transparent;
+    border: 0;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+
+  &__alerts {
+    display: grid;
+    margin: 0;
+    padding: 0 0 0 18px;
+    gap: 6px;
+  }
+
+  &__nav {
+    display: flex;
+    gap: var(--lv-space-12, 12px);
+
+    // Quay lai 1 phan, Tiep tuc 2 phan; chi co Tiep tuc thi chiem ca hang.
+    button {
+      flex: 1 1 0;
+    }
+
+    .studio-primary-button {
+      flex: 2 1 0;
+    }
   }
 
   &__tabs {
@@ -57,14 +320,35 @@
 
   &__form {
     display: grid;
-    max-width: 640px;
-    gap: 12px;
+    max-width: 100%;
+    gap: var(--lv-space-16, 16px);
   }
 
   &__field {
     display: grid;
     min-width: 0;
-    gap: 4px;
+    gap: 6px;
+
+    // Nhan va mo ta phu thong nhat cho moi truong.
+    > span:first-child {
+      font-weight: 600;
+    }
+
+    > small {
+      font-size: 0.82rem;
+      line-height: 1.35;
+    }
+
+    // Bo dem: nhan ben trai, bo dem ben phai; loi va mo ta chiem ca hang.
+    &.is-row {
+      align-items: center;
+      column-gap: var(--lv-space-12, 12px);
+      grid-template-columns: minmax(0, 1fr) auto;
+
+      > small {
+        grid-column: 1 / -1;
+      }
+    }
 
     input,
     select,
@@ -73,7 +357,7 @@
       max-width: 100%;
       padding: 8px 10px;
       color: inherit;
-      background: transparent;
+      background: var(--mo-field-bg);
       border: 1px solid var(--mo-line);
       border-radius: 7px;
       font: inherit;
@@ -85,10 +369,10 @@
     display: grid;
     min-width: 0;
     margin: 0;
-    padding: 14px;
-    gap: 12px;
+    padding: var(--lv-space-16, 16px);
+    gap: var(--lv-space-16, 16px);
     border: 1px solid var(--mo-line);
-    border-radius: 10px;
+    border-radius: 12px;
 
     > legend {
       padding: 0 6px;
@@ -98,24 +382,35 @@
     }
   }
 
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--mo-accent);
+  }
+
   &__fieldset {
     display: grid;
     min-width: 0;
     margin: 0;
     padding: 0;
-    gap: 6px;
+    gap: var(--lv-space-8, 8px);
     border: 0;
 
     > legend {
       padding: 0;
-      margin-bottom: 4px;
-      color: var(--mo-muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    // Cac bo dem trong nhom: mot hang moi loai, nhan trai, bo dem phai, deu nhau.
+    > .media-orders__field.is-row {
+      padding: 4px 0;
+      border-bottom: 1px solid var(--mo-line);
     }
   }
 
   &__choice {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 10px;
     min-height: 44px;
 
@@ -126,23 +421,152 @@
     }
   }
 
-  &__files {
+  // Vung chon tep: o input that phu kin vung (focus duoc bang ban phim, tha tep truc tiep vao day).
+  &__drop {
+    position: relative;
     display: grid;
-    margin: 6px 0 0;
-    padding: 0;
-    gap: 8px;
-    list-style: none;
+    min-height: 112px;
+    padding: var(--lv-space-16, 16px);
+    place-items: center;
+    align-content: center;
+    gap: 6px;
+    color: var(--mo-accent);
+    text-align: center;
+    background: var(--mo-field-bg);
+    border: 1.5px dashed var(--mo-line);
+    border-radius: 12px;
 
-    li {
-      display: grid;
-      padding: 8px 10px;
-      gap: 4px;
-      border: 1px solid var(--mo-line);
-      border-radius: 8px;
+    strong {
+      color: var(--mo-text);
     }
 
-    button {
-      min-height: 44px;
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      padding: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    &:hover,
+    &:focus-within {
+      border-color: var(--mo-accent);
+    }
+
+    &:focus-within {
+      outline: 2px solid var(--mo-accent);
+      outline-offset: 2px;
+    }
+
+    &.is-disabled {
+      opacity: 0.5;
+
+      input {
+        cursor: not-allowed;
+      }
+    }
+  }
+
+  &__files {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    gap: var(--lv-space-8, 8px);
+    list-style: none;
+
+    // The tep: ten + trang thai ben trai, nut Bo file ben phai; canh bao xuong dong duoi.
+    li {
+      display: grid;
+      padding: var(--lv-space-12, 12px);
+      align-items: center;
+      gap: 4px var(--lv-space-12, 12px);
+      background: var(--mo-field-bg);
+      border: 1px solid var(--mo-line);
+      border-radius: 10px;
+      grid-template-columns: minmax(0, 1fr) auto;
+
+      > span {
+        grid-column: 1;
+      }
+
+      > small {
+        grid-column: 1 / -1;
+      }
+
+      > button {
+        grid-column: 2;
+        grid-row: 1;
+      }
+    }
+  }
+
+  // Nut Studio (studio-*-button) lay mau tu bien chi co trong khung Live Studio, nen o day
+  // tu dat mau (giong wallet__buy) bang token --mo-*, ca sang va toi.
+  .studio-primary-button,
+  .studio-secondary-button {
+    display: inline-flex;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 var(--lv-space-16, 16px);
+    align-items: center;
+    justify-content: center;
+    gap: var(--lv-space-8, 8px);
+    color: var(--mo-text);
+    background: transparent;
+    border: 1px solid var(--mo-line);
+    border-radius: 10px;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      border-color: var(--mo-accent);
+      transform: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--mo-accent);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  .studio-primary-button {
+    color: var(--mo-on-accent);
+    background: var(--mo-accent);
+    border-color: var(--mo-accent);
+
+    &:hover:not(:disabled) {
+      background: var(--mo-accent);
+      filter: brightness(1.08);
+    }
+  }
+
+  // Nut nho trong hang (Doi, Bo file): dang link, van du 44px de cham.
+  &__ratio .studio-secondary-button,
+  &__files .studio-secondary-button {
+    min-height: 44px;
+    padding: 0 var(--lv-space-12, 12px);
+    color: var(--mo-accent);
+    border-color: transparent;
+    font-size: 0.9rem;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &:hover:not(:disabled) {
+      border-color: var(--mo-accent);
     }
   }
 
@@ -262,6 +686,37 @@
   }
 }
 
+// Thanh Quay lai / Tiep tuc: dinh day man hinh dien thoai, nen dac, chua vung an toan.
+@media (max-width: 640px) {
+  .media-orders__nav {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    margin-inline: calc(-1 * var(--lv-space-16, 16px));
+    padding: var(--lv-space-12, 12px) var(--lv-space-16, 16px)
+      max(var(--lv-space-12, 12px), env(safe-area-inset-bottom));
+    background: var(--mo-bar-bg);
+    border-top: 1px solid var(--mo-line);
+  }
+}
+
+// May tinh: nut can phai trong khung form.
+@media (min-width: 641px) {
+  .media-orders .media-orders__nav {
+    justify-content: flex-end;
+
+    .studio-secondary-button,
+    .studio-primary-button {
+      flex: 0 0 auto;
+      min-width: 160px;
+    }
+
+    .studio-primary-button {
+      min-width: 220px;
+    }
+  }
+}
+
 [data-theme="light"] .media-orders {
   --mo-text: #172b46;
   --mo-muted: #3f536e;
@@ -270,4 +725,7 @@
   --mo-warn: #8a5a00;
   --mo-bad: #a11d2e;
   --mo-accent: #0a5a8f;
+  --mo-on-accent: #fff;
+  --mo-field-bg: #fff;
+  --mo-bar-bg: #f6f9fc;
 }

@@ -17,9 +17,20 @@ const seed = (n: number, status: TeamOrder["status"], type: "photo" | "video"): 
       type === "photo"
         ? {
             product_name: "Kem dưỡng da",
-            product_type: "Mỹ phẩm",
+            product_type: "Mỹ phẩm, làm đẹp",
             purpose: "shopee",
             aspect_ratio: "1:1",
+            ...(n === 1
+              ? {
+                  form_version: 2,
+                  rights_confirmed: true,
+                  placement: "listing",
+                  style_preset: "white_clean",
+                  overlay_text: "Giảm 20%",
+                  min_input_side_px: 900,
+                  risk_flags: ["overlay_text", "low_res_input"],
+                }
+              : {}),
           }
         : { product_name: "Máy xay mini", key_message: "Xay nhanh, dễ rửa", aspect_ratio: "9:16" },
     created_at: at,
