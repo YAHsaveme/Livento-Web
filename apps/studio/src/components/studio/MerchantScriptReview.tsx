@@ -20,6 +20,7 @@ import type {
   MerchantPreparation,
   MerchantScriptPart,
   PartNeedsIntent,
+  PartFailed,
   ScriptGeneration,
 } from "../../types";
 import { StatusPill } from "../common";
@@ -47,6 +48,7 @@ import {
   canRegenerate,
   noRegenerateNote,
   REGENERATE_UNAVAILABLE,
+  regenerateReason,
   reconcileBlocks,
   adoptSavedIds,
   sentSnapshot,
@@ -146,7 +148,7 @@ export function MerchantScriptReview({
     versionID: string,
     intent?: "recap" | "intro",
     partID?: string,
-  ) => Promise<MerchantPreparation | PartNeedsIntent | null>;
+  ) => Promise<MerchantPreparation | PartNeedsIntent | PartFailed | null>;
   onGenerate: (
     hasPreparation: boolean,
     onProgress: (generation: ScriptGeneration) => void,
@@ -372,6 +374,11 @@ export function MerchantScriptReview({
         block.partId,
       );
       if (currentScope.current !== capturedScope) return;
+      if (next && "failed" in next) {
+        // The real reason (rejected by the checks, no tries left...), not the generic line.
+        setPartNotice(next.failed);
+        return;
+      }
       if (next && "needs_intent" in next) {
         // An older part has no saved purpose: ask once. If it still cannot be rewritten after the
         // owner chose, say so instead of asking again.
@@ -826,6 +833,22 @@ export function MerchantScriptReview({
                   còn lại.
                 </small>
               )}
+              {onRegeneratePart && block.segmentIndex !== undefined && canRegenerate(serverPart) && (
+                <small
+                  className="merchant-script-regen-reason"
+                  id={`regen-reason-${productID}-${partIndex}`}
+                  role="status"
+                >
+                  {regenerateReason({
+                    canOperate,
+                    approved: state === "APPROVED",
+                    rewriting,
+                    busy,
+                    remaining: progress?.remaining_part_generations,
+                    limit: progress?.part_generation_limit,
+                  })}
+                </small>
+              )}
               {canOperate && state !== "APPROVED" && (
                 <span className="merchant-script-part-actions">
                   {onRegeneratePart &&
@@ -836,6 +859,7 @@ export function MerchantScriptReview({
                         id={`regen-${productID}-${partIndex}`}
                         className={status.kind === "attention" ? "is-primary" : undefined}
                         disabled={locked || progress?.remaining_part_generations === 0}
+                        aria-describedby={`regen-reason-${productID}-${partIndex}`}
                         onClick={() => void regeneratePart(productID, block)}
                       >
                         {targetBusy ? "Đang tạo lại…" : "Tạo lại phần này"}

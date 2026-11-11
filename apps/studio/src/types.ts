@@ -523,6 +523,11 @@ export interface PartNeedsIntent {
   needs_intent: true;
 }
 
+// The rewrite was refused or failed; `failed` is the reason for the owner (Vietnamese).
+export interface PartFailed {
+  failed: string;
+}
+
 export interface MerchantDraftInput {
   product_id: string;
   // Only for messages on this screen; never sent.

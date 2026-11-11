@@ -258,3 +258,14 @@ test("only parts the server can rewrite offer a rewrite", () => {
   );
   assert.equal(noRegenerateNote({ ...llm, brief }), "");
 });
+
+test("regenerateReason says why the rewrite button cannot be used", async () => {
+  const { regenerateReason } = await import("../src/features/studio-actions/scriptPartStatus.ts");
+  const base = { canOperate: true, approved: false, rewriting: false, busy: false };
+  assert.match(regenerateReason({ ...base, approved: true }), /đã chốt/);
+  assert.match(regenerateReason({ ...base, rewriting: true }), /lượt tạo lại chạy/);
+  assert.match(regenerateReason({ ...base, busy: true }), /thao tác khác/);
+  assert.match(regenerateReason({ ...base, remaining: 0, limit: 10 }), /hết lượt.*0\/10/);
+  assert.equal(regenerateReason({ ...base, remaining: 7, limit: 10 }), "Còn 7/10 lượt soạn lại từng phần.");
+  assert.equal(regenerateReason(base), "");
+});

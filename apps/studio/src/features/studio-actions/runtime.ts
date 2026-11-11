@@ -18,6 +18,7 @@ import type {
   MerchantDraftInput,
   MerchantPreparation,
   PartNeedsIntent,
+  PartFailed,
   ScriptGeneration,
   StreamSession,
 } from "../../types";
@@ -593,7 +594,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     versionID: string,
     intent?: "recap" | "intro",
     partID?: string,
-  ): Promise<MerchantPreparation | PartNeedsIntent | null> {
+  ): Promise<MerchantPreparation | PartNeedsIntent | PartFailed | null> {
     const tenantID = activeTenantID,
       sessionID = selectedStream.id;
     const scope = [
@@ -605,6 +606,12 @@ export function createRuntimeActions(context: RuntimeContext) {
       versionID,
       ...(intent ? [intent] : []),
     ];
+    // The reason shown beside the part; the toast carries the same text.
+    let failure = "";
+    const fail = (message: string): never => {
+      failure = message;
+      throw new Error(message);
+    };
     const done = await runAction(
       "merchant-part-regenerate",
       "AI soạn lại phần này",
@@ -633,12 +640,12 @@ export function createRuntimeActions(context: RuntimeContext) {
           }
           if (error instanceof ApiError && code !== (error.code || "").toLowerCase()) {
             finishPartRepair(scope, requestKey);
-            throw new Error(partRepairMessage(code, error.message));
+            fail(partRepairMessage(code, error.message));
           }
           throw error;
         }
         if (!started.workflow_id)
-          throw new Error("Máy chủ chưa trả mã tiến trình soạn. Phần cũ vẫn được giữ.");
+          fail("Máy chủ chưa trả mã tiến trình soạn. Phần cũ vẫn được giữ.");
         for (let attempt = 0; attempt < 120; attempt++) {
           if (!fx.current()) return null;
           const status = await api.getMerchantPartWorkflow(
@@ -653,7 +660,7 @@ export function createRuntimeActions(context: RuntimeContext) {
             // An older part with no saved purpose: the screen asks the owner instead of showing an error.
             if (partErrorCode(status.error_code) === "part_brief_unavailable")
               return { needs_intent: true } as const;
-            throw new Error(partRepairMessage(status.error_code, status.error_message));
+            fail(partRepairMessage(status.error_code, status.error_message));
           }
           if (status.status === "completed") {
             const preparation = await api.getMerchantPreparation(tenantID, sessionID);
@@ -663,14 +670,14 @@ export function createRuntimeActions(context: RuntimeContext) {
           }
           await new Promise((resolve) => window.setTimeout(resolve, 1000));
         }
-        throw new Error(
+        return fail(
           "AI đang xử lý lâu hơn bình thường. Phần cũ vẫn được giữ; bấm lại cùng phần để kiểm tra tiến trình hiện tại.",
         );
       },
       undefined,
       { fence: true, scope: runAction.capture?.().scope },
     );
-    return done || null;
+    return done || (failure ? { failed: failure } : null);
   }
 
   // After a reload the screen asks whether a generation is still running and, if so, keeps following
