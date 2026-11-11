@@ -526,6 +526,8 @@ export interface PartNeedsIntent {
 // The rewrite was refused or failed; `failed` is the reason for the owner (Vietnamese).
 export interface PartFailed {
   failed: string;
+  // 429 SCRIPT_PART_FAILURE_LIMIT: no more rewrites this session, edit by hand.
+  limitReached?: boolean;
 }
 
 export interface MerchantDraftInput {

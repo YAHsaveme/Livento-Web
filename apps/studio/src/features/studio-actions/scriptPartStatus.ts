@@ -273,6 +273,7 @@ export interface RegenerateGate {
   busy: boolean;
   remaining?: number;
   limit?: number;
+  failureLimit?: boolean;
 }
 
 // Why "Tạo lại phần này" cannot be pressed (or how many tries are left). Empty = nothing to say.
@@ -282,9 +283,12 @@ export function regenerateReason(gate: RegenerateGate): string {
   if (!gate.canOperate) return "Bạn chưa có quyền tạo lại phần này.";
   if (gate.rewriting) return "Đang có một lượt tạo lại chạy. Chờ xong rồi bấm lại.";
   if (gate.busy) return "Đang có thao tác khác chạy. Chờ xong rồi bấm lại.";
+  if (gate.failureLimit)
+    return "Phần này đã thử lại nhiều lần mà chưa được. Bạn không bị tính lượt. Hãy sửa tay phần kịch bản hoặc liên hệ hỗ trợ.";
+  const left = gate.remaining === undefined ? undefined : Math.max(0, gate.remaining);
   const total = gate.limit === undefined ? "" : `/${gate.limit}`;
-  if (gate.remaining === 0)
+  if (left === 0)
     return `Đã dùng hết lượt AI soạn lại từng phần của phiên này (0${total}). Bạn có thể sửa trực tiếp.`;
-  if (gate.remaining !== undefined) return `Còn ${gate.remaining}${total} lượt soạn lại từng phần.`;
+  if (left !== undefined) return `Còn ${left}${total} lượt soạn lại từng phần.`;
   return "";
 }
