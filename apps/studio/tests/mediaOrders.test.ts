@@ -100,8 +100,8 @@ test("team view shows every form field in a fixed order with Vietnamese labels",
   assert.deepEqual(rows, [
     ["Tên sản phẩm", "A"],
     ["Nền, bối cảnh", "Nền trắng sạch"],
-    ["Không được làm thêm", "Cắt hoặc che logo, x_new"],
-    ["future_key", "5"],
+    ["Không được làm thêm", "Cắt hoặc che logo, X new"],
+    ["Future key", "5"],
   ]);
 });
 

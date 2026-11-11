@@ -13,7 +13,7 @@ import {
   cloneForm,
   deliveryPromise,
   deliveryText,
-  STATUS_LABEL,
+  historyInfo,
   fixAvailability,
   fixReasonLabel,
   fixRuleText,
@@ -47,15 +47,6 @@ function dueText(o: MediaOrder): string {
   if (o.status === "delivered" && o.delivered_at) return `Đã giao ${fmt(o.delivered_at)}`;
   return "";
 }
-
-const HISTORY_LABEL: Record<string, string> = {
-  created: "Đã đặt đơn",
-  accepted: "Đội ngũ nhận làm",
-  fix_requested: "Bạn yêu cầu sửa lỗi",
-  info_replied: "Bạn đã bổ sung thông tin",
-};
-const historyLabel = (type: string): string =>
-  HISTORY_LABEL[type] ?? STATUS_LABEL[type as keyof typeof STATUS_LABEL] ?? "Cập nhật đơn";
 
 function FixForm({
   tenantID,
@@ -452,12 +443,16 @@ function OrderDetail({
         <section className="media-orders__block" aria-label="Lịch sử">
           <h4>Lịch sử đơn</h4>
           <ol className="media-orders__timeline">
-            {order.history.map((h, i) => (
-              <li key={`${h.type}-${i}`}>
-                <strong>{historyLabel(h.type)}</strong>
-                <small>{fmt(h.created_at)}</small>
-              </li>
-            ))}
+            {order.history.map((h, i) => {
+              const info = historyInfo(h.type);
+              return (
+                <li key={`${h.type}-${i}`}>
+                  <strong>{info.label}</strong>
+                  {info.note && <span>{info.note}</span>}
+                  <small>{fmt(h.created_at)}</small>
+                </li>
+              );
+            })}
           </ol>
         </section>
       )}

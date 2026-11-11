@@ -5,6 +5,14 @@ export interface Option {
   code: string;
   label: string;
 }
+// Mã lạ (API mới hơn Web) hiện mềm: bỏ gạch dưới/gạch nối, hoa đầu câu, không lộ snake_case.
+export function humanizeCode(code: string): string {
+  const t = code.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : "";
+}
+export const optionLabel = (list: Option[], code: string): string =>
+  list.find((x) => x.code === code)?.label ?? humanizeCode(code);
+
 const o = (pairs: Array<[string, string]>): Option[] =>
   pairs.map(([code, label]) => ({ code, label }));
 
@@ -245,8 +253,7 @@ export const RISK_FLAGS: Option[] = o([
   ["reference_video", "Có video tham khảo"],
   ["custom_script", "Khách tự viết lời thoại"],
 ]);
-export const riskFlagLabel = (code: string): string =>
-  RISK_FLAGS.find((f) => f.code === code)?.label ?? code;
+export const riskFlagLabel = (code: string): string => optionLabel(RISK_FLAGS, code);
 // Khung "Luật cố định" luôn hiện trong chi tiết đơn của đội (hợp đồng D6): đội đọc, không có prompt tự chèn.
 export const FIXED_RULES_TEXT =
   "Giữ đúng màu, hình dáng, chất liệu, họa tiết, logo và chữ có sẵn trên sản phẩm; không cắt/che logo; không thêm chữ ngoài phần chữ chèn khách yêu cầu; không đổi số lượng hay phụ kiện đi kèm.";
@@ -326,7 +333,7 @@ const text = (v: unknown): string =>
       : typeof v === "object"
         ? Object.entries(v as Record<string, unknown>)
             .filter(([, n]) => n)
-            .map(([k, n]) => `${MIX_KINDS.find((m) => m.code === k)?.label ?? k} ${text(n)}`)
+            .map(([k, n]) => `${optionLabel(MIX_KINDS, k)} ${text(n)}`)
             .join(", ")
         : String(v);
 
@@ -341,7 +348,7 @@ function formRows(form: Record<string, unknown>): Array<[string, string, string]
   const rows: Array<[string, string, string]> = [];
   for (const f of FIELDS) {
     if (!(f.key in form) || NOT_ROWS.has(f.key) || (v2 && DERIVED_V2.has(f.key))) continue;
-    const label = (code: string) => f.options?.find((x) => x.code === code)?.label ?? code;
+    const label = (code: string) => (f.options ? optionLabel(f.options, code) : code);
     const v = form[f.key];
     rows.push([
       f.key,
@@ -354,7 +361,7 @@ function formRows(form: Record<string, unknown>): Array<[string, string, string]
     ]);
   }
   for (const [k, v] of Object.entries(form))
-    if (!known.has(k) && !NOT_ROWS.has(k)) rows.push([k, k, text(v)]);
+    if (!known.has(k) && !NOT_ROWS.has(k)) rows.push([k, humanizeCode(k), text(v)]);
   return rows;
 }
 
