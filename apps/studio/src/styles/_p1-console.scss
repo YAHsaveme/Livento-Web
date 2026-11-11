@@ -52,7 +52,13 @@ body {
     color: var(--lv-white);
     border-radius: var(--lv-r-sm);
   }
-  :is(input, select, .action-button, .studio-guide-toggle, .studio-advanced-toggle) {
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    .action-button,
+    .studio-guide-toggle,
+    .studio-advanced-toggle
+  ) {
     min-height: 44px;
   }
   :is(.empty-state, .panel-body) {

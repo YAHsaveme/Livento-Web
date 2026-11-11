@@ -11,7 +11,7 @@ const port = 46244;
 const origin = `http://127.0.0.1:${port}`;
 const prefix = process.env.INTAKE_SHOT_PREFIX || "after";
 const dir = path.resolve(studio, "../../output/playwright/product-intake");
-const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><main id="fixture" style="padding:24px;max-width:100%;box-sizing:border-box"></main><script type="module">
+const html = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div class="app-shell"><main id="fixture" class="content-grid"></main></div><script type="module">
 import React from 'react'; import {createRoot} from 'react-dom/client';
 await import('@livento/web-contract/tokens.scss'); await import('/src/styles.scss'); await import('/src/studio-experience.scss'); await import('/src/site/site.scss'); await import('/src/styles/_p1-console.scss'); await import('/src/styles/_customer-ready.scss'); await import('/src/styles/_ui-polish.scss'); await import('@livento/web-contract/brand.scss'); await import('/src/components/studio/guided-studio.scss');
 const {api}=await import('/src/api.ts');
@@ -86,7 +86,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const browser = await chromium.launch({ channel: process.env.INTAKE_CHANNEL || "chrome" });
   try {
     for (const scheme of ["light", "dark"])
-      for (const width of [390, 1280]) {
+      for (const width of (process.env.INTAKE_WIDTHS || "390,1280").split(",").map(Number)) {
         const context = await browser.newContext({
           viewport: { width, height: 900 },
           colorScheme: scheme,
@@ -109,6 +109,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         const list = page.locator(".products-intake-list");
         await list.scrollIntoViewIfNeeded();
         await list.screenshot({ path: path.join(dir, name + "-list.png") });
+        for (const [i, n] of [
+          [2, "card1"],
+          [19, "card2"],
+        ])
+          await page
+            .locator(".products-intake-list > li")
+            .nth(i)
+            .screenshot({ path: path.join(dir, `${name}-${n}.png`) });
         const m = await page.evaluate(() => ({
           overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
           rows: document.querySelectorAll(".products-intake-list > li").length,
@@ -119,6 +127,47 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
           ),
         }));
         assert.ok(m.overflow <= 1, `${name}: horizontal overflow ${m.overflow}`);
+        // Alignment: risky cards have chips above a "tick + sentence" row; tick vs text centre <= 4px.
+        for (const ticked of [false, true]) {
+          await page.evaluate((v) => {
+            for (const b of document.querySelectorAll(".intake-confirm input")) {
+              if (b.checked !== v) b.click();
+            }
+          }, ticked);
+          if (ticked) await list.screenshot({ path: path.join(dir, name + "-list-ticked.png") });
+          const a = await page.evaluate(() =>
+            [...document.querySelectorAll(".products-intake-list > li")]
+              .filter((li) => li.querySelector(".intake-confirm"))
+              .map((li) => {
+                const r = (e) => e.getBoundingClientRect();
+                const mid = (b) => b.top + b.height / 2;
+                const box = r(li.querySelector(".intake-confirm input"));
+                const lab = r(li.querySelector(".intake-confirm"));
+                const txt = r(li.querySelector(".intake-confirm span"));
+                const chips = r(li.querySelector(".intake-chips"));
+                const use = li.querySelector(".intake-use input");
+                return {
+                  dy: Math.abs(mid(box) - mid(txt)),
+                  w: box.width,
+                  h: box.height,
+                  labelH: lab.height,
+                  chipsAbove: chips.bottom <= lab.top + 0.5,
+                  chipCount: li.querySelectorAll(".intake-chip").length,
+                  inside: txt.right <= lab.right + 0.5 && box.left >= lab.left - 0.5,
+                  useDy: Math.abs(mid(r(use)) - mid(r(use.parentElement))),
+                };
+              }),
+          );
+          assert.ok(a.length >= 5, `${name}: expected risky cards, got ${a.length}`);
+          for (const x of a) {
+            const msg = `${name} ticked=${ticked} ${JSON.stringify(x)}`;
+            assert.ok(x.dy <= 4, `confirm tick not centred on text: ${msg}`);
+            assert.ok(Math.abs(x.w - 20) <= 0.5 && Math.abs(x.h - 20) <= 0.5, `tick size: ${msg}`);
+            assert.ok(x.labelH >= 44, `confirm tap area < 44px: ${msg}`);
+            assert.ok(x.chipsAbove && x.inside, `chips/confirm layout: ${msg}`);
+            assert.ok(x.useDy <= 4, `use tick off group: ${msg}`);
+          }
+        }
         assert.equal(m.rows, 20);
         assert.deepEqual(errors, []);
         console.log(name, JSON.stringify(m));
