@@ -48,3 +48,26 @@ export function liveElsewhere(
   }
   return out;
 }
+
+/**
+ * Reads the other workspaces one at a time (never a burst) and stops at the first 429.
+ * Returns what could be read plus the first failure, so the caller can back off.
+ */
+export async function readOtherWorkspaces(
+  others: Workspace[],
+  read: (id: string) => Promise<StreamSession[]>,
+  isCurrent: () => boolean = () => true,
+): Promise<{ found: { workspace: Workspace; streams: StreamSession[] }[]; failure?: unknown }> {
+  const found: { workspace: Workspace; streams: StreamSession[] }[] = [];
+  let failure: unknown;
+  for (const workspace of others) {
+    if (!isCurrent()) break;
+    try {
+      found.push({ workspace, streams: await read(workspace.id) });
+    } catch (error) {
+      failure ??= error;
+      if ((error as { status?: number } | null)?.status === 429) break;
+    }
+  }
+  return { found, failure };
+}

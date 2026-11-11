@@ -71,6 +71,7 @@ import type { PageNames } from "./features/session-list/model";
 import {
   liveElsewhere,
   pickWorkspaceID,
+  readOtherWorkspaces,
   readLastWorkspace,
   rememberLastWorkspace,
   type LiveElsewhere,
@@ -145,6 +146,7 @@ import {
   streams as seedStreams,
   workspaces as seedWorkspaces,
 } from "./mockData";
+import { createTrailingRunner, startSparsePoll } from "./studio/pollPolicy";
 import { forgetLastRealtimeEvent, subscribeToLiventoRealtime } from "./realtime/liventoRealtime";
 import { liveFollowInstance } from "./features/live-follow/instance";
 import { extractFollowEvent } from "./features/live-follow/liveFollow.ts";
@@ -200,6 +202,14 @@ const ProfessionalLiveStudio = lazy(() =>
     default: module.ProfessionalLiveStudio,
   })),
 );
+
+const visibleListener = (callback: () => void) => {
+  const listener = () => {
+    if (document.visibilityState === "visible") callback();
+  };
+  document.addEventListener("visibilitychange", listener);
+  return () => document.removeEventListener("visibilitychange", listener);
+};
 
 function App() {
   const token = useSyncExternalStore(subscribeAccessToken, readAccessToken);
@@ -492,62 +502,72 @@ function MerchantApp() {
   useEffect(() => {
     if (studioPhase !== "ready" || !activeTenantID || connection === "mock") return;
     let current = true;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "hidden") return;
-      api
-        .listStreams(activeTenantID)
-        .then((fresh) => {
-          if (!current) return;
-          setStreams((list) => {
-            const known = new Set(list.map((item) => item.id));
-            // The selected session has its own, faster poll; take server truth for the others.
-            const byID = new Map(fresh.map((item) => [item.id, item]));
-            return [
-              ...list.map((item) =>
-                item.id !== selectedStreamIDRef.current && byID.has(item.id)
-                  ? (byID.get(item.id) as StreamSession)
-                  : item,
-              ),
-              ...fresh.filter((item) => !known.has(item.id)),
-            ];
-          });
-        })
-        .catch(() => undefined); // slow or failed: keep what is on screen, no false error
-    }, 45_000);
+    const stop = startSparsePoll({
+      baseMs: 45_000,
+      hidden: () => document.visibilityState === "hidden",
+      onShow: visibleListener,
+      // A failure (slow, 429) throws so the poll backs off; the screen keeps what it has, no false error.
+      read: async () => {
+        const fresh = await api.listStreams(activeTenantID);
+        if (!current) return;
+        setStreams((list) => {
+          const known = new Set(list.map((item) => item.id));
+          // The selected session has its own, faster poll; take server truth for the others.
+          const byID = new Map(fresh.map((item) => [item.id, item]));
+          return [
+            ...list.map((item) =>
+              item.id !== selectedStreamIDRef.current && byID.has(item.id)
+                ? (byID.get(item.id) as StreamSession)
+                : item,
+            ),
+            ...fresh.filter((item) => !known.has(item.id)),
+          ];
+        });
+      },
+    });
     return () => {
       current = false;
-      window.clearInterval(timer);
+      stop();
     };
   }, [studioPhase, connection, activeTenantID]);
   // Another workspace of this user may have a live session; only suggest it, never switch on our own.
   const [elsewhere, setElsewhere] = useState<LiveElsewhere[]>([]);
   const [elsewhereHidden, setElsewhereHidden] = useState(false);
+  // Keyed by the ids (not the array), so a new array with the same workspaces never re-reads.
+  const workspaceIDsKey = workspaces
+    .map((workspace) => workspace.id)
+    .sort()
+    .join(",");
   useEffect(() => {
     setElsewhere([]);
     if (studioPhase !== "ready" || !activeTenantID || connection === "mock") return;
     const others = workspaces.filter((workspace) => workspace.id !== activeTenantID).slice(0, 6);
     if (!others.length) return;
     let current = true;
-    void Promise.all(
-      others.map((workspace) =>
-        api
-          .listStreams(workspace.id)
-          .then((streams) => ({ workspace, streams }))
-          .catch(() => null),
-      ),
-    ).then((found) => {
-      if (current)
-        setElsewhere(
-          liveElsewhere(
-            found.filter((item) => item !== null),
-            activeTenantID,
-          ),
+    const stop = startSparsePoll({
+      baseMs: 60_000,
+      immediate: true,
+      hidden: () => document.visibilityState === "hidden",
+      onShow: visibleListener,
+      // One workspace at a time: never a burst; a 429 (or every read failing) makes the poll back off.
+      read: async () => {
+        const { found, failure } = await readOtherWorkspaces(
+          others,
+          (id) => api.listStreams(id),
+          () => current,
         );
+        if (!current) return;
+        if (found.length || !failure) setElsewhere(liveElsewhere(found, activeTenantID));
+        if (failure && (!found.length || (failure as { status?: number }).status === 429))
+          throw failure;
+      },
     });
     return () => {
       current = false;
+      stop();
     };
-  }, [studioPhase, connection, activeTenantID, workspaces]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- workspaceIDsKey stands for `workspaces`
+  }, [studioPhase, connection, activeTenantID, workspaceIDsKey]);
   function enterLiveRoom(sessionID: string) {
     rememberOpenSession(sessionID);
     setSelectedStreamID(sessionID);
@@ -992,6 +1012,7 @@ function MerchantApp() {
       return;
     }
     let wasConnected = false;
+    const controlReads = createTrailingRunner(1_000);
     // After a reload the buffer is empty but the stored resume point is not: replay from the start
     // (events are merged by event_id, so nothing doubles) instead of losing the earlier chat.
     if (!realtimeMapRef.current[`${activeTenantID}|${selectedStreamID}`]?.length)
@@ -1017,14 +1038,20 @@ function MerchantApp() {
           addRealtimeEvent(all, `${activeTenantID}|${selectedStreamID}`, event),
         );
         if (event.event_type === "ai.runtime.control.event") {
-          void api
-            .getAIRuntimeSession(activeTenantID, selectedStreamID)
-            .then(setRuntimeSession)
-            .catch(() => undefined);
+          // A replay after a reload can carry many of these: one read per second per session is enough.
+          controlReads.schedule(`${activeTenantID}|${selectedStreamID}`, () => {
+            void api
+              .getAIRuntimeSession(activeTenantID, selectedStreamID)
+              .then(setRuntimeSession)
+              .catch(() => undefined);
+          });
         }
       },
     });
-    return subscription.close;
+    return () => {
+      controlReads.cancel();
+      subscription.close();
+    };
   }, [studioPhase, connection, activeTenantID, selectedStreamID]);
 
   // Live follow only runs while the shown session is live; any other state resets it clean.

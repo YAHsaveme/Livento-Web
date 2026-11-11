@@ -40,7 +40,11 @@ export function LiveReentryBanner({
                 <strong>{sessionPageName(stream, pageNames)}</strong>
                 {since && <small> · từ {since}</small>}
               </span>
-              <button type="button" onClick={() => onEnter(stream.id)}>
+              <button
+                type="button"
+                aria-label={`Vào phòng live của ${sessionPageName(stream, pageNames)}`}
+                onClick={() => onEnter(stream.id)}
+              >
                 Vào phòng live
               </button>
             </li>
@@ -80,7 +84,11 @@ export function LiveElsewhereBanner({
             <span>
               Đang có phiên live ở <strong>{item.name}</strong>
             </span>
-            <button type="button" onClick={() => onSwitch(item)}>
+            <button
+              type="button"
+              aria-label={`Chuyển sang không gian làm việc ${item.name}`}
+              onClick={() => onSwitch(item)}
+            >
               Chuyển sang
             </button>
           </li>
