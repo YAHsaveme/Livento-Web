@@ -286,7 +286,7 @@ async function newPage(width, state) {
         mimeType: "image/png",
         buffer: png(600, 600),
       });
-      await page.getByText(/· Đã tải lên/).waitFor();
+      await page.getByText(/^Đã tải lên$/).waitFor();
       await page.getByText(/Ảnh khá nhỏ/).waitFor();
       // HEIC: a clear sentence, nothing is uploaded
       await page
@@ -392,7 +392,7 @@ async function newPage(width, state) {
       await page
         .getByLabel("Ảnh bổ sung (không bắt buộc)")
         .setInputFiles({ name: "c.png", mimeType: "image/png", buffer: png(600, 600) });
-      await page.getByText(/· Đã tải lên/).waitFor();
+      await page.getByText(/^Đã tải lên$/).waitFor();
       await page.getByRole("button", { name: "Gửi câu trả lời" }).click();
       await page.getByRole("alert").waitFor();
       assert.equal(await page.getByLabel("Câu trả lời").inputValue(), "Đây là thông tin thêm");
@@ -410,7 +410,7 @@ async function newPage(width, state) {
       await page
         .getByLabel(/Ảnh sản phẩm \(tối đa 5 ảnh\)/)
         .setInputFiles({ name: "v.png", mimeType: "image/png", buffer: png(700, 700) });
-      await page.getByText(/· Đã tải lên/).waitFor();
+      await page.getByText(/^Đã tải lên$/).waitFor();
       await next();
       await page.getByText("Video 15 giây").waitFor();
       assert.equal(await page.getByText("Độ dài video").count(), 0);

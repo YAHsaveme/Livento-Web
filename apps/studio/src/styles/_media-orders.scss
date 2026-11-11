@@ -472,33 +472,97 @@
 
   &__files {
     display: grid;
-    margin: 0;
+    margin: var(--lv-space-8, 8px) 0 0;
     padding: 0;
-    gap: var(--lv-space-8, 8px);
+    gap: var(--lv-space-12, 12px);
     list-style: none;
 
-    // The tep: ten + trang thai ben trai, nut Bo file ben phai; canh bao xuong dong duoi.
+    // The tep: ten + nut Bo file tren mot hang, trang thai duoi ten, canh bao thanh khoi rieng.
     li {
       display: grid;
-      padding: var(--lv-space-12, 12px);
+      padding: var(--lv-space-12, 12px) var(--lv-space-16, 16px);
       align-items: center;
-      gap: 4px var(--lv-space-12, 12px);
+      gap: var(--lv-space-8, 8px) var(--lv-space-12, 12px);
       background: var(--mo-field-bg);
       border: 1px solid var(--mo-line);
-      border-radius: 10px;
+      border-radius: 12px;
       grid-template-columns: minmax(0, 1fr) auto;
 
-      > span {
+      &.is-error {
+        border-color: var(--mo-bad);
+      }
+
+      > .media-orders__file-name,
+      > span:first-child {
         grid-column: 1;
+        font-weight: 600;
+      }
+
+      > .media-orders__file-state {
+        grid-column: 1;
+        color: var(--mo-muted);
+        font-size: 0.85rem;
+
+        &.is-done {
+          color: var(--mo-good);
+        }
       }
 
       > small {
+        grid-column: 1 / -1;
+        color: var(--mo-muted);
+      }
+
+      > .media-orders__file-msg {
         grid-column: 1 / -1;
       }
 
       > button {
         grid-column: 2;
-        grid-row: 1;
+        grid-row: 1 / span 2;
+        align-self: start;
+      }
+    }
+
+    // Ket qua / anh da gui: ten ben trai, nhan vai tro hoac nut Tai ve ben phai.
+    &.is-results li > button {
+      grid-row: 1;
+      align-self: center;
+    }
+
+    &.is-inputs li {
+      grid-template-columns: minmax(0, 1fr);
+
+      > small {
+        grid-column: 1;
+      }
+    }
+  }
+
+  // Khoi canh bao / loi nho trong the tep: bieu tuong + chu, nen nhat theo mau, vach trai.
+  &__file-msg {
+    display: grid;
+    padding: 10px 12px;
+    gap: var(--lv-space-8, 8px);
+    grid-template-columns: 18px minmax(0, 1fr);
+    align-items: start;
+    background: color-mix(in srgb, var(--mo-warn) 12%, transparent);
+    border-left: 3px solid var(--mo-warn);
+    border-radius: 8px;
+    font-size: 0.9rem;
+    line-height: 1.45;
+
+    svg {
+      margin-top: 2px;
+      color: var(--mo-warn);
+    }
+
+    &.is-error {
+      background: color-mix(in srgb, var(--mo-bad) 12%, transparent);
+      border-left-color: var(--mo-bad);
+
+      svg {
+        color: var(--mo-bad);
       }
     }
   }
@@ -554,13 +618,13 @@
     }
   }
 
-  // Nut nho trong hang (Doi, Bo file): dang link, van du 44px de cham.
+  // Nut nho trong hang (Doi, Bo file, Tai ve): vien nhat, du 44px de cham, cung do rong.
   &__ratio .studio-secondary-button,
   &__files .studio-secondary-button {
     min-height: 44px;
+    min-width: 96px;
     padding: 0 var(--lv-space-12, 12px);
     color: var(--mo-accent);
-    border-color: transparent;
     font-size: 0.9rem;
     font-weight: 600;
     white-space: nowrap;
@@ -582,6 +646,7 @@
 
   &__confirm button,
   &__box button,
+  &__block button,
   &__detail > button,
   &__form > button {
     min-height: 44px;
@@ -602,57 +667,295 @@
 
   &__list {
     display: grid;
-    margin: 0 0 10px;
+    margin: 0 0 var(--lv-space-12, 12px);
     padding: 0;
-    gap: 8px;
+    gap: var(--lv-space-12, 12px);
     list-style: none;
-
-    button {
-      display: grid;
-      width: 100%;
-      min-height: 44px;
-      padding: 10px 12px;
-      gap: 4px;
-      color: inherit;
-      text-align: left;
-      background: transparent;
-      border: 1px solid var(--mo-line);
-      border-radius: 8px;
-      cursor: pointer;
-    }
   }
 
-  &__status {
-    font-weight: 800;
+  // The don: tieu de (ten san pham) + chip trang thai, dong phu loai/so luong, han giao, dong tru luot.
+  &__order {
+    display: grid;
+    width: 100%;
+    min-height: 44px;
+    padding: var(--lv-space-16, 16px);
+    gap: 6px;
+    color: inherit;
+    text-align: left;
+    background: var(--mo-field-bg);
+    border: 1px solid var(--mo-line);
+    border-left: 4px solid var(--mo-line);
+    border-radius: 12px;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      border-color: var(--mo-accent);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--mo-accent);
+      outline-offset: 2px;
+    }
+
+    &.is-new,
+    &.is-in_progress,
+    &.is-redo_in_progress {
+      border-left-color: var(--mo-accent);
+    }
 
     &.is-needs_info {
-      color: var(--mo-warn);
+      border-left-color: var(--mo-warn);
     }
 
     &.is-delivered {
-      color: var(--mo-good);
+      border-left-color: var(--mo-good);
+    }
+  }
+
+  &__order-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--lv-space-12, 12px);
+  }
+
+  &__order-title {
+    min-width: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  &__order-meta {
+    color: var(--mo-muted);
+    font-size: 0.9rem;
+  }
+
+  &__order-due {
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  &__order small {
+    color: var(--mo-muted);
+  }
+
+  // Chip trang thai: nen nhat + chu dam theo mau trang thai.
+  &__status {
+    --chip: var(--mo-accent);
+
+    display: inline-flex;
+    flex: none;
+    padding: 4px 10px;
+    align-items: center;
+    color: var(--chip);
+    background: color-mix(in srgb, var(--chip) 16%, transparent);
+    border: 1px solid color-mix(in srgb, var(--chip) 45%, transparent);
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    line-height: 1.3;
+    white-space: nowrap;
+
+    &.is-needs_info {
+      --chip: var(--mo-warn);
+    }
+
+    &.is-delivered {
+      --chip: var(--mo-good);
     }
 
     &.is-cancelled,
     &.is-refunded {
-      color: var(--mo-muted);
+      --chip: var(--mo-muted);
     }
   }
 
   &__detail {
     display: grid;
     max-width: 720px;
-    gap: 12px;
+    gap: var(--lv-space-16, 16px);
 
     textarea {
       width: 100%;
       min-height: 44px;
+      padding: 8px 10px;
       color: inherit;
-      background: transparent;
+      background: var(--mo-field-bg);
       border: 1px solid var(--mo-line);
       border-radius: 7px;
       font: inherit;
     }
+  }
+
+  &__back {
+    justify-self: start;
+  }
+
+  &__head {
+    display: grid;
+    gap: var(--lv-space-8, 8px);
+
+    h3 {
+      font-size: 1.3rem;
+      line-height: 1.3;
+    }
+  }
+
+  &__head-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--lv-space-12, 12px);
+  }
+
+  &__eyebrow,
+  &__muted {
+    color: var(--mo-muted);
+  }
+
+  &__block {
+    display: grid;
+    padding: var(--lv-space-16, 16px);
+    gap: var(--lv-space-12, 12px);
+    background: var(--mo-field-bg);
+    border: 1px solid var(--mo-line);
+    border-radius: 12px;
+
+    h4 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    &.is-attention {
+      border-color: var(--mo-warn);
+
+      h4 {
+        color: var(--mo-warn);
+      }
+    }
+  }
+
+  &__reply {
+    display: grid;
+    gap: var(--lv-space-12, 12px);
+  }
+
+  &__due {
+    padding-top: var(--lv-space-12, 12px);
+    color: var(--mo-muted);
+    border-top: 1px solid var(--mo-line);
+  }
+
+  // Cap nhan / gia tri: 2 cot tren man rong, 1 cot o the hep; is-stack luon nhan tren, gia tri duoi.
+  &__kv {
+    display: grid;
+    margin: 0;
+    gap: var(--lv-space-12, 12px) var(--lv-space-16, 16px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    > div {
+      display: grid;
+      gap: 2px;
+      align-content: start;
+    }
+
+    dt {
+      color: var(--mo-muted);
+      font-size: 0.85rem;
+    }
+
+    dd {
+      margin: 0;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    &.is-stack {
+      grid-template-columns: minmax(0, 1fr);
+
+      > div {
+        padding-bottom: var(--lv-space-12, 12px);
+        border-bottom: 1px solid var(--mo-line);
+
+        &:last-child {
+          padding-bottom: 0;
+          border-bottom: 0;
+        }
+      }
+    }
+  }
+
+  &__subgroup {
+    display: grid;
+    padding-top: var(--lv-space-12, 12px);
+    gap: var(--lv-space-12, 12px);
+    border-top: 1px solid var(--mo-line);
+
+    h5 {
+      margin: 0;
+      color: var(--mo-accent);
+      font-size: 0.95rem;
+      font-weight: 700;
+    }
+  }
+
+  &__chips {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    flex-wrap: wrap;
+    gap: var(--lv-space-8, 8px);
+    list-style: none;
+
+    li {
+      padding: 4px 10px;
+      color: var(--mo-warn);
+      background: color-mix(in srgb, var(--mo-warn) 14%, transparent);
+      border: 1px solid color-mix(in srgb, var(--mo-warn) 45%, transparent);
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+  }
+
+  &__timeline {
+    display: grid;
+    margin: 0;
+    padding: 0 0 0 var(--lv-space-16, 16px);
+    gap: var(--lv-space-12, 12px);
+    border-left: 2px solid var(--mo-line);
+    list-style: none;
+
+    li {
+      position: relative;
+      display: grid;
+      gap: 2px;
+
+      &::before {
+        position: absolute;
+        top: 6px;
+        left: calc(-1 * var(--lv-space-16, 16px) - 6px);
+        width: 10px;
+        height: 10px;
+        background: var(--mo-accent);
+        border-radius: 50%;
+        content: "";
+      }
+    }
+
+    small {
+      color: var(--mo-muted);
+    }
+  }
+
+  // Hang nut: moi nut mot nua hang tren dien thoai; tren may tinh co do rong vua du.
+  &__actions {
+    display: grid;
+    gap: var(--lv-space-12, 12px);
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   }
 
   &__info {

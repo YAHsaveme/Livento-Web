@@ -177,6 +177,26 @@ export function useUploads(
 }
 export type Uploads = ReturnType<typeof useUploads>;
 
+// Biểu tượng nhỏ cho khối cảnh báo (vàng) và lỗi (đỏ), không chỉ dựa vào màu.
+function MsgIcon({ kind }: { kind: "warn" | "error" }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden focusable="false">
+      <path
+        d={
+          kind === "warn"
+            ? "M12 4 2.8 20h18.4L12 4Zm0 6v5m0 3v.01"
+            : "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 5v5m0 3v.01"
+        }
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 export const ACCEPT: Record<UploadKind, (config: MediaOrderConfig) => string> = {
   product: (c) => c.inputContentTypes.join(","),
   reference: () => "image/jpeg,image/png,image/webp",
@@ -242,18 +262,25 @@ export function UploadPicker({
       {uploads.overflow && <small className="media-orders__error">{uploads.overflow}</small>}
       <ul className="media-orders__files">
         {items.map((i) => (
-          <li key={i.localID}>
-            <span>
-              {i.name}
-              {" · "}
-              {i.state === "uploading" && "Đang tải lên…"}
-              {i.state === "done" && "Đã tải lên"}
-              {i.state === "error" && <span className="media-orders__error">{i.error}</span>}
-            </span>
+          <li key={i.localID} className={`is-${i.state}`}>
+            <span className="media-orders__file-name">{i.name}</span>
+            {i.state === "uploading" && (
+              <span className="media-orders__file-state">Đang tải lên…</span>
+            )}
+            {i.state === "done" && (
+              <span className="media-orders__file-state is-done">Đã tải lên</span>
+            )}
+            {i.state === "error" && (
+              <p className="media-orders__file-msg is-error">
+                <MsgIcon kind="error" />
+                <span>{i.error}</span>
+              </p>
+            )}
             {i.warnings.map((w) => (
-              <small key={w} className="media-orders__warn">
-                {w}
-              </small>
+              <p key={w} className="media-orders__file-msg is-warn">
+                <MsgIcon kind="warn" />
+                <span>{w}</span>
+              </p>
             ))}
             <button
               type="button"
