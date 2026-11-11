@@ -38,6 +38,7 @@ import type {
   MerchantDraftInput,
   MerchantPreparation,
   PartNeedsIntent,
+  PartFailed,
   ScriptGeneration,
   PlaybackConfig,
   SessionAssetAttachment,
@@ -140,7 +141,7 @@ export function StudioProjectEditor({
     versionID: string,
     intent?: "recap" | "intro",
     partID?: string,
-  ) => Promise<MerchantPreparation | PartNeedsIntent | null>;
+  ) => Promise<MerchantPreparation | PartNeedsIntent | PartFailed | null>;
   onGenerateMerchantScript: (
     hasPreparation: boolean,
     onProgress: (generation: ScriptGeneration) => void,

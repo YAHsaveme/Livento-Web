@@ -23,6 +23,7 @@ import type {
   MerchantDraftInput,
   MerchantPreparation,
   PartNeedsIntent,
+  PartFailed,
   ScriptGeneration,
   ModerationQueueItem,
   Platform,
@@ -127,7 +128,7 @@ export type StudioExperienceProps = {
     versionID: string,
     intent?: "recap" | "intro",
     partID?: string,
-  ) => Promise<MerchantPreparation | PartNeedsIntent | null>;
+  ) => Promise<MerchantPreparation | PartNeedsIntent | PartFailed | null>;
   onGenerateMerchantScript: (
     hasPreparation: boolean,
     onProgress: (generation: ScriptGeneration) => void,
