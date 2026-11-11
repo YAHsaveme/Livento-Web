@@ -23,10 +23,14 @@ const KNOWN = [
 const SERVER_REASON = ["part_content_rejected", "part_generation_limit"];
 const MESSAGES: Record<string, string> = {
   part_content_rejected: "AI viết lại nhưng bản mới chưa đạt kiểm tra. Nội dung hiện tại được giữ.",
-  part_model_budget_exhausted: "Phần này đã hết lượt gọi AI. Nội dung hiện tại được giữ, bạn có thể sửa trực tiếp.",
-  part_generation_limit: "Phiên này đã hết lượt AI soạn lại từng phần. Nội dung hiện tại được giữ, bạn có thể sửa trực tiếp.",
-  part_provider_unavailable: "AI đang bận, chưa soạn lại được. Hãy thử lại sau ít phút. Nội dung hiện tại được giữ.",
-  part_budget_unavailable: "Chưa kiểm tra được lượt soạn lại. Hãy thử lại sau ít phút. Nội dung hiện tại được giữ.",
+  part_model_budget_exhausted:
+    "Phần này đã hết lượt gọi AI. Nội dung hiện tại được giữ, bạn có thể sửa trực tiếp.",
+  part_generation_limit:
+    "Phiên này đã hết lượt AI soạn lại từng phần. Nội dung hiện tại được giữ, bạn có thể sửa trực tiếp.",
+  part_provider_unavailable:
+    "AI đang bận, chưa soạn lại được. Hãy thử lại sau ít phút. Nội dung hiện tại được giữ.",
+  part_budget_unavailable:
+    "Chưa kiểm tra được lượt soạn lại. Hãy thử lại sau ít phút. Nội dung hiện tại được giữ.",
 };
 
 export function partRepairMessage(raw?: string, detail?: string): string {

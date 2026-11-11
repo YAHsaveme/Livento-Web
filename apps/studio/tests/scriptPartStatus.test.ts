@@ -266,6 +266,9 @@ test("regenerateReason says why the rewrite button cannot be used", async () => 
   assert.match(regenerateReason({ ...base, rewriting: true }), /lượt tạo lại chạy/);
   assert.match(regenerateReason({ ...base, busy: true }), /thao tác khác/);
   assert.match(regenerateReason({ ...base, remaining: 0, limit: 10 }), /hết lượt.*0\/10/);
-  assert.equal(regenerateReason({ ...base, remaining: 7, limit: 10 }), "Còn 7/10 lượt soạn lại từng phần.");
+  assert.equal(
+    regenerateReason({ ...base, remaining: 7, limit: 10 }),
+    "Còn 7/10 lượt soạn lại từng phần.",
+  );
   assert.equal(regenerateReason(base), "");
 });
