@@ -833,22 +833,24 @@ export function MerchantScriptReview({
                   còn lại.
                 </small>
               )}
-              {onRegeneratePart && block.segmentIndex !== undefined && canRegenerate(serverPart) && (
-                <small
-                  className="merchant-script-regen-reason"
-                  id={`regen-reason-${productID}-${partIndex}`}
-                  role="status"
-                >
-                  {regenerateReason({
-                    canOperate,
-                    approved: state === "APPROVED",
-                    rewriting,
-                    busy,
-                    remaining: progress?.remaining_part_generations,
-                    limit: progress?.part_generation_limit,
-                  })}
-                </small>
-              )}
+              {onRegeneratePart &&
+                block.segmentIndex !== undefined &&
+                canRegenerate(serverPart) && (
+                  <small
+                    className="merchant-script-regen-reason"
+                    id={`regen-reason-${productID}-${partIndex}`}
+                    role="status"
+                  >
+                    {regenerateReason({
+                      canOperate,
+                      approved: state === "APPROVED",
+                      rewriting,
+                      busy,
+                      remaining: progress?.remaining_part_generations,
+                      limit: progress?.part_generation_limit,
+                    })}
+                  </small>
+                )}
               {canOperate && state !== "APPROVED" && (
                 <span className="merchant-script-part-actions">
                   {onRegeneratePart &&
