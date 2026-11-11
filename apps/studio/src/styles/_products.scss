@@ -95,6 +95,56 @@
   color: var(--paper);
   font-weight: 650;
 }
+.products-table td:nth-child(2) {
+  white-space: nowrap;
+}
+// Phones: one card per product instead of a 640px table that hides the "Sửa" button off screen.
+@media (max-width: 700px) {
+  .products-table {
+    min-width: 0;
+  }
+  .products-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .products-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  .products-table tbody tr:first-child {
+    border-top: 0;
+  }
+  .products-table tbody th,
+  .products-table tbody td {
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .products-table tbody th {
+    grid-column: 1 / -1;
+  }
+  .products-table tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .products-table tbody td:last-child {
+    grid-column: 1 / -1;
+  }
+  .products-table .products-link {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+}
 .products-link {
   min-height: 36px;
   padding: 0 6px;

@@ -682,7 +682,7 @@ test("revenue presents signed comparisons, created-order status and paid-time gr
     assert.ok(html.includes(text), `missing revenue ${text}`);
   assert.match(
     html,
-    /Đã thanh toán<\/td><td>3<\/td>/,
+    /Đã thanh toán<\/td><td[^>]*>3<\/td>/,
     "status count must use created-order numerator, not paid_count=8",
   );
   assert.match(html, /<details[\s\S]*Asia\/Ho_Chi_Minh/);
@@ -839,11 +839,11 @@ test("data quality renders all 44 catalog IDs, partial states, target-only thres
   const successRow = html.split("<tr>").find((row) => row.includes("successful_sessions_count"))!;
   assert.match(successRow, /TARGET/);
   assert.match(successRow, /Chưa được đo/);
-  assert.doesNotMatch(successRow, /<td>8<\/td>/);
+  assert.doesNotMatch(successRow, /<td[^>]*>8<\/td>/);
   assert.match(html, /role="region"/);
   assert.ok(html.includes("Thời điểm nhận sự kiện gần nhất"));
   assert.ok(html.includes("Thời điểm xảy ra sự kiện gần nhất"));
-  assert.doesNotMatch(html, /<td>undefined<\/td>|NaN|Invalid Date/);
+  assert.doesNotMatch(html, /<td[^>]*>undefined<\/td>|NaN|Invalid Date/);
 });
 function acceptedConfiguredRates(rate: number | null) {
   const { fixtureResponse } = localRequire("../tools/fixtures/platform-admin-v2.cjs");
@@ -876,7 +876,7 @@ function renderedConfiguredRates(data: AnalyticsDataQualityV2) {
     .find((row) => row.includes("configured_provider_rate_per_minute"))!;
   assert.ok(row, "configured rate must appear in the rendered catalog");
   const aggregate = row.match(
-    /<td><span>Ước tính cấu hình: ([^<]+) USD\/minute<\/span><\/td>/,
+    /<td[^>]*><span>Ước tính cấu hình: ([^<]+) USD\/minute<\/span><\/td>/,
   )?.[1];
   const inputs = [
     ...row.matchAll(/<li>([^:]+): ([^<]+) USD\/minute · configured_estimate · ([^<]+)<\/li>/g),
@@ -923,14 +923,14 @@ test("data quality retains exact configured zero and explicit estimate provenanc
 test("data quality retains unknown configured rates and unsupported observed vendor cost", () => {
   const { html, row, aggregate, inputs } = renderedConfiguredRates(acceptedConfiguredRates(null));
   assert.equal(aggregate, undefined);
-  assert.match(row, /<td><span>Chưa có dữ liệu \(unknown\)<\/span><\/td>/);
+  assert.match(row, /<td[^>]*><span>Chưa có dữ liệu \(unknown\)<\/span><\/td>/);
   assert.match(row, /Ước tính cấu hình \(configured_estimate\)/);
   for (const [, provider, value, reason] of inputs) {
     assert.equal(value, "Chưa có dữ liệu", provider);
     assert.equal(reason, "cost_input_not_configured", provider);
   }
   const observed = html.split("<tr>").find((row) => row.includes("provider_cost_per_live_minute"))!;
-  assert.match(observed, /<td><span>Chưa được đo \(unsupported\)<\/span><\/td>/);
+  assert.match(observed, /<td[^>]*><span>Chưa được đo \(unsupported\)<\/span><\/td>/);
   assert.doesNotMatch(observed, /Ước tính cấu hình:|<span>0 USD\/minute/);
   assert.match(html, /Ước tính cấu hình không phải chi phí thực tế hay\s+doanh thu\./);
 });
@@ -949,7 +949,7 @@ test("data quality keeps missing provider input unknown alongside configured zer
   }
   const { row, aggregate, inputs } = renderedConfiguredRates(parseDataQuality(data));
   assert.equal(aggregate, undefined, "incomplete configuration must not invent an aggregate");
-  assert.match(row, /<td><span>Chưa có dữ liệu \(unknown\)<\/span><\/td>/);
+  assert.match(row, /<td[^>]*><span>Chưa có dữ liệu \(unknown\)<\/span><\/td>/);
   assert.deepEqual(
     inputs.map(([, , value]) => value),
     ["0", "0,000025", "Chưa có dữ liệu", "Chưa có dữ liệu"],

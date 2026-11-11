@@ -112,6 +112,20 @@
   display: none;
 }
 
+:root {
+  /* Fallback so studio-*-button used outside .guided-studio (panels, wallet, products) keeps brand colours. */
+  --studio-canvas: var(--livento-color-canvas);
+  --studio-panel: var(--livento-color-panel);
+  --studio-panel-strong: var(--livento-color-panel-strong);
+  --studio-line: var(--livento-color-line);
+  --studio-line-strong: var(--livento-color-line-strong-studio);
+  --studio-text: var(--livento-color-paper);
+  --studio-muted: var(--livento-color-muted);
+  --studio-cyan: var(--livento-color-cyan);
+  --studio-green: var(--livento-color-green);
+  --studio-amber: var(--livento-color-amber);
+}
+
 .guided-studio {
   --studio-canvas: var(--livento-color-canvas);
   --studio-panel: var(--livento-color-panel);
