@@ -286,6 +286,42 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
 
 export const statusLabel = (s: string): string => STATUS_LABEL[s as OrderStatus] ?? "Đang xử lý";
 
+// Nhãn lịch sử đơn cho khách, theo đúng event_type API ghi (customer-service media_order_events):
+// created, claimed, needs_info, info_replied, results_attached, delivered, fix_requested, fix_accepted,
+// fix_rejected, cancelled, refunded, refund_done. Mã lạ rơi về nhãn trạng thái (nếu trùng) hoặc "Cập nhật đơn".
+export const HISTORY_EVENTS: Record<string, { label: string; note: string }> = {
+  created: { label: "Đã đặt đơn", note: "Đơn đã được ghi nhận và số lượt được trừ trong ví." },
+  claimed: {
+    label: "Đội ngũ nhận làm",
+    note: "Một thành viên trong đội đã bắt đầu làm đơn của bạn.",
+  },
+  needs_info: { label: "Đội ngũ cần bạn bổ sung", note: "Đơn tạm dừng cho đến khi bạn trả lời." },
+  info_replied: {
+    label: "Bạn đã bổ sung thông tin",
+    note: "Đội ngũ sẽ làm tiếp từ thông tin bạn gửi.",
+  },
+  results_attached: {
+    label: "Đã có kết quả",
+    note: "Đội ngũ đang kiểm tra lần cuối trước khi giao.",
+  },
+  delivered: { label: "Đã giao kết quả", note: "Bạn có thể xem và tải kết quả trong đơn." },
+  fix_requested: { label: "Bạn yêu cầu sửa lỗi", note: "Đội ngũ sẽ xem xét yêu cầu của bạn." },
+  fix_accepted: { label: "Đã nhận sửa lỗi", note: "Đội ngũ đang làm lại, không trừ thêm lượt." },
+  fix_rejected: {
+    label: "Chưa nhận yêu cầu sửa lỗi",
+    note: "Xem lý do đội ngũ ghi trong đơn.",
+  },
+  cancelled: { label: "Đơn đã hủy", note: "Lượt đã trừ sẽ được hoàn lại vào ví." },
+  refunded: { label: "Đơn đã hoàn lượt", note: "Đội ngũ đã hủy đơn và hoàn lượt vào ví." },
+  refund_done: { label: "Đã hoàn lượt vào ví", note: "Số lượt hoàn lại đã hiện trong ví của bạn." },
+};
+export function historyInfo(type: string): { label: string; note: string } {
+  const known = HISTORY_EVENTS[type];
+  if (known) return known;
+  const status = STATUS_LABEL[type as OrderStatus];
+  return { label: status ?? "Cập nhật đơn", note: "" };
+}
+
 export const unitLabel = (kind: OrderType): string =>
   kind === "photo" ? "lượt ảnh" : "lượt video";
 export const typeLabel = (type: OrderType): string => (type === "photo" ? "Ảnh" : "Video");

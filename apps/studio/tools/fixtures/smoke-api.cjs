@@ -50,6 +50,7 @@ const plan = (code, name, amount, live, photo, video) => ({
   product_kind: "plan",
 });
 const mediaCfg = {
+  form_version: 2,
   enabled: true,
   max_photo_quantity: 50,
   max_video_quantity: 50,

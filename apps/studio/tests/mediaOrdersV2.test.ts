@@ -434,7 +434,7 @@ test("risk flags: golden table from the contract (D7) plus single conditions", (
   assert.equal(softWarnings("photo", base("photo")).length, 0);
 });
 
-test("admin labels: new keys in contract order, derived keys hidden on v2, v1 unchanged, unknown keys keep their code", () => {
+test("admin labels: new keys in contract order, derived keys hidden on v2, v1 unchanged, unknown keys show softly", () => {
   const rows = formEntries({
     form_version: 2,
     rights_confirmed: true,
@@ -463,7 +463,7 @@ test("admin labels: new keys in contract order, derived keys hidden on v2, v1 un
     ["Phong cách", "Ấm áp, ấm cúng"],
     ["Không được làm thêm", "Hiệu ứng nặng, lòe loẹt"],
     ["Lưu ý khác của khách", "Giữ logo"],
-    ["brand_new_key", "hello"],
+    ["Brand new key", "hello"],
   ]);
   // v1: derived keys stay visible, exactly as before
   assert.deepEqual(formEntries({ product_name: "A", background: "white", key_message: "K" }), [
@@ -474,7 +474,7 @@ test("admin labels: new keys in contract order, derived keys hidden on v2, v1 un
   assert.deepEqual(riskChips({ risk_flags: ["add_logo", "demo_video", "future_flag"] }), [
     "Chèn logo",
     "Video trình diễn",
-    "future_flag",
+    "Future flag",
   ]);
   assert.deepEqual(riskChips({}), []);
   const form = {
