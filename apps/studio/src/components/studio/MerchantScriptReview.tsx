@@ -185,6 +185,8 @@ export function MerchantScriptReview({
   // The part whose purpose (recap or intro) the owner is asked to choose.
   const [intentFor, setIntentFor] = useState("");
   const [rewriting, setRewriting] = useState(false);
+  const [failureLimitScope, setFailureLimitScope] = useState("");
+  const failureLimit = failureLimitScope === scope;
   // A second click in the same tick must not start a second rewrite.
   const rewritingNow = useRef(false);
 
@@ -377,6 +379,7 @@ export function MerchantScriptReview({
       if (next && "failed" in next) {
         // The real reason (rejected by the checks, no tries left...), not the generic line.
         setPartNotice(next.failed);
+        if (next.limitReached) setFailureLimitScope(scope);
         return;
       }
       if (next && "needs_intent" in next) {
@@ -460,7 +463,7 @@ export function MerchantScriptReview({
           <p role="status">
             Còn {progress.remaining_generations}/{progress.generation_limit} lượt soạn toàn bộ
             {progress.remaining_part_generations !== undefined
-              ? ` · ${progress.remaining_part_generations} lượt soạn lại từng phần`
+              ? ` · ${Math.max(0, progress.remaining_part_generations)} lượt soạn lại từng phần`
               : ""}
             .
             {progress.target_duration_s
@@ -636,7 +639,7 @@ export function MerchantScriptReview({
         <p role="status">
           Còn {progress.remaining_generations}/{progress.generation_limit} lượt soạn toàn bộ
           {progress.remaining_part_generations !== undefined
-            ? ` · ${progress.remaining_part_generations} lượt soạn lại từng phần`
+            ? ` · ${Math.max(0, progress.remaining_part_generations)} lượt soạn lại từng phần`
             : ""}
           .
           {progress.target_duration_s
@@ -847,6 +850,7 @@ export function MerchantScriptReview({
                       rewriting,
                       busy,
                       remaining: progress?.remaining_part_generations,
+                      failureLimit,
                       limit: progress?.part_generation_limit,
                     })}
                   </small>
@@ -860,7 +864,9 @@ export function MerchantScriptReview({
                         type="button"
                         id={`regen-${productID}-${partIndex}`}
                         className={`studio-secondary-button${status.kind === "attention" ? " is-primary" : ""}`}
-                        disabled={locked || progress?.remaining_part_generations === 0}
+                        disabled={
+                          locked || failureLimit || (progress?.remaining_part_generations ?? 1) <= 0
+                        }
                         aria-describedby={`regen-reason-${productID}-${partIndex}`}
                         onClick={() => void regeneratePart(productID, block)}
                       >

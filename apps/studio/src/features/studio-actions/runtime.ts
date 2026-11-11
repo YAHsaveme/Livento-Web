@@ -1,7 +1,7 @@
 import type React from "react";
 
 import { partRepairKey, finishPartRepair } from "./pendingPartRepair";
-import { partErrorCode, partRepairMessage } from "./partRepairMessages";
+import { partErrorCode, partRepairMessage, partWorkflowFailure } from "./partRepairMessages";
 import { saveScriptDrafts } from "./draftSave";
 import type { ActionFx, RunActionOptions } from "./runAction";
 import { api, ApiError } from "../../api";
@@ -608,6 +608,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     ];
     // The reason shown beside the part; the toast carries the same text.
     let failure = "";
+    let limitReached = false;
     const fail = (message: string): never => {
       failure = message;
       throw new Error(message);
@@ -640,6 +641,7 @@ export function createRuntimeActions(context: RuntimeContext) {
           }
           if (error instanceof ApiError && code !== (error.code || "").toLowerCase()) {
             finishPartRepair(scope, requestKey);
+            if (code === "part_failure_limit") limitReached = true;
             fail(partRepairMessage(code, error.message));
           }
           throw error;
@@ -660,7 +662,7 @@ export function createRuntimeActions(context: RuntimeContext) {
             // An older part with no saved purpose: the screen asks the owner instead of showing an error.
             if (partErrorCode(status.error_code) === "part_brief_unavailable")
               return { needs_intent: true } as const;
-            fail(partRepairMessage(status.error_code, status.error_message));
+            fail(partWorkflowFailure(status));
           }
           if (status.status === "completed") {
             const preparation = await api.getMerchantPreparation(tenantID, sessionID);
@@ -677,7 +679,9 @@ export function createRuntimeActions(context: RuntimeContext) {
       undefined,
       { fence: true, scope: runAction.capture?.().scope },
     );
-    return done || (failure ? { failed: failure } : null);
+    return (
+      done || (failure ? { failed: failure, ...(limitReached ? { limitReached } : {}) } : null)
+    );
   }
 
   // After a reload the screen asks whether a generation is still running and, if so, keeps following
