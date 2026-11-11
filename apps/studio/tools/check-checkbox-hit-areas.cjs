@@ -49,9 +49,28 @@ const cases = [
     "</div></div>",
   ],
   ["Tách thông tin: xác nhận", '<div class="intake-row">', "intake-confirm", "checkbox", "</div>"],
+  // Real JSX structure with the short real wording (rows that used to get their tap area from a 44px input).
+  [
+    "Thật: Lặp trong phiên (StudioProjectEditor)",
+    '<div class="studio-inspector-controls"><label class="studio-toggle-row"><span><strong>Lặp</strong><small>Tự phát lại</small></span><input type="checkbox"></label></div>',
+  ],
+  [
+    "Thật: Ghi nhận chốt qua comment (SessionOrderSettings)",
+    '<label class="order-settings-switch"><span><strong>Chốt</strong><small>Đếm bình luận</small></span><input type="checkbox" role="switch"></label>',
+  ],
+  [
+    "Thật: Hiện sản phẩm đã lưu trữ (ProductsPanel)",
+    '<label class="products-toggle"><input type="checkbox">Hiện cả sản phẩm đã lưu trữ</label>',
+  ],
+  [
+    "Thật: Avatar điều khoản chữ ngắn",
+    '<label class="avatar-connections__terms"><input type="checkbox"><span>Tôi đồng ý</span></label>',
+  ],
 ];
 const body = cases
-  .map(([, open, cls, type, close = ""]) => {
+  .map((c) => {
+    if (c.length === 2) return `<section data-case>${c[1]}</section>`;
+    const [, open, cls, type, close = ""] = c;
     const l = `<label${cls ? ` class="${cls}"` : ""}><input type="${type}"${type === "radio" ? ' name="r"' : ""}><span>${T}</span></label>`;
     const root = /^media-orders/.test(cls)
       ? "media-orders"
