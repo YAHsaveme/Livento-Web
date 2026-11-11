@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AvatarApiError,
   avatarAgentPattern,
@@ -13,10 +13,9 @@ import type { AvatarApi, AvatarWorkspace } from "../avatarApi";
 import { quickAvatarForm, quickAvatarName, type LemonSliceAgent } from "../avatarQuickAdd";
 import type { createAvatarWorkflow } from "../avatarWorkflow";
 import { AvatarThumbnail } from "../components/AvatarThumbnail";
+import { WorkspacePicker } from "./WorkspacePicker";
 
 type Workflow = ReturnType<typeof createAvatarWorkflow>;
-const workspaceLabel = (w: AvatarWorkspace) =>
-  `${w.name ?? "Không gian làm việc chưa đặt tên"} · ${w.customers} người dùng · ${w.id.slice(0, 8)}`;
 
 // Pick a workspace, paste a LemonSlice agent id, check the preview, one button creates AND activates the private avatar.
 export function AvatarQuickAddPanel({
@@ -30,8 +29,7 @@ export function AvatarQuickAddPanel({
   onSaved: () => void;
   onClose: () => void;
 }) {
-  const [workspaces, setWorkspaces] = useState<AvatarWorkspace[]>([]);
-  const [search, setSearch] = useState("");
+  const [workspace, setWorkspace] = useState<AvatarWorkspace | null>(null);
   const [workspaceId, setWorkspaceId] = useState("");
   const [agentId, setAgentId] = useState("");
   const [agent, setAgent] = useState<LemonSliceAgent | null>(null);
@@ -58,25 +56,11 @@ export function AvatarQuickAddPanel({
       controller.current?.abort();
     };
   }, []);
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      api
-        .workspaces(controller.signal, search)
-        .then((rows) => {
-          if (!controller.signal.aborted) setWorkspaces(rows);
-        })
-        .catch(() => {
-          // The list is optional help; the form still shows what it has.
-        });
-    }, 300);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [api, search]);
+  const loadWorkspaces = useCallback(
+    (signal: AbortSignal, search?: string) => api.workspaces(signal, search),
+    [api],
+  );
 
-  const workspace = workspaces.find((w) => w.id === workspaceId) ?? null;
   const agentValid = avatarAgentPattern.test(agentId.trim());
   const reset = () => {
     setAgent(null);
@@ -194,36 +178,18 @@ export function AvatarQuickAddPanel({
         được bật ngay.
       </p>
       <div className="platform-admin__avatar-field">
-        <label>
-          Tìm không gian làm việc (tên hoặc email chủ)
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            maxLength={120}
-            autoComplete="off"
-            disabled={busy}
-          />
-        </label>
-      </div>
-      <div className="platform-admin__avatar-field">
-        <label>
-          Không gian làm việc nhận avatar
-          <select
-            value={workspaceId}
-            onChange={(event) => {
-              setWorkspaceId(event.target.value);
-              reset();
-            }}
-            disabled={busy}
-          >
-            <option value="">Chọn không gian làm việc…</option>
-            {workspaces.map((w) => (
-              <option key={w.id} value={w.id}>
-                {workspaceLabel(w)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <WorkspacePicker
+          label="Không gian làm việc nhận avatar"
+          value={workspaceId}
+          onChange={(id, picked) => {
+            setWorkspaceId(id);
+            setWorkspace(picked ?? null);
+            reset();
+          }}
+          load={loadWorkspaces}
+          disabled={busy}
+          hint="Gõ tên, email chủ hoặc dán mã đầy đủ."
+        />
       </div>
       <div className="platform-admin__avatar-field">
         <label>

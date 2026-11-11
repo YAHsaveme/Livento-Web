@@ -84,7 +84,11 @@ export function CreditCostsView({
         hidden={tab !== "credit"}
       >
         <p>Ví của khách gồm phút live, lượt ảnh và lượt video. Số liệu bên dưới là phút live.</p>
-        <LegacyOperationalMetricGrid state={state} items={creditMetrics} />
+        <LegacyOperationalMetricGrid
+          state={state}
+          items={creditMetrics}
+          unavailableNote="Số liệu tổng hợp ví chưa có. Việc cấp hoặc điều chỉnh ví thủ công bên dưới vẫn dùng được."
+        />
         <ManualCreditPanel
           key={`${token}|${preview}|${initialTenant}`}
           token={token}

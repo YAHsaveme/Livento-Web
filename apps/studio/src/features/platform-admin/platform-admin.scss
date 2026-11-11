@@ -3,6 +3,7 @@
 @use "./styles/accessibility";
 @use "./styles/avatars";
 @use "./styles/authoring-settings";
+@use "./styles/workspace-picker";
 
 // Operator surface: dense, scannable, calm. Brand tokens come from DESIGN.md (night/navy/cyan);
 // cyan marks the primary action and focus, green/amber/red keep their status meaning.

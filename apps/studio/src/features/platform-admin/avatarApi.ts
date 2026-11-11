@@ -1,6 +1,5 @@
 import {
   createAvatar,
-  readAdminMerchants,
   readLemonSliceAgent,
   readAvatar,
   readAvatars,
@@ -8,15 +7,13 @@ import {
   updateAvatar,
   type AvatarListFilter,
 } from "./client.ts";
+import { readWorkspaceChoices } from "./workspacePickerApi.ts";
+import type { WorkspaceChoice } from "./workspacePicker.ts";
 import type { Avatar, AvatarDetail } from "./avatarContracts.ts";
 import type { AvatarWriteApi } from "./avatarWorkflow.ts";
 import type { LemonSliceAgent } from "./avatarQuickAdd.ts";
 
-export interface AvatarWorkspace {
-  id: string;
-  name: string | null;
-  customers: number;
-}
+export type AvatarWorkspace = WorkspaceChoice;
 export interface AvatarApi extends AvatarWriteApi {
   list: (signal: AbortSignal, status?: AvatarListFilter) => Promise<Avatar[]>;
   read: (id: string, signal: AbortSignal) => Promise<AvatarDetail>;
@@ -28,23 +25,7 @@ export const realAvatarApi = (token: string): AvatarApi => ({
   list: (signal, status) => readAvatars(token, signal, status),
   read: (id, signal) => readAvatar(token, id, signal),
   lookupAgent: (agentId, signal) => readLemonSliceAgent(token, agentId, signal),
-  workspaces: async (signal, search) => {
-    const to = new Date();
-    const from = new Date(to.getTime() - 365 * 86_400_000);
-    const page = await readAdminMerchants(
-      token,
-      {
-        from: from.toISOString(),
-        to: to.toISOString(),
-        bucket: "month",
-        limit: 100,
-        offset: 0,
-        search: search?.trim() || undefined,
-      },
-      signal,
-    );
-    return page.items.map(({ id, name, customers }) => ({ id, name, customers }));
-  },
+  workspaces: (signal, search) => readWorkspaceChoices(token, signal, search),
   create: (body, key, signal) => createAvatar(token, body, key, signal),
   update: (id, body, key, signal) => updateAvatar(token, id, body, key, signal),
   setStatus: (id, body, key, signal) => setAvatarStatus(token, id, body, key, signal),
