@@ -18,6 +18,17 @@ export function rememberOpenSession(id: string) {
   }
 }
 
+// Which session room is on screen right now (not just remembered for F5). The re-entry banner reads
+// this so it hides inside the live room itself but still shows while a new session is being created.
+let roomOnScreen = "";
+export const studioRoomEvent = "livento:studio-room-changed";
+export function setStudioRoom(id: string) {
+  if (roomOnScreen === id) return;
+  roomOnScreen = id;
+  window.dispatchEvent(new Event(studioRoomEvent));
+}
+export const getStudioRoom = () => roomOnScreen;
+
 export function forgetOpenSession() {
   try {
     window.sessionStorage.removeItem(key);

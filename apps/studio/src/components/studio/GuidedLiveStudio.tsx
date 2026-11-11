@@ -27,7 +27,13 @@ import {
   withVoice,
 } from "../../features/avatar-picker/logic";
 
-import { forgetOpenSession, readOpenSession, rememberOpenSession } from "../../studio/openSession";
+import {
+  forgetOpenSession,
+  readOpenSession,
+  rememberOpenSession,
+  setStudioRoom,
+} from "../../studio/openSession";
+import { parallelSessionWarning, sessionOptionLabel } from "../../features/session-list/model";
 
 const terminalProjectStatuses = new Set(["ended", "canceled", "failed"]);
 const completedEgressStatuses = new Set(["EGRESS_COMPLETE", "EGRESS_FAILED", "EGRESS_ABORTED"]);
@@ -225,6 +231,11 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   useEffect(() => {
     if (entryMode === "studio" && !creatingNew) rememberOpenSession(selectedStream.id);
   }, [entryMode, creatingNew, selectedStream.id]);
+  // Tell the re-entry banner which room is really on screen (hidden while inside the live room).
+  useEffect(() => {
+    setStudioRoom(entryMode === "studio" && !creatingNew ? selectedStream.id : "");
+    return () => setStudioRoom("");
+  }, [entryMode, creatingNew, selectedStream.id]);
 
   useEffect(() => {
     if (restoredOpenSession.current || !snapshotReady) return;
@@ -294,6 +305,9 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   }, [activeHost.id, canOperate, props, streams]);
 
   function startNewJourney() {
+    // Warn, never block: a second live runs in parallel and shares the minutes of the workspace.
+    const warning = parallelSessionWarning(streams, props.pageNames || {}, "Tạo phiên mới");
+    if (warning && !window.confirm(warning)) return;
     setEntryMode("studio");
     setCreatingNew(true);
     setCreatedSessionID("");
@@ -555,6 +569,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         )}
         <StudioProjectLauncher
           streams={streams}
+          pageNames={props.pageNames}
           hosts={props.hosts}
           busyAction={busyAction}
           canOperate={canOperate}
@@ -850,6 +865,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
 
 function StudioToolbar({
   streams,
+  pageNames,
   selectedStream,
   busyAction,
   onSelectStream,
@@ -875,7 +891,7 @@ function StudioToolbar({
         >
           {streams.map((stream) => (
             <option key={stream.id} value={stream.id}>
-              {stream.title}
+              {sessionOptionLabel(stream, pageNames)}
             </option>
           ))}
         </select>

@@ -44,6 +44,7 @@ import {
 } from "./executionOutcome";
 import { DIRECT_INPUT_DISABLED_NOTICE } from "./directInput";
 import { startGuidedPreparation, withGuidedErrors } from "./guidedSession";
+import { parallelSessionWarning, type PageNames } from "../session-list/model";
 
 // Bounded refresh of the shown execution state before an on-air stop. A failed read invalidates the
 // cache so a stale capability can never route a command. Every on-air stop button (Kết thúc and
@@ -166,6 +167,8 @@ interface RuntimeContext {
   activeTenantID: string;
   selectedStream: StreamSession;
   selectedAvatarID: string;
+  streams?: StreamSession[];
+  pageNames?: PageNames;
   // P0-FB-021: flag AND backend capability merchant.outcomes.v1 (D1).
   outcomesFlag: boolean;
   setRuntimeSession: React.Dispatch<React.SetStateAction<AIRuntimeSession | null>>;
@@ -197,6 +200,8 @@ export function createRuntimeActions(context: RuntimeContext) {
     activeTenantID,
     selectedStream,
     selectedAvatarID,
+    streams = [],
+    pageNames = {},
     outcomesFlag,
     setRuntimeSession,
     setRuntimeCatalog,
@@ -212,6 +217,14 @@ export function createRuntimeActions(context: RuntimeContext) {
     setMerchantPreparationBinding(null);
   }
   async function startAIRuntime() {
+    // Warn, never block: a second live runs in parallel and shares the minutes of the workspace.
+    const warning = parallelSessionWarning(
+      streams,
+      pageNames,
+      "Chuẩn bị phiên này",
+      selectedStream.id,
+    );
+    if (warning && !window.confirm(warning)) return;
     const prepared = await runAction(
       "ai-runtime-start",
       "Bắt đầu chuẩn bị",

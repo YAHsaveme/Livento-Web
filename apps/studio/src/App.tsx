@@ -8,7 +8,7 @@ import { byokAvatarFlag } from "./features/avatar-connections/adapter";
 import { customerApi } from "./customer/api";
 import { CreditChip } from "./components/CreditChip";
 import { CreditSessionSummary } from "./components/CreditSessionSummary";
-import { AccountControls } from "./components/AccountControls";
+import { AccountControls, openWorkspace } from "./components/AccountControls";
 import { WorkspaceOnboarding } from "./components/WorkspaceOnboarding";
 import { NotificationInbox } from "./features/notifications/NotificationInbox";
 import { VerificationPage } from "./site/auth/VerificationPage";
@@ -60,7 +60,22 @@ import { RealtimePanel } from "./components/RealtimePanel";
 import { StreamPanel } from "./components/StreamPanel";
 import { UsagePanel } from "./components/UsagePanel";
 import { WorkspacePanel } from "./components/WorkspacePanel";
-import { readOpenSession } from "./studio/openSession";
+import {
+  getStudioRoom,
+  readOpenSession,
+  rememberOpenSession,
+  studioRoomEvent,
+} from "./studio/openSession";
+import { LiveElsewhereBanner, LiveReentryBanner } from "./components/LiveReentryBanner";
+import type { PageNames } from "./features/session-list/model";
+import {
+  liveElsewhere,
+  pickWorkspaceID,
+  readOtherWorkspaces,
+  readLastWorkspace,
+  rememberLastWorkspace,
+  type LiveElsewhere,
+} from "./studio/workspaceMemory";
 import {
   ErrorBoundary,
   OptionalDataCard,
@@ -131,7 +146,8 @@ import {
   streams as seedStreams,
   workspaces as seedWorkspaces,
 } from "./mockData";
-import { subscribeToLiventoRealtime } from "./realtime/liventoRealtime";
+import { createTrailingRunner, startSparsePoll } from "./studio/pollPolicy";
+import { forgetLastRealtimeEvent, subscribeToLiventoRealtime } from "./realtime/liventoRealtime";
 import { liveFollowInstance } from "./features/live-follow/instance";
 import { extractFollowEvent } from "./features/live-follow/liveFollow.ts";
 import { LiventoLoader } from "./site/components/LiventoLoader";
@@ -186,6 +202,14 @@ const ProfessionalLiveStudio = lazy(() =>
     default: module.ProfessionalLiveStudio,
   })),
 );
+
+const visibleListener = (callback: () => void) => {
+  const listener = () => {
+    if (document.visibilityState === "visible") callback();
+  };
+  document.addEventListener("visibilitychange", listener);
+  return () => document.removeEventListener("visibilitychange", listener);
+};
 
 function App() {
   const token = useSyncExternalStore(subscribeAccessToken, readAccessToken);
@@ -443,6 +467,113 @@ function MerchantApp() {
       current = false;
     };
   }, [studioPhase, activeTenantID, selectedStreamID]);
+  // Live re-entry: which room is on screen, Page names for session labels, and a sparse list refresh
+  // so a live session shows (or stops showing) in the banner while the person works elsewhere.
+  const [, setRoomTick] = useState(0);
+  const [enterNonce, setEnterNonce] = useState(0);
+  const [pageNames, setPageNames] = useState<PageNames>({});
+  useEffect(() => {
+    const changed = () => setRoomTick((value) => value + 1);
+    window.addEventListener(studioRoomEvent, changed);
+    return () => window.removeEventListener(studioRoomEvent, changed);
+  }, []);
+  useEffect(() => {
+    if (studioPhase !== "ready" || !activeTenantID || connection === "mock") return;
+    let current = true;
+    setPageNames({});
+    // Optional: without names the labels fall back to platform + last 4 characters of the account id.
+    api
+      .listPlatformConnections(activeTenantID, "facebook")
+      .then((items) => {
+        if (!current) return;
+        const names: PageNames = {};
+        for (const item of items) {
+          if (!item.account_name) continue;
+          names[item.id] = item.account_name;
+          if (item.external_account_id) names[item.external_account_id] = item.account_name;
+        }
+        setPageNames(names);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [studioPhase, connection, activeTenantID]);
+  useEffect(() => {
+    if (studioPhase !== "ready" || !activeTenantID || connection === "mock") return;
+    let current = true;
+    const stop = startSparsePoll({
+      baseMs: 45_000,
+      hidden: () => document.visibilityState === "hidden",
+      onShow: visibleListener,
+      // A failure (slow, 429) throws so the poll backs off; the screen keeps what it has, no false error.
+      read: async () => {
+        const fresh = await api.listStreams(activeTenantID);
+        if (!current) return;
+        setStreams((list) => {
+          const known = new Set(list.map((item) => item.id));
+          // The selected session has its own, faster poll; take server truth for the others.
+          const byID = new Map(fresh.map((item) => [item.id, item]));
+          return [
+            ...list.map((item) =>
+              item.id !== selectedStreamIDRef.current && byID.has(item.id)
+                ? (byID.get(item.id) as StreamSession)
+                : item,
+            ),
+            ...fresh.filter((item) => !known.has(item.id)),
+          ];
+        });
+      },
+    });
+    return () => {
+      current = false;
+      stop();
+    };
+  }, [studioPhase, connection, activeTenantID]);
+  // Another workspace of this user may have a live session; only suggest it, never switch on our own.
+  const [elsewhere, setElsewhere] = useState<LiveElsewhere[]>([]);
+  const [elsewhereHidden, setElsewhereHidden] = useState(false);
+  // Keyed by the ids (not the array), so a new array with the same workspaces never re-reads.
+  const workspaceIDsKey = workspaces
+    .map((workspace) => workspace.id)
+    .sort()
+    .join(",");
+  useEffect(() => {
+    setElsewhere([]);
+    if (studioPhase !== "ready" || !activeTenantID || connection === "mock") return;
+    const others = workspaces.filter((workspace) => workspace.id !== activeTenantID).slice(0, 6);
+    if (!others.length) return;
+    let current = true;
+    const stop = startSparsePoll({
+      baseMs: 60_000,
+      immediate: true,
+      hidden: () => document.visibilityState === "hidden",
+      onShow: visibleListener,
+      // One workspace at a time: never a burst; a 429 (or every read failing) makes the poll back off.
+      read: async () => {
+        const { found, failure } = await readOtherWorkspaces(
+          others,
+          (id) => api.listStreams(id),
+          () => current,
+        );
+        if (!current) return;
+        if (found.length || !failure) setElsewhere(liveElsewhere(found, activeTenantID));
+        if (failure && (!found.length || (failure as { status?: number }).status === 429))
+          throw failure;
+      },
+    });
+    return () => {
+      current = false;
+      stop();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- workspaceIDsKey stands for `workspaces`
+  }, [studioPhase, connection, activeTenantID, workspaceIDsKey]);
+  function enterLiveRoom(sessionID: string) {
+    rememberOpenSession(sessionID);
+    setSelectedStreamID(sessionID);
+    setEnterNonce((value) => value + 1);
+    setActiveModule("live-studio");
+  }
   useEffect(() => {
     const open = () => setFeedbackOpen(true);
     window.addEventListener("livento:open-feedback", open);
@@ -503,6 +634,8 @@ function MerchantApp() {
   const activityKey = `${activeTenantID}|${selectedStream.id}`;
   const activity = activityMap[activityKey] ?? [];
   const realtimeEvents = realtimeMap[activityKey] ?? [];
+  const realtimeMapRef = useRef(realtimeMap);
+  realtimeMapRef.current = realtimeMap;
   const activeHost = hosts.find((host) => host.id === selectedStream.ai_host_id) || hosts[0];
   const activeConfig =
     configs.find((config) => config.id === selectedStream.ai_host_config_id) || configs[0];
@@ -661,19 +794,19 @@ function MerchantApp() {
         if (!attempt.current()) return;
         setWorkspaces(workspaceList);
         const entryContext = readStudioEntryIntent(window.location.search);
-        const tenantID =
-          workspaceList.find((workspace) => workspace.id === entryContext.workspaceID)?.id ||
-          workspaceList.find(
-            (workspace) =>
-              workspace.id === window.sessionStorage.getItem("livento.studio.workspace"),
-          )?.id ||
-          workspaceList[0]?.id;
+        // A new tab or device opens the workspace this user used last (if still theirs), not the first.
+        const tenantID = pickWorkspaceID(workspaceList, {
+          entry: entryContext.workspaceID,
+          tab: window.sessionStorage.getItem("livento.studio.workspace"),
+          last: readLastWorkspace(window.localStorage, api.userID),
+        });
         if (!tenantID) {
           setStudioPhase("empty");
           return;
         }
         setActiveTenantID(tenantID);
         window.sessionStorage.setItem("livento.studio.workspace", tenantID);
+        rememberLastWorkspace(window.localStorage, api.userID, tenantID);
         // The payment return link's ?workspace= is spent now; keeping it would pin this workspace on every reload.
         window.history.replaceState(
           window.history.state,
@@ -879,6 +1012,11 @@ function MerchantApp() {
       return;
     }
     let wasConnected = false;
+    const controlReads = createTrailingRunner(1_000);
+    // After a reload the buffer is empty but the stored resume point is not: replay from the start
+    // (events are merged by event_id, so nothing doubles) instead of losing the earlier chat.
+    if (!realtimeMapRef.current[`${activeTenantID}|${selectedStreamID}`]?.length)
+      forgetLastRealtimeEvent(activeTenantID, selectedStreamID);
     const subscription = subscribeToLiventoRealtime(api, {
       tenantID: activeTenantID,
       sessionID: selectedStreamID,
@@ -900,14 +1038,20 @@ function MerchantApp() {
           addRealtimeEvent(all, `${activeTenantID}|${selectedStreamID}`, event),
         );
         if (event.event_type === "ai.runtime.control.event") {
-          void api
-            .getAIRuntimeSession(activeTenantID, selectedStreamID)
-            .then(setRuntimeSession)
-            .catch(() => undefined);
+          // A replay after a reload can carry many of these: one read per second per session is enough.
+          controlReads.schedule(`${activeTenantID}|${selectedStreamID}`, () => {
+            void api
+              .getAIRuntimeSession(activeTenantID, selectedStreamID)
+              .then(setRuntimeSession)
+              .catch(() => undefined);
+          });
         }
       },
     });
-    return subscription.close;
+    return () => {
+      controlReads.cancel();
+      subscription.close();
+    };
   }, [studioPhase, connection, activeTenantID, selectedStreamID]);
 
   // Live follow only runs while the shown session is live; any other state resets it clean.
@@ -1243,6 +1387,8 @@ function MerchantApp() {
     activeTenantID,
     selectedStream,
     selectedAvatarID,
+    streams,
+    pageNames,
     setRuntimeSession,
     setRuntimeCatalog,
     setMerchantPreparation,
@@ -1498,6 +1644,8 @@ function MerchantApp() {
         return (
           <Suspense fallback={<LiventoLoader compact label="Đang mở Studio LIVENTO" />}>
             <ProfessionalLiveStudio
+              key={enterNonce}
+              pageNames={pageNames}
               streams={streams}
               selectedStream={selectedStream}
               hosts={hosts}
@@ -2010,6 +2158,21 @@ function MerchantApp() {
             selectedStream.status === "live",
           )}
         />
+        {studioPhase === "ready" && !elsewhereHidden && elsewhere.length > 0 && (
+          <LiveElsewhereBanner
+            items={elsewhere}
+            onSwitch={(item) => openWorkspace(item.workspaceID, item.sessionID)}
+            onHide={() => setElsewhereHidden(true)}
+          />
+        )}
+        {studioPhase === "ready" && (
+          <LiveReentryBanner
+            streams={streams}
+            openRoomID={activeModule === "live-studio" ? getStudioRoom() : ""}
+            pageNames={pageNames}
+            onEnter={enterLiveRoom}
+          />
+        )}
         {["stream", "command", "realtime", "audit"].includes(activeModule) && (
           <button
             type="button"
