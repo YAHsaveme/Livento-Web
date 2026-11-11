@@ -77,3 +77,13 @@ test("API SCRIPT_ codes and job codes map to short, specific messages", async ()
   );
   assert.equal(partRepairMessage("stale_revision"), partRepairMessage("SCRIPT_STALE_REVISION"));
 });
+
+test("a rejected rewrite tells the owner why, not only 'chưa viết lại được'", () => {
+  const why = "Phần này chưa đạt vì thiếu: giá 199.000đ. Giữ bản hiện tại.";
+  assert.equal(partRepairMessage("part_content_rejected", why), why);
+  assert.equal(
+    partRepairMessage("SCRIPT_PART_GENERATION_LIMIT", "Phiên này đã hết lượt AI soạn lại từng phần."),
+    "Phiên này đã hết lượt AI soạn lại từng phần.",
+  );
+  assert.match(partRepairMessage("part_model_budget_exhausted"), /hết lượt/);
+});

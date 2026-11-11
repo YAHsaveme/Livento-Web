@@ -391,7 +391,7 @@ export function createRuntimeApi(transport: ApiTransport) {
       sessionID: string,
       productID: string,
       workflowID: string,
-    ): Promise<{ status: string; error_code?: string }> {
+    ): Promise<{ status: string; error_code?: string; error_message?: string }> {
       return transport.request(
         `/workspaces/${tenantID}/ai-runtime/sessions/${sessionID}/merchant-preparation/parts/${encodeURIComponent(productID)}/workflows/${encodeURIComponent(workflowID)}`,
         { fallbackOnError: false },

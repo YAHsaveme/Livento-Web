@@ -633,7 +633,7 @@ export function createRuntimeActions(context: RuntimeContext) {
           }
           if (error instanceof ApiError && code !== (error.code || "").toLowerCase()) {
             finishPartRepair(scope, requestKey);
-            throw new Error(partRepairMessage(code));
+            throw new Error(partRepairMessage(code, error.message));
           }
           throw error;
         }
@@ -653,7 +653,7 @@ export function createRuntimeActions(context: RuntimeContext) {
             // An older part with no saved purpose: the screen asks the owner instead of showing an error.
             if (partErrorCode(status.error_code) === "part_brief_unavailable")
               return { needs_intent: true } as const;
-            throw new Error(partRepairMessage(status.error_code));
+            throw new Error(partRepairMessage(status.error_code, status.error_message));
           }
           if (status.status === "completed") {
             const preparation = await api.getMerchantPreparation(tenantID, sessionID);
