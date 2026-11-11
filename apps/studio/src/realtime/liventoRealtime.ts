@@ -180,6 +180,19 @@ function lastEventStorageKey(tenantID: string, sessionID: string) {
   return `livento.realtime.last-event.${tenantID}.${sessionID}`;
 }
 
+/**
+ * Forget where the stream stopped, so the next connection replays the gateway's recent events.
+ * Used when this page holds no events for the session (reload): resuming "after the last id" would
+ * leave the chat/feed empty even though those events were already read before the reload.
+ */
+export function forgetLastRealtimeEvent(tenantID: string, sessionID: string) {
+  try {
+    window.sessionStorage.removeItem(lastEventStorageKey(tenantID, sessionID));
+  } catch {
+    // storage blocked: nothing was remembered either
+  }
+}
+
 function abortableDelay(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
     if (signal.aborted) {

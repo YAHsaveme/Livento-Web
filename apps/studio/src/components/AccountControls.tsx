@@ -20,9 +20,11 @@ function accountInitials(displayName: string) {
   return `${first}${last}`.toLocaleUpperCase("vi-VN");
 }
 
-export function openWorkspace(id: string) {
+export function openWorkspace(id: string, openSessionID = "") {
   window.sessionStorage.setItem("livento.studio.workspace", id);
-  window.sessionStorage.removeItem("livento.studio.open-session");
+  // With a session id (the "live elsewhere" suggestion) the other workspace opens in that live room.
+  if (openSessionID) window.sessionStorage.setItem("livento.studio.open-session", openSessionID);
+  else window.sessionStorage.removeItem("livento.studio.open-session");
   // A document navigation destroys every old tenant's component/request cache.
   window.location.assign(`/studio?workspace=${encodeURIComponent(id)}`);
 }

@@ -8,7 +8,7 @@ import { byokAvatarFlag } from "./features/avatar-connections/adapter";
 import { customerApi } from "./customer/api";
 import { CreditChip } from "./components/CreditChip";
 import { CreditSessionSummary } from "./components/CreditSessionSummary";
-import { AccountControls } from "./components/AccountControls";
+import { AccountControls, openWorkspace } from "./components/AccountControls";
 import { WorkspaceOnboarding } from "./components/WorkspaceOnboarding";
 import { NotificationInbox } from "./features/notifications/NotificationInbox";
 import { VerificationPage } from "./site/auth/VerificationPage";
@@ -66,8 +66,15 @@ import {
   rememberOpenSession,
   studioRoomEvent,
 } from "./studio/openSession";
-import { LiveReentryBanner } from "./components/LiveReentryBanner";
+import { LiveElsewhereBanner, LiveReentryBanner } from "./components/LiveReentryBanner";
 import type { PageNames } from "./features/session-list/model";
+import {
+  liveElsewhere,
+  pickWorkspaceID,
+  readLastWorkspace,
+  rememberLastWorkspace,
+  type LiveElsewhere,
+} from "./studio/workspaceMemory";
 import {
   ErrorBoundary,
   OptionalDataCard,
@@ -138,7 +145,7 @@ import {
   streams as seedStreams,
   workspaces as seedWorkspaces,
 } from "./mockData";
-import { subscribeToLiventoRealtime } from "./realtime/liventoRealtime";
+import { forgetLastRealtimeEvent, subscribeToLiventoRealtime } from "./realtime/liventoRealtime";
 import { liveFollowInstance } from "./features/live-follow/instance";
 import { extractFollowEvent } from "./features/live-follow/liveFollow.ts";
 import { LiventoLoader } from "./site/components/LiventoLoader";
@@ -512,6 +519,35 @@ function MerchantApp() {
       window.clearInterval(timer);
     };
   }, [studioPhase, connection, activeTenantID]);
+  // Another workspace of this user may have a live session; only suggest it, never switch on our own.
+  const [elsewhere, setElsewhere] = useState<LiveElsewhere[]>([]);
+  const [elsewhereHidden, setElsewhereHidden] = useState(false);
+  useEffect(() => {
+    setElsewhere([]);
+    if (studioPhase !== "ready" || !activeTenantID || connection === "mock") return;
+    const others = workspaces.filter((workspace) => workspace.id !== activeTenantID).slice(0, 6);
+    if (!others.length) return;
+    let current = true;
+    void Promise.all(
+      others.map((workspace) =>
+        api
+          .listStreams(workspace.id)
+          .then((streams) => ({ workspace, streams }))
+          .catch(() => null),
+      ),
+    ).then((found) => {
+      if (current)
+        setElsewhere(
+          liveElsewhere(
+            found.filter((item) => item !== null),
+            activeTenantID,
+          ),
+        );
+    });
+    return () => {
+      current = false;
+    };
+  }, [studioPhase, connection, activeTenantID, workspaces]);
   function enterLiveRoom(sessionID: string) {
     rememberOpenSession(sessionID);
     setSelectedStreamID(sessionID);
@@ -578,6 +614,8 @@ function MerchantApp() {
   const activityKey = `${activeTenantID}|${selectedStream.id}`;
   const activity = activityMap[activityKey] ?? [];
   const realtimeEvents = realtimeMap[activityKey] ?? [];
+  const realtimeMapRef = useRef(realtimeMap);
+  realtimeMapRef.current = realtimeMap;
   const activeHost = hosts.find((host) => host.id === selectedStream.ai_host_id) || hosts[0];
   const activeConfig =
     configs.find((config) => config.id === selectedStream.ai_host_config_id) || configs[0];
@@ -736,19 +774,19 @@ function MerchantApp() {
         if (!attempt.current()) return;
         setWorkspaces(workspaceList);
         const entryContext = readStudioEntryIntent(window.location.search);
-        const tenantID =
-          workspaceList.find((workspace) => workspace.id === entryContext.workspaceID)?.id ||
-          workspaceList.find(
-            (workspace) =>
-              workspace.id === window.sessionStorage.getItem("livento.studio.workspace"),
-          )?.id ||
-          workspaceList[0]?.id;
+        // A new tab or device opens the workspace this user used last (if still theirs), not the first.
+        const tenantID = pickWorkspaceID(workspaceList, {
+          entry: entryContext.workspaceID,
+          tab: window.sessionStorage.getItem("livento.studio.workspace"),
+          last: readLastWorkspace(window.localStorage, api.userID),
+        });
         if (!tenantID) {
           setStudioPhase("empty");
           return;
         }
         setActiveTenantID(tenantID);
         window.sessionStorage.setItem("livento.studio.workspace", tenantID);
+        rememberLastWorkspace(window.localStorage, api.userID, tenantID);
         // The payment return link's ?workspace= is spent now; keeping it would pin this workspace on every reload.
         window.history.replaceState(
           window.history.state,
@@ -954,6 +992,10 @@ function MerchantApp() {
       return;
     }
     let wasConnected = false;
+    // After a reload the buffer is empty but the stored resume point is not: replay from the start
+    // (events are merged by event_id, so nothing doubles) instead of losing the earlier chat.
+    if (!realtimeMapRef.current[`${activeTenantID}|${selectedStreamID}`]?.length)
+      forgetLastRealtimeEvent(activeTenantID, selectedStreamID);
     const subscription = subscribeToLiventoRealtime(api, {
       tenantID: activeTenantID,
       sessionID: selectedStreamID,
@@ -2089,6 +2131,13 @@ function MerchantApp() {
             selectedStream.status === "live",
           )}
         />
+        {studioPhase === "ready" && !elsewhereHidden && elsewhere.length > 0 && (
+          <LiveElsewhereBanner
+            items={elsewhere}
+            onSwitch={(item) => openWorkspace(item.workspaceID, item.sessionID)}
+            onHide={() => setElsewhereHidden(true)}
+          />
+        )}
         {studioPhase === "ready" && (
           <LiveReentryBanner
             streams={streams}

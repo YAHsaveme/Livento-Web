@@ -29,7 +29,7 @@ for (const name of Object.keys(api)) if (typeof api[name] === 'function') api[na
 const runtime = {id:'gen1',tenant_id:tenant,stream_session_id:A.id,ai_session_id:'rt1',status:'active',metadata:{}};
 const mocks = {listWorkspaces:data.workspaces,listMembers:[{...data.members[0],user_id:'owner-test',role:'owner'}],listAIHosts:data.aiHosts,listAIConfigs:data.aiConfigs,listModerationQueue:{items:[]},getBudgetSummary:data.budgetSummary,listPlatformIntegrations:{items:[]},listInvitations:[],getAIRuntimeHealth:{ok:true},getAIRuntimeSession:runtime,listAIRuntimeAvatars:[],listLiveKitEgress:[],listBroadcastDestinations:[],listCommentRelayGrants:[],getLiveAvatarHealth:null,getLiveAvatarSession:null,listStudioMedia:[],listSessionAssets:[],mintAIRuntimeMediaSources:{sources:[]},listTTSVoiceProfiles:[],getFacebookLiveBinding:{state:'bound',external_session_id:'fb-a'}};
 for (const [name, result] of Object.entries(mocks)) api[name] = async () => result;
-api.listStreams = async () => { window.fixtureCalls.push('list-streams'); if (window.listFail) throw new Error('slow'); return window.listOverride || list };
+api.listStreams = async (t) => { window.fixtureCalls.push('list:' + t); if (t !== tenant) return [{...A, id: 'live-other-9', tenant_id: t, status: 'live'}]; window.fixtureCalls.push('list-streams'); if (window.listFail) throw new Error('slow'); return window.listOverride || list };
 api.getStream = async (t, id) => list.find((s) => s.id === id) || A;
 api.listPlatformConnections = async (t, platform) => { window.fixtureCalls.push('connections'); if (window.connectionsFail || platform !== 'facebook') throw new Error('no names'); return [{id:'conn-a',tenant_id:tenant,platform:'facebook',external_account_id:'page-a-1111',account_name:'Cửa hàng Minh Thy',status:'active'},{id:'conn-b',tenant_id:tenant,platform:'facebook',external_account_id:'page-b-2222',account_name:'Mỹ phẩm Hoa Sen',status:'active'}] };
 api.getStreamReadiness = async (t, id) => ({session_id:id,status:'live',preparation_mode:'merchant_preparation_required',dependency_ready:true,runtime:{status:'active',merchant_binding_verified:true},platform:{platform:'facebook',live_bound:true,live_binding_state:'bound'},media_ready:false,viewer_ready:false,blockers:[],evidence_source:'server_verified'});
@@ -165,6 +165,57 @@ async function open(browser, width, query = "") {
       await page.waitForTimeout(300);
       assert.equal(await banner.count(), 1);
       assert.deepEqual(errors, []);
+      await context.close();
+    }
+
+    // 10. Workspace memory + live in another workspace (suggested, never switched automatically).
+    for (const width of [1280, 390]) {
+      const { context, page, errors } = await open(browser, width);
+      const other = "tenant-fashion-002";
+      await context.addInitScript((id) => {
+        if (!localStorage.getItem("livento.studio.last-workspace.owner-test"))
+          localStorage.setItem("livento.studio.last-workspace.owner-test", id);
+      }, other);
+      await page.goto(origin + "/studio");
+      await page.waitForFunction(() => window.fixtureCalls?.some((c) => c.startsWith("list:")));
+      const calls = await page.evaluate(() => window.fixtureCalls);
+      assert.ok(calls.includes("list:" + other), "opens the workspace used last: " + calls);
+      const elsewhere = page.getByTestId("live-elsewhere-banner");
+      await elsewhere.waitFor({ timeout: 15000 });
+      assert.match(await elsewhere.innerText(), /Đang có phiên live ở /);
+      assert.equal(new URL(page.url()).searchParams.get("workspace"), null);
+      await page.screenshot({ path: path.join(shots, `live-reentry-elsewhere-${width}.png`) });
+      await elsewhere.getByRole("button", { name: "Ẩn" }).click();
+      assert.equal(await elsewhere.count(), 0);
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+
+    // 11. F5 replays the chat: the stored resume point is dropped when the page holds no events.
+    {
+      const { context, page } = await open(browser, 1280);
+      const requests = [];
+      await context.route("**/realtime/workspaces/**", async (route) => {
+        requests.push(route.request().url());
+        await route.fulfill({
+          status: 200,
+          contentType: "text/event-stream",
+          body: "id: evt-1\nevent: message\ndata: {}\n\n",
+        });
+      });
+      await page.goto(origin + "/studio");
+      await page.getByTestId("live-reentry-banner").waitFor({ timeout: 15000 });
+      await page.getByRole("button", { name: "Vào phòng live" }).click();
+      await page.locator("section.studio-onair").waitFor({ timeout: 15000 });
+      await page.evaluate(() =>
+        sessionStorage.setItem("livento.realtime.last-event.tenant-demo-001.live-a-0001", "evt-9"),
+      );
+      requests.length = 0;
+      await page.reload();
+      await page.locator("section.studio-onair").waitFor({ timeout: 15000 });
+      for (let i = 0; i < 50 && !requests.length; i++) await page.waitForTimeout(100);
+      assert.ok(requests.length > 0, "stream opened after reload");
+      assert.ok(!requests[0].includes("last_event_id"), "replays from the start: " + requests[0]);
       await context.close();
     }
 

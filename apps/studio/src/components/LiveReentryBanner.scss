@@ -57,6 +57,16 @@
   }
 }
 
+.live-reentry-banner.live-reentry-banner--static {
+  position: static;
+}
+
+.live-reentry-banner .live-reentry-banner__hide {
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--soft);
+}
+
 .live-reentry-banner__label {
   display: inline-flex;
   align-items: center;

@@ -7,6 +7,7 @@ import {
   sessionPageName,
   type PageNames,
 } from "../features/session-list/model";
+import type { LiveElsewhere } from "../studio/workspaceMemory";
 import "./LiveReentryBanner.scss";
 
 /** Fixed strip: a session of this workspace is live and the person is not inside its room. */
@@ -49,6 +50,45 @@ export function LiveReentryBanner({
       {reentry.hidden > 0 && (
         <small className="live-reentry-banner__more">và {reentry.hidden} phiên khác</small>
       )}
+    </div>
+  );
+}
+
+/** Another workspace of this user has a live session: suggest it, never switch on our own. */
+export function LiveElsewhereBanner({
+  items,
+  onSwitch,
+  onHide,
+}: {
+  items: LiveElsewhere[];
+  onSwitch: (item: LiveElsewhere) => void;
+  onHide: () => void;
+}) {
+  return (
+    <div
+      className="live-reentry-banner live-reentry-banner--static"
+      role="status"
+      data-testid="live-elsewhere-banner"
+    >
+      <span className="live-reentry-banner__label">
+        <Radio size={16} aria-hidden="true" />
+        Đang live ở nơi khác
+      </span>
+      <ul>
+        {items.map((item) => (
+          <li key={item.workspaceID}>
+            <span>
+              Đang có phiên live ở <strong>{item.name}</strong>
+            </span>
+            <button type="button" onClick={() => onSwitch(item)}>
+              Chuyển sang
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" className="live-reentry-banner__hide" onClick={onHide}>
+        Ẩn
+      </button>
     </div>
   );
 }

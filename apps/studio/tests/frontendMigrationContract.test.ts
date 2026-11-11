@@ -82,7 +82,8 @@ describe("frontend strangler contract", () => {
       },
     );
     const app = readFileSync("src/App.tsx", "utf8");
-    assert.match(app, /workspace\.id === entryContext\.workspaceID/);
+    // pickWorkspaceID puts the link workspace first (see liveReentryRecovery.test.ts).
+    assert.match(app, /entry: entryContext\.workspaceID/);
     assert.match(app, /stream\.id === entryContext\.projectID/);
   });
 
