@@ -389,7 +389,7 @@
   color: var(--soft);
 }
 
-.merchant-script-restart {
+.merchant-script .merchant-script-restart {
   margin-top: 12px;
 }
 
@@ -576,19 +576,38 @@
   font-size: 14px;
   cursor: pointer;
 }
+/* Part action row: one 44px line; the rewrite button leads, arrows are square, remove sits at the end. */
 .merchant-script-part-actions {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  align-items: stretch;
+  gap: 8px;
 }
 .merchant-script-part-actions button {
   min-height: 44px;
-  padding: 0 10px;
+  padding: 0 14px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.merchant-script-part-actions button.is-icon {
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  font-size: 18px;
+}
+.merchant-script-part-actions button.is-remove {
+  margin-left: auto;
   color: var(--soft);
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font: inherit;
+  font-weight: 600;
+}
+@media (max-width: 700px) {
+  .merchant-script-part-actions button:first-child:not(.is-icon):not(.is-remove) {
+    flex: 1 1 100%;
+  }
+  .merchant-script-part-actions button.is-remove {
+    flex: 1 1 auto;
+    margin-left: 0;
+  }
 }
 
 .products-group {
@@ -700,10 +719,120 @@
   color: var(--paper);
   background: transparent;
   border: 1px solid var(--cyan);
-  border-radius: 6px;
+  border-radius: 8px;
   font: inherit;
   font-size: 14px;
   cursor: pointer;
+}
+.merchant-script-intent b {
+  flex: 1 1 100%;
+}
+@media (min-width: 701px) {
+  .merchant-script-intent b {
+    flex: 0 0 auto;
+  }
+}
+
+/* Script creation layout polish: one rhythm (8/12/16), readable line length, aligned footer. */
+.merchant-script > p:not(.merchant-script-next),
+.merchant-script .merchant-script-steps {
+  max-width: 76ch;
+}
+.merchant-script > p {
+  margin: 8px 0 0;
+}
+.merchant-script .merchant-script-attention,
+.merchant-script .merchant-script-next,
+.merchant-script .merchant-script-steps {
+  margin: 12px 0;
+}
+.merchant-script-attention-links button {
+  border-radius: 8px;
+}
+.merchant-script-item {
+  gap: 12px;
+  padding: 16px;
+}
+.merchant-script-item > .studio-secondary-button,
+.merchant-script .merchant-script-restart {
+  justify-self: start;
+  min-height: 44px;
+}
+.merchant-script-tech summary {
+  padding: 11px 0;
+  line-height: 22px;
+}
+.merchant-script-group {
+  display: grid;
+  gap: 10px;
+}
+.merchant-script-group-title {
+  display: block;
+  color: var(--paper);
+  font-size: 14px;
+}
+details.merchant-script-group > summary {
+  padding: 11px 0;
+  line-height: 22px;
+  color: var(--soft);
+  cursor: pointer;
+}
+.merchant-script-part {
+  gap: 10px;
+  margin-bottom: 0;
+  padding: 14px 16px;
+}
+.merchant-script-part-head h4 {
+  font-size: 15px;
+}
+.merchant-script-part .studio-script-field textarea {
+  min-height: 112px;
+  padding: 12px;
+  line-height: 1.6;
+}
+.merchant-script-part small,
+.merchant-script-regen-reason {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.merchant-script-part-note {
+  gap: 0;
+}
+.merchant-script-part-note summary {
+  min-height: 44px;
+}
+.merchant-script .studio-step-footer {
+  align-items: stretch;
+  justify-content: flex-start;
+  min-height: 0;
+  margin-top: 4px;
+  padding: 16px 0 0;
+  background: transparent;
+}
+.merchant-script .studio-step-footer button {
+  flex: 0 1 auto;
+  min-height: 44px;
+}
+.merchant-script .studio-step-footer .studio-primary-button {
+  min-width: 0;
+  margin-left: auto;
+}
+@media (max-width: 700px) {
+  .merchant-script .studio-step-footer {
+    position: static;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .merchant-script .studio-step-footer > button {
+    width: auto;
+  }
+  .merchant-script .studio-step-footer .studio-primary-button,
+  .merchant-script .studio-step-footer > :only-child,
+  .merchant-script .studio-step-footer > button:nth-last-child(2):nth-child(odd) {
+    grid-column: 1 / -1;
+    margin-left: 0;
+  }
 }
 
 /* Intake result: one card per fact. Head = tick + group, then the wording, chips, source, confirmation. */

@@ -833,22 +833,24 @@ export function MerchantScriptReview({
                   còn lại.
                 </small>
               )}
-              {onRegeneratePart && block.segmentIndex !== undefined && canRegenerate(serverPart) && (
-                <small
-                  className="merchant-script-regen-reason"
-                  id={`regen-reason-${productID}-${partIndex}`}
-                  role="status"
-                >
-                  {regenerateReason({
-                    canOperate,
-                    approved: state === "APPROVED",
-                    rewriting,
-                    busy,
-                    remaining: progress?.remaining_part_generations,
-                    limit: progress?.part_generation_limit,
-                  })}
-                </small>
-              )}
+              {onRegeneratePart &&
+                block.segmentIndex !== undefined &&
+                canRegenerate(serverPart) && (
+                  <small
+                    className="merchant-script-regen-reason"
+                    id={`regen-reason-${productID}-${partIndex}`}
+                    role="status"
+                  >
+                    {regenerateReason({
+                      canOperate,
+                      approved: state === "APPROVED",
+                      rewriting,
+                      busy,
+                      remaining: progress?.remaining_part_generations,
+                      limit: progress?.part_generation_limit,
+                    })}
+                  </small>
+                )}
               {canOperate && state !== "APPROVED" && (
                 <span className="merchant-script-part-actions">
                   {onRegeneratePart &&
@@ -857,7 +859,7 @@ export function MerchantScriptReview({
                       <button
                         type="button"
                         id={`regen-${productID}-${partIndex}`}
-                        className={status.kind === "attention" ? "is-primary" : undefined}
+                        className={`studio-secondary-button${status.kind === "attention" ? " is-primary" : ""}`}
                         disabled={locked || progress?.remaining_part_generations === 0}
                         aria-describedby={`regen-reason-${productID}-${partIndex}`}
                         onClick={() => void regeneratePart(productID, block)}
@@ -867,6 +869,7 @@ export function MerchantScriptReview({
                     )}
                   <button
                     type="button"
+                    className="studio-secondary-button is-icon"
                     disabled={locked || partIndex === 0}
                     aria-label="Đưa phần này lên trên"
                     onClick={() =>
@@ -877,6 +880,7 @@ export function MerchantScriptReview({
                   </button>
                   <button
                     type="button"
+                    className="studio-secondary-button is-icon"
                     disabled={locked || partIndex === list.length - 1}
                     aria-label="Đưa phần này xuống dưới"
                     onClick={() =>
@@ -887,6 +891,7 @@ export function MerchantScriptReview({
                   </button>
                   <button
                     type="button"
+                    className="studio-secondary-button is-remove"
                     disabled={locked || (list.length === 1 && !block.text)}
                     onClick={() =>
                       edit(productID, (current) =>
