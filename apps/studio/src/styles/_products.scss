@@ -738,23 +738,28 @@
 .intake-use,
 .intake-confirm {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: center;
+  min-height: 44px;
   margin: 0;
   cursor: pointer;
 }
 .intake-confirm {
-  align-items: flex-start;
   font-size: 13px;
   line-height: 1.4;
   color: var(--muted);
 }
-.intake-use input,
-.intake-confirm input {
-  flex: 0 0 auto;
-  width: 18px;
-  height: 18px;
-  min-height: 0;
+.intake-confirm > span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* Specificity must beat the app-shell control rule (input { min-height: 44px }) that stretched the tick. */
+.intake-row label input[type="checkbox"] {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
   margin: 0;
   padding: 0;
 }
