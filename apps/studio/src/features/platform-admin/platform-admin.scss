@@ -1474,3 +1474,31 @@
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+.platform-admin__chips {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 6px 0;
+  padding: 0;
+  gap: 6px;
+  list-style: none;
+}
+.platform-admin__chips li {
+  padding: 3px 10px;
+  color: var(--pa-text);
+  background: var(--pa-raised);
+  border: 1px solid var(--pa-amber);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.platform-admin__fixed-rules {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid currentcolor;
+  border-radius: 8px;
+}
+.platform-admin__fixed-rules h4,
+.platform-admin__fixed-rules p {
+  margin: 0 0 4px;
+}
