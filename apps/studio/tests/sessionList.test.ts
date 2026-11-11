@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filterSessions } from "../src/features/session-list/model.ts";
+import {
+  filterSessions,
+  liveReentry,
+  parallelSessionWarning,
+  sessionOptionLabel,
+  sessionPageName,
+} from "../src/features/session-list/model.ts";
 import { sessionTime } from "../src/features/session-history/model.ts";
 import type { StreamSession } from "../src/types.ts";
 
@@ -57,5 +63,71 @@ test("list: live first, newest displayed time next, tabs and search", () => {
   assert.deepEqual(
     filterSessions(list, "all", "phien loi").map((s) => s.id),
     ["bad"],
+  );
+});
+
+const pageA = make({
+  id: "sess-aaaa1111",
+  title: "Phiên livestream 11/11",
+  status: "live",
+  platform: "facebook",
+  platform_connection_id: "conn-a",
+  platform_account_id: "page-a-9001",
+  actual_start_at: "2026-11-11T07:05:00Z",
+});
+const pageB = make({
+  id: "sess-bbbb2222",
+  title: "Phiên livestream 11/11",
+  status: "ready",
+  platform: "facebook",
+  platform_account_id: "page-b-7777",
+  created_at: "2026-11-11T08:00:00Z",
+});
+
+test("page name comes from the connection, then the account id, else platform plus last 4", () => {
+  const names = { "conn-a": "Cửa hàng A", "page-b-7777": "Cửa hàng B" };
+  assert.equal(sessionPageName(pageA, names), "Cửa hàng A");
+  assert.equal(sessionPageName(pageB, names), "Cửa hàng B");
+  assert.equal(sessionPageName(pageB, {}), "Facebook ·7777");
+  assert.equal(
+    sessionPageName(make({ id: "xyz12345", platform: "facebook" }), {}),
+    "Facebook ·2345",
+  );
+});
+
+test("picker label tells two same-title sessions apart by status, page and time", () => {
+  const names = { "conn-a": "Cửa hàng A", "page-b-7777": "Cửa hàng B" };
+  const a = sessionOptionLabel(pageA, names);
+  const b = sessionOptionLabel(pageB, names);
+  assert.match(a, /^Đang live · Phiên livestream 11\/11 · Cửa hàng A · .*14:05/);
+  assert.match(b, /^Sẵn sàng · Phiên livestream 11\/11 · Cửa hàng B · .*15:00/);
+  assert.notEqual(a, b);
+});
+
+test("banner shows live sessions except the room on screen, and is capped", () => {
+  assert.equal(liveReentry([pageB], ""), null);
+  assert.equal(liveReentry([], ""), null);
+  assert.deepEqual(
+    liveReentry([pageA, pageB], "")?.sessions.map((s) => s.id),
+    [pageA.id],
+  );
+  assert.equal(liveReentry([pageA, pageB], pageA.id), null);
+  const live = (n: number) => make({ id: `l${n}`, status: n % 2 ? "paused" : "live" });
+  const many = liveReentry([1, 2, 3, 4, 5].map(live), pageB.id);
+  assert.deepEqual([many?.sessions.length, many?.hidden], [3, 2]);
+  assert.equal(liveReentry([make({ id: "e", status: "ended" })], ""), null);
+});
+
+test("parallel warning appears only while another session is live and never names the target", () => {
+  const names = { "conn-a": "Cửa hàng A" };
+  assert.equal(parallelSessionWarning([pageB], names, "Tạo phiên mới"), null);
+  assert.equal(parallelSessionWarning([pageA], names, "Chuẩn bị phiên này", pageA.id), null);
+  assert.equal(
+    parallelSessionWarning([pageA, pageB], names, "Tạo phiên mới"),
+    "Đang có phiên live trên Cửa hàng A. Tạo phiên mới sẽ chạy song song và dùng chung số phút (trừ phút gấp đôi). Tiếp tục?",
+  );
+  assert.match(
+    parallelSessionWarning([pageA, pageB], names, "Chuẩn bị phiên này", pageB.id) || "",
+    /^Đang có phiên live trên Cửa hàng A\. Chuẩn bị phiên này sẽ/,
   );
 });

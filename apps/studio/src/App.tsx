@@ -60,7 +60,14 @@ import { RealtimePanel } from "./components/RealtimePanel";
 import { StreamPanel } from "./components/StreamPanel";
 import { UsagePanel } from "./components/UsagePanel";
 import { WorkspacePanel } from "./components/WorkspacePanel";
-import { readOpenSession } from "./studio/openSession";
+import {
+  getStudioRoom,
+  readOpenSession,
+  rememberOpenSession,
+  studioRoomEvent,
+} from "./studio/openSession";
+import { LiveReentryBanner } from "./components/LiveReentryBanner";
+import type { PageNames } from "./features/session-list/model";
 import {
   ErrorBoundary,
   OptionalDataCard,
@@ -443,6 +450,74 @@ function MerchantApp() {
       current = false;
     };
   }, [studioPhase, activeTenantID, selectedStreamID]);
+  // Live re-entry: which room is on screen, Page names for session labels, and a sparse list refresh
+  // so a live session shows (or stops showing) in the banner while the person works elsewhere.
+  const [, setRoomTick] = useState(0);
+  const [enterNonce, setEnterNonce] = useState(0);
+  const [pageNames, setPageNames] = useState<PageNames>({});
+  useEffect(() => {
+    const changed = () => setRoomTick((value) => value + 1);
+    window.addEventListener(studioRoomEvent, changed);
+    return () => window.removeEventListener(studioRoomEvent, changed);
+  }, []);
+  useEffect(() => {
+    if (studioPhase !== "ready" || !activeTenantID || connection === "mock") return;
+    let current = true;
+    setPageNames({});
+    // Optional: without names the labels fall back to platform + last 4 characters of the account id.
+    api
+      .listPlatformConnections(activeTenantID, "facebook")
+      .then((items) => {
+        if (!current) return;
+        const names: PageNames = {};
+        for (const item of items) {
+          if (!item.account_name) continue;
+          names[item.id] = item.account_name;
+          if (item.external_account_id) names[item.external_account_id] = item.account_name;
+        }
+        setPageNames(names);
+      })
+      .catch(() => undefined);
+    return () => {
+      current = false;
+    };
+  }, [studioPhase, connection, activeTenantID]);
+  useEffect(() => {
+    if (studioPhase !== "ready" || !activeTenantID || connection === "mock") return;
+    let current = true;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      api
+        .listStreams(activeTenantID)
+        .then((fresh) => {
+          if (!current) return;
+          setStreams((list) => {
+            const known = new Set(list.map((item) => item.id));
+            // The selected session has its own, faster poll; take server truth for the others.
+            const byID = new Map(fresh.map((item) => [item.id, item]));
+            return [
+              ...list.map((item) =>
+                item.id !== selectedStreamIDRef.current && byID.has(item.id)
+                  ? (byID.get(item.id) as StreamSession)
+                  : item,
+              ),
+              ...fresh.filter((item) => !known.has(item.id)),
+            ];
+          });
+        })
+        .catch(() => undefined); // slow or failed: keep what is on screen, no false error
+    }, 45_000);
+    return () => {
+      current = false;
+      window.clearInterval(timer);
+    };
+  }, [studioPhase, connection, activeTenantID]);
+  function enterLiveRoom(sessionID: string) {
+    rememberOpenSession(sessionID);
+    setSelectedStreamID(sessionID);
+    setEnterNonce((value) => value + 1);
+    setActiveModule("live-studio");
+  }
   useEffect(() => {
     const open = () => setFeedbackOpen(true);
     window.addEventListener("livento:open-feedback", open);
@@ -1243,6 +1318,8 @@ function MerchantApp() {
     activeTenantID,
     selectedStream,
     selectedAvatarID,
+    streams,
+    pageNames,
     setRuntimeSession,
     setRuntimeCatalog,
     setMerchantPreparation,
@@ -1498,6 +1575,8 @@ function MerchantApp() {
         return (
           <Suspense fallback={<LiventoLoader compact label="Đang mở Studio LIVENTO" />}>
             <ProfessionalLiveStudio
+              key={enterNonce}
+              pageNames={pageNames}
               streams={streams}
               selectedStream={selectedStream}
               hosts={hosts}
@@ -2010,6 +2089,14 @@ function MerchantApp() {
             selectedStream.status === "live",
           )}
         />
+        {studioPhase === "ready" && (
+          <LiveReentryBanner
+            streams={streams}
+            openRoomID={activeModule === "live-studio" ? getStudioRoom() : ""}
+            pageNames={pageNames}
+            onEnter={enterLiveRoom}
+          />
+        )}
         {["stream", "command", "realtime", "audit"].includes(activeModule) && (
           <button
             type="button"

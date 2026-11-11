@@ -9,7 +9,9 @@ import {
   filterSessions,
   isFinished,
   listTime,
+  sessionPageName,
   sessionPageSize,
+  type PageNames,
   sessionReadLimit,
   sessionTabs,
   type SessionTab,
@@ -18,6 +20,7 @@ import { avatarCreditMessage } from "../../features/studio-actions/avatarCreditM
 
 export function StudioProjectLauncher({
   streams,
+  pageNames,
   hosts,
   busyAction,
   canOperate,
@@ -28,6 +31,7 @@ export function StudioProjectLauncher({
   onViewResult,
 }: {
   streams: StreamSession[];
+  pageNames?: PageNames;
   hosts: AIHost[];
   busyAction: string | null;
   canOperate: boolean;
@@ -185,6 +189,9 @@ export function StudioProjectLauncher({
                     {hasSavedMedia && <small>Đã lưu</small>}
                   </span>
                   <strong>{project.title}</strong>
+                  <small className="studio-project-page">
+                    {sessionPageName(project, pageNames)}
+                  </small>
                   <small>{castNames.join(" · ") || "Người dẫn AI đã gắn"}</small>
                   {time.at && (
                     <small>

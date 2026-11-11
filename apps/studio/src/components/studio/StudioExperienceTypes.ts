@@ -1,3 +1,4 @@
+import type { PageNames } from "../../features/session-list/model";
 import type { ReactNode } from "react";
 import type { AvatarChoices } from "../../features/avatar-picker/logic";
 import type {
@@ -42,6 +43,8 @@ import type { StudioCanvasFormat } from "../../studio/studioComposition";
 
 export type StudioExperienceProps = {
   streams: StreamSession[];
+  /** Page names by connection / account id for session labels; optional (older callers). */
+  pageNames?: PageNames;
   selectedStream: StreamSession;
   hosts: AIHost[];
   configs: AIHostConfig[];
