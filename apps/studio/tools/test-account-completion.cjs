@@ -50,6 +50,8 @@ function jwt(verified, legalVersion) {
       let verified = false,
         legal = "2026-10-21",
         created = 0,
+        createdName = "",
+        serverWorkspaceName = "",
         sends = 0;
       const pair = () => ({ access_token: jwt(verified, legal), expires_in: 900 });
       const page = await browser.newPage({ viewport: { width, height: 900 } });
@@ -64,6 +66,8 @@ function jwt(verified, legalVersion) {
         const ok = (data, status = 200) => route.fulfill({ status, json: { success: true, data } });
         if (p === "/api/v1/auth/register") {
           assert.equal(body.legal_version, legal);
+          assert.equal(body.workspace_name, "Test business");
+          serverWorkspaceName = body.workspace_name;
           return ok({ id: "fixture-user", email: body.email }, 201);
         }
         if (p === "/api/v1/auth/login" || p === "/api/v1/auth/refresh") return ok(pair());
@@ -73,6 +77,7 @@ function jwt(verified, legalVersion) {
             email_verified: verified,
             legal_version: legal,
             required_legal_version: "2026-10-21",
+            pending_workspace_name: serverWorkspaceName,
           });
         if (p === "/api/v1/auth/me/verification") {
           sends++;
@@ -101,6 +106,7 @@ function jwt(verified, legalVersion) {
           );
           if (req.method() === "POST") {
             created++;
+            createdName = body.name;
             return ok({ id: "workspace", name: body.name, slug: body.slug }, 201);
           }
           return ok(created ? [{ id: "workspace", name: "Test business" }] : []);
@@ -133,9 +139,12 @@ function jwt(verified, legalVersion) {
       await page.locator("#verification-code").fill("123456");
       await page.getByRole("button", { name: "Xác minh email", exact: true }).click();
       await page.getByText("Email đã xác minh.", { exact: true }).waitFor();
+      // Simulate verifying in another browser: the tab's own copy of the name is gone, the API still has it.
+      await page.evaluate(() => sessionStorage.removeItem("livento.pending_workspace_name"));
       await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
       await page.waitForURL(origin + "/studio");
       assert.equal(created, 1);
+      assert.equal(createdName, "Test business");
       await page.close();
       console.log(
         `PASS ${width}: registration, consent, required verification, invalid code, resend and first workspace`,

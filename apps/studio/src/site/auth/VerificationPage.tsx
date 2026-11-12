@@ -11,6 +11,8 @@ type Account = {
   email_verified: boolean;
   legal_version: string;
   required_legal_version: string;
+  // Name typed at sign-up, kept by the API so verification can finish in another browser (absent on old API).
+  pending_workspace_name?: string;
 };
 export function VerificationPage() {
   useDocumentTitle("Xác minh tài khoản LIVENTO");
@@ -77,7 +79,9 @@ export function VerificationPage() {
         });
         api.setTokens(tokens);
       }
-      const pending = sessionStorage.getItem("livento.pending_workspace_name");
+      const pending =
+        account.pending_workspace_name?.trim() ||
+        sessionStorage.getItem("livento.pending_workspace_name");
       if (pending) {
         if ((await api.listWorkspaces()).length === 0)
           await api.createWorkspace(pending, workspaceSlug(pending));

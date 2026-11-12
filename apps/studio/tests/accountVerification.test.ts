@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   needsAccountVerification,
   verificationReturnPath,
@@ -31,4 +33,18 @@ test("verification preserves an encoded local handoff without appending its quer
   assert.equal(result.searchParams.get("verify"), "1");
   assert.equal(result.searchParams.get("returnTo"), input);
   assert.equal(result.searchParams.has("mode"), false);
+});
+
+test("sign-up sends the workspace name to the API and verification falls back to the tab copy", () => {
+  const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+  assert.match(
+    read("src/site/auth/RegisterPage.tsx"),
+    /joiningWorkspace \? "" : workspaceName\.trim\(\)/,
+  );
+  assert.match(read("src/api/transport.ts"), /workspace_name: workspaceName/);
+  // an old API omits the field: the sessionStorage copy of the same tab must still work
+  assert.match(
+    read("src/site/auth/VerificationPage.tsx"),
+    /account\.pending_workspace_name\?\.trim\(\)\s*\|\|\s*sessionStorage\.getItem\("livento\.pending_workspace_name"\)/,
+  );
 });
