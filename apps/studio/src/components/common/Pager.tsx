@@ -12,10 +12,14 @@ export function usePaged<T>(
   resetKey: string | number = "",
   focusIndex = -1,
 ) {
-  const [page, setPage] = useState(1);
-  useEffect(() => setPage(1), [resetKey]);
+  // The page is stored together with the key it belongs to, so a changed key means page 1 in the SAME render
+  // (no frame showing the old page of a new list).
+  const [state, setState] = useState({ key: resetKey, page: 1 });
+  const page = state.key === resetKey ? state.page : 1;
+  const setPage = (next: number) => setState({ key: resetKey, page: next });
   useEffect(() => {
-    if (focusIndex >= 0) setPage(Math.floor(focusIndex / size) + 1);
+    if (focusIndex >= 0) setState({ key: resetKey, page: Math.floor(focusIndex / size) + 1 });
+    // Follows the selected row only when it moves (resetKey is read from the current render on purpose).
   }, [focusIndex, size]);
   const current = clampPage(page, items.length, size);
   return {

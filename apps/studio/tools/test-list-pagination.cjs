@@ -30,6 +30,22 @@ createRoot(document.getElementById('root')).render(React.createElement(Host));
 </script></body></html>`;
 const htmlFile = path.join(studio, "tools/.list-pagination.html");
 fs.writeFileSync(htmlFile, html);
+// AvatarPicker with 30 avatars: arrow keys across a page boundary and the tab stop when the selection is off-page.
+const avatarHtml = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module">
+import React, {useState} from 'react'; import {createRoot} from 'react-dom/client';
+import {AvatarPicker} from '/src/components/studio/AvatarPicker.tsx';
+await import('@livento/web-contract/tokens.scss'); await import('/src/styles.scss'); await import('/src/studio-experience.scss'); await import('/src/site/site.scss'); await import('/src/styles/_p1-console.scss'); await import('/src/styles/_customer-ready.scss'); await import('/src/styles/_ui-polish.scss'); await import('@livento/web-contract/brand.scss');
+await import('/src/components/studio/guided-studio.scss');
+const items = Array.from({length: 30}, (_, i) => ({id: 'a' + (i + 1), display_name: 'Avatar ' + (i + 1), eligible: true, gender: 'female', sample_line: 'Xin chào ' + (i + 1), thumbnail_url: null, suggested_voice_id: null}));
+function Host() {
+  const [value, setValue] = useState('a1');
+  return React.createElement('div', {className: 'app-shell', style: {display: 'block', padding: 16}},
+    React.createElement(AvatarPicker, {idPrefix: 't', label: 'Chọn avatar', items, value, onChange: (item) => setValue(item.id)}));
+}
+createRoot(document.getElementById('root')).render(React.createElement(Host));
+</script></body></html>`;
+const avatarFile = path.join(studio, "tools/.list-pagination-avatar.html");
+fs.writeFileSync(avatarFile, avatarHtml);
 const server = spawn(
   process.execPath,
   [
@@ -138,10 +154,42 @@ server.stderr.on("data", (c) => (log += c));
       console.log(`PASS pagination ${width}`, JSON.stringify(metrics));
       await page.close();
     }
+
+    // AvatarPicker: 30 avatars, 12 per page.
+    {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      await page.goto(`${origin}/tools/.list-pagination-avatar.html`, { waitUntil: "networkidle" });
+      const radios = page.getByRole("radio");
+      await radios.first().waitFor({ timeout: 30000 });
+      assert.equal(await radios.count(), 12, "avatar page 1 has 12 cards");
+      assert.match(await page.locator(".list-pager").innerText(), /Trang 1\/3/);
+      // Arrow right from the last card of page 1 selects the first card of page 2 and keeps keyboard focus.
+      await radios.first().focus();
+      // Select card 12 first (arrow keys move the selection), then cross the boundary.
+      for (let i = 0; i < 11; i++) await page.keyboard.press("ArrowRight");
+      await page.getByRole("radio", { name: /Avatar 12/ }).waitFor();
+      await page.getByRole("radio", { name: /Avatar 12/ }).focus();
+      await page.keyboard.press("ArrowRight");
+      await page.getByRole("radio", { name: /Avatar 13/ }).waitFor();
+      assert.match(await page.locator(".list-pager").innerText(), /Trang 2\/3/);
+      await page.waitForFunction(() => document.activeElement?.textContent?.includes("Avatar 13"));
+      // Selection on page 2, browse to page 3 by the pager: one card of page 3 must be the tab stop.
+      await page.getByRole("button", { name: "Trang sau" }).click();
+      assert.match(await page.locator(".list-pager").innerText(), /Trang 3\/3/);
+      const stops = await page.locator('[role="radio"][tabindex="0"]').count();
+      assert.equal(
+        stops,
+        1,
+        "exactly one visible card is reachable with Tab when the selection is off-page",
+      );
+      console.log("PASS avatar picker pagination keyboard");
+      await page.close();
+    }
   } finally {
     await browser?.close();
     server.kill();
     fs.rmSync(htmlFile, { force: true });
+    fs.rmSync(avatarFile, { force: true });
   }
 })().catch((e) => {
   console.error(e);

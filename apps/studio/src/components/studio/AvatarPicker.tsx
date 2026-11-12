@@ -57,9 +57,20 @@ export function AvatarPicker({
   // Paged (12 per page); the page of the selected card stays in view, also when arrow keys cross a page.
   const paged = usePaged(items, 12, idPrefix, selectedIndex);
   const pendingFocus = useRef<number | null>(null);
+  // The tab stop must be a card that is on screen: when the selection sits on another page, the first
+  // card of the visible page takes over (otherwise keyboard users could not enter this page).
+  const onPage = tabStop >= paged.offset && tabStop < paged.offset + paged.rows.length;
+  const visibleTabStop = onPage ? tabStop : paged.offset;
   useEffect(() => {
-    if (pendingFocus.current === null) return;
-    refs.current[pendingFocus.current]?.focus();
+    const target = pendingFocus.current;
+    // Keep the target until its card is mounted (an arrow key that crosses a page renders it a moment later).
+    const node = target === null ? null : refs.current[target];
+    if (!node) {
+      // Drop it if the selection never followed (parent refused the change), so focus is not stolen later.
+      if (target !== null && items[target]?.id !== value) pendingFocus.current = null;
+      return;
+    }
+    node.focus();
     pendingFocus.current = null;
   });
 
@@ -89,7 +100,7 @@ export function AvatarPicker({
               aria-checked={selected}
               aria-disabled={!item.eligible || disabled}
               aria-describedby={item.eligible ? undefined : `${idPrefix}-lock-${item.id}`}
-              tabIndex={index === tabStop ? 0 : -1}
+              tabIndex={index === visibleTabStop ? 0 : -1}
               className={`avatar-card${selected ? " is-selected" : ""}${item.eligible ? "" : " is-locked"}`}
               onClick={() => {
                 if (item.eligible && !disabled) onChange(item);
