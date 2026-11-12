@@ -18,6 +18,9 @@ export function usePaged<T>(
   const page = state.key === resetKey ? state.page : 1;
   const setPage = (next: number) => setState({ key: resetKey, page: next });
   useEffect(() => {
+    setState((s) => (s.key === resetKey ? s : { key: resetKey, page: 1 }));
+  }, [resetKey]);
+  useEffect(() => {
     if (focusIndex >= 0) setState({ key: resetKey, page: Math.floor(focusIndex / size) + 1 });
     // Follows the selected row only when it moves (resetKey is read from the current render on purpose).
   }, [focusIndex, size]);

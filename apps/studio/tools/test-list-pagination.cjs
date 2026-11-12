@@ -107,6 +107,10 @@ server.stderr.on("data", (c) => (log += c));
       await page.getByLabel("Hiện cả sản phẩm đã lưu trữ").check();
       assert.equal(await rows(), 20, `${width}: list change resets to page 1`);
       assert.match(await catalogPager.innerText(), /Trang 1\/3/);
+      // Returning to the original filter must not restore its old page 2.
+      await page.getByLabel("Hiện cả sản phẩm đã lưu trữ").uncheck();
+      assert.match(await catalogPager.innerText(), /Trang 1\/2/);
+      await page.getByLabel("Hiện cả sản phẩm đã lưu trữ").check();
       await catalogPager.getByRole("button", { name: "Trang sau" }).click();
       await catalogPager.getByRole("button", { name: "Trang sau" }).click();
       assert.equal(await rows(), 5, `${width}: last page of 45 products has 5 rows`);
