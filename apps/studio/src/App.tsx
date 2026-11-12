@@ -225,7 +225,7 @@ function App() {
     return (
       <main className="studio-gate">
         <section>
-          <h1>Không có quyền vận hành không gian làm việc</h1>
+          <h1>Không có quyền vận hành doanh nghiệp</h1>
           <p>Mã quản trị hệ thống chỉ được dùng trong bảng theo dõi nội bộ.</p>
         </section>
       </main>
