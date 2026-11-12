@@ -37,7 +37,12 @@ export function RegisterPage() {
     setLoading(true);
     setError("");
     try {
-      await api.register(email.trim(), password, fullName.trim());
+      await api.register(
+        email.trim(),
+        password,
+        fullName.trim(),
+        joiningWorkspace ? "" : workspaceName.trim(),
+      );
       await api.login(email.trim(), password, true);
       if (!joiningWorkspace)
         sessionStorage.setItem("livento.pending_workspace_name", workspaceName.trim());

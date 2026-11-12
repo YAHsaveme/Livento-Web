@@ -133,10 +133,21 @@ export class ApiTransport {
     });
   }
 
-  async register(email: string, password: string, fullName: string): Promise<User> {
+  async register(
+    email: string,
+    password: string,
+    fullName: string,
+    workspaceName = "",
+  ): Promise<User> {
     return this.request<User>("/auth/register", {
       method: "POST",
-      body: { email, password, full_name: fullName, legal_version: "2026-10-21" },
+      body: {
+        email,
+        password,
+        full_name: fullName,
+        legal_version: "2026-10-21",
+        ...(workspaceName ? { workspace_name: workspaceName } : {}),
+      },
       mock: {
         id: "user-demo-001",
         email,
