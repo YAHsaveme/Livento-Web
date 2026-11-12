@@ -183,8 +183,12 @@ async function open(browser, query, width, height) {
           assert.equal(m.hasLibrary, false, "unbacked media features must stay hidden");
           assert.equal(m.hasPreview, false, "fake preview must stay hidden");
           assert.equal(m.hasHint, false, "unused script hint must stay hidden");
-          assert.equal(m.radios.length, 3, "canvas format stays (egress honours it)");
-          assert.ok(new Set(m.radios.map((r) => r[0])).size === 1, "canvas buttons share one row");
+          assert.equal(m.radios.length, 0, "frame picker (Khung phát) is hidden in step 2");
+          assert.equal(
+            await page.getByText("Giọng người dẫn", { exact: true }).count(),
+            0,
+            "voice panel (Giọng người dẫn) is hidden in step 2",
+          );
           if (width === 390) assert.deepEqual(m.small, [], "tap targets >= 44px");
           assert.ok(m.minFont >= 12, `font too small (${m.minFont}px)`);
           assert.deepEqual(errors, []);
@@ -201,7 +205,12 @@ async function open(browser, query, width, height) {
               elements.filter((el) => card.contains(el)).map(() => card.className),
             );
           });
-          assert.ok(expected.length > 0, "workspace has keyboard controls");
+          // With the frame picker and voice panel hidden only the product summary remains; its
+          // controls (if any are enabled in this fixture) must still follow visible order.
+          if (expected.length === 0) {
+            await context.close();
+            continue;
+          }
           await controls.first().focus();
           const tabOrder = [];
           for (let i = 0; i < expected.length; i++) {

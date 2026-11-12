@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { platformLiveReady } from "./connectionSummary";
 import { CheckCircle2, CircleAlert, KeyRound, RadioTower, Settings2 } from "lucide-react";
 import type { Platform, PlatformIntegrationState, PlatformIntegrationStatus } from "../../types";
@@ -39,13 +40,11 @@ export function PlatformIntegrationCatalog({
   selected: Platform;
   onSelect: (platform: Platform) => void;
 }) {
+  const [showOthers, setShowOthers] = useState(false);
   return (
     <div className="platform-catalog-grid">
       {items
-        .filter(
-          (item) =>
-            item.active_connection_count > 0 || (item.configured && item.oauth_adapter_available),
-        )
+        .filter((item) => item.platform.id === "facebook")
         .map((item) => {
           const capabilities = Object.entries(item.platform.capabilities)
             .filter(([key, enabled]) => enabled && key !== "oauth")
@@ -80,36 +79,22 @@ export function PlatformIntegrationCatalog({
             </button>
           );
         })}
-      <details>
-        <summary>Kênh khác</summary>
-        {items
-          .filter(
-            (item) =>
-              !(
-                item.active_connection_count > 0 ||
-                (item.configured && item.oauth_adapter_available)
-              ),
-          )
-          .map((item) => (
-            <button
-              type="button"
-              className="platform-catalog-item"
-              key={item.platform.id}
-              aria-pressed={selected === item.platform.id}
-              onClick={() => onSelect(item.platform.id)}
-            >
-              <span className="platform-catalog-copy">
-                <strong>
-                  {item.platform.name} · {item.active_connection_count} tài khoản đã kết nối
-                </strong>
-                <small>
-                  Phát live:{" "}
-                  {item.platform.id === "facebook" ? "Cần hoàn tất cấu hình" : "Chưa hỗ trợ"}
-                </small>
-              </span>
-            </button>
-          ))}
-      </details>
+      <div className="platform-catalog-others">
+        <button
+          type="button"
+          className="platform-catalog-others-button"
+          aria-expanded={showOthers}
+          aria-controls="platform-others-notice"
+          onClick={() => setShowOthers((open) => !open)}
+        >
+          Kênh khác
+        </button>
+        {showOthers && (
+          <p id="platform-others-notice" role="status">
+            Hiện chưa hỗ trợ các kênh khác. Livento đang cập nhật thêm, bạn vui lòng quay lại sau.
+          </p>
+        )}
+      </div>
     </div>
   );
 }

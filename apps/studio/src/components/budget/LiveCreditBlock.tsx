@@ -24,7 +24,7 @@ export function LiveCreditBlock({
   return (
     <div className="credit-usage" aria-live="off">
       {state.kind !== "ready" && state.kind !== "loading" && <p role="status">{view.message}</p>}
-      <section id="credit-history" aria-labelledby="credit-history-title">
+      <section id="credit-history" className="credit-card" aria-labelledby="credit-history-title">
         <h3 id="credit-history-title">Lịch sử sử dụng</h3>
         {summary ? (
           summary.sessions.length > 0 ? (
@@ -44,7 +44,13 @@ export function LiveCreditBlock({
                       <td>{session.business_session_id.slice(0, 8) || "—"}</td>
                       <td>{when(session.settled_through)}</td>
                       <td>{formatCredit(session.billed_ms)} phút</td>
-                      <td>{session.finalized ? "Đã chốt" : "Tạm tính"}</td>
+                      <td>
+                        <span
+                          className={`live-credit-status ${session.finalized ? "is-final" : "is-pending"}`}
+                        >
+                          {session.finalized ? "Đã chốt" : "Tạm tính"}
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -60,7 +66,7 @@ export function LiveCreditBlock({
       </section>
       {grantHistory}
       {adjustment && (
-        <section aria-labelledby="credit-adjustment-title">
+        <section className="credit-card" aria-labelledby="credit-adjustment-title">
           <h3 id="credit-adjustment-title">Điều chỉnh số dư gần nhất</h3>
           <p>
             {adjustment.direction === "debit"

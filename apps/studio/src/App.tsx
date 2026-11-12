@@ -152,6 +152,10 @@ import { forgetLastRealtimeEvent, subscribeToLiventoRealtime } from "./realtime/
 import { liveFollowInstance } from "./features/live-follow/instance";
 import { extractFollowEvent } from "./features/live-follow/liveFollow.ts";
 import { LiventoLoader } from "./site/components/LiventoLoader";
+// Loaded up front (not only with the lazy Studio chunk): the shared sidebar, advanced menu and the --studio-*
+// colour fallbacks live in this sheet, so a first screen other than Studio (new account -> Cài đặt) looked
+// different until the person opened the Studio tab.
+import "./components/studio/guided-studio.scss";
 import type {
   ActivityEvent,
   AIRuntimeAvatar,
@@ -587,7 +591,7 @@ function MerchantApp() {
   const [platformConnectionsLoading, setPlatformConnectionsLoading] = useState(false);
   const [platformConnectionsError, setPlatformConnectionsError] = useState("");
   const [platformConnectionsVersion, setPlatformConnectionsVersion] = useState(0);
-  const [selectedPlatform, setSelectedPlatform] = useState<Platform>("tiktok");
+  const [selectedPlatform, setSelectedPlatform] = useState<Platform>("facebook");
   const [scriptText, setScriptText] = useState("");
   const [moderationText, setModerationText] = useState("");
   const [platformComment, setPlatformComment] = useState("");
