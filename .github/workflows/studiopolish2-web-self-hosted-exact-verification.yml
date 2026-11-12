@@ -1,0 +1,217 @@
+name: studiopolish2 Web Self-Hosted Exact-Head Verification
+
+on:
+  push:
+    branches:
+      - ci/studiopolish2-web-self-hosted-exact-verification
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-self-hosted-exact-verification-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CANDIDATE_SHA: f904c01d7befa3c8a2a580e05a65812f41a991a8
+
+jobs:
+  runner-preflight:
+    name: Runner Infrastructure Preflight
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - name: Record runner identity and required tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf 'runner.os=%s\nrunner.arch=%s\nrunner.name=%s\n' "$RUNNER_OS" "$RUNNER_ARCH" "$RUNNER_NAME"
+          for tool in bash git curl; do
+            command -v "$tool" >/dev/null || { echo "missing tool: $tool" >&2; exit 1; }
+          done
+
+  format:
+    name: Prettier
+    runs-on: [self-hosted, linux, x64]
+    needs: runner-preflight
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+
+      - name: Assert exact candidate revision and record runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          printf 'runner.name=%s\nchecked_out_head=%s\n' "$RUNNER_NAME" "$(git rev-parse HEAD)"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.19.0
+
+      - name: Install locked formatting tool
+        run: npm ci --ignore-scripts
+
+      - name: Check formatting
+        run: npm run format:check
+
+  frontend:
+    name: Frontend Build and Audit
+    runs-on: [self-hosted, linux, x64]
+    needs: runner-preflight
+    defaults:
+      run:
+        working-directory: apps/studio
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+
+      - name: Assert exact candidate revision and record runner
+        shell: bash
+        working-directory: .
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          printf 'runner.name=%s\nchecked_out_head=%s\n' "$RUNNER_NAME" "$(git rev-parse HEAD)"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.19.0
+
+      - name: Verify repository boundaries and ownership
+        run: node ../../tools/verify-repository-structure.mjs
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Test frontend contracts and Studio voice-command safety
+        run: npm run test:unit
+
+      - name: Audit runtime and build dependencies
+        run: npm audit --audit-level=high
+
+      - name: Type-check and build
+        run: npm run build
+
+      - name: Validate installable PWA contract
+        run: npm run test:pwa
+
+  frontend-next-shadow:
+    name: Next Shadow Build and Audit
+    runs-on: [self-hosted, linux, x64]
+    needs: runner-preflight
+    defaults:
+      run:
+        working-directory: apps/site
+    env:
+      LIVENTO_API_ORIGIN: https://api.invalid
+      NEXT_PUBLIC_LIVENTO_VITE_ORIGIN: https://vite-shadow.invalid
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+
+      - name: Assert exact candidate revision and record runner
+        shell: bash
+        working-directory: .
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          printf 'runner.name=%s\nchecked_out_head=%s\n' "$RUNNER_NAME" "$(git rev-parse HEAD)"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.19.0
+
+      - name: Verify repository boundaries and ownership
+        run: node ../../tools/verify-repository-structure.mjs
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Test shared, authentication and migration contracts
+        run: npm test
+
+      # GHSA-vfj7-8cjw-p6xm (braces, dev-only lint chain, no patched version) is waived
+      # until 2026-11-15 by tools/audit-high.mjs; every other high advisory still fails.
+      - name: Audit runtime and build dependencies
+        run: |
+          node --test ../../tools/audit-high.test.mjs
+          node ../../tools/audit-high.mjs
+
+      - name: Lint and type-check
+        run: |
+          npm run lint
+          npm run typecheck
+
+      - name: Build standalone shadow runtime
+        run: npm run build
+
+  visual:
+    name: Visual Checks (028 platform administration and merchant regressions)
+    runs-on: [self-hosted, linux, x64]
+    needs: runner-preflight
+    defaults:
+      run:
+        working-directory: apps/studio
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+
+      - name: Assert exact candidate revision and record runner
+        shell: bash
+        working-directory: .
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          printf 'runner.name=%s\nchecked_out_head=%s\n' "$RUNNER_NAME" "$(git rev-parse HEAD)"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.19.0
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+
+      - name: Build production assets for the production privacy visual checks
+        run: npm run build
+
+      - name: Run visual checks against the Vite dev server
+        env:
+          # Runner has no sudo; chromium shared libs (nspr/nss/alsa) are extracted user-space here.
+          LD_LIBRARY_PATH: /home/anh/pwlibs/usr/lib/x86_64-linux-gnu
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx vite --host 127.0.0.1 --port 4174 --strictPort > /tmp/vite-visual.log 2>&1 &
+          VITE_PID=$!
+          trap 'kill "$VITE_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:4174/ >/dev/null && break
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:4174/ >/dev/null || { cat /tmp/vite-visual.log; exit 1; }
+          npm run test:visual:merchant-outcomes
+          npm run test:visual:live-credit
+          npm run test:visual:moderation-outcome
+          npm run test:visual:guided-facebook
+          npm run test:visual:platform-admin
