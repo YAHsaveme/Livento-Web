@@ -98,7 +98,7 @@
 }
 // Wallet cards: one accent per kind (live minutes cyan, photos violet, videos pink), number and unit apart.
 .wallet__kind {
-  --wallet-accent: var(--cyan, #5ce1e6);
+  --wallet-accent: var(--cyan);
   position: relative;
   gap: 8px;
   padding: 16px 18px 14px;
