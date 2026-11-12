@@ -47,7 +47,6 @@
 }
 
 .is-simple > .studio-editor-inspector {
-  order: 1;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -59,7 +58,6 @@
 }
 
 .is-simple > .studio-editor-preview-column {
-  order: 2;
   padding: 0;
   background: transparent;
 }
@@ -176,6 +174,19 @@
     min-height: 44px;
   }
 
+  .is-simple .studio-voice-panel .studio-icon-button {
+    min-width: 44px;
+  }
+
+  .is-simple .session-products-actions button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .is-simple .session-products-summary :is(button, a) {
+    min-height: 44px;
+  }
+
   .studio-editor .merchant-script .studio-step-footer > button {
     flex-basis: 100%;
   }
@@ -189,6 +200,7 @@
 
 .is-simple > .studio-editor-inspector,
 .is-simple > .studio-editor-preview-column {
+  order: 0;
   align-self: stretch;
   width: 100%;
   min-width: 0;

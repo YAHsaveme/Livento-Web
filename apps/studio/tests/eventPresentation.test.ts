@@ -24,9 +24,35 @@ test("author reads other payload shapes", () => {
   for (const [payload, name] of cases) assert.equal(chat(payload)?.author, name);
 });
 
+test("author preserves numeric names in explicit name fields", () => {
+  const cases: Record<string, unknown>[] = [
+    { user_name: "123456" },
+    { message: { user_name: "123456" } },
+    { author_name: "123456" },
+    { message: { author_name: "123456" } },
+    { display_name: "123456" },
+    { user: { name: "123456" } },
+    { user: { user_name: "123456" } },
+    { user: { nickname: "123456" } },
+    { user: { display_name: "123456" } },
+    { from: { name: "123456" } },
+  ];
+  for (const payload of cases) assert.equal(chat(payload)?.author, "123456");
+  assert.equal(chat({ user_name: " 123456 " })?.author, "123456");
+});
+
 test("author falls back when empty or only an id", () => {
   assert.equal(chat({ user_name: "  " })?.author, "Khách xem");
-  assert.equal(chat({ user_name: "1234567890123" })?.author, "Khách xem");
+  for (const payload of [
+    { author: "123456789012" },
+    { author_username: "123456789012" },
+    { username: "123456789012" },
+    { user: { username: "123456789012" } },
+  ]) {
+    assert.equal(chat(payload)?.author, "Khách xem");
+  }
+  assert.equal(chat({ username: "123456789012", display_name: "Lan" })?.author, "Lan");
+  assert.equal(chat({ username: "12345" })?.author, "12345");
 });
 
 test("AI and moderation entries are unchanged", () => {
@@ -35,4 +61,5 @@ test("AI and moderation entries are unchanged", () => {
   assert.equal(ai?.author, "Người dẫn AI");
   const mod = realtimeEventToChat(ev("platform.comment.moderated", { text: "x", user_name: "N" }));
   assert.equal(mod?.kind, "moderation");
+  assert.equal(mod?.author, "N");
 });
