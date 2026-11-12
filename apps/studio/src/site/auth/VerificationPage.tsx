@@ -101,110 +101,112 @@ export function VerificationPage() {
         </p>
       }
     >
-      {!account && !error && <p role="status">Đang kiểm tra tài khoản…</p>}
-      {account && (
-        <>
-          <p>
-            Email: <strong>{account.email}</strong>
-          </p>
-          {!account.email_verified ? (
-            <form className="auth-form" onSubmit={(e) => void verify(e)}>
-              <button
-                type="button"
-                className="site-button site-button-outline"
-                disabled={busy}
-                onClick={() =>
-                  void act(async () => {
-                    await api.request("/auth/me/verification", { method: "POST", body: {} });
-                    setMessage(
-                      "Đã yêu cầu gửi mã. Kiểm tra hộp thư và thư rác; chờ một phút trước khi gửi lại.",
-                    );
-                  })
-                }
-              >
-                Nhận mã xác minh / Gửi lại mã
-              </button>
-              <label className="auth-field" htmlFor="verification-code">
-                <span>Mã 6 chữ số</span>
-                <input
-                  id="verification-code"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="[0-9]{6}"
-                  required
-                />
-              </label>
-              <button
-                className="site-button site-button-primary"
-                disabled={busy || code.length !== 6}
-              >
-                Xác minh email
-              </button>
-            </form>
-          ) : (
-            <>
-              <p>Email đã xác minh.</p>
-              {account.legal_version !== account.required_legal_version && (
-                <label className="auth-check">
+      <div className="auth-stack">
+        {!account && !error && <p role="status">Đang kiểm tra tài khoản…</p>}
+        {account && (
+          <>
+            <p>
+              Email: <strong>{account.email}</strong>
+            </p>
+            {!account.email_verified ? (
+              <form className="auth-form" onSubmit={(e) => void verify(e)}>
+                <button
+                  type="button"
+                  className="site-button site-button-outline"
+                  disabled={busy}
+                  onClick={() =>
+                    void act(async () => {
+                      await api.request("/auth/me/verification", { method: "POST", body: {} });
+                      setMessage(
+                        "Đã yêu cầu gửi mã. Kiểm tra hộp thư và thư rác; chờ một phút trước khi gửi lại.",
+                      );
+                    })
+                  }
+                >
+                  Nhận mã xác minh / Gửi lại mã
+                </button>
+                <label className="auth-field" htmlFor="verification-code">
+                  <span>Mã 6 chữ số</span>
                   <input
-                    type="checkbox"
-                    checked={accepted}
-                    onChange={(e) => setAccepted(e.target.checked)}
+                    id="verification-code"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    required
                   />
-                  <span>
-                    Tôi đồng ý{" "}
-                    <a href="/dieu-khoan" target="_blank" rel="noreferrer">
-                      Điều khoản
-                    </a>{" "}
-                    và{" "}
-                    <a href="/bao-mat" target="_blank" rel="noreferrer">
-                      Chính sách bảo mật
-                    </a>
-                    , phiên bản {account.required_legal_version}.
-                  </span>
                 </label>
-              )}
-              <button
-                className="site-button site-button-primary"
-                disabled={
-                  busy || (account.legal_version !== account.required_legal_version && !accepted)
-                }
-                onClick={() => void finish()}
-              >
-                Tiếp tục
-              </button>
-            </>
-          )}
-        </>
-      )}
-      {message && <p role="status">{message}</p>}
-      {error && (
-        <p className="auth-error" role="alert">
-          {error}
+                <button
+                  className="site-button site-button-primary"
+                  disabled={busy || code.length !== 6}
+                >
+                  Xác minh email
+                </button>
+              </form>
+            ) : (
+              <>
+                <p>Email đã xác minh.</p>
+                {account.legal_version !== account.required_legal_version && (
+                  <label className="auth-check">
+                    <input
+                      type="checkbox"
+                      checked={accepted}
+                      onChange={(e) => setAccepted(e.target.checked)}
+                    />
+                    <span>
+                      Tôi đồng ý{" "}
+                      <a href="/dieu-khoan" target="_blank" rel="noreferrer">
+                        Điều khoản
+                      </a>{" "}
+                      và{" "}
+                      <a href="/bao-mat" target="_blank" rel="noreferrer">
+                        Chính sách bảo mật
+                      </a>
+                      , phiên bản {account.required_legal_version}.
+                    </span>
+                  </label>
+                )}
+                <button
+                  className="site-button site-button-primary"
+                  disabled={
+                    busy || (account.legal_version !== account.required_legal_version && !accepted)
+                  }
+                  onClick={() => void finish()}
+                >
+                  Tiếp tục
+                </button>
+              </>
+            )}
+          </>
+        )}
+        {message && <p role="status">{message}</p>}
+        {error && (
+          <p className="auth-error" role="alert">
+            {error}
+          </p>
+        )}
+        {error && !account && (
+          <button type="button" onClick={() => void act(loadAccount)}>
+            Thử lại
+          </button>
+        )}
+        <p>
+          <button
+            type="button"
+            className="site-button site-button-outline"
+            disabled={busy}
+            onClick={() => {
+              void api.request("/auth/logout", { method: "POST", body: {} }).finally(() => {
+                api.clearTokens();
+                window.location.assign("/dang-nhap");
+              });
+            }}
+          >
+            Đăng xuất
+          </button>
         </p>
-      )}
-      {error && !account && (
-        <button type="button" onClick={() => void act(loadAccount)}>
-          Thử lại
-        </button>
-      )}
-      <p>
-        <button
-          type="button"
-          className="site-button site-button-outline"
-          disabled={busy}
-          onClick={() => {
-            void api.request("/auth/logout", { method: "POST", body: {} }).finally(() => {
-              api.clearTokens();
-              window.location.assign("/dang-nhap");
-            });
-          }}
-        >
-          Đăng xuất
-        </button>
-      </p>
+      </div>
     </AuthShell>
   );
 }
