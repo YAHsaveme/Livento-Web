@@ -79,7 +79,7 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
           }
           await page.getByText("Người dẫn AI", { exact: true }).last().waitFor();
           await page.waitForFunction(
-            () => document.querySelector(".studio-script-field textarea")?.disabled,
+            () => document.querySelector(".studio-project-title input")?.disabled,
           );
           assert.equal(await page.getByRole("radio").first().isDisabled(), true);
           // One clear next action: the old "Chuẩn bị để rà soát" button must not exist any more.

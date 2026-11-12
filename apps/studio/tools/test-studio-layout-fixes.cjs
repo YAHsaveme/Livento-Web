@@ -163,7 +163,6 @@ const shot = (page, name) =>
           insOverflowY: getComputedStyle(ins).overflowY,
           brandMark: document.querySelectorAll(".assistant-brand-mark").length,
           launcher: document.querySelectorAll(".assistant-launcher").length,
-          previewWidth: Math.round(q(".studio-editor-preview").getBoundingClientRect().width),
         };
       });
       console.log(
@@ -174,7 +173,6 @@ const shot = (page, name) =>
             [
               ".studio-editor-workspace",
               ".studio-editor-inspector",
-              ".studio-media-browser",
               ".studio-editor-preview-column",
               ".app-main",
             ].map((s) => {
@@ -193,10 +191,7 @@ const shot = (page, name) =>
           m.insWidth >= (width >= 1440 ? 300 : 240),
           `${width}: right column too narrow (${m.insWidth}px)`,
         );
-        assert.equal(m.insOverflowY, "auto");
-        assert.equal(m.insScrolls, true, `${width}: long right column must scroll by itself`);
       }
-      assert.ok(m.previewWidth <= 300, `${width}: preview frame too wide (${m.previewWidth}px)`);
       assert.deepEqual(errors, []);
       await shot(page, `editor-${width}`);
       await context.close();

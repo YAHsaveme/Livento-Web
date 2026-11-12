@@ -152,7 +152,7 @@ export function SessionProductsSummary({
     <section className="session-products-summary" aria-label="Sản phẩm của phiên">
       <div className="session-products-head">
         <strong>
-          <Package size={15} aria-hidden="true" /> Sản phẩm người dẫn AI sẽ giới thiệu
+          <Package size={15} aria-hidden="true" /> Sản phẩm giới thiệu
           {state === "ready" ? ` (${picked.length})` : ""}
         </strong>
       </div>
@@ -162,13 +162,11 @@ export function SessionProductsSummary({
         <>
           <small>
             {isLocked
-              ? "Danh sách đã khóa vì phiên đã bắt đầu chuẩn bị, để nội dung đã duyệt luôn khớp."
-              : "Chọn sản phẩm và sắp xếp thứ tự giới thiệu. Hãy lưu trước khi bấm “Bắt đầu chuẩn bị”; sau đó danh sách sẽ bị khóa."}
+              ? "Danh sách đã khóa vì phiên đã bắt đầu chuẩn bị."
+              : "Chọn và sắp thứ tự. Lưu trước khi bấm “Bắt đầu chuẩn bị”, sau đó danh sách bị khóa."}
           </small>
           {picked.length === 0 && (
-            <small className="session-products-empty">
-              Chưa chọn sản phẩm nào. Người dẫn AI chưa có gì để giới thiệu trong phiên này.
-            </small>
+            <small className="session-products-empty">Chưa chọn sản phẩm nào.</small>
           )}
           {picked.length > 0 && (
             <ol className="session-products-list" aria-label="Thứ tự giới thiệu">
