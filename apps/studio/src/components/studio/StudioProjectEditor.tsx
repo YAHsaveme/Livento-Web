@@ -448,86 +448,6 @@ export function StudioProjectEditor({
           </aside>
         )}
 
-        <main className="studio-editor-preview-column">
-          <div className="studio-canvas-toolbar" aria-label="Chọn tỷ lệ khung phát">
-            <div>
-              <strong>Khung phát</strong>
-              <small>Chọn tỷ lệ hình khi phát</small>
-            </div>
-            <div role="radiogroup" aria-label="Tỷ lệ màn hình">
-              {studioCanvasFormats.map((format) => {
-                const Icon =
-                  format.id === "portrait"
-                    ? Smartphone
-                    : format.id === "landscape"
-                      ? Monitor
-                      : Square;
-                return (
-                  <button
-                    key={format.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={canvasFormat === format.id}
-                    className={canvasFormat === format.id ? "is-active" : ""}
-                    onClick={() => updateDraft({ canvasFormat: format.id })}
-                    disabled={!canOperate || busy || !projectEditable}
-                    title={format.detail}
-                  >
-                    <Icon size={15} />
-                    <span>{format.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          {SHOW_SESSION_MEDIA_COMPOSER && (
-            <>
-              <StudioPreview
-                canvasFormat={canvasFormat}
-                background={background}
-                projectVideo={primaryVideo}
-                audioTrack={audioTrack}
-                hosts={previewHosts}
-                title={title}
-              />
-              <div className="studio-simple-timeline" aria-label="Timeline phiên">
-                <div className="studio-timeline-ruler">
-                  <span>00:00</span>
-                  <span>TỰ ĐỘNG LẶP</span>
-                </div>
-                <TimelineLane
-                  icon={Image}
-                  label="Nền"
-                  assets={sessionAssets.filter((item) => item.role === "background")}
-                  selectedID={selectedAttachmentID}
-                  onSelect={setSelectedAttachmentID}
-                />
-                <TimelineLane
-                  icon={Video}
-                  label="Video"
-                  assets={sessionAssets.filter((item) =>
-                    ["primary_video", "intro", "outro", "product_showcase"].includes(item.role),
-                  )}
-                  selectedID={selectedAttachmentID}
-                  onSelect={setSelectedAttachmentID}
-                />
-                <TimelineLane
-                  icon={Sparkles}
-                  label="Người dẫn AI"
-                  fixedLabel={previewHosts.map((host) => host.name).join(" · ")}
-                />
-                <TimelineLane
-                  icon={FileAudio}
-                  label="Âm thanh"
-                  assets={sessionAssets.filter((item) => item.role === "audio_track")}
-                  selectedID={selectedAttachmentID}
-                  onSelect={setSelectedAttachmentID}
-                />
-              </div>
-            </>
-          )}
-        </main>
-
         <aside className="studio-editor-inspector">
           <SessionProductsSummary
             stream={stream}
@@ -709,6 +629,86 @@ export function StudioProjectEditor({
             </label>
           )}
         </aside>
+
+        <main className="studio-editor-preview-column">
+          <div className="studio-canvas-toolbar" aria-label="Chọn tỷ lệ khung phát">
+            <div>
+              <strong>Khung phát</strong>
+              <small>Chọn tỷ lệ hình khi phát</small>
+            </div>
+            <div role="radiogroup" aria-label="Tỷ lệ màn hình">
+              {studioCanvasFormats.map((format) => {
+                const Icon =
+                  format.id === "portrait"
+                    ? Smartphone
+                    : format.id === "landscape"
+                      ? Monitor
+                      : Square;
+                return (
+                  <button
+                    key={format.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={canvasFormat === format.id}
+                    className={canvasFormat === format.id ? "is-active" : ""}
+                    onClick={() => updateDraft({ canvasFormat: format.id })}
+                    disabled={!canOperate || busy || !projectEditable}
+                    title={format.detail}
+                  >
+                    <Icon size={15} />
+                    <span>{format.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          {SHOW_SESSION_MEDIA_COMPOSER && (
+            <>
+              <StudioPreview
+                canvasFormat={canvasFormat}
+                background={background}
+                projectVideo={primaryVideo}
+                audioTrack={audioTrack}
+                hosts={previewHosts}
+                title={title}
+              />
+              <div className="studio-simple-timeline" aria-label="Timeline phiên">
+                <div className="studio-timeline-ruler">
+                  <span>00:00</span>
+                  <span>TỰ ĐỘNG LẶP</span>
+                </div>
+                <TimelineLane
+                  icon={Image}
+                  label="Nền"
+                  assets={sessionAssets.filter((item) => item.role === "background")}
+                  selectedID={selectedAttachmentID}
+                  onSelect={setSelectedAttachmentID}
+                />
+                <TimelineLane
+                  icon={Video}
+                  label="Video"
+                  assets={sessionAssets.filter((item) =>
+                    ["primary_video", "intro", "outro", "product_showcase"].includes(item.role),
+                  )}
+                  selectedID={selectedAttachmentID}
+                  onSelect={setSelectedAttachmentID}
+                />
+                <TimelineLane
+                  icon={Sparkles}
+                  label="Người dẫn AI"
+                  fixedLabel={previewHosts.map((host) => host.name).join(" · ")}
+                />
+                <TimelineLane
+                  icon={FileAudio}
+                  label="Âm thanh"
+                  assets={sessionAssets.filter((item) => item.role === "audio_track")}
+                  selectedID={selectedAttachmentID}
+                  onSelect={setSelectedAttachmentID}
+                />
+              </div>
+            </>
+          )}
+        </main>
       </div>
 
       <MerchantScriptReview

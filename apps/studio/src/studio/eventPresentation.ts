@@ -68,33 +68,33 @@ function objectValue(value: unknown): Record<string, unknown> | undefined {
 }
 
 // Realtime chat events carry the commenter as `user_name` (platform-connector NormalizedChatMessage);
-// other shapes use author/username/user.*. Purely numeric values are platform ids, not names.
+// Explicit name fields may be numeric; only ambiguous author/username fields can be platform ids.
 function authorName(
   payload: Record<string, unknown>,
   message?: Record<string, unknown>,
   user?: Record<string, unknown>,
 ) {
   const from = objectValue(payload.from) || objectValue(message?.from);
-  const candidates = [
-    payload.user_name,
-    message?.user_name,
-    payload.author_name,
-    message?.author_name,
-    payload.author,
-    payload.author_username,
-    payload.username,
-    payload.display_name,
-    user?.name,
-    user?.user_name,
-    user?.nickname,
-    user?.display_name,
-    user?.username,
-    from?.name,
+  const candidates: Array<[unknown, boolean]> = [
+    [payload.user_name, false],
+    [message?.user_name, false],
+    [payload.author_name, false],
+    [message?.author_name, false],
+    [payload.author, true],
+    [payload.author_username, true],
+    [payload.username, true],
+    [payload.display_name, false],
+    [user?.name, false],
+    [user?.user_name, false],
+    [user?.nickname, false],
+    [user?.display_name, false],
+    [user?.username, true],
+    [from?.name, false],
   ];
-  for (const value of candidates) {
-    if (typeof value === "string" && value.trim() && !/^\d{6,}$/.test(value.trim())) {
-      return value.trim();
-    }
+  for (const [value, mayBeID] of candidates) {
+    if (typeof value !== "string") continue;
+    const name = value.trim();
+    if (name && !(mayBeID && /^\d{6,}$/.test(name))) return name;
   }
   return "";
 }

@@ -1,7 +1,7 @@
 // Real-App browser check of "Bước 2 / 5 Nội dung" (GuidedLiveStudio step 1, StudioProjectEditor).
 // Local fixtures only, no provider calls. Screenshots: STEP2_SHOT_PREFIX=before|after, STEP2_SHOT_DIR.
 // Asserts: no horizontal overflow, aligned button rows, hidden (not backed) features stay hidden,
-// a session with legacy media attachments still renders, short copy in the script section.
+// legacy draft content still renders, touch targets >= 44px, and Tab follows the visible cards.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -24,6 +24,7 @@ const legacyMedia = params.has('media');
 const state = params.get('state') || 'preparing';
 const tenant = data.workspaces[0].id;
 const base = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform:'facebook', external_session_id:'facebook-live', status:state==='draft'?'draft':'preparing', metadata:{ai_host_ids:[data.aiHosts[0].id], studio_canvas_format:'landscape'}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
+if (legacyMedia) base.metadata.studio_script = 'Nội dung gợi ý đã lưu từ phiên cũ.';
 const pixel='data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACAkQBADs=';
 const media={id:'m1',tenant_id:tenant,type:'image',url:pixel,metadata:{file_name:'nen-cu.png'}};
 const asset={id:'a1',role:'background',artifact:media,playback_config:{}};
@@ -96,7 +97,7 @@ async function open(browser, query, width, height) {
     assert.ok(ready, output);
     fs.mkdirSync(dir, { recursive: true });
     browser = await chromium.launch({ headless: true });
-    for (const query of ["", "?media=1"]) {
+    for (const query of ["", "?media=1", "?state=draft&media=1"]) {
       for (const width of [1280, 390]) {
         const { context, page, errors } = await open(browser, query, width, 900);
         await page
@@ -123,11 +124,14 @@ async function open(browser, query, width, height) {
           });
           const small = [
             ...document.querySelectorAll(
-              ".studio-editor button, .studio-editor input:not([type=checkbox]):not([type=file]), .studio-editor select",
+              ".studio-editor button, .studio-editor summary, .studio-editor input:not([type=checkbox]):not([type=file]), .studio-editor select",
             ),
           ]
             .filter((el) => el.getBoundingClientRect().width > 0)
-            .filter((el) => el.getBoundingClientRect().height < 44)
+            .filter((el) => {
+              const r = el.getBoundingClientRect();
+              return r.height < 44 || r.width < 44;
+            })
             .map((el) =>
               (el.textContent || el.getAttribute("aria-label") || el.tagName).trim().slice(0, 30),
             );
@@ -184,6 +188,34 @@ async function open(browser, query, width, height) {
           if (width === 390) assert.deepEqual(m.small, [], "tap targets >= 44px");
           assert.ok(m.minFont >= 12, `font too small (${m.minFont}px)`);
           assert.deepEqual(errors, []);
+          const controls = page.locator(
+            '.studio-editor-workspace :is(button, input, select, textarea, summary):visible:not(:disabled):not([tabindex="-1"])',
+          );
+          const expected = await controls.evaluateAll((elements) => {
+            const cardSelector =
+              ".session-products-summary, .studio-voice-panel, .studio-canvas-toolbar";
+            const cards = [...document.querySelectorAll(cardSelector)].sort(
+              (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top,
+            );
+            return cards.flatMap((card) =>
+              elements.filter((el) => card.contains(el)).map(() => card.className),
+            );
+          });
+          assert.ok(expected.length > 0, "workspace has keyboard controls");
+          await controls.first().focus();
+          const tabOrder = [];
+          for (let i = 0; i < expected.length; i++) {
+            tabOrder.push(
+              await page.evaluate(
+                () =>
+                  document.activeElement.closest(
+                    ".session-products-summary, .studio-voice-panel, .studio-canvas-toolbar",
+                  )?.className ?? "outside workspace cards",
+              ),
+            );
+            if (i + 1 < expected.length) await page.keyboard.press("Tab");
+          }
+          assert.deepEqual(tabOrder, expected, `${width}${query}: Tab follows visible card order`);
         }
         await context.close();
       }
