@@ -192,7 +192,9 @@ export class ApiTransport {
       // Another issuer (login/claims refresh) or logout won while this request was pending.
       // Never overwrite its credentials, including when the old cookie gets a 401.
       if (revision !== tokenRevision) return Boolean(this.token);
-      if (response.status === 401) {
+      // 401 = expired/revoked cookie; 400 = no refresh cookie at all (never signed in, or the account
+      // was removed). Both mean "signed out", so the caller sends the visitor to the login page.
+      if (response.status === 401 || response.status === 400) {
         this.clearTokens(false);
         return false;
       }
