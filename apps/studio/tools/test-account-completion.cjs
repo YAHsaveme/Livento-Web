@@ -214,7 +214,9 @@ function jwt(verified, legalVersion) {
       "account_profile_and_memberships",
     );
     next = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Xuất dữ liệu doanh nghiệp", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Xuất dữ liệu không gian làm việc", exact: true })
+      .click();
     downloaded = await next;
     const exported = JSON.parse(fs.readFileSync(await downloaded.path(), "utf8"));
     assert.equal(exported.products.length, 2);

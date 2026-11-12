@@ -24,6 +24,7 @@ export function readableAuthError(error: unknown) {
     return "Bạn thử quá nhiều lần. Hãy đợi một lúc rồi thử lại.";
   if (status === 401) return "Email hoặc mật khẩu chưa chính xác.";
   if (status === 409) return "Email này đã được sử dụng.";
+  if (/[à-ỹ]/i.test(message)) return message;
   if (status === 403 || /forbidden|access.denied/.test(text))
     return "Bạn chưa có quyền thực hiện yêu cầu này. Hãy đăng nhập lại hoặc liên hệ Livento.";
   if (status === 400 || status === 422 || /validation|invalid.input/.test(text))
