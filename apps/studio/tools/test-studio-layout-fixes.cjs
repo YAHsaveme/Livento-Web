@@ -146,8 +146,9 @@ const shot = (page, name) =>
     // A1: editor layout at desktop, tablet, phone.
     for (const width of [1440, 1024, 768, 390]) {
       const { context, page, errors } = await open(browser, "/studio", width, 900, "s-1");
-      await page.getByText("Khung phát", { exact: true }).waitFor({ timeout: 30000 });
-      await page.locator(".session-products-list li").first().waitFor();
+      // "Khung phát" and "Giọng người dẫn" are hidden in step 2 (constants/uiFeatures.ts).
+      await page.locator(".session-products-list li").first().waitFor({ timeout: 30000 });
+      assert.equal(await page.getByText("Khung phát", { exact: true }).count(), 0);
       const m = await page.evaluate(() => {
         const q = (s) => document.querySelector(s);
         const work = q(".studio-editor-workspace").getBoundingClientRect();
@@ -170,12 +171,7 @@ const shot = (page, name) =>
         JSON.stringify(m),
         JSON.stringify(
           await page.evaluate(() =>
-            [
-              ".studio-editor-workspace",
-              ".studio-editor-inspector",
-              ".studio-editor-preview-column",
-              ".app-main",
-            ].map((s) => {
+            [".studio-editor-workspace", ".studio-editor-inspector", ".app-main"].map((s) => {
               const r = document.querySelector(s).getBoundingClientRect();
               return [s, Math.round(r.left), Math.round(r.right)];
             }),
@@ -207,7 +203,7 @@ const shot = (page, name) =>
           900,
           "s-1",
         );
-        await page.getByText("Khung phát", { exact: true }).waitFor({ timeout: 30000 });
+        await page.locator(".session-products-list li").first().waitFor({ timeout: 30000 });
         await page.evaluate(() => (window.failNow = true));
         await page.getByRole("button", { name: "Đồng bộ dữ liệu Studio" }).click();
         const alert = page.getByRole("alert").filter({ hasText: "chưa chuẩn bị được" });
@@ -258,7 +254,7 @@ const shot = (page, name) =>
         900,
         "s-1",
       );
-      await page.getByText("Khung phát", { exact: true }).waitFor({ timeout: 30000 });
+      await page.locator(".session-products-list li").first().waitFor({ timeout: 30000 });
       await page.evaluate(() => (window.failNow = true));
       await page.getByRole("button", { name: "Đồng bộ dữ liệu Studio" }).click();
       const alert = page.getByRole("alert").filter({ hasText: "chưa chuẩn bị được" });
@@ -277,7 +273,7 @@ const shot = (page, name) =>
         900,
         "s-1",
       );
-      await page.getByText("Khung phát", { exact: true }).waitFor({ timeout: 30000 });
+      await page.locator(".session-products-list li").first().waitFor({ timeout: 30000 });
       await page.evaluate(() => (window.failNow = true));
       await page.getByRole("button", { name: "Đồng bộ dữ liệu Studio" }).click();
       const alert = page.getByRole("alert").filter({ hasText: "chưa chuẩn bị được" });

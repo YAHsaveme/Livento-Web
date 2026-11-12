@@ -2,6 +2,7 @@ import { Archive, Boxes, FileText, RefreshCcw } from "lucide-react";
 import { artifactStatusLabel, artifactTypeLabel } from "../labels";
 import type { Artifact } from "../types";
 import { ActionButton, Panel } from "./common";
+import { usePaged } from "./common/Pager";
 
 const attachRoles = [
   "Video chính",
@@ -23,6 +24,7 @@ export function AssetsPanel({
   busyAction: string | null;
   onReload: () => void;
 }) {
+  const paged = usePaged(artifacts, 12);
   return (
     <div className="two-column">
       <Panel
@@ -39,7 +41,7 @@ export function AssetsPanel({
         }
       >
         <div className="asset-grid">
-          {artifacts.map((artifact) => (
+          {paged.rows.map((artifact) => (
             <div key={artifact.id} className="asset-item">
               {artifact.type === "thumbnail" || artifact.type === "image" ? (
                 <img src={artifact.url} alt={artifactTypeLabel(artifact.type)} />
@@ -51,6 +53,7 @@ export function AssetsPanel({
             </div>
           ))}
         </div>
+        {paged.pager}
       </Panel>
 
       <Panel title="Vai trò gắn vào phiên" icon={Archive}>

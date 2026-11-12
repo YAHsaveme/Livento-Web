@@ -94,7 +94,7 @@ export const modules: BackendModule[] = [
   {
     key: "platform",
     label: "Nền tảng livestream",
-    description: "Kết nối TikTok, Facebook, YouTube và các kênh bán hàng khác.",
+    description: "Kết nối trang Facebook để phát live. Các kênh khác sẽ được bổ sung sau.",
     readiness: 84,
     risk: "high",
     endpoints: [

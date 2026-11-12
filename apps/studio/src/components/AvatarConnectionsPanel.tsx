@@ -39,6 +39,7 @@ import type {
 import { useAvatarConnections } from "../features/avatar-connections/useAvatarConnections";
 import { workspaceCapabilities } from "./workspace/workspaceCapabilities";
 import { Panel } from "./common";
+import { usePaged } from "./common/Pager";
 
 const ON = byokAvatarFlag();
 
@@ -367,6 +368,7 @@ function ConnectionList(props: {
   onDelete: (c: AvatarConnection) => void;
 }) {
   const { connections, providers, canWrite, busy, confirm, setConfirm } = props;
+  const paged = usePaged(connections, 10);
   return (
     <section aria-labelledby="ac-list-title">
       <h3 id="ac-list-title">
@@ -374,7 +376,7 @@ function ConnectionList(props: {
       </h3>
       {connections.length === 0 && <p>Chưa có kết nối nào.</p>}
       <ul className="avatar-connections__list">
-        {connections.map((c) => (
+        {paged.rows.map((c) => (
           <li key={c.id}>
             <p>
               <strong>{c.label}</strong>{" "}
@@ -437,6 +439,7 @@ function ConnectionList(props: {
           </li>
         ))}
       </ul>
+      {paged.pager}
     </section>
   );
 }
@@ -557,12 +560,13 @@ function AvatarSection(props: {
   const picked = usable.find((c) => c.id === form.connectionID);
   const spec = providerOf(props.providers, picked?.provider);
   const nameOf = (a: ByokAvatar) => providerOf(props.providers, a.provider)?.name ?? a.provider;
+  const pagedAvatars = usePaged(props.avatars, 10);
   return (
     <section aria-labelledby="ac-avatars-title">
       <h3 id="ac-avatars-title">Avatar riêng của không gian làm việc</h3>
       {props.avatars.length === 0 && <p>Chưa có avatar riêng nào.</p>}
       <ul className="avatar-connections__list">
-        {props.avatars.map((a) => {
+        {pagedAvatars.rows.map((a) => {
           const choices = relinkChoices(a, props.connections);
           const selected = props.relink[a.id] ?? choices[0]?.id ?? "";
           return (
@@ -664,6 +668,7 @@ function AvatarSection(props: {
           );
         })}
       </ul>
+      {pagedAvatars.pager}
       {canEdit && (
         <form className="avatar-connections__form" onSubmit={props.onSubmit} noValidate>
           <h3>Thêm avatar riêng</h3>

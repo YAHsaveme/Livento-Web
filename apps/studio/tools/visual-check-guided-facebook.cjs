@@ -81,7 +81,8 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
           await page.waitForFunction(
             () => document.querySelector(".studio-project-title input")?.disabled,
           );
-          assert.equal(await page.getByRole("radio").first().isDisabled(), true);
+          // The frame picker (Khung phát) is hidden in step 2, so no radio may appear there.
+          assert.equal(await page.getByRole("radiogroup", { name: "Tỷ lệ màn hình" }).count(), 0);
           // One clear next action: the old "Chuẩn bị để rà soát" button must not exist any more.
           assert.equal(
             await page.getByRole("button", { name: "Chuẩn bị để rà soát", exact: true }).count(),

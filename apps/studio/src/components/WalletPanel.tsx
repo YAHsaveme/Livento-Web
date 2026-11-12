@@ -1,4 +1,4 @@
-import { Wallet as WalletIcon } from "lucide-react";
+import { Clapperboard, Image as ImageIcon, Radio, Wallet as WalletIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { walletKinds, type WalletState } from "../api/wallet";
@@ -11,6 +11,12 @@ import {
   walletUnavailableText,
 } from "../customer/walletText";
 import { Panel } from "./common";
+
+const kindIcons = {
+  live_minutes: Radio,
+  photo_units: ImageIcon,
+  video_units: Clapperboard,
+} as const;
 
 /** Live minutes, photo units and video units of one workspace, with the nearest expiry and the lots behind each. */
 export function WalletPanel({
@@ -83,11 +89,30 @@ export function WalletPanel({
             {walletKinds.map((kind) => {
               const balance = state.wallet[kind];
               const expiry = nearestExpiryText(kind, balance);
+              const KindIcon = kindIcons[kind];
+              const [amountNumber, ...amountUnit] = walletAmount(kind, balance.remaining).split(
+                " ",
+              );
               return (
-                <li key={kind} className="wallet__kind" data-kind={kind}>
-                  <span className="wallet__title">{walletLabels[kind].title}</span>
+                <li
+                  key={kind}
+                  className={`wallet__kind${balance.remaining <= 0 ? " is-empty" : ""}`}
+                  data-kind={kind}
+                >
+                  <span className="wallet__head">
+                    <span className="wallet__icon" aria-hidden="true">
+                      <KindIcon size={18} />
+                    </span>
+                    <span className="wallet__title">{walletLabels[kind].title}</span>
+                  </span>
                   <strong className="wallet__amount">
-                    {walletAmount(kind, balance.remaining)}
+                    <span className="wallet__num">{amountNumber}</span>
+                    {amountUnit.length > 0 && (
+                      <>
+                        {" "}
+                        <span className="wallet__unit">{amountUnit.join(" ")}</span>
+                      </>
+                    )}
                   </strong>
                   {expiry && <small className="wallet__expiry">{expiry}</small>}
                   {balance.lots.length > 0 && (

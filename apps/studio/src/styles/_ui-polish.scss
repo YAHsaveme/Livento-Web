@@ -294,3 +294,30 @@
     pointer-events: auto;
   }
 }
+
+/* Shared pager under client-side paged lists (components/common/Pager.tsx). */
+.list-pager {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 12px 0;
+}
+.list-pager > span {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+.list-pager > button {
+  min-height: 40px;
+  padding: 0 14px;
+}
+@media (max-width: 700px) {
+  .list-pager > button {
+    flex: 1 1 0;
+    min-height: 44px;
+  }
+  .list-pager > span {
+    flex: 0 0 auto;
+  }
+}

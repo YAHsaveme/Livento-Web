@@ -1,6 +1,7 @@
 import { ShieldAlert, Users } from "lucide-react";
 import type { AssignableWorkspaceRole, WorkspaceInvitation, WorkspaceMember } from "../../types";
 import { EmptyState, Panel } from "../common";
+import { usePaged } from "../common/Pager";
 import { InviteMemberForm } from "./InviteMemberForm";
 import { MemberRow } from "./MemberRow";
 import { PendingInvitations } from "./PendingInvitations";
@@ -28,6 +29,7 @@ export function MemberManagement({
 }) {
   const actorRole = members.find((member) => member.user_id === currentUserID)?.role || null;
   const canInvite = actorRole === "owner" || actorRole === "admin";
+  const paged = usePaged(members, 10);
 
   return (
     <Panel
@@ -48,7 +50,7 @@ export function MemberManagement({
         {members.length === 0 ? (
           <EmptyState icon={Users} title="Chưa có thành viên" text="Chưa có dữ liệu thành viên." />
         ) : (
-          members.map((member) => (
+          paged.rows.map((member) => (
             <MemberRow
               key={member.id}
               member={member}
@@ -62,6 +64,7 @@ export function MemberManagement({
           ))
         )}
       </div>
+      {paged.pager}
       {canInvite && (
         <PendingInvitations invitations={invitations} busyAction={busyAction} onRevoke={onRevoke} />
       )}

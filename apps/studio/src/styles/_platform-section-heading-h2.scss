@@ -41,6 +41,42 @@
   outline-offset: 2px;
 }
 
+/* "Kênh khác": one button that explains other channels are not supported yet. */
+.platform-catalog-others {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.platform-catalog-others-button {
+  min-height: 44px;
+  padding: 0 14px;
+  color: var(--muted);
+  text-align: left;
+  background: transparent;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.platform-catalog-others-button:hover,
+.platform-catalog-others-button[aria-expanded="true"] {
+  color: var(--paper);
+  border-color: rgba(34, 211, 238, 0.7);
+}
+.platform-catalog-others-button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.platform-catalog-others > p {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
 .platform-state-icon {
   display: grid;
   place-items: center;

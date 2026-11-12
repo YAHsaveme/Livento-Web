@@ -96,6 +96,111 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+// Wallet cards: one accent per kind (live minutes cyan, photos violet, videos pink), number and unit apart.
+.wallet__kind {
+  --wallet-accent: var(--cyan);
+  position: relative;
+  gap: 8px;
+  padding: 16px 18px 14px;
+  overflow: hidden;
+  background:
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--wallet-accent) 12%, transparent),
+      transparent 62%
+    ),
+    rgba(255, 255, 255, 0.025);
+  border-color: color-mix(in srgb, var(--wallet-accent) 34%, var(--line, rgba(197, 216, 241, 0.2)));
+  border-radius: 14px;
+}
+.wallet__kind::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  content: "";
+  background: var(--wallet-accent);
+  opacity: 0.85;
+}
+.wallet__kind[data-kind="photo_units"] {
+  --wallet-accent: #a78bfa;
+}
+.wallet__kind[data-kind="video_units"] {
+  --wallet-accent: #f472b6;
+}
+.wallet__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wallet__icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: var(--wallet-accent);
+  background: color-mix(in srgb, var(--wallet-accent) 16%, transparent);
+  border-radius: 10px;
+}
+.wallet__title {
+  font-size: 14px;
+  font-weight: 650;
+  opacity: 0.9;
+}
+.wallet__amount {
+  display: block;
+  font-size: 32px;
+  font-weight: 750;
+}
+.wallet__unit {
+  color: var(--muted, #9fb3cc);
+  font-size: 15px;
+  font-weight: 600;
+}
+.wallet__kind.is-empty .wallet__amount {
+  opacity: 0.55;
+}
+.wallet__kind.is-empty {
+  background: rgba(255, 255, 255, 0.02);
+  border-style: dashed;
+}
+.wallet__expiry {
+  align-self: flex-start;
+  padding: 4px 10px;
+  color: #ffd993;
+  font-size: 13px;
+  line-height: 1.4;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  border-radius: 999px;
+}
+.wallet__lots {
+  margin-top: auto;
+  border-top: 1px solid var(--line, rgba(197, 216, 241, 0.16));
+}
+.wallet__lots summary {
+  color: var(--muted, #9fb3cc);
+}
+.wallet__lots li {
+  padding: 2px 0;
+}
+.wallet__note {
+  margin: 14px 0 0;
+  color: var(--muted, #9fb3cc);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.wallet .button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+[data-theme="light"] .wallet__expiry {
+  color: #7a4b00;
+  background: #fff3d6;
+  border-color: #e7c373;
+}
 // "Cập nhật số dư": same secondary button as the payment history (was browser grey on wide screens).
 .wallet .button-row button {
   padding: 10px 16px;

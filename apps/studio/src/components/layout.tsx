@@ -1,6 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import {
-  Activity,
   Bot,
   ChevronDown,
   LifeBuoy,
@@ -150,7 +149,9 @@ export function Sidebar({
                 </button>
               );
             })}
-            {canOperate && (
+            {/* Technical operator tools (overview, raw lifecycle buttons, event log) duplicate Studio and only
+                confuse customers; they stay available in development builds. */}
+            {canOperate && import.meta.env.DEV && (
               <details
                 className="advanced-nav-group"
                 onKeyDown={dismissDisclosure}
@@ -181,12 +182,6 @@ export function Sidebar({
                     );
                   })}
               </details>
-            )}
-            {canOperate && (
-              <a className="nav-item" href="/van-hanh-ai" target="_blank" rel="noopener">
-                <Activity size={17} aria-hidden="true" />
-                <span>Vận hành AI</span>
-              </a>
             )}
             <a className="nav-item" href="/tro-giup" target="_blank" rel="noopener">
               <LifeBuoy size={17} aria-hidden="true" />

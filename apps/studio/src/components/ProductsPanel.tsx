@@ -4,6 +4,7 @@ import { api } from "../api";
 import { streamStatusLabel } from "../labels";
 import type { Product, ProductStatus, SessionProducts, StreamSession } from "../types";
 import { ActionButton, Panel, StatusPill } from "./common";
+import { usePaged } from "./common/Pager";
 import { ProductGuidedEditor } from "./products/ProductGuidedEditor";
 
 const statusLabels: Record<ProductStatus, string> = {
@@ -173,6 +174,9 @@ export function ProductsPanel({
     (picked.length !== saved.product_ids.length ||
       picked.some((id, index) => id !== saved.product_ids[index]));
   const listed = showArchived ? all : all.filter((product) => product.status !== "archived");
+  // Selections on other pages stay in `picked`; paging only limits what is drawn.
+  const pickPaged = usePaged(pickable, 20, `${tenantID}|${sessionID}`);
+  const listPaged = usePaged(listed, 20, `${tenantID}|${showArchived}`);
 
   function togglePick(id: string) {
     setPicked((current) =>
@@ -249,7 +253,7 @@ export function ProductsPanel({
         )}
         {session && (
           <ul className="products-pick" aria-label="Chọn sản phẩm cho phiên">
-            {pickable.map((product) => {
+            {pickPaged.rows.map((product) => {
               const isPicked = picked.includes(product.id);
               return (
                 <li key={product.id}>
@@ -283,6 +287,7 @@ export function ProductsPanel({
             })}
           </ul>
         )}
+        {session && pickPaged.pager}
         {session && canManage && (
           <div className="button-row">
             <ActionButton
@@ -364,7 +369,7 @@ export function ProductsPanel({
                 </tr>
               </thead>
               <tbody>
-                {listed.map((product) => (
+                {listPaged.rows.map((product) => (
                   <tr key={product.id}>
                     <th scope="row">{product.name}</th>
                     <td data-label="Giá">{money.format(product.price_vnd)} đ</td>
@@ -411,6 +416,7 @@ export function ProductsPanel({
             </table>
           </div>
         )}
+        {listPaged.pager}
       </Panel>
 
       {editing && (
