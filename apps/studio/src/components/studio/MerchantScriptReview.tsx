@@ -467,20 +467,19 @@ export function MerchantScriptReview({
               : ""}
             .
             {progress.target_duration_s
-              ? ` Tối đa khoảng ${Math.round(progress.target_duration_s / 60)} phút/sản phẩm. Sản phẩm ít thông tin sẽ được viết ngắn hơn.`
+              ? ` Mỗi sản phẩm tối đa khoảng ${Math.round(progress.target_duration_s / 60)} phút.`
               : ""}
           </p>
         )}
         <p>
-          Người dẫn AI nói theo kịch bản bạn đã duyệt. Khi trả lời bình luận, Người dẫn AI chỉ dùng
-          các câu thông tin sản phẩm bạn đã duyệt.
+          Người dẫn AI nói theo kịch bản bạn duyệt. Khi trả lời bình luận, chỉ dùng thông tin sản
+          phẩm đã duyệt.
         </p>
         {runtimeActive ? (
           <>
             <p className="merchant-script-next" role="status">
-              <b>Bước tiếp theo:</b> bấm “AI soạn kịch bản”. AI sẽ viết sẵn cả buổi live theo từng
-              phần: mở đầu, giới thiệu từng sản phẩm, chuyển tiếp và lời kết. Bạn đọc lại, sửa theo
-              ý mình rồi duyệt.
+              <b>Bước tiếp theo:</b> bấm “AI soạn kịch bản” để AI viết cả buổi live. Bạn đọc, sửa
+              rồi duyệt.
             </p>
             {busy && <p role="status">{progressLine}</p>}
             {generating && (
@@ -513,8 +512,8 @@ export function MerchantScriptReview({
           </>
         ) : (
           <p className="merchant-script-next" role="status">
-            <b>Bước tiếp theo:</b> chọn sản phẩm của phiên, rồi bấm “Bắt đầu chuẩn bị” ở cuối trang.
-            Sau đó bạn sẽ soạn kịch bản ngay tại khung này.
+            <b>Bước tiếp theo:</b> chọn sản phẩm, rồi bấm “Bắt đầu chuẩn bị” ở cuối trang. Sau đó
+            bạn soạn kịch bản tại đây.
           </p>
         )}
       </section>
@@ -589,14 +588,14 @@ export function MerchantScriptReview({
     bulk && bulk.productIDs.length > 0 && bulk.heldProducts > 0 && !allApproved,
   );
   const nextStep = allApproved
-    ? "Kịch bản đã duyệt. Bấm “Dùng cho phiên phát” để Người dẫn AI nói theo kịch bản này."
+    ? "Đã duyệt. Bấm “Dùng cho phiên phát”."
     : empty.length > 0
-      ? "Có sản phẩm chưa có lời. Bấm “AI soạn kịch bản” hoặc tự viết vào ô bên dưới."
+      ? "Có sản phẩm chưa có lời. Bấm “AI soạn kịch bản” hoặc tự viết bên dưới."
       : dirty
         ? "Bạn vừa sửa. Bấm “Kiểm tra” để lưu và kiểm tra lại."
         : reviewable.length === productIDs.length
-          ? "Đã qua kiểm tra. Đọc lại một lượt rồi bấm “Duyệt”."
-          : "Đọc từng phần bên dưới, sửa nếu muốn, rồi bấm “Kiểm tra”.";
+          ? "Đã qua kiểm tra. Đọc lại rồi bấm “Duyệt”."
+          : "Đọc từng phần, sửa nếu muốn, rồi bấm “Kiểm tra”.";
   const save = (changed: MerchantDraftInput[]) => {
     for (const draft of changed)
       sent.current[draft.product_id] = {
@@ -643,7 +642,7 @@ export function MerchantScriptReview({
             : ""}
           .
           {progress.target_duration_s
-            ? ` Tối đa khoảng ${Math.round(progress.target_duration_s / 60)} phút/sản phẩm. Sản phẩm ít thông tin sẽ được viết ngắn hơn.`
+            ? ` Mỗi sản phẩm tối đa khoảng ${Math.round(progress.target_duration_s / 60)} phút.`
             : ""}
         </p>
       )}
@@ -691,20 +690,18 @@ export function MerchantScriptReview({
         >
           Ước tính Người dẫn AI nói khoảng <b>{spokenMinutes} phút</b>.
           {spokenMinutes >= SPOKEN_WARNING_MINUTES
-            ? ` Người dẫn AI chỉ phát được tối đa khoảng ${AVATAR_SESSION_LIMIT_MINUTES} phút kể từ lúc bấm “Bắt đầu chuẩn bị”, nên kịch bản này có thể bị ngắt giữa chừng. Hãy rút bớt sản phẩm hoặc câu chữ, và duyệt xong kịch bản rồi mới bấm bắt đầu chuẩn bị.`
+            ? ` Người dẫn AI chỉ phát tối đa khoảng ${AVATAR_SESSION_LIMIT_MINUTES} phút kể từ lúc bấm “Bắt đầu chuẩn bị”, nên kịch bản có thể bị ngắt giữa chừng. Hãy rút gọn, duyệt xong rồi mới bắt đầu chuẩn bị.`
             : ""}
         </p>
       ) : null}
       <ol className="merchant-script-steps">
         <li>
-          Kịch bản gồm nhiều phần, Người dẫn AI nói lần lượt từ trên xuống: mở đầu, từng sản phẩm,
-          lời kết. Bạn sửa, thêm, xóa hoặc đổi thứ tự các phần.
+          Kịch bản gồm nhiều phần, đọc lần lượt từ trên xuống. Bạn có thể sửa, thêm, xóa hoặc đổi
+          thứ tự.
         </li>
         <li>
-          Bấm <b>Kiểm tra</b>: hệ thống lưu lại và kiểm tra độ dài, lặp từ, câu mâu thuẫn, cũng như
-          giá, giảm giá và thông tin so với dữ liệu sản phẩm đã duyệt. Kiểm tra tự động có thể sót,
-          nên bạn vẫn cần đọc lại và chốt. Tên từng phần (mở đầu, giới thiệu, lời kết…) chỉ là gợi ý
-          theo vị trí.
+          Bấm <b>Kiểm tra</b> để lưu và soát độ dài, lặp từ, mâu thuẫn, giá so với dữ liệu đã duyệt.
+          Máy có thể sót, nên hãy tự đọc lại.
         </li>
         <li>
           Bấm <b>Duyệt</b> khi đồng ý, rồi <b>Dùng cho phiên phát</b>.
@@ -719,7 +716,7 @@ export function MerchantScriptReview({
               if (
                 productIDs.every((id) => !textOf(id)) ||
                 window.confirm(
-                  "AI sẽ viết lại toàn bộ kịch bản và thay các phần đang có, kể cả phần bạn đã sửa. Nếu AI không soạn được, lời hiện tại vẫn được giữ trên màn hình để bạn lưu lại. Tiếp tục?",
+                  "AI sẽ viết lại toàn bộ và thay cả phần bạn đã sửa. Nếu AI không soạn được, lời hiện tại vẫn được giữ. Tiếp tục?",
                 )
               )
                 void generate();
