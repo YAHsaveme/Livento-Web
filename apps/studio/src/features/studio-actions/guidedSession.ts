@@ -9,8 +9,7 @@ import type { LiventoApi } from "../../api.ts";
 import { facebookConnectionStatus } from "../facebook/connectionStatus.ts";
 import { avatarCreditMessage } from "./avatarCreditMessage.ts";
 
-export const facebookDevelopmentLabel =
-  "Chế độ phát triển (tài sản thử nghiệm được phép) — không phải phê duyệt production của Meta";
+export const facebookDevelopmentLabel = "Đang dùng thử với Facebook";
 
 export function eligibleGuidedConnections(
   connections: PlatformOAuthConnection[],

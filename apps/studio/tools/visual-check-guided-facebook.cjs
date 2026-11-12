@@ -221,9 +221,7 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
           }
         }
         if (!["connections-failed", "ancillary-failed", "readiness-failed"].includes(caseName))
-          await page
-            .getByText("Chế độ phát triển (tài sản thử nghiệm được phép)", { exact: false })
-            .waitFor();
+          await page.getByText("Đang dùng thử với Facebook", { exact: false }).waitFor();
         await page.screenshot({
           path: path.join(output, caseName + "-" + width + ".png"),
           fullPage: true,

@@ -2,6 +2,7 @@ import { ArrowRight, CheckCircle2, LoaderCircle, LogIn, ShieldAlert } from "luci
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../api";
 import { platformLabel } from "../../labels";
+import { facebookConnectionError } from "../../features/facebook/connectionErrors";
 import type { PlatformOAuthExchangeResponse } from "../../types";
 import { AuthShell } from "../auth/AuthShell";
 import { useDocumentTitle } from "../useDocumentTitle";
@@ -39,7 +40,11 @@ export function PlatformOAuthCallbackPage() {
     }
     async function complete() {
       if (oauthError) {
-        finishError(errorDescription || "Nền tảng không cấp quyền cho yêu cầu kết nối.");
+        finishError(
+          request?.platform === "facebook" || !request
+            ? facebookConnectionError({ code: oauthError, message: errorDescription })
+            : "Nền tảng chưa cấp quyền kết nối. Hãy thử lại từ Studio.",
+        );
         return;
       }
       if (!code && !oauthState) {
@@ -70,6 +75,10 @@ export function PlatformOAuthCallbackPage() {
             ),
         );
         if (!active) return;
+        if (request.platform === "facebook" && result.connections.length === 0) {
+          finishError(facebookConnectionError("no pages found"));
+          return;
+        }
         window.history.replaceState({}, "", window.location.pathname);
         clearPlatformOAuthRequest();
         setResult(result);
@@ -82,7 +91,9 @@ export function PlatformOAuthCallbackPage() {
                 error.code === "PLATFORM_AUTHORIZATION_REQUIRED" &&
                 request.platform === "tiktok_shop"
               ? "TikTok Shop chưa xác nhận quyền của tài khoản người bán. Hãy quay lại Studio và kết nối bằng tài khoản TikTok Shop của cửa hàng."
-              : "Chưa thể hoàn tất kết nối. Hãy bắt đầu lại từ Studio để nhận yêu cầu mới.",
+              : request.platform === "facebook"
+                ? facebookConnectionError(error)
+                : "Chưa thể hoàn tất kết nối. Hãy bắt đầu lại từ Studio để nhận yêu cầu mới.",
         );
       }
     }
@@ -119,7 +130,7 @@ export function PlatformOAuthCallbackPage() {
         <div className="auth-success">
           <LogIn size={28} />
           <h2>Đăng nhập để hoàn tất</h2>
-          <p>Đăng nhập lại để gắn kênh vào đúng doanh nghiệp của bạn.</p>
+          <p>Đăng nhập lại để gắn kênh vào đúng không gian làm việc của bạn.</p>
           <a
             className="site-button site-button-primary"
             href={`/dang-nhap?returnTo=${encodeURIComponent(returnPath)}`}
@@ -154,7 +165,7 @@ export function PlatformOAuthCallbackPage() {
           <h2>Không thể hoàn tất kết nối</h2>
           <p>{message}</p>
           <a className="site-button site-button-outline" href="/studio">
-            Thử lại từ Studio
+            Thử lại
           </a>
         </div>
       )}

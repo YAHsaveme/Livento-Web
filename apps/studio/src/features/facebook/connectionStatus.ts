@@ -10,29 +10,29 @@ const permissionLabels: Record<string, string> = {
 
 function permissionList(permissions: string[] | undefined) {
   return (permissions || [])
-    .map((permission) => permissionLabels[permission] || permission)
+    .map((permission) => permissionLabels[permission] || "quyền truy cập Trang")
     .join(", ");
 }
 
 function modeLabel(access: FacebookCommentAccess) {
-  return access.mode === "DEVELOPMENT_TEST" ? "DEVELOPMENT / TEST" : "PRODUCTION";
+  return access.mode === "DEVELOPMENT_TEST" ? "Đang dùng thử với Facebook" : "Đã kết nối";
 }
 
 function blockedMessage(access: FacebookCommentAccess) {
   switch (access.blocked_reason) {
     case "development_asset_not_permitted":
-      return "Trang này không nằm trong danh sách tài sản DEVELOPMENT / TEST do máy chủ quản lý.";
+      return "Trang này chưa được cho phép dùng thử. Hãy liên hệ Livento để được hỗ trợ.";
     case "production_approval_absent":
-      return "Chưa có bằng chứng truy cập production; DEVELOPMENT / TEST không đồng nghĩa sẵn sàng production.";
+      return "Quyền truy cập Trang chưa được xác nhận. Hãy liên hệ Livento để được hỗ trợ.";
     case "required_permissions_missing":
       return `Thiếu quyền bắt buộc: ${permissionList(access.missing_permissions)}.`;
     case "permission_evidence_unavailable":
       return "Máy chủ chưa có bằng chứng quyền Facebook đã cấp cho Trang này.";
     case "token_expired":
     case "connection_not_active":
-      return "Kết nối hoặc token Facebook không còn hợp lệ. Hãy kết nối lại.";
+      return "Kết nối Facebook đã hết hạn. Hãy kết nối lại.";
     case "development_configuration_invalid":
-      return "Cấu hình DEVELOPMENT / TEST của máy chủ chưa hợp lệ.";
+      return "Kết nối dùng thử chưa sẵn sàng. Hãy liên hệ Livento để được hỗ trợ.";
     default:
       return "Máy chủ chưa cho phép thao tác Facebook cho Trang này.";
   }
@@ -43,7 +43,7 @@ export function facebookConnectionStatus(connection: PlatformOAuthConnection) {
   if (!access) {
     return {
       state: "unverified" as const,
-      mode: "UNKNOWN",
+      mode: "Chưa xác nhận",
       message: "Máy chủ chưa trả về quyết định truy cập Facebook cho Trang này.",
     };
   }
@@ -52,15 +52,13 @@ export function facebookConnectionStatus(connection: PlatformOAuthConnection) {
       return {
         state: "permitted" as const,
         mode: modeLabel(access),
-        message:
-          "DEVELOPMENT / TEST được máy chủ cho phép. Điều này không đồng nghĩa sẵn sàng production.",
+        message: "Trang đã được cho phép dùng thử với Facebook.",
       };
     }
     return {
       state: "permitted" as const,
       mode: modeLabel(access),
-      message:
-        "Chế độ PRODUCTION đang được máy chủ kiểm soát theo bằng chứng truy cập riêng của Trang.",
+      message: "Quyền truy cập Trang đã được xác nhận.",
     };
   }
   return {

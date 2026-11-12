@@ -71,7 +71,9 @@ const jwt = (claims) =>
       if (await cookie.count()) await cookie.click();
       await page.getByLabel("Họ và tên", { exact: true }).fill("Nguyễn Anh");
       await page.getByLabel("Email công việc", { exact: true }).fill("unicode@example.test");
-      await page.getByLabel("Tên doanh nghiệp", { exact: true }).fill("Doanh nghiệp QA");
+      await page
+        .getByLabel("Tên không gian làm việc", { exact: true })
+        .fill("Không gian làm việc QA");
       await page.getByLabel("Mật khẩu", { exact: true }).fill("ĐẸỖđẹỗ!!!!!!");
       await page.getByLabel("Xác nhận mật khẩu", { exact: true }).fill("ĐẸỖđẹỗ!!!!!!");
       await page.getByRole("checkbox").check();

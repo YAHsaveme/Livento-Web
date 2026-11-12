@@ -18,5 +18,9 @@ export const assignableWorkspaceRoles: Array<{
   },
   { value: "moderator", label: "Kiểm duyệt", description: "Xử lý nội dung chờ duyệt và cảnh báo." },
   { value: "member", label: "Thành viên", description: "Vai trò tương thích, chỉ có quyền đọc." },
-  { value: "admin", label: "Quản trị", description: "Quản lý doanh nghiệp và toàn bộ hoạt động." },
+  {
+    value: "admin",
+    label: "Quản trị",
+    description: "Quản lý không gian làm việc và toàn bộ hoạt động.",
+  },
 ];

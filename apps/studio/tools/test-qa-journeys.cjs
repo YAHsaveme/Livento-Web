@@ -154,7 +154,7 @@ const jwt = () =>
         if (p.endsWith("/tenants/workspaces/"))
           return ok([
             { id: "tenant-fixture", name: "Workspace fixture" },
-            { id: tenantB, name: "Doanh nghiệp B" },
+            { id: tenantB, name: "Không gian làm việc B" },
           ]);
         if (p.endsWith("/billing/checkout")) {
           assert.ok(p.includes(tenantB), "checkout must purchase for selected workspace B");
@@ -291,18 +291,18 @@ const jwt = () =>
       await page.goto(origin + "/thanh-toan?plan=qa", { waitUntil: "networkidle" });
       await page.getByRole("button", { name: "Thử tải lại thanh toán", exact: true }).waitFor();
       assert.equal(
-        await page.getByRole("button", { name: "Tạo doanh nghiệp và tiếp tục" }).count(),
+        await page.getByRole("button", { name: "Tạo không gian làm việc và tiếp tục" }).count(),
         0,
       );
       workspacesDown = false;
       await page.getByRole("button", { name: "Thử tải lại thanh toán", exact: true }).click();
-      await page.getByLabel("Doanh nghiệp thanh toán").waitFor();
+      await page.getByLabel("Không gian làm việc thanh toán").waitFor();
       // Retry after a lost checkout response keeps the same attempt and workspace.
       await page.goto(origin + `/thanh-toan?plan=topup-qa&workspace=${tenantB}`, {
         waitUntil: "networkidle",
       });
       await page.getByRole("heading", { name: "Xác nhận mua thêm phút" }).waitFor();
-      assert.equal(await page.getByLabel("Doanh nghiệp thanh toán").inputValue(), tenantB);
+      assert.equal(await page.getByLabel("Không gian làm việc thanh toán").inputValue(), tenantB);
       await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).click();
       await page.getByRole("alert").waitFor();
       await page.getByRole("button", { name: /Thanh toán.*qua PayOS/ }).click();
@@ -336,7 +336,7 @@ const jwt = () =>
         "stale-order notice must not overflow horizontally",
       );
       // The warning is bound to workspace A/plan: switching workspace discards it.
-      await page.getByLabel("Doanh nghiệp thanh toán").selectOption("tenant-fixture");
+      await page.getByLabel("Không gian làm việc thanh toán").selectOption("tenant-fixture");
       await page.getByText("Đơn đã tạo:", { exact: false }).waitFor({ state: "detached" });
       staleCheckout = false;
       // Result page: ?status=cancel with a still-pending order keeps the key; a paid order frees it.
@@ -394,12 +394,14 @@ const jwt = () =>
         }),
       );
       await page.goto(origin + "/studio?empty=1", { waitUntil: "networkidle" });
-      await page.getByRole("heading", { name: "Tạo doanh nghiệp đầu tiên" }).waitFor();
-      await page.getByLabel("Tên doanh nghiệp", { exact: true }).fill("Workspace mới");
+      await page.getByRole("heading", { name: "Tạo không gian làm việc đầu tiên" }).waitFor();
+      await page.getByLabel("Tên không gian làm việc", { exact: true }).fill("Workspace mới");
       await page.evaluate(() => sessionStorage.removeItem("qa-create-calls"));
       await Promise.all([
-        page.getByRole("heading", { name: "Đang chuẩn bị doanh nghiệp của bạn…" }).waitFor(),
-        page.getByRole("button", { name: "Tạo doanh nghiệp và tiếp tục", exact: true }).dblclick(),
+        page.getByRole("heading", { name: "Đang chuẩn bị không gian làm việc của bạn…" }).waitFor(),
+        page
+          .getByRole("button", { name: "Tạo không gian làm việc và tiếp tục", exact: true })
+          .dblclick(),
       ]);
       assert.equal(await page.getByLabel("Tên người dẫn AI", { exact: true }).count(), 0);
       await page.getByRole("heading", { name: "Các nền tảng livestream" }).waitFor();

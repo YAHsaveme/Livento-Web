@@ -24,7 +24,7 @@ export function WorkspaceSummary({
   }
 
   return (
-    <Panel title="Doanh nghiệp và nhóm làm việc" icon={Globe2}>
+    <Panel title="Không gian làm việc và nhóm làm việc" icon={Globe2}>
       <form
         className="inline-controls workspace-create"
         onSubmit={(event) => {
@@ -36,8 +36,8 @@ export function WorkspaceSummary({
           value={name}
           onChange={(event) => setName(event.target.value)}
           maxLength={120}
-          placeholder="Tên doanh nghiệp hoặc nhóm"
-          aria-label="Tên doanh nghiệp hoặc nhóm"
+          placeholder="Tên không gian hoặc nhóm"
+          aria-label="Tên không gian làm việc hoặc nhóm"
         />
         <ActionButton
           icon={Plus}

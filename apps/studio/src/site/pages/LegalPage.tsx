@@ -66,7 +66,7 @@ const content = {
     sections: [
       [
         "Tài khoản và không gian làm việc",
-        "Người dùng chịu trách nhiệm cung cấp thông tin chính xác, bảo vệ thông tin đăng nhập và chỉ mời thành viên có thẩm quyền vào không gian làm việc doanh nghiệp.",
+        "Người dùng chịu trách nhiệm cung cấp thông tin chính xác, bảo vệ thông tin đăng nhập và chỉ mời thành viên có thẩm quyền vào không gian làm việc.",
       ],
       [
         "Nội dung và dữ liệu sản phẩm",

@@ -11,6 +11,7 @@ import type {
   StreamSession,
 } from "../../types";
 import { isTrustedOAuthURL } from "./support";
+import { facebookConnectionError } from "../facebook/connectionErrors";
 
 interface PlatformsContext {
   reloadCatalog: () => void;
@@ -114,7 +115,14 @@ export function createPlatformsActions(context: PlatformsContext) {
     await runAction(
       `platform-connect-${platform}`,
       `Mở trang kết nối ${platformLabel(platform)}`,
-      () => api.buildPlatformAuthorizationURL(activeTenantID, platform),
+      async () => {
+        try {
+          return await api.buildPlatformAuthorizationURL(activeTenantID, platform);
+        } catch (error) {
+          if (platform === "facebook") throw new Error(facebookConnectionError(error));
+          throw error;
+        }
+      },
       (authorization) => {
         if (!isTrustedOAuthURL(authorization.authorization_url, platform)) {
           throw new Error(`Địa chỉ ủy quyền ${platformLabel(platform)} không thuộc miền tin cậy.`);
@@ -159,7 +167,7 @@ export function createPlatformsActions(context: PlatformsContext) {
   async function disconnectPlatformConnection(connectionID: string) {
     if (
       !window.confirm(
-        `Ngắt tài khoản ${platformLabel(selectedPlatform)} khỏi doanh nghiệp này? Bạn sẽ cần cấp quyền lại để sử dụng.`,
+        `Ngắt tài khoản ${platformLabel(selectedPlatform)} khỏi không gian làm việc này? Bạn sẽ cần cấp quyền lại để sử dụng.`,
       )
     )
       return;

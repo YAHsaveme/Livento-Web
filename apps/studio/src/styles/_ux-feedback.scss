@@ -21,6 +21,22 @@
     text-decoration: underline;
   }
 }
+@media (max-width: 700px) {
+  .action-toast {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .action-toast > span {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .action-toast > button {
+    flex: 1 1 auto;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
 .support-dock.support-dock-compact:not(.livento-assistant) {
   left: 12px;
   right: auto;

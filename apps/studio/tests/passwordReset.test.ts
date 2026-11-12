@@ -5,10 +5,34 @@ import {
   meetsServerPasswordRule,
   resetFailureMessage,
   validateResetForm,
+  readableAuthError,
 } from "@livento/web-contract";
 
 const fail = (status: number) => Object.assign(new Error("English server text"), { status });
 const ok = { code: "123456", password: "New-Password-2026!", confirmation: "New-Password-2026!" };
+
+test("auth failures never expose server text and preserve specific status guidance", () => {
+  const expected = new Map([
+    [401, "Email hoặc mật khẩu chưa chính xác."],
+    [409, "Email này đã được sử dụng."],
+    [429, "Bạn thử quá nhiều lần. Hãy đợi một lúc rồi thử lại."],
+    [403, "Bạn chưa có quyền thực hiện yêu cầu này. Hãy đăng nhập lại hoặc liên hệ Livento."],
+    [400, "Thông tin chưa hợp lệ. Hãy kiểm tra lại thông tin đã nhập."],
+    [422, "Thông tin chưa hợp lệ. Hãy kiểm tra lại thông tin đã nhập."],
+  ]);
+  for (const [status, message] of expected) {
+    assert.equal(readableAuthError(fail(status)), message);
+    assert.equal(readableAuthError(new Error(`HTTP ${status}: English server text`)), message);
+    assert.equal(readableAuthError({ status, message: "English server text" }), message);
+  }
+  assert.equal(
+    readableAuthError(new TypeError("Failed to fetch")),
+    "Chưa thể kết nối. Hãy kiểm tra mạng rồi thử lại.",
+  );
+  assert.equal(readableAuthError({ code: "LOGIN_THROTTLED" }), expected.get(429));
+  for (const error of [new Error("Unknown English error"), "English failure", null, fail(500)])
+    assert.equal(readableAuthError(error), "Không thể hoàn tất yêu cầu. Vui lòng thử lại.");
+});
 
 test("password rule mirrors the server: runes and three of four groups", () => {
   assert.equal(meetsServerPasswordRule("abcdefghijkl"), false); // 12 chars, 1 group
