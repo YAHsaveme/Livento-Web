@@ -81,6 +81,9 @@
 }
 
 .platform-catalog-copy strong {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-size: 14px;
 }
 .platform-catalog-copy small {
@@ -143,6 +146,7 @@
 
 .platform-account-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
@@ -154,6 +158,7 @@
 
 .platform-account-row > span:first-child {
   display: grid;
+  flex: 1 1 220px;
   gap: 3px;
   min-width: 0;
 }
@@ -166,6 +171,7 @@
 }
 .platform-account-actions {
   display: flex;
+  flex: 0 1 auto;
   flex-wrap: wrap;
   gap: 8px;
 }
@@ -175,8 +181,12 @@
     align-items: stretch;
     flex-direction: column;
   }
+  .platform-account-row > span:first-child {
+    flex-basis: auto;
+  }
   .platform-account-actions > button {
     flex: 1 1 140px;
+    min-height: 44px;
   }
 }
 

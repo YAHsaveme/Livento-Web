@@ -110,7 +110,7 @@ export function TikTokOAuthCallbackPage() {
         <div className="auth-success">
           <LogIn size={28} />
           <h2>Đăng nhập để hoàn tất</h2>
-          <p>Vui lòng đăng nhập trước khi gắn tài khoản TikTok vào doanh nghiệp của bạn.</p>
+          <p>Vui lòng đăng nhập trước khi gắn tài khoản TikTok vào không gian làm việc của bạn.</p>
           <a
             className="site-button site-button-primary"
             href={`/dang-nhap?returnTo=${encodeURIComponent(returnPath)}`}

@@ -119,7 +119,7 @@ export function StudioKolStep({
                       {selected ? <Check size={16} /> : <Plus size={16} />}
                     </span>
                   </span>
-                  <small>{host.description || "Người dẫn AI của doanh nghiệp"}</small>
+                  <small>{host.description || "Người dẫn AI của không gian làm việc"}</small>
                   <span className={hasConfig ? "studio-readiness ready" : "studio-readiness"}>
                     {primary ? "Đang chọn" : hasConfig ? "Sẵn sàng" : "Cần cấu hình"}
                   </span>
@@ -132,7 +132,7 @@ export function StudioKolStep({
         <div className="studio-step-empty">
           <Bot size={28} />
           <h2>Chưa có người dẫn AI</h2>
-          <p>Chưa có hồ sơ người dẫn. Hãy nhờ chủ sở hữu kiểm tra thiết lập doanh nghiệp.</p>
+          <p>Chưa có hồ sơ người dẫn. Hãy nhờ chủ sở hữu kiểm tra thiết lập không gian làm việc.</p>
           <button type="button" className="studio-secondary-button" onClick={onManageHosts}>
             Quản lý người dẫn AI
           </button>

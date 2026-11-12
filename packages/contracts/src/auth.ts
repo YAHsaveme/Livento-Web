@@ -12,11 +12,24 @@ export function passwordStrength(password: string) {
 }
 
 export function readableAuthError(error: unknown) {
-  if (error instanceof Error) {
-    if (error.message.includes("401")) return "Email hoặc mật khẩu chưa chính xác.";
-    if (error.message.includes("409")) return "Email này đã được sử dụng.";
-    return error.message;
-  }
+  const details = error && typeof error === "object" ? error : {};
+  const message = "message" in details ? String(details.message) : String(error ?? "");
+  const code = "code" in details ? String(details.code) : "";
+  const status =
+    "status" in details
+      ? Number(details.status)
+      : Number(message.match(/\b(400|401|403|409|422|429)\b/)?.[1]);
+  const text = `${code} ${message}`.toLowerCase();
+  if (status === 429 || /rate.?limit|too many|throttl/.test(text))
+    return "Bạn thử quá nhiều lần. Hãy đợi một lúc rồi thử lại.";
+  if (status === 401) return "Email hoặc mật khẩu chưa chính xác.";
+  if (status === 409) return "Email này đã được sử dụng.";
+  if (status === 403 || /forbidden|access.denied/.test(text))
+    return "Bạn chưa có quyền thực hiện yêu cầu này. Hãy đăng nhập lại hoặc liên hệ Livento.";
+  if (status === 400 || status === 422 || /validation|invalid.input/.test(text))
+    return "Thông tin chưa hợp lệ. Hãy kiểm tra lại thông tin đã nhập.";
+  if (/network|failed to fetch|fetch failed|load failed|timeout|kết nối|mất mạng/.test(text))
+    return "Chưa thể kết nối. Hãy kiểm tra mạng rồi thử lại.";
   return "Không thể hoàn tất yêu cầu. Vui lòng thử lại.";
 }
 

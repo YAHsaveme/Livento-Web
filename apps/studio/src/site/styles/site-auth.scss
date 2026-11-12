@@ -351,3 +351,31 @@
   border: 3px solid rgba(92, 225, 230, 0.35);
   border-radius: 50%;
 }
+
+@media (max-width: 700px) {
+  .auth-root .site-button,
+  .auth-panel button {
+    min-height: 44px;
+  }
+  .auth-footer a,
+  .auth-success a,
+  .auth-back-link,
+  .auth-legal-links a,
+  .auth-check a,
+  .auth-form-options > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .auth-terms input {
+    margin-top: 14px;
+  }
+  .password-input button {
+    right: 1px;
+    width: 44px;
+    height: 44px;
+  }
+  .password-input input {
+    padding-right: 52px;
+  }
+}

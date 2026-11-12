@@ -8,6 +8,7 @@ import { byokAvatarFlag } from "./features/avatar-connections/adapter";
 import { customerApi } from "./customer/api";
 import { CreditChip } from "./components/CreditChip";
 import { CreditSessionSummary } from "./components/CreditSessionSummary";
+import { needsTrialMinutes } from "./components/creditState";
 import { AccountControls, openWorkspace } from "./components/AccountControls";
 import { WorkspaceOnboarding } from "./components/WorkspaceOnboarding";
 import { NotificationInbox } from "./features/notifications/NotificationInbox";
@@ -224,7 +225,7 @@ function App() {
     return (
       <main className="studio-gate">
         <section>
-          <h1>Không có quyền vận hành doanh nghiệp</h1>
+          <h1>Không có quyền vận hành không gian làm việc</h1>
           <p>Mã quản trị hệ thống chỉ được dùng trong bảng theo dõi nội bộ.</p>
         </section>
       </main>
@@ -664,7 +665,7 @@ function MerchantApp() {
       {
         label: "Phiên đang trực tiếp",
         value: String(liveCount),
-        change: `${streams.length} phiên của doanh nghiệp`,
+        change: `${streams.length} phiên của không gian làm việc`,
         tone: liveCount > 0 ? "good" : "info",
       },
       {
@@ -698,14 +699,23 @@ function MerchantApp() {
     activeTenantID,
     selectedStream.id,
   );
-  const [creditPlan, setCreditPlan] = useState<{ tenantID: string; free: boolean } | null>(null);
+  const [creditPlan, setCreditPlan] = useState<{
+    tenantID: string;
+    free: boolean;
+    active: boolean;
+  } | null>(null);
   useEffect(() => {
     if (!activeTenantID || !["ready", "setup"].includes(studioPhase)) return;
     let current = true;
     void customerApi
       .getEntitlements(activeTenantID)
       .then((plan) => {
-        if (current) setCreditPlan({ tenantID: activeTenantID, free: plan.plan_code === "free" });
+        if (current)
+          setCreditPlan({
+            tenantID: activeTenantID,
+            free: plan.plan_code === "free",
+            active: plan.plan_code !== "free" && plan.status === "active",
+          });
       })
       .catch(() => {
         if (current) setCreditPlan(null);
@@ -1593,7 +1603,7 @@ function MerchantApp() {
       window.location.reload();
     } catch {
       setFirstRunError(
-        "Chưa thể chuẩn bị doanh nghiệp của bạn. Vui lòng kiểm tra kết nối rồi bấm Thử lại. Phần đã chuẩn bị sẽ được giữ lại.",
+        "Chưa thể chuẩn bị không gian làm việc của bạn. Vui lòng kiểm tra kết nối rồi bấm Thử lại. Phần đã chuẩn bị sẽ được giữ lại.",
       );
       firstRunLock.current = false;
       setFirstRunBusy(false);
@@ -2138,7 +2148,16 @@ function MerchantApp() {
         showMediaOrders={mediaOrders.enabled}
       />
       <div className="app-main">
-        <ActionToast message={toast} error={toastError} onClose={() => setToast("")} />
+        <ActionToast
+          message={toast}
+          error={toastError}
+          onClose={() => setToast("")}
+          onRetry={
+            toastError && toast.startsWith("Mở trang kết nối Facebook")
+              ? () => void connectPlatform("facebook")
+              : undefined
+          }
+        />
         {usageGate === "on" && (
           <StudioAnalyticsConsent
             mode="prompt"
@@ -2250,6 +2269,20 @@ function MerchantApp() {
             }
           >
             {activeModule !== "live-studio" && <ModuleHeader module={activeModuleMeta} />}
+            {["live-studio", "command", "stream"].includes(activeModule) &&
+              !["live", "paused", "ending", "ended", "failed"].includes(selectedStream.status) &&
+              needsTrialMinutes(
+                liveCredit,
+                creditPlan?.tenantID === activeTenantID ? creditPlan.active : null,
+              ) && (
+                <div className="policy-copy trial-notice" role="status">
+                  <p>
+                    Không gian làm việc của bạn chưa có phút live. Liên hệ Livento để nhận gói dùng
+                    thử.
+                  </p>
+                  <a href="/lien-he">Liên hệ Livento</a>
+                </div>
+              )}
             {["live-studio", "command", "stream"].includes(activeModule) && (
               <CreditSessionSummary state={liveCredit} stream={selectedStream} />
             )}

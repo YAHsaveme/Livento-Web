@@ -1,6 +1,15 @@
 import { formatCredit } from "@livento/web-contract";
 import type { LiveCreditState } from "../types";
 
+export function needsTrialMinutes(state: LiveCreditState, hasActivePlan: boolean | null) {
+  return (
+    hasActivePlan === false &&
+    state.kind === "ready" &&
+    state.summary.balance_ms !== null &&
+    state.summary.balance_ms <= 0
+  );
+}
+
 export function creditPresentation(state: LiveCreditState) {
   if (state.kind === "loading")
     return { tone: "loading", amount: "", message: "Đang tải số dư phút live" };

@@ -305,8 +305,8 @@ export function PlatformPanel({
             dung cần thiết để tư vấn và không nhìn thấy thông tin nhạy cảm.
           </p>
           <p className="policy-copy">
-            Những nền tảng cần phê duyệt sẽ chỉ được bật sau khi tài khoản của doanh nghiệp đáp ứng
-            đầy đủ yêu cầu.
+            Những nền tảng cần phê duyệt sẽ chỉ được bật sau khi tài khoản của không gian làm việc
+            đáp ứng đầy đủ yêu cầu.
           </p>
         </Panel>
       </div>

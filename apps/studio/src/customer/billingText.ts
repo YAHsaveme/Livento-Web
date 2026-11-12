@@ -101,7 +101,7 @@ export function checkoutErrorText(error: unknown): string {
       return "Chưa xác nhận được khoản thanh toán. Bạn vui lòng thử lại sau ít phút.";
     }
     if (error.status === 403 || error.code === "FORBIDDEN") {
-      return "Tài khoản của bạn chưa có quyền thanh toán cho doanh nghiệp này.";
+      return "Tài khoản của bạn chưa có quyền thanh toán cho không gian làm việc này.";
     }
     if (error.status === 401) {
       return "Phiên đăng nhập đã hết hạn. Bạn vui lòng đăng nhập lại.";

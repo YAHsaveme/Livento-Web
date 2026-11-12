@@ -106,7 +106,7 @@ export function StudioContentStep({
           detail={
             ready
               ? `${productCount} sản phẩm, ${phases.length} phần nội dung`
-              : "LIVENTO sẽ chỉ dùng dữ liệu đã được doanh nghiệp duyệt"
+              : "LIVENTO sẽ chỉ dùng dữ liệu đã được không gian làm việc duyệt"
           }
           ready={ready}
         />

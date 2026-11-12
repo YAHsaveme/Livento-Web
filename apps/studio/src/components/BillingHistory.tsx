@@ -196,7 +196,7 @@ export function BillingHistory({
         </button>
         {canExportWorkspace && (
           <>
-            <h3>Dữ liệu doanh nghiệp</h3>
+            <h3>Dữ liệu không gian làm việc</h3>
             <p>
               Xuất danh mục sản phẩm, biến thể, thông tin sản phẩm, kịch bản đã lưu và danh sách
               phiên. Không bao gồm tệp media hay dữ liệu riêng của thành viên khác. Dữ liệu được đọc
@@ -207,7 +207,7 @@ export function BillingHistory({
               disabled={downloading}
               onClick={() => void exportData(() => exportWorkspaceData(tenantID))}
             >
-              Xuất dữ liệu doanh nghiệp
+              Xuất dữ liệu không gian làm việc
             </button>
           </>
         )}

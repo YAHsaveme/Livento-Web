@@ -104,7 +104,7 @@ export function ProductPage() {
           <div className="role-grid">
             <article>
               <Users size={22} />
-              <strong>Quản trị doanh nghiệp</strong>
+              <strong>Quản trị không gian làm việc</strong>
               <p>
                 Quản lý thành viên, quyền sử dụng, hạn mức, kết nối nền tảng và lịch sử hoạt động.
               </p>

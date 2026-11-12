@@ -20,7 +20,7 @@ const capabilities = [
   {
     icon: ChartNoAxesCombined,
     title: "Hiểu hiệu quả từng phút",
-    text: "Theo dõi người xem, tương tác, chi phí và ngân sách của từng doanh nghiệp.",
+    text: "Theo dõi người xem, tương tác, chi phí và ngân sách của từng không gian làm việc.",
   },
 ];
 
@@ -63,7 +63,7 @@ export function ProductOverview({ productHref = "/san-pham" }: { productHref?: s
             <div className="console-preview">
               <div className="console-host">
                 <span>Nội dung phiên</span>
-                <strong>Người dẫn AI của doanh nghiệp</strong>
+                <strong>Người dẫn AI của không gian làm việc</strong>
                 <small>Nội dung hiển thị khi phiên được kết nối</small>
               </div>
               <div className="console-audience">

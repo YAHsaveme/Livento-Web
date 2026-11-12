@@ -38,17 +38,19 @@ export function WorkspaceOnboarding() {
       </a>
       <section>
         <ol className="studio-gate-steps" aria-label="Các bước thiết lập">
-          {["Tạo doanh nghiệp", "Kết nối kênh bán", "Tạo phiên livestream"].map((label, index) => (
-            <li key={label} aria-current={index === 0 ? "step" : undefined}>
-              <b>{index + 1}</b>
-              {label}
-            </li>
-          ))}
+          {["Tạo không gian làm việc", "Kết nối kênh bán", "Tạo phiên livestream"].map(
+            (label, index) => (
+              <li key={label} aria-current={index === 0 ? "step" : undefined}>
+                <b>{index + 1}</b>
+                {label}
+              </li>
+            ),
+          )}
         </ol>
-        <h1>Tạo doanh nghiệp đầu tiên</h1>
+        <h1>Tạo không gian làm việc đầu tiên</h1>
         <p>
-          Đặt tên doanh nghiệp, kết nối kênh bán, rồi tạo phiên livestream và chọn avatar, giọng nói
-          cho từng phiên.
+          Đặt tên không gian làm việc, kết nối kênh bán, rồi tạo phiên livestream và chọn avatar,
+          giọng nói cho từng phiên.
         </p>
         <form
           className="studio-gate-form"
@@ -58,9 +60,9 @@ export function WorkspaceOnboarding() {
           }}
         >
           <label>
-            Tên doanh nghiệp
+            Tên không gian làm việc
             <input
-              aria-label="Tên doanh nghiệp"
+              aria-label="Tên không gian làm việc"
               value={name}
               onChange={(e) => setName(e.target.value)}
               maxLength={120}
@@ -68,8 +70,12 @@ export function WorkspaceOnboarding() {
             />
           </label>
           {error && <p role="alert">{error}</p>}
-          <button type="submit" disabled={busy || name.trim().length < 2}>
-            {busy ? "Đang tạo…" : "Tạo doanh nghiệp và tiếp tục"}
+          <button
+            className="studio-gate-primary"
+            type="submit"
+            disabled={busy || name.trim().length < 2}
+          >
+            {busy ? "Đang tạo…" : "Tạo không gian làm việc và tiếp tục"}
           </button>
         </form>
         <AccountControls variant="sidebar" />

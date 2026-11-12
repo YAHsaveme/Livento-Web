@@ -28,9 +28,9 @@ export function FirstRunSetup({
         <h1 id="first-run-title">
           {canCreate
             ? error
-              ? "Chưa thể chuẩn bị doanh nghiệp"
-              : "Đang chuẩn bị doanh nghiệp của bạn…"
-            : "Doanh nghiệp chưa sẵn sàng"}
+              ? "Chưa thể chuẩn bị không gian làm việc"
+              : "Đang chuẩn bị không gian làm việc của bạn…"
+            : "Không gian làm việc chưa sẵn sàng"}
         </h1>
         {canCreate ? (
           error ? (

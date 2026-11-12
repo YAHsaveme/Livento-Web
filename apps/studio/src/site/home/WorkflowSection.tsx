@@ -5,8 +5,8 @@ const workflow = [
   {
     step: "01",
     icon: BookOpenCheck,
-    title: "Tạo doanh nghiệp",
-    text: "Đặt tên doanh nghiệp. LIVENTO tự chuẩn bị để bạn bắt đầu.",
+    title: "Tạo không gian làm việc",
+    text: "Đặt tên không gian làm việc. LIVENTO tự chuẩn bị để bạn bắt đầu.",
   },
   {
     step: "02",

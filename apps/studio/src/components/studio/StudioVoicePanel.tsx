@@ -189,7 +189,8 @@ export function StudioVoicePanel({
 
       {state === "loading" && (
         <p className="studio-voice-status" role="status">
-          <LoaderCircle className="studio-spin" size={15} /> Đang tải giọng của doanh nghiệp...
+          <LoaderCircle className="studio-spin" size={15} /> Đang tải giọng của không gian làm
+          việc...
         </p>
       )}
       {state === "error" && (

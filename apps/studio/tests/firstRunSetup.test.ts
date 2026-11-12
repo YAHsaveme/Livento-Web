@@ -6,6 +6,32 @@ import {
   type FirstRunClient,
 } from "../src/features/studio-actions/firstRun.ts";
 import type { AIHost, AIHostConfig, StreamSession } from "../src/types.ts";
+import { readFileSync } from "node:fs";
+
+test("new-account and workspace forms consistently name the working space", () => {
+  const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+  for (const path of [
+    "../src/components/WorkspaceOnboarding.tsx",
+    "../src/components/FirstRunSetup.tsx",
+    "../src/components/workspace/WorkspaceSummary.tsx",
+    "../src/site/auth/RegisterPage.tsx",
+    "../src/site/billing/CheckoutPage.tsx",
+    "../src/site/home/WorkflowSection.tsx",
+  ]) {
+    const text = source(path);
+    assert.doesNotMatch(text, /doanh nghiệp|Doanh nghiệp/);
+    assert.match(text, /không gian làm việc/);
+  }
+  assert.match(
+    source("../src/components/FirstRunSetup.tsx"),
+    /Đang chuẩn bị không gian làm việc của bạn…/,
+  );
+  const register = source("../src/site/auth/RegisterPage.tsx");
+  assert.match(register, /htmlFor="register-workspace"/);
+  assert.match(register, /id="register-workspace"/);
+  assert.match(register, /livento.pending_workspace_name/);
+  assert.match(register, /Tên không gian làm việc/);
+});
 
 function server(
   initial: { host?: AIHost; config?: AIHostConfig; streams?: number } = {},

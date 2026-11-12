@@ -85,7 +85,7 @@ export function CheckoutPage() {
         setTenantID(selected?.id || (requestedWorkspace ? "" : items[0]?.id || ""));
         if (requestedWorkspace && !selected)
           setError(
-            "Bạn không còn quyền truy cập doanh nghiệp đã chọn. Vui lòng chọn lại doanh nghiệp trước khi thanh toán.",
+            "Bạn không còn quyền truy cập không gian làm việc đã chọn. Vui lòng chọn lại không gian làm việc trước khi thanh toán.",
           );
       } catch (loadError) {
         if (active) setLoadError(checkoutErrorText(loadError));
@@ -217,7 +217,7 @@ export function CheckoutPage() {
           {!loading && !loadError && plan && authenticated === false && (
             <div className="billing-state">
               <strong>Đăng nhập để tiếp tục</strong>
-              <p>Vui lòng đăng nhập để thanh toán cho doanh nghiệp của bạn.</p>
+              <p>Vui lòng đăng nhập để thanh toán cho không gian làm việc của bạn.</p>
               <a className="site-button site-button-primary" href={loginURL}>
                 Đăng nhập <ArrowRight size={17} />
               </a>
@@ -266,9 +266,9 @@ export function CheckoutPage() {
                 </div>
                 {workspaces.length > 0 ? (
                   <label>
-                    <span>Doanh nghiệp thanh toán</span>
+                    <span>Không gian làm việc thanh toán</span>
                     <select value={tenantID} onChange={(event) => setTenantID(event.target.value)}>
-                      {!tenantID && <option value="">Chọn doanh nghiệp</option>}
+                      {!tenantID && <option value="">Chọn không gian làm việc</option>}
                       {workspaces.map((workspace) => (
                         <option key={workspace.id} value={workspace.id}>
                           {workspace.name}
@@ -279,12 +279,12 @@ export function CheckoutPage() {
                 ) : (
                   <form onSubmit={createWorkspace}>
                     <label>
-                      <span>Tên doanh nghiệp</span>
+                      <span>Tên không gian làm việc</span>
                       <input
                         value={workspaceName}
                         onChange={(event) => setWorkspaceName(event.target.value)}
                         maxLength={120}
-                        placeholder="Tên doanh nghiệp của bạn"
+                        placeholder="Tên không gian làm việc của bạn"
                       />
                     </label>
                     <button
@@ -292,7 +292,7 @@ export function CheckoutPage() {
                       type="submit"
                       disabled={submitting}
                     >
-                      <Building2 size={17} /> Tạo doanh nghiệp và tiếp tục
+                      <Building2 size={17} /> Tạo không gian làm việc và tiếp tục
                     </button>
                   </form>
                 )}

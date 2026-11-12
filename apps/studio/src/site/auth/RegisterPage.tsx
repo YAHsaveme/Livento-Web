@@ -30,7 +30,7 @@ export function RegisterPage() {
     if (fullName.trim().length < 2) return setError("Vui lòng nhập họ và tên.");
     if (!validateEmail(email)) return setError("Vui lòng nhập địa chỉ email hợp lệ.");
     if (!joiningWorkspace && workspaceName.trim().length < 2)
-      return setError("Vui lòng nhập tên doanh nghiệp.");
+      return setError("Vui lòng nhập tên không gian làm việc.");
     if (!meetsServerPasswordRule(password)) return setError(passwordRuleMessage);
     if (password !== confirmation) return setError("Mật khẩu xác nhận chưa khớp.");
     if (!accepted) return setError("Bạn cần đồng ý với Điều khoản và Chính sách bảo mật.");
@@ -51,12 +51,12 @@ export function RegisterPage() {
 
   return (
     <AuthShell
-      eyebrow="Tài khoản doanh nghiệp"
+      eyebrow="Bắt đầu với Livento"
       title="Tạo tài khoản LIVENTO"
       description={
         joiningWorkspace
           ? "Tạo tài khoản bằng đúng email đã nhận lời mời."
-          : "Đăng ký tài khoản và thiết lập không gian quản lý đầu tiên."
+          : "Đăng ký tài khoản và thiết lập không gian làm việc đầu tiên."
       }
       footer={
         <p>
@@ -94,12 +94,12 @@ export function RegisterPage() {
         </label>
         {!joiningWorkspace && (
           <label className="auth-field" htmlFor="register-workspace">
-            <span>Tên doanh nghiệp</span>
+            <span>Tên không gian làm việc</span>
             <input
               id="register-workspace"
               value={workspaceName}
               autoComplete="organization"
-              placeholder="Công ty của bạn"
+              placeholder="Không gian làm việc của bạn"
               maxLength={120}
               onChange={(event) => setWorkspaceName(event.target.value)}
               required
