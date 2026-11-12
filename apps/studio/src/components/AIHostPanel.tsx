@@ -5,6 +5,7 @@ import { useState } from "react";
 import { configStatusLabel } from "../labels";
 import type { AIHost, AIHostConfig } from "../types";
 import { ActionButton, ListRow, Panel, StatusPill } from "./common";
+import { usePaged } from "./common/Pager";
 
 export function AIHostPanel({
   canEdit,
@@ -39,6 +40,7 @@ export function AIHostPanel({
 }) {
   const [hostName, setHostName] = useState("");
   const [hostDescription, setHostDescription] = useState("");
+  const pagedConfigs = usePaged(configs, 10, activeHost.id);
 
   function createHost() {
     if (hostName.trim().length < 2) return;
@@ -169,7 +171,7 @@ export function AIHostPanel({
 
       <Panel title="Phiên bản cấu hình" icon={Archive}>
         <div className="list-stack">
-          {configs.map((config) => (
+          {pagedConfigs.rows.map((config) => (
             <ListRow
               key={config.id}
               title={`Phiên bản ${config.version}`}
@@ -179,6 +181,7 @@ export function AIHostPanel({
             />
           ))}
         </div>
+        {pagedConfigs.pager}
       </Panel>
     </div>
   );
