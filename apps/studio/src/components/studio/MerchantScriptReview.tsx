@@ -24,7 +24,7 @@ import type {
   ScriptGeneration,
 } from "../../types";
 import { StatusPill } from "../common";
-import { scriptGateMessage } from "../../features/studio-actions/scriptGateMessages";
+import { gateViolationView } from "../../features/studio-actions/scriptGateMessages";
 import { PART_REPAIR_FAILED } from "../../features/studio-actions/partRepairMessages";
 import {
   BULK_APPROVE_LABEL,
@@ -161,6 +161,7 @@ export function MerchantScriptReview({
   onBind: () => Promise<void>;
 }) {
   const [parts, setParts] = useState<Record<string, ScriptBlock[]>>({});
+  const [retryCounts, setRetryCounts] = useState<Record<string, number>>({});
   const [facts, setFacts] = useState<Record<string, Fact>>({});
   const [progress, setProgress] = useState<ScriptGeneration | null>(null);
   // Bumped to re-read the parts from the preparation after a successful generation.
@@ -194,6 +195,7 @@ export function MerchantScriptReview({
     touched.current = new Set<string>();
     flaggedAtLoad.current = {};
     setParts({});
+    setRetryCounts({});
     setProgress(null);
     setPartNotice("");
     setPartTarget("");
@@ -302,6 +304,29 @@ export function MerchantScriptReview({
     });
   }, [preparation, scope, syncTick]);
 
+  useEffect(() => {
+    setRetryCounts((current) => {
+      const next: Record<string, number> = {};
+      for (const [productID, blocks] of Object.entries(parts)) {
+        const item = preparation?.items[productID];
+        if (!item || item.state === "APPROVED") continue;
+        for (const block of blocks) {
+          if (block.segmentIndex === undefined) continue;
+          const key = `${productID}:${block.segmentIndex}`;
+          const flagged =
+            (item.state === "GATE_FAILED" &&
+              item.gate?.violations?.some(
+                (violation) => violation.segment_index === block.segmentIndex,
+              )) ||
+            partStatus(block, serverPartFor(block, item.current_version?.parts)).kind ===
+              "attention";
+          if (flagged && current[key]) next[key] = current[key];
+        }
+      }
+      return Object.keys(current).length === Object.keys(next).length ? current : next;
+    });
+  }, [parts, preparation]);
+
   // The Runtime only writes parts for products that have no text yet. To replace existing text the
   // preparation is started over, so the new script is written for every product.
   const hasText = Object.values(parts).some(
@@ -368,6 +393,10 @@ export function MerchantScriptReview({
     setIntentFor("");
     setPartNotice("Đang tạo lại phần này. Các phần còn lại được giữ.");
     try {
+      if (!intent) {
+        const key = `${productID}:${block.segmentIndex}`;
+        setRetryCounts((current) => ({ ...current, [key]: (current[key] || 0) + 1 }));
+      }
       const next = await onRegeneratePart(
         productID,
         block.segmentIndex,
@@ -569,8 +598,13 @@ export function MerchantScriptReview({
     : null;
   const jumpToPart = (productID: string, partIndex: number) => {
     const heading = document.getElementById(`script-part-${productID}-${partIndex}`);
-    heading?.scrollIntoView({ block: "center" });
-    heading?.focus();
+    const group = heading?.closest("details");
+    if (group) group.open = true;
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({
+      block: "center",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
   };
   const openIDs = productIDs.filter((id) => preparation.items[id]?.state !== "APPROVED");
   const approvalInfo = productIDs.map((id) =>
@@ -743,6 +777,27 @@ export function MerchantScriptReview({
         const fact = facts[productID];
         const violations = item?.gate?.violations || [];
         const list = parts[productID]?.length ? parts[productID] : [{ text: "" }];
+        const failedViolations = state === "GATE_FAILED" ? violations : [];
+        const partViolations = (block: ScriptBlock) =>
+          block.segmentIndex === undefined
+            ? []
+            : failedViolations.filter(
+                (violation) => violation.segment_index === block.segmentIndex,
+              );
+        const generalViolations = failedViolations.filter(
+          (violation) =>
+            violation.segment_index == null ||
+            !list.some((block) => block.segmentIndex === violation.segment_index),
+        );
+        const failedPartIndexes = list.flatMap((block, index) =>
+          partViolations(block).length > 0 ? [index] : [],
+        );
+        const headingFor = (index: number) =>
+          partHeading(
+            index + 1,
+            partLabel(productIndex, productIDs.length, index, list.length),
+            list.length <= 1,
+          );
         const locked = !canOperate || busy || rewriting || state === "APPROVED";
         const serverParts = item?.current_version?.parts;
         if (
@@ -766,11 +821,12 @@ export function MerchantScriptReview({
           const status: PartStatus =
             state === "APPROVED" && raw.kind === "attention" ? { kind: "original" } : raw;
           const headingID = `script-part-${productID}-${partIndex}`;
-          const heading = partHeading(
-            partIndex + 1,
-            partLabel(productIndex, productIDs.length, partIndex, list.length),
-            list.length <= 1,
-          );
+          const heading = headingFor(partIndex);
+          const localViolations = partViolations(block);
+          const violationID = `violations-${productID}-${partIndex}`;
+          const retryKey = `${productID}:${block.segmentIndex}`;
+          const retries = retryCounts[retryKey] || 0;
+          const stillFlagged = localViolations.length > 0 || status.kind === "attention";
           const targetBusy = rewriting && partTarget === `${productID}:${block.segmentIndex}`;
           return (
             <div
@@ -785,6 +841,9 @@ export function MerchantScriptReview({
                   {heading}
                 </h4>
                 <PartBadge status={status} />
+                {localViolations.length > 0 && (
+                  <span className="merchant-script-part-fix">Cần sửa</span>
+                )}
               </div>
               {status.kind === "attention" && (
                 <div className="merchant-script-part-note">
@@ -807,23 +866,48 @@ export function MerchantScriptReview({
                 <textarea
                   value={block.text}
                   rows={Math.min(12, Math.max(4, block.text.split("\n").length + 2))}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    setRetryCounts((current) => {
+                      if (!current[retryKey]) return current;
+                      const next = { ...current };
+                      delete next[retryKey];
+                      return next;
+                    });
                     edit(productID, (current) => {
                       const next = [...current];
                       next[partIndex] = { ...next[partIndex], text: event.target.value };
                       return next;
-                    })
-                  }
-                  aria-invalid={state === "GATE_FAILED" || undefined}
+                    });
+                  }}
+                  aria-invalid={localViolations.length > 0 || undefined}
                   aria-busy={targetBusy || undefined}
-                  aria-describedby={
-                    state === "GATE_FAILED" && violations.length > 0
-                      ? `violations-${productID}`
-                      : undefined
-                  }
+                  aria-describedby={localViolations.length > 0 ? violationID : undefined}
                   disabled={locked}
                 />
               </label>
+              {localViolations.length > 0 && (
+                <ul className="merchant-script-part-violations" role="alert" id={violationID}>
+                  {localViolations.map((violation, index) => {
+                    const view = gateViolationView(violation);
+                    return (
+                      <li key={index}>
+                        {view.text}
+                        {view.snippet && (
+                          <span className="merchant-script-violation-snippet">
+                            Đoạn bị báo: <q>{view.snippet}</q>
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {retries >= 3 && stillFlagged && (
+                <p className="merchant-script-part-retry" role="status">
+                  Bạn đã tạo lại phần này {retries} lần mà chưa đạt. Hãy tự sửa trực tiếp trong
+                  khung này (xóa hoặc viết lại câu bị báo), rồi bấm Kiểm tra.
+                </p>
+              )}
               {partTarget === `${productID}:${block.segmentIndex}` && partNotice && (
                 <p className="merchant-script-part-notice">{partNotice}</p>
               )}
@@ -993,16 +1077,32 @@ export function MerchantScriptReview({
                 Thêm phần
               </button>
             )}
-            {state === "GATE_FAILED" && violations.length > 0 && (
-              <ul
-                className="merchant-script-violations"
-                role="alert"
-                id={`violations-${productID}`}
-              >
-                {violations.map((violation, index) => (
-                  <li key={index}>{scriptGateMessage(violation.rule_id)}</li>
+            {failedPartIndexes.length > 0 && (
+              <p className="merchant-script-fix-links">
+                Cần sửa ở:{" "}
+                {failedPartIndexes.map((index, position) => (
+                  <span key={index}>
+                    {position > 0 && ", "}
+                    <button type="button" onClick={() => jumpToPart(productID, index)}>
+                      {headingFor(index)}
+                    </button>
+                  </span>
                 ))}
-              </ul>
+              </p>
+            )}
+            {generalViolations.length > 0 && (
+              <div>
+                <p>Lỗi chung của sản phẩm</p>
+                <ul
+                  className="merchant-script-violations"
+                  role="alert"
+                  id={`violations-${productID}`}
+                >
+                  {generalViolations.map((violation, index) => (
+                    <li key={index}>{gateViolationView(violation).text}</li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
         );

@@ -1,6 +1,50 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { scriptGateMessage } from "../src/features/studio-actions/scriptGateMessages.ts";
+import {
+  gateViolationView,
+  scriptGateMessage,
+} from "../src/features/studio-actions/scriptGateMessages.ts";
+
+test("gate violations show the first quoted price or number with a Vietnamese explanation", () => {
+  for (const [rule_id, message, snippet] of [
+    ["CLAIM_PRICE", "Price '299.000d' is not among the authoritative product prices.", "299.000d"],
+    ["CLAIM_FACTUAL", "Number '12 gio' contradicts the approved claim.", "12 gio"],
+  ]) {
+    assert.deepEqual(gateViolationView({ rule_id, message }), {
+      text: scriptGateMessage(rule_id),
+      snippet,
+    });
+  }
+});
+
+test("gate snippets handle Python repr delimiters, escaped quotes and surrounding space", () => {
+  for (const [message, expected] of [
+    [`Claim ' a "b" c ' is not allowed; 'later' is ignored.`, `a "b" c`],
+    [`Claim " a 'b' c " is not allowed.`, "a 'b' c"],
+    [String.raw`Claim ' a \'b\' c ' is not allowed.`, "a 'b' c"],
+    [String.raw`Claim " a \"b\" c " is not allowed.`, `a "b" c`],
+  ]) {
+    const snippet = gateViolationView({ message, rule_id: "CLAIM_FACTUAL" }).snippet;
+    assert.equal(snippet, expected);
+  }
+});
+
+test("gate snippets are absent for missing, unquoted, unclosed or blank messages", () => {
+  for (const message of [undefined, "No approved claim", "Claim 'unfinished", "Claim '  '"]) {
+    assert.deepEqual(gateViolationView({ message }), {
+      text: scriptGateMessage(),
+      snippet: null,
+    });
+  }
+});
+
+test("gate snippets cap long quoted text at 120 characters including the ellipsis", () => {
+  assert.equal(
+    gateViolationView({ message: `'${"a".repeat(121)}'` }).snippet,
+    `${"a".repeat(119)}…`,
+  );
+  assert.equal(gateViolationView({ message: `'${"a".repeat(120)}'` }).snippet, "a".repeat(120));
+});
 
 test("script errors name the failed check in Vietnamese and keep unknown codes bounded", () => {
   assert.match(scriptGateMessage("CLAIM_PRICE"), /Giá.*chưa khớp/);

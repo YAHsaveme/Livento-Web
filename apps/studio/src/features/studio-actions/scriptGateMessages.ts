@@ -29,3 +29,16 @@ export function scriptGateMessage(ruleID?: string): string {
   const code = ruleID && /^[A-Z_]{1,64}$/.test(ruleID) ? ` (${ruleID})` : "";
   return `Lời thoại chưa đạt một kiểm tra của hệ thống${code}. Soạn lại phần có lỗi rồi kiểm tra lại.`;
 }
+
+export function gateViolationView(violation: { message?: string; rule_id?: string }): {
+  text: string;
+  snippet: string | null;
+} {
+  const match = violation.message?.match(/(["'])((?:\\.|(?!\1)[^\\])*)\1/);
+  const quoted = match?.[2].replace(/\\([\\"'])/g, "$1").trim();
+  const characters = Array.from(quoted || "");
+  return {
+    text: scriptGateMessage(violation.rule_id),
+    snippet: characters.length > 120 ? `${characters.slice(0, 119).join("")}…` : quoted || null,
+  };
+}
