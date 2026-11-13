@@ -77,6 +77,23 @@
   min-width: 640px;
   border-collapse: collapse;
 }
+.products-table tr.is-just-saved {
+  animation: product-saved-highlight 2.5s ease-out;
+}
+@keyframes product-saved-highlight {
+  from {
+    background-color: rgba(52, 211, 153, 0.18);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .products-table tr.is-just-saved {
+    animation: none;
+    background-color: rgba(52, 211, 153, 0.18);
+  }
+}
 .products-table th,
 .products-table td {
   padding: 12px 10px;
