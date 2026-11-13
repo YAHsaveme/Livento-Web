@@ -61,7 +61,27 @@ const parts = legacy
     ? base.map((part, index) => (index === 0 ? { ...part, brief: null } : part))
     : base;
 const item = (list: MerchantScriptPart[], id = "v1") => ({
-  state: approved ? "APPROVED" : "DRAFT",
+  state: approved ? "APPROVED" : query.has("gate") ? "GATE_FAILED" : "DRAFT",
+  // ?gate=1: the check failed. Part 1 has a price and a claim problem, one violation belongs to no part.
+  gate: query.has("gate")
+    ? {
+        violations: [
+          {
+            rule_id: "CLAIM_PRICE",
+            message:
+              "Price '180.000 đ' is not among the authoritative product prices; verify before speaking.",
+            segment_index: 1,
+          },
+          {
+            rule_id: "CLAIM_FACTUAL",
+            message:
+              "Claim 'bảo hành 7 ngày' is not among the authoritative allowed claims; do not state it.",
+            segment_index: 1,
+          },
+          { rule_id: "CLAIM_CONTRADICTION", message: "Conflicting facts.", segment_index: null },
+        ],
+      }
+    : undefined,
   current_version_id: id,
   current_version: {
     id,

@@ -369,6 +369,54 @@
   border: 1px solid rgba(255, 154, 154, 0.4);
   border-radius: 8px;
 }
+.merchant-script-part-violations {
+  margin: 0;
+  padding: 10px 12px 10px 28px;
+  color: var(--soft);
+  background: color-mix(in srgb, #ef4444 10%, transparent);
+  border-left: 3px solid #ef4444;
+  border-radius: 4px;
+}
+.merchant-script-part-violations li + li {
+  margin-top: 8px;
+}
+.merchant-script-violation-snippet {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-style: italic;
+}
+.merchant-script-part-fix {
+  padding: 3px 8px;
+  border: 1px solid #ef4444;
+  border-radius: 4px;
+  color: var(--soft);
+  background: color-mix(in srgb, #ef4444 14%, transparent);
+  font-size: 12px;
+  font-weight: 700;
+}
+.merchant-script-part-retry {
+  margin: 0;
+  color: var(--soft);
+}
+.merchant-script-fix-links {
+  margin: 0;
+  color: var(--soft);
+}
+.merchant-script-fix-links button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
 .merchant-script-tech {
   margin-top: 12px;
   color: var(--muted);
