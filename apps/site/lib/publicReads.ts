@@ -84,7 +84,8 @@ export async function readPublicSession(signal: AbortSignal): Promise<boolean | 
     headers: { "Content-Type": "application/json", "X-Livento-Client": "web" },
     body: "{}",
   });
-  if (response.status === 401) return false;
+  // 401 = expired/unknown cookie; 400 = no refresh cookie at all (a first-time visitor). Both are "signed out".
+  if (response.status === 401 || response.status === 400) return false;
   if (!response.ok) return null;
   const payload = await response.json();
   const token = (payload?.data ?? payload)?.access_token;
