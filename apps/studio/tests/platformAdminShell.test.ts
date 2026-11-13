@@ -289,6 +289,7 @@ async function sessionHarness(initialToken = "operator-a") {
     "fullNavigationItems",
     "window",
     "PlatformReadError",
+    "useAdminNavDrawer",
     `${code}; return shell();`,
   )(
     (_subscribe, read) => read(),
@@ -305,6 +306,7 @@ async function sessionHarness(initialToken = "operator-a") {
     [],
     { matchMedia: () => ({ matches: false }) },
     class extends Error {},
+    () => ({ open: false, modal: false, dismiss: () => {} }),
   );
   const cleanups = effects
     .map((effect) => effect())

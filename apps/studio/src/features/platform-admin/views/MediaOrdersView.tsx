@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { Check, ImageIcon, Inbox, Search, Video, X } from "lucide-react";
+import { fold } from "../AdminNavigation";
 import { MediaOrderNotes } from "./MediaOrderNotes";
 import { AdminState } from "../components/AdminState";
 import { DataTable } from "../components/DataTable";
@@ -10,6 +12,7 @@ import {
   mediaTypeLabels,
   orderActions,
   type MediaFile,
+  type MediaOrderStatus,
   type TeamOrder,
 } from "../mediaOrderContracts";
 import { mediaOrderErrorText, type MediaOrderQuery, type MediaOrdersApi } from "../mediaOrdersApi";
@@ -31,6 +34,78 @@ const kb = (bytes: number) =>
   bytes >= 1 << 20
     ? `${(bytes / (1 << 20)).toFixed(1)} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+type Tone = "info" | "warn" | "success" | "danger" | "neutral";
+const statusTone: Record<MediaOrderStatus, Tone> = {
+  new: "info",
+  in_progress: "info",
+  needs_info: "warn",
+  delivered: "success",
+  redo_in_progress: "warn",
+  refunded: "danger",
+  cancelled: "neutral",
+};
+// Status is always text plus a dot, never colour alone.
+function StatusPill({ status }: { status: MediaOrderStatus }) {
+  return (
+    <span className="platform-admin__status-pill" data-tone={statusTone[status]}>
+      {mediaStatusLabels[status]}
+    </span>
+  );
+}
+// Progress hint derived only from the order status; the API has no per-step timestamps.
+const progressSteps = ["Mới", "Nhận đơn", "Đang làm", "Bàn giao", "Hoàn tất"] as const;
+const progressReached: Partial<Record<MediaOrderStatus, number>> = {
+  new: 0,
+  in_progress: 2,
+  needs_info: 2,
+  redo_in_progress: 2,
+  delivered: 3,
+};
+const progressHint: Partial<Record<MediaOrderStatus, string>> = {
+  new: "Chưa ai nhận đơn.",
+  needs_info: "Đang chờ khách bổ sung thông tin.",
+  redo_in_progress: "Đang làm lại sau yêu cầu sửa lỗi của khách.",
+  delivered: "Đã giao; bước Hoàn tất chưa được hệ thống ghi nhận riêng.",
+};
+function OrderProgress({ status }: { status: MediaOrderStatus }) {
+  const reached = progressReached[status];
+  if (reached === undefined)
+    return (
+      <p className="platform-admin__progress-closed" role="note">
+        Đơn đã đóng ({mediaStatusLabels[status].toLowerCase()}), không còn tiến độ xử lý.
+      </p>
+    );
+  return (
+    <section className="platform-admin__progress" aria-label="Tiến độ xử lý theo trạng thái đơn">
+      <h4>Tiến độ xử lý</h4>
+      <ol>
+        {progressSteps.map((step, index) => {
+          const state = index < reached ? "done" : index === reached ? "current" : "todo";
+          return (
+            <li
+              key={step}
+              data-state={state}
+              aria-current={state === "current" ? "step" : undefined}
+            >
+              <span className="platform-admin__progress-dot" aria-hidden="true">
+                {state === "done" ? <Check size={14} strokeWidth={3} /> : index + 1}
+              </span>
+              <span>{step}</span>
+              <span className="platform-admin__sr-only">
+                {state === "done"
+                  ? " (đã qua)"
+                  : state === "current"
+                    ? " (bước hiện tại)"
+                    : " (chưa tới)"}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      {progressHint[status] ? <p>{progressHint[status]}</p> : null}
+    </section>
+  );
+}
 // Cờ rủi ro server đã tính (form.risk_flags) hiện dạng chip; không có cờ thì không hiện gì.
 function RiskChips({ form }: { form: Record<string, unknown> }) {
   const chips = riskChips(form);
@@ -89,6 +164,12 @@ export function MediaOrdersView({
   const [offset, setOffset] = useState(0);
   const [reload, setReload] = useState(0);
   const [selected, setSelected] = useState("");
+  const [search, setSearch] = useState("");
+  const opener = useRef<HTMLElement | null>(null);
+  const closeDetail = () => {
+    setSelected("");
+    window.requestAnimationFrame(() => opener.current?.focus());
+  };
   const query: MediaOrderQuery = {
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.type ? { order_type: filters.type as "photo" | "video" } : {}),
@@ -106,138 +187,236 @@ export function MediaOrdersView({
     setFilters({ ...filters, ...patch });
     setOffset(0);
   };
+  const needle = fold(search.trim());
+  const orders =
+    state.kind === "ready" && needle
+      ? state.data.orders.filter((order) =>
+          fold(
+            [
+              order.code,
+              mediaTypeLabels[order.order_type],
+              mediaStatusLabels[order.status],
+              unitLabel(order),
+            ].join(" "),
+          ).includes(needle),
+        )
+      : state.kind === "ready"
+        ? state.data.orders
+        : [];
+  // Counts of the page that is on screen only; the API gives no system-wide totals per status.
+  const tally =
+    state.kind === "ready"
+      ? mediaOrderStatuses
+          .map(
+            (status) =>
+              [status, state.data.orders.filter((o) => o.status === status).length] as const,
+          )
+          .filter(([, count]) => count > 0)
+      : [];
+  const statusChips: [string, string][] = [
+    ["", "Tất cả"],
+    ["new,needs_info", "Cần xử lý"],
+    ...mediaOrderStatuses.map((status): [string, string] => [status, mediaStatusLabels[status]]),
+  ];
   return (
-    <section aria-labelledby="admin-media-orders-title">
+    <section aria-labelledby="admin-media-orders-title" className="platform-admin__media-orders">
       <h2 id="admin-media-orders-title">Đơn ảnh và video</h2>
       <p>
         Hàng đợi đơn khách đặt làm ảnh hoặc video. Đơn cũ nhất hiện trước. Mỗi thao tác được ghi
         nhật ký quản trị.
       </p>
       {preview ? <p role="note">Bản xem trước: dữ liệu mẫu, không gửi tới khách thật.</p> : null}
-      <div className="platform-admin__filters">
-        <label>
-          Trạng thái
-          <select value={filters.status} onChange={(e) => setFilter({ status: e.target.value })}>
-            <option value="">Tất cả</option>
-            <option value="new,needs_info">Cần xử lý (mới, cần bổ sung)</option>
-            {mediaOrderStatuses.map((status) => (
-              <option key={status} value={status}>
-                {mediaStatusLabels[status]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Loại đơn
-          <select value={filters.type} onChange={(e) => setFilter({ type: e.target.value })}>
-            <option value="">Ảnh và video</option>
-            <option value="photo">Ảnh</option>
-            <option value="video">Video</option>
-          </select>
-        </label>
-        <label>
-          Người nhận
-          <select
-            value={filters.assignee}
-            onChange={(e) => setFilter({ assignee: e.target.value })}
+      <div inert={Boolean(selected)}>
+        <div className="platform-admin__chip-filters" role="group" aria-label="Lọc theo trạng thái">
+          {statusChips.map(([value, label]) => (
+            <button
+              key={value || "all"}
+              type="button"
+              aria-pressed={filters.status === value}
+              onClick={() => setFilter({ status: value })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="platform-admin__filters">
+          <label className="platform-admin__search-field">
+            Tìm trong danh sách
+            <span>
+              <Search aria-hidden="true" size={18} />
+              <input
+                type="search"
+                value={search}
+                placeholder="Mã đơn, loại, trạng thái"
+                autoComplete="off"
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </span>
+          </label>
+          <label>
+            Loại đơn
+            <select value={filters.type} onChange={(e) => setFilter({ type: e.target.value })}>
+              <option value="">Ảnh và video</option>
+              <option value="photo">Ảnh</option>
+              <option value="video">Video</option>
+            </select>
+          </label>
+          <label>
+            Người nhận
+            <select
+              value={filters.assignee}
+              onChange={(e) => setFilter({ assignee: e.target.value })}
+            >
+              <option value="">Tất cả</option>
+              <option value="unassigned">Chưa ai nhận</option>
+              <option value="me">Tôi đang làm</option>
+            </select>
+          </label>
+          <button
+            type="button"
+            className="platform-admin__ghost"
+            onClick={() => setReload(reload + 1)}
           >
-            <option value="">Tất cả</option>
-            <option value="unassigned">Chưa ai nhận</option>
-            <option value="me">Tôi đang làm</option>
-          </select>
-        </label>
-        <button
-          type="button"
-          className="platform-admin__ghost"
-          onClick={() => setReload(reload + 1)}
-        >
-          Tải lại danh sách
-        </button>
-      </div>
-      {state.kind !== "ready" ? (
-        <AdminState
-          kind={state.kind === "idle" ? "loading" : state.kind}
-          onRetry={() => setReload(reload + 1)}
-          text={{
-            forbidden: {
-              title: "Chưa có quyền xử lý đơn",
-              detail: "Tài khoản này chưa nằm trong nhóm được xử lý đơn ảnh và video.",
-            },
-            disabled: {
-              title: "Đặt ảnh và video chưa được bật",
-              detail: "Tính năng này đang tắt trên hệ thống.",
-            },
-          }}
-        />
-      ) : state.data.orders.length === 0 ? (
-        <p role="status">Không có đơn nào khớp bộ lọc.</p>
-      ) : (
-        <>
-          <DataTable
-            caption="Danh sách đơn ảnh và video"
-            label="Danh sách đơn ảnh và video"
-            rows={state.data.orders}
-            rowKey={(order) => order.id}
-            columns={[
-              { key: "code", label: "Mã đơn", render: (o) => <code>{o.code}</code> },
-              { key: "type", label: "Loại", render: (o) => mediaTypeLabels[o.order_type] },
-              {
-                key: "units",
-                label: "Số lượng · lượt trừ",
-                render: (o) => `${o.quantity} · ${unitLabel(o)}`,
+            Tải lại danh sách
+          </button>
+        </div>
+        {state.kind === "ready" && tally.length > 0 ? (
+          <section
+            className="platform-admin__status-tally"
+            aria-label="Số đơn trong trang đang xem"
+          >
+            <p>
+              Trong trang đang xem: <strong>{state.data.orders.length} đơn</strong> (không phải tổng
+              toàn hệ thống)
+            </p>
+            <ul>
+              {tally.map(([status, count]) => (
+                <li key={status} data-tone={statusTone[status]}>
+                  <strong>{count}</strong>
+                  <span>{mediaStatusLabels[status]}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {state.kind !== "ready" ? (
+          <AdminState
+            kind={state.kind === "idle" ? "loading" : state.kind}
+            onRetry={() => setReload(reload + 1)}
+            text={{
+              forbidden: {
+                title: "Chưa có quyền xử lý đơn",
+                detail: "Tài khoản này chưa nằm trong nhóm được xử lý đơn ảnh và video.",
               },
-              { key: "status", label: "Trạng thái", render: (o) => mediaStatusLabels[o.status] },
-              {
-                key: "flags",
-                label: "Cờ rủi ro",
-                render: (o) => <RiskChips form={o.form} />,
+              disabled: {
+                title: "Đặt ảnh và video chưa được bật",
+                detail: "Tính năng này đang tắt trên hệ thống.",
               },
-              {
-                key: "assignee",
-                label: "Người nhận",
-                render: (o) => (o.assignee ? "Đã có người nhận" : "Chưa ai nhận"),
-              },
-              { key: "created", label: "Ngày đặt", render: (o) => when(o.created_at) },
-              {
-                key: "open",
-                label: "Thao tác",
-                render: (o) => (
-                  <button
-                    type="button"
-                    aria-pressed={selected === o.id}
-                    aria-label={`Mở đơn ${o.code}`}
-                    onClick={() => setSelected(o.id)}
-                  >
-                    Mở đơn
-                  </button>
-                ),
-              },
-            ]}
+            }}
           />
-          <div className="platform-admin__pager">
-            <button
-              type="button"
-              disabled={offset === 0}
-              onClick={() => setOffset(Math.max(0, offset - pageSize))}
-            >
-              Trang trước
-            </button>
-            <button
-              type="button"
-              disabled={!state.data.has_more}
-              onClick={() => setOffset(offset + pageSize)}
-            >
-              Trang sau
-            </button>
+        ) : orders.length === 0 ? (
+          <div className="platform-admin__empty-state" role="status">
+            <Inbox aria-hidden="true" size={32} />
+            <strong>Không có đơn nào khớp bộ lọc.</strong>
+            <span>
+              {needle
+                ? "Thử xóa từ khóa tìm kiếm để xem toàn bộ đơn trong trang này."
+                : "Đổi trạng thái, loại đơn hoặc người nhận để xem các đơn khác."}
+            </span>
+            {needle ? (
+              <button type="button" onClick={() => setSearch("")}>
+                Xóa từ khóa
+              </button>
+            ) : null}
           </div>
-        </>
-      )}
+        ) : (
+          <>
+            <DataTable
+              caption="Danh sách đơn ảnh và video"
+              label="Danh sách đơn ảnh và video"
+              rows={orders}
+              rowKey={(order) => order.id}
+              columns={[
+                { key: "code", label: "Mã đơn", render: (o) => <code>{o.code}</code> },
+                {
+                  key: "type",
+                  label: "Loại",
+                  render: (o) => (
+                    <span className="platform-admin__type-cell">
+                      {o.order_type === "photo" ? (
+                        <ImageIcon aria-hidden="true" size={16} />
+                      ) : (
+                        <Video aria-hidden="true" size={16} />
+                      )}
+                      {mediaTypeLabels[o.order_type]}
+                    </span>
+                  ),
+                },
+                {
+                  key: "units",
+                  label: "Số lượng · lượt trừ",
+                  render: (o) => `${o.quantity} · ${unitLabel(o)}`,
+                },
+                {
+                  key: "status",
+                  label: "Trạng thái",
+                  render: (o) => <StatusPill status={o.status} />,
+                },
+                {
+                  key: "flags",
+                  label: "Cờ rủi ro",
+                  render: (o) => <RiskChips form={o.form} />,
+                },
+                {
+                  key: "assignee",
+                  label: "Người nhận",
+                  render: (o) => (o.assignee ? "Đã có người nhận" : "Chưa ai nhận"),
+                },
+                { key: "created", label: "Ngày đặt", render: (o) => when(o.created_at) },
+                {
+                  key: "open",
+                  label: "Thao tác",
+                  render: (o) => (
+                    <button
+                      type="button"
+                      aria-pressed={selected === o.id}
+                      aria-label={`Mở đơn ${o.code}`}
+                      onClick={(event) => {
+                        opener.current = event.currentTarget;
+                        setSelected(o.id);
+                      }}
+                    >
+                      Mở đơn
+                    </button>
+                  ),
+                },
+              ]}
+            />
+            <div className="platform-admin__pager">
+              <button
+                type="button"
+                disabled={offset === 0}
+                onClick={() => setOffset(Math.max(0, offset - pageSize))}
+              >
+                Trang trước
+              </button>
+              <button
+                type="button"
+                disabled={!state.data.has_more}
+                onClick={() => setOffset(offset + pageSize)}
+              >
+                Trang sau
+              </button>
+            </div>
+          </>
+        )}
+      </div>
       {selected ? (
         <MediaOrderDetail
           key={selected}
           api={api}
           orderId={selected}
-          onClose={() => setSelected("")}
+          onClose={closeDetail}
           onChanged={() => setReload((n) => n + 1)}
         />
       ) : null}
@@ -318,31 +497,58 @@ function MediaOrderDetail({
       setMessage(mediaOrderErrorText(error));
     }
   }
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onClose();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+  // The order opens in a side drawer, so the detail never sits below a long table.
+  const drawer = (children: ReactNode, label: string) => (
+    <div className="platform-admin__order-drawer-layer">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden="true"
+        className="platform-admin__order-drawer-scrim"
+        onClick={onClose}
+      />
+      <aside
+        className="platform-admin__customer-detail platform-admin__order-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+      >
+        {children}
+      </aside>
+    </div>
+  );
   if (loadError)
-    return (
-      <aside className="platform-admin__customer-detail" role="alert">
+    return drawer(
+      <div role="alert">
         <p>{loadError}</p>
         <button type="button" onClick={onClose}>
           Đóng
         </button>
-      </aside>
+      </div>,
+      "Không tải được đơn",
     );
-  if (!order)
-    return (
-      <aside className="platform-admin__customer-detail" role="status">
-        Đang tải đơn...
-      </aside>
-    );
+  if (!order) return drawer(<p role="status">Đang tải đơn...</p>, "Đang tải đơn");
   const can = orderActions(order);
   const inputs = order.files.filter((f) => f.role === "input");
   const results = order.files.filter((f) => f.role === "result");
-  return (
-    <aside className="platform-admin__customer-detail" aria-labelledby="media-order-title">
+  return drawer(
+    <>
       <div className="platform-admin__customer-detail-head">
         <h3 id="media-order-title" ref={title} tabIndex={-1}>
           Đơn {mediaTypeLabels[order.order_type].toLowerCase()} {order.code}
         </h3>
-        <button type="button" onClick={onClose}>
+        <StatusPill status={order.status} />
+        <button type="button" onClick={onClose} aria-label="Đóng chi tiết đơn">
+          <X aria-hidden="true" size={18} />
           Đóng
         </button>
       </div>
@@ -353,6 +559,7 @@ function MediaOrderDetail({
       >
         {busy ? "Đang xử lý…" : message}
       </div>
+      <OrderProgress status={order.status} />
       <dl className="platform-admin__wrap-text">
         <dt>Trạng thái</dt>
         <dd>{mediaStatusLabels[order.status]}</dd>
@@ -555,7 +762,8 @@ function MediaOrderDetail({
           </li>
         ))}
       </ul>
-    </aside>
+    </>,
+    `Đơn ${mediaTypeLabels[order.order_type].toLowerCase()} ${order.code}`,
   );
 }
 

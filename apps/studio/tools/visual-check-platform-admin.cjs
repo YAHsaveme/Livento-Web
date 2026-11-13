@@ -226,8 +226,8 @@ async function pageFor(
     if (!url.pathname.startsWith("/api/v1")) return route.continue();
     const endpoint = url.pathname.replace(/^\/api\/v1\/platform-admin\//, "");
     const view = await page
-      .locator(".platform-admin__navigation-compact select")
-      .inputValue({ timeout: 1000 })
+      .locator('.platform-admin__navigation [aria-current="page"]')
+      .getAttribute("data-admin-view", { timeout: 1000 })
       .catch(() => "login");
     state.requests.push({ endpoint, view, method: request.method(), url: request.url() });
     if (endpoint === "login" && handler) return handler(route, endpoint);
@@ -353,6 +353,20 @@ async function communicationsPanel(state, scenario = "measured") {
     /@|last_error|dedupe|smtp|payload|recipient|to_email|tenant|user_id|PROHIBITED/i,
   );
 }
+// Real user path: the sidebar / icon rail item when it is visible, otherwise the phone drawer behind the
+// header Menu button. Clicks only; callers decide what to wait for.
+async function selectView(page, view) {
+  const item = page.locator(`[data-admin-view="${view}"]`);
+  const menu = page.getByRole("button", { name: "Mở menu quản trị", exact: true });
+  const nav = page.locator(".platform-admin__navigation");
+  await nav.waitFor({ state: "attached" });
+  if (await menu.isVisible()) {
+    // Decide from the drawer state, not item visibility: a closing drawer still reads as visible mid-slide.
+    if ((await nav.getAttribute("data-open")) !== "true") await menu.click();
+    await item.waitFor({ state: "visible" });
+  }
+  await item.click();
+}
 async function navigate(state, view) {
   const { page } = state;
   // "Góp ý" and "Khảo sát" are tabs inside "Chăm sóc khách hàng", which owns the menu entry.
@@ -365,22 +379,20 @@ async function navigate(state, view) {
     await page.locator(`#${headingIDs[view]}`).waitFor();
     return;
   }
-  const current = await page.locator(".platform-admin__navigation-compact select").inputValue();
+  const current = await page
+    .locator('.platform-admin__navigation [aria-current="page"]')
+    .getAttribute("data-admin-view");
   if (current === view) {
-    // A native select does not fire change for its already-selected option.
+    // Re-selecting the open view fires no change; the skip link is the keyboard way back to content.
     await page.locator(".platform-admin__skip-link").focus();
     await page.keyboard.press("Enter");
-  } else if (await page.locator(".platform-admin__navigation-groups").isVisible())
-    await page.locator(`[data-admin-view="${view}"]`).click();
-  else
-    await page.getByRole("combobox", { name: "Khu vực quản trị", exact: true }).selectOption(view);
+  } else await selectView(page, view);
   await page.waitForFunction(() => document.activeElement?.id === "admin-content");
   assert.equal(await page.locator('.platform-admin__navigation [aria-current="page"]').count(), 1);
   assert.equal(
     await page.locator(`[data-admin-view="${view}"]`).getAttribute("aria-current"),
     "page",
   );
-  assert.equal(await page.locator(".platform-admin__navigation-compact select").inputValue(), view);
   await settle(state);
   await page.locator(`#${headingIDs[view]}`).waitFor();
 }
@@ -450,49 +462,70 @@ async function keyboardAndTargets(page) {
       ),
     true,
   );
-  for (const control of await page
+  // One atomic snapshot: controls can re-render between a listing and a per-element read.
+  const small = await page
     .locator(
       ".platform-admin button:visible, .platform-admin select:visible, .platform-admin input:visible",
     )
-    .all()) {
-    const box = await control.boundingBox();
-    assert.ok(
-      box.width >= 44 && box.height >= 44,
-      `common target below 44px: ${await control.textContent()}`,
+    .evaluateAll((controls) =>
+      controls.flatMap((el) => {
+        const box = el.getBoundingClientRect();
+        // Fractional layout can read 43.996px for a 44px control; compare at 0.1px.
+        const atLeast44 = (value) => Math.round(value * 10) / 10 >= 44;
+        return atLeast44(box.width) && atLeast44(box.height)
+          ? []
+          : [
+              `${(el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 40)} ${box.width.toFixed(2)}x${box.height.toFixed(2)}`,
+            ];
+      }),
     );
-  }
+  assert.deepEqual(small, [], "common targets below 44px");
 }
 async function keyboardNavigation(state) {
   const { page } = state;
-  if (await page.locator(".platform-admin__navigation-groups").isVisible()) {
-    await page.locator('[data-admin-view="overview"]').focus();
-    await page.keyboard.press("Tab");
+  const overview = page.locator('[data-admin-view="overview"]');
+  if (!(await overview.isVisible())) {
+    // Phones: the Menu button opens a modal drawer. Focus moves in, Escape closes it and returns focus.
+    const menu = page.getByRole("button", { name: "Mở menu quản trị", exact: true });
+    const close = page.getByRole("button", { name: "Đóng menu quản trị", exact: true });
+    await menu.focus();
+    await page.keyboard.press("Enter");
+    await page.locator('.platform-admin__navigation[role="dialog"]').waitFor();
     assert.equal(
-      await page
-        .locator('[data-admin-view="revenue"]')
-        .evaluate((el) => el === document.activeElement),
+      await close.evaluate((el) => el === document.activeElement),
       true,
+      "drawer open moves focus to its close button",
+    );
+    await page.keyboard.press("Escape");
+    await page.locator('.platform-admin__navigation[role="dialog"]').waitFor({ state: "detached" });
+    assert.equal(
+      await menu.evaluate((el) => el === document.activeElement),
+      true,
+      "Escape returns focus to the Menu button",
     );
     await page.keyboard.press("Enter");
-  } else {
-    // The nav shares this aria-label; require the actual keyboard-usable control.
-    const select = page.getByRole("combobox", { name: "Khu vực quản trị", exact: true });
-    await select.focus();
-    // Open the native popup, move to Revenue, then commit its highlighted option.
-    // ArrowDown alone can open/highlight without dispatching the React change.
-    await page.keyboard.press("Space");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("Enter");
+    await page.locator('.platform-admin__navigation[role="dialog"]').waitFor();
+    // Let the drawer finish its own focus move before the script moves focus again.
+    await page.waitForFunction(
+      () => document.activeElement?.getAttribute("aria-label") === "Đóng menu quản trị",
+    );
   }
-  await page.waitForFunction(() => document.activeElement?.id === "admin-content");
-  await page.locator("#admin-revenue-title").waitFor();
+  // Sidebar, icon rail and open drawer share one DOM order: Tab from Overview reaches the next item.
+  await overview.focus();
+  await page.keyboard.press("Tab");
   assert.equal(
-    await page.locator(".platform-admin__navigation-compact select").inputValue(),
-    "revenue",
+    await page
+      .locator('[data-admin-view="media-orders"]')
+      .evaluate((el) => el === document.activeElement),
+    true,
+    "Tab from Overview reaches Đơn ảnh và video",
   );
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.activeElement?.id === "admin-content");
+  await page.locator("#admin-media-orders-title").waitFor();
   assert.equal(await page.locator('.platform-admin__navigation [aria-current="page"]').count(), 1);
   assert.equal(
-    await page.locator('[data-admin-view="revenue"]').getAttribute("aria-current"),
+    await page.locator('[data-admin-view="media-orders"]').getAttribute("aria-current"),
     "page",
   );
   assert.equal(
@@ -583,19 +616,21 @@ async function sidebarViewport(state) {
       });
       assertSidebarViewport(box);
     }
+    // Header, search and the collapse control stay pinned; the grouped list is the scroller.
+    const list = page.locator(".platform-admin__navigation-groups");
     assert.equal(
-      await nav.evaluate((el) => el.scrollHeight > el.clientHeight),
+      await list.evaluate((el) => el.scrollHeight > el.clientHeight),
       true,
       "short desktop viewport must exercise independent nav overflow",
     );
-    await nav.evaluate((el) => {
+    await list.evaluate((el) => {
       el.scrollTop = 0;
     });
     const documentOffset = await page.evaluate(() => scrollY);
-    await nav.hover();
+    await list.hover();
     await page.mouse.wheel(0, 360);
     await page.waitForFunction(
-      () => document.querySelector(".platform-admin__navigation").scrollTop > 0,
+      () => document.querySelector(".platform-admin__navigation-groups").scrollTop > 0,
     );
     assert.equal(
       await page.evaluate(() => scrollY),
@@ -604,7 +639,7 @@ async function sidebarViewport(state) {
     );
     await noOverflow(page);
   } finally {
-    await nav.evaluate((el) => {
+    await page.locator(".platform-admin__navigation-groups").evaluate((el) => {
       el.scrollTop = 0;
     });
     await page.setViewportSize(viewport);
@@ -617,7 +652,9 @@ async function themeRoundTrip(state) {
   const initial = await page.locator(".platform-admin").getAttribute("data-theme");
   const snapshot = () =>
     page.evaluate(() => ({
-      view: document.querySelector(".platform-admin__navigation-compact select").value,
+      view: document
+        .querySelector('.platform-admin__navigation [aria-current="page"]')
+        ?.getAttribute("data-admin-view"),
       period: document.querySelector(".platform-admin__filters select").value,
       pagination: [...document.querySelectorAll(".platform-admin__pagination")].map(
         (el) => el.textContent,
@@ -681,8 +718,21 @@ async function reducedMotionIsZero(page) {
 async function shellPolish(state, width) {
   const { page } = state;
   const desktop = width >= 1024;
-  assert.equal(await page.locator(".platform-admin__navigation-groups").isVisible(), desktop);
-  assert.equal(await page.locator(".platform-admin__navigation-compact").isVisible(), !desktop);
+  const persistent = width >= 768;
+  // Sidebar (>=1024) and icon rail (768-1023) list the groups; phones keep them in a closed drawer.
+  if (!persistent)
+    await page.waitForFunction(
+      () =>
+        getComputedStyle(document.querySelector(".platform-admin__navigation")).visibility ===
+        "hidden",
+    );
+  assert.equal(await page.locator(".platform-admin__navigation-groups").isVisible(), persistent);
+  assert.equal(
+    await page.getByRole("button", { name: "Mở menu quản trị", exact: true }).isVisible(),
+    !persistent,
+  );
+  // The old native compact select is never a visible control at any width.
+  assert.equal(await page.locator(".platform-admin__navigation-compact").isVisible(), false);
   await themeRoundTrip(state);
   const toggle = page.locator(".platform-admin__theme-control");
   const logout = page.getByRole("button", { name: "Đăng xuất quản trị", exact: true });
@@ -734,12 +784,20 @@ async function routeMatrix(enabled) {
         await browserContrast(state.page);
         await shellPolish(state, width);
       });
+      assert.deepEqual(
+        await state.page.locator(".platform-admin__navigation-groups h2").allTextContents(),
+        [
+          "Tổng quan",
+          "Đơn hàng nội dung",
+          "Khách hàng & hỗ trợ",
+          "Doanh thu & thanh toán",
+          "Phân tích",
+          "Vận hành",
+          "Hệ thống",
+        ],
+      );
+      assert.equal(await state.page.locator("[data-admin-view]").count(), 23);
       if (width >= 1024) {
-        assert.deepEqual(
-          await state.page.locator(".platform-admin__navigation-groups h2").allTextContents(),
-          ["Kinh doanh", "Phân tích", "Vận hành", "Hệ thống"],
-        );
-        assert.equal(await state.page.locator("[data-admin-view]").count(), 23);
         assert.ok(
           (await state.page.locator(".platform-admin__navigation").boundingBox()).x <
             (await state.page.locator("#admin-content").boundingBox()).x,
@@ -1366,9 +1424,7 @@ async function raceChecks(enabled) {
       const { page } = state;
       if (kind === "view") {
         await settle(state);
-        await page
-          .getByRole("combobox", { name: "Khu vực quản trị", exact: true })
-          .selectOption("users");
+        await selectView(page, "users");
       }
       // Resolved V2 cards can remain visible while overview is pending; synchronize
       // on the delayed request itself before changing identity, filter, or view.

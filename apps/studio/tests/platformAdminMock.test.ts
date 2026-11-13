@@ -97,3 +97,14 @@ test("preview comment_to_speech_ms stays unsupported without a correlated speech
   assert.ok(metric.reason && /producer/.test(metric.reason));
   assert.notEqual(metric.reason, "synthetic_preview");
 });
+
+test("preview shows a disabled, explained sign-out button instead of hiding it", () => {
+  const dashboard = readFileSync(
+    new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(dashboard, /hidden=\{mock\}/);
+  assert.match(dashboard, /disabled=\{mock\}/);
+  assert.match(dashboard, /title=\{mock \? "Chế độ xem thử không có phiên quản trị thật để đăng xuất" : undefined\}/);
+  assert.match(dashboard, /if \(mock\) return;/);
+});

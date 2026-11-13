@@ -106,13 +106,23 @@ test("every Admin button takes a brand fill through one variable-driven rule wit
   );
 });
 
-test("navigation group headers have a brand-tinted background, not plain muted text", () => {
-  const rule =
-    styles.match(
-      /\.platform-admin\[data-theme\] \.platform-admin__navigation-group-label \{([^}]*)\}/,
-    )?.[1] ?? "";
-  assert.match(rule, /background: var\(--pa-group-bg\)/);
-  assert.match(rule, /color: var\(--pa-group-fg\)/);
+test("sidebar group headings and item text meet WCAG AA on the navy sidebar surface", () => {
+  const nav = readFileSync(
+    new URL("../src/features/platform-admin/styles/_navigation.scss", import.meta.url),
+    "utf8",
+  );
+  const declared = Object.fromEntries(
+    [...tokens.matchAll(/--(pa-nav-[\w-]+):\s*(#[0-9A-Fa-f]{6})\s*;/g)].map((m) => [m[1], m[2]]),
+  );
+  for (const key of ["pa-nav-text", "pa-nav-muted", "pa-nav-active-fg"])
+    for (const surface of ["pa-nav-bg", "pa-nav-bg-deep"])
+      assert.ok(
+        contrast(declared[key], declared[surface]) >= 4.5,
+        `${key} on ${surface} must reach 4.5:1`,
+      );
+  assert.ok(contrast(declared["pa-nav-active-fg"], declared["pa-nav-active-bg"]) >= 4.5);
+  assert.ok(contrast(declared["pa-nav-accent"], declared["pa-nav-bg"]) >= 3);
+  assert.match(nav, /navigation-group-label|navigation-groups h2/);
 });
 
 test("no later rule leaves a generic transparent or neutral fill on Admin buttons", () => {

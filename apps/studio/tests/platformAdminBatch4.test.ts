@@ -37,7 +37,15 @@ test("menu: tabs stay under their parent; Studio and regions are capability-gate
   const nav = src("AdminNavigation.tsx");
   assert.match(nav, /view === "feedback" \|\| view === "survey"\s*\? "customer-care"/);
   assert.match(nav, /capabilityGatedViews = \["studio-usage", "geography"\]/);
-  for (const group of ["Kinh doanh", "Phân tích", "Vận hành", "Hệ thống"])
+  for (const group of [
+    "Tổng quan",
+    "Đơn hàng nội dung",
+    "Khách hàng & hỗ trợ",
+    "Doanh thu & thanh toán",
+    "Phân tích",
+    "Vận hành",
+    "Hệ thống",
+  ])
     assert.ok(nav.includes(`label: "${group}"`), group);
 });
 

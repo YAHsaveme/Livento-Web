@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 
-export const ADMIN_DRAWER_QUERY = "(max-width: 1023px)";
+export const ADMIN_DRAWER_QUERY = "(max-width: 767px)";
 
 const focusableSelector =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -33,7 +33,7 @@ function readDrawerViewport() {
 }
 
 /**
- * Off-canvas navigation state for viewports narrower than 1024px.
+ * Off-canvas navigation state for viewports narrower than 768px (768-1023px uses the persistent icon rail).
  * `modal` is true only while the drawer is open in that range, so the persistent desktop rail never gets dialog semantics.
  * `enabled` follows the authorized shell: losing it (session expiry, sign-out) closes the drawer and releases the scroll lock.
  */
@@ -55,6 +55,8 @@ export function useAdminNavDrawer(enabled = true) {
     if (restoreFocus) triggerRef.current?.focus();
   }, []);
   const openDrawer = useCallback(() => setOpen(true), []);
+  /** Closes without moving focus; callers that navigate move focus to the new content themselves. */
+  const dismiss = useCallback(() => setOpen(false), []);
 
   useEffect(() => {
     if (open && (!enabled || !drawerViewport)) setOpen(false);
@@ -95,5 +97,5 @@ export function useAdminNavDrawer(enabled = true) {
     };
   }, [modal, close]);
 
-  return { open, modal, openDrawer, close, triggerRef, closeRef, panelRef };
+  return { open, modal, openDrawer, dismiss, close, triggerRef, closeRef, panelRef };
 }

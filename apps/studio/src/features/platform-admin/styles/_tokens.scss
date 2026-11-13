@@ -3,6 +3,22 @@
   --pa-care-count-width: 7rem;
   --pa-care-padding: 0.75rem;
   --pa-care-radius: 0.5rem;
+  /* Sidebar surface from the approved Stitch/Figma screens: navy in both themes. The official logo
+     is dark-to-pale blue, so it always sits on a light tile instead of being recoloured. */
+  --pa-nav-width: 264px;
+  --pa-nav-rail-width: 72px;
+  --pa-nav-bg: #071a33;
+  --pa-nav-bg-deep: #06162c;
+  --pa-nav-line: #1b365c;
+  --pa-nav-text: #d5e1f2;
+  --pa-nav-muted: #9db3d1;
+  --pa-nav-hover-bg: rgba(255, 255, 255, 0.08);
+  --pa-nav-active-bg: #0c356c;
+  --pa-nav-active-fg: #8cf3f7;
+  --pa-nav-accent: #5ce1e6;
+  --pa-nav-field-bg: #0d223f;
+  --pa-nav-tile: #ffffff;
+  --pa-nav-scrim: rgba(3, 12, 26, 0.62);
 }
 
 .platform-admin[data-theme="light"] {
