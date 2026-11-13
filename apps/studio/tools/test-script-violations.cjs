@@ -38,7 +38,7 @@ server.stderr.on("data", (x) => (log += x));
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(
-        `${origin}/tools/fixtures/script-part-status.html?gate=1&result=still-fallback`,
+        `${origin}/tools/fixtures/script-part-status.html?gate=1&save=1&result=still-fallback`,
       );
       await page.evaluate(() => sessionStorage.clear());
       await page.reload();
@@ -95,9 +95,40 @@ server.stderr.on("data", (x) => (log += x));
       }
       await nudge.waitFor({ timeout: 5000 });
       assert.match(await nudge.innerText(), /3 lần/);
+
+      // Swap the two flagged parts and save so the server renumbers their segment indexes.
+      await part(1).getByRole("button", { name: "Đưa phần này xuống dưới" }).click();
+      await part(2).getByRole("button", { name: "Đưa phần này xuống dưới" }).click();
+      await part(2).getByRole("button", { name: "Đưa phần này lên trên" }).click();
+      await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
+      await page.waitForFunction(() => {
+        const saves = JSON.parse(document.querySelector('[aria-label="Các lần lưu"]').textContent);
+        return saves.length === 1;
+      });
+      assert.deepEqual(
+        JSON.parse(JSON.parse(await page.getByLabel("Các lần lưu").textContent())[0]).map(
+          (entry) => entry.part_id,
+        ),
+        ["part:a1", "part:a4", "part:a3", "part:a2"],
+        `${width}: save swaps the flagged parts while preserving their ids`,
+      );
+      const movedNudge = part(3).getByText(/tự sửa trực tiếp/);
+      await movedNudge.waitFor();
+      assert.match(await movedNudge.innerText(), /3 lần/);
+      assert.equal(
+        await part(1)
+          .getByText(/tự sửa trực tiếp/)
+          .count(),
+        0,
+        `${width}: the other flagged part does not inherit the retry nudge`,
+      );
       // Editing the text by hand clears the nudge.
-      await part(1).locator("textarea").fill("Áo khoác denim bền đẹp, giá như đã duyệt.");
-      assert.equal(await nudge.count(), 0, `${width}: nudge disappears once the part is edited`);
+      await part(3).locator("textarea").fill("Áo khoác denim bền đẹp, giá như đã duyệt.");
+      assert.equal(
+        await movedNudge.count(),
+        0,
+        `${width}: nudge disappears once the part is edited`,
+      );
       assert.equal(
         await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
         true,

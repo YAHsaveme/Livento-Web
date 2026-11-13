@@ -90,6 +90,12 @@ const originOf = (block: ScriptBlock): ScriptDraftOrigin =>
 
 const MAX_PARTS = 200;
 
+const retryCountKey = (
+  productID: string,
+  block: ScriptBlock,
+  serverPart: MerchantScriptPart | undefined,
+) => `${productID}:${serverPart?.part_id || block.segmentIndex}`;
+
 const swap = (items: ScriptBlock[], a: number, b: number) => {
   const next = [...items];
   [next[a], next[b]] = [next[b], next[a]];
@@ -312,14 +318,14 @@ export function MerchantScriptReview({
         if (!item || item.state === "APPROVED") continue;
         for (const block of blocks) {
           if (block.segmentIndex === undefined) continue;
-          const key = `${productID}:${block.segmentIndex}`;
+          const serverPart = serverPartFor(block, item.current_version?.parts);
+          const key = retryCountKey(productID, block, serverPart);
           const flagged =
             (item.state === "GATE_FAILED" &&
               item.gate?.violations?.some(
                 (violation) => violation.segment_index === block.segmentIndex,
               )) ||
-            partStatus(block, serverPartFor(block, item.current_version?.parts)).kind ===
-              "attention";
+            partStatus(block, serverPart).kind === "attention";
           if (flagged && current[key]) next[key] = current[key];
         }
       }
@@ -394,7 +400,7 @@ export function MerchantScriptReview({
     setPartNotice("Đang tạo lại phần này. Các phần còn lại được giữ.");
     try {
       if (!intent) {
-        const key = `${productID}:${block.segmentIndex}`;
+        const key = retryCountKey(productID, block, before);
         setRetryCounts((current) => ({ ...current, [key]: (current[key] || 0) + 1 }));
       }
       const next = await onRegeneratePart(
@@ -824,7 +830,7 @@ export function MerchantScriptReview({
           const heading = headingFor(partIndex);
           const localViolations = partViolations(block);
           const violationID = `violations-${productID}-${partIndex}`;
-          const retryKey = `${productID}:${block.segmentIndex}`;
+          const retryKey = retryCountKey(productID, block, serverPart);
           const retries = retryCounts[retryKey] || 0;
           const stillFlagged = localViolations.length > 0 || status.kind === "attention";
           const targetBusy = rewriting && partTarget === `${productID}:${block.segmentIndex}`;
