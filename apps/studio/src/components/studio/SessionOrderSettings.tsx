@@ -4,8 +4,10 @@ import { api } from "../../api";
 import {
   MISSING_QUANTITY_NOTE,
   NOT_SOLD_LABEL,
+  autoEnableOnFirstCode,
   classifyError,
   codeErrors,
+  hasSavedCode,
   orderOffNotice,
   afterPut,
   createSequencer,
@@ -53,6 +55,9 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
   const [reload, setReload] = useState(0);
   // The viewer-syntax copy confirmation ("Đã sao chép"), shown for a few seconds per copy.
   const [syntaxCopied, setSyntaxCopied] = useState(false);
+  // C2: the owner turned the switch off by hand this editing session — latched, so the
+  // first-code auto-enable below never forces it back on (autoEnableOnFirstCode).
+  const manualOffRef = useRef(false);
   // GET and PUT share one ticket line: an answer older than the newest request is dropped.
   const seq = useRef(createSequencer()).current;
   const getAbort = useRef<AbortController | null>(null);
@@ -114,15 +119,34 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
   // The viewer syntax block follows the SAVED codes only (settings.codes), never the draft rows
   // above: saved is what viewers can already type. No saved code = no block.
   const viewerSyntax = viewerSyntaxLines(settings?.codes ?? []);
+  // The off guide follows the SAVED state too (C2): codes that are only being typed are not saved
+  // yet, so with the switch off before a first save nothing has been lost — nothing to announce.
   const offNotice =
-    state === "ready" && settings ? orderOffNotice(settings.enabled, hasCode) : null;
+    state === "ready" && settings
+      ? orderOffNotice(settings.enabled, hasSavedCode(settings.codes))
+      : null;
   const dirty =
     settings !== null &&
     JSON.stringify(settingsBody(enabled, drafts)) !==
       JSON.stringify(settingsBody(settings.enabled, draftsFrom(settings)));
 
-  const edit = (id: string, patch: Partial<CodeDraft>) =>
-    setDrafts((list) => list.map((d) => (d.session_product_id === id ? { ...d, ...patch } : d)));
+  const edit = (id: string, patch: Partial<CodeDraft>) => {
+    const next = drafts.map((d) => (d.session_product_id === id ? { ...d, ...patch } : d));
+    setDrafts(next);
+    // C2: the first code this session ever gets flips the form's own switch on (the owner still
+    // saves it). A session that already has saved codes keeps the owner's choice, and a
+    // hand-turned-off switch stays off (manualOffRef) — autoEnableOnFirstCode decides all three.
+    if (
+      patch.code !== undefined &&
+      autoEnableOnFirstCode(
+        hasSavedCode(settings?.codes ?? []),
+        next.some((d) => normalizeCode(d.code)),
+        enabled,
+        manualOffRef.current,
+      )
+    )
+      setEnabled(true);
+  };
 
   async function save() {
     setBusy(true);
@@ -201,14 +225,16 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
           role="switch"
           checked={enabled}
           disabled={!canToggle || state !== "ready" || (!enabled && !hasCode)}
-          onChange={(event) => setEnabled(event.target.checked)}
+          onChange={(event) => {
+            // A hand-turned-off switch latches: the form itself only ever flips the switch ON,
+            // so any off transition is the owner's and stops auto-enables for this editing
+            // session.
+            if (!event.target.checked) manualOffRef.current = true;
+            setEnabled(event.target.checked);
+          }}
         />
       </label>
-      {offNotice && (
-        <small role="alert" className="order-settings-error">
-          {offNotice}
-        </small>
-      )}
+      {offNotice && <small>{offNotice}</small>}
       {state === "loading" && <small>Đang tải…</small>}
       {state === "failed" && (
         <small role="alert">
@@ -331,8 +357,10 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
   );
 
   return compact ? (
-    <details className="order-settings is-compact" open={offNotice ? true : undefined}>
-      <summary>Cài đặt chốt qua comment{offNotice ? " · ĐANG TẮT" : ""}</summary>
+    // C2: neutral guidance no longer forces the box open — that treatment was for the old error.
+    // The summary suffix ("· chưa bật") still shows the state at a glance in the live room.
+    <details className="order-settings is-compact">
+      <summary>Cài đặt chốt qua comment{offNotice ? " · chưa bật" : ""}</summary>
       {body}
     </details>
   ) : (

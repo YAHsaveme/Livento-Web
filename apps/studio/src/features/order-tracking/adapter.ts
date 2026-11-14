@@ -19,11 +19,13 @@ export const MISSING_QUANTITY_NOTE = "Thiếu số lượng = 1";
 export const countLabel = (mode: CountMode) => (mode === "comments" ? "lượt chốt" : "người chốt");
 export const sampleComment = (code: string) => `Chốt ${code || "A01"} 1`;
 // Codes saved but the switch still off: nothing is counted and the live panel stays empty, which
-// looked like a bug in the 2026-11-02 live test. Say it where the codes are entered.
+// looked like a bug in the 2026-11-02 live test. Say it where the codes are entered — as neutral
+// guidance (C2): with the switch auto-arming on a session's first code, an off state with saved
+// codes is the owner's own choice, so no error tone anywhere.
 export const ORDER_OFF_NOTICE =
-  "Mã chốt đã lưu nhưng ghi nhận đang TẮT, nên bình luận chốt chưa được đếm. Bật công tắc “Ghi nhận chốt qua comment” rồi bấm “Lưu cài đặt chốt qua comment”.";
-export const orderOffNotice = (savedEnabled: boolean, hasCode: boolean): string | null =>
-  !savedEnabled && hasCode ? ORDER_OFF_NOTICE : null;
+  "Mã chốt đã lưu nhưng ghi nhận chưa bật, nên bình luận chốt chưa được đếm. Bật công tắc “Ghi nhận chốt qua comment” rồi bấm “Lưu cài đặt chốt qua comment”.";
+export const orderOffNotice = (savedEnabled: boolean, savedHasCode: boolean): string | null =>
+  !savedEnabled && savedHasCode ? ORDER_OFF_NOTICE : null;
 // null = the API did not send both additive totals: unknown, never shown as 0.
 export const needsCheckTotal = (t: OrderTracking): number | null =>
   t.needs_info_total === null || t.needs_review_total === null
@@ -203,6 +205,25 @@ export function settingsBody(enabled: boolean, drafts: CodeDraft[]): OrderSettin
         accepting: d.accepting,
       })),
   };
+}
+
+// "Never had a saved code" — read from the SERVER answer only (settings.codes), the same rule the
+// viewer-syntax block follows: drafts say what the owner is typing, saved codes say what exists.
+export const hasSavedCode = (codes: readonly OrderSettingsCode[]): boolean =>
+  codes.some((c) => normalizeCode(c.code));
+
+// C2: a session's FIRST code implies the owner wants tracking on, so the form flips its own
+// switch (the owner still saves it — nothing is sent to the API here). "First" is judged on the
+// server answer: a session that already has saved codes with the switch off is the owner's own
+// choice and stays off. `manualOff` latches a hand-turned-off switch for the whole editing
+// session, so later edits never force it back on.
+export function autoEnableOnFirstCode(
+  savedHasCode: boolean,
+  draftHasCode: boolean,
+  enabled: boolean,
+  manualOff: boolean,
+): boolean {
+  return draftHasCode && !enabled && !savedHasCode && !manualOff;
 }
 
 // ---- viewer syntax block --------------------------------------------------------------------
