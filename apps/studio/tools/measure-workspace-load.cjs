@@ -444,14 +444,12 @@ async function journeyProd(browser) {
     rec.mark("login-page-or-timeout");
     await page.waitForTimeout(500);
     const perf = await page.evaluate(async () => ({
-      navigation: performance
-        .getEntriesByType("navigation")
-        .map((e) => ({
-          type: e.type,
-          domContentLoaded: Math.round(e.domContentLoadedEventEnd),
-          load: Math.round(e.loadEventEnd),
-          transferBytes: e.transferSize,
-        })),
+      navigation: performance.getEntriesByType("navigation").map((e) => ({
+        type: e.type,
+        domContentLoaded: Math.round(e.domContentLoadedEventEnd),
+        load: Math.round(e.loadEventEnd),
+        transferBytes: e.transferSize,
+      })),
       resources: performance
         .getEntriesByType("resource")
         .filter(
