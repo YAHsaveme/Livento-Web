@@ -205,6 +205,41 @@ export function settingsBody(enabled: boolean, drafts: CodeDraft[]): OrderSettin
   };
 }
 
+// ---- viewer syntax block --------------------------------------------------------------------
+
+// The "Cú pháp cho người xem" block: what a viewer types, one line per SAVED code. It follows the
+// server answer only (settings.codes), never the editor's draft: saved is what viewers can type.
+export interface ViewerSyntaxLine {
+  session_product_id: string;
+  code: string;
+  name: string;
+  example: string;
+}
+
+export const VIEWER_SYNTAX_RULE = "Chốt <mã> <số lượng>";
+
+// Saved order kept, codes normalized; a product without a code (blank) drops out. The example
+// reuses sampleComment so the block and the per-row copy button show the same string.
+export function viewerSyntaxLines(codes: readonly OrderSettingsCode[]): ViewerSyntaxLine[] {
+  return codes
+    .map((c) => ({
+      session_product_id: c.session_product_id,
+      code: normalizeCode(c.code),
+      name: c.product_name,
+    }))
+    .filter((c) => c.code)
+    .map((c) => ({ ...c, example: sampleComment(c.code) }));
+}
+
+// The ready-to-paste paragraph: the rule once, then "MÃ: tên" per saved code. Empty = no saved
+// code, so the caller hides the block and its copy button together.
+export function viewerSyntaxCopyText(codes: readonly OrderSettingsCode[]): string {
+  const lines = viewerSyntaxLines(codes);
+  if (lines.length === 0) return "";
+  const entries = lines.map((l) => `${l.code}: ${l.name || "Sản phẩm"}`).join(". ");
+  return `Muốn chốt: bình luận “${VIEWER_SYNTAX_RULE}”. ${entries}.`;
+}
+
 // What may change, from the SERVER answer only (editable + session_status), never from the
 // editor's own draft rules: "codes" = everything (pre-live), "toggles" = switch and per-code
 // accepting (live/paused), "closed" = nothing (ended, or any state the server does not open).

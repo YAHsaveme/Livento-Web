@@ -15,6 +15,8 @@ import {
   sampleComment,
   settingsAccess,
   settingsBody,
+  viewerSyntaxCopyText,
+  viewerSyntaxLines,
   type CodeDraft,
 } from "../../features/order-tracking/adapter";
 import type { OrderSettings } from "../../features/order-tracking/types";
@@ -49,9 +51,12 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "good" | "danger"; text: string } | null>(null);
   const [reload, setReload] = useState(0);
+  // The viewer-syntax copy confirmation ("Đã sao chép"), shown for a few seconds per copy.
+  const [syntaxCopied, setSyntaxCopied] = useState(false);
   // GET and PUT share one ticket line: an answer older than the newest request is dropped.
   const seq = useRef(createSequencer()).current;
   const getAbort = useRef<AbortController | null>(null);
+  const syntaxCopiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const key = `${tenantID}|${sessionID}`;
   // The session this form shows; "" once unmounted, so late answers of a left session drop.
   const currentKey = useRef(key);
@@ -62,6 +67,12 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
       currentKey.current = "";
     };
   }, [key]);
+  useEffect(
+    () => () => {
+      if (syntaxCopiedTimer.current) clearTimeout(syntaxCopiedTimer.current);
+    },
+    [],
+  );
 
   const adopt = (s: OrderSettings) => {
     setSettings(s);
@@ -100,6 +111,9 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
   const canEditCodes = access === "codes" && !busy;
   const errors = codeErrors(drafts);
   const hasCode = drafts.some((d) => normalizeCode(d.code));
+  // The viewer syntax block follows the SAVED codes only (settings.codes), never the draft rows
+  // above: saved is what viewers can already type. No saved code = no block.
+  const viewerSyntax = viewerSyntaxLines(settings?.codes ?? []);
   const offNotice =
     state === "ready" && settings ? orderOffNotice(settings.enabled, hasCode) : null;
   const dirty =
@@ -147,6 +161,29 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
       setMessage({ tone: "good", text: `Đã sao chép “${sampleComment(code)}”.` });
     } catch {
       setMessage({ tone: "danger", text: `Chưa sao chép được. Hãy gõ: ${sampleComment(code)}` });
+    }
+  }
+
+  // The whole viewer syntax paragraph for chat. Same safe fallback as the per-code copy: without
+  // the clipboard the message says what to do instead, nothing throws at the user.
+  async function copyViewerSyntax() {
+    const text = viewerSyntaxCopyText(settings?.codes ?? []);
+    if (!text) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(text);
+      setSyntaxCopied(true);
+      if (syntaxCopiedTimer.current) clearTimeout(syntaxCopiedTimer.current);
+      syntaxCopiedTimer.current = setTimeout(() => {
+        syntaxCopiedTimer.current = null;
+        setSyntaxCopied(false);
+      }, 3000);
+    } catch {
+      setSyntaxCopied(false);
+      setMessage({
+        tone: "danger",
+        text: "Chưa sao chép được đoạn cú pháp. Hãy chép từng dòng ví dụ bên trên.",
+      });
     }
   }
 
@@ -263,6 +300,25 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
             >
               {dirty ? "Lưu cài đặt chốt qua comment" : "Đã lưu"}
             </button>
+          )}
+          {viewerSyntax.length > 0 && (
+            <div className="order-settings-viewer-syntax" aria-label="Cú pháp cho người xem">
+              <strong>Cú pháp cho người xem</strong>
+              <ul className="order-settings-list">
+                {viewerSyntax.map((l) => (
+                  <li key={l.session_product_id}>
+                    <code className="order-tracking-code">{l.example}</code>
+                    <small>{l.name || "Sản phẩm"}</small>
+                  </li>
+                ))}
+              </ul>
+              <div className="order-settings-row">
+                <button type="button" onClick={() => void copyViewerSyntax()}>
+                  <Copy size={14} aria-hidden="true" /> Sao chép
+                </button>
+                {syntaxCopied && <small role="status">Đã sao chép</small>}
+              </div>
+            </div>
           )}
         </>
       )}
