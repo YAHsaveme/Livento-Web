@@ -112,7 +112,11 @@ describe("frontend strangler contract", () => {
   it("loads Studio on demand and keeps media in separate chunks", () => {
     const router = readFileSync("src/site/SiteRouter.tsx", "utf8");
     assert.ok(router.includes('const DashboardApp = lazy(() => import("../App"))'));
-    assert.ok(router.includes("<Suspense fallback={<LiventoLoader />}>"));
+    assert.ok(router.includes("<Suspense"));
+    // The Studio entry gate reuses the start-up gate so the chunk phase and the data phase
+    // read as one loading screen (C4), while every other route keeps the plain loader.
+    assert.ok(router.includes('className="studio-gate studio-startup-gate"'));
+    assert.ok(router.includes("<LiventoLoader />"));
     assert.ok(!router.includes('import DashboardApp from "../App"'));
     assert.ok(!router.includes("window.setTimeout(() => setBooting(false)"));
     const config = readFileSync("vite.config.ts", "utf8");

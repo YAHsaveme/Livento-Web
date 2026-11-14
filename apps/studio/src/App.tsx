@@ -218,6 +218,18 @@ const visibleListener = (callback: () => void) => {
 
 function App() {
   const token = useSyncExternalStore(subscribeAccessToken, readAccessToken);
+  // Same-document navigations (verification hand-off, Back/Forward after it) only change the URL:
+  // this component reads window.location on render, so each one needs a single re-render kick.
+  const [, setRouteTick] = useState(0);
+  useEffect(() => {
+    const rerender = () => setRouteTick((tick) => tick + 1);
+    window.addEventListener("livento:site-route", rerender);
+    window.addEventListener("popstate", rerender);
+    return () => {
+      window.removeEventListener("livento:site-route", rerender);
+      window.removeEventListener("popstate", rerender);
+    };
+  }, []);
   if (normalizeRoutePath(window.location.pathname) === routePaths.platformAdmin) {
     return platformAdminMockFlag() || platformAdminFlag() ? (
       <PlatformAdminDashboard />
@@ -251,6 +263,11 @@ function MerchantApp() {
   const [startupAttempt, setStartupAttempt] = useState(0);
   const startupStatusRef = useRef<HTMLElement>(null);
   const startupRetryLock = useRef(false);
+  useEffect(() => {
+    // Warm the lazy Studio chunk while start-up data loads; the same module the Suspense boundary
+    // below needs. Without this the Studio tab opened with a second loader after the data gate.
+    void import("./components/studio/ProfessionalLiveStudio").catch(() => undefined);
+  }, []);
   const [avatarCatalog, setAvatarCatalog] = useState<AvatarCatalogItem[]>([]);
   const [avatarCatalogStatus, setAvatarCatalogStatus] = useState<"loading" | "ready" | "error">(
     "loading",
@@ -793,15 +810,26 @@ function MerchantApp() {
     });
     async function loadInitialState() {
       try {
-        const mode = await api.checkGateway();
+        // healthz and the cookie refresh are independent reads: start them together. The gateway
+        // answer still decides what happens next; the refresh only supplies the token or the
+        // signed-out signal. A refresh network failure rejects today and rejects tomorrow (only
+        // with a "connected" gateway, where the same throw path as before is taken).
+        const gatewayRead = api.checkGateway();
+        const sessionRead = api.token
+          ? Promise.resolve(true)
+          : api.refreshSession().catch((error: unknown) => ({ error }));
+        const [mode, session] = await Promise.all([gatewayRead, sessionRead]);
         if (!attempt.current()) return;
         setConnection(mode);
         if (mode === "error")
           throw new Error("LIVENTO tạm thời chưa thể kết nối. Vui lòng thử lại sau.");
-        if (mode !== "mock" && !api.token && !(await api.refreshSession())) {
-          if (!attempt.current()) return;
-          redirectToLogin();
-          return;
+        if (mode !== "mock") {
+          if (typeof session === "object") throw session.error;
+          if (!session) {
+            if (!attempt.current()) return;
+            redirectToLogin();
+            return;
+          }
         }
         if (!attempt.current()) return;
         const workspaceList = await api.listWorkspaces();
