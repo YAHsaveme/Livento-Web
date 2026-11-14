@@ -35,6 +35,7 @@
     "test:visual:ux-web-batch1": "node tools/test-ux-web-batch1.cjs && node tools/test-ux-web-batch1-app.cjs",
     "test:visual:mobile-livestream": "node tools/mobile-livestream-audit.cjs && node tools/test-mobile-studio-assistant.cjs && node tools/mobile-visibility-audit.cjs",
     "test:visual:viewer-syntax": "node tools/test-viewer-syntax.cjs",
+    "test:visual:order-switch-auto": "node tools/test-order-switch-auto.cjs",
     "test:mobile:phase2": "node tools/mobile-phase2.cjs",
     "test:mobile:contrast": "node --test --test-isolation=none tools/contrast-composition.test.cjs tools/contrast-pixels.test.cjs"
   },

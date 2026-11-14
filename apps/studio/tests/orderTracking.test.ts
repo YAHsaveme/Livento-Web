@@ -4,14 +4,17 @@ import { test } from "node:test";
 import {
   applyError,
   applySuccess,
+  autoEnableOnFirstCode,
   classifyError,
   afterPut,
   codeErrors,
   countLabel,
+  hasSavedCode,
   pollMode,
   createSequencer,
   createTrackingPoller,
   draftsFrom,
+  normalizeCode,
   POLL_MS,
   initialView,
   isFinal,
@@ -365,4 +368,69 @@ test("settings: code format and duplicates", () => {
 test("sample comment", () => {
   assert.equal(sampleComment("A01"), "Chốt A01 1");
   assert.equal(sampleComment(""), "Chốt A01 1");
+});
+
+// ---- C2: first-code auto-enable and the neutral off guide -----------------------------------
+
+test("C2: first code ever + switch off => on; saved codes + off stays off; manual off latches", () => {
+  // A session that never had a code, switch off, first code typed: the form flips it on.
+  assert.equal(autoEnableOnFirstCode(false, true, false, false), true);
+  // No draft code yet, switch already on, or a hand-turned-off switch (latched): no flip.
+  assert.equal(autoEnableOnFirstCode(false, false, false, false), false);
+  assert.equal(autoEnableOnFirstCode(false, true, true, false), false);
+  assert.equal(autoEnableOnFirstCode(false, true, false, true), false);
+  // Saved codes with the switch off is the owner's own choice: never forced on.
+  assert.equal(autoEnableOnFirstCode(true, true, false, false), false);
+});
+
+test("C2: hasSavedCode reads the server answer only, normalized like the form", () => {
+  const row = (code: string) => ({
+    session_product_id: "sp-1",
+    product_id: "p-1",
+    product_name: "P",
+    code,
+    accepting: true,
+  });
+  assert.equal(hasSavedCode([]), false);
+  assert.equal(hasSavedCode([row(""), row("  ")]), false);
+  assert.equal(hasSavedCode([row(""), row(" a01 ")]), true);
+});
+
+test("C2: form flow — drafts of a session without saved codes, first typed code enables", () => {
+  const s = parseSettings({ ...clone(fx.settings), enabled: false, codes: [] });
+  const drafts = draftsFrom(s);
+  assert.equal(
+    drafts.every((d) => !normalizeCode(d.code)),
+    true,
+  );
+  const draftHasCode = (list: typeof drafts) => list.some((d) => normalizeCode(d.code));
+  // Before any code: no auto-enable, and the saved state raises no guide either.
+  assert.equal(
+    autoEnableOnFirstCode(hasSavedCode(s.codes), draftHasCode(drafts), false, false),
+    false,
+  );
+  assert.equal(orderOffNotice(s.enabled, hasSavedCode(s.codes)), null);
+  drafts[0].code = "A01"; // the owner types the first code
+  assert.equal(
+    autoEnableOnFirstCode(hasSavedCode(s.codes), draftHasCode(drafts), false, false),
+    true,
+  );
+  // The owner flips it off by hand: latched, more codes never force it back on.
+  assert.equal(
+    autoEnableOnFirstCode(hasSavedCode(s.codes), draftHasCode(drafts), false, true),
+    false,
+  );
+});
+
+test("C2: off guide is neutral — states the fact and the way out, no error wording", () => {
+  const notice = orderOffNotice(false, true);
+  assert.equal(notice, ORDER_OFF_NOTICE);
+  assert.match(notice ?? "", /chưa bật/);
+  assert.match(notice ?? "", /Bật công tắc/);
+  assert.doesNotMatch(notice ?? "", /lỗi/i);
+  assert.doesNotMatch(notice ?? "", /ĐANG TẮT/);
+  // Only the saved combination (saved codes + saved off) speaks; otherwise nothing.
+  assert.equal(orderOffNotice(true, true), null);
+  assert.equal(orderOffNotice(true, false), null);
+  assert.equal(orderOffNotice(false, false), null);
 });
