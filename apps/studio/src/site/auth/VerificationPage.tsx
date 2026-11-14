@@ -14,6 +14,22 @@ type Account = {
   // Name typed at sign-up, kept by the API so verification can finish in another browser (absent on old API).
   pending_workspace_name?: string;
 };
+
+// Same-document hand-off signal for SiteRouter/App (they read window.location on render only).
+export const siteRouteEvent = "livento:site-route";
+
+/** Studio destinations stay in this document: the App chunk and auth data are already loaded, so a
+ * full reload would only replay the whole start-up chain behind two loading screens. pushState
+ * keeps the history behaviour of the old navigation (Back still returns to the verification page);
+ * every other destination keeps the document load the flows before it expect. */
+function openDestination(destination: string) {
+  if (destination === "/studio" || destination.startsWith("/studio?")) {
+    window.history.pushState({}, "", destination);
+    window.dispatchEvent(new Event(siteRouteEvent));
+  } else {
+    window.location.assign(destination);
+  }
+}
 export function VerificationPage() {
   useDocumentTitle("Xác minh tài khoản LIVENTO");
   const [account, setAccount] = useState<Account | null>(null);
@@ -28,6 +44,9 @@ export function VerificationPage() {
   }
   useEffect(() => {
     let active = true;
+    // The next step is Studio: start pulling its lazy chunk while the person verifies, so the
+    // hand-off below shows only the data gate instead of a second chunk loader.
+    void import("../../components/studio/ProfessionalLiveStudio").catch(() => undefined);
     void (async () => {
       if (!api.token && !(await api.refreshSession())) {
         window.location.assign(
@@ -87,7 +106,7 @@ export function VerificationPage() {
           await api.createWorkspace(pending, workspaceSlug(pending));
         sessionStorage.removeItem("livento.pending_workspace_name");
       }
-      window.location.assign(returnTo.includes("verify=1") ? "/studio" : returnTo);
+      openDestination(returnTo.includes("verify=1") ? "/studio" : returnTo);
     });
   }
   return (
