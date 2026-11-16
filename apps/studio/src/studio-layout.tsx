@@ -13,6 +13,7 @@ import {
   studioCastClass,
   type StudioCanvasFormat,
 } from "./studio/studioComposition";
+import { OrderCodeTag } from "./OrderCodeTag";
 import "./studio-layout.scss";
 
 type LayoutAsset = {
@@ -44,6 +45,10 @@ type LayoutManifest = {
   stream_session_id: string;
   title: string;
   canvas_format?: StudioCanvasFormat;
+  // minimal: only the avatar full-bleed (like LiveKit's default grid) plus the order-code tag.
+  minimal?: boolean;
+  // Public read-only token for /overlay; "" when the overlay does not apply to this session.
+  overlay_token?: string;
   cast?: Array<{ ai_host_id: string; role: "primary" | "cohost"; position: number }>;
   assets?: LayoutAsset[];
   media_sources?: Array<{
@@ -55,6 +60,10 @@ type LayoutManifest = {
     token: string;
   }>;
 };
+
+// readRendererConfig only accepts manifest URLs under this prefix, so overlay polls share the
+// manifest's origin and API base.
+const OVERLAY_API_PREFIX = "/api/v1/studio-layout/";
 
 type RendererConfig = { livekitURL: string; token: string; manifestURL: string };
 
@@ -187,36 +196,53 @@ function StudioOutput() {
   const canvasFormat = manifest?.canvas_format ?? "portrait";
   const compositionClass = studioCastClass(effectiveCastCount, Boolean(projectVideo));
 
+  const minimal = manifest?.minimal === true;
+  const overlayToken = manifest?.overlay_token?.trim() ?? "";
+  const stageClass = `livento-output-stage ${studioCanvasClass(canvasFormat)} ${
+    minimal ? "is-minimal" : compositionClass
+  }`;
+
   return (
-    <main className={`livento-output-stage ${studioCanvasClass(canvasFormat)} ${compositionClass}`}>
-      {background ? (
-        <AssetMedia asset={background} className="livento-output-background" muted />
-      ) : (
-        <div className="livento-output-background livento-output-brand-background" />
+    <main className={stageClass}>
+      {!minimal &&
+        (background ? (
+          <AssetMedia asset={background} className="livento-output-background" muted />
+        ) : (
+          <div className="livento-output-background livento-output-brand-background" />
+        ))}
+      {!minimal && <div className="livento-output-light" />}
+      {!minimal && projectVideo && (
+        <AssetMedia asset={projectVideo} className="livento-output-project-video" />
       )}
-      <div className="livento-output-light" />
-      {projectVideo && <AssetMedia asset={projectVideo} className="livento-output-project-video" />}
       <div
         ref={videoMountRef}
         className={`livento-output-cast livento-output-cast-${Math.min(effectiveCastCount, 4)}`}
       />
-      {overlays.map((asset) => (
-        <AssetMedia
-          key={asset.attachment_id}
-          asset={asset}
-          className="livento-output-overlay"
-          muted
-        />
-      ))}
-      {manifest && (
+      {!minimal &&
+        overlays.map((asset) => (
+          <AssetMedia
+            key={asset.attachment_id}
+            asset={asset}
+            className="livento-output-overlay"
+            muted
+          />
+        ))}
+      {!minimal && manifest && (
         <div className="livento-output-title">
           <span>LIVENTO · Người dẫn AI</span>
           <strong>{manifest.title || "AI Livestream"}</strong>
         </div>
       )}
-      <div className="livento-output-live">
-        <i /> LIVE
-      </div>
+      {!minimal && (
+        <div className="livento-output-live">
+          <i /> LIVE
+        </div>
+      )}
+      {minimal && overlayToken && (
+        <OrderCodeTag
+          overlayUrl={`${OVERLAY_API_PREFIX}${encodeURIComponent(overlayToken)}/overlay`}
+        />
+      )}
       {status && (
         <div className="livento-output-status">
           <b>LIVENTO</b>
@@ -313,7 +339,7 @@ function readRendererConfig(): RendererConfig | null {
   const livekitURL = value("url");
   const token = value("token");
   const manifestURL = value("manifest");
-  if (!livekitURL || !token || !manifestURL || !manifestURL.startsWith("/api/v1/studio-layout/"))
+  if (!livekitURL || !token || !manifestURL || !manifestURL.startsWith(OVERLAY_API_PREFIX))
     return null;
   return { livekitURL, token, manifestURL };
 }
