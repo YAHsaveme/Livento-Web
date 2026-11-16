@@ -278,8 +278,80 @@ body,
   pointer-events: none;
 }
 
+/* Minimal mode: avatar full-bleed like LiveKit's default grid, no brand/title/LIVE. */
+.livento-output-stage.is-minimal {
+  background: #000;
+}
+.livento-output-stage.is-minimal .livento-output-cast {
+  inset: 0;
+  gap: 0;
+}
+.livento-output-stage.is-minimal .livento-output-participant-video {
+  flex: 1 1 0;
+  width: auto;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: center;
+  filter: none;
+}
+
+/* Order-code tag: top-center band 12%-40% of the frame, never over the comment/Page-name zone
+   (bottom, from 91%) or the platform badge (top-left, to 10%). Sizes in vh = % of frame height. */
+.livento-order-tag {
+  position: absolute;
+  z-index: 7;
+  top: 12%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.4vh;
+  max-width: 90vw;
+  padding: 1.4vh 3vh;
+  color: #fff;
+  text-align: center;
+  white-space: nowrap;
+  border-radius: 1.8vh;
+  background: #0b1220;
+  box-shadow: 0 0.8vh 2.4vh rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transform: translate(-50%, -1.2vh);
+  transition:
+    opacity 150ms ease-in,
+    transform 150ms ease-in;
+  pointer-events: none;
+}
+.livento-order-tag.is-shown {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition:
+    opacity 250ms ease-out,
+    transform 250ms ease-out;
+}
+.livento-order-tag-kicker {
+  font-size: 2.2vh;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #ffd23f;
+}
+.livento-order-tag-code {
+  font-size: 5.8vh;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+}
+.livento-order-tag-hint {
+  font-size: 2.3vh;
+  font-weight: 600;
+  color: #c9d3e3;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .livento-output-live i {
     animation: none;
+  }
+  .livento-order-tag,
+  .livento-order-tag.is-shown {
+    transition: none;
   }
 }
