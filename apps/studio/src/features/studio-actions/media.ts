@@ -74,13 +74,20 @@ export function createMediaActions(context: MediaContext) {
     return uploaded || null;
   }
 
-  async function attachStudioMedia(artifact: Artifact, role: SessionAssetRole): Promise<boolean> {
+  // `playback` overrides the defaults below (a placed picture carries its layout, music its volume).
+  async function attachStudioMedia(
+    artifact: Artifact,
+    role: SessionAssetRole,
+    playback?: PlaybackConfig,
+  ): Promise<boolean> {
     const attached = await runAction(
       "studio-media-attach",
       role === "background"
         ? "Đổi phông nền"
         : role === "overlay"
-          ? "Đổi lớp phủ"
+          ? playback?.layout
+            ? "Thêm ảnh lên khung hình"
+            : "Đổi lớp phủ"
           : role === "audio_track"
             ? "Thêm âm thanh"
             : "Thêm video vào phiên",
@@ -92,6 +99,7 @@ export function createMediaActions(context: MediaContext) {
           ...(role === "audio_track"
             ? { ducking_enabled: true, ducking_level: 0.28, fade_ms: 320 }
             : {}),
+          ...playback,
         }),
       (attachment) => setStudioAssets((current) => [...current, attachment]),
     );

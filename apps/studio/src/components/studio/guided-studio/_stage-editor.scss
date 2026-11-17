@@ -1,0 +1,299 @@
+/* Bố cục khung hình: the live frame with draggable objects. The frame, title, LIVE chip, order
+   card and placed pictures are styled by studio-layout.scss, the same file the egress page uses, so
+   what is drawn here is what goes on air. Only the editing layer (hit areas, handles) is added. */
+.session-object-editor {
+  display: grid;
+  gap: 16px;
+}
+
+.session-object-editor small {
+  color: var(--studio-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.session-object-editor small.session-backdrop-error {
+  color: #ffb4b4;
+}
+
+.stage-editor-viewport {
+  display: grid;
+  justify-items: center;
+}
+
+/* The egress page has no design tokens loaded, so its text uses the browser's default font; the
+   preview does too, otherwise the order card would measure differently. No border: percentages are
+   of the padding box, exactly as on the live page. */
+.stage-editor-frame.livento-output-stage {
+  height: auto;
+  color: #f6fbff;
+  font-family: initial;
+  font-synthesis: none;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--studio-line);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stage-editor-frame.livento-output-stage * {
+  box-sizing: border-box;
+}
+
+.stage-editor-frame.studio-canvas-portrait {
+  width: min(100%, 360px, calc(72vh * 9 / 16));
+  aspect-ratio: 9 / 16;
+}
+
+.stage-editor-frame.studio-canvas-landscape {
+  width: min(100%, 640px);
+  aspect-ratio: 16 / 9;
+}
+
+.stage-editor-frame.studio-canvas-square {
+  width: min(100%, 480px);
+  aspect-ratio: 1 / 1;
+}
+
+.stage-editor-frame .livento-output-title,
+.stage-editor-frame .livento-output-live {
+  pointer-events: none;
+}
+
+.stage-editor-frame .livento-order-tag {
+  transition: none;
+}
+
+.stage-editor-avatar {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+  outline: 1px dashed rgba(255, 255, 255, 0.4);
+  outline-offset: -1px;
+}
+
+.stage-editor-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+.stage-editor-avatar span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 18cqw;
+  font-weight: 800;
+}
+
+/* Objects take the pointer (the stage canvas itself ignores it) and the touch, so a drag on a phone
+   moves the object instead of scrolling the page. --stage-inv undoes the order card's own scale so
+   handles keep their size. */
+.stage-editor-frame .stage-editor-interactive {
+  cursor: grab;
+  outline: none;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stage-editor-frame .stage-editor-interactive:active {
+  cursor: grabbing;
+}
+
+.stage-editor-frame .stage-editor-interactive.is-locked {
+  cursor: default;
+  pointer-events: none;
+}
+
+.stage-editor-frame .stage-editor-interactive:focus-visible {
+  outline: calc(2px * var(--stage-inv, 1)) solid #fff;
+  outline-offset: calc(2px * var(--stage-inv, 1));
+}
+
+.stage-editor-hit {
+  position: absolute;
+  inset: 0;
+}
+
+.stage-chrome {
+  position: absolute;
+  inset: 0;
+  border: calc(2px * var(--stage-inv, 1)) solid var(--studio-cyan, #4de2d8);
+  pointer-events: none;
+}
+
+.stage-handle {
+  position: absolute;
+  width: calc(14px * var(--stage-inv, 1));
+  height: calc(14px * var(--stage-inv, 1));
+  border: calc(2px * var(--stage-inv, 1)) solid var(--studio-cyan, #4de2d8);
+  border-radius: 50%;
+  background: #fff;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* A 44px hit area around each 14px handle. */
+.stage-handle::before {
+  position: absolute;
+  inset: calc(-15px * var(--stage-inv, 1));
+  content: "";
+}
+
+.stage-handle.is-nw {
+  top: calc(-7px * var(--stage-inv, 1));
+  left: calc(-7px * var(--stage-inv, 1));
+  cursor: nwse-resize;
+}
+
+.stage-handle.is-ne {
+  top: calc(-7px * var(--stage-inv, 1));
+  right: calc(-7px * var(--stage-inv, 1));
+  cursor: nesw-resize;
+}
+
+.stage-handle.is-sw {
+  bottom: calc(-7px * var(--stage-inv, 1));
+  left: calc(-7px * var(--stage-inv, 1));
+  cursor: nesw-resize;
+}
+
+.stage-handle.is-se {
+  right: calc(-7px * var(--stage-inv, 1));
+  bottom: calc(-7px * var(--stage-inv, 1));
+  cursor: nwse-resize;
+}
+
+.stage-handle.is-rotate {
+  top: calc(-38px * var(--stage-inv, 1));
+  left: 50%;
+  transform: translateX(-50%);
+  cursor: grab;
+}
+
+.stage-handle.is-rotate::after {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: calc(2px * var(--stage-inv, 1));
+  height: calc(20px * var(--stage-inv, 1));
+  background: var(--studio-cyan, #4de2d8);
+  content: "";
+  transform: translateX(-50%);
+}
+
+.stage-editor-note {
+  display: block;
+}
+
+.stage-toolbar {
+  display: grid;
+  gap: 12px;
+}
+
+.stage-toolbar-objects,
+.stage-toolbar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stage-chip {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.stage-chip[aria-pressed="true"] {
+  border-color: var(--studio-cyan, #4de2d8);
+  background: rgba(77, 226, 216, 0.14);
+}
+
+.stage-chip:disabled {
+  opacity: 0.5;
+}
+
+.stage-pictures,
+.stage-music {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--studio-line);
+}
+
+.stage-pictures-head {
+  display: grid;
+  gap: 4px;
+}
+
+.stage-pictures-head strong {
+  font-size: 14px;
+}
+
+.stage-music-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stage-music-list button {
+  min-height: 44px;
+  padding: 0 12px;
+  color: inherit;
+  font-size: 13px;
+  border: 2px solid var(--studio-line);
+  border-radius: 8px;
+  background: #0b1220;
+}
+
+.stage-music-list button[aria-pressed="true"] {
+  border-color: var(--studio-cyan, #4de2d8);
+}
+
+.stage-music-controls {
+  display: grid;
+  gap: 12px;
+}
+
+.stage-music-volume {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.stage-music-volume input {
+  width: 100%;
+  min-height: 44px;
+}
+
+.stage-music-ducking {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.stage-music-ducking input {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  margin-top: 8px;
+}
+
+.stage-music-ducking span {
+  display: grid;
+  gap: 4px;
+}
+
+.stage-music-volume small {
+  display: block;
+}

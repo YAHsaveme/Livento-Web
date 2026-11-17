@@ -41,6 +41,7 @@ import type {
 } from "../../types";
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
 import type { StudioCanvasFormat } from "../../studio/studioComposition";
+import type { StudioLayoutPatch } from "../../studio/stageEditor";
 
 export type StudioExperienceProps = {
   streams: StreamSession[];
@@ -102,9 +103,14 @@ export type StudioExperienceProps = {
     title?: string;
     script?: string;
     canvasFormat?: StudioCanvasFormat;
+    studioLayout?: StudioLayoutPatch;
   }) => Promise<boolean>;
   onUploadMedia: (file: File) => Promise<Artifact | null>;
-  onAttachMedia: (artifact: Artifact, role: SessionAssetRole) => Promise<boolean>;
+  onAttachMedia: (
+    artifact: Artifact,
+    role: SessionAssetRole,
+    playback?: PlaybackConfig,
+  ) => Promise<boolean>;
   onUpdateMedia: (
     attachment: SessionAssetAttachment,
     playbackConfig: PlaybackConfig,

@@ -2,6 +2,7 @@ import type React from "react";
 import type { ActionFx, RunActionOptions } from "./runAction";
 import { api } from "../../api";
 import { streamActionLabel } from "../../labels";
+import type { StudioLayoutPatch } from "../../studio/stageEditor";
 import type { StudioCanvasFormat } from "../../studio/studioComposition";
 import type {
   AIHost,
@@ -28,6 +29,7 @@ import {
   routeP0Transition,
   shownExecutions,
 } from "./executionOutcome";
+import { buildSavedMetadata } from "./projectMetadata";
 import { refreshExecutionState, sendExecutionCommand } from "./runtime";
 import { maxStudioCastMembers, studioCastFromHosts, waitForActiveEgress } from "./support";
 import { sameCastChoices, type AvatarChoices } from "../avatar-picker/logic";
@@ -400,16 +402,14 @@ export function createProjectsActions(context: ProjectsContext) {
     title?: string;
     script?: string;
     canvasFormat?: StudioCanvasFormat;
+    studioLayout?: StudioLayoutPatch;
   }): Promise<boolean> {
-    const metadata = {
-      ...(selectedStream.metadata || {}),
-      ...(input.script !== undefined ? { studio_script: input.script } : {}),
-      ...(input.canvasFormat !== undefined
-        ? { studio_canvas_format: input.canvasFormat, studio_auto_layout: true }
-        : {}),
-      studio_tts_voice_profile_id: selectedVoiceProfileID || null,
-      studio_project_saved_at: new Date().toISOString(),
-    };
+    const savedMetadata = buildSavedMetadata(
+      selectedStream.metadata || {},
+      input,
+      selectedVoiceProfileID,
+      new Date().toISOString(),
+    );
     const updated = await runAction(
       "studio-project-save",
       "Lưu phiên",
@@ -417,7 +417,7 @@ export function createProjectsActions(context: ProjectsContext) {
         try {
           return await api.updateStream(activeTenantID, selectedStream.id, {
             ...(input.title !== undefined ? { title: input.title } : {}),
-            metadata,
+            metadata: savedMetadata,
           });
         } catch (error) {
           // Recover stale draft state even if the first reconciliation after

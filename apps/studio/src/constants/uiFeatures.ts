@@ -13,6 +13,11 @@ export const SHOW_SESSION_MEDIA_COMPOSER = false;
 // Facebook sessions with one of them use that layout page. Redundant if SHOW_SESSION_MEDIA_COMPOSER is turned on.
 export const SHOW_SESSION_BACKGROUND_FOREGROUND = true;
 
+// "Bố cục khung hình" in "Bước 2 Nội dung": the live frame drawn by the same code as the egress
+// page, where the host, the order-code card and pictures (stickers, extra images) are dragged into
+// place, plus the background music slot. Replaces the hidden media composer's preview, which stays off.
+export const SHOW_SESSION_OBJECT_EDITOR = true;
+
 // "Kịch bản gợi ý" textarea (metadata.studio_script). HIDDEN: no Go API/Runtime code reads
 // studio_script, so the claim "AI tuân theo" was not true. The real script is the merchant script
 // review section. The value is still loaded/saved (draft logic unchanged) so old text is kept.

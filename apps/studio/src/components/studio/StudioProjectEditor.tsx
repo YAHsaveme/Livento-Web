@@ -2,6 +2,7 @@ import { streamStatusLabel } from "../../labels";
 import { MerchantScriptReview } from "./MerchantScriptReview";
 import { PreparationWindowNotice } from "./PreparationWindowNotice";
 import { SessionBackdropSlots } from "./SessionBackdropSlots";
+import { SessionObjectEditor } from "./SessionObjectEditor";
 import { SessionProductsSummary } from "./SessionProductsSummary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -52,12 +53,14 @@ import {
   SHOW_SCRIPT_HINT,
   SHOW_SESSION_BACKGROUND_FOREGROUND,
   SHOW_SESSION_MEDIA_COMPOSER,
+  SHOW_SESSION_OBJECT_EDITOR,
   SHOW_STEP2_STREAM_FRAME,
   SHOW_STEP2_VOICE_PANEL,
 } from "../../constants/uiFeatures";
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
 import { isMerchantPreparationReady } from "../../features/studio-actions/merchantPreparationReadiness";
 import { StudioVoicePanel } from "./StudioVoicePanel";
+import type { StudioLayoutPatch } from "../../studio/stageEditor";
 import {
   changedProjectFields,
   persistProjectDraft,
@@ -133,9 +136,14 @@ export function StudioProjectEditor({
     title?: string;
     script?: string;
     canvasFormat?: StudioCanvasFormat;
+    studioLayout?: StudioLayoutPatch;
   }) => Promise<boolean>;
   onUpload: (file: File) => Promise<Artifact | null>;
-  onAttach: (artifact: Artifact, role: SessionAssetRole) => Promise<boolean>;
+  onAttach: (
+    artifact: Artifact,
+    role: SessionAssetRole,
+    playback?: PlaybackConfig,
+  ) => Promise<boolean>;
   onUpdate: (attachment: SessionAssetAttachment, playback: PlaybackConfig) => Promise<boolean>;
   onDetach: (attachmentID: string) => Promise<boolean>;
   onStartRuntime: () => Promise<void>;
@@ -474,6 +482,25 @@ export function StudioProjectEditor({
               busy={busy}
               onUpload={onUpload}
               onAttach={onAttach}
+              onDetach={onDetach}
+            />
+          )}
+          {SHOW_SESSION_OBJECT_EDITOR && (
+            <SessionObjectEditor
+              stream={stream}
+              host={previewHosts[0]}
+              hostCount={previewHosts.length}
+              title={title}
+              canvasFormat={canvasFormat}
+              mediaLibrary={mediaLibrary}
+              sessionAssets={sessionAssets}
+              canOperate={canOperate}
+              projectEditable={projectEditable}
+              busy={busy}
+              onSave={onSave}
+              onUpload={onUpload}
+              onAttach={onAttach}
+              onUpdate={onUpdate}
               onDetach={onDetach}
             />
           )}

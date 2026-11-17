@@ -12,7 +12,7 @@ export type StageObjectKind =
   "background" | "avatar" | "overlay" | "sticker" | "image" | "order_tag";
 export type StageOverlayKind = Extract<StageObjectKind, "overlay" | "sticker" | "image">;
 
-// Mirrors the static z-index scale in studio-layout.scss; keep the two in step.
+// Mirrors the static z-index scale in studio-layout.scss (shared with the Studio editor preview); keep the two in step.
 export const DEFAULT_Z: Record<StageObjectKind, number> = {
   background: 0,
   avatar: 30,

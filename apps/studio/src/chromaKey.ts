@@ -14,6 +14,9 @@ export type ChromaConfig = {
   rotationDeg?: number;
 };
 
+// Where the keyed avatar sits when a session has no saved layout: 62% wide, centred, on the bottom edge.
+export const DEFAULT_AVATAR_PLACEMENT = { widthPct: 62, centerXPct: 50, bottomPct: 0 };
+
 export type PlacementRect = { x: number; y: number; width: number; height: number };
 
 // Longest side of the keyed canvas. The avatar arrives at most ~1080p; keying above 720x1280-class
@@ -40,9 +43,9 @@ export function parseChromaConfig(raw: unknown): ChromaConfig | null {
     similarity: clampNumber(source.similarity, 0, 1, 0.22),
     smoothness: clampNumber(source.smoothness, 0, 1, 0.1),
     spill: clampNumber(source.spill, 0, 1, 0.8),
-    widthPct: clampNumber(source.width_pct, 10, 100, 62),
-    centerXPct: clampNumber(source.center_x_pct, 0, 100, 50),
-    bottomPct: clampNumber(source.bottom_pct, -50, 100, 0),
+    widthPct: clampNumber(source.width_pct, 10, 100, DEFAULT_AVATAR_PLACEMENT.widthPct),
+    centerXPct: clampNumber(source.center_x_pct, 0, 100, DEFAULT_AVATAR_PLACEMENT.centerXPct),
+    bottomPct: clampNumber(source.bottom_pct, -50, 100, DEFAULT_AVATAR_PLACEMENT.bottomPct),
   };
 }
 

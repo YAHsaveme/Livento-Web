@@ -1,4 +1,5 @@
 import type { FacebookCommentAccess as FacebookCommentAccessContract } from "@livento/web-contract/platforms";
+import type { StageObject, StageOverlayKind } from "./studio/stageLayout";
 
 export type ConnectionMode = "checking" | "connected" | "mock" | "error";
 
@@ -989,6 +990,9 @@ export interface PlaybackConfig {
   ducking_enabled?: boolean;
   ducking_level?: number;
   fade_ms?: number;
+  // Overlay assets only: where the picture sits on the live frame (% of the frame). Absent = the
+  // whole frame, as before.
+  layout?: StageObject & { kind?: StageOverlayKind };
 }
 
 export interface SessionAssetAttachment {

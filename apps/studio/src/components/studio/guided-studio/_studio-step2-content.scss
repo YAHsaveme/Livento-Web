@@ -65,6 +65,7 @@
 /* Cards: same border, radius and padding for products, voice and canvas. */
 .is-simple .session-products-summary,
 .is-simple .session-backdrop,
+.is-simple .session-object-editor,
 .is-simple .studio-voice-panel,
 .is-simple .studio-canvas-toolbar {
   width: 100%;
@@ -176,13 +177,15 @@
   overflow-wrap: anywhere;
 }
 
-.session-backdrop-actions {
+.session-backdrop-actions,
+.stage-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.session-backdrop-actions button {
+.session-backdrop-actions button,
+.stage-actions button {
   display: inline-flex;
   gap: 6px;
   align-items: center;

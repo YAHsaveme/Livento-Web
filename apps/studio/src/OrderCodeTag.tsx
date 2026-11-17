@@ -66,7 +66,7 @@ function useOverlayCode(url: string): string | null {
 
 // Without a layout the card keeps its CSS band; with one it is centred on (x_pct, y_pct), and w_pct
 // scales it relative to its natural width.
-function placedStyle(layout: StageObject): CSSProperties {
+export function orderTagPlacedStyle(layout: StageObject): CSSProperties {
   return {
     left: `${layout.x_pct}%`,
     top: `${layout.y_pct}%`,
@@ -100,7 +100,7 @@ export function OrderCodeTag({ overlayUrl, layout }: { overlayUrl: string; layou
   return (
     <div
       className={`livento-order-tag${layout ? " is-placed" : ""}${shown ? " is-shown" : ""}`}
-      style={layout ? placedStyle(layout) : undefined}
+      style={layout ? orderTagPlacedStyle(layout) : undefined}
       data-state={shown ? "visible" : "hidden"}
       aria-hidden="true"
     >

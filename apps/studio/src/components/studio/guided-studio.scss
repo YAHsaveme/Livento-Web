@@ -16,4 +16,6 @@
 @use "./guided-studio/studio-preview-live-chip";
 @use "./guided-studio/studio-voice-panel";
 @use "./guided-studio/studio-editor-readiness-span-is-ready";
+@use "../../studio-layout";
 @use "./guided-studio/studio-step2-content";
+@use "./guided-studio/stage-editor";

@@ -30,6 +30,7 @@ import {
   type StageObject,
   type StageOverlayKind,
 } from "./studio/stageLayout";
+import "./studio-layout-page.scss";
 import "./studio-layout.scss";
 
 type LayoutAsset = {
