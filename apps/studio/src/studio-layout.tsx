@@ -14,6 +14,12 @@ import {
   type StudioCanvasFormat,
 } from "./studio/studioComposition";
 import { OrderCodeTag } from "./OrderCodeTag";
+import {
+  createChromaRenderer,
+  parseChromaConfig,
+  placementRect,
+  type ChromaConfig,
+} from "./chromaKey";
 import { unwrapManifest } from "./layoutManifestEnvelope";
 import "./studio-layout.scss";
 
@@ -50,6 +56,16 @@ type LayoutManifest = {
   minimal?: boolean;
   // Public read-only token for /overlay; "" when the overlay does not apply to this session.
   overlay_token?: string;
+  // Solid-colour avatar background to remove client-side (WebRTC video has no alpha channel).
+  chroma?: {
+    key: string;
+    similarity?: number;
+    smoothness?: number;
+    spill?: number;
+    width_pct?: number;
+    center_x_pct?: number;
+    bottom_pct?: number;
+  };
   cast?: Array<{ ai_host_id: string; role: "primary" | "cohost"; position: number }>;
   assets?: LayoutAsset[];
   media_sources?: Array<{
@@ -76,6 +92,7 @@ function StudioOutput() {
   const [status, setStatus] = useState("Đang chuẩn bị khung phát…");
   const [kolSpeaking, setKolSpeaking] = useState(false);
   const [participantVideoCount, setParticipantVideoCount] = useState(0);
+  const [chromaLive, setChromaLive] = useState(false);
 
   useEffect(() => {
     if (!config) {
@@ -168,6 +185,13 @@ function StudioOutput() {
         const expectedVideos = Math.max(1, nextManifest.cast?.length ?? 1);
         const ready = await waitForParticipantVideos(expectedVideos, 8_000);
         if (!ready) throw new Error("incomplete cast media");
+        if (
+          expectedVideos === 1 &&
+          nextManifest.minimal !== true &&
+          parseChromaConfig(nextManifest.chroma)
+        ) {
+          await waitForChromaSettled(5_000);
+        }
         await waitForFirstPaint();
         console.log("START_RECORDING");
       } catch {
@@ -188,6 +212,34 @@ function StudioOutput() {
     };
   }, [config]);
 
+  const minimal = manifest?.minimal === true;
+  const chromaConfig = useMemo(() => parseChromaConfig(manifest?.chroma), [manifest]);
+  // Keying is single-avatar only: with several cast videos the page keeps the raw (unkeyed) layout.
+  const chromaWanted = chromaConfig !== null && !minimal && participantVideoCount <= 1;
+
+  useEffect(() => {
+    const mount = videoMountRef.current;
+    if (!chromaConfig || !chromaWanted || !mount) return;
+    let current: HTMLVideoElement | null = null;
+    let stop: (() => void) | null = null;
+    const sync = () => {
+      const video = mount.querySelector<HTMLVideoElement>(
+        "video.livento-output-participant-video",
+      );
+      if (video === current) return;
+      stop?.();
+      current = video;
+      stop = video ? startKeyedAvatar(mount, video, chromaConfig, setChromaLive) : null;
+    };
+    const observer = new MutationObserver(sync);
+    observer.observe(mount, { childList: true });
+    sync();
+    return () => {
+      observer.disconnect();
+      stop?.();
+    };
+  }, [chromaConfig, chromaWanted]);
+
   const assets = manifest?.assets ?? [];
   const background = findLastAsset(assets, "background");
   const projectVideo = findLastAssetForRoles(assets, ["primary_video", "product_showcase"]);
@@ -197,10 +249,9 @@ function StudioOutput() {
   const canvasFormat = manifest?.canvas_format ?? "portrait";
   const compositionClass = studioCastClass(effectiveCastCount, Boolean(projectVideo));
 
-  const minimal = manifest?.minimal === true;
   const overlayToken = manifest?.overlay_token?.trim() ?? "";
   const stageClass = `livento-output-stage ${studioCanvasClass(canvasFormat)} ${
-    minimal ? "is-minimal" : compositionClass
+    minimal ? "is-minimal" : chromaLive ? "is-chroma" : compositionClass
   }`;
 
   return (
@@ -239,7 +290,7 @@ function StudioOutput() {
           <i /> LIVE
         </div>
       )}
-      {minimal && overlayToken && (
+      {overlayToken && (
         <OrderCodeTag
           overlayUrl={`${OVERLAY_API_PREFIX}${encodeURIComponent(overlayToken)}/overlay`}
         />
@@ -422,6 +473,98 @@ async function waitForFirstPaint() {
     new Promise<void>((resolve) => window.setTimeout(resolve, 5_000)),
   ]);
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+// Draws the participant <video> into a transparent WebGL canvas. The raw video stays in the DOM
+// (opacity 0 via .is-chroma) so it keeps decoding; it is hidden only once a keyed frame exists.
+function startKeyedAvatar(
+  mount: HTMLElement,
+  video: HTMLVideoElement,
+  config: ChromaConfig,
+  onLive: (live: boolean) => void,
+) {
+  const canvas = document.createElement("canvas");
+  const renderer = createChromaRenderer(canvas);
+  if (!renderer) {
+    mount.dataset.chromaState = "failed";
+    return () => {
+      delete mount.dataset.chromaState;
+    };
+  }
+  canvas.className = "livento-output-chroma-avatar";
+  canvas.setAttribute("aria-hidden", "true");
+  mount.appendChild(canvas);
+
+  let handle = 0;
+  let stopped = false;
+  let placedKey = "";
+  const place = () => {
+    const stage = mount.parentElement;
+    if (!stage) return;
+    const { videoWidth, videoHeight } = video;
+    const { clientWidth, clientHeight } = stage;
+    const key = `${videoWidth}x${videoHeight}@${clientWidth}x${clientHeight}`;
+    if (key === placedKey) return;
+    placedKey = key;
+    const rect = placementRect(
+      video.videoWidth,
+      video.videoHeight,
+      stage.clientWidth,
+      stage.clientHeight,
+      config,
+    );
+    canvas.style.left = `${(rect.x / stage.clientWidth) * 100}%`;
+    canvas.style.top = `${(rect.y / stage.clientHeight) * 100}%`;
+    canvas.style.width = `${(rect.width / stage.clientWidth) * 100}%`;
+    canvas.style.height = `${(rect.height / stage.clientHeight) * 100}%`;
+  };
+  const schedule = () => {
+    handle =
+      "requestVideoFrameCallback" in video
+        ? video.requestVideoFrameCallback(tick)
+        : window.requestAnimationFrame(tick);
+  };
+  const tick = () => {
+    if (stopped) return;
+    if (video.readyState >= 2 && video.videoWidth > 0) {
+      place();
+      renderer.render(video, config);
+      if (!mount.dataset.chromaState) {
+        mount.dataset.chromaState = "ready";
+        onLive(true);
+      }
+    }
+    schedule();
+  };
+  schedule();
+
+  return () => {
+    stopped = true;
+    if ("cancelVideoFrameCallback" in video) video.cancelVideoFrameCallback(handle);
+    else window.cancelAnimationFrame(handle);
+    renderer.dispose();
+    canvas.remove();
+    delete mount.dataset.chromaState;
+    onLive(false);
+  };
+}
+
+// Resolves once the keyed canvas drew its first frame (or WebGL failed and the raw video shows).
+function waitForChromaSettled(timeoutMS: number) {
+  const mount = document.querySelector<HTMLElement>(".livento-output-cast");
+  if (!mount || mount.dataset.chromaState) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const finish = () => {
+      window.clearTimeout(timer);
+      observer.disconnect();
+      resolve();
+    };
+    const observer = new MutationObserver(() => {
+      if (mount.dataset.chromaState) finish();
+    });
+    observer.observe(mount, { attributes: true, attributeFilter: ["data-chroma-state"] });
+    const timer = window.setTimeout(finish, timeoutMS);
+  });
 }
 
 function waitForParticipantVideos(expectedCount: number, timeoutMS: number) {

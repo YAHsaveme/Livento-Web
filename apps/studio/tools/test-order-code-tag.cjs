@@ -300,18 +300,30 @@ async function noErrorText(page, label) {
       await context.close();
     }
 
-    // Not minimal: unchanged (title + LIVE + brand background), no tag, no overlay polling.
+    // Not minimal (background/chroma layout): title + LIVE + brand background stay, and the tag shows on top.
     for (const size of SIZES.slice(0, 2)) {
       Object.assign(answer, { kind: "code", code: "A01" });
-      const before = overlayCalls;
       const { context, page } = await open(size, { overlay_token: OVERLAY_ID });
       await page.locator(".livento-output-title").waitFor();
       assert.match(await page.locator(".livento-output-title").innerText(), /Phiên livestream thử/);
       assert.equal(await page.locator(".livento-output-live").count(), 1);
       assert.equal(await page.locator(".livento-output-brand-background").count(), 1);
+      await shown(page, "A01");
+      await geometry(page, size);
+      answer.kind = "null";
+      await hidden(page);
+      await context.close();
+    }
+
+    // Not minimal and no overlay token: no tag, no overlay polling.
+    for (const size of SIZES.slice(0, 2)) {
+      Object.assign(answer, { kind: "code", code: "A01" });
+      const before = overlayCalls;
+      const { context, page } = await open(size, { overlay_token: "" });
+      await page.locator(".livento-output-title").waitFor();
       assert.equal(await tag(page).count(), 0);
       await page.waitForTimeout(2500);
-      assert.equal(overlayCalls, before, "non-minimal never polls /overlay");
+      assert.equal(overlayCalls, before, "no overlay token never polls /overlay");
       await context.close();
     }
     console.log("order code tag visual checks passed");

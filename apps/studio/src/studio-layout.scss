@@ -77,6 +77,25 @@ body,
   filter: drop-shadow(0 2vw 2vw rgba(0, 0, 0, 0.34));
 }
 
+/* Chroma key: the raw avatar <video> stays mounted and playing (it keeps decoding and the
+   START_RECORDING gating still sees it) but is invisible; the keyed canvas is placed by inline %
+   rects over the stage. */
+.livento-output-stage.is-chroma .livento-output-cast {
+  inset: 0;
+}
+.livento-output-stage.is-chroma .livento-output-participant-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  filter: none;
+}
+.livento-output-chroma-avatar {
+  position: absolute;
+  pointer-events: none;
+}
+
 .livento-output-stage.is-host-focus .livento-output-cast {
   inset: 2% 2% -2%;
 }
