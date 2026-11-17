@@ -1,6 +1,14 @@
 import { useRef, useState } from "react";
-import { ImagePlus, Images, Trash2 } from "lucide-react";
+import { ImagePlus, Images, Library, Trash2 } from "lucide-react";
 import type { Artifact, SessionAssetAttachment, SessionAssetRole } from "../../types";
+import {
+  isLibraryItemInUse,
+  itemsOfKind,
+  libraryDisplayName,
+  libraryPickMessage,
+  resolveLibraryPick,
+  type LibraryItem,
+} from "../../features/studio-actions/builtInLibrary";
 import {
   BACKDROP_IMAGE_ACCEPT,
   backdropImageName,
@@ -11,13 +19,23 @@ import {
   replaceBackdrop,
   type BackdropRole,
 } from "../../features/studio-actions/sessionBackdrop";
+import { BuiltInImageGrid, useBuiltInLibrary } from "./BuiltInLibrary";
 
-const SLOTS: { role: BackdropRole; title: string; hint: string; empty: string }[] = [
+// `builtIn`: the slot also offers the free pictures shipped with the app. The overlay slot does not:
+// they are opaque backgrounds, and the overlay wants a transparent 9:16 frame.
+const SLOTS: {
+  role: BackdropRole;
+  title: string;
+  hint: string;
+  empty: string;
+  builtIn?: boolean;
+}[] = [
   {
     role: "background",
     title: "Hình nền",
     hint: "Ảnh nằm phía sau người dẫn, nên dùng ảnh dọc 9:16.",
     empty: "Chưa có hình nền, phiên dùng nền mặc định của LIVENTO.",
+    builtIn: true,
   },
   {
     role: "overlay",
@@ -75,6 +93,7 @@ function BackdropSlot({
   title,
   hint,
   empty,
+  builtIn,
   images,
   sessionAssets,
   editable,
@@ -87,6 +106,7 @@ function BackdropSlot({
   title: string;
   hint: string;
   empty: string;
+  builtIn?: boolean;
   images: Artifact[];
   sessionAssets: SessionAssetAttachment[];
   editable: boolean;
@@ -97,8 +117,10 @@ function BackdropSlot({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [picking, setPicking] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
+  const library = useBuiltInLibrary();
   const current = currentAttachment(sessionAssets, role);
   const disabled = busy || working;
 
@@ -116,6 +138,20 @@ function BackdropSlot({
     setPicking(false);
     return run(() => replaceBackdrop(sessionAssets, role, artifact, { onAttach, onDetach }));
   };
+
+  // A built-in picture is uploaded like one the person chose, unless the workspace already has it.
+  const chooseBuiltIn = (item: LibraryItem) =>
+    run(async () => {
+      const pick = await resolveLibraryPick({
+        item,
+        usableMedia: images,
+        assets: sessionAssets,
+        upload: onUpload,
+      });
+      if (pick.status !== "ready") return setError(libraryPickMessage(pick));
+      setBrowsing(false);
+      await replaceBackdrop(sessionAssets, role, pick.artifact, { onAttach, onDetach });
+    });
 
   async function upload(file?: File) {
     if (!file) return;
@@ -144,15 +180,35 @@ function BackdropSlot({
         <strong>{title}</strong>
         <small>{hint}</small>
         <small className="session-backdrop-state">
-          {current ? backdropImageName(current.artifact) : empty}
+          {current
+            ? (libraryDisplayName(current.artifact?.metadata?.file_name, library.items) ??
+              backdropImageName(current.artifact))
+            : empty}
         </small>
         {editable && (
           <div className="session-backdrop-actions">
+            {builtIn && (
+              <button
+                type="button"
+                className="studio-secondary-button"
+                aria-expanded={browsing}
+                onClick={() => {
+                  setPicking(false);
+                  setBrowsing((open) => !open);
+                }}
+                disabled={disabled}
+              >
+                <Library size={15} aria-hidden="true" /> Thư viện có sẵn
+              </button>
+            )}
             <button
               type="button"
               className="studio-secondary-button"
               aria-expanded={picking}
-              onClick={() => setPicking((open) => !open)}
+              onClick={() => {
+                setBrowsing(false);
+                setPicking((open) => !open);
+              }}
               disabled={disabled}
             >
               <Images size={15} /> Chọn từ thư viện
@@ -182,6 +238,18 @@ function BackdropSlot({
           <small className="session-backdrop-error" role="alert">
             {error}
           </small>
+        )}
+        {editable && builtIn && browsing && (
+          <BuiltInImageGrid
+            label="Hình nền có sẵn của LIVENTO"
+            noun="nền"
+            items={itemsOfKind(library.items, "background")}
+            status={library.status}
+            disabled={disabled}
+            isInUse={(item) => isLibraryItemInUse(sessionAssets, images, item)}
+            onRetry={library.retry}
+            onPick={(item) => void chooseBuiltIn(item)}
+          />
         )}
         {editable && picking && (
           <div

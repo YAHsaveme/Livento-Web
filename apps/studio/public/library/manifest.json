@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "peach-bokeh",
+      "kind": "background",
+      "title": "Hồng đào",
+      "file": "backgrounds/peach-bokeh.webp"
+    },
+    {
+      "id": "sky-blue",
+      "kind": "background",
+      "title": "Xanh trời",
+      "file": "backgrounds/sky-blue.webp"
+    },
+    {
+      "id": "navy-spotlight",
+      "kind": "background",
+      "title": "Xanh navy sân khấu",
+      "file": "backgrounds/navy-spotlight.webp"
+    },
+    {
+      "id": "fresh-mint",
+      "kind": "background",
+      "title": "Xanh bạc hà",
+      "file": "backgrounds/fresh-mint.webp"
+    },
+    {
+      "id": "festive-lantern",
+      "kind": "background",
+      "title": "Đèn lồng đỏ vàng",
+      "file": "backgrounds/festive-lantern.webp"
+    },
+    { "id": "giam-gia", "kind": "sticker", "title": "Giảm giá", "file": "stickers/giam-gia.png" },
+    { "id": "freeship", "kind": "sticker", "title": "Freeship", "file": "stickers/freeship.png" },
+    { "id": "hot", "kind": "sticker", "title": "Hot", "file": "stickers/hot.png" },
+    { "id": "mua-ngay", "kind": "sticker", "title": "Mua ngay", "file": "stickers/mua-ngay.png" },
+    { "id": "sale-50", "kind": "sticker", "title": "Sale 50%", "file": "stickers/sale-50.png" },
+    { "id": "heart", "kind": "sticker", "title": "Trái tim", "file": "stickers/heart.png" },
+    { "id": "sparkle", "kind": "sticker", "title": "Lấp lánh", "file": "stickers/sparkle.png" },
+    {
+      "id": "mui-ten-xuong",
+      "kind": "sticker",
+      "title": "Mũi tên xuống",
+      "file": "stickers/mui-ten-xuong.png"
+    },
+    {
+      "id": "background-music-loop",
+      "kind": "music",
+      "title": "Nhạc nền nhẹ",
+      "file": "music/background-music-loop.mp3",
+      "mood": "Nhẹ nhàng",
+      "duration_sec": 82,
+      "credit": "Pro Sensory (Alex McCulloch), CC0"
+    },
+    {
+      "id": "calm-track-loop",
+      "kind": "music",
+      "title": "Giai điệu êm",
+      "file": "music/calm-track-loop.mp3",
+      "mood": "Nhẹ nhàng",
+      "duration_sec": 249,
+      "credit": "pmiller, CC0"
+    },
+    {
+      "id": "chill-jazz",
+      "kind": "music",
+      "title": "Chill jazz",
+      "file": "music/chill-jazz.mp3",
+      "mood": "Jazz",
+      "duration_sec": 105,
+      "credit": "Pro Sensory (Alex McCulloch), CC0"
+    },
+    {
+      "id": "jazz-improv-looped",
+      "kind": "music",
+      "title": "Jazz ngẫu hứng",
+      "file": "music/jazz-improv-looped.mp3",
+      "mood": "Jazz",
+      "duration_sec": 132,
+      "credit": "Pro Sensory (Alex McCulloch), CC0"
+    }
+  ]
+}

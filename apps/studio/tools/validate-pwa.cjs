@@ -77,6 +77,10 @@ assert.ok(
   precacheURLs.every((url) => !/\.(?:mp4|webm|mov|m4a|mp3|wav)(?:$|\?)/i.test(url)),
   "Large media must not be precached",
 );
+assert.ok(
+  precacheURLs.every((url) => !url.startsWith("library/")),
+  "The built-in library must load when picked, not be precached",
+);
 for (const url of precacheURLs) {
   assert.ok(fs.existsSync(path.join(distRoot, url)), `Missing precached asset: ${url}`);
 }
