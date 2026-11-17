@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import {
   applyPoll,
   holdRemaining,
@@ -9,6 +9,7 @@ import {
   type OverlayState,
   type PollResult,
 } from "./orderCodeTagState";
+import { orderTagScale, stageZ, type StageObject } from "./studio/stageLayout";
 
 const FETCH_TIMEOUT_MS = 4_000;
 const SWAP_OUT_MS = 150;
@@ -63,7 +64,18 @@ function useOverlayCode(url: string): string | null {
   return code;
 }
 
-export function OrderCodeTag({ overlayUrl }: { overlayUrl: string }) {
+// Without a layout the card keeps its CSS band; with one it is centred on (x_pct, y_pct), and w_pct
+// scales it relative to its natural width.
+function placedStyle(layout: StageObject): CSSProperties {
+  return {
+    left: `${layout.x_pct}%`,
+    top: `${layout.y_pct}%`,
+    zIndex: stageZ(layout, "order_tag"),
+    "--lv-tag-pose": `rotate(${layout.rotation_deg ?? 0}deg) scale(${orderTagScale(layout.w_pct)})`,
+  } as CSSProperties;
+}
+
+export function OrderCodeTag({ overlayUrl, layout }: { overlayUrl: string; layout?: StageObject }) {
   const target = useOverlayCode(overlayUrl);
   const [text, setText] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
@@ -87,7 +99,8 @@ export function OrderCodeTag({ overlayUrl }: { overlayUrl: string }) {
   }, [target, text]);
   return (
     <div
-      className={`livento-order-tag${shown ? " is-shown" : ""}`}
+      className={`livento-order-tag${layout ? " is-placed" : ""}${shown ? " is-shown" : ""}`}
+      style={layout ? placedStyle(layout) : undefined}
       data-state={shown ? "visible" : "hidden"}
       aria-hidden="true"
     >

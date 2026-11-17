@@ -18,9 +18,18 @@ import {
   createChromaRenderer,
   parseChromaConfig,
   placementRect,
+  withAvatarLayout,
   type ChromaConfig,
 } from "./chromaKey";
 import { unwrapManifest } from "./layoutManifestEnvelope";
+import { StageCanvas, type StageItem } from "./studio/StageCanvas";
+import {
+  parseOverlayKind,
+  parseStageObject,
+  stageZ,
+  type StageObject,
+  type StageOverlayKind,
+} from "./studio/stageLayout";
 import "./studio-layout.scss";
 
 type LayoutAsset = {
@@ -45,8 +54,12 @@ type LayoutAsset = {
     ducking_enabled?: boolean;
     ducking_level?: number;
     fade_ms?: number;
+    // Placed overlay/sticker/image; absent = full-frame object-fit contain as before.
+    layout?: StageObject & { kind?: StageOverlayKind };
   };
 };
+
+type PlacedOverlay = StageItem & { asset: LayoutAsset };
 
 type LayoutManifest = {
   stream_session_id: string;
@@ -66,6 +79,8 @@ type LayoutManifest = {
     center_x_pct?: number;
     bottom_pct?: number;
   };
+  // Per-session placement of the keyed avatar and the order-code card; absent = CSS/chroma defaults.
+  layout?: { avatar?: StageObject; order_tag?: StageObject };
   cast?: Array<{ ai_host_id: string; role: "primary" | "cohost"; position: number }>;
   assets?: LayoutAsset[];
   media_sources?: Array<{
@@ -213,7 +228,12 @@ function StudioOutput() {
   }, [config]);
 
   const minimal = manifest?.minimal === true;
-  const chromaConfig = useMemo(() => parseChromaConfig(manifest?.chroma), [manifest]);
+  const avatarLayout = useMemo(() => parseStageObject(manifest?.layout?.avatar), [manifest]);
+  const orderTagLayout = useMemo(() => parseStageObject(manifest?.layout?.order_tag), [manifest]);
+  const chromaConfig = useMemo(() => {
+    const base = parseChromaConfig(manifest?.chroma);
+    return base && withAvatarLayout(base, avatarLayout);
+  }, [manifest, avatarLayout]);
   // Keying is single-avatar only: with several cast videos the page keeps the raw (unkeyed) layout.
   const chromaWanted = chromaConfig !== null && !minimal && participantVideoCount <= 1;
 
@@ -241,7 +261,15 @@ function StudioOutput() {
   const assets = manifest?.assets ?? [];
   const background = findLastAsset(assets, "background");
   const projectVideo = findLastAssetForRoles(assets, ["primary_video", "product_showcase"]);
-  const overlays = assets.filter((asset) => asset.role === "overlay");
+  const placedOverlays: PlacedOverlay[] = [];
+  const flatOverlays: LayoutAsset[] = [];
+  for (const asset of assets.filter((candidate) => candidate.role === "overlay")) {
+    const object = parseStageObject(asset.playback.layout);
+    if (object) {
+      const kind = parseOverlayKind(asset.playback.layout?.kind);
+      placedOverlays.push({ id: asset.attachment_id, kind, object, asset });
+    } else flatOverlays.push(asset);
+  }
   const audioTrack = findLastAsset(assets, "audio_track");
   const effectiveCastCount = Math.max(1, participantVideoCount);
   const canvasFormat = manifest?.canvas_format ?? "portrait";
@@ -267,9 +295,12 @@ function StudioOutput() {
       <div
         ref={videoMountRef}
         className={`livento-output-cast livento-output-cast-${Math.min(effectiveCastCount, 4)}`}
+        style={
+          avatarLayout && chromaWanted ? { zIndex: stageZ(avatarLayout, "avatar") } : undefined
+        }
       />
       {!minimal &&
-        overlays.map((asset) => (
+        flatOverlays.map((asset) => (
           <AssetMedia
             key={asset.attachment_id}
             asset={asset}
@@ -277,6 +308,14 @@ function StudioOutput() {
             muted
           />
         ))}
+      {!minimal && placedOverlays.length > 0 && (
+        <StageCanvas
+          items={placedOverlays}
+          renderItem={({ asset }) => (
+            <AssetMedia asset={asset} className="livento-output-placed-media" muted />
+          )}
+        />
+      )}
       {!minimal && manifest && (
         <div className="livento-output-title">
           <span>LIVENTO · Người dẫn AI</span>
@@ -291,6 +330,7 @@ function StudioOutput() {
       {overlayToken && (
         <OrderCodeTag
           overlayUrl={`${OVERLAY_API_PREFIX}${encodeURIComponent(overlayToken)}/overlay`}
+          layout={orderTagLayout}
         />
       )}
       {status && (
@@ -491,6 +531,7 @@ function startKeyedAvatar(
   }
   canvas.className = "livento-output-chroma-avatar";
   canvas.setAttribute("aria-hidden", "true");
+  if (config.rotationDeg) canvas.style.transform = `rotate(${config.rotationDeg}deg)`;
   mount.appendChild(canvas);
 
   let handle = 0;

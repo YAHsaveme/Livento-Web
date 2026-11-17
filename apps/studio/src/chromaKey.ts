@@ -1,3 +1,5 @@
+import type { StageObject } from "./studio/stageLayout";
+
 export type ChromaConfig = {
   key: string;
   keyRgb: [number, number, number];
@@ -7,6 +9,9 @@ export type ChromaConfig = {
   widthPct: number;
   centerXPct: number;
   bottomPct: number;
+  // Set only by a stage layout: centre the avatar vertically instead of anchoring it to bottomPct.
+  centerYPct?: number;
+  rotationDeg?: number;
 };
 
 export type PlacementRect = { x: number; y: number; width: number; height: number };
@@ -41,18 +46,37 @@ export function parseChromaConfig(raw: unknown): ChromaConfig | null {
   };
 }
 
+// A layout placement replaces width, centre and rotation; without one the key's own bottom-anchored
+// placement stays exactly as configured.
+export function withAvatarLayout(
+  config: ChromaConfig,
+  layout: StageObject | undefined,
+): ChromaConfig {
+  if (!layout) return config;
+  return {
+    ...config,
+    widthPct: layout.w_pct,
+    centerXPct: layout.x_pct,
+    centerYPct: layout.y_pct,
+    rotationDeg: layout.rotation_deg,
+  };
+}
+
 // The avatar keeps its own aspect ratio: height always derives from the width, never the reverse.
 export function placementRect(
   videoWidth: number,
   videoHeight: number,
   canvasWidth: number,
   canvasHeight: number,
-  config: Pick<ChromaConfig, "widthPct" | "centerXPct" | "bottomPct">,
+  config: Pick<ChromaConfig, "widthPct" | "centerXPct" | "bottomPct" | "centerYPct">,
 ): PlacementRect {
   const width = (canvasWidth * config.widthPct) / 100;
   const height = width / (videoWidth / videoHeight);
   const x = (canvasWidth * config.centerXPct) / 100 - width / 2;
-  const y = canvasHeight - (canvasHeight * config.bottomPct) / 100 - height;
+  const y =
+    config.centerYPct === undefined
+      ? canvasHeight - (canvasHeight * config.bottomPct) / 100 - height
+      : (canvasHeight * config.centerYPct) / 100 - height / 2;
   return { x, y, width, height };
 }
 
