@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import { Music2, Pause, Play, Trash2, Upload } from "lucide-react";
+import { Library, Music2, Pause, Play, Trash2, Upload } from "lucide-react";
 import type {
   Artifact,
   PlaybackConfig,
   SessionAssetAttachment,
   SessionAssetRole,
 } from "../../types";
+import {
+  isLibraryItemInUse,
+  itemsOfKind,
+  libraryDisplayName,
+  libraryPickMessage,
+  resolveLibraryPick,
+  type LibraryItem,
+} from "../../features/studio-actions/builtInLibrary";
 import {
   clearBackdrop,
   currentAttachment,
@@ -25,6 +33,7 @@ import {
   volumeToUi,
   musicVolumeCap,
 } from "../../features/studio-actions/sessionObjects";
+import { BuiltInMusicList, useBuiltInLibrary } from "./BuiltInLibrary";
 import { useDebouncedFlush } from "./useDebouncedFlush";
 
 const VOLUME_SAVE_DELAY_MS = 500;
@@ -57,9 +66,11 @@ export function BackgroundMusicSlot({
   const inputRef = useRef<HTMLInputElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const [picking, setPicking] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const [listening, setListening] = useState(false);
+  const library = useBuiltInLibrary();
   const current = currentAttachment(sessionAssets, "audio_track");
   const [percent, setPercent] = useState(() => musicPercent(current?.playback_config));
   const disabled = busy || working;
@@ -118,6 +129,20 @@ export function BackgroundMusicSlot({
     );
   }
 
+  // A built-in song is uploaded like one the person chose, unless the workspace already has it.
+  const chooseBuiltIn = (item: LibraryItem) =>
+    run(async () => {
+      const pick = await resolveLibraryPick({
+        item,
+        usableMedia: songs,
+        assets: sessionAssets,
+        upload: onUpload,
+      });
+      if (pick.status !== "ready") return setError(libraryPickMessage(pick));
+      setBrowsing(false);
+      await replaceBackdrop(sessionAssets, "audio_track", pick.artifact, handlers);
+    });
+
   async function upload(file?: File) {
     if (!file) return;
     if (!isMusicFile(file)) {
@@ -156,7 +181,10 @@ export function BackgroundMusicSlot({
           Phát nhỏ phía sau người dẫn và tự hạ xuống khi người dẫn nói. Mỗi phiên một bài.
         </small>
         <small className="session-backdrop-state">
-          {current ? musicName(current.artifact) : "Chưa có nhạc nền."}
+          {current
+            ? (libraryDisplayName(current.artifact?.metadata?.file_name, library.items) ??
+              musicName(current.artifact))
+            : "Chưa có nhạc nền."}
         </small>
       </div>
       {editable && (
@@ -164,8 +192,23 @@ export function BackgroundMusicSlot({
           <button
             type="button"
             className="studio-secondary-button"
+            aria-expanded={browsing}
+            onClick={() => {
+              setPicking(false);
+              setBrowsing((open) => !open);
+            }}
+            disabled={disabled}
+          >
+            <Library size={15} aria-hidden="true" /> Thư viện có sẵn
+          </button>
+          <button
+            type="button"
+            className="studio-secondary-button"
             aria-expanded={picking}
-            onClick={() => setPicking((open) => !open)}
+            onClick={() => {
+              setBrowsing(false);
+              setPicking((open) => !open);
+            }}
             disabled={disabled}
           >
             <Music2 size={15} aria-hidden="true" /> Chọn từ thư viện
@@ -184,6 +227,16 @@ export function BackgroundMusicSlot({
         <small className="session-backdrop-error" role="alert">
           {error}
         </small>
+      )}
+      {editable && browsing && (
+        <BuiltInMusicList
+          items={itemsOfKind(library.items, "music")}
+          status={library.status}
+          disabled={disabled}
+          isInUse={(item) => isLibraryItemInUse(sessionAssets, songs, item)}
+          onRetry={library.retry}
+          onPick={(item) => void chooseBuiltIn(item)}
+        />
       )}
       {editable && picking && (
         <div className="stage-music-list" role="group" aria-label="Nhạc có sẵn trong thư viện">

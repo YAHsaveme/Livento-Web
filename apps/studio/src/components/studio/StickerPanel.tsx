@@ -1,6 +1,13 @@
 import { useRef, useState } from "react";
-import { ImagePlus, Images, Sticker } from "lucide-react";
+import { ImagePlus, Images, Library, Sticker } from "lucide-react";
 import type { Artifact, SessionAssetAttachment } from "../../types";
+import {
+  isLibraryItemInUse,
+  itemsOfKind,
+  libraryPickMessage,
+  resolveLibraryPick,
+  type LibraryItem,
+} from "../../features/studio-actions/builtInLibrary";
 import {
   BACKDROP_IMAGE_ACCEPT,
   backdropImageName,
@@ -11,6 +18,7 @@ import {
   DUPLICATE_PICTURE_MESSAGE,
   findDuplicateArtifact,
 } from "../../features/studio-actions/sessionObjects";
+import { BuiltInImageGrid, useBuiltInLibrary } from "./BuiltInLibrary";
 
 export type PictureKind = "sticker" | "image";
 
@@ -49,8 +57,10 @@ export function StickerPanel({
   const inputRef = useRef<HTMLInputElement>(null);
   const [kind, setKind] = useState<PictureKind>("sticker");
   const [picking, setPicking] = useState(false);
+  const [browsing, setBrowsing] = useState(false);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
+  const library = useBuiltInLibrary();
   const disabled = busy || working;
   const images = libraryImages(mediaLibrary);
 
@@ -64,6 +74,28 @@ export function StickerPanel({
     setWorking(true);
     try {
       await onAdd(artifact, kind);
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  // A built-in sticker is uploaded like one the person chose, unless the workspace already has it.
+  async function addBuiltIn(item: LibraryItem) {
+    setError("");
+    setWorking(true);
+    try {
+      const pick = await resolveLibraryPick({
+        item,
+        usableMedia: images,
+        assets: sessionAssets,
+        upload: onUpload,
+      });
+      if (pick.status !== "ready") {
+        setError(libraryPickMessage(pick, DUPLICATE_PICTURE_MESSAGE));
+        return;
+      }
+      setBrowsing(false);
+      await onAdd(pick.artifact, "sticker");
     } finally {
       setWorking(false);
     }
@@ -93,6 +125,18 @@ export function StickerPanel({
         <small>{KINDS.find((item) => item.kind === kind)?.hint}</small>
       </div>
       <div className="stage-actions">
+        <button
+          type="button"
+          className="studio-secondary-button"
+          aria-expanded={browsing}
+          onClick={() => {
+            setPicking(false);
+            setBrowsing((open) => !open);
+          }}
+          disabled={disabled}
+        >
+          <Library size={15} aria-hidden="true" /> Thư viện có sẵn
+        </button>
         {KINDS.map(({ kind: option, label, icon: Icon }) => (
           <button
             key={option}
@@ -101,6 +145,7 @@ export function StickerPanel({
             aria-expanded={picking && kind === option}
             onClick={() => {
               setKind(option);
+              setBrowsing(false);
               setPicking(kind !== option || !picking);
             }}
             disabled={disabled}
@@ -121,6 +166,18 @@ export function StickerPanel({
         <small className="session-backdrop-error" role="alert">
           {error}
         </small>
+      )}
+      {browsing && (
+        <BuiltInImageGrid
+          label="Sticker có sẵn của LIVENTO"
+          noun="sticker"
+          items={itemsOfKind(library.items, "sticker")}
+          status={library.status}
+          disabled={disabled}
+          isInUse={(item) => isLibraryItemInUse(sessionAssets, images, item)}
+          onRetry={library.retry}
+          onPick={(item) => void addBuiltIn(item)}
+        />
       )}
       {picking && (
         <div

@@ -66,7 +66,9 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,svg,png,webp,jpg,jpeg,woff2}"],
         // Manifest icons are added explicitly by vite-plugin-pwa. Excluding the
         // public copies here prevents duplicate precache entries.
-        globIgnores: ["pwa/*.png", "brand/official/*.svg"],
+        // library/ holds the built-in backgrounds, stickers and music (about 12 MB, mostly mp3): the
+        // browser fetches an item when someone picks it, so none of it may enter the precache.
+        globIgnores: ["pwa/*.png", "brand/official/*.svg", "library/**"],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: "/index.html",
         // "/" is the Next.js marketing home page: never answer it from the Studio precache or shell.

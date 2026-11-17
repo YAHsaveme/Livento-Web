@@ -172,9 +172,10 @@ async function open(browser, query, width, height) {
             minFont: Math.min(...sizes.map((s) => s[0])),
             tiny,
             radios,
-            // "Thêm ảnh" is the stage editor's own button, not the hidden media composer.
+            // "Thêm ảnh" is the stage editor's own button, not the hidden media composer; "Thư viện có sẵn"
+            // opens the built-in backgrounds, stickers and music, which are backed by public/library.
             hasLibrary:
-              /Nhập media|Thư viện|Thêm video|Thêm âm thanh|Nền|Âm thanh|Timeline|TỰ ĐỘNG LẶP/.test(
+              /Nhập media|Thư viện(?! có sẵn)|Thêm video|Thêm âm thanh|Nền|Âm thanh|Timeline|TỰ ĐỘNG LẶP/.test(
                 text,
               ),
             hasPreview: Boolean(document.querySelector(".studio-editor-preview")),
