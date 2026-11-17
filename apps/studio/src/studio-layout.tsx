@@ -14,6 +14,7 @@ import {
   type StudioCanvasFormat,
 } from "./studio/studioComposition";
 import { OrderCodeTag } from "./OrderCodeTag";
+import { unwrapManifest } from "./layoutManifestEnvelope";
 import "./studio-layout.scss";
 
 type LayoutAsset = {
@@ -146,7 +147,7 @@ function StudioOutput() {
           cache: "no-store",
         });
         if (!response.ok) throw new Error(`manifest ${response.status}`);
-        const nextManifest = (await response.json()) as LayoutManifest;
+        const nextManifest = unwrapManifest<LayoutManifest>(await response.json());
         if (disposed) return;
         setManifest(nextManifest);
         const sources = [
