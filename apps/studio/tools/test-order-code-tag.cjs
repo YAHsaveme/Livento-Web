@@ -69,7 +69,10 @@ async function open(size, extra) {
     if (m.type() === "error" && !IGNORED_CONSOLE.test(m.text())) consoleErrors.push(m.text());
   });
   await context.route(`**${MANIFEST_PATH}`, (r) =>
-    r.fulfill({ json: manifestFor(size, extra), headers: { "cache-control": "no-store" } }),
+    r.fulfill({
+      json: { success: true, data: manifestFor(size, extra), request_id: "x" },
+      headers: { "cache-control": "no-store" },
+    }),
   );
   await context.route(`**${OVERLAY_PATH}`, async (r) => {
     overlayCalls += 1;
