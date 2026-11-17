@@ -41,9 +41,12 @@ const SIZES = [
   { name: "landscape", format: "landscape", width: 1920, height: 1080 },
   { name: "square", format: "square", width: 1080, height: 1080 },
 ];
-// ASSUMPTION (not measured on a real avatar): the avatar face sits in the centre of the frame,
-// x 36%-64%, y 32%-55%. The tag band ends well above it; revisit when A1 gives real numbers.
+// Portrait face is measured on the real 9:16 live: hair at ~0-8%, chin ~35%, collar from ~36%.
+// Landscape and square keep the earlier unmeasured assumption (face in the centre, y 32%-55%).
 const AVATAR_FACE = { x0: 0.36, x1: 0.64, y0: 0.32, y1: 0.55 };
+const PORTRAIT_FACE = { x0: 0.36, x1: 0.64, y0: 0.0, y1: 0.36 };
+// Portrait tag band: below the chin, above Facebook's comment list (left, from ~57%).
+const PORTRAIT_BAND = { top: 0.4, bottom: 0.56 };
 // Console noise that comes from LiveKit being unreachable in this fixture, not from the page code.
 const IGNORED_CONSOLE = /WebSocket|ws:\/\/|livekit|ERR_UNSAFE_PORT|ERR_CONNECTION_REFUSED/i;
 
@@ -154,19 +157,26 @@ async function geometry(page, size) {
   });
   const { box } = m;
   const label = size.name;
-  assert.ok(box.top / size.height >= 0.12 - 0.002, `${label}: tag top ${box.top / size.height}`);
-  assert.ok(box.bottom / size.height <= 0.4, `${label}: tag bottom ${box.bottom / size.height}`);
+  const portrait = size.format === "portrait";
+  const minTop = portrait ? PORTRAIT_BAND.top : 0.12 - 0.002;
+  const maxBottom = portrait ? PORTRAIT_BAND.bottom : 0.4;
+  assert.ok(box.top / size.height >= minTop, `${label}: tag top ${box.top / size.height}`);
+  assert.ok(
+    box.bottom / size.height <= maxBottom,
+    `${label}: tag bottom ${box.bottom / size.height}`,
+  );
   assert.ok(box.left / size.width >= 0.05, `${label}: left margin ${box.left / size.width}`);
   assert.ok(1 - box.right / size.width >= 0.05, `${label}: right margin`);
   assert.ok(Math.abs((box.left + box.right) / 2 - size.width / 2) <= 2, `${label}: centred`);
   assert.ok(m.codePx / size.height >= 0.042, `${label}: code size ${m.codePx / size.height}`);
   assert.ok(m.lines <= 3, `${label}: ${m.lines} lines`);
   m.contrasts.forEach((c) => assert.ok(c >= 7, `${label}: contrast ${c}`));
+  const f = portrait ? PORTRAIT_FACE : AVATAR_FACE;
   const face = {
-    left: AVATAR_FACE.x0 * size.width,
-    right: AVATAR_FACE.x1 * size.width,
-    top: AVATAR_FACE.y0 * size.height,
-    bottom: AVATAR_FACE.y1 * size.height,
+    left: f.x0 * size.width,
+    right: f.x1 * size.width,
+    top: f.y0 * size.height,
+    bottom: f.y1 * size.height,
   };
   const overlap =
     box.left < face.right &&

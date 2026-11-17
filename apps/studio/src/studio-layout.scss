@@ -346,6 +346,24 @@ body,
   color: #c9d3e3;
 }
 
+/* Portrait (9:16): the avatar is cropped tight to the top (eyes ~25%, mouth ~29%, chin ~35%) and
+   Facebook's comment list starts at ~57% on the left, so the tag sits in the 41%-54% band. */
+.livento-output-stage.studio-canvas-portrait .livento-order-tag {
+  top: 41%;
+  max-width: 80vw;
+  padding: 1vh 2.4vh;
+  gap: 0.2vh;
+}
+.livento-output-stage.studio-canvas-portrait .livento-order-tag-kicker {
+  font-size: 2vh;
+}
+.livento-output-stage.studio-canvas-portrait .livento-order-tag-code {
+  font-size: 5vh;
+}
+.livento-output-stage.studio-canvas-portrait .livento-order-tag-hint {
+  font-size: 2.1vh;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .livento-output-live i {
     animation: none;
