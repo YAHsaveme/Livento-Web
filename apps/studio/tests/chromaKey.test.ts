@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { captureSize, parseChromaConfig, placementRect } from "../src/chromaKey.ts";
+import {
+  captureSize,
+  parseChromaConfig,
+  placementRect,
+  withAvatarLayout,
+} from "../src/chromaKey.ts";
 
 test("applies defaults when only the key is given", () => {
   const config = parseChromaConfig({ key: "#04FB04" });
@@ -68,4 +73,58 @@ test("caps the capture size at 1280 on the long edge without changing the aspect
   assert.deepEqual(captureSize(1080, 1920), { width: 720, height: 1280 });
   assert.deepEqual(captureSize(1920, 1080), { width: 1280, height: 720 });
   assert.deepEqual(captureSize(640, 360), { width: 640, height: 360 });
+});
+
+test("without centerYPct the avatar stays bottom-anchored at bottom_pct", () => {
+  const config = parseChromaConfig({ key: "#04fb04", bottom_pct: 5 });
+  assert.ok(config);
+  const rect = placementRect(1080, 1920, 1080, 1920, config);
+  assert.ok(Math.abs(rect.y - 633.6) < 1e-9);
+});
+
+test("centerYPct centres the avatar vertically on that fraction of the canvas", () => {
+  const rect = placementRect(1080, 1920, 1080, 1920, {
+    widthPct: 50,
+    centerXPct: 50,
+    bottomPct: 0,
+    centerYPct: 50,
+  });
+  assert.deepEqual(rect, { x: 270, y: 480, width: 540, height: 960 });
+});
+
+test("centerYPct overrides bottomPct", () => {
+  const at = (bottomPct: number) =>
+    placementRect(1080, 1920, 1080, 1920, {
+      widthPct: 50,
+      centerXPct: 50,
+      bottomPct,
+      centerYPct: 30,
+    });
+  assert.deepEqual(at(0), at(40));
+});
+
+test("withAvatarLayout leaves the config untouched without a layout", () => {
+  const config = parseChromaConfig({ key: "#04fb04" });
+  assert.ok(config);
+  assert.equal(withAvatarLayout(config, undefined), config);
+});
+
+test("withAvatarLayout takes width, centre and rotation from the layout", () => {
+  const config = parseChromaConfig({ key: "#04fb04" });
+  assert.ok(config);
+  const merged = withAvatarLayout(config, { x_pct: 30, y_pct: 60, w_pct: 50, rotation_deg: 10 });
+  assert.deepEqual(
+    [merged.widthPct, merged.centerXPct, merged.centerYPct, merged.rotationDeg],
+    [50, 30, 60, 10],
+  );
+});
+
+test("withAvatarLayout keeps the key and matte settings", () => {
+  const config = parseChromaConfig({ key: "#04fb04", similarity: 0.3 });
+  assert.ok(config);
+  const merged = withAvatarLayout(config, { x_pct: 30, y_pct: 60, w_pct: 50 });
+  assert.deepEqual(
+    [merged.key, merged.similarity, merged.smoothness, merged.spill],
+    [config.key, 0.3, config.smoothness, config.spill],
+  );
 });

@@ -242,7 +242,7 @@ async function checkRendererPixels(page) {
       assert.notEqual(state.videoDisplay, "none", "raw video must not be display:none");
       assert.equal(state.videoPaused, false, "raw video keeps playing");
       assert.ok(state.videoReady >= 2, "raw video keeps decoding");
-      assert.equal(state.castZ, "3", "keyed canvas keeps the cast z-order");
+      assert.equal(state.castZ, "30", "keyed canvas keeps the cast z-order (default avatar z)");
       assert.ok(state.canvasParentIsCast, "canvas lives inside .livento-output-cast");
       assert.equal(state.counted, 1, "participant video is still counted");
       const [left, top, width, height] = state.canvas;

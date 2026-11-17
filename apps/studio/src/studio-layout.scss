@@ -23,12 +23,16 @@ body,
   height: 100%;
   isolation: isolate;
   overflow: hidden;
+  container-type: size;
   background: #071327;
 }
 
+/* Stacking scale (mirrors DEFAULT_Z in studio/stageLayout.ts): background 0, light 10, project video
+   20, avatar 30, overlay/sticker 40, title 50, LIVE 60, order tag 70, status cover 200. */
 .livento-output-background,
 .livento-output-light {
   position: absolute;
+  z-index: 0;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -43,14 +47,14 @@ body,
 }
 
 .livento-output-light {
-  z-index: 1;
+  z-index: 10;
   background: linear-gradient(90deg, rgba(1, 7, 15, 0.1), transparent 46%, rgba(1, 7, 15, 0.3));
   pointer-events: none;
 }
 
 .livento-output-project-video {
   position: absolute;
-  z-index: 2;
+  z-index: 20;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -60,7 +64,7 @@ body,
 
 .livento-output-cast {
   position: absolute;
-  z-index: 3;
+  z-index: 30;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -75,6 +79,7 @@ body,
   object-fit: contain;
   object-position: bottom center;
   filter: drop-shadow(0 2vw 2vw rgba(0, 0, 0, 0.34));
+  filter: drop-shadow(0 2cqw 2cqw rgba(0, 0, 0, 0.34));
 }
 
 /* Chroma key: the raw avatar <video> stays mounted and playing (it keeps decoding and the
@@ -183,7 +188,7 @@ body,
 
 .livento-output-overlay {
   position: absolute;
-  z-index: 4;
+  z-index: 40;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -191,9 +196,25 @@ body,
   pointer-events: none;
 }
 
+/* Placed overlays (StageCanvas): the wrapper is positioned by % of the frame with no z-index of its
+   own except the item's, so every object stacks in the stage's context. */
+.livento-stage-canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.livento-stage-object {
+  position: absolute;
+}
+.livento-output-placed-media {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 .livento-output-title {
   position: absolute;
-  z-index: 5;
+  z-index: 50;
   left: 4.5%;
   bottom: 7%;
   display: grid;
@@ -201,8 +222,10 @@ body,
   padding: 1.1% 1.7%;
   color: #031421;
   border-left: 0.45vw solid #fff;
+  border-left: 0.45cqw solid #fff;
   background: linear-gradient(90deg, #4de2d8, rgba(112, 235, 226, 0.83));
   box-shadow: 0 1.5vw 3vw rgba(0, 0, 0, 0.28);
+  box-shadow: 0 1.5cqw 3cqw rgba(0, 0, 0, 0.28);
 }
 
 .livento-output-stage.has-project-video .livento-output-title {
@@ -212,6 +235,7 @@ body,
   max-width: 62%;
   padding: 0.75% 1.1%;
   border-left-width: 0.3vw;
+  border-left-width: 0.3cqw;
   background: rgba(10, 28, 45, 0.78);
   color: #f4fbff;
   backdrop-filter: blur(14px);
@@ -220,74 +244,89 @@ body,
 .livento-output-stage.has-project-video .livento-output-title span {
   color: #78eee7;
   font-size: 0.8vw;
+  font-size: 0.8cqw;
 }
 .livento-output-stage.has-project-video .livento-output-title strong {
   font-size: 1.25vw;
+  font-size: 1.25cqw;
 }
 
 .livento-output-title span {
   font-size: 1vw;
+  font-size: 1cqw;
   font-weight: 900;
   letter-spacing: 0.12em;
 }
 .livento-output-title strong {
   max-width: 34vw;
+  max-width: 34cqw;
   overflow: hidden;
   font-size: 2vw;
+  font-size: 2cqw;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .livento-output-live {
   position: absolute;
-  z-index: 6;
+  z-index: 60;
   top: 3.5%;
   right: 3%;
   display: flex;
   align-items: center;
   gap: 0.55vw;
+  gap: 0.55cqw;
   padding: 0.55% 0.9%;
   font-size: 1.1vw;
+  font-size: 1.1cqw;
   font-weight: 900;
   letter-spacing: 0.08em;
   border-radius: 0.5vw;
+  border-radius: 0.5cqw;
   background: rgba(6, 14, 26, 0.78);
   backdrop-filter: blur(12px);
 }
 
 .livento-output-live i {
   width: 0.7vw;
+  width: 0.7cqw;
   height: 0.7vw;
+  height: 0.7cqw;
   border-radius: 50%;
   background: #ff4058;
   box-shadow: 0 0 0 0.28vw rgba(255, 64, 88, 0.2);
+  box-shadow: 0 0 0 0.28cqw rgba(255, 64, 88, 0.2);
   animation: livento-live-pulse 1.8s ease-in-out infinite;
 }
 
 @keyframes livento-live-pulse {
   50% {
     box-shadow: 0 0 0 0.55vw rgba(255, 64, 88, 0);
+    box-shadow: 0 0 0 0.55cqw rgba(255, 64, 88, 0);
   }
 }
 
 .livento-output-status {
   position: absolute;
-  z-index: 10;
+  z-index: 200;
   inset: 0;
   display: grid;
   place-content: center;
   gap: 1vw;
+  gap: 1cqw;
   text-align: center;
   background: #061226;
 }
 
 .livento-output-status b {
   font-size: 4vw;
+  font-size: 4cqw;
   letter-spacing: 0.08em;
 }
 .livento-output-status span {
   color: #98b4ca;
   font-size: 1.4vw;
+  font-size: 1.4cqw;
 }
 .livento-output-audio {
   position: absolute;
@@ -319,22 +358,28 @@ body,
    (bottom, from 91%) or the platform badge (top-left, to 10%). Sizes in vh = % of frame height. */
 .livento-order-tag {
   position: absolute;
-  z-index: 7;
+  z-index: 70;
   top: 12%;
   left: 50%;
   display: grid;
   justify-items: center;
   gap: 0.4vh;
+  gap: 0.4cqh;
   max-width: 90vw;
+  max-width: 90cqw;
   padding: 1.4vh 3vh;
+  padding: 1.4cqh 3cqh;
   color: #fff;
   text-align: center;
   white-space: nowrap;
   border-radius: 1.8vh;
+  border-radius: 1.8cqh;
   background: #0b1220;
   box-shadow: 0 0.8vh 2.4vh rgba(0, 0, 0, 0.45);
+  box-shadow: 0 0.8cqh 2.4cqh rgba(0, 0, 0, 0.45);
   opacity: 0;
   transform: translate(-50%, -1.2vh);
+  transform: translate(-50%, -1.2cqh);
   transition:
     opacity 150ms ease-in,
     transform 150ms ease-in;
@@ -347,20 +392,30 @@ body,
     opacity 250ms ease-out,
     transform 250ms ease-out;
 }
+.livento-order-tag.is-placed {
+  transform: translate(-50%, calc(-50% - 1.2vh)) var(--lv-tag-pose);
+  transform: translate(-50%, calc(-50% - 1.2cqh)) var(--lv-tag-pose);
+}
+.livento-order-tag.is-placed.is-shown {
+  transform: translate(-50%, -50%) var(--lv-tag-pose);
+}
 .livento-order-tag-kicker {
   font-size: 2.2vh;
+  font-size: 2.2cqh;
   font-weight: 800;
   letter-spacing: 0.14em;
   color: #ffd23f;
 }
 .livento-order-tag-code {
   font-size: 5.8vh;
+  font-size: 5.8cqh;
   font-weight: 900;
   line-height: 1.05;
   letter-spacing: 0.04em;
 }
 .livento-order-tag-hint {
   font-size: 2.3vh;
+  font-size: 2.3cqh;
   font-weight: 600;
   color: #c9d3e3;
 }
@@ -370,17 +425,23 @@ body,
 .livento-output-stage.studio-canvas-portrait .livento-order-tag {
   top: 41%;
   max-width: 80vw;
+  max-width: 80cqw;
   padding: 1vh 2.4vh;
+  padding: 1cqh 2.4cqh;
   gap: 0.2vh;
+  gap: 0.2cqh;
 }
 .livento-output-stage.studio-canvas-portrait .livento-order-tag-kicker {
   font-size: 2vh;
+  font-size: 2cqh;
 }
 .livento-output-stage.studio-canvas-portrait .livento-order-tag-code {
   font-size: 5vh;
+  font-size: 5cqh;
 }
 .livento-output-stage.studio-canvas-portrait .livento-order-tag-hint {
   font-size: 2.1vh;
+  font-size: 2.1cqh;
 }
 
 /* Keyed (chroma) portrait: the avatar canvas is 62% wide and bottom-anchored, so the head starts at
