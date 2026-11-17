@@ -1,20 +1,38 @@
-import type { Artifact, SessionAssetAttachment, SessionAssetRole } from "../../types";
+import type {
+  Artifact,
+  PlaybackConfig,
+  SessionAssetAttachment,
+  SessionAssetRole,
+} from "../../types";
+import { parseOverlayKind } from "../../studio/stageLayout.ts";
 
 // The two image slots of "Bước 2": a picture behind the host and a transparent PNG in front of it.
 export type BackdropRole = Extract<SessionAssetRole, "background" | "overlay">;
+// Every role that holds one attachment at a time from the UI (the background music slot too).
+export type SlotRole = BackdropRole | Extract<SessionAssetRole, "audio_track">;
 
 export const BACKDROP_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 export const BACKDROP_IMAGE_ACCEPT = BACKDROP_IMAGE_TYPES.join(",");
 
-type AttachHandler = (artifact: Artifact, role: SessionAssetRole) => Promise<boolean>;
+type AttachHandler = (
+  artifact: Artifact,
+  role: SessionAssetRole,
+  playback?: PlaybackConfig,
+) => Promise<boolean>;
 type DetachHandler = (attachmentID: string) => Promise<boolean>;
 
-export function attachmentsForRole(assets: SessionAssetAttachment[], role: BackdropRole) {
-  return assets.filter((item) => item.role === role);
+// Stickers and extra pictures are overlay attachments too, but belong to the stage editor; the
+// "Lớp phủ" slot only owns the full-frame overlay.
+export function isFlatOverlay(item: SessionAssetAttachment) {
+  return parseOverlayKind(item.playback_config?.layout?.kind) === "overlay";
+}
+
+export function attachmentsForRole(assets: SessionAssetAttachment[], role: SlotRole) {
+  return assets.filter((item) => item.role === role && (role !== "overlay" || isFlatOverlay(item)));
 }
 
 // The egress layout page draws the last attachment of a role as the background, so the slot shows it too.
-export function currentAttachment(assets: SessionAssetAttachment[], role: BackdropRole) {
+export function currentAttachment(assets: SessionAssetAttachment[], role: SlotRole) {
   return attachmentsForRole(assets, role).at(-1);
 }
 
@@ -43,7 +61,7 @@ async function detachAll(list: SessionAssetAttachment[], onDetach: DetachHandler
 // old one in place; only then are the previous attachments of that role detached.
 export async function replaceBackdrop(
   assets: SessionAssetAttachment[],
-  role: BackdropRole,
+  role: SlotRole,
   artifact: Artifact,
   { onAttach, onDetach }: { onAttach: AttachHandler; onDetach: DetachHandler },
 ) {
@@ -56,7 +74,7 @@ export async function replaceBackdrop(
 // Old sessions can carry several attachments of one role; clearing the slot removes all of them.
 export function clearBackdrop(
   assets: SessionAssetAttachment[],
-  role: BackdropRole,
+  role: SlotRole,
   onDetach: DetachHandler,
 ) {
   return detachAll(attachmentsForRole(assets, role), onDetach);

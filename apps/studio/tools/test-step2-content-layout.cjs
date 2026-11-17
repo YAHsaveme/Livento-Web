@@ -122,12 +122,15 @@ async function open(browser, query, width, height) {
             const r = el.getBoundingClientRect();
             return r.width > 0 && (r.right > vw + 1 || r.left < -1);
           });
+          // The stage preview is a picture of the live frame: its text and draggable objects scale
+          // with the frame and are not interface text or tap targets.
+          const inPreview = (el) => el.closest("[data-stage-editor]") !== null;
           const small = [
             ...document.querySelectorAll(
               ".studio-editor button, .studio-editor summary, .studio-editor input:not([type=checkbox]):not([type=file]), .studio-editor select",
             ),
           ]
-            .filter((el) => el.getBoundingClientRect().width > 0)
+            .filter((el) => el.getBoundingClientRect().width > 0 && !inPreview(el))
             .filter((el) => {
               const r = el.getBoundingClientRect();
               return r.height < 44 || r.width < 44;
@@ -140,7 +143,10 @@ async function open(browser, query, width, height) {
               ".studio-editor textarea, .studio-editor p, .studio-editor small, .studio-editor span",
             ),
           ]
-            .filter((el) => el.getBoundingClientRect().width > 0 && el.textContent.trim())
+            .filter(
+              (el) =>
+                el.getBoundingClientRect().width > 0 && el.textContent.trim() && !inPreview(el),
+            )
             .map((el) => [
               parseFloat(getComputedStyle(el).fontSize),
               el.className + ":" + el.textContent.trim().slice(0, 20),
@@ -166,8 +172,9 @@ async function open(browser, query, width, height) {
             minFont: Math.min(...sizes.map((s) => s[0])),
             tiny,
             radios,
+            // "Thêm ảnh" is the stage editor's own button, not the hidden media composer.
             hasLibrary:
-              /Nhập media|Thư viện|Thêm ảnh|Thêm video|Thêm âm thanh|Nền|Âm thanh|Timeline|TỰ ĐỘNG LẶP/.test(
+              /Nhập media|Thư viện|Thêm video|Thêm âm thanh|Nền|Âm thanh|Timeline|TỰ ĐỘNG LẶP/.test(
                 text,
               ),
             hasPreview: Boolean(document.querySelector(".studio-editor-preview")),

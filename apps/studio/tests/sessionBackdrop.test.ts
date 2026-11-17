@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  attachmentsForRole,
   clearBackdrop,
   currentAttachment,
   isBackdropImage,
@@ -112,4 +113,67 @@ test("the picker lists usable images only", () => {
     libraryImages(media).map((item) => item.id),
     ["img"],
   );
+});
+
+// Stickers belong to the stage editor, not to the "Lớp phủ" slot --------------------------------
+
+const placed = (id: string, kind?: string) =>
+  ({
+    id,
+    role: "overlay",
+    artifact_id: `m-${id}`,
+    artifact: artifact(`m-${id}`),
+    playback_config: { layout: { kind, x_pct: 50, y_pct: 50, w_pct: 30 } },
+  }) as SessionAssetAttachment;
+
+test("the overlay slot ignores stickers and extra images", () => {
+  const assets = [
+    attachment("flat", "overlay", "m1"),
+    placed("s", "sticker"),
+    placed("i", "image"),
+  ];
+  assert.deepEqual(
+    attachmentsForRole(assets, "overlay").map((item) => item.id),
+    ["flat"],
+  );
+});
+
+test("the overlay slot still owns an overlay placed with the plain kind", () => {
+  assert.deepEqual(
+    attachmentsForRole([placed("o", "overlay")], "overlay").map((item) => item.id),
+    ["o"],
+  );
+});
+
+test("a sticker added last is not the overlay slot's current image", () => {
+  const assets = [attachment("flat", "overlay", "m1"), placed("s", "sticker")];
+  assert.equal(currentAttachment(assets, "overlay")?.id, "flat");
+});
+
+test("replacing the overlay detaches the old overlay and keeps the stickers", async () => {
+  const h = handlers();
+  const assets = [attachment("flat", "overlay", "m1"), placed("s", "sticker")];
+  await replaceBackdrop(assets, "overlay", artifact("m9"), h);
+  assert.deepEqual(h.calls, ["attach:overlay:m9", "detach:flat"]);
+});
+
+test("clearing the overlay leaves every sticker attached", async () => {
+  const h = handlers();
+  const assets = [
+    attachment("flat", "overlay", "m1"),
+    placed("s", "sticker"),
+    placed("i", "image"),
+  ];
+  await clearBackdrop(assets, "overlay", h.onDetach);
+  assert.deepEqual(h.calls, ["detach:flat"]);
+});
+
+test("replacing the music attaches the new track then detaches the old one", async () => {
+  const h = handlers();
+  await replaceBackdrop([attachment("a1", "audio_track", "m1")], "audio_track", artifact("m9"), h);
+  assert.deepEqual(h.calls, ["attach:audio_track:m9", "detach:a1"]);
+});
+
+test("an attachment saved without a playback config still counts as a flat overlay", () => {
+  assert.equal(currentAttachment([attachment("flat", "overlay", "m1")], "overlay")?.id, "flat");
 });
