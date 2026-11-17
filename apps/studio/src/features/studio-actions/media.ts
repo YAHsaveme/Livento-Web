@@ -79,9 +79,11 @@ export function createMediaActions(context: MediaContext) {
       "studio-media-attach",
       role === "background"
         ? "Đổi phông nền"
-        : role === "audio_track"
-          ? "Thêm âm thanh"
-          : "Thêm video vào phiên",
+        : role === "overlay"
+          ? "Đổi lớp phủ"
+          : role === "audio_track"
+            ? "Thêm âm thanh"
+            : "Thêm video vào phiên",
       () =>
         api.attachSessionAsset(activeTenantID, selectedStream.id, artifact, role, {
           autoplay: true,

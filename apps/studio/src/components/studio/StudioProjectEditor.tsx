@@ -1,6 +1,7 @@
 import { streamStatusLabel } from "../../labels";
 import { MerchantScriptReview } from "./MerchantScriptReview";
 import { PreparationWindowNotice } from "./PreparationWindowNotice";
+import { SessionBackdropSlots } from "./SessionBackdropSlots";
 import { SessionProductsSummary } from "./SessionProductsSummary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -49,6 +50,7 @@ import type {
 import { api } from "../../api";
 import {
   SHOW_SCRIPT_HINT,
+  SHOW_SESSION_BACKGROUND_FOREGROUND,
   SHOW_SESSION_MEDIA_COMPOSER,
   SHOW_STEP2_STREAM_FRAME,
   SHOW_STEP2_VOICE_PANEL,
@@ -464,6 +466,17 @@ export function StudioProjectEditor({
             }}
             onState={setProductsState}
           />
+          {SHOW_SESSION_BACKGROUND_FOREGROUND && (
+            <SessionBackdropSlots
+              mediaLibrary={mediaLibrary}
+              sessionAssets={sessionAssets}
+              editable={canOperate && projectEditable}
+              busy={busy}
+              onUpload={onUpload}
+              onAttach={onAttach}
+              onDetach={onDetach}
+            />
+          )}
           {SHOW_SESSION_MEDIA_COMPOSER && (
             <>
               <div className="studio-editor-panel-heading">
