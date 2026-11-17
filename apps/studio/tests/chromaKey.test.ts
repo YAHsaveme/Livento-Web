@@ -7,10 +7,7 @@ test("applies defaults when only the key is given", () => {
   assert.ok(config);
   assert.equal(config.key, "#04fb04");
   assert.deepEqual(config.keyRgb, [4 / 255, 251 / 255, 4 / 255]);
-  assert.deepEqual(
-    [config.similarity, config.smoothness, config.spill],
-    [0.22, 0.1, 0.8],
-  );
+  assert.deepEqual([config.similarity, config.smoothness, config.spill], [0.22, 0.1, 0.8]);
   assert.deepEqual([config.widthPct, config.centerXPct, config.bottomPct], [62, 50, 0]);
 });
 

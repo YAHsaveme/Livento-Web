@@ -223,9 +223,7 @@ function StudioOutput() {
     let current: HTMLVideoElement | null = null;
     let stop: (() => void) | null = null;
     const sync = () => {
-      const video = mount.querySelector<HTMLVideoElement>(
-        "video.livento-output-participant-video",
-      );
+      const video = mount.querySelector<HTMLVideoElement>("video.livento-output-participant-video");
       if (video === current) return;
       stop?.();
       current = video;

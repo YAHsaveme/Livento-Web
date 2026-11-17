@@ -275,9 +275,8 @@ async function checkRendererPixels(page) {
       const state = await page.evaluate(() => ({
         isChroma: document.querySelector(".livento-output-stage").classList.contains("is-chroma"),
         canvases: document.querySelectorAll("canvas").length,
-        opacity: getComputedStyle(
-          document.querySelector("video.livento-output-participant-video"),
-        ).opacity,
+        opacity: getComputedStyle(document.querySelector("video.livento-output-participant-video"))
+          .opacity,
       }));
       assert.deepEqual(state, { isChroma: false, canvases: 0, opacity: "1" });
       assert.equal(warnings.length, 1, `exactly one warning: ${warnings}`);
@@ -298,9 +297,8 @@ async function checkRendererPixels(page) {
         isChroma: document.querySelector(".livento-output-stage").classList.contains("is-chroma"),
         canvases: document.querySelectorAll("canvas").length,
         chromaState: document.querySelector(".livento-output-cast").dataset.chromaState ?? null,
-        opacity: getComputedStyle(
-          document.querySelector("video.livento-output-participant-video"),
-        ).opacity,
+        opacity: getComputedStyle(document.querySelector("video.livento-output-participant-video"))
+          .opacity,
       }));
       assert.deepEqual(
         state,
