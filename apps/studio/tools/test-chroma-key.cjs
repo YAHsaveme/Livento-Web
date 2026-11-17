@@ -37,11 +37,20 @@ const PAGE_URL = `${origin}/studio-layout.html#${new URLSearchParams({
 const SIZE = { width: 1080, height: 1920 };
 const VIDEO = { width: 987, height: 1594 };
 const KEY = "#04FB04";
+const OVERLAY_ID = "fake-overlay";
 // Console noise that comes from LiveKit being unreachable in this fixture, not from the page code.
 const IGNORED_CONSOLE = /WebSocket|ws:\/\/|livekit|ERR_UNSAFE_PORT|ERR_CONNECTION_REFUSED/i;
 
-async function open(extraManifest, { noWebGL = false } = {}) {
+async function open(extraManifest, { noWebGL = false, overlayCode = null } = {}) {
   const context = await browser.newContext({ viewport: SIZE });
+  if (overlayCode) {
+    await context.route(`**/api/v1/studio-layout/${OVERLAY_ID}/overlay`, (r) =>
+      r.fulfill({
+        json: { v: 1, code: overlayCode, seq: 1 },
+        headers: { "cache-control": "no-store" },
+      }),
+    );
+  }
   if (noWebGL) {
     await context.addInitScript(() => {
       const original = HTMLCanvasElement.prototype.getContext;
@@ -259,6 +268,57 @@ async function checkRendererPixels(page) {
       assert.equal(isLime(cornerOfAvatar), false, `green removed: ${cornerOfAvatar}`);
       assert.ok(near(skin.slice(0, 3), [200, 140, 110], 6), `skin visible: ${skin}`);
       assert.deepEqual([pageErrors, consoleErrors, warnings], [[], [], []], "console clean");
+      await context.close();
+    }
+
+    // 2b. Keyed avatar + order-code card: the card sits in the 34%-47% band and stays clear of the
+    // avatar canvas. The canvas has empty (transparent) headroom above the head, so the card may reach
+    // into the top of the canvas but never into its top 15% minus a 1%-of-frame margin.
+    {
+      const { context, page, pageErrors, consoleErrors } = await open(
+        { chroma: { key: KEY }, overlay_token: OVERLAY_ID },
+        { overlayCode: "A01" },
+      );
+      await injectFakeAvatar(page, VIDEO);
+      await page
+        .locator('.livento-output-cast[data-chroma-state="ready"]')
+        .waitFor({ timeout: 15000 });
+      await page.waitForFunction(
+        () => {
+          const el = document.querySelector(".livento-order-tag");
+          return (
+            el?.getAttribute("data-state") === "visible" && getComputedStyle(el).opacity === "1"
+          );
+        },
+        undefined,
+        { timeout: 10000 },
+      );
+      const geometry = await page.evaluate(() => {
+        const box = (selector) => {
+          const r = document.querySelector(selector).getBoundingClientRect();
+          return { top: r.top, bottom: r.bottom, height: r.height };
+        };
+        return {
+          tag: box(".livento-order-tag"),
+          avatar: box("canvas.livento-output-chroma-avatar"),
+        };
+      });
+      const margin = 0.01 * SIZE.height;
+      const headroomEnd = geometry.avatar.top + 0.15 * geometry.avatar.height;
+      assert.ok(
+        Math.abs(geometry.tag.top / SIZE.height - 0.34) <= 0.002,
+        `card top at 34%: ${geometry.tag.top / SIZE.height}`,
+      );
+      assert.ok(
+        geometry.tag.bottom / SIZE.height <= 0.47,
+        `card ends by 47%: ${geometry.tag.bottom / SIZE.height}`,
+      );
+      assert.ok(
+        geometry.tag.bottom <= headroomEnd - margin,
+        `card bottom ${geometry.tag.bottom} must stay above avatar canvas top 15% (${headroomEnd}) minus margin`,
+      );
+      await page.screenshot({ path: path.join(output, "portrait-1080x1920-keyed-order-tag.png") });
+      assert.deepEqual([pageErrors, consoleErrors], [[], []], "console clean");
       await context.close();
     }
 

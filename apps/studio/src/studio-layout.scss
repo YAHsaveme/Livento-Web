@@ -383,6 +383,12 @@ body,
   font-size: 2.1vh;
 }
 
+/* Keyed (chroma) portrait: the avatar canvas is 62% wide and bottom-anchored, so the head starts at
+   ~54% of the frame height. Keep the card (about 13% tall) in the 34%-47% band, clear of the head. */
+.livento-output-stage.is-chroma.studio-canvas-portrait .livento-order-tag {
+  top: 34%;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .livento-output-live i {
     animation: none;
