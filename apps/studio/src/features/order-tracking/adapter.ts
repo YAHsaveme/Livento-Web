@@ -333,8 +333,15 @@ export const canEraseCloser = (c: OrderCloser): boolean => !c.author_hidden && B
 
 export const hiddenRateText = (rate: number): string => `${Math.round(rate * 100)}% ẩn danh`;
 
+// Facebook hides some commenters, and a hidden commenter has no id to tell two comments apart, so while any row is hidden
+// the number of people is only a lower bound (or unknown when every row is hidden): never "0 người".
+export const peopleText = (s: OrderClosers["summary"]): string => {
+  if (s.hidden_rate <= 0) return `${s.distinct_people} người`;
+  return s.distinct_people > 0 ? `${s.distinct_people}+ người` : "chưa rõ số người";
+};
+
 export const closersSummaryText = (s: OrderClosers["summary"]): string =>
-  `${s.closings} lượt chốt · ${s.distinct_people} người · ${s.quantity_total} sản phẩm · ${hiddenRateText(s.hidden_rate)}`;
+  `${s.closings} lượt chốt · ${peopleText(s)} · ${s.quantity_total} sản phẩm · ${hiddenRateText(s.hidden_rate)}`;
 
 export const closersTruncatedText = (n: number) => `Chỉ hiện ${n} người gần nhất`;
 

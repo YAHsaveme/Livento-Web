@@ -4,6 +4,7 @@ import type {
   Artifact,
   PlaybackConfig,
   SessionAssetAttachment,
+  SessionAssetRole,
   StreamStatus,
 } from "../../types.ts";
 
@@ -18,6 +19,22 @@ export function findDuplicateArtifact(
   artifact: Pick<Artifact, "id">,
 ) {
   return assets.find((item) => item.artifact_id === artifact.id);
+}
+
+// A background, the cover layer ("lớp phủ") and the music each hold ONE item per session: choosing another one takes the
+// place of the earlier one instead of stacking behind it. Placed pictures and stickers (overlays with a layout) stack.
+export function assetsReplacedBy(
+  assets: readonly SessionAssetAttachment[],
+  role: SessionAssetRole,
+  playback: PlaybackConfig | undefined,
+) {
+  const hasLayout = (item: Pick<SessionAssetAttachment, "playback_config">) =>
+    Boolean(item.playback_config?.layout);
+  if (role === "background" || role === "audio_track")
+    return assets.filter((item) => item.role === role);
+  if (role === "overlay" && !playback?.layout)
+    return assets.filter((item) => item.role === "overlay" && !hasLayout(item));
+  return [];
 }
 
 // The API replaces a whole playback_config, so a move or resize keeps the rest of it.
