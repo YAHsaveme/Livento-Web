@@ -75,7 +75,8 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
             0,
           );
           assert.equal(await page.evaluate(() => window.journeyCalls.includes("start")), false);
-          assert.equal(await page.getByRole("radiogroup", { name: "Tỷ lệ màn hình" }).count(), 0);
+          // Step 2 offers the stream shape (portrait, landscape, square).
+          assert.equal(await page.getByRole("radiogroup", { name: "Tỷ lệ màn hình" }).count(), 1);
           const aiPath = caseName === "journey";
           await page
             .getByRole("button", {

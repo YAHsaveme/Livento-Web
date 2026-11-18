@@ -211,7 +211,7 @@ const MUSIC = {
 
 // Backgrounds -------------------------------------------------------------------------------------
 
-test("the background picker lists the 5 built-in backgrounds by their Vietnamese names", async () => {
+test("the background picker lists the 6 portrait built-in backgrounds by their Vietnamese names", async () => {
   const names = await withEditor({}, {}, async (page) => {
     await openBuiltIn(page, "background");
     return page
@@ -225,6 +225,7 @@ test("the background picker lists the 5 built-in backgrounds by their Vietnamese
     "Dùng nền Xanh navy sân khấu",
     "Dùng nền Xanh bạc hà",
     "Dùng nền Đèn lồng đỏ vàng",
+    "Dùng nền Mega Sale 12.12 nước hoa",
   ]);
 });
 
@@ -428,11 +429,16 @@ test("a thumbnail can be chosen with the keyboard", async () => {
   assert.equal(attach.role, "background");
 });
 
-test("the Lớp phủ slot has no built-in library", async () => {
-  const count = await withEditor({}, {}, (page) =>
-    page.locator('[data-role="overlay"]').getByRole("button", { name: BUILT_IN }).count(),
-  );
-  assert.equal(count, 0);
+test("the Lớp phủ slot lists the portrait built-in overlays", async () => {
+  const names = await withEditor({}, {}, async (page) => {
+    const slot = page.locator('[data-role="overlay"]');
+    await slot.getByRole("button", { name: BUILT_IN }).click();
+    return slot
+      .getByRole("group", { name: "Lớp phủ có sẵn của LIVENTO" })
+      .getByRole("button")
+      .evaluateAll((buttons) => buttons.map((b) => b.getAttribute("aria-label")));
+  });
+  assert.deepEqual(names, ["Dùng lớp phủ Kệ nước hoa", "Dùng lớp phủ Quầy quà Noel"]);
 });
 
 test("opening the workspace library closes the built-in one", async () => {

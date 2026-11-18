@@ -191,7 +191,11 @@ async function open(browser, query, width, height) {
           assert.equal(m.hasLibrary, false, "unbacked media features must stay hidden");
           assert.equal(m.hasPreview, false, "fake preview must stay hidden");
           assert.equal(m.hasHint, false, "unused script hint must stay hidden");
-          assert.equal(m.radios.length, 0, "frame picker (Khung phát) is hidden in step 2");
+          assert.equal(
+            m.radios.length,
+            query.includes("state=draft") ? 3 : 0,
+            "frame picker (Khung phát) shows portrait, landscape, square only while the session is a draft",
+          );
           assert.equal(
             await page.getByText("Giọng người dẫn", { exact: true }).count(),
             0,
