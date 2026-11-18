@@ -97,11 +97,15 @@ export function BackgroundMusicSlot({
     return () => element?.pause();
   }, [current?.id]);
 
+  // A refused change (false) is shown here and the slider goes back to what the server has.
   async function run(action: () => Promise<unknown>) {
     setWorking(true);
     setError("");
     try {
-      await action();
+      if ((await action()) === false) {
+        setError("Chưa áp dụng được thay đổi nhạc nền. Hãy thử lại.");
+        setPercent(musicPercent(current?.playback_config));
+      }
     } finally {
       setWorking(false);
     }
@@ -153,7 +157,7 @@ export function BackgroundMusicSlot({
     }
     await run(async () => {
       const artifact = await onUpload(file);
-      if (artifact) await replaceBackdrop(sessionAssets, "audio_track", artifact, handlers);
+      if (artifact) return replaceBackdrop(sessionAssets, "audio_track", artifact, handlers);
     });
   }
 

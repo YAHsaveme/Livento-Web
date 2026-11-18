@@ -22,7 +22,7 @@ await import('/src/components/studio/guided-studio.scss');
 const params = new URL(location.href).searchParams;
 const platform = params.get('platform') || 'tiktok';
 const tenant = data.workspaces[0].id;
-const base = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform, external_session_id:platform==='facebook'?'facebook-live':'', status:'preparing', metadata:{ai_host_ids:[data.aiHosts[0].id]}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
+const base = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform, platform_connection_id:platform==='facebook'?'conn-1':undefined, external_session_id:platform==='facebook'?'facebook-live':'', status:'preparing', metadata:{ai_host_ids:[data.aiHosts[0].id]}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
 const reason = params.get('reason')==='credit' ? 'runtime start failed: LEMONSLICE_CREDIT_EXHAUSTED' : 'execution_failed:runtime_error';
 const failed = {...base, status:'failed', failure_reason:reason, actual_start_at:undefined};
 window.fixtureCalls=[]; window.failNow=params.has('failed');
@@ -117,10 +117,10 @@ async function recover(page, platform, button) {
     await page.waitForFunction(() => window.fixtureCalls.includes("duplicate:s-1"));
     await page.waitForTimeout(600);
     assert.deepEqual(await page.evaluate(() => window.fixtureCalls), ["duplicate:s-1"]);
-    await page.getByText("Bước 2 / 5", { exact: true }).waitFor({ timeout: 10000 });
+    await page.getByText("Bước 2 / 4", { exact: true }).waitFor({ timeout: 10000 });
   } else {
     // Facebook refuses /duplicate: no request, creation flow with cast, avatar and voice kept.
-    await page.getByText("Bước 1 / 5", { exact: true }).waitFor({ timeout: 10000 });
+    await page.getByText("Bước 1 / 3", { exact: true }).waitFor({ timeout: 10000 });
     assert.deepEqual(await page.evaluate(() => window.fixtureCalls), []);
     await page.getByText(/Diện mạo Trúc Ly Thử · Giọng vo-1/).waitFor({ timeout: 10000 });
   }

@@ -60,6 +60,7 @@ import {
   SHOW_STEP2_VOICE_PANEL,
 } from "../../constants/uiFeatures";
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
+import { isLayoutEditable } from "../../features/studio-actions/sessionObjects";
 import { isMerchantPreparationReady } from "../../features/studio-actions/merchantPreparationReadiness";
 import { StudioVoicePanel } from "./StudioVoicePanel";
 import type { StudioLayoutPatch } from "../../studio/stageEditor";
@@ -192,6 +193,8 @@ export function StudioProjectEditor({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const projectEditable = ["draft", "scheduled"].includes(stream.status);
+  // Frame layout (background, overlay, avatar, pictures, music) stays editable while preparing too.
+  const layoutEditable = isLayoutEditable(stream.status);
   const attachmentCountRef = useRef(sessionAssets.length);
   const [filter, setFilter] = useState<LibraryFilter>("all");
   const editorRef = useRef<HTMLElement>(null);
@@ -491,7 +494,7 @@ export function StudioProjectEditor({
             <SessionBackdropSlots
               mediaLibrary={mediaLibrary}
               sessionAssets={sessionAssets}
-              editable={canOperate && projectEditable}
+              editable={canOperate && layoutEditable}
               busy={busy}
               onUpload={onUpload}
               onAttach={onAttach}
@@ -508,7 +511,7 @@ export function StudioProjectEditor({
               mediaLibrary={mediaLibrary}
               sessionAssets={sessionAssets}
               canOperate={canOperate}
-              projectEditable={projectEditable}
+              projectEditable={layoutEditable}
               busy={busy}
               onSave={onSave}
               onUpload={onUpload}

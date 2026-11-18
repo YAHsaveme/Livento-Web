@@ -21,6 +21,8 @@ import {
 } from "../../features/studio-actions/sessionObjects";
 import { BuiltInImageGrid, useBuiltInLibrary } from "./BuiltInLibrary";
 
+const ADD_FAILED_MESSAGE = "Chưa thêm được ảnh vào khung. Hãy thử lại.";
+
 export type PictureKind = "sticker" | "image";
 
 const KINDS: { kind: PictureKind; label: string; icon: typeof Sticker; hint: string }[] = [
@@ -74,7 +76,7 @@ export function StickerPanel({
     setPicking(false);
     setWorking(true);
     try {
-      await onAdd(artifact, kind);
+      if (!(await onAdd(artifact, kind))) setError(ADD_FAILED_MESSAGE);
     } finally {
       setWorking(false);
     }
@@ -112,7 +114,7 @@ export function StickerPanel({
     setWorking(true);
     try {
       const artifact = await onUpload(file);
-      if (artifact) await onAdd(artifact, kind);
+      if (artifact && !(await onAdd(artifact, kind))) setError(ADD_FAILED_MESSAGE);
     } finally {
       setWorking(false);
     }

@@ -4,8 +4,10 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  type RefObject,
 } from "react";
 import { orderTagPlacedStyle } from "../../OrderCodeTag";
+import { KeyedAvatar } from "./KeyedAvatar";
 import { StageCanvas, type StageItem } from "../../studio/StageCanvas";
 import {
   AVATAR_VIDEO_SIZE,
@@ -59,6 +61,7 @@ export function StageEditor({
   canvasFormat,
   title,
   host,
+  liveAvatar,
   background,
   flatOverlays,
   objects,
@@ -74,6 +77,8 @@ export function StageEditor({
   canvasFormat: StudioCanvasFormat;
   title: string;
   host?: StageHost;
+  // The on-air page passes the LiveKit video so the avatar is the real, keyed one, not a portrait.
+  liveAvatar?: RefObject<HTMLVideoElement | null>;
   background?: SessionAssetAttachment;
   flatOverlays: SessionAssetAttachment[];
   // Drafts already applied: what is shown is what is passed.
@@ -278,6 +283,7 @@ export function StageEditor({
                     aspectRatio: `${AVATAR_VIDEO_SIZE.width} / ${AVATAR_VIDEO_SIZE.height}`,
                   }}
                 >
+                  {liveAvatar && <KeyedAvatar videoRef={liveAvatar} />}
                   {host?.portrait ? (
                     <img src={host.portrait} alt="" draggable={false} />
                   ) : (

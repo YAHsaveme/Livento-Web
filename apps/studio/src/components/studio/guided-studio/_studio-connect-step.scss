@@ -9,7 +9,7 @@
 
 .studio-connect-phases li {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr);
+  grid-template-columns: 26px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   min-height: 36px;
@@ -43,6 +43,44 @@
 .studio-connect-phases li.is-running > span {
   color: var(--studio-cyan);
   border-color: var(--studio-cyan);
+  animation: studio-connect-pulse 1.4s ease-out infinite;
+}
+
+.studio-connect-phases li.is-running > span svg {
+  animation: studio-rotate 850ms linear infinite;
+}
+
+.studio-connect-phase-now {
+  color: var(--studio-cyan);
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+@keyframes studio-connect-pulse {
+  from {
+    box-shadow: 0 0 0 0 rgba(92, 225, 230, 0.55);
+  }
+  to {
+    box-shadow: 0 0 0 9px rgba(92, 225, 230, 0);
+  }
+}
+
+/* The guided studio switches every animation off for reduced motion (see media-prefers-reduced-motion-
+   reduce), which froze this spinner into a plain arc. The running item must stay distinct without
+   moving: a filled cyan disc with a dashed ring, plus the "Đang chạy…" label. */
+@media (prefers-reduced-motion: reduce) {
+  .studio-connect-phases li.is-running > span,
+  .studio-connect-phases li.is-running > span svg {
+    animation: none !important;
+  }
+
+  .studio-connect-phases li.is-running > span {
+    border-style: dashed;
+    border-width: 2px;
+    background: rgba(92, 225, 230, 0.18);
+    box-shadow: 0 0 0 3px rgba(92, 225, 230, 0.25);
+  }
 }
 
 .studio-connect-phases li.is-failed {
@@ -52,6 +90,19 @@
 .studio-connect-phases li.is-failed > span {
   color: #ffdda0;
   border-color: rgba(245, 189, 89, 0.6);
+}
+
+.studio-connect-stage-hint {
+  margin: 0;
+  padding: 28px 18px;
+  color: var(--studio-muted);
+  text-align: center;
+  border: 1px dashed var(--studio-line-strong);
+  border-radius: 12px;
+}
+
+.studio-connect-panel > .studio-step-surface {
+  margin: 14px 26px 0;
 }
 
 .studio-connect-panel > .merchant-script-next,

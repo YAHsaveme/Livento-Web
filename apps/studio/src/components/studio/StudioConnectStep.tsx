@@ -8,7 +8,16 @@ import {
   Radio,
   Volume2,
 } from "lucide-react";
-import type { SessionAssetAttachment, StudioLiveKitMedia, StreamSession } from "../../types";
+import type { ReactNode } from "react";
+import type {
+  Artifact,
+  PlaybackConfig,
+  SessionAssetAttachment,
+  SessionAssetRole,
+  StudioLiveKitMedia,
+  StreamSession,
+} from "../../types";
+import type { StudioLayoutPatch } from "../../studio/stageEditor";
 import {
   CONNECT_BUTTON_LABEL,
   CONNECT_PHASES,
@@ -18,7 +27,7 @@ import {
 } from "../../features/studio-actions/connectAvatar";
 import { ActionButton } from "../common";
 import { PreparationWindowNotice } from "./PreparationWindowNotice";
-import { StudioSessionStage } from "./StudioSessionStage";
+import { StudioLiveComposition } from "./StudioLiveComposition";
 
 // A ready session that does not go live within this many minutes is stopped by the Runtime.
 const READY_WINDOW_MINUTES = 10;
@@ -43,10 +52,14 @@ function phaseState(
   return running ? "running" : "failed";
 }
 
+// "Lên sóng": connecting the avatar and going live are one page. The connect checklist runs first; once
+// the avatar is connected the broadcast composition (editable) and the go-live controls appear on the
+// same page.
 export function StudioConnectStep({
   stream,
   hostName,
   media,
+  mediaLibrary,
   sessionAssets,
   runtimeActive,
   runtimeStartedAt,
@@ -54,7 +67,6 @@ export function StudioConnectStep({
   catalogReady,
   channelReady,
   voiceProfileName,
-  liveAvatarActive,
   canOperate,
   busyAction,
   connect,
@@ -62,13 +74,17 @@ export function StudioConnectStep({
   onBindByHand,
   onBackToContent,
   onOpenPreview,
-  onNarrate,
-  onInterrupt,
-  onContinue,
+  onSave,
+  onUpload,
+  onAttach,
+  onUpdate,
+  onDetach,
+  goLive,
 }: {
   stream: StreamSession;
   hostName: string;
   media: StudioLiveKitMedia;
+  mediaLibrary: Artifact[];
   sessionAssets: SessionAssetAttachment[];
   runtimeActive: boolean;
   runtimeStartedAt?: string;
@@ -76,7 +92,6 @@ export function StudioConnectStep({
   catalogReady: boolean;
   channelReady: boolean;
   voiceProfileName?: string;
-  liveAvatarActive: boolean;
   canOperate: boolean;
   busyAction: string | null;
   connect: ConnectView;
@@ -84,9 +99,17 @@ export function StudioConnectStep({
   onBindByHand: () => void;
   onBackToContent: () => void;
   onOpenPreview: () => void;
-  onNarrate: (text: string) => void;
-  onInterrupt: () => void;
-  onContinue: () => void;
+  onSave: (input: { studioLayout: StudioLayoutPatch }) => Promise<boolean>;
+  onUpload: (file: File) => Promise<Artifact | null>;
+  onAttach: (
+    artifact: Artifact,
+    role: SessionAssetRole,
+    playback?: PlaybackConfig,
+  ) => Promise<boolean>;
+  onUpdate: (attachment: SessionAssetAttachment, playback: PlaybackConfig) => Promise<boolean>;
+  onDetach: (attachmentID: string) => Promise<boolean>;
+  // The go-live controls (check again / go live / end), shown once the avatar is connected.
+  goLive: ReactNode;
 }) {
   const running = busyAction === "ai-runtime-start";
   const connected = runtimeActive && catalogReady && stream.status === "ready";
@@ -100,17 +123,26 @@ export function StudioConnectStep({
   return (
     <section className="studio-review-layout" aria-labelledby="studio-connect-title">
       <div className="studio-review-stage studio-stage-minimal">
-        <StudioSessionStage
-          stream={stream}
-          hostName={hostName}
-          media={media}
-          sessionAssets={sessionAssets}
-          isBroadcasting={false}
-          isLiveAvatarActive={liveAvatarActive}
-          canOperate={canOperate}
-          onNarrate={onNarrate}
-          onInterrupt={onInterrupt}
-        />
+        {connected ? (
+          <StudioLiveComposition
+            stream={stream}
+            hostName={hostName}
+            media={media}
+            mediaLibrary={mediaLibrary}
+            sessionAssets={sessionAssets}
+            canOperate={canOperate}
+            busy={Boolean(busyAction)}
+            onSave={onSave}
+            onUpload={onUpload}
+            onAttach={onAttach}
+            onUpdate={onUpdate}
+            onDetach={onDetach}
+          />
+        ) : (
+          <p className="studio-connect-stage-hint" role="status">
+            Khung phát sẽ hiện ở đây ngay khi avatar kết nối xong, đúng như người xem sẽ thấy.
+          </p>
+        )}
       </div>
 
       <div className="studio-step-surface studio-review-panel studio-connect-panel">
@@ -123,7 +155,7 @@ export function StudioConnectStep({
           </h1>
           <p>
             {connected
-              ? "Người dẫn AI đã sẵn sàng với kịch bản bạn duyệt. Nghe thử rồi tiếp tục lên sóng."
+              ? "Người dẫn AI đã sẵn sàng với kịch bản bạn duyệt. Chỉnh khung hình ở bên cạnh, rồi bấm Phát trực tiếp."
               : "Kịch bản đã duyệt. Avatar chỉ được kết nối ở bước này, ngay trước khi bạn lên sóng."}
           </p>
         </header>
@@ -156,6 +188,7 @@ export function StudioConnectStep({
                     <PhaseIcon state={state} />
                   </span>
                   <strong>{CONNECT_PHASE_LABELS[phase]}</strong>
+                  {state === "running" && <em className="studio-connect-phase-now">Đang chạy…</em>}
                 </li>
               );
             })}
@@ -248,14 +281,6 @@ export function StudioConnectStep({
                 disabled={Boolean(busyAction)}
                 variant="secondary"
               />
-              <button
-                type="button"
-                className="studio-primary-button"
-                onClick={onContinue}
-                disabled={!canOperate || Boolean(busyAction)}
-              >
-                Sẵn sàng lên sóng
-              </button>
             </>
           ) : (
             <button
@@ -279,6 +304,7 @@ export function StudioConnectStep({
             </button>
           )}
         </div>
+        {connected && goLive}
       </div>
     </section>
   );

@@ -22,6 +22,7 @@ import {
   type ChromaConfig,
 } from "./chromaKey";
 import { unwrapManifest } from "./layoutManifestEnvelope";
+import { MANIFEST_POLL_MS, mergePolledManifest } from "./layoutManifestPoll";
 import { StageCanvas, type StageItem } from "./studio/StageCanvas";
 import {
   parseOverlayKind,
@@ -228,6 +229,29 @@ function StudioOutput() {
     };
   }, [config]);
 
+  // Studio edits (placement, pictures, music volume) reach the air by re-reading the manifest; the
+  // first manifest alone decides the LiveKit connections.
+  const manifestURL = config?.manifestURL;
+  useEffect(() => {
+    if (!manifestURL) return;
+    let disposed = false;
+    const poll = async () => {
+      try {
+        const response = await fetch(manifestURL, { credentials: "omit", cache: "no-store" });
+        if (!response.ok || disposed) return;
+        const next = unwrapManifest<LayoutManifest>(await response.json());
+        if (!disposed) setManifest((current) => mergePolledManifest(current, next));
+      } catch {
+        // A missed poll keeps the last layout on air; the next one catches up.
+      }
+    };
+    const timer = window.setInterval(() => void poll(), MANIFEST_POLL_MS);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+    };
+  }, [manifestURL]);
+
   const minimal = manifest?.minimal === true;
   const avatarLayout = useMemo(() => parseStageObject(manifest?.layout?.avatar), [manifest]);
   const orderTagLayout = useMemo(() => parseStageObject(manifest?.layout?.order_tag), [manifest]);
@@ -237,10 +261,16 @@ function StudioOutput() {
   }, [manifest, avatarLayout]);
   // Keying is single-avatar only: with several cast videos the page keeps the raw (unkeyed) layout.
   const chromaWanted = chromaConfig !== null && !minimal && participantVideoCount <= 1;
+  // Moving the avatar live must not restart the keyed canvas (the raw green video would show for a
+  // frame), so the renderer reads the current config from a ref and only the key being on or off
+  // restarts it.
+  const chromaRef = useRef(chromaConfig);
+  chromaRef.current = chromaConfig;
+  const hasChroma = chromaConfig !== null;
 
   useEffect(() => {
     const mount = videoMountRef.current;
-    if (!chromaConfig || !chromaWanted || !mount) return;
+    if (!hasChroma || !chromaWanted || !mount) return;
     let current: HTMLVideoElement | null = null;
     let stop: (() => void) | null = null;
     const sync = () => {
@@ -248,7 +278,9 @@ function StudioOutput() {
       if (video === current) return;
       stop?.();
       current = video;
-      stop = video ? startKeyedAvatar(mount, video, chromaConfig, setChromaLive) : null;
+      stop = video
+        ? startKeyedAvatar(mount, video, () => chromaRef.current as ChromaConfig, setChromaLive)
+        : null;
     };
     const observer = new MutationObserver(sync);
     observer.observe(mount, { childList: true });
@@ -257,7 +289,7 @@ function StudioOutput() {
       observer.disconnect();
       stop?.();
     };
-  }, [chromaConfig, chromaWanted]);
+  }, [hasChroma, chromaWanted]);
 
   const assets = manifest?.assets ?? [];
   const background = findLastAsset(assets, "background");
@@ -519,7 +551,7 @@ async function waitForFirstPaint() {
 function startKeyedAvatar(
   mount: HTMLElement,
   video: HTMLVideoElement,
-  config: ChromaConfig,
+  getConfig: () => ChromaConfig,
   onLive: (live: boolean) => void,
 ) {
   const canvas = document.createElement("canvas");
@@ -532,7 +564,6 @@ function startKeyedAvatar(
   }
   canvas.className = "livento-output-chroma-avatar";
   canvas.setAttribute("aria-hidden", "true");
-  if (config.rotationDeg) canvas.style.transform = `rotate(${config.rotationDeg}deg)`;
   mount.appendChild(canvas);
 
   let handle = 0;
@@ -543,9 +574,11 @@ function startKeyedAvatar(
     if (!stage) return;
     const { videoWidth, videoHeight } = video;
     const { clientWidth, clientHeight } = stage;
-    const key = `${videoWidth}x${videoHeight}@${clientWidth}x${clientHeight}`;
+    const config = getConfig();
+    const key = `${videoWidth}x${videoHeight}@${clientWidth}x${clientHeight}:${config.widthPct},${config.centerXPct},${config.centerYPct},${config.bottomPct},${config.rotationDeg}`;
     if (key === placedKey) return;
     placedKey = key;
+    canvas.style.transform = config.rotationDeg ? `rotate(${config.rotationDeg}deg)` : "";
     const rect = placementRect(
       video.videoWidth,
       video.videoHeight,
@@ -568,7 +601,7 @@ function startKeyedAvatar(
     if (stopped) return;
     if (video.readyState >= 2 && video.videoWidth > 0) {
       place();
-      renderer.render(video, config);
+      renderer.render(video, getConfig());
       if (!mount.dataset.chromaState) {
         mount.dataset.chromaState = "ready";
         onLive(true);

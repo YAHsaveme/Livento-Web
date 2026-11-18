@@ -457,3 +457,125 @@ test("every container-unit declaration has its viewport-unit fallback right befo
   );
   assert.deepEqual(orphans, []);
 });
+
+// Live edits ----------------------------------------------------------------------------------
+// The page re-reads its manifest while on air, so a Studio edit lands without a restart.
+
+async function openChanging(first, second) {
+  const state = { manifest: first };
+  const context = await browser.newContext({ viewport: PORTRAIT });
+  await context.route(`**${MANIFEST_PATH}`, (r) =>
+    r.fulfill({
+      json: {
+        success: true,
+        data: {
+          stream_session_id: "s-1",
+          title: "Phiên livestream thử",
+          canvas_format: "portrait",
+          cast: [{ ai_host_id: "h-1", role: "primary", position: 0 }],
+          ...state.manifest,
+        },
+        request_id: "x",
+      },
+    }),
+  );
+  await context.route("**/__wide.svg", (r) =>
+    r.fulfill({ contentType: "image/svg+xml", body: svg(200, 100, "#c0392b") }),
+  );
+  const page = await context.newPage();
+  await page.goto(PAGE_URL);
+  await page.addStyleTag({ content: ".livento-output-status{display:none!important}" });
+  await page.locator(".livento-output-cast").waitFor();
+  return { context, page, change: () => (state.manifest = second) };
+}
+
+test("a sticker moved in Studio moves on air without reloading the page", async () => {
+  const placed = (x) => ({
+    assets: [
+      overlayAsset("s-1", "/__wide.svg", { kind: "sticker", x_pct: x, y_pct: 50, w_pct: 20 }),
+    ],
+  });
+  const { context, page, change } = await openChanging(placed(25), placed(75));
+  try {
+    await imagesLoaded(page);
+    await page.evaluate(() => (window.__sameDocument = true));
+    assert.deepEqual(centerOf(await rectOf(page, ".livento-stage-object")), [270, 960]);
+    change();
+    await page.waitForFunction(
+      () =>
+        Math.round(document.querySelector(".livento-stage-object").getBoundingClientRect().x) > 600,
+      null,
+      { timeout: 8000 },
+    );
+    assert.deepEqual(centerOf(await rectOf(page, ".livento-stage-object")), [810, 960]);
+    assert.equal(await page.evaluate(() => window.__sameDocument), true);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a new sticker attached in Studio appears on air", async () => {
+  const none = { assets: [] };
+  const one = {
+    assets: [
+      overlayAsset("s-1", "/__wide.svg", { kind: "sticker", x_pct: 50, y_pct: 50, w_pct: 20 }),
+    ],
+  };
+  const { context, page, change } = await openChanging(none, one);
+  try {
+    assert.equal(await page.locator(".livento-stage-object").count(), 0);
+    change();
+    await page.locator(".livento-stage-object").waitFor({ timeout: 8000 });
+  } finally {
+    await context.close();
+  }
+});
+
+test("moving the avatar in Studio moves the keyed canvas without restarting it", async () => {
+  const keyed = (x) => ({
+    chroma: { key: KEY },
+    layout: { avatar: { x_pct: x, y_pct: 60, w_pct: 50 } },
+  });
+  const { context, page, change } = await openChanging(keyed(30), keyed(70));
+  try {
+    await injectFakeAvatar(page);
+    await page
+      .locator('.livento-output-cast[data-chroma-state="ready"]')
+      .waitFor({ timeout: 15000 });
+    await page.evaluate(() => {
+      window.__canvas = document.querySelector("canvas.livento-output-chroma-avatar");
+      window.__rawShown = false;
+      new MutationObserver(() => {
+        if (!document.querySelector(".livento-output-stage.is-chroma")) window.__rawShown = true;
+      }).observe(document.querySelector(".livento-output-stage"), {
+        attributes: true,
+        attributeFilter: ["class"],
+      });
+    });
+    assert.deepEqual(
+      centerOf(await rectOf(page, "canvas.livento-output-chroma-avatar")),
+      [324, 1152],
+    );
+    change();
+    await page.waitForFunction(
+      () =>
+        document.querySelector("canvas.livento-output-chroma-avatar").getBoundingClientRect().x >
+        400,
+      null,
+      { timeout: 8000 },
+    );
+    assert.deepEqual(
+      centerOf(await rectOf(page, "canvas.livento-output-chroma-avatar")),
+      [756, 1152],
+    );
+    assert.equal(
+      await page.evaluate(
+        () => window.__canvas === document.querySelector("canvas.livento-output-chroma-avatar"),
+      ),
+      true,
+    );
+    assert.equal(await page.evaluate(() => window.__rawShown), false);
+  } finally {
+    await context.close();
+  }
+});

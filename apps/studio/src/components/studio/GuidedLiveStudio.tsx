@@ -29,6 +29,7 @@ import {
   channelStepHidden,
   initialStep,
   isScriptAuthorable,
+  SCRIPT_FIRST_LAST_STEP,
 } from "../../features/studio-actions/guidedStep";
 import {
   IDLE_CONNECT_VIEW,
@@ -385,6 +386,32 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   const connectedChannelCount =
     selectedStream.platform === "facebook" ? Number(channelReady) : selectedDestinationIDs.length;
 
+  // Check again / go live / end. Script-first shows it inside the "Lên sóng" page once the avatar is
+  // connected; the old order shows it as its own last step.
+  const goLiveControls =
+    selectedStream.platform === "facebook" ? (
+      <FacebookPreparationStatus
+        stream={selectedStream}
+        canOperate={canOperate}
+        busyAction={busyAction}
+        onLaunch={props.onLaunchFacebook}
+        onEnd={() =>
+          props.onTransition("stop", "Kết thúc phiên đang chuẩn bị từ Studio sau xác nhận hai bước")
+        }
+      />
+    ) : (
+      <StudioLaunchStep
+        stream={selectedStream}
+        hostCount={selectedHostIDs.length}
+        channelCount={connectedChannelCount}
+        canOperate={canOperate}
+        runtimeActive={runtimeActive}
+        catalogReady={catalogReady}
+        busyAction={busyAction}
+        onLaunch={() => props.onLaunchGuided(selectedDestinationIDs)}
+      />
+    );
+
   // Facebook duplication is refused by the API (400), so for Facebook the normal creation flow
   // starts again with the source session's cast and avatar/voice choices pre-filled. TikTok
   // duplicates into a new draft. Every entry point (launcher, voice, failed panel) goes through here.
@@ -485,10 +512,13 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         else navigateToStep(2, "Kênh phát");
         return;
       case "go_to_review":
-        navigateToStep(3, SCRIPT_FIRST_FLOW ? "Kết nối avatar" : "Kiểm tra");
+        navigateToStep(3, SCRIPT_FIRST_FLOW ? "Lên sóng" : "Kiểm tra");
         return;
       case "go_to_launch":
-        navigateToStep(4, "Sẵn sàng");
+        navigateToStep(
+          SCRIPT_FIRST_FLOW ? SCRIPT_FIRST_LAST_STEP : 4,
+          SCRIPT_FIRST_FLOW ? "Lên sóng" : "Sẵn sàng",
+        );
         return;
       case "open_preview":
         props.onOpenPreview();
@@ -653,6 +683,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
           stream={selectedStream}
           hostName={castDisplayName}
           media={activeMedia}
+          mediaLibrary={props.mediaLibrary}
           sessionAssets={props.sessionAssets}
           isLiveAvatarActive={liveAvatarActive}
           canOperate={canOperate}
@@ -685,6 +716,11 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
           onCopyOBSBrowserSource={props.onCopyOBSBrowserSource}
           onCreateCommentRelay={props.onCreateCommentRelay}
           onRevokeCommentRelay={props.onRevokeCommentRelay}
+          onSaveLayout={props.onSaveProject}
+          onUploadMedia={props.onUploadMedia}
+          onAttachMedia={props.onAttachMedia}
+          onUpdateMedia={props.onUpdateMedia}
+          onDetachMedia={props.onDetachMedia}
         />
       </div>
     );
@@ -882,6 +918,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             stream={selectedStream}
             hostName={castDisplayName}
             media={activeMedia}
+            mediaLibrary={props.mediaLibrary}
             sessionAssets={props.sessionAssets}
             runtimeActive={runtimeActive}
             runtimeStartedAt={runtimeSession?.started_at || runtimeSession?.created_at}
@@ -892,7 +929,6 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
               props.voiceProfiles.find((profile) => profile.id === props.selectedVoiceProfileID)
                 ?.display_name
             }
-            liveAvatarActive={liveAvatarActive}
             canOperate={canOperate}
             busyAction={busyAction}
             connect={connect}
@@ -900,9 +936,12 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             onBindByHand={() => void runConnect(true)}
             onBackToContent={() => setStep(1)}
             onOpenPreview={props.onOpenPreview}
-            onNarrate={props.onLiveAvatarSpeak}
-            onInterrupt={props.onInterruptRuntime}
-            onContinue={() => setStep(4)}
+            onSave={props.onSaveProject}
+            onUpload={props.onUploadMedia}
+            onAttach={props.onAttachMedia}
+            onUpdate={props.onUpdateMedia}
+            onDetach={props.onDetachMedia}
+            goLive={goLiveControls}
           />
         )}
         {step === 3 && !SCRIPT_FIRST_FLOW && (
@@ -928,32 +967,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
           />
         )}
 
-        {step === 4 && selectedStream.platform === "facebook" && (
-          <FacebookPreparationStatus
-            stream={selectedStream}
-            canOperate={canOperate}
-            busyAction={busyAction}
-            onLaunch={props.onLaunchFacebook}
-            onEnd={() =>
-              props.onTransition(
-                "stop",
-                "Kết thúc phiên đang chuẩn bị từ Studio sau xác nhận hai bước",
-              )
-            }
-          />
-        )}
-        {step === 4 && selectedStream.platform !== "facebook" && (
-          <StudioLaunchStep
-            stream={selectedStream}
-            hostCount={selectedHostIDs.length}
-            channelCount={connectedChannelCount}
-            canOperate={canOperate}
-            runtimeActive={runtimeActive}
-            catalogReady={catalogReady}
-            busyAction={busyAction}
-            onLaunch={() => props.onLaunchGuided(selectedDestinationIDs)}
-          />
-        )}
+        {step === 4 && !SCRIPT_FIRST_FLOW && goLiveControls}
       </div>
     </div>
   );
@@ -1078,13 +1092,9 @@ function voiceSuggestions(
       ? ["Tiếp tục livestream", "Mở bình luận", "Ghi hình"]
       : ["Tạm dừng livestream", "Mở bình luận", "Ghi hình"];
   }
-  const following = [
-    "Bước nội dung",
-    "Bước kênh phát",
-    SCRIPT_FIRST_FLOW ? "Bước kết nối avatar" : "Bước kiểm tra",
-    "Bước sẵn sàng",
-    "Mở xem trước",
-  ];
+  const following = SCRIPT_FIRST_FLOW
+    ? ["Bước nội dung", "Bước kênh phát", "Bước lên sóng", "Mở xem trước"]
+    : ["Bước nội dung", "Bước kênh phát", "Bước kiểm tra", "Bước sẵn sàng", "Mở xem trước"];
   const nextStep = (channelHidden ? following.filter((_, index) => index !== 1) : following)[
     channelHidden && step > 1 ? step - 1 : step
   ];

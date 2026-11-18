@@ -37,7 +37,7 @@ const prep = (...states: string[]) =>
   }) as unknown as MerchantPreparation;
 
 test("script-first: a live session opens the live room", () => {
-  assert.equal(initialStep(input("live")), 4);
+  assert.equal(initialStep(input("live")), 3);
 });
 
 test("script-first: a session without a cast starts at the host", () => {
@@ -83,8 +83,18 @@ test("script-first: a preparing session goes to connect even though no avatar is
   assert.equal(initialStep(input("preparing", { runtimeActive: false, catalogReady: false })), 3);
 });
 
-test("script-first: a ready session goes to the launch step", () => {
-  assert.equal(initialStep(input("ready")), 4);
+test("script-first: a ready session opens the merged connect and go-live page", () => {
+  assert.equal(initialStep(input("ready")), 3);
+});
+
+test("old order: a ready or live session still opens the separate launch step", () => {
+  assert.deepEqual(
+    [
+      initialStep(input("ready", { scriptFirst: false, runtimeActive: true, catalogReady: true })),
+      initialStep(input("live", { scriptFirst: false })),
+    ],
+    [4, 4],
+  );
 });
 
 test("old order: no avatar keeps the owner at the content step", () => {
@@ -133,5 +143,5 @@ test("no script is not approved", () => {
 });
 
 test("script-first: a ready session opens the launch step even when local state is not restored", () => {
-  assert.equal(initialStep(input("ready", { scriptApproved: false, channelReady: false })), 4);
+  assert.equal(initialStep(input("ready", { scriptApproved: false, channelReady: false })), 3);
 });

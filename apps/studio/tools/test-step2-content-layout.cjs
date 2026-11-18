@@ -1,4 +1,4 @@
-// Real-App browser check of "Bước 2 / 5 Nội dung" (GuidedLiveStudio step 1, StudioProjectEditor).
+// Real-App browser check of "Bước 2 Nội dung" (GuidedLiveStudio step 1, StudioProjectEditor).
 // Local fixtures only, no provider calls. Screenshots: STEP2_SHOT_PREFIX=before|after, STEP2_SHOT_DIR.
 // Asserts: no horizontal overflow, aligned button rows, hidden (not backed) features stay hidden,
 // legacy draft content still renders, touch targets >= 44px, and Tab follows the visible cards.

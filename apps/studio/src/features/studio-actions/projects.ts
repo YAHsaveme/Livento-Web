@@ -29,7 +29,11 @@ import {
   routeP0Transition,
   shownExecutions,
 } from "./executionOutcome";
-import { buildSavedMetadata } from "./projectMetadata";
+import {
+  buildLayoutOnlyMetadata,
+  buildSavedMetadata,
+  isStudioLayoutMergeStatus,
+} from "./projectMetadata";
 import { refreshExecutionState, sendExecutionCommand } from "./runtime";
 import { maxStudioCastMembers, studioCastFromHosts, waitForActiveEgress } from "./support";
 import { sameCastChoices, type AvatarChoices } from "../avatar-picker/logic";
@@ -404,12 +408,18 @@ export function createProjectsActions(context: ProjectsContext) {
     canvasFormat?: StudioCanvasFormat;
     studioLayout?: StudioLayoutPatch;
   }): Promise<boolean> {
-    const savedMetadata = buildSavedMetadata(
-      selectedStream.metadata || {},
-      input,
-      selectedVoiceProfileID,
-      new Date().toISOString(),
-    );
+    const layoutOnly =
+      input.studioLayout !== undefined &&
+      Object.keys(input).length === 1 &&
+      isStudioLayoutMergeStatus(selectedStream.status);
+    const savedMetadata = layoutOnly
+      ? buildLayoutOnlyMetadata(selectedStream.metadata || {}, input.studioLayout!)
+      : buildSavedMetadata(
+          selectedStream.metadata || {},
+          input,
+          selectedVoiceProfileID,
+          new Date().toISOString(),
+        );
     const updated = await runAction(
       "studio-project-save",
       "Lưu phiên",

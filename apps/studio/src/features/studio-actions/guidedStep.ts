@@ -65,6 +65,9 @@ export interface StepInput {
   catalogReady: boolean;
 }
 
+// Script-first has four steps: connecting the avatar and going live share the last page ("Lên sóng").
+export const SCRIPT_FIRST_LAST_STEP: StudioStepIndex = 3;
+
 export function initialStep({
   stream,
   scriptFirst,
@@ -73,16 +76,17 @@ export function initialStep({
   runtimeActive,
   catalogReady,
 }: StepInput): StudioStepIndex {
+  const lastStep = scriptFirst ? SCRIPT_FIRST_LAST_STEP : 4;
   if (stream.status === "live" || stream.status === "paused" || stream.status === "ending")
-    return 4;
+    return lastStep;
   if (castFromStream(stream, "").length === 0) return 0;
   if (scriptFirst) {
     // The server only reaches "ready" after the script, channel and avatar all passed its checks.
-    if (stream.status === "ready") return 4;
+    if (stream.status === "ready") return lastStep;
     // A session with no Page cannot go on: the first step says so.
     if (channelStepHidden(stream, true) && !channelReady) return 0;
     if (!scriptApproved) return 1;
-    return channelReady ? 3 : 2;
+    return channelReady ? lastStep : 2;
   }
   if (!runtimeActive || !catalogReady) return 1;
   if (!channelReady) return 2;
