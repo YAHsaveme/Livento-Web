@@ -1,6 +1,5 @@
 import type React from "react";
 import { api } from "../../api";
-import { assetsReplacedBy } from "./sessionObjects";
 import type {
   AIHost,
   AIHostConfig,
@@ -26,7 +25,6 @@ interface MediaContext {
   activeHost: AIHost;
   setStudioMedia: React.Dispatch<React.SetStateAction<Artifact[]>>;
   setStudioAssets: React.Dispatch<React.SetStateAction<SessionAssetAttachment[]>>;
-  studioAssets: SessionAssetAttachment[];
 }
 
 export function createMediaActions(context: MediaContext) {
@@ -40,7 +38,6 @@ export function createMediaActions(context: MediaContext) {
     activeHost,
     setStudioMedia,
     setStudioAssets,
-    studioAssets,
   } = context;
   async function requestMediaJob() {
     if (scriptText.trim().length < 10) {
@@ -106,25 +103,7 @@ export function createMediaActions(context: MediaContext) {
         }),
       (attachment) => setStudioAssets((current) => [...current, attachment]),
     );
-    if (!attached) return false;
-    // The new one is in place; now take the one(s) it replaces off the session (a failed removal only leaves a stale one).
-    const replaced = assetsReplacedBy(studioAssets, role, playback).filter(
-      (item) => item.id !== attached.id,
-    );
-    const removed = new Set<string>();
-    await Promise.all(
-      replaced.map(async (item) => {
-        try {
-          await api.detachSessionAsset(activeTenantID, selectedStream.id, item.id);
-          removed.add(item.id);
-        } catch {
-          // keep the stale one; the next change retries
-        }
-      }),
-    );
-    if (removed.size > 0)
-      setStudioAssets((current) => current.filter((item) => !removed.has(item.id)));
-    return true;
+    return Boolean(attached);
   }
 
   async function updateStudioAsset(
