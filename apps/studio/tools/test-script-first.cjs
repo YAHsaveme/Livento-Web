@@ -148,14 +148,24 @@ async function connectFromApprovedScript(fixture, options) {
 
 test("a draft with an approved script opens at the connect step, with no avatar started", async () => {
   const { context, page } = await open({ script: "approved" });
-  await rail(page).getByText("Bước 3 / 4", { exact: true }).waitFor();
+  await rail(page).getByText("Bước 3 / 3", { exact: true }).waitFor();
   assert.deepEqual(await calls(page), []);
   await context.close();
 });
 
-test("the rail names step 4 after what it does", async () => {
+test("the rail ends with Lên sóng: three steps for Facebook, four with TikTok's channel", async () => {
+  const tiktok = await open({ script: "approved", platform: "tiktok" });
+  await rail(tiktok.page).getByText("Bước 4 / 4", { exact: true }).waitFor();
+  assert.equal(await rail(tiktok.page).getByRole("listitem").count(), 4);
+  assert.deepEqual(
+    await rail(tiktok.page).getByRole("listitem").locator("strong").allInnerTexts(),
+    ["Người dẫn AI", "Nội dung", "Kênh phát", "Lên sóng"],
+  );
+  await tiktok.context.close();
   const { context, page } = await open({ script: "approved" });
-  await rail(page).getByText("Kết nối avatar", { exact: true }).waitFor();
+  await rail(page).getByText("Lên sóng", { exact: true }).waitFor();
+  assert.equal(await rail(page).getByRole("listitem").count(), 3);
+  assert.equal(await rail(page).getByText("Kết nối avatar", { exact: true }).count(), 0);
   assert.equal(await rail(page).getByText("Kiểm tra", { exact: true }).count(), 0);
   await context.close();
 });
@@ -181,7 +191,7 @@ test("the write-script button is held until the product list is saved and non-em
 
 test("connecting runs the check, the Live binding, the start and nothing twice", async () => {
   const { context, page } = await connectFromApprovedScript({});
-  await button(page, "Sẵn sàng lên sóng").waitFor();
+  await button(page, "Kiểm tra lại").waitFor();
   assert.deepEqual(
     (await calls(page)).filter((call) => call !== "preview"),
     ["check", "binding", "start"],
@@ -191,16 +201,19 @@ test("connecting runs the check, the Live binding, the start and nothing twice",
 
 test("a lost start answer is reconciled and the start is not repeated", async () => {
   const { context, page } = await connectFromApprovedScript({ lost: true });
-  await button(page, "Sẵn sàng lên sóng").waitFor();
+  await button(page, "Kiểm tra lại").waitFor();
   const made = await calls(page);
   assert.equal(made.filter((call) => call === "start").length, 1);
   await context.close();
 });
 
-test("a connected avatar leads to the launch step", async () => {
+test("a connected avatar shows the go-live controls on the same page", async () => {
   const { context, page } = await connectFromApprovedScript({});
-  await button(page, "Sẵn sàng lên sóng").click();
-  await rail(page).getByText("Bước 4 / 4", { exact: true }).waitFor();
+  await button(page, "Kiểm tra lại").waitFor();
+  await button(page, "Phát trực tiếp").waitFor();
+  await button(page, "Kết thúc phiên").waitFor();
+  await rail(page).getByText("Bước 3 / 3", { exact: true }).waitFor();
+  assert.equal(await button(page, "Sẵn sàng lên sóng").count(), 0);
   await context.close();
 });
 
@@ -222,7 +235,7 @@ test("changed product facts explain what to redo and go back to the script step"
     .first()
     .waitFor();
   await button(page, "Quay lại bước Nội dung").click();
-  await rail(page).getByText("Bước 2 / 4", { exact: true }).waitFor();
+  await rail(page).getByText("Bước 2 / 3", { exact: true }).waitFor();
   await context.close();
 });
 
@@ -230,13 +243,13 @@ test("a server that does not bind in time offers the manual bind and then finish
   const { context, page } = await connectFromApprovedScript({ bind: "slow" });
   await button(page, "Gắn kịch bản").waitFor({ timeout: 90000 });
   await button(page, "Gắn kịch bản").click();
-  await button(page, "Sẵn sàng lên sóng").waitFor();
+  await button(page, "Kiểm tra lại").waitFor();
   await context.close();
 });
 
 test("the connect step fits a phone without horizontal scroll", async () => {
   const { context, page } = await connectFromApprovedScript({}, { width: 390, height: 844 });
-  await button(page, "Sẵn sàng lên sóng").waitFor();
+  await button(page, "Kiểm tra lại").waitFor();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
   );
@@ -246,9 +259,9 @@ test("the connect step fits a phone without horizontal scroll", async () => {
 
 test("Facebook has no channel step: the rail goes from content straight to connect", async () => {
   const { context, page } = await open({ script: "approved" });
-  await rail(page).getByText("Bước 3 / 4", { exact: true }).waitFor();
+  await rail(page).getByText("Bước 3 / 3", { exact: true }).waitFor();
   assert.equal(await rail(page).getByText("Kênh phát", { exact: true }).count(), 0);
-  assert.equal(await rail(page).getByRole("listitem").count(), 4);
+  assert.equal(await rail(page).getByRole("listitem").count(), 3);
   await context.close();
 });
 
@@ -256,14 +269,14 @@ test("Facebook: approving the script leads to the connect step, not a channel sc
   const { context, page } = await open({ script: "approved" });
   await rail(page).getByRole("button", { name: "Nội dung, đã hoàn thành" }).click();
   await button(page, "Tiếp tục kết nối avatar").click();
-  await rail(page).getByText("Bước 3 / 4", { exact: true }).waitFor();
+  await rail(page).getByText("Bước 3 / 3", { exact: true }).waitFor();
   await button(page, "Kết nối avatar").waitFor();
   await context.close();
 });
 
 test("Facebook with no Page chosen stops at the first step and says so", async () => {
   const { context, page } = await open({ script: "approved", noPage: true });
-  await rail(page).getByText("Bước 1 / 4", { exact: true }).waitFor();
+  await rail(page).getByText("Bước 1 / 3", { exact: true }).waitFor();
   await page.getByText("Phiên này chưa chọn Page Facebook", { exact: true }).waitFor();
   assert.equal(await button(page, "Tạo phiên mới và chọn Page").isEnabled(), true);
   assert.equal(
@@ -281,7 +294,7 @@ test("TikTok keeps its channel step", async () => {
 
 test("TikTok with an approved script and a destination also opens at the connect step", async () => {
   const { context, page } = await open({ script: "approved", platform: "tiktok" });
-  await rail(page).getByText("Bước 4 / 5", { exact: true }).waitFor();
+  await rail(page).getByText("Bước 4 / 4", { exact: true }).waitFor();
   await context.close();
 });
 
@@ -295,5 +308,7 @@ test("flag off: the old order opens at the content step with the old start butto
 test("flag off: the old step 4 is still called Kiểm tra", async () => {
   const { context, page } = await open({ script: "approved" }, { flagOff: true });
   await rail(page).getByText("Kiểm tra", { exact: true }).waitFor();
+  await rail(page).getByText("Bước", { exact: false }).first().waitFor();
+  assert.equal(await rail(page).getByRole("listitem").count(), 5);
   await context.close();
 });

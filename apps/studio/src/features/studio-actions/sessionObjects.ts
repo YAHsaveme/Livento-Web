@@ -1,6 +1,11 @@
 import { normalizeObject } from "../../studio/stageEditor.ts";
 import type { StageObject, StageOverlayKind } from "../../studio/stageLayout.ts";
-import type { Artifact, PlaybackConfig, SessionAssetAttachment } from "../../types.ts";
+import type {
+  Artifact,
+  PlaybackConfig,
+  SessionAssetAttachment,
+  StreamStatus,
+} from "../../types.ts";
 
 // Pictures placed on the live frame ----------------------------------------------------------
 
@@ -118,3 +123,20 @@ export function musicName(artifact?: Artifact) {
   const name = artifact?.metadata?.file_name;
   return typeof name === "string" && name.trim() ? name : "Bài nhạc đã chọn";
 }
+
+// Frame layout (avatar, order card, pictures, background, music) -----------------------------
+
+// Statuses in which the API accepts layout changes. Edits from "ready" on reach the on-air stream
+// without a restart (the egress layout page polls the manifest).
+const LAYOUT_EDITABLE_STATUSES: StreamStatus[] = [
+  "draft",
+  "scheduled",
+  "preparing",
+  "ready",
+  "live",
+  "paused",
+];
+
+export const isLayoutEditable = (status: StreamStatus) => LAYOUT_EDITABLE_STATUSES.includes(status);
+
+export const isOnAirStatus = (status: StreamStatus) => status === "live" || status === "paused";

@@ -1,4 +1,5 @@
 import { mergeStudioLayout, type StudioLayoutPatch } from "../../studio/stageEditor.ts";
+import type { StreamStatus } from "../../types.ts";
 import type { StudioCanvasFormat } from "../../studio/studioComposition.ts";
 
 // The metadata a "Lưu phiên" call sends. The API replaces the whole object, so it always starts
@@ -29,4 +30,18 @@ export function buildSavedMetadata(
         studio_project_saved_at: savedAt,
       };
   return studioLayout ? mergeStudioLayout(metadata, studioLayout) : metadata;
+}
+
+// Past draft/scheduled the server merges the single key `studio_layout` and ignores the rest, so a
+// layout-only save sends just that key: a metadata change made server-side since the last poll is
+// never overwritten. A fully cleared layout is sent as {} (the key to clear, not to omit).
+export const isStudioLayoutMergeStatus = (status: StreamStatus) =>
+  ["preparing", "ready", "live", "paused"].includes(status);
+
+export function buildLayoutOnlyMetadata(
+  base: Record<string, unknown>,
+  studioLayout: StudioLayoutPatch,
+): { studio_layout: Record<string, unknown> } {
+  const merged = mergeStudioLayout(base, studioLayout).studio_layout;
+  return { studio_layout: (merged as Record<string, unknown> | undefined) ?? {} };
 }

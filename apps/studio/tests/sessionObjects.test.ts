@@ -5,6 +5,8 @@ import {
   clampMusicVolume,
   duckedDb,
   findDuplicateArtifact,
+  isLayoutEditable,
+  isOnAirStatus,
   isMusicFile,
   libraryAudio,
   musicName,
@@ -15,7 +17,11 @@ import {
   uiToVolume,
   volumeToUi,
 } from "../src/features/studio-actions/sessionObjects.ts";
-import { buildSavedMetadata } from "../src/features/studio-actions/projectMetadata.ts";
+import {
+  buildLayoutOnlyMetadata,
+  buildSavedMetadata,
+  isStudioLayoutMergeStatus,
+} from "../src/features/studio-actions/projectMetadata.ts";
 import type { Artifact, SessionAssetAttachment } from "../src/types.ts";
 
 const attachment = (id: string, role: string, artifactID: string) =>
@@ -223,4 +229,54 @@ test("a canvas format save also turns on auto layout", () => {
 test("a script save together with a layout does both", () => {
   const metadata = buildSavedMetadata({}, { script: "hi", studioLayout: { avatar } }, "", NOW);
   assert.deepEqual([metadata.studio_script, metadata.studio_layout], ["hi", { avatar }]);
+});
+
+// Frame layout while on air -------------------------------------------------------------------
+
+test("the frame layout is editable from draft through paused", () => {
+  assert.deepEqual(
+    (["draft", "scheduled", "preparing", "ready", "live", "paused"] as const).map(isLayoutEditable),
+    [true, true, true, true, true, true],
+  );
+});
+
+test("the frame layout is read-only once the session is ending or over", () => {
+  assert.deepEqual((["ending", "ended", "canceled", "failed"] as const).map(isLayoutEditable), [
+    false,
+    false,
+    false,
+    false,
+  ]);
+});
+
+test("only live and paused count as on air", () => {
+  assert.deepEqual((["live", "paused", "ready", "draft"] as const).map(isOnAirStatus), [
+    true,
+    true,
+    false,
+    false,
+  ]);
+});
+
+// Layout-only save ------------------------------------------------------------------------------
+
+test("a layout-only save past draft sends just studio_layout, never the rest of the metadata", () => {
+  const base = { studio_script: "x", other: 1, studio_layout: { order_tag: { x_pct: 1 } } };
+  const sent = buildLayoutOnlyMetadata(base, { avatar: { x_pct: 30, y_pct: 60, w_pct: 50 } });
+  assert.deepEqual(Object.keys(sent), ["studio_layout"]);
+  assert.deepEqual(Object.keys(sent.studio_layout).sort(), ["avatar", "order_tag"]);
+});
+
+test("clearing the last placement sends an empty studio_layout, not nothing", () => {
+  const base = { studio_layout: { avatar: { x_pct: 1, y_pct: 1, w_pct: 50 } } };
+  assert.deepEqual(buildLayoutOnlyMetadata(base, { avatar: null }), { studio_layout: {} });
+});
+
+test("only preparing, ready, live and paused use the single-key layout merge", () => {
+  assert.deepEqual(
+    (["draft", "scheduled", "preparing", "ready", "live", "paused"] as const).map(
+      isStudioLayoutMergeStatus,
+    ),
+    [false, false, true, true, true, true],
+  );
 });

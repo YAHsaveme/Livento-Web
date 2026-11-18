@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type {
   Artifact,
   PlaybackConfig,
@@ -41,6 +41,7 @@ const NUDGE_SAVE_DELAY_MS = 500;
 export function SessionObjectEditor({
   stream,
   host,
+  liveAvatar,
   hostCount,
   title,
   canvasFormat,
@@ -57,13 +58,16 @@ export function SessionObjectEditor({
 }: {
   stream: StreamSession;
   host?: StageHost;
+  // Set on the on-air page: the avatar is drawn from the LiveKit video instead of a portrait.
+  liveAvatar?: RefObject<HTMLVideoElement | null>;
   hostCount: number;
   title: string;
   canvasFormat: StudioCanvasFormat;
   mediaLibrary: Artifact[];
   sessionAssets: SessionAssetAttachment[];
   canOperate: boolean;
-  // The session is still a draft or scheduled: the host and the order card can still be placed.
+  // The API still accepts layout changes (draft, scheduled, live or paused): the host and the order
+  // card can be placed.
   projectEditable: boolean;
   busy: boolean;
   onSave: (input: { studioLayout: StudioLayoutPatch }) => Promise<boolean>;
@@ -237,7 +241,7 @@ export function SessionObjectEditor({
   const lockedNote = !canOperate
     ? ""
     : !projectEditable
-      ? "Người dẫn và thẻ mã đơn chỉ di chuyển được khi phiên còn là bản nháp. Ảnh và sticker vẫn chỉnh được."
+      ? "Phiên đang chuẩn bị nên khung hình tạm khóa. Bạn chỉnh lại được khi phiên lên sóng."
       : !singleHost
         ? "Phiên có nhiều người dẫn nên hệ thống tự xếp vị trí người dẫn."
         : "";
@@ -255,6 +259,7 @@ export function SessionObjectEditor({
         canvasFormat={canvasFormat}
         title={title}
         host={host}
+        liveAvatar={liveAvatar}
         background={background}
         flatOverlays={flatOverlays}
         objects={objects}

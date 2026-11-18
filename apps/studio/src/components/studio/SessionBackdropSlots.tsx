@@ -129,7 +129,7 @@ function BackdropSlot({
     setWorking(true);
     setError("");
     try {
-      await action();
+      if ((await action()) === false) setError("Chưa áp dụng được thay đổi. Hãy thử lại.");
     } finally {
       setWorking(false);
     }
@@ -163,7 +163,7 @@ function BackdropSlot({
     }
     await run(async () => {
       const artifact = await onUpload(file);
-      if (artifact) await replaceBackdrop(sessionAssets, role, artifact, { onAttach, onDetach });
+      if (artifact) return replaceBackdrop(sessionAssets, role, artifact, { onAttach, onDetach });
     });
   }
 

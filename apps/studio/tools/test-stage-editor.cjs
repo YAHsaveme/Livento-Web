@@ -584,48 +584,48 @@ test("the avatar has no Gỡ button", async () => {
   assert.equal(count, 0);
 });
 
-// Past draft ----------------------------------------------------------------------------------
+// While preparing (the API accepts layout and picture changes from draft through paused) --------
 
-test("past draft the avatar cannot be dragged", async () => {
+test("while preparing the avatar can be dragged and is saved", async () => {
   const count = await withEditor({ state: "preparing" }, {}, async (page) => {
     const frame = await frameBox(page);
     const from = center(await objectBox(page, "avatar"));
     await mouseDrag(page, from, { x: from.x - 0.2 * frame.width, y: from.y });
-    await settle(page);
+    await waitForCalls(page, "stream");
     return (await calls(page, "stream")).length;
   });
-  assert.equal(count, 0);
+  assert.equal(count, 1);
 });
 
-test("past draft the order card cannot be dragged", async () => {
+test("while preparing the order card can be dragged and is saved", async () => {
   const count = await withEditor({ state: "preparing" }, {}, async (page) => {
     const from = center(await page.locator(".livento-order-tag").boundingBox());
     await mouseDrag(page, from, { x: from.x, y: from.y - 60 });
-    await settle(page);
+    await waitForCalls(page, "stream");
     return (await calls(page, "stream")).length;
   });
+  assert.equal(count, 1);
+});
+
+test("while preparing no note says the frame is locked", async () => {
+  const count = await withEditor({ state: "preparing" }, {}, (page) =>
+    page.locator(".stage-editor-note").count(),
+  );
   assert.equal(count, 0);
 });
 
-test("past draft a short note explains why the avatar is fixed", async () => {
-  const text = await withEditor({ state: "preparing" }, {}, (page) =>
-    page.locator(".stage-editor-note").innerText(),
-  );
-  assert.match(text, /chỉ di chuyển được khi phiên còn là bản nháp/);
-});
-
-test("past draft a sticker can still be dragged", async () => {
+test("while preparing a sticker can be dragged", async () => {
   const layout = await withEditor({ ...withSticker(), state: "preparing" }, {}, (page) =>
     dragSticker(page, 20, 0),
   );
   near(layout.x_pct, 60, 0.3);
 });
 
-test("past draft pictures cannot be added", async () => {
+test("while preparing pictures can be added", async () => {
   const count = await withEditor({ state: "preparing" }, {}, (page) =>
     page.getByRole("button", { name: /Thêm sticker/ }).count(),
   );
-  assert.equal(count, 0);
+  assert.equal(count, 1);
 });
 
 // A failed save ---------------------------------------------------------------------------------
