@@ -1402,6 +1402,7 @@ function MerchantApp() {
   });
   const {
     startAIRuntime,
+    connectAvatar,
     stopAIRuntime,
     interruptAIRuntime,
     runRescueCommand,
@@ -1768,6 +1769,7 @@ function MerchantApp() {
               onLaunchFacebook={launchFacebookStream}
               onStartOpening={() => void startAIRuntimeOpening()}
               onStartRuntime={startAIRuntime}
+              onConnectAvatar={connectAvatar}
               onStopRuntime={() => void stopAIRuntime()}
               onInterruptRuntime={() => void interruptAIRuntime()}
               onSay={(text) => void sayWithAIRuntime(text)}

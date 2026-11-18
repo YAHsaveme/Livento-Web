@@ -49,6 +49,7 @@ import type {
   TTSVoiceProfile,
 } from "../../types";
 import { api } from "../../api";
+import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
 import {
   SHOW_SCRIPT_HINT,
   SHOW_SESSION_BACKGROUND_FOREGROUND,
@@ -84,6 +85,8 @@ export function StudioProjectEditor({
   sessionAssets,
   runtimeHealth,
   runtimeActive,
+  canAuthor,
+  scriptApproved,
   runtimeStartedAt,
   catalog,
   voiceProfiles,
@@ -125,6 +128,9 @@ export function StudioProjectEditor({
   sessionAssets: SessionAssetAttachment[];
   runtimeHealth: AIRuntimeHealth | null;
   runtimeActive: boolean;
+  // Script-first: the script can be written now (no avatar needed) / every product is approved.
+  canAuthor: boolean;
+  scriptApproved: boolean;
   runtimeStartedAt?: string;
   catalog: AIRuntimeCatalogPreparation | null;
   voiceProfiles: TTSVoiceProfile[];
@@ -218,7 +224,7 @@ export function StudioProjectEditor({
     merchantPreparationBinding,
     stream.id,
   );
-  const ready = runtimeActive && merchantReady;
+  const ready = SCRIPT_FIRST_FLOW ? scriptApproved : runtimeActive && merchantReady;
   const busy = Boolean(busyAction);
 
   useEffect(() => {
@@ -307,15 +313,21 @@ export function StudioProjectEditor({
     loaded: false,
     failed: false,
   });
-  const productsBlock = !runtimeActive
+  // Old order: holds "Bắt đầu chuẩn bị". Script-first: holds writing the script, which is made from the
+  // saved product list (a list saved later would make the approved script stale).
+  const productsBlock = (SCRIPT_FIRST_FLOW ? projectEditable : !runtimeActive)
     ? productsState.unsaved
-      ? "Bấm “Lưu danh sách sản phẩm” trước khi bắt đầu chuẩn bị"
+      ? SCRIPT_FIRST_FLOW
+        ? "Bấm “Lưu danh sách sản phẩm” trước khi soạn kịch bản"
+        : "Bấm “Lưu danh sách sản phẩm” trước khi bắt đầu chuẩn bị"
       : productsState.failed
         ? "Chưa tải được danh sách sản phẩm; hãy tải lại trang"
         : !productsState.loaded
           ? "Đang tải danh sách sản phẩm…"
           : productsState.savedCount === 0
-            ? "Chọn ít nhất một sản phẩm để bắt đầu chuẩn bị"
+            ? SCRIPT_FIRST_FLOW
+              ? "Chọn ít nhất một sản phẩm rồi bấm “Lưu danh sách sản phẩm” để soạn kịch bản"
+              : "Chọn ít nhất một sản phẩm để bắt đầu chuẩn bị"
             : ""
     : "";
 
@@ -358,7 +370,7 @@ export function StudioProjectEditor({
 
   async function saveAndContinue() {
     if (projectEditable && !(await saveProject())) return;
-    if (!ready) {
+    if (!ready && !SCRIPT_FIRST_FLOW) {
       if (!runtimeActive) await onStartRuntime();
       else await onCreateMerchantPreparation();
       return;
@@ -765,7 +777,9 @@ export function StudioProjectEditor({
       <MerchantScriptReview
         tenantID={stream.tenant_id}
         preparation={merchantPreparation}
-        runtimeActive={runtimeActive}
+        canAuthor={canAuthor}
+        hasRuntime={runtimeActive}
+        blockReason={SCRIPT_FIRST_FLOW ? productsBlock : undefined}
         canOperate={canOperate}
         busy={busy}
         sessionID={stream.id}
@@ -782,17 +796,23 @@ export function StudioProjectEditor({
 
       <footer className="studio-editor-footer">
         <div className="studio-editor-readiness">
-          <Readiness
-            label="Hình ảnh người dẫn"
-            ready={Boolean(runtimeHealth?.render_backend || runtimeActive)}
-          />
-          <Readiness label="Người dẫn AI" ready={runtimeActive} />
-          <Readiness label="Nội dung đã phê duyệt" ready={merchantReady} />
+          {SCRIPT_FIRST_FLOW ? (
+            <Readiness label="Kịch bản đã duyệt" ready={scriptApproved} />
+          ) : (
+            <>
+              <Readiness
+                label="Hình ảnh người dẫn"
+                ready={Boolean(runtimeHealth?.render_backend || runtimeActive)}
+              />
+              <Readiness label="Người dẫn AI" ready={runtimeActive} />
+              <Readiness label="Nội dung đã phê duyệt" ready={merchantReady} />
+            </>
+          )}
         </div>
-        {runtimeActive && runtimeStartedAt && (
+        {!SCRIPT_FIRST_FLOW && runtimeActive && runtimeStartedAt && (
           <PreparationWindowNotice startedAt={runtimeStartedAt} />
         )}
-        {busyAction === "ai-runtime-start" && (
+        {!SCRIPT_FIRST_FLOW && busyAction === "ai-runtime-start" && (
           <p className="merchant-script-next" role="status">
             Đang chuẩn bị, thường mất 1–2 phút. Đừng đóng trang.
           </p>
@@ -804,10 +824,10 @@ export function StudioProjectEditor({
           disabled={
             !canOperate ||
             busy ||
-            !runtimeHealth?.ok ||
+            (SCRIPT_FIRST_FLOW ? !ready : !runtimeHealth?.ok) ||
             !title.trim() ||
             // Starting preparation locks the product list, so it must be chosen and saved first.
-            Boolean(productsBlock) ||
+            (!SCRIPT_FIRST_FLOW && Boolean(productsBlock)) ||
             // Once preparation is running, the next action lives in the "Soạn lời cho KOL AI" box above.
             Boolean(runtimeActive && !ready)
           }
@@ -815,9 +835,11 @@ export function StudioProjectEditor({
           {busy ? <LoaderCircle className="studio-spin" size={17} /> : <Sparkles size={17} />}
           {ready
             ? "Tiếp tục chọn kênh"
-            : !runtimeActive
-              ? productsBlock || "Bắt đầu chuẩn bị"
-              : "Hoàn tất kịch bản ở trên"}
+            : SCRIPT_FIRST_FLOW
+              ? "Duyệt kịch bản ở trên để tiếp tục"
+              : !runtimeActive
+                ? productsBlock || "Bắt đầu chuẩn bị"
+                : "Hoàn tất kịch bản ở trên"}
         </button>
       </footer>
     </section>

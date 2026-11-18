@@ -69,25 +69,13 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
             .getByLabel("Page hoặc tài khoản", { exact: true })
             .selectOption("dev-connection");
           await page.getByRole("button", { name: "Tạo phiên và tiếp tục", exact: true }).click();
-          await page.getByRole("button", { name: "Bắt đầu chuẩn bị", exact: true }).click();
-          if (caseName === "journey-retry") {
-            await page
-              .getByRole("alert")
-              .filter({ hasText: "Fixture: start response lost" })
-              .waitFor();
-            await page.getByRole("button", { name: "Bắt đầu chuẩn bị", exact: true }).click();
-          }
-          await page.getByText("Người dẫn AI", { exact: true }).last().waitFor();
-          await page.waitForFunction(
-            () => document.querySelector(".studio-project-title input")?.disabled,
-          );
-          // The frame picker (Khung phát) is hidden in step 2, so no radio may appear there.
-          assert.equal(await page.getByRole("radiogroup", { name: "Tỷ lệ màn hình" }).count(), 0);
-          // One clear next action: the old "Chuẩn bị để rà soát" button must not exist any more.
+          // Script-first: the script is written and approved before any avatar exists.
           assert.equal(
-            await page.getByRole("button", { name: "Chuẩn bị để rà soát", exact: true }).count(),
+            await page.getByRole("button", { name: "Bắt đầu chuẩn bị", exact: true }).count(),
             0,
           );
+          assert.equal(await page.evaluate(() => window.journeyCalls.includes("start")), false);
+          assert.equal(await page.getByRole("radiogroup", { name: "Tỷ lệ màn hình" }).count(), 0);
           const aiPath = caseName === "journey";
           await page
             .getByRole("button", {
@@ -102,18 +90,19 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
             .click();
           await page.getByRole("button", { name: "Duyệt", exact: true }).click();
           assert.equal(
-            await page.getByRole("button", { name: "Tiếp tục chọn kênh", exact: true }).count(),
+            await page.getByRole("button", { name: "Dùng cho phiên phát", exact: true }).count(),
             0,
           );
-          await page.getByRole("button", { name: "Dùng cho phiên phát", exact: true }).click();
+          await page.getByText("Đã duyệt xong", { exact: true }).waitFor();
           const rail = page.getByRole("navigation", { name: "Các bước chuẩn bị livestream" });
-          await rail.getByText("Bước 2 / 5", { exact: true }).waitFor();
           await page.getByRole("button", { name: "Tiếp tục chọn kênh", exact: true }).click();
-          await page
-            .getByRole("heading", { name: "Phiên đã sẵn sàng — chưa phát tới người xem" })
-            .waitFor();
+          await page.getByText("Live sẽ được tạo khi kết nối avatar", { exact: false }).waitFor();
+          assert.equal(await page.evaluate(() => window.journeyCalls.includes("binding")), false);
           await page.getByRole("button", { name: "Tiếp tục", exact: true }).click();
-          await page.getByRole("button", { name: "Hoàn tất kiểm tra", exact: true }).click();
+          await rail.getByText("Bước 4 / 5", { exact: true }).waitFor();
+          await page.getByRole("button", { name: "Kết nối avatar", exact: true }).click();
+          // A lost start answer (journey-retry) is reconciled with the stream, never started again.
+          await page.getByRole("button", { name: "Sẵn sàng lên sóng", exact: true }).click();
           await page
             .getByRole("heading", { name: "Phiên đã sẵn sàng — chưa phát tới người xem" })
             .waitFor();
@@ -124,26 +113,17 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
               .count(),
             0,
           );
-          // Reopening the same fresh journey must re-enable recovery; manual navigation before
-          // reopening must not strand it on the script step. This fixture's selected snapshot
-          // stays "preparing" until refreshed, so recovery truthfully restores preflight (step 4).
-          await rail.getByRole("button", { name: "Nội dung, đã hoàn thành", exact: true }).click();
-          await rail.getByText("Bước 2 / 5", { exact: true }).waitFor();
-          await page.getByRole("button", { name: "Danh sách phiên", exact: true }).click();
-          await page.locator(".studio-project-card-main").first().click();
-          await rail.getByText("Bước 4 / 5", { exact: true }).waitFor();
-          await page.getByRole("button", { name: "Hoàn tất kiểm tra", exact: true }).click();
           await rail.getByText("Bước 5 / 5", { exact: true }).waitFor();
           assert.deepEqual(await page.evaluate(() => window.journeyCalls), [
             "create",
-            "save",
-            "binding",
-            "start",
             "prepare-content",
             ...(aiPath ? ["generate"] : []),
             "review",
             "approve",
-            "bind-content",
+            "save",
+            "check",
+            "binding",
+            "start",
           ]);
         } else if (caseName === "identity") {
           const select = page.getByLabel("Page hoặc tài khoản", { exact: true });

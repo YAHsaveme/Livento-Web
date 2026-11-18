@@ -28,6 +28,7 @@ import type {
   StreamSession,
 } from "../../types";
 import { ActionButton, StatusPill } from "../common";
+import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
 import { StudioCommentReadiness } from "./StudioCommentReadiness";
 
 const destinationPlatforms: Platform[] = [
@@ -279,6 +280,7 @@ export function StudioChannelStep({
       <StudioCommentReadiness
         readiness={commentReadiness}
         runtimeActive={runtimeActive}
+        avatarLater={SCRIPT_FIRST_FLOW}
         realtimeState={realtimeState}
         onOpenPlatforms={
           connectableCommentPlatform

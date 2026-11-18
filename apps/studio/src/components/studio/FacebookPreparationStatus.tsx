@@ -16,7 +16,12 @@ export function FacebookPreparationStatus({
   onEnd,
   canOperate = true,
   busyAction = null,
+  pageName,
+  beforeConnect = false,
 }: {
+  pageName?: string;
+  // Script-first: the Live does not exist yet; it is created when the avatar connects.
+  beforeConnect?: boolean;
   stream: StreamSession;
   onContinue?: () => void;
   onLaunch?: () => Promise<boolean>;
@@ -34,6 +39,7 @@ export function FacebookPreparationStatus({
     let canceled = false;
     setSnapshot(null);
     setError("");
+    if (beforeConnect) return;
     void loadFacebookPreparationSnapshot(api, stream)
       .then((result) => {
         if (!canceled) setSnapshot(result);
@@ -44,7 +50,14 @@ export function FacebookPreparationStatus({
     return () => {
       canceled = true;
     };
-  }, [stream.tenant_id, stream.id, stream.status, stream.platform_connection_id, refresh]);
+  }, [
+    stream.tenant_id,
+    stream.id,
+    stream.status,
+    stream.platform_connection_id,
+    refresh,
+    beforeConnect,
+  ]);
   useEffect(() => {
     if (!confirmEnd) return;
     const timer = window.setTimeout(() => setConfirmEnd(false), 6000);
@@ -83,6 +96,22 @@ export function FacebookPreparationStatus({
     await onLaunch();
     setLaunching(false);
   }
+  if (beforeConnect)
+    return (
+      <section className="studio-step-surface" aria-labelledby="facebook-preparation-title">
+        <h1 id="facebook-preparation-title">Kênh phát: Facebook</h1>
+        <p>Page: {pageName || stream.platform_account_id}</p>
+        <p role="status">Live sẽ được tạo khi kết nối avatar, ở bước sau.</p>
+        <button
+          type="button"
+          className="studio-primary-button"
+          onClick={onContinue}
+          disabled={!canOperate || !stream.platform_connection_id || !onContinue}
+        >
+          Tiếp tục
+        </button>
+      </section>
+    );
   return (
     <section className="studio-step-surface" aria-labelledby="facebook-preparation-title">
       <h1 id="facebook-preparation-title">
@@ -90,7 +119,7 @@ export function FacebookPreparationStatus({
           ? "Phiên đã sẵn sàng — chưa phát tới người xem"
           : "Chuẩn bị phiên Facebook"}
       </h1>
-      <p>Page: {stream.platform_account_id}</p>
+      <p>Page: {pageName || stream.platform_account_id}</p>
       {snapshot && (
         <>
           {snapshot.binding && (

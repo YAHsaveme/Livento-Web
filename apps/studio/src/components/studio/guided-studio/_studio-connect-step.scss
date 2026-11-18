@@ -1,0 +1,64 @@
+/* "Kết nối avatar" step (script-first flow): progress list and notices. */
+.studio-connect-phases {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 14px 26px 0;
+  list-style: none;
+}
+
+.studio-connect-phases li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  color: var(--studio-muted);
+}
+
+.studio-connect-phases li > span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--studio-line-strong);
+  border-radius: 50%;
+}
+
+.studio-connect-phases li.is-done {
+  color: var(--studio-text);
+}
+
+.studio-connect-phases li.is-done > span {
+  color: #052016;
+  background: var(--studio-green);
+  border-color: var(--studio-green);
+}
+
+.studio-connect-phases li.is-running {
+  color: var(--studio-text);
+  font-weight: 700;
+}
+
+.studio-connect-phases li.is-running > span {
+  color: var(--studio-cyan);
+  border-color: var(--studio-cyan);
+}
+
+.studio-connect-phases li.is-failed {
+  color: #ffdda0;
+}
+
+.studio-connect-phases li.is-failed > span {
+  color: #ffdda0;
+  border-color: rgba(245, 189, 89, 0.6);
+}
+
+.studio-connect-panel > .merchant-script-next,
+.studio-connect-panel > .studio-inline-alert {
+  margin: 14px 26px 0;
+}
+
+.studio-connect-panel .studio-inline-alert .studio-secondary-button {
+  margin-top: 10px;
+}
