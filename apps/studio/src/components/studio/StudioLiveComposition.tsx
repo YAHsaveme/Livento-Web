@@ -20,6 +20,7 @@ import { readStudioCanvasFormat } from "../../studio/studioComposition";
 import { ActionButton, StatusPill } from "../common";
 import { SessionBackdropSlots } from "./SessionBackdropSlots";
 import { SessionObjectEditor } from "./SessionObjectEditor";
+import { findLastAttachment, StageAsset } from "./StudioStageComposition";
 import { useLiveKitMedia } from "./useLiveKitMedia";
 
 const APPLIED_VISIBLE_MS = 5000;
@@ -59,7 +60,11 @@ export function StudioLiveComposition({
   onUpdate: (attachment: SessionAssetAttachment, playback: PlaybackConfig) => Promise<boolean>;
   onDetach: (attachmentID: string) => Promise<boolean>;
 }) {
-  const { videoRef, audioMountRef, state, audioEnabled, toggleAudio } = useLiveKitMedia(media);
+  const { videoRef, audioMountRef, state, audioEnabled, toggleAudio, isSpeaking } =
+    useLiveKitMedia(media);
+  // The egress page mixes the music into the broadcast; this page only monitors it, so the same
+  // listen button plays the attached track here (ducked while the host speaks, as on air).
+  const musicTrack = findLastAttachment(sessionAssets, ["audio_track"]);
   const [apply, setApply] = useState<ApplyState>("idle");
   const onAir = isOnAirStatus(stream.status);
   const editable = isLayoutEditable(stream.status);
@@ -94,11 +99,19 @@ export function StudioLiveComposition({
         <strong>Khung người xem đang thấy</strong>
         <ActionButton
           icon={audioEnabled ? Volume2 : VolumeX}
-          label={audioEnabled ? "Đang nghe người dẫn" : "Nghe người dẫn"}
+          label={
+            audioEnabled
+              ? musicTrack
+                ? "Đang nghe người dẫn và nhạc nền"
+                : "Đang nghe người dẫn"
+              : musicTrack
+                ? "Nghe người dẫn và nhạc nền"
+                : "Nghe người dẫn"
+          }
           onClick={() => void toggleAudio()}
           variant="secondary"
           compact
-          disabled={state !== "connected"}
+          disabled={state !== "connected" && !musicTrack?.artifact?.url}
         />
       </div>
       {/* Kept playing off-screen: the keyed avatar is drawn from it. */}
@@ -111,6 +124,17 @@ export function StudioLiveComposition({
         aria-hidden="true"
       />
       <div ref={audioMountRef} className="livekit-audio-mount" aria-hidden="true" />
+      {musicTrack && (
+        <div className="studio-live-local-audio" aria-hidden="true">
+          <StageAsset
+            key={musicTrack.id}
+            attachment={musicTrack}
+            className="studio-live-audio-track"
+            audioEnabled={audioEnabled}
+            ducked={isSpeaking}
+          />
+        </div>
+      )}
       <SessionObjectEditor
         stream={stream}
         host={{ name: hostName }}

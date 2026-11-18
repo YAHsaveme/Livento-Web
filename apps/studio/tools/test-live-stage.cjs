@@ -291,6 +291,20 @@ test("a live session shows the composition and the keyed avatar box, not the raw
   });
 });
 
+test("the listen button also plays the attached music, which stays muted until it is pressed", async () => {
+  await withPage(onAir(), {}, async (page) => {
+    await stageReady(page);
+    const track = page.locator("audio.studio-live-audio-track");
+    await track.waitFor({ state: "attached" });
+    assert.equal(await track.evaluate((element) => element.muted), true);
+    await page.getByRole("button", { name: "Nghe người dẫn và nhạc nền" }).click();
+    await page.waitForFunction(
+      () => document.querySelector("audio.studio-live-audio-track")?.muted === false,
+    );
+    assert.equal(await track.evaluate((element) => element.loop), true);
+  });
+});
+
 test("dragging a sticker while live sends the new placement and confirms it is on air", async () => {
   await withPage(onAir(), {}, async (page) => {
     await stageReady(page);
