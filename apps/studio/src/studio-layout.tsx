@@ -267,6 +267,69 @@ function StudioOutput() {
   const chromaRef = useRef(chromaConfig);
   chromaRef.current = chromaConfig;
   const hasChroma = chromaConfig !== null;
+  // An avatar without a key is still placed where Studio's stage editor put it; before, the saved
+  // layout only reached keyed avatars and every other avatar fell back to the CSS band.
+  const placeRawAvatar =
+    avatarLayout !== undefined && !chromaWanted && !minimal && participantVideoCount <= 1;
+
+  useEffect(() => {
+    const mount = videoMountRef.current;
+    const stage = mount?.parentElement;
+    if (!placeRawAvatar || !avatarLayout || !mount || !stage) return;
+    let current: HTMLVideoElement | null = null;
+    const place = () => {
+      const video = current;
+      if (!video || !video.videoWidth || !stage.clientWidth || !stage.clientHeight) return;
+      const rect = placementRect(
+        video.videoWidth,
+        video.videoHeight,
+        stage.clientWidth,
+        stage.clientHeight,
+        {
+          widthPct: avatarLayout.w_pct,
+          centerXPct: avatarLayout.x_pct,
+          centerYPct: avatarLayout.y_pct,
+          bottomPct: 0,
+        },
+      );
+      mount.style.inset = "auto";
+      mount.style.left = `${(rect.x / stage.clientWidth) * 100}%`;
+      mount.style.top = `${(rect.y / stage.clientHeight) * 100}%`;
+      mount.style.width = `${(rect.width / stage.clientWidth) * 100}%`;
+      mount.style.height = `${(rect.height / stage.clientHeight) * 100}%`;
+      mount.style.transform = avatarLayout.rotation_deg
+        ? `rotate(${avatarLayout.rotation_deg}deg)`
+        : "";
+      video.style.width = "100%";
+      video.style.height = "100%";
+    };
+    const sync = () => {
+      const video = mount.querySelector<HTMLVideoElement>("video.livento-output-participant-video");
+      if (video === current) return;
+      current?.removeEventListener("loadedmetadata", place);
+      current?.removeEventListener("resize", place);
+      current = video;
+      current?.addEventListener("loadedmetadata", place);
+      current?.addEventListener("resize", place);
+      place();
+    };
+    const mutations = new MutationObserver(sync);
+    mutations.observe(mount, { childList: true });
+    const sizes = new ResizeObserver(place);
+    sizes.observe(stage);
+    sync();
+    return () => {
+      mutations.disconnect();
+      sizes.disconnect();
+      current?.removeEventListener("loadedmetadata", place);
+      current?.removeEventListener("resize", place);
+      current?.style.removeProperty("width");
+      current?.style.removeProperty("height");
+      for (const property of ["inset", "left", "top", "width", "height", "transform"]) {
+        mount.style.removeProperty(property);
+      }
+    };
+  }, [placeRawAvatar, avatarLayout]);
 
   useEffect(() => {
     const mount = videoMountRef.current;
@@ -329,7 +392,9 @@ function StudioOutput() {
         ref={videoMountRef}
         className={`livento-output-cast livento-output-cast-${Math.min(effectiveCastCount, 4)}`}
         style={
-          avatarLayout && chromaWanted ? { zIndex: stageZ(avatarLayout, "avatar") } : undefined
+          avatarLayout && (chromaWanted || placeRawAvatar)
+            ? { zIndex: stageZ(avatarLayout, "avatar") }
+            : undefined
         }
       />
       {!minimal &&
