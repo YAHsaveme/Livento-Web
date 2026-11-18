@@ -75,6 +75,8 @@ export interface OrderCloser {
   comment_url: string | null;
   // The words the viewer wrote; null for rows saved before the API kept them.
   comment_text: string | null;
+  // Seconds from the start of the Facebook video to the comment (the 0:24 on the replay); null when unknown.
+  video_offset_seconds: number | null;
   profile_url: string | null;
 }
 

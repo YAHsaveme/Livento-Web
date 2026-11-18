@@ -257,6 +257,11 @@
   }
 }
 
+.order-closers-video {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
 // The viewer's own words go on a line of their own under name, product and time.
 .order-closers-text {
   flex-basis: 100%;
