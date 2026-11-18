@@ -14,10 +14,26 @@ import { StudioFailedSession } from "./StudioFailedSession";
 import { StudioChannelStep, StudioLaunchStep } from "./StudioPreparationSteps";
 import { StudioProjectEditor } from "./StudioProjectEditor";
 import { StudioProjectLauncher } from "./StudioProjectLauncher";
+import { StudioConnectStep } from "./StudioConnectStep";
 import { StudioReviewStep } from "./StudioReviewStep";
 import { StudioVoiceCommand } from "./StudioVoiceCommand";
 import type { StudioVoiceAction } from "./studioVoiceCommands";
-import { isMerchantPreparationReady } from "../../features/studio-actions/merchantPreparationReadiness";
+import {
+  isMerchantPreparationReady,
+  isMerchantScriptApproved,
+} from "../../features/studio-actions/merchantPreparationReadiness";
+import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
+import {
+  castFromStream,
+  channelIsReady,
+  initialStep,
+  isScriptAuthorable,
+} from "../../features/studio-actions/guidedStep";
+import {
+  IDLE_CONNECT_VIEW,
+  connectViewAfter,
+  type ConnectView,
+} from "../../features/studio-actions/connectAvatar";
 import { avatarCreditMessage } from "../../features/studio-actions/avatarCreditMessage";
 import {
   choiceForAvatar,
@@ -64,15 +80,22 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   const runtimeBelongsToStream = runtimeSession?.stream_session_id === selectedStream.id;
   const runtimeActive =
     snapshotReady && runtimeBelongsToStream && runtimeSession?.status === "active";
+  // Script-first: the receipt is matched to this session by id below, so the screen does not also wait
+  // for the runtime row it happens to be holding.
   const catalogReady = Boolean(
     snapshotReady &&
-    runtimeBelongsToStream &&
+    (SCRIPT_FIRST_FLOW || runtimeBelongsToStream) &&
     isMerchantPreparationReady(
       props.merchantPreparation,
       props.merchantPreparationBinding,
       selectedStream.id,
     ),
   );
+  // The script is approved (no avatar needed): what lets the owner leave the "Nội dung" step.
+  const scriptApproved = snapshotReady && isMerchantScriptApproved(props.merchantPreparation);
+  // Writing and approving the script needs only a stream that can still go live; the old order also
+  // needed the avatar running.
+  const canAuthor = SCRIPT_FIRST_FLOW ? isScriptAuthorable(selectedStream.status) : runtimeActive;
   const liveAvatarActive =
     snapshotReady &&
     liveAvatarSession?.stream_session_id === selectedStream.id &&
@@ -115,13 +138,19 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   const [selectedDestinationIDs, setSelectedDestinationIDs] = useState<string[]>(() =>
     destinationIDsFromStream(selectedStream, destinations),
   );
-  const channelReady =
-    selectedStream.platform === "facebook"
-      ? Boolean(selectedStream.external_session_id)
-      : selectedDestinationIDs.length > 0;
-  const [step, setStep] = useState<StudioStepIndex>(() =>
-    initialStep(selectedStream, runtimeActive, catalogReady, channelReady),
-  );
+  const channelReady = channelIsReady(selectedStream, selectedDestinationIDs, SCRIPT_FIRST_FLOW);
+  const stepFor = (stream: StreamSession, channel: boolean) =>
+    initialStep({
+      stream,
+      scriptFirst: SCRIPT_FIRST_FLOW,
+      scriptApproved,
+      channelReady: channel,
+      runtimeActive,
+      catalogReady,
+    });
+  const [step, setStep] = useState<StudioStepIndex>(() => stepFor(selectedStream, channelReady));
+  // What the connect step shows between runs; the run itself is the "ai-runtime-start" action.
+  const [connect, setConnect] = useState<ConnectView>(IDLE_CONNECT_VIEW);
   const [selectedHostIDs, setSelectedHostIDs] = useState<string[]>(() =>
     castFromStream(selectedStream, activeHost.id),
   );
@@ -164,10 +193,16 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     setSelectedHostIDs(castFromStream(selectedStream, activeHost.id));
     setPickedAvatars(choicesFromCast(selectedStream.cast));
     setSelectedDestinationIDs(savedDestinationIDs);
+    setConnect(IDLE_CONNECT_VIEW);
     setStep(
       continuesCreatedJourney
         ? 1
-        : initialStep(selectedStream, runtimeActive, catalogReady, savedDestinationIDs.length > 0),
+        : stepFor(
+            selectedStream,
+            SCRIPT_FIRST_FLOW
+              ? channelIsReady(selectedStream, savedDestinationIDs, true)
+              : savedDestinationIDs.length > 0,
+          ),
     );
   }, [
     activeHost.id,
@@ -176,6 +211,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     destinations,
     openedProjectID,
     runtimeActive,
+    scriptApproved,
     selectedStream,
   ]);
 
@@ -192,29 +228,27 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
       destinationHydratedStreamID.current = selectedStream.id;
       setSelectedDestinationIDs(savedDestinationIDs);
       setStep(
-        initialStep(
+        stepFor(
           selectedStream,
-          runtimeActive,
-          catalogReady,
-          selectedStream.platform === "facebook"
-            ? Boolean(selectedStream.external_session_id)
-            : savedDestinationIDs.length > 0,
+          channelIsReady(selectedStream, savedDestinationIDs, SCRIPT_FIRST_FLOW),
         ),
       );
-    } else if (catalogReady && runtimeActive) {
+    } else if (!SCRIPT_FIRST_FLOW && catalogReady && runtimeActive) {
       // Delayed preparation recovery may finish after the rest of the snapshot.
       // Advance once; later polls must not take over manual navigation.
       if (recoveredStepStreamID.current !== selectedStream.id) {
-        setStep(initialStep(selectedStream, runtimeActive, catalogReady, channelReady));
+        setStep(stepFor(selectedStream, channelReady));
       }
     }
-    if (catalogReady && runtimeActive) recoveredStepStreamID.current = selectedStream.id;
+    if (!SCRIPT_FIRST_FLOW && catalogReady && runtimeActive)
+      recoveredStepStreamID.current = selectedStream.id;
   }, [
     catalogReady,
     creatingNew,
     destinations,
     openedProjectID,
     runtimeActive,
+    scriptApproved,
     selectedStream,
     snapshotReady,
     channelReady,
@@ -315,6 +349,15 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     setSelectedHostIDs([activeHost.id]);
     setSelectedDestinationIDs([]);
     setStep(0);
+  }
+
+  async function runConnect(bindByHand = false) {
+    setConnect({ ...IDLE_CONNECT_VIEW, phase: "checking" });
+    const result = await props.onConnectAvatar(
+      (phase) => setConnect((view) => ({ ...view, phase })),
+      { bindByHand },
+    );
+    setConnect(connectViewAfter(result));
   }
 
   async function continueFromKolStep() {
@@ -437,7 +480,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         navigateToStep(2, "Kênh phát");
         return;
       case "go_to_review":
-        navigateToStep(3, "Kiểm tra");
+        navigateToStep(3, SCRIPT_FIRST_FLOW ? "Kết nối avatar" : "Kiểm tra");
         return;
       case "go_to_launch":
         navigateToStep(4, "Sẵn sàng");
@@ -741,6 +784,8 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             sessionAssets={props.sessionAssets}
             runtimeHealth={runtimeHealth}
             runtimeActive={runtimeActive}
+            canAuthor={canAuthor}
+            scriptApproved={scriptApproved}
             runtimeStartedAt={runtimeSession?.started_at || runtimeSession?.created_at}
             catalog={runtimeCatalog}
             voiceProfiles={props.voiceProfiles}
@@ -780,6 +825,15 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         {step === 2 && selectedStream.platform === "facebook" && (
           <FacebookPreparationStatus
             stream={selectedStream}
+            pageName={
+              SCRIPT_FIRST_FLOW
+                ? props.pageNames?.[selectedStream.platform_connection_id || ""] ||
+                  props.pageNames?.[selectedStream.platform_account_id]
+                : undefined
+            }
+            beforeConnect={
+              SCRIPT_FIRST_FLOW && ["draft", "scheduled"].includes(selectedStream.status)
+            }
             canOperate={canOperate}
             busyAction={busyAction}
             onEnd={() =>
@@ -809,7 +863,35 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
           />
         )}
 
-        {step === 3 && (
+        {step === 3 && SCRIPT_FIRST_FLOW && (
+          <StudioConnectStep
+            stream={selectedStream}
+            hostName={castDisplayName}
+            media={activeMedia}
+            sessionAssets={props.sessionAssets}
+            runtimeActive={runtimeActive}
+            runtimeStartedAt={runtimeSession?.started_at || runtimeSession?.created_at}
+            scriptApproved={scriptApproved}
+            catalogReady={catalogReady}
+            channelReady={channelReady}
+            voiceProfileName={
+              props.voiceProfiles.find((profile) => profile.id === props.selectedVoiceProfileID)
+                ?.display_name
+            }
+            liveAvatarActive={liveAvatarActive}
+            canOperate={canOperate}
+            busyAction={busyAction}
+            connect={connect}
+            onConnect={() => void runConnect()}
+            onBindByHand={() => void runConnect(true)}
+            onBackToContent={() => setStep(1)}
+            onOpenPreview={props.onOpenPreview}
+            onNarrate={props.onLiveAvatarSpeak}
+            onInterrupt={props.onInterruptRuntime}
+            onContinue={() => setStep(4)}
+          />
+        )}
+        {step === 3 && !SCRIPT_FIRST_FLOW && (
           <StudioReviewStep
             stream={selectedStream}
             hostName={castDisplayName}
@@ -944,45 +1026,6 @@ function PermissionBanner() {
   );
 }
 
-function initialStep(
-  stream: StreamSession,
-  runtimeActive: boolean,
-  catalogReady: boolean,
-  channelReady: boolean,
-): StudioStepIndex {
-  if (stream.status === "live" || stream.status === "paused" || stream.status === "ending")
-    return 4;
-  if (castFromStream(stream, "").length === 0) return 0;
-  if (!runtimeActive || !catalogReady) return 1;
-  if (!channelReady) return 2;
-  if (stream.status === "ready") return 4;
-  return 3;
-}
-
-// One KOL presents a session. An older multi-KOL draft collapses to its first KOL so it can be saved again;
-// a session already preparing or live keeps its cast untouched (it cannot change anyway).
-function soleKolWhileEditable(stream: StreamSession, ids: string[]) {
-  return ["draft", "scheduled"].includes(stream.status) ? ids.slice(0, 1) : ids;
-}
-
-function castFromStream(stream: StreamSession, fallbackHostID: string) {
-  if (Array.isArray(stream.cast) && stream.cast.length > 0) {
-    const ids = [...stream.cast]
-      .sort((left, right) => left.position - right.position)
-      .map((member) => member.ai_host_id)
-      .filter((id) => id.trim().length > 0);
-    if (ids.length > 0) return soleKolWhileEditable(stream, [...new Set(ids)]);
-  }
-  const value = stream.metadata?.ai_host_ids;
-  if (Array.isArray(value)) {
-    const ids = value.filter(
-      (item): item is string => typeof item === "string" && item.trim().length > 0,
-    );
-    if (ids.length > 0) return soleKolWhileEditable(stream, [...new Set(ids)]);
-  }
-  return fallbackHostID ? [fallbackHostID] : [];
-}
-
 function destinationIDsFromStream(
   stream: StreamSession,
   destinations: StudioExperienceProps["destinations"],
@@ -1023,7 +1066,7 @@ function voiceSuggestions(
   const nextStep = [
     "Bước nội dung",
     "Bước kênh phát",
-    "Bước kiểm tra",
+    SCRIPT_FIRST_FLOW ? "Bước kết nối avatar" : "Bước kiểm tra",
     "Bước sẵn sàng",
     "Mở xem trước",
   ][step];

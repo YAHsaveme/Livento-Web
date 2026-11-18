@@ -1,7 +1,15 @@
 import { Check } from "lucide-react";
+import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
 import type { StudioStepIndex } from "./StudioExperienceTypes";
 
-const steps = ["Người dẫn AI", "Nội dung", "Kênh phát", "Kiểm tra", "Lên sóng"] as const;
+// Script-first: the avatar is connected in step 4, so that step is named after what it does.
+const steps = [
+  "Người dẫn AI",
+  "Nội dung",
+  "Kênh phát",
+  SCRIPT_FIRST_FLOW ? "Kết nối avatar" : "Kiểm tra",
+  "Lên sóng",
+] as const;
 
 export function StudioJourneyRail({
   current,

@@ -586,6 +586,20 @@ export interface ScriptGeneration {
   target_duration_s?: number;
 }
 
+// One verdict of GET .../ai-runtime/sessions/{id}/prepare-check. A passing check may carry a code and
+// message as a warning; messages are Vietnamese and safe to show the owner.
+export interface PrepareCheck {
+  id: string;
+  ok: boolean;
+  code?: string;
+  message?: string;
+}
+
+export interface PrepareCheckReport {
+  ok: boolean;
+  checks: PrepareCheck[];
+}
+
 export interface MerchantPreparation {
   id: string;
   product_ids: string[];

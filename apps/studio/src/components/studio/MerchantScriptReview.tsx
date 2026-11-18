@@ -24,6 +24,7 @@ import type {
   ScriptGeneration,
 } from "../../types";
 import { StatusPill } from "../common";
+import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
 import { gateViolationView } from "../../features/studio-actions/scriptGateMessages";
 import { PART_REPAIR_FAILED } from "../../features/studio-actions/partRepairMessages";
 import {
@@ -128,7 +129,9 @@ export function MerchantScriptReview({
   tenantID,
   sessionID,
   preparation,
-  runtimeActive,
+  canAuthor,
+  hasRuntime,
+  blockReason,
   canOperate,
   busy,
   onCreate,
@@ -144,7 +147,13 @@ export function MerchantScriptReview({
   tenantID: string;
   sessionID: string;
   preparation: MerchantPreparation | null;
-  runtimeActive: boolean;
+  // The script may be written now (script-first: any stream that can still go live; else avatar running).
+  canAuthor: boolean;
+  // An avatar session exists, so "Dùng cho phiên phát" can bind by hand. Without one the server binds
+  // the approved script when the avatar connects.
+  hasRuntime: boolean;
+  // Why writing is held (e.g. the product list is not saved yet); undefined when nothing holds it.
+  blockReason?: string;
   canOperate: boolean;
   busy: boolean;
   onCreate: () => Promise<void>;
@@ -219,10 +228,10 @@ export function MerchantScriptReview({
 
   // After a reload, pick up a generation that is still running (progress and stop come back).
   useEffect(() => {
-    if (!runtimeActive) return;
+    if (!canAuthor) return;
     void onResume(setProgress);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantID, sessionID, runtimeActive]);
+  }, [tenantID, sessionID, canAuthor]);
 
   useEffect(() => {
     if (!productKey) return;
@@ -510,8 +519,13 @@ export function MerchantScriptReview({
           Người dẫn AI nói theo kịch bản bạn duyệt. Khi trả lời bình luận, chỉ dùng thông tin sản
           phẩm đã duyệt.
         </p>
-        {runtimeActive ? (
+        {canAuthor ? (
           <>
+            {blockReason && (
+              <p className="merchant-script-next" role="status">
+                {blockReason}
+              </p>
+            )}
             <p className="merchant-script-next" role="status">
               <b>Bước tiếp theo:</b> bấm “AI soạn kịch bản” để AI viết cả buổi live. Bạn đọc, sửa
               rồi duyệt.
@@ -531,7 +545,13 @@ export function MerchantScriptReview({
                 type="button"
                 className="studio-primary-button"
                 onClick={() => void generate()}
-                disabled={!canOperate || busy || rewriting || progress?.remaining_generations === 0}
+                disabled={
+                  !canOperate ||
+                  busy ||
+                  rewriting ||
+                  Boolean(blockReason) ||
+                  progress?.remaining_generations === 0
+                }
               >
                 AI soạn kịch bản
               </button>
@@ -539,7 +559,7 @@ export function MerchantScriptReview({
                 type="button"
                 className="studio-secondary-button"
                 onClick={() => void onCreate()}
-                disabled={!canOperate || busy || rewriting}
+                disabled={!canOperate || busy || rewriting || Boolean(blockReason)}
               >
                 Tôi tự viết kịch bản
               </button>
@@ -628,7 +648,9 @@ export function MerchantScriptReview({
     bulk && bulk.productIDs.length > 0 && bulk.heldProducts > 0 && !allApproved,
   );
   const nextStep = allApproved
-    ? "Đã duyệt. Bấm “Dùng cho phiên phát”."
+    ? hasRuntime
+      ? "Đã duyệt. Bấm “Dùng cho phiên phát”."
+      : "Đã duyệt xong. Bạn tiếp tục chọn kênh; kịch bản tự gắn vào phiên khi kết nối avatar."
     : empty.length > 0
       ? "Có sản phẩm chưa có lời. Bấm “AI soạn kịch bản” hoặc tự viết bên dưới."
       : dirty
@@ -730,7 +752,7 @@ export function MerchantScriptReview({
         >
           Ước tính Người dẫn AI nói khoảng <b>{spokenMinutes} phút</b>.
           {spokenMinutes >= SPOKEN_WARNING_MINUTES
-            ? ` Người dẫn AI chỉ phát tối đa khoảng ${AVATAR_SESSION_LIMIT_MINUTES} phút kể từ lúc bấm “Bắt đầu chuẩn bị”, nên kịch bản có thể bị ngắt giữa chừng. Hãy rút gọn, duyệt xong rồi mới bắt đầu chuẩn bị.`
+            ? ` Người dẫn AI chỉ phát tối đa khoảng ${AVATAR_SESSION_LIMIT_MINUTES} phút kể từ lúc bấm “${SCRIPT_FIRST_FLOW ? "Kết nối avatar" : "Bắt đầu chuẩn bị"}”, nên kịch bản có thể bị ngắt giữa chừng. ${SCRIPT_FIRST_FLOW ? "Hãy rút gọn kịch bản." : "Hãy rút gọn, duyệt xong rồi mới bắt đầu chuẩn bị."}`
             : ""}
         </p>
       ) : null}
@@ -744,7 +766,13 @@ export function MerchantScriptReview({
           Máy có thể sót, nên hãy tự đọc lại.
         </li>
         <li>
-          Bấm <b>Duyệt</b> khi đồng ý, rồi <b>Dùng cho phiên phát</b>.
+          Bấm <b>Duyệt</b> khi đồng ý
+          {hasRuntime ? (
+            <>
+              , rồi <b>Dùng cho phiên phát</b>
+            </>
+          ) : null}
+          .
         </li>
       </ol>
       {approved.length === 0 && (
@@ -1170,14 +1198,22 @@ export function MerchantScriptReview({
             {BULK_APPROVE_LABEL}
           </button>
         )}
-        <button
-          type="button"
-          className="studio-primary-button"
-          onClick={() => void onBind()}
-          disabled={!canOperate || busy || rewriting || !allApproved}
-        >
-          Dùng cho phiên phát
-        </button>
+        {hasRuntime ? (
+          <button
+            type="button"
+            className="studio-primary-button"
+            onClick={() => void onBind()}
+            disabled={!canOperate || busy || rewriting || !allApproved}
+          >
+            Dùng cho phiên phát
+          </button>
+        ) : (
+          allApproved && (
+            <p className="merchant-script-approved" role="status">
+              Đã duyệt xong
+            </p>
+          )
+        )}
       </div>
       {/* Once anything is approved it may already be bound to the runtime; starting over would leave
           that binding in place, so restart is only offered while nothing is approved. */}

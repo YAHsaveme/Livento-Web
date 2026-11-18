@@ -48,8 +48,23 @@ api.getFacebookLiveBinding = async () => binding;
 api.transitionStream = async (_tenant, _id, action) => {
   if (action !== "start") throw Error("unexpected transition " + action);
   calls.push("start");
-  stream = { ...stream, status: "preparing" };
-  runtime = { id: "fixture-runtime", stream_session_id: stream.id, status: "active", metadata: {} };
+  // Script-first: the server binds the approved script by itself and the stream becomes ready.
+  stream = { ...stream, status: "ready" };
+  runtime = {
+    id: "fixture-runtime",
+    ai_session_id: "rt_fixture_runtime",
+    stream_session_id: stream.id,
+    status: "active",
+    metadata: {
+      execution_generation: "g1",
+      merchant_binding: {
+        generation: "g1",
+        runtime_session_id: "rt_fixture_runtime",
+        script_set_id: preparation?.id,
+        approved_versions: { PRODUCT: "v1" },
+      },
+    },
+  };
   if (loseStartResponse) {
     loseStartResponse = false;
     throw new ApiError("Fixture: start response lost", "NETWORK_ERROR", 503);
@@ -80,6 +95,11 @@ api.getStreamReadiness = async () =>
         : ["merchant_binding_required", "session_not_ready", "media_capability_unavailable"],
   }) as any;
 api.getAIRuntimeSession = async () => runtime;
+api.getAIRuntimePrepareCheck = async () => {
+  calls.push("check");
+  return { ok: true, checks: [{ id: "stream_status", ok: true }] };
+};
+api.mintAIRuntimeMediaSources = async () => ({ sources: [] });
 api.startAIRuntimeSession = async () => {
   calls.push("FORBIDDEN-manual-start");
   throw Error("consumer owns runtime");
@@ -97,7 +117,10 @@ api.createMerchantPreparation = async () => {
       PRODUCT: {
         state: "DRAFT",
         current_version_id: "v1",
-        current_version: { display_text: "Nội dung thử nghiệm" },
+        current_version: {
+          display_text: "Nội dung thử nghiệm",
+          spoken_text: "Nội dung thử nghiệm",
+        },
       },
     },
     merchant_scope: { fact_source: "fixture-approved-catalog", product_facts_version: "facts-1" },
@@ -280,6 +303,7 @@ export function GuidedFacebookFixture() {
     onSaveCast: projects.saveStudioCast,
     onLaunchGuided: projects.launchGuidedStream,
     onStartRuntime: actions.startAIRuntime,
+    onConnectAvatar: actions.connectAvatar,
     onCreateMerchantPreparation: actions.createMerchantPreparation,
     onGenerateMerchantScript: actions.generateMerchantScript,
     onCancelMerchantScript: actions.cancelMerchantScriptGeneration,

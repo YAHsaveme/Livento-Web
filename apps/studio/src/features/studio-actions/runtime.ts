@@ -45,6 +45,13 @@ import {
 } from "./executionOutcome";
 import { DIRECT_INPUT_DISABLED_NOTICE } from "./directInput";
 import { startGuidedPreparation, withGuidedErrors } from "./guidedSession";
+import {
+  CONNECT_BUTTON_LABEL,
+  ConnectAvatarError,
+  connectAvatar as runConnectAvatar,
+  type ConnectPhase,
+  type ConnectResult,
+} from "./connectAvatar";
 import { parallelSessionWarning, type PageNames } from "../session-list/model";
 
 // Bounded refresh of the shown execution state before an on-air stop. A failed read invalidates the
@@ -296,6 +303,80 @@ export function createRuntimeActions(context: RuntimeContext) {
     // A successful refresh must not overwrite a preparation error with a
     // misleading success toast.
     if (prepared) await refreshProfessionalStudio();
+  }
+
+  // Script-first "Kết nối avatar": read-only pre-check, start, wait for the avatar, the server binds the
+  // approved script, ready, preview. The screen follows the phases through onPhase and gets back what
+  // happened (blocked by a check, a failure and its phase, or done). A pre-migration (legacy) session
+  // keeps the old start above.
+  async function connectAvatar(
+    onPhase: (phase: ConnectPhase) => void,
+    options: { bindByHand?: boolean } = {},
+  ): Promise<ConnectResult> {
+    const mode = await api
+      .getStreamReadiness(activeTenantID, selectedStream.id)
+      .then((readiness) => readiness.preparation_mode)
+      .catch(() => undefined);
+    if (mode === "legacy") {
+      await startAIRuntime();
+      return { status: "legacy" };
+    }
+    // Warn, never block: a second live runs in parallel and shares the minutes of the workspace.
+    const warning = parallelSessionWarning(
+      streams,
+      pageNames,
+      "Chuẩn bị phiên này",
+      selectedStream.id,
+    );
+    if (warning && !window.confirm(warning)) return { status: "cancelled" };
+    // Set inside the action: a blocked or failed run still has to tell the screen why.
+    const stopped: { result?: ConnectResult } = {};
+    const done = await runAction(
+      "ai-runtime-start",
+      CONNECT_BUTTON_LABEL,
+      async (fx) => {
+        try {
+          const outcome = await runConnectAvatar(api, activeTenantID, selectedStream.id, {
+            onPhase,
+            isCurrent: fx.current,
+            bindByHand: options.bindByHand,
+          });
+          if (outcome.status === "blocked") {
+            stopped.result = outcome;
+            throw new Error(outcome.message);
+          }
+          if (outcome.status === "bind_pending") {
+            stopped.result = outcome;
+            throw new Error(
+              "Kịch bản chưa tự gắn vào phiên. Bấm “Gắn kịch bản” để gắn ngay, kịch bản đã duyệt vẫn được giữ.",
+            );
+          }
+          return outcome;
+        } catch (error) {
+          if (error instanceof ConnectAvatarError) {
+            stopped.result = { status: "failed", phase: error.phase, message: error.message };
+            // A lost answer can follow a committed start: show the status the server really has.
+            if (fx.current())
+              await api
+                .getStream(activeTenantID, selectedStream.id)
+                .then(upsertStream)
+                .catch(() => {});
+          }
+          throw error;
+        }
+      },
+      (outcome) => {
+        if (outcome.status !== "ready") return;
+        upsertStream(outcome.stream);
+        setRuntimeSession(outcome.session);
+        setRuntimeCatalog(catalogPreparationFromSession(outcome.session));
+        setRuntimeMediaSources(outcome.mediaSources);
+        if (outcome.preparation) setMerchantPreparation(outcome.preparation);
+        setMerchantPreparationBinding(outcome.binding);
+      },
+    );
+    if (done?.status === "ready") await refreshProfessionalStudio();
+    return done ?? stopped.result ?? { status: "cancelled" };
   }
 
   const shownGeneration = () => shownExecutions.get(selectedStream.id)?.generation;
@@ -828,6 +909,7 @@ export function createRuntimeActions(context: RuntimeContext) {
   }
   return {
     startAIRuntime,
+    connectAvatar,
     stopAIRuntime,
     interruptAIRuntime,
     runRescueCommand,
