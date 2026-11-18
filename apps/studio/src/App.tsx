@@ -19,6 +19,7 @@ import { platformAdminMockFlag } from "./features/platform-admin/mockMode";
 import { normalizeRoutePath, readStudioEntryIntent, routePaths } from "@livento/web-contract";
 import { readAccessToken, subscribeAccessToken } from "./api/transport";
 import { redirectToLogin } from "./auth/session";
+import { withSignedArtifactUrls } from "./features/studio-actions/sessionBackdrop";
 import { restoredPreparationBinding } from "./features/studio-actions/merchantPreparationReadiness";
 import { isPlatformToken, platformAdminFlag } from "./features/platform-admin/session";
 import { PlatformAdminDashboard } from "./features/platform-admin/PlatformAdminDashboard";
@@ -644,6 +645,10 @@ function MerchantApp() {
   const [commentReadiness, setCommentReadiness] = useState<SessionCommentReadiness | null>(null);
   const [studioMedia, setStudioMedia] = useState<Artifact[]>([]);
   const [studioAssets, setStudioAssets] = useState<SessionAssetAttachment[]>([]);
+  const signedStudioAssets = useMemo(
+    () => withSignedArtifactUrls(studioAssets, studioMedia),
+    [studioAssets, studioMedia],
+  );
   const guidedCreateAttemptRef = useRef<{
     signature: string;
     key: string;
@@ -1736,7 +1741,7 @@ function MerchantApp() {
               commentReadiness={commentReadiness}
               commentRelayIngestURL={resolveCommentRelayIngestURL()}
               mediaLibrary={studioMedia}
-              sessionAssets={studioAssets}
+              sessionAssets={signedStudioAssets}
               snapshotSessionID={studioSnapshotSessionID}
               canOperate={canOperate}
               busyAction={busyAction}

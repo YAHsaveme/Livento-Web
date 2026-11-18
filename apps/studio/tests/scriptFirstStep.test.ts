@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   channelIsReady,
+  channelStepHidden,
   initialStep,
   isScriptAuthorable,
   type StepInput,
@@ -50,8 +51,28 @@ test("script-first: an unapproved script stays at the content step with no avata
   assert.equal(initialStep(input("draft", { scriptApproved: false })), 1);
 });
 
-test("script-first: an approved script without a channel goes to the channel step", () => {
-  assert.equal(initialStep(input("draft", { channelReady: false })), 2);
+test("script-first Facebook: a session with no Page stays at the first step", () => {
+  assert.equal(initialStep(input("draft", { channelReady: false })), 0);
+});
+
+test("script-first Facebook: no Page blocks the first step even with the script unapproved", () => {
+  assert.equal(initialStep(input("draft", { channelReady: false, scriptApproved: false })), 0);
+});
+
+test("script-first TikTok: an approved script without a destination goes to the channel step", () => {
+  const tiktok = stream("draft", { platform: "tiktok" });
+  assert.equal(initialStep(input("draft", { stream: tiktok, channelReady: false })), 2);
+});
+
+test("the channel step is hidden for script-first Facebook only", () => {
+  assert.deepEqual(
+    [
+      channelStepHidden(stream("draft"), true),
+      channelStepHidden(stream("draft"), false),
+      channelStepHidden(stream("draft", { platform: "tiktok" }), true),
+    ],
+    [true, false, false],
+  );
 });
 
 test("script-first: approved script and channel, avatar not connected, goes to connect", () => {

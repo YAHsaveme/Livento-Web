@@ -40,6 +40,22 @@ export function isBackdropImage(file: Pick<File, "type">) {
   return BACKDROP_IMAGE_TYPES.includes(file.type);
 }
 
+// The session-asset API returns each artifact with its plain storage URL, which a private bucket
+// refuses to serve to a browser; the workspace library lists the same artifacts with short-lived
+// signed URLs. Show the signed one whenever the library has it.
+export function withSignedArtifactUrls(
+  assets: SessionAssetAttachment[],
+  library: readonly Artifact[],
+): SessionAssetAttachment[] {
+  const signed = new Map(library.map((item) => [item.id, item]));
+  return assets.map((item) => {
+    const fresh = signed.get(item.artifact_id);
+    return fresh?.url && item.artifact
+      ? { ...item, artifact: { ...item.artifact, url: fresh.url } }
+      : item;
+  });
+}
+
 export function libraryImages(media: Artifact[]) {
   return media.filter(
     (item) =>

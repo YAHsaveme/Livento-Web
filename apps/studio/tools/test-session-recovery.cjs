@@ -15,7 +15,7 @@ await import('/src/components/studio/guided-studio.scss');
 const draft = new URL(location.href).searchParams.has('draft');
 const failure = new URL(location.href).searchParams.get('failure');
 const tenant = data.workspaces[0].id;
-const stream = {...data.streams[0], id:'recovered-session', tenant_id:tenant, platform:'facebook', external_session_id:'facebook-live', status:draft?'preparing':'ready', metadata:{ai_host_ids:[data.aiHosts[0].id]}};
+const stream = {...data.streams[0], id:'recovered-session', tenant_id:tenant, platform:'facebook', platform_connection_id:'conn-1', external_session_id:'facebook-live', status:draft?'preparing':'ready', metadata:{ai_host_ids:[data.aiHosts[0].id]}};
 const preparation = {id:'saved-set',product_ids:['P'],merchant_scope:{tenant_id:tenant,business_session_id:stream.id,fact_source:'approved-catalog',product_facts_version:'facts1',promotion_version:'promotion1'},items:{P:{state:draft?'DRAFT':'APPROVED',approved_version_id:draft?'':'v1',current_version_id:'v1',current_version:{id:'v1',display_text:'Script đã tạo từ trước',spoken_text:'Script đã tạo từ trước'}}}};
 const runtime = {id:'gen1',tenant_id:tenant,stream_session_id:stream.id,ai_session_id:'rt1',status:'active',metadata:{execution_generation:'gen1',merchant_binding:{generation:'gen1',runtime_session_id:'rt1',script_set_id:preparation.id,approved_versions:{P:'v1'}}}};
 if(failure) {stream.status='failed';stream.failure_reason='execution_failed:runtime_error';runtime.status='failed';runtime.metadata.execution_contract='p0.execution.v1'};
@@ -91,7 +91,7 @@ server.stderr.on("data", (chunk) => (output += chunk));
         await page.goto(origin + "/studio" + (draft ? "?draft=1" : ""));
         const rail = page.getByRole("navigation", { name: "Các bước chuẩn bị livestream" });
         await rail
-          .getByText(draft ? "Bước 2 / 5" : "Bước 5 / 5", { exact: true })
+          .getByText(draft ? "Bước 2 / 4" : "Bước 4 / 4", { exact: true })
           .waitFor({ timeout: 10000 })
           .catch(async (error) => {
             console.error(await page.locator("body").innerText(), errors);
@@ -115,11 +115,11 @@ server.stderr.on("data", (chunk) => (output += chunk));
           );
         } else {
           await page.reload();
-          await rail.getByText("Bước 5 / 5", { exact: true }).waitFor();
+          await rail.getByText("Bước 4 / 4", { exact: true }).waitFor();
           // Opening the same saved ready project from the launcher must also restore the final step.
           await page.getByRole("button", { name: "Danh sách phiên", exact: true }).click();
           await page.locator(".studio-project-card-main").first().click();
-          await rail.getByText("Bước 5 / 5", { exact: true }).waitFor();
+          await rail.getByText("Bước 4 / 4", { exact: true }).waitFor();
         }
         assert.deepEqual(errors, []);
         assert.deepEqual(forbidden, []);

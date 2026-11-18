@@ -50,6 +50,7 @@ import type {
 } from "../../types";
 import { api } from "../../api";
 import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
+import { channelStepHidden } from "../../features/studio-actions/guidedStep";
 import {
   SHOW_SCRIPT_HINT,
   SHOW_SESSION_BACKGROUND_FOREGROUND,
@@ -834,7 +835,9 @@ export function StudioProjectEditor({
         >
           {busy ? <LoaderCircle className="studio-spin" size={17} /> : <Sparkles size={17} />}
           {ready
-            ? "Tiếp tục chọn kênh"
+            ? channelStepHidden(stream, SCRIPT_FIRST_FLOW)
+              ? "Tiếp tục kết nối avatar"
+              : "Tiếp tục chọn kênh"
             : SCRIPT_FIRST_FLOW
               ? "Duyệt kịch bản ở trên để tiếp tục"
               : !runtimeActive

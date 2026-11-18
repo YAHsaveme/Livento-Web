@@ -40,6 +40,7 @@
     "test:visual:stage-layout": "node tools/test-stage-layout.cjs",
     "test:visual:stage-editor": "node tools/test-stage-editor.cjs",
     "test:visual:builtin-library": "node tools/test-builtin-library.cjs",
+    "test:visual:builtin-library-real-api": "node tools/test-builtin-library-real-api.cjs",
     "test:visual:script-first": "node tools/test-script-first.cjs",
     "test:visual:order-switch-auto": "node tools/test-order-switch-auto.cjs",
     "test:visual:workspace-load": "node tools/test-workspace-load.cjs",

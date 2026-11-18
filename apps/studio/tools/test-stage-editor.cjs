@@ -51,7 +51,7 @@ await import('@livento/web-contract/tokens.scss'); await import('/src/styles.scs
 await import('/src/components/studio/guided-studio.scss');
 const fx = window.__fixture || {};
 const tenant = data.workspaces[0].id;
-let current = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform:'facebook', external_session_id:'facebook-live', status:fx.state==='preparing'?'preparing':'draft', metadata:{ai_host_ids:[data.aiHosts[0].id], studio_canvas_format:'portrait', studio_tts_voice_profile_id:'voice-keep', ...(fx.metadata||{})}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
+let current = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform:'facebook', platform_connection_id:'conn-1', external_session_id:'facebook-live', status:fx.state==='preparing'?'preparing':'draft', metadata:{ai_host_ids:[data.aiHosts[0].id], studio_canvas_format:'portrait', studio_tts_voice_profile_id:'voice-keep', ...(fx.metadata||{})}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
 const wide=${JSON.stringify(WIDE)};
 const image=(id,name)=>({id,tenant_id:tenant,type:'image',url:wide,status:'ready',metadata:{file_name:name}});
 const audio=(id,name)=>({id,tenant_id:tenant,type:'audio',url:'/__tone.wav',status:'ready',metadata:{file_name:name}});
