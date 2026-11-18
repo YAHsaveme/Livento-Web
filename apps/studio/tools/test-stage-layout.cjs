@@ -373,6 +373,41 @@ test("the avatar defaults to z 30 with a layout and no z", async () => {
   assert.equal(z, "30");
 });
 
+// Avatar without a key ------------------------------------------------------------------------
+// The stage editor lets the avatar be moved whatever its background; the on-air page must follow.
+
+const LANDSCAPE = { width: 1920, height: 1080 };
+
+async function rawAvatarRect(layout, viewport = LANDSCAPE) {
+  const manifest = { canvas_format: "landscape", layout };
+  return withPage({ manifest, viewport }, async (page) => {
+    await injectFakeAvatar(page);
+    await page.waitForFunction(
+      (placed) =>
+        document.querySelector("video.livento-output-participant-video")?.videoWidth > 0 &&
+        (!placed || document.querySelector(".livento-output-cast").style.width),
+      layout !== undefined,
+    );
+    return rectOf(page, "video.livento-output-participant-video");
+  });
+}
+
+test("an unkeyed avatar is centred on x_pct / y_pct", async () => {
+  const rect = await rawAvatarRect({ avatar: { x_pct: 50, y_pct: 60, w_pct: 20 } });
+  assert.deepEqual(centerOf(rect), [960, 648]);
+});
+
+test("an unkeyed avatar is sized by w_pct and keeps its aspect ratio", async () => {
+  const rect = await rawAvatarRect({ avatar: { x_pct: 50, y_pct: 60, w_pct: 20 } });
+  assert.equal(Math.round(rect.width), 384);
+  assert.ok(Math.abs(rect.height / rect.width - VIDEO.height / VIDEO.width) <= 0.002);
+});
+
+test("an unkeyed avatar without a layout keeps the CSS band", async () => {
+  const rect = await rawAvatarRect(undefined);
+  assert.equal(Math.round(rect.y), Math.round(0.02 * LANDSCAPE.height));
+});
+
 // Order-code card -----------------------------------------------------------------------------
 
 test("centres the order card on x_pct / y_pct", async () => {
