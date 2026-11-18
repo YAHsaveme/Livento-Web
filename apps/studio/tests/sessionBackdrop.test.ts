@@ -61,6 +61,13 @@ test("replacing attaches the new image first, then detaches every old one of tha
   assert.deepEqual(h.calls, ["attach:background:m9", "detach:a1", "detach:a3"]);
 });
 
+test("an attachment listed twice is detached once", async () => {
+  const h = handlers();
+  const assets = [attachment("a1", "audio_track", "m1"), attachment("a1", "audio_track", "m1")];
+  assert.equal(await replaceBackdrop(assets, "audio_track", artifact("m9"), h), true);
+  assert.deepEqual(h.calls, ["attach:audio_track:m9", "detach:a1"]);
+});
+
 test("a failed attach keeps the old image and detaches nothing", async () => {
   const h = handlers(true);
   const assets = [attachment("a1", "overlay", "m2")];

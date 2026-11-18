@@ -72,11 +72,7 @@ const ROW = ".order-closers-list li";
       await page.locator(ROW).first().waitFor();
       assert.equal(await page.locator(ROW).count(), 4, `4 rows @${label}`);
       const text = await block.innerText();
-      assert.match(
-        text,
-        /4 lượt chốt · 3\+ người · 10 sản phẩm · 25% ẩn danh/,
-        `summary @${label}`,
-      );
+      assert.match(text, /4 dòng · 3\+ người · 10 sản phẩm · 25% ẩn danh/, `summary @${label}`);
       assert.match(text, /Tên và liên kết tự xóa sau 90 ngày; chỉ chủ shop và đội xem được/);
       const hiddenRow = page.locator(`${ROW}[data-hidden="true"]`);
       assert.equal(await hiddenRow.count(), 1, `one hidden row @${label}`);

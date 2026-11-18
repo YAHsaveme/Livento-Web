@@ -5,7 +5,10 @@ import { findDuplicateArtifact } from "./sessionObjects.ts";
 // service worker: the browser fetches one when a person picks it, and it then goes through the
 // ordinary media upload like a file the person chose themselves.
 
-export type LibraryKind = "background" | "sticker" | "music";
+export type LibraryKind = "background" | "overlay" | "sticker" | "music";
+// The shape of the stream a picture was made for. Absent means portrait, which is what the first
+// pictures were. A square stream uses the portrait pictures (they are cropped to fit).
+export type LibraryOrientation = "portrait" | "landscape";
 
 export interface LibraryItem {
   id: string;
@@ -13,6 +16,8 @@ export interface LibraryItem {
   title: string;
   // Path under /library/, e.g. "backgrounds/peach-bokeh.webp".
   file: string;
+  // Backgrounds and overlays only.
+  orientation?: LibraryOrientation;
   // Music only.
   mood?: string;
   duration_sec?: number;
@@ -32,11 +37,13 @@ export const LIBRARY_UNAVAILABLE_MESSAGE =
 
 const KIND_DIRECTORY: Record<LibraryKind, string> = {
   background: "backgrounds",
+  overlay: "overlays",
   sticker: "stickers",
   music: "music",
 };
 const KIND_EXTENSIONS: Record<LibraryKind, string[]> = {
   background: ["webp", "jpg", "png"],
+  overlay: ["png", "webp"],
   sticker: ["png", "webp"],
   music: ["mp3"],
 };
@@ -70,6 +77,14 @@ function parseItem(entry: unknown, where: string): LibraryItem {
   if (!KIND_EXTENSIONS[itemKind].includes(match[2]))
     throw new Error(`${where}.file extension .${match[2]} is not allowed for ${itemKind}`);
   const item: LibraryItem = { id, kind: itemKind, title, file };
+  const orientation = text(entry.orientation);
+  if (orientation) {
+    if (itemKind !== "background" && itemKind !== "overlay")
+      throw new Error(`${where}.orientation only applies to backgrounds and overlays`);
+    if (orientation !== "portrait" && orientation !== "landscape")
+      throw new Error(`${where}.orientation must be "portrait" or "landscape"`);
+    item.orientation = orientation;
+  }
   if (itemKind !== "music") return item;
   const duration = entry.duration_sec;
   if (typeof duration !== "number" || !Number.isFinite(duration) || duration <= 0)
@@ -103,6 +118,18 @@ export async function loadLibraryManifest(fetchImpl: FetchLike = browserFetch) {
 
 export const itemsOfKind = (items: readonly LibraryItem[], kind: LibraryKind) =>
   items.filter((item) => item.kind === kind);
+
+// The pictures made for the stream's shape: landscape ones for a landscape stream, portrait ones for
+// the others.
+export const itemsForShape = (
+  items: readonly LibraryItem[],
+  kind: LibraryKind,
+  format: "portrait" | "landscape" | "square",
+) =>
+  itemsOfKind(items, kind).filter(
+    (item) =>
+      (item.orientation ?? "portrait") === (format === "landscape" ? "landscape" : "portrait"),
+  );
 
 export const libraryUrl = (item: Pick<LibraryItem, "file">) => `${LIBRARY_BASE}${item.file}`;
 

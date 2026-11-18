@@ -46,6 +46,33 @@ export function scriptBlocks(text: string, source: SourcePart[]): ScriptBlock[] 
   return splitParts(text).map((text) => (source.length ? { text, recovered: true } : { text }));
 }
 
+// Pasting a script that has blank lines between paragraphs fills the boxes one paragraph each: the
+// first goes in at the cursor, the rest become new parts right below. Returns null when the paste
+// is a single paragraph, so the browser's normal paste applies.
+export function pasteIntoBlocks(
+  blocks: ScriptBlock[],
+  index: number,
+  selection: { start: number; end: number },
+  pasted: string,
+  newKey: () => string,
+): { blocks: ScriptBlock[]; focusIndex: number } | null {
+  const paragraphs = pasted
+    .replace(/\r\n?/g, "\n")
+    .split(/\n[ \t]*\n+/)
+    .map((paragraph) => paragraph.trim())
+    .filter(Boolean);
+  const current = blocks[index];
+  if (paragraphs.length < 2 || !current) return null;
+  const before = current.text.slice(0, selection.start);
+  const after = current.text.slice(selection.end);
+  const added = paragraphs.slice(1).map((text) => ({ text, key: newKey() }));
+  added[added.length - 1].text += after;
+  const next = [...blocks];
+  next[index] = { ...current, text: before + paragraphs[0] };
+  next.splice(index + 1, 0, ...added);
+  return { blocks: next, focusIndex: index + added.length };
+}
+
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
 
 export function blockNeedsConfirmation(block: ScriptBlock, source: SourcePart[]): boolean {

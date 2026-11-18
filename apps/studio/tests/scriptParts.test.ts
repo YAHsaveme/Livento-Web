@@ -7,7 +7,41 @@ import {
   splitParts,
   scriptBlocks,
   blockNeedsConfirmation,
+  pasteIntoBlocks,
 } from "../src/features/studio-actions/scriptParts.ts";
+
+test("pasting two paragraphs fills the box and adds the second one below", () => {
+  const blocks = [
+    { text: "", segmentIndex: 0 },
+    { text: "Phần sau", segmentIndex: 1 },
+  ];
+  const result = pasteIntoBlocks(
+    blocks,
+    0,
+    { start: 0, end: 0 },
+    "Một.\r\n\r\nHai.\n\nBa.",
+    () => "k",
+  );
+  assert.deepEqual(result, {
+    blocks: [
+      { text: "Một.", segmentIndex: 0 },
+      { text: "Hai.", key: "k" },
+      { text: "Ba.", key: "k" },
+      { text: "Phần sau", segmentIndex: 1 },
+    ],
+    focusIndex: 2,
+  });
+});
+
+test("pasting keeps the text around the cursor and ignores single paragraphs", () => {
+  const blocks = [{ text: "Đầu cuối" }];
+  const result = pasteIntoBlocks(blocks, 0, { start: 3, end: 3 }, "A\n\nB", () => "k");
+  assert.deepEqual(result?.blocks, [{ text: "ĐầuA" }, { text: "B cuối", key: "k" }]);
+  assert.equal(
+    pasteIntoBlocks(blocks, 0, { start: 0, end: 0 }, "Một dòng\nhai dòng", () => "k"),
+    null,
+  );
+});
 
 test("an AI segment with two paragraphs is one editable block", () => {
   const text = "Giới thiệu sản phẩm.\n\nThanh toán khi nhận hàng.";

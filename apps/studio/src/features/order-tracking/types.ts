@@ -73,6 +73,8 @@ export interface OrderCloser {
   quantity: number;
   closed_at: string;
   comment_url: string | null;
+  // The words the viewer wrote; null for rows saved before the API kept them.
+  comment_text: string | null;
   profile_url: string | null;
 }
 

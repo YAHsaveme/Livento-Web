@@ -17,6 +17,13 @@ Tracks are re-encoded to MP3 and loudness-normalised to -16 LUFS (ffmpeg loudnor
 
 Generated with Tongyi-MAI/Z-Image-Turbo (license: Apache-2.0) through Hugging Face. Prompts asked for abstract, text-free, people-free backgrounds. Files: backgrounds/peach-bokeh.webp, sky-blue.webp, navy-spotlight.webp, fresh-mint.webp, festive-lantern.webp.
 
+Added 2026-11-18: backgrounds/mega-sale-1212-doc.webp and mega-sale-1212-ngang.webp are pictures supplied by the Livento owner (made with an AI image tool for this product, no third-party artwork), resized to the stream canvas (1080x1920 and 1920x1080) with the tool's corner mark removed.
+
+## Overlays (transparent pictures in front of the host)
+
+- overlays/ke-nuoc-hoa-doc.png and ke-nuoc-hoa-ngang.png: original work, drawn by the Livento team in code and rendered to transparent PNG.
+- overlays/quay-do-qua-doc.webp and quay-do-qua-ngang.webp: pictures supplied by the Livento owner (made with an AI image tool on a green screen), with the green keyed out to transparency, the corner mark removed and resized to the stream canvas.
+
 ## Stickers (original work)
 
 Drawn as SVG by the Livento team and rendered to transparent PNG (no third-party artwork). Files: stickers/giam-gia.png, freeship.png, hot.png, mua-ngay.png, sale-50.png, heart.png, sparkle.png, mui-ten-xuong.png.
