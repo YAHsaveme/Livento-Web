@@ -39,10 +39,7 @@ import type {
   GuidedSessionIdentity,
   TTSVoiceProfile,
 } from "../../types";
-import type {
-  ConnectPhase,
-  ConnectResult,
-} from "../../features/studio-actions/connectAvatar";
+import type { ConnectPhase, ConnectResult } from "../../features/studio-actions/connectAvatar";
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
 import type { StudioCanvasFormat } from "../../studio/studioComposition";
 import type { StudioLayoutPatch } from "../../studio/stageEditor";
