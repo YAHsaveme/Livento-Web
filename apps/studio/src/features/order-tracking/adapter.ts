@@ -1,6 +1,8 @@
 import type {
   CountMode,
   CoverageState,
+  OrderCloser,
+  OrderClosers,
   OrderCodeRow,
   OrderSettings,
   OrderSettingsBody,
@@ -269,6 +271,76 @@ export function settingsAccess(s: OrderSettings): SettingsAccess {
   if (s.editable) return "codes";
   return s.session_status === "live" || s.session_status === "paused" ? "toggles" : "closed";
 }
+
+// ---- who closed ("Ai đã chốt") --------------------------------------------------------------
+
+export const CLOSERS_LIMIT = 200;
+export const CLOSERS_RETENTION_NOTE =
+  "Tên và liên kết tự xóa sau 90 ngày; chỉ chủ shop và đội xem được";
+export const HIDDEN_NAME = "Ẩn danh";
+
+const nullable = (v: unknown, read: (x: unknown) => string): string | null =>
+  v === null || v === undefined ? null : read(v);
+// Only http(s) links reach an href: anything else (javascript:, data:) is a malformed answer.
+const link = (v: unknown): string | null =>
+  nullable(v, (x) => {
+    const s = str(x);
+    if (!/^https?:\/\//i.test(s)) throw bad();
+    return s;
+  });
+
+function parseCloser(v: unknown): OrderCloser {
+  const o = obj(v);
+  return {
+    id: str(o.id),
+    platform: str(o.platform),
+    author_id: nullable(o.author_id, str),
+    author_name: nullable(o.author_name, str),
+    author_hidden: bool(o.author_hidden),
+    code: str(o.code),
+    product_name: str(o.product_name),
+    quantity: count(o.quantity),
+    closed_at: time(o.closed_at),
+    comment_url: link(o.comment_url),
+    profile_url: link(o.profile_url),
+  };
+}
+
+export function parseClosers(raw: unknown): OrderClosers {
+  const o = obj(raw);
+  const s = obj(o.summary);
+  const rate = s.hidden_rate;
+  if (typeof rate !== "number" || !(rate >= 0 && rate <= 1)) throw bad();
+  return {
+    closers: arr(o.closers).map(parseCloser),
+    summary: {
+      closings: count(s.closings),
+      hidden: count(s.hidden),
+      distinct_people: count(s.distinct_people),
+      quantity_total: count(s.quantity_total),
+      hidden_rate: rate,
+    },
+    truncated: bool(o.truncated),
+    retention_days: count(o.retention_days),
+  };
+}
+
+export const closerName = (c: OrderCloser): string =>
+  c.author_hidden || !c.author_name ? HIDDEN_NAME : c.author_name;
+
+// A hidden row has no author id, so there is no person to erase on its own.
+export const canEraseCloser = (c: OrderCloser): boolean => !c.author_hidden && Boolean(c.author_id);
+
+export const hiddenRateText = (rate: number): string => `${Math.round(rate * 100)}% ẩn danh`;
+
+export const closersSummaryText = (s: OrderClosers["summary"]): string =>
+  `${s.closings} lượt chốt · ${s.distinct_people} người · ${s.quantity_total} sản phẩm · ${hiddenRateText(s.hidden_rate)}`;
+
+export const closersTruncatedText = (n: number) => `Chỉ hiện ${n} người gần nhất`;
+
+// Erasing is owner/admin on the server (403 otherwise); the UI shows it to no other role.
+export const canEraseClosers = (role: string | undefined): boolean =>
+  role === "owner" || role === "admin";
 
 // ---- read state ----------------------------------------------------------------------------
 

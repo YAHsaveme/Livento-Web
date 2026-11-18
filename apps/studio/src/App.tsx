@@ -4,6 +4,7 @@ import {
   workspaceCapabilities,
 } from "./components/workspace/workspaceCapabilities";
 import { canEditAIHost } from "./components/aiHostProfileRules";
+import { canEraseClosers } from "./features/order-tracking/adapter";
 import { byokAvatarFlag } from "./features/avatar-connections/adapter";
 import { customerApi } from "./customer/api";
 import { CreditChip } from "./components/CreditChip";
@@ -1744,6 +1745,7 @@ function MerchantApp() {
               sessionAssets={signedStudioAssets}
               snapshotSessionID={studioSnapshotSessionID}
               canOperate={canOperate}
+              canEraseClosers={canEraseClosers(currentRole)}
               busyAction={busyAction}
               onSelectStream={setSelectedStreamID}
               onSelectAvatar={setSelectedAvatarID}
@@ -2328,7 +2330,11 @@ function MerchantApp() {
             {activeModule === "analytics" &&
               import.meta.env.VITE_SESSION_HISTORY_ENABLED === "true" && (
                 <ErrorBoundary key={`history-${activeTenantID}`} label="Lịch sử live">
-                  <SessionHistoryPanel key={activeTenantID} tenantID={activeTenantID} />
+                  <SessionHistoryPanel
+                    key={activeTenantID}
+                    tenantID={activeTenantID}
+                    canEraseClosers={canEraseClosers(currentRole)}
+                  />
                 </ErrorBoundary>
               )}
             <ErrorBoundary key={activeModule} label={activeModuleMeta.label}>

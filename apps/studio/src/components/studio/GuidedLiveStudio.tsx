@@ -687,6 +687,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
           sessionAssets={props.sessionAssets}
           isLiveAvatarActive={liveAvatarActive}
           canOperate={canOperate}
+          canEraseClosers={props.canEraseClosers}
           busyAction={busyAction}
           events={props.realtimeEvents}
           realtimeState={props.realtimeState}

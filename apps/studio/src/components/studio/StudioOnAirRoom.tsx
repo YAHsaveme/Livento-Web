@@ -54,6 +54,7 @@ export function StudioOnAirRoom({
   sessionAssets,
   isLiveAvatarActive,
   canOperate,
+  canEraseClosers,
   busyAction,
   events,
   realtimeState,
@@ -96,6 +97,7 @@ export function StudioOnAirRoom({
   sessionAssets: SessionAssetAttachment[];
   isLiveAvatarActive: boolean;
   canOperate: boolean;
+  canEraseClosers?: boolean;
   busyAction: string | null;
   events: RealtimeEvent[];
   realtimeState: RealtimeConnectionState;
@@ -245,7 +247,12 @@ export function StudioOnAirRoom({
       />
 
       <LiveFollowStrip tenantID={stream.tenant_id} sessionID={stream.id} />
-      <OrderTrackingBlock tenantID={stream.tenant_id} sessionID={stream.id} poll />
+      <OrderTrackingBlock
+        tenantID={stream.tenant_id}
+        sessionID={stream.id}
+        poll
+        canErase={canEraseClosers}
+      />
       <SessionOrderSettings tenantID={stream.tenant_id} sessionID={stream.id} compact />
 
       <div className="studio-onair-layout">
