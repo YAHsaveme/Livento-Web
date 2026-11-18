@@ -20,7 +20,13 @@ import {
   type HistoryResult,
 } from "./model";
 
-export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
+export function SessionHistoryPanel({
+  tenantID,
+  canEraseClosers = false,
+}: {
+  tenantID: string;
+  canEraseClosers?: boolean;
+}) {
   const [draft, setDraft] = useState(defaultHistoryFilters);
   const [filters, setFilters] = useState(draft);
   const [cursors, setCursors] = useState([""]);
@@ -345,6 +351,7 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
               tenantID={tenantID}
               sessionID={selected.id}
               poll={selected.status === "live" || selected.status === "paused"}
+              canErase={canEraseClosers}
             />
             <h4>Dòng thời gian trạng thái</h4>
             {timelineError ? (

@@ -82,6 +82,7 @@ export type StudioExperienceProps = {
   sessionAssets: SessionAssetAttachment[];
   snapshotSessionID: string;
   canOperate: boolean;
+  canEraseClosers?: boolean;
   busyAction: string | null;
   onSelectStream: (id: string) => void;
   onSelectAvatar: (id: string) => void;

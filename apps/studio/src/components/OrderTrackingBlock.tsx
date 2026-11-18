@@ -6,6 +6,7 @@ import {
   orderTrackingFlag,
 } from "../features/order-tracking/adapter";
 import { useOrderTracking } from "../features/order-tracking/useOrderTracking";
+import { OrderClosersList } from "./OrderClosersList";
 import { usePaged } from "./common/Pager";
 
 const ON = orderTrackingFlag();
@@ -27,7 +28,12 @@ const errorText: Record<string, string> = {
 
 // "Chốt qua comment": per code, how many closed and how much. Not a sale. Loading and errors
 // never show a number; the flag off renders nothing and calls nothing.
-export function OrderTrackingBlock(props: { tenantID: string; sessionID: string; poll: boolean }) {
+export function OrderTrackingBlock(props: {
+  tenantID: string;
+  sessionID: string;
+  poll: boolean;
+  canErase?: boolean;
+}) {
   return ON ? <OrderTrackingInner {...props} /> : null;
 }
 
@@ -35,10 +41,12 @@ function OrderTrackingInner({
   tenantID,
   sessionID,
   poll,
+  canErase = false,
 }: {
   tenantID: string;
   sessionID: string;
   poll: boolean;
+  canErase?: boolean;
 }) {
   const { view, reload } = useOrderTracking({ enabled: true, tenantID, sessionID, poll });
   const data = view.data;
@@ -127,6 +135,14 @@ function OrderTrackingInner({
             <p className="order-tracking-note">Cập nhật lúc {clock(data.read_at)}</p>
           )}
         </>
+      )}
+      {data && (
+        <OrderClosersList
+          tenantID={tenantID}
+          sessionID={sessionID}
+          poll={poll || data.coverage.state === "draining"}
+          canErase={canErase}
+        />
       )}
     </section>
   );
