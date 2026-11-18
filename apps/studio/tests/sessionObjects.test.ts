@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   MUSIC_DEFAULT_PLAYBACK,
-  assetsReplacedBy,
   clampMusicVolume,
   duckedDb,
   findDuplicateArtifact,
@@ -280,46 +279,4 @@ test("only preparing, ready, live and paused use the single-key layout merge", (
     ),
     [false, false, true, true, true, true],
   );
-});
-
-const slotAsset = (id: string, role: SessionAssetAttachment["role"], layout?: boolean) =>
-  ({
-    id,
-    role,
-    artifact_id: `art-${id}`,
-    playback_config: layout
-      ? { layout: { kind: "sticker", x_pct: 50, y_pct: 50, w_pct: 30, rotation_deg: 0, z: 40 } }
-      : {},
-  }) as unknown as SessionAssetAttachment;
-
-test("a new background or music takes the place of every earlier one", () => {
-  const assets = [
-    slotAsset("b1", "background"),
-    slotAsset("b2", "background"),
-    slotAsset("m1", "audio_track"),
-  ];
-  assert.deepEqual(
-    assetsReplacedBy(assets, "background", {}).map((item) => item.id),
-    ["b1", "b2"],
-  );
-  assert.deepEqual(
-    assetsReplacedBy(assets, "audio_track", {}).map((item) => item.id),
-    ["m1"],
-  );
-});
-
-test("a new cover layer replaces only earlier cover layers, never placed stickers", () => {
-  const assets = [slotAsset("o1", "overlay"), slotAsset("s1", "overlay", true)];
-  assert.deepEqual(
-    assetsReplacedBy(assets, "overlay", {}).map((item) => item.id),
-    ["o1"],
-  );
-});
-
-test("placing another sticker replaces nothing", () => {
-  const assets = [slotAsset("o1", "overlay"), slotAsset("s1", "overlay", true)];
-  const layout = {
-    layout: { kind: "sticker", x_pct: 10, y_pct: 10, w_pct: 20, rotation_deg: 0, z: 41 },
-  };
-  assert.deepEqual(assetsReplacedBy(assets, "overlay", layout as never), []);
 });

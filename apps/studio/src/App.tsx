@@ -1481,7 +1481,6 @@ function MerchantApp() {
     activeHost,
     setStudioMedia,
     setStudioAssets,
-    studioAssets,
   });
   const { evaluateModeration, approveModeration } = createModerationActions({
     moderationText,
