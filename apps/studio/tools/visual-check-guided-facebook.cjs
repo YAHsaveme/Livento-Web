@@ -96,12 +96,12 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
           await page.getByText("Đã duyệt xong", { exact: true }).waitFor();
           const rail = page.getByRole("navigation", { name: "Các bước chuẩn bị livestream" });
           await page.getByRole("button", { name: "Tiếp tục kết nối avatar", exact: true }).click();
-          await rail.getByText("Bước 3 / 4", { exact: true }).waitFor();
+          await rail.getByText("Bước 3 / 3", { exact: true }).waitFor();
           assert.equal(await rail.getByText("Kênh phát", { exact: true }).count(), 0);
           assert.equal(await page.evaluate(() => window.journeyCalls.includes("binding")), false);
           await page.getByRole("button", { name: "Kết nối avatar", exact: true }).click();
-          // A lost start answer (journey-retry) is reconciled with the stream, never started again.
-          await page.getByRole("button", { name: "Sẵn sàng lên sóng", exact: true }).click();
+          // Connecting and going live share one page. A lost start answer (journey-retry) is
+          // reconciled with the stream, never started again.
           await page
             .getByRole("heading", { name: "Phiên đã sẵn sàng — chưa phát tới người xem" })
             .waitFor();
@@ -112,7 +112,7 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
               .count(),
             0,
           );
-          await rail.getByText("Bước 4 / 4", { exact: true }).waitFor();
+          await rail.getByText("Bước 3 / 3", { exact: true }).waitFor();
           assert.deepEqual(await page.evaluate(() => window.journeyCalls), [
             "create",
             "prepare-content",

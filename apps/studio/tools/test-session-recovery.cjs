@@ -91,7 +91,7 @@ server.stderr.on("data", (chunk) => (output += chunk));
         await page.goto(origin + "/studio" + (draft ? "?draft=1" : ""));
         const rail = page.getByRole("navigation", { name: "Các bước chuẩn bị livestream" });
         await rail
-          .getByText(draft ? "Bước 2 / 4" : "Bước 4 / 4", { exact: true })
+          .getByText(draft ? "Bước 2 / 3" : "Bước 3 / 3", { exact: true })
           .waitFor({ timeout: 10000 })
           .catch(async (error) => {
             console.error(await page.locator("body").innerText(), errors);
@@ -115,11 +115,11 @@ server.stderr.on("data", (chunk) => (output += chunk));
           );
         } else {
           await page.reload();
-          await rail.getByText("Bước 4 / 4", { exact: true }).waitFor();
+          await rail.getByText("Bước 3 / 3", { exact: true }).waitFor();
           // Opening the same saved ready project from the launcher must also restore the final step.
           await page.getByRole("button", { name: "Danh sách phiên", exact: true }).click();
           await page.locator(".studio-project-card-main").first().click();
-          await rail.getByText("Bước 4 / 4", { exact: true }).waitFor();
+          await rail.getByText("Bước 3 / 3", { exact: true }).waitFor();
         }
         assert.deepEqual(errors, []);
         assert.deepEqual(forbidden, []);
