@@ -27,8 +27,16 @@ export function isFlatOverlay(item: SessionAssetAttachment) {
   return parseOverlayKind(item.playback_config?.layout?.kind) === "overlay";
 }
 
+// An attachment can sit in the list twice when a refresh lands while an attach is being appended;
+// detaching the same id twice makes the server answer "not found", so each id is listed once.
 export function attachmentsForRole(assets: SessionAssetAttachment[], role: SlotRole) {
-  return assets.filter((item) => item.role === role && (role !== "overlay" || isFlatOverlay(item)));
+  const seen = new Set<string>();
+  return assets.filter((item) => {
+    if (item.role !== role || (role === "overlay" && !isFlatOverlay(item))) return false;
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
 }
 
 // The egress layout page draws the last attachment of a role as the background, so the slot shows it too.

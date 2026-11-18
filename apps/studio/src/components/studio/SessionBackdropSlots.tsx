@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
-import { ImagePlus, Images, Library, Trash2 } from "lucide-react";
+import { ImagePlus, Images, Library, Monitor, Smartphone, Square, Trash2 } from "lucide-react";
 import type { Artifact, SessionAssetAttachment, SessionAssetRole } from "../../types";
+import { studioCanvasFormats, type StudioCanvasFormat } from "../../studio/studioComposition";
 import {
   isLibraryItemInUse,
   LIBRARY_ATTACH_FAILED_MESSAGE,
-  itemsOfKind,
+  itemsForShape,
   libraryDisplayName,
   libraryPickMessage,
   resolveLibraryPick,
@@ -22,29 +23,30 @@ import {
 } from "../../features/studio-actions/sessionBackdrop";
 import { BuiltInImageGrid, useBuiltInLibrary } from "./BuiltInLibrary";
 
-// `builtIn`: the slot also offers the free pictures shipped with the app. The overlay slot does not:
-// they are opaque backgrounds, and the overlay wants a transparent 9:16 frame.
-const SLOTS: {
-  role: BackdropRole;
-  title: string;
-  hint: string;
-  empty: string;
-  builtIn?: boolean;
-}[] = [
-  {
-    role: "background",
-    title: "Hình nền",
-    hint: "Ảnh nằm phía sau người dẫn, nên dùng ảnh dọc 9:16.",
-    empty: "Chưa có hình nền, phiên dùng nền mặc định của LIVENTO.",
-    builtIn: true,
-  },
-  {
-    role: "overlay",
-    title: "Lớp phủ",
-    hint: "Ảnh PNG nền trong suốt, khổ dọc 9:16, nằm phía trước người dẫn (ví dụ khung viền, mặt bàn).",
-    empty: "Chưa có lớp phủ.",
-  },
-];
+const FORMAT_ICONS = { portrait: Smartphone, landscape: Monitor, square: Square } as const;
+
+// `builtIn`: the slot also offers the free pictures shipped with the app, made for the stream's shape.
+const slots = (format: StudioCanvasFormat) => {
+  const shape = studioCanvasFormats.find((item) => item.id === format);
+  const ratio = shape?.aspectRatio.replace(" / ", ":") ?? "9:16";
+  const orientation = format === "landscape" ? "ngang" : format === "square" ? "vuông" : "dọc";
+  return [
+    {
+      role: "background" as const,
+      title: "Hình nền",
+      hint: `Ảnh nằm phía sau người dẫn, nên dùng ảnh ${orientation} ${ratio}.`,
+      empty: "Chưa có hình nền, phiên dùng nền mặc định của LIVENTO.",
+      builtIn: { kind: "background" as const, label: "Hình nền có sẵn của LIVENTO", noun: "nền" },
+    },
+    {
+      role: "overlay" as const,
+      title: "Lớp phủ",
+      hint: `Ảnh PNG nền trong suốt, khổ ${orientation} ${ratio}, nằm phía trước người dẫn (ví dụ khung viền, mặt bàn).`,
+      empty: "Chưa có lớp phủ.",
+      builtIn: { kind: "overlay" as const, label: "Lớp phủ có sẵn của LIVENTO", noun: "lớp phủ" },
+    },
+  ];
+};
 
 // Optional pictures for the live frame: one behind the host, one in front. Reuses the media upload,
 // attach and detach handlers; nothing here touches video, music or the timeline.
@@ -56,6 +58,8 @@ export function SessionBackdropSlots({
   onUpload,
   onAttach,
   onDetach,
+  canvasFormat = "portrait",
+  onChangeFormat,
 }: {
   mediaLibrary: Artifact[];
   sessionAssets: SessionAssetAttachment[];
@@ -64,15 +68,47 @@ export function SessionBackdropSlots({
   onUpload: (file: File) => Promise<Artifact | null>;
   onAttach: (artifact: Artifact, role: SessionAssetRole) => Promise<boolean>;
   onDetach: (attachmentID: string) => Promise<boolean>;
+  canvasFormat?: StudioCanvasFormat;
+  // Given only while the shape can still change (before the session starts preparing).
+  onChangeFormat?: (format: StudioCanvasFormat) => void;
 }) {
-  if (!editable && !SLOTS.some((slot) => currentAttachment(sessionAssets, slot.role))) return null;
+  const shown = slots(canvasFormat);
+  if (!editable && !shown.some((slot) => currentAttachment(sessionAssets, slot.role))) return null;
   return (
     <section className="session-backdrop" aria-label="Hình nền và lớp phủ">
+      {onChangeFormat && (
+        <div className="studio-canvas-toolbar" aria-label="Chọn tỷ lệ khung phát">
+          <div>
+            <strong>Khung phát</strong>
+            <small>Dọc cho TikTok/Reels, ngang cho YouTube/Facebook</small>
+          </div>
+          <div role="radiogroup" aria-label="Tỷ lệ màn hình">
+            {studioCanvasFormats.map((format) => {
+              const Icon = FORMAT_ICONS[format.id];
+              return (
+                <button
+                  key={format.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={canvasFormat === format.id}
+                  className={canvasFormat === format.id ? "is-active" : ""}
+                  onClick={() => onChangeFormat(format.id)}
+                  disabled={busy}
+                  title={format.detail}
+                >
+                  <Icon size={15} aria-hidden="true" />
+                  <span>{format.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="session-backdrop-head">
         <strong>Hình nền và lớp phủ</strong>
         <small>Không bắt buộc. Bỏ trống thì phiên dùng nền mặc định.</small>
       </div>
-      {SLOTS.map((slot) => (
+      {shown.map((slot) => (
         <BackdropSlot
           key={slot.role}
           {...slot}
@@ -80,6 +116,7 @@ export function SessionBackdropSlots({
           sessionAssets={sessionAssets}
           editable={editable}
           busy={busy}
+          canvasFormat={canvasFormat}
           onUpload={onUpload}
           onAttach={onAttach}
           onDetach={onDetach}
@@ -99,6 +136,7 @@ function BackdropSlot({
   sessionAssets,
   editable,
   busy,
+  canvasFormat,
   onUpload,
   onAttach,
   onDetach,
@@ -107,11 +145,12 @@ function BackdropSlot({
   title: string;
   hint: string;
   empty: string;
-  builtIn?: boolean;
+  builtIn?: { kind: "background" | "overlay"; label: string; noun: string };
   images: Artifact[];
   sessionAssets: SessionAssetAttachment[];
   editable: boolean;
   busy: boolean;
+  canvasFormat: StudioCanvasFormat;
   onUpload: (file: File) => Promise<Artifact | null>;
   onAttach: (artifact: Artifact, role: SessionAssetRole) => Promise<boolean>;
   onDetach: (attachmentID: string) => Promise<boolean>;
@@ -243,9 +282,9 @@ function BackdropSlot({
         )}
         {editable && builtIn && browsing && (
           <BuiltInImageGrid
-            label="Hình nền có sẵn của LIVENTO"
-            noun="nền"
-            items={itemsOfKind(library.items, "background")}
+            label={builtIn.label}
+            noun={builtIn.noun}
+            items={itemsForShape(library.items, builtIn.kind, canvasFormat)}
             status={library.status}
             disabled={disabled}
             isInUse={(item) => isLibraryItemInUse(sessionAssets, images, item)}

@@ -31,6 +31,48 @@
       "title": "Đèn lồng đỏ vàng",
       "file": "backgrounds/festive-lantern.webp"
     },
+    {
+      "id": "mega-sale-1212-doc",
+      "kind": "background",
+      "title": "Mega Sale 12.12 nước hoa",
+      "file": "backgrounds/mega-sale-1212-doc.webp",
+      "orientation": "portrait"
+    },
+    {
+      "id": "mega-sale-1212-ngang",
+      "kind": "background",
+      "title": "Mega Sale 12.12 nước hoa",
+      "file": "backgrounds/mega-sale-1212-ngang.webp",
+      "orientation": "landscape"
+    },
+    {
+      "id": "ke-nuoc-hoa-doc",
+      "kind": "overlay",
+      "title": "Kệ nước hoa",
+      "file": "overlays/ke-nuoc-hoa-doc.png",
+      "orientation": "portrait"
+    },
+    {
+      "id": "ke-nuoc-hoa-ngang",
+      "kind": "overlay",
+      "title": "Kệ nước hoa",
+      "file": "overlays/ke-nuoc-hoa-ngang.png",
+      "orientation": "landscape"
+    },
+    {
+      "id": "quay-do-qua-doc",
+      "kind": "overlay",
+      "title": "Quầy quà Noel",
+      "file": "overlays/quay-do-qua-doc.webp",
+      "orientation": "portrait"
+    },
+    {
+      "id": "quay-do-qua-ngang",
+      "kind": "overlay",
+      "title": "Quầy quà Noel",
+      "file": "overlays/quay-do-qua-ngang.webp",
+      "orientation": "landscape"
+    },
     { "id": "giam-gia", "kind": "sticker", "title": "Giảm giá", "file": "stickers/giam-gia.png" },
     { "id": "freeship", "kind": "sticker", "title": "Freeship", "file": "stickers/freeship.png" },
     { "id": "hot", "kind": "sticker", "title": "Hot", "file": "stickers/hot.png" },

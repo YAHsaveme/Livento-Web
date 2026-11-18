@@ -13,6 +13,7 @@ import {
   splitParts,
   scriptBlocks,
   blockNeedsConfirmation,
+  pasteIntoBlocks,
   type ScriptBlock,
 } from "../../features/studio-actions/scriptParts";
 import type {
@@ -912,6 +913,19 @@ export function MerchantScriptReview({
                       next[partIndex] = { ...next[partIndex], text: event.target.value };
                       return next;
                     });
+                  }}
+                  onPaste={(event) => {
+                    const box = event.currentTarget;
+                    const result = pasteIntoBlocks(
+                      list,
+                      partIndex,
+                      { start: box.selectionStart, end: box.selectionEnd },
+                      event.clipboardData.getData("text"),
+                      newLocalKey,
+                    );
+                    if (!result) return;
+                    event.preventDefault();
+                    edit(productID, () => result.blocks);
                   }}
                   aria-invalid={localViolations.length > 0 || undefined}
                   aria-busy={targetBusy || undefined}

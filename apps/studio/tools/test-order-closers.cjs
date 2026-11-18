@@ -74,7 +74,7 @@ const ROW = ".order-closers-list li";
       const text = await block.innerText();
       assert.match(
         text,
-        /4 lượt chốt · 3\+ người · 10 sản phẩm · 25% ẩn danh/,
+        /4 dòng · 3\+ người · 10 sản phẩm · 25% ẩn danh/,
         `summary @${label}`,
       );
       assert.match(text, /Tên và liên kết tự xóa sau 90 ngày; chỉ chủ shop và đội xem được/);

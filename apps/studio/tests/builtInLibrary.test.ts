@@ -8,6 +8,7 @@ import {
   findLibraryArtifact,
   formatDuration,
   isLibraryItemInUse,
+  itemsForShape,
   itemsOfKind,
   libraryDisplayName,
   libraryFileName,
@@ -381,10 +382,45 @@ test("each file's bytes match its extension", () => {
   );
 });
 
-test("the library ships 5 backgrounds, 8 stickers and 4 songs", () => {
+test("the library ships 7 backgrounds, 4 overlays, 8 stickers and 4 songs", () => {
   assert.deepEqual(
-    (["background", "sticker", "music"] as const).map((kind) => itemsOfKind(shipped, kind).length),
-    [5, 8, 4],
+    (["background", "overlay", "sticker", "music"] as const).map(
+      (kind) => itemsOfKind(shipped, kind).length,
+    ),
+    [7, 4, 8, 4],
+  );
+});
+
+test("every shape has a background and an overlay made for it", () => {
+  for (const format of ["portrait", "landscape", "square"] as const)
+    for (const kind of ["background", "overlay"] as const)
+      assert.ok(itemsForShape(shipped, kind, format).length > 0, `${kind} for ${format}`);
+});
+
+test("a landscape stream sees only landscape pictures, the others only portrait ones", () => {
+  const ids = (format: "portrait" | "landscape" | "square") =>
+    itemsForShape(shipped, "overlay", format).map((item) => item.id);
+  assert.deepEqual(ids("landscape"), ["ke-nuoc-hoa-ngang", "quay-do-qua-ngang"]);
+  assert.deepEqual(ids("portrait"), ["ke-nuoc-hoa-doc", "quay-do-qua-doc"]);
+  assert.deepEqual(ids("square"), ids("portrait"));
+});
+
+test("an orientation other than portrait or landscape is refused", () => {
+  assert.throws(() => parseOne({ ...background, orientation: "wide" }), /orientation/);
+});
+
+test("an orientation on a sticker or a song is refused", () => {
+  assert.throws(() => parseOne({ ...sticker, orientation: "portrait" }), /only applies/);
+});
+
+test("a picture without an orientation is a portrait one", () => {
+  assert.deepEqual(
+    itemsForShape(parseLibraryManifest(manifestOf(background)), "background", "portrait").length,
+    1,
+  );
+  assert.deepEqual(
+    itemsForShape(parseLibraryManifest(manifestOf(background)), "background", "landscape").length,
+    0,
   );
 });
 

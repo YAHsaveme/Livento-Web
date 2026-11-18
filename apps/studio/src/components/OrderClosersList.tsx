@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   CLOSERS_RETENTION_NOTE,
+  CLOSERS_ROWS_NOTE,
   canEraseCloser,
   closerName,
   closersSummaryText,
@@ -67,6 +68,7 @@ export function OrderClosersList(props: {
       {data && (
         <>
           <p className="order-closers-summary">{closersSummaryText(data.summary)}</p>
+          <p className="order-tracking-note">{CLOSERS_ROWS_NOTE}</p>
           {c.error && (
             <p className="order-tracking-note" role="status">
               Chưa cập nhật được danh sách.{" "}
@@ -87,6 +89,7 @@ export function OrderClosersList(props: {
                   </span>
                   <span className="order-closers-qty">SL {row.quantity}</span>
                   <time dateTime={row.closed_at}>{clock(row.closed_at)}</time>
+                  {row.comment_text && <q className="order-closers-text">{row.comment_text}</q>}
                   <span className="order-closers-actions">
                     {row.comment_url && (
                       <a href={row.comment_url} target="_blank" rel="noopener noreferrer">

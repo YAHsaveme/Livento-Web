@@ -302,6 +302,7 @@ function parseCloser(v: unknown): OrderCloser {
     quantity: count(o.quantity),
     closed_at: time(o.closed_at),
     comment_url: link(o.comment_url),
+    comment_text: nullable(o.comment_text, str),
     profile_url: link(o.profile_url),
   };
 }
@@ -341,7 +342,12 @@ export const peopleText = (s: OrderClosers["summary"]): string => {
 };
 
 export const closersSummaryText = (s: OrderClosers["summary"]): string =>
-  `${s.closings} lượt chốt · ${peopleText(s)} · ${s.quantity_total} sản phẩm · ${hiddenRateText(s.hidden_rate)}`;
+  `${s.closings} dòng · ${peopleText(s)} · ${s.quantity_total} sản phẩm · ${hiddenRateText(s.hidden_rate)}`;
+
+// One row per person per product (the newest quantity), and one row per comment for a hidden commenter, so the
+// rows here can be fewer than the comments counted above.
+export const CLOSERS_ROWS_NOTE =
+  "Mỗi người một dòng cho mỗi sản phẩm (lấy số lượng mới nhất). Facebook ẩn người bình luận nên mỗi bình luận ẩn danh là một dòng.";
 
 export const closersTruncatedText = (n: number) => `Chỉ hiện ${n} người gần nhất`;
 

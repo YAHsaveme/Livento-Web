@@ -499,6 +499,12 @@ export function StudioProjectEditor({
               onUpload={onUpload}
               onAttach={onAttach}
               onDetach={onDetach}
+              canvasFormat={canvasFormat}
+              onChangeFormat={
+                canOperate && projectEditable
+                  ? (format) => updateDraft({ canvasFormat: format })
+                  : undefined
+              }
             />
           )}
           {SHOW_SESSION_OBJECT_EDITOR && (

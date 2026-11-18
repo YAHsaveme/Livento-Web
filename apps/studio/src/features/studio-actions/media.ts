@@ -101,7 +101,11 @@ export function createMediaActions(context: MediaContext) {
             : {}),
           ...playback,
         }),
-      (attachment) => setStudioAssets((current) => [...current, attachment]),
+      (attachment) =>
+        setStudioAssets((current) => [
+          ...current.filter((item) => item.id !== attachment.id),
+          attachment,
+        ]),
     );
     return Boolean(attached);
   }

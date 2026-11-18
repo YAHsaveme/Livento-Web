@@ -137,6 +137,7 @@ export function StudioLiveComposition({
         onUpload={onUpload}
         onAttach={tracked.onAttach}
         onDetach={tracked.onDetach}
+        canvasFormat={readStudioCanvasFormat(stream.metadata)}
       />
       <p
         className={`studio-live-composition-status is-${apply}`}
