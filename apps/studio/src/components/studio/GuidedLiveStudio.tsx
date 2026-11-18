@@ -26,6 +26,7 @@ import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
 import {
   castFromStream,
   channelIsReady,
+  channelStepHidden,
   initialStep,
   isScriptAuthorable,
 } from "../../features/studio-actions/guidedStep";
@@ -139,6 +140,9 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
     destinationIDsFromStream(selectedStream, destinations),
   );
   const channelReady = channelIsReady(selectedStream, selectedDestinationIDs, SCRIPT_FIRST_FLOW);
+  const channelHidden = channelStepHidden(selectedStream, SCRIPT_FIRST_FLOW);
+  // The Page is picked when the session is created; one that has none cannot go on from the first step.
+  const pageMissing = channelHidden && !creatingNew && !channelReady;
   const stepFor = (stream: StreamSession, channel: boolean) =>
     initialStep({
       stream,
@@ -477,7 +481,8 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         navigateToStep(1, "Nội dung");
         return;
       case "go_to_channels":
-        navigateToStep(2, "Kênh phát");
+        if (channelHidden) navigateToStep(0, "Người dẫn AI, nơi chọn Page");
+        else navigateToStep(2, "Kênh phát");
         return;
       case "go_to_review":
         navigateToStep(3, SCRIPT_FIRST_FLOW ? "Kết nối avatar" : "Kiểm tra");
@@ -584,7 +589,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
   const voiceControl = (
     <StudioVoiceCommand
       feedback={voiceFeedback}
-      suggestions={voiceSuggestions(entryMode, isOnAir, selectedStream.status, step)}
+      suggestions={voiceSuggestions(entryMode, isOnAir, selectedStream.status, step, channelHidden)}
       onCommand={(action) => void handleVoiceCommand(action)}
     />
   );
@@ -723,7 +728,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         voiceControl={voiceControl}
       />
       {!canOperate && <PermissionBanner />}
-      <StudioJourneyRail current={step} onNavigate={setStep} />
+      <StudioJourneyRail current={step} skipChannel={channelHidden} onNavigate={setStep} />
 
       <div
         className="studio-current-step"
@@ -739,11 +744,29 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
                 onOpenPlatforms={props.onOpenPlatforms}
               />
             )}
+            {pageMissing && (
+              <section className="studio-step-surface" aria-labelledby="page-missing-title">
+                <h2 id="page-missing-title">Phiên này chưa chọn Page Facebook</h2>
+                <p role="alert">
+                  Cần chọn Page trước khi kết nối avatar. Hãy tạo phiên mới và chọn Page ở bước này.
+                </p>
+                <button type="button" className="studio-primary-button" onClick={startNewJourney}>
+                  Tạo phiên mới và chọn Page
+                </button>
+                <button
+                  type="button"
+                  className="studio-secondary-button"
+                  onClick={props.onOpenPlatforms}
+                >
+                  Quản lý kết nối
+                </button>
+              </section>
+            )}
             <StudioKolStep
               hosts={props.hosts}
               configs={props.configs}
               selectedIDs={selectedHostIDs}
-              canOperate={canOperate && (!creatingNew || Boolean(creationIdentity))}
+              canOperate={canOperate && !pageMissing && (!creatingNew || Boolean(creationIdentity))}
               busy={busyAction === "studio-cast-save" || busyAction === "studio-session-create"}
               creatingNew={creatingNew}
               avatarCatalog={props.avatarCatalog}
@@ -817,7 +840,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             onDeleteVoiceProfile={props.onDeleteVoiceProfile}
             onContinue={() => {
               setOpenedProjectID("");
-              setStep(2);
+              setStep(channelHidden ? 3 : 2);
             }}
           />
         )}
@@ -825,15 +848,6 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
         {step === 2 && selectedStream.platform === "facebook" && (
           <FacebookPreparationStatus
             stream={selectedStream}
-            pageName={
-              SCRIPT_FIRST_FLOW
-                ? props.pageNames?.[selectedStream.platform_connection_id || ""] ||
-                  props.pageNames?.[selectedStream.platform_account_id]
-                : undefined
-            }
-            beforeConnect={
-              SCRIPT_FIRST_FLOW && ["draft", "scheduled"].includes(selectedStream.status)
-            }
             canOperate={canOperate}
             busyAction={busyAction}
             onEnd={() =>
@@ -1056,6 +1070,7 @@ function voiceSuggestions(
   isOnAir: boolean,
   status: StreamSession["status"],
   step: StudioStepIndex,
+  channelHidden: boolean,
 ) {
   if (entryMode === "launcher") return ["Phiên mới", "Mở phiên gần nhất", "Trợ giúp"];
   if (isOnAir) {
@@ -1063,12 +1078,15 @@ function voiceSuggestions(
       ? ["Tiếp tục livestream", "Mở bình luận", "Ghi hình"]
       : ["Tạm dừng livestream", "Mở bình luận", "Ghi hình"];
   }
-  const nextStep = [
+  const following = [
     "Bước nội dung",
     "Bước kênh phát",
     SCRIPT_FIRST_FLOW ? "Bước kết nối avatar" : "Bước kiểm tra",
     "Bước sẵn sàng",
     "Mở xem trước",
-  ][step];
+  ];
+  const nextStep = (channelHidden ? following.filter((_, index) => index !== 1) : following)[
+    channelHidden && step > 1 ? step - 1 : step
+  ];
   return [nextStep, "Mở phiên", "Đồng bộ"];
 }

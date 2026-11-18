@@ -10,6 +10,7 @@ import {
   isLibraryItemInUse,
   itemsOfKind,
   libraryDisplayName,
+  LIBRARY_ATTACH_FAILED_MESSAGE,
   libraryPickMessage,
   resolveLibraryPick,
   type LibraryItem,
@@ -139,8 +140,9 @@ export function BackgroundMusicSlot({
         upload: onUpload,
       });
       if (pick.status !== "ready") return setError(libraryPickMessage(pick));
-      setBrowsing(false);
-      await replaceBackdrop(sessionAssets, "audio_track", pick.artifact, handlers);
+      if (await replaceBackdrop(sessionAssets, "audio_track", pick.artifact, handlers))
+        setBrowsing(false);
+      else setError(LIBRARY_ATTACH_FAILED_MESSAGE);
     });
 
   async function upload(file?: File) {

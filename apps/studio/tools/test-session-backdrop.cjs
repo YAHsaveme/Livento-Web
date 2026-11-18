@@ -25,7 +25,7 @@ await import('/src/components/studio/guided-studio.scss');
 const params = new URL(location.href).searchParams;
 const state = params.get('state') || 'draft';
 const tenant = data.workspaces[0].id;
-const base = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform:'facebook', external_session_id:'facebook-live', status:state==='draft'?'draft':'preparing', metadata:{ai_host_ids:[data.aiHosts[0].id], studio_canvas_format:'portrait'}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
+const base = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform:'facebook', platform_connection_id:'conn-1', external_session_id:'facebook-live', status:state==='draft'?'draft':'preparing', metadata:{ai_host_ids:[data.aiHosts[0].id], studio_canvas_format:'portrait'}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
 const pixel='data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACAkQBADs=';
 const image=(id,name)=>({id,tenant_id:tenant,type:'image',url:pixel,status:'ready',metadata:{file_name:name}});
 const library=[image('m1','nen-cu.png'),image('m2','khung-ban.png'),{id:'v1',tenant_id:tenant,type:'video',url:pixel,status:'ready',metadata:{file_name:'clip.mp4'}},{id:'au1',tenant_id:tenant,type:'audio',url:pixel,status:'ready',metadata:{file_name:'nhac.mp3'}}];

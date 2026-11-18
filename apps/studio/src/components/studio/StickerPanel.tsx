@@ -3,6 +3,7 @@ import { ImagePlus, Images, Library, Sticker } from "lucide-react";
 import type { Artifact, SessionAssetAttachment } from "../../types";
 import {
   isLibraryItemInUse,
+  LIBRARY_ATTACH_FAILED_MESSAGE,
   itemsOfKind,
   libraryPickMessage,
   resolveLibraryPick,
@@ -94,8 +95,8 @@ export function StickerPanel({
         setError(libraryPickMessage(pick, DUPLICATE_PICTURE_MESSAGE));
         return;
       }
-      setBrowsing(false);
-      await onAdd(pick.artifact, "sticker");
+      if (await onAdd(pick.artifact, "sticker")) setBrowsing(false);
+      else setError(LIBRARY_ATTACH_FAILED_MESSAGE);
     } finally {
       setWorking(false);
     }

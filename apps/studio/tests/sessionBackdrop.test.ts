@@ -7,6 +7,7 @@ import {
   isBackdropImage,
   libraryImages,
   replaceBackdrop,
+  withSignedArtifactUrls,
 } from "../src/features/studio-actions/sessionBackdrop.ts";
 import type { Artifact, SessionAssetAttachment, SessionAssetRole } from "../src/types.ts";
 
@@ -176,4 +177,27 @@ test("replacing the music attaches the new track then detaches the old one", asy
 
 test("an attachment saved without a playback config still counts as a flat overlay", () => {
   assert.equal(currentAttachment([attachment("flat", "overlay", "m1")], "overlay")?.id, "flat");
+});
+
+test("an attached artifact is shown with the signed URL the library lists for it", () => {
+  const asset = attachment("a1", "background", "art-1");
+  asset.artifact = artifact("art-1", { url: "https://bucket.s3.amazonaws.com/studio/art-1.webp" });
+  const [shown] = withSignedArtifactUrls(
+    [asset],
+    [artifact("art-1", { url: "https://signed/art-1?sig=1" })],
+  );
+  assert.equal(shown.artifact?.url, "https://signed/art-1?sig=1");
+});
+
+test("an attached artifact the library does not list keeps its own URL", () => {
+  const asset = attachment("a1", "background", "art-1");
+  const [shown] = withSignedArtifactUrls([asset], [artifact("other")]);
+  assert.equal(shown.artifact?.url, "https://x/art-1.png");
+});
+
+test("signing the URLs leaves the attachment itself and the original list untouched", () => {
+  const asset = attachment("a1", "background", "art-1");
+  const [shown] = withSignedArtifactUrls([asset], [artifact("art-1", { url: "https://signed/1" })]);
+  assert.equal(asset.artifact?.url, "https://x/art-1.png");
+  assert.equal(shown.id, "a1");
 });

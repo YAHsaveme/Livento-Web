@@ -24,7 +24,7 @@ await import('/src/components/studio/guided-studio.scss');
 const fx = window.__fixture || {};
 const tenant = data.workspaces[0].id;
 const platform = fx.platform || 'facebook';
-let current = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform, platform_account_id:'page-1', platform_connection_id: platform==='facebook'?'conn-1':undefined, status: fx.status||'draft', metadata:{ai_host_ids:[data.aiHosts[0].id], studio_canvas_format:'portrait', ...(platform==='tiktok'?{broadcast_destination_ids:['d1']}:{})}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
+let current = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform, platform_account_id:'page-1', platform_connection_id: platform==='facebook'&&!fx.noPage?'conn-1':undefined, status: fx.status||'draft', metadata:{ai_host_ids:[data.aiHosts[0].id], studio_canvas_format:'portrait', ...(platform==='tiktok'?{broadcast_destination_ids:['d1']}:{})}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
 const productNames=['Áo sơ mi cotton tay dài Livento Classic','Giày sneaker trắng basic nữ đế cao'];
 const products=productNames.map((name,i)=>({id:'p'+i,tenant_id:tenant,name,status:'active',price_vnd:150000+i*1000,stock:5,approved_claims:25,pending_claims:0,claims:[]}));
 const item=(state)=>({state,current_version_id:'v1',approved_version_id:state==='APPROVED'?'v1':undefined,current_version:{id:'v1',display_text:'Xin chào cả nhà.',spoken_text:'Xin chào cả nhà.'}});
@@ -148,7 +148,7 @@ async function connectFromApprovedScript(fixture, options) {
 
 test("a draft with an approved script opens at the connect step, with no avatar started", async () => {
   const { context, page } = await open({ script: "approved" });
-  await rail(page).getByText("Bước 4 / 5", { exact: true }).waitFor();
+  await rail(page).getByText("Bước 3 / 4", { exact: true }).waitFor();
   assert.deepEqual(await calls(page), []);
   await context.close();
 });
@@ -200,7 +200,7 @@ test("a lost start answer is reconciled and the start is not repeated", async ()
 test("a connected avatar leads to the launch step", async () => {
   const { context, page } = await connectFromApprovedScript({});
   await button(page, "Sẵn sàng lên sóng").click();
-  await rail(page).getByText("Bước 5 / 5", { exact: true }).waitFor();
+  await rail(page).getByText("Bước 4 / 4", { exact: true }).waitFor();
   await context.close();
 });
 
@@ -222,7 +222,7 @@ test("changed product facts explain what to redo and go back to the script step"
     .first()
     .waitFor();
   await button(page, "Quay lại bước Nội dung").click();
-  await rail(page).getByText("Bước 2 / 5", { exact: true }).waitFor();
+  await rail(page).getByText("Bước 2 / 4", { exact: true }).waitFor();
   await context.close();
 });
 
@@ -244,12 +244,38 @@ test("the connect step fits a phone without horizontal scroll", async () => {
   await context.close();
 });
 
-test("Facebook step 2 shows the Page and says the Live comes later", async () => {
+test("Facebook has no channel step: the rail goes from content straight to connect", async () => {
   const { context, page } = await open({ script: "approved" });
-  await rail(page).getByText("Bước 4 / 5", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "Kênh phát, đã hoàn thành" }).click();
-  await page.getByText("Live sẽ được tạo khi kết nối avatar", { exact: false }).waitFor();
-  assert.equal(await button(page, "Tiếp tục").isEnabled(), true);
+  await rail(page).getByText("Bước 3 / 4", { exact: true }).waitFor();
+  assert.equal(await rail(page).getByText("Kênh phát", { exact: true }).count(), 0);
+  assert.equal(await rail(page).getByRole("listitem").count(), 4);
+  await context.close();
+});
+
+test("Facebook: approving the script leads to the connect step, not a channel screen", async () => {
+  const { context, page } = await open({ script: "approved" });
+  await rail(page).getByRole("button", { name: "Nội dung, đã hoàn thành" }).click();
+  await button(page, "Tiếp tục kết nối avatar").click();
+  await rail(page).getByText("Bước 3 / 4", { exact: true }).waitFor();
+  await button(page, "Kết nối avatar").waitFor();
+  await context.close();
+});
+
+test("Facebook with no Page chosen stops at the first step and says so", async () => {
+  const { context, page } = await open({ script: "approved", noPage: true });
+  await rail(page).getByText("Bước 1 / 4", { exact: true }).waitFor();
+  await page.getByText("Phiên này chưa chọn Page Facebook", { exact: true }).waitFor();
+  assert.equal(await button(page, "Tạo phiên mới và chọn Page").isEnabled(), true);
+  assert.equal(
+    await page.getByRole("button", { name: "Lưu và tiếp tục", exact: true }).first().isDisabled(),
+    true,
+  );
+  await context.close();
+});
+
+test("TikTok keeps its channel step", async () => {
+  const { context, page } = await open({ script: "approved", platform: "tiktok" });
+  await rail(page).getByRole("button", { name: "Kênh phát, đã hoàn thành" }).waitFor();
   await context.close();
 });
 

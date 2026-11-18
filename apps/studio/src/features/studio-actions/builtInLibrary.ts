@@ -23,6 +23,10 @@ export const LIBRARY_BASE = "/library/";
 export const LIBRARY_MANIFEST_URL = `${LIBRARY_BASE}manifest.json`;
 
 export const LIBRARY_IN_USE_MESSAGE = "Mục này đã có trong phiên. Hãy chọn mục khác.";
+export const LIBRARY_UPLOAD_FAILED_MESSAGE =
+  "Chưa tải được mục này lên. Xem thông báo lỗi ở góc màn hình rồi thử lại.";
+export const LIBRARY_ATTACH_FAILED_MESSAGE =
+  "Chưa thêm được mục này vào phiên. Xem thông báo lỗi ở góc màn hình rồi thử lại.";
 export const LIBRARY_UNAVAILABLE_MESSAGE =
   "Không tải được mục này từ thư viện. Kiểm tra mạng rồi thử lại.";
 
@@ -185,11 +189,14 @@ export async function resolveLibraryPick({
   return artifact ? { status: "ready", artifact } : { status: "upload-failed" };
 }
 
-// The note under a pick that did not go ahead. A failed upload already shows its own toast.
+// The note under a pick that did not go ahead. The toast names the cause; this note makes sure the
+// failure is also visible at the control that was used.
 export function libraryPickMessage(
   pick: Exclude<LibraryPick, { status: "ready" }>,
   inUseMessage = LIBRARY_IN_USE_MESSAGE,
 ) {
   if (pick.status === "in-use") return inUseMessage;
-  return pick.status === "unavailable" ? LIBRARY_UNAVAILABLE_MESSAGE : "";
+  return pick.status === "unavailable"
+    ? LIBRARY_UNAVAILABLE_MESSAGE
+    : LIBRARY_UPLOAD_FAILED_MESSAGE;
 }

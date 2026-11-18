@@ -10,24 +10,31 @@ const steps = [
   SCRIPT_FIRST_FLOW ? "Kết nối avatar" : "Kiểm tra",
   "Lên sóng",
 ] as const;
+const CHANNEL_STEP = 2;
 
 export function StudioJourneyRail({
   current,
+  skipChannel = false,
   onNavigate,
 }: {
   current: StudioStepIndex;
+  // The channel is already chosen with the session: that step is not shown or counted.
+  skipChannel?: boolean;
   onNavigate: (step: StudioStepIndex) => void;
 }) {
+  const shown = steps
+    .map((label, index) => ({ label, step: index as StudioStepIndex }))
+    .filter(({ step }) => !(skipChannel && step === CHANNEL_STEP));
+  const position = shown.findIndex(({ step }) => step >= current);
   return (
     <nav className="studio-journey-rail" aria-label="Các bước chuẩn bị livestream">
       <div className="studio-journey-count">
-        Bước {current + 1} / {steps.length}
+        Bước {position + 1} / {shown.length}
       </div>
       <ol>
-        {steps.map((label, index) => {
-          const step = index as StudioStepIndex;
-          const complete = index < current;
-          const active = index === current;
+        {shown.map(({ label, step }, index) => {
+          const complete = index < position;
+          const active = index === position;
           return (
             <li
               key={label}

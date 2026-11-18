@@ -650,7 +650,7 @@ export function MerchantScriptReview({
   const nextStep = allApproved
     ? hasRuntime
       ? "Đã duyệt. Bấm “Dùng cho phiên phát”."
-      : "Đã duyệt xong. Bạn tiếp tục chọn kênh; kịch bản tự gắn vào phiên khi kết nối avatar."
+      : "Đã duyệt xong. Bạn bấm Tiếp tục; kịch bản tự gắn vào phiên khi kết nối avatar."
     : empty.length > 0
       ? "Có sản phẩm chưa có lời. Bấm “AI soạn kịch bản” hoặc tự viết bên dưới."
       : dirty

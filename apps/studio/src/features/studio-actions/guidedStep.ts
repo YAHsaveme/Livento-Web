@@ -49,6 +49,12 @@ export function channelIsReady(
   return scriptFirst ? Boolean(stream.platform_connection_id) : Boolean(stream.external_session_id);
 }
 
+// Script-first Facebook: the Page is chosen together with the session and the Live is created when
+// the avatar connects, so no "Kênh phát" screen sits between the content and the connect step.
+// Other platforms still pick their destination there.
+export const channelStepHidden = (stream: StreamSession, scriptFirst: boolean) =>
+  scriptFirst && stream.platform === "facebook";
+
 export interface StepInput {
   stream: StreamSession;
   scriptFirst: boolean;
@@ -73,6 +79,8 @@ export function initialStep({
   if (scriptFirst) {
     // The server only reaches "ready" after the script, channel and avatar all passed its checks.
     if (stream.status === "ready") return 4;
+    // A session with no Page cannot go on: the first step says so.
+    if (channelStepHidden(stream, true) && !channelReady) return 0;
     if (!scriptApproved) return 1;
     return channelReady ? 3 : 2;
   }

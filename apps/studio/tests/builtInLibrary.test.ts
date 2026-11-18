@@ -18,6 +18,7 @@ import {
   resolveLibraryPick,
   LIBRARY_IN_USE_MESSAGE,
   LIBRARY_UNAVAILABLE_MESSAGE,
+  LIBRARY_UPLOAD_FAILED_MESSAGE,
   type LibraryItem,
 } from "../src/features/studio-actions/builtInLibrary.ts";
 import type { Artifact, SessionAssetAttachment } from "../src/types.ts";
@@ -335,8 +336,8 @@ test("an unavailable file has its own message", () => {
   assert.equal(libraryPickMessage({ status: "unavailable" }), LIBRARY_UNAVAILABLE_MESSAGE);
 });
 
-test("a failed upload adds no message because the upload already shows one", () => {
-  assert.equal(libraryPickMessage({ status: "upload-failed" }), "");
+test("a failed upload says so at the control, never silently", () => {
+  assert.equal(libraryPickMessage({ status: "upload-failed" }), LIBRARY_UPLOAD_FAILED_MESSAGE);
 });
 
 // The shipped library on disk ----------------------------------------------------------------------------

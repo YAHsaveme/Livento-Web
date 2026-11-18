@@ -3,6 +3,7 @@ import { ImagePlus, Images, Library, Trash2 } from "lucide-react";
 import type { Artifact, SessionAssetAttachment, SessionAssetRole } from "../../types";
 import {
   isLibraryItemInUse,
+  LIBRARY_ATTACH_FAILED_MESSAGE,
   itemsOfKind,
   libraryDisplayName,
   libraryPickMessage,
@@ -149,8 +150,9 @@ function BackdropSlot({
         upload: onUpload,
       });
       if (pick.status !== "ready") return setError(libraryPickMessage(pick));
-      setBrowsing(false);
-      await replaceBackdrop(sessionAssets, role, pick.artifact, { onAttach, onDetach });
+      if (await replaceBackdrop(sessionAssets, role, pick.artifact, { onAttach, onDetach }))
+        setBrowsing(false);
+      else setError(LIBRARY_ATTACH_FAILED_MESSAGE);
     });
 
   async function upload(file?: File) {
