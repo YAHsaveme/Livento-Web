@@ -11,6 +11,11 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
+
+  /* A spinner is progress feedback, not decoration: it keeps turning, slowly, so a running step never looks stuck. */
+  .guided-studio .studio-spin {
+    animation: studio-rotate 1600ms linear infinite !important;
+  }
 }
 
 /* Saved projects */

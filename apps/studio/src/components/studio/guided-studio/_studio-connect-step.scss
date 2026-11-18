@@ -67,19 +67,17 @@
 }
 
 /* The guided studio switches every animation off for reduced motion (see media-prefers-reduced-motion-
-   reduce), which froze this spinner into a plain arc. The running item must stay distinct without
-   moving: a filled cyan disc with a dashed ring, plus the "Đang chạy…" label. */
+   reduce). A running step is progress feedback, not decoration, so the small spinner keeps turning, slowly;
+   only the pulsing halo is dropped and replaced by a still ring. */
 @media (prefers-reduced-motion: reduce) {
-  .studio-connect-phases li.is-running > span,
-  .studio-connect-phases li.is-running > span svg {
-    animation: none !important;
-  }
-
   .studio-connect-phases li.is-running > span {
-    border-style: dashed;
-    border-width: 2px;
+    animation: none !important;
     background: rgba(92, 225, 230, 0.18);
     box-shadow: 0 0 0 3px rgba(92, 225, 230, 0.25);
+  }
+
+  .studio-connect-phases li.is-running > span svg {
+    animation: studio-rotate 1600ms linear infinite !important;
   }
 }
 

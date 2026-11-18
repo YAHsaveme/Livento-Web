@@ -68,7 +68,7 @@ test("summary text and hidden rate", () => {
   assert.equal(hiddenRateText(0), "0% ẩn danh");
   assert.equal(
     closersSummaryText(parseClosers(body()).summary),
-    "3 lượt chốt · 2 người · 5 sản phẩm · 33% ẩn danh",
+    "3 lượt chốt · 2+ người · 5 sản phẩm · 33% ẩn danh",
   );
   assert.equal(closersTruncatedText(200), "Chỉ hiện 200 người gần nhất");
   assert.match(CLOSERS_RETENTION_NOTE, /90 ngày; chỉ chủ shop và đội xem được$/);
@@ -78,4 +78,12 @@ test("only owner and admin can erase", () => {
   for (const r of ["owner", "admin"]) assert.equal(canEraseClosers(r), true);
   for (const r of ["operator", "viewer", "content", "member", "", undefined])
     assert.equal(canEraseClosers(r), false);
+});
+
+test("when every commenter is hidden the number of people is unknown, not zero", () => {
+  const summary = { closings: 4, distinct_people: 0, quantity_total: 6, hidden_rate: 1 };
+  assert.equal(
+    closersSummaryText(summary as never),
+    "4 lượt chốt · chưa rõ số người · 6 sản phẩm · 100% ẩn danh",
+  );
 });
