@@ -9,6 +9,7 @@ import {
   closersTruncatedText,
   hiddenRateText,
   parseClosers,
+  videoClock,
 } from "../src/features/order-tracking/adapter.ts";
 
 const row = (over: Record<string, unknown> = {}) => ({
@@ -22,6 +23,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   quantity: 2,
   closed_at: "2026-11-18T03:04:05Z",
   comment_url: "https://www.facebook.com/p/1?comment_id=2",
+  video_offset_seconds: 24,
   profile_url: "https://www.facebook.com/1001",
   ...over,
 });
@@ -48,6 +50,27 @@ test("parses a known and a hidden commenter", () => {
   assert.equal(canEraseCloser(out.closers[0]), true);
   assert.equal(canEraseCloser(out.closers[1]), false);
   assert.equal(out.closers[1].profile_url, null);
+});
+
+test("the video time is kept, formatted like the Facebook replay, and never fails the list", () => {
+  const out = parseClosers(
+    body([
+      row(),
+      row({ id: "c2", video_offset_seconds: null }),
+      row({ id: "c3", video_offset_seconds: -1 }),
+      row({ id: "c4", video_offset_seconds: 24.5 }),
+      row({ id: "c5", video_offset_seconds: "24" }),
+      row({ id: "c6", video_offset_seconds: undefined }),
+    ]),
+  );
+  assert.deepEqual(
+    out.closers.map((c) => c.video_offset_seconds),
+    [24, null, null, null, null, null],
+  );
+  assert.equal(videoClock(0), "0:00");
+  assert.equal(videoClock(24), "0:24");
+  assert.equal(videoClock(605), "10:05");
+  assert.equal(videoClock(3725), "1:02:05");
 });
 
 test("malformed answers are errors, never an empty list", () => {

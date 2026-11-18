@@ -2,10 +2,12 @@ import { useState } from "react";
 import {
   CLOSERS_RETENTION_NOTE,
   CLOSERS_ROWS_NOTE,
+  CLOSERS_VIDEO_TIME_NOTE,
   canEraseCloser,
   closerName,
   closersSummaryText,
   closersTruncatedText,
+  videoClock,
 } from "../features/order-tracking/adapter";
 import { useOrderClosers } from "../features/order-tracking/useOrderClosers";
 import type { OrderCloser } from "../features/order-tracking/types";
@@ -69,6 +71,9 @@ export function OrderClosersList(props: {
         <>
           <p className="order-closers-summary">{closersSummaryText(data.summary)}</p>
           <p className="order-tracking-note">{CLOSERS_ROWS_NOTE}</p>
+          {data.closers.some((row) => row.video_offset_seconds !== null) && (
+            <p className="order-tracking-note">{CLOSERS_VIDEO_TIME_NOTE}</p>
+          )}
           {c.error && (
             <p className="order-tracking-note" role="status">
               Chưa cập nhật được danh sách.{" "}
@@ -89,6 +94,11 @@ export function OrderClosersList(props: {
                   </span>
                   <span className="order-closers-qty">SL {row.quantity}</span>
                   <time dateTime={row.closed_at}>{clock(row.closed_at)}</time>
+                  {row.video_offset_seconds !== null && (
+                    <span className="order-closers-video">
+                      Trong video {videoClock(row.video_offset_seconds)}
+                    </span>
+                  )}
                   {row.comment_text && <q className="order-closers-text">{row.comment_text}</q>}
                   <span className="order-closers-actions">
                     {row.comment_url && (

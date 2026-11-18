@@ -31,6 +31,7 @@ const row = (i: number, over: Record<string, unknown> = {}) => ({
   quantity: i,
   closed_at: "2026-11-18T03:04:05Z",
   comment_url: `https://www.facebook.com/p/1?comment_id=${i}`,
+  video_offset_seconds: i === 1 ? 24 : null,
   profile_url: `https://www.facebook.com/100${i}`,
   ...over,
 });

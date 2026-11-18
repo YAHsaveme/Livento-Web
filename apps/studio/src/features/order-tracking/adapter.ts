@@ -303,8 +303,23 @@ function parseCloser(v: unknown): OrderCloser {
     closed_at: time(o.closed_at),
     comment_url: link(o.comment_url),
     comment_text: nullable(o.comment_text, str),
+    video_offset_seconds: videoOffset(o.video_offset_seconds),
     profile_url: link(o.profile_url),
   };
+}
+
+// Purely a convenience next to the row: an unusable value hides the time, it never fails the whole list.
+function videoOffset(v: unknown): number | null {
+  return typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : null;
+}
+
+// "0:24", "12:05" or "1:02:05": the same shape Facebook shows on the replay.
+export function videoClock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
 export function parseClosers(raw: unknown): OrderClosers {
@@ -348,6 +363,10 @@ export const closersSummaryText = (s: OrderClosers["summary"]): string =>
 // rows here can be fewer than the comments counted above.
 export const CLOSERS_ROWS_NOTE =
   "Mỗi người một dòng cho mỗi sản phẩm (lấy số lượng mới nhất). Facebook ẩn người bình luận nên mỗi bình luận ẩn danh là một dòng.";
+
+// Facebook cannot open one live comment directly; on the replay its comments are listed with this video time.
+export const CLOSERS_VIDEO_TIME_NOTE =
+  "Facebook không mở thẳng tới từng bình luận của video live. Trên bản xem lại, tìm bình luận theo mốc “Trong video”.";
 
 export const closersTruncatedText = (n: number) => `Chỉ hiện ${n} người gần nhất`;
 

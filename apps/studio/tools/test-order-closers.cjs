@@ -98,6 +98,11 @@ const ROW = ".order-closers-list li";
         assert.equal(await a.getAttribute("rel"), "noopener noreferrer", `${name} rel @${label}`);
         assert.match(await a.getAttribute("href"), /^https:\/\/www\.facebook\.com\//);
       }
+      assert.equal(
+        await page.getByText("Trong video 0:24", { exact: true }).count(),
+        1,
+        "only the row with a video time shows it",
+      );
       await noOverflow("table");
       await shot("default");
 
