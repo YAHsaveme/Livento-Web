@@ -805,13 +805,13 @@ async function routeMatrix(enabled) {
             );
           }
           if (["livestream", "ai-quality", "credit-costs"].includes(view)) {
-            await state.page
-              .locator(".platform-admin__state--disabled")
-              .getByRole("heading", {
-                name: "Chức năng chưa được bật",
-                exact: true,
-              })
-              .waitFor();
+            if (view === "credit-costs")
+              await state.page.getByText("Số liệu tổng hợp ví chưa có", { exact: false }).waitFor();
+            else
+              await state.page
+                .locator(".platform-admin__state--disabled")
+                .getByRole("heading", { name: "Chức năng chưa được bật", exact: true })
+                .waitFor();
           }
           if (view === "data-quality") {
             assert.match(
@@ -890,13 +890,13 @@ async function annualRangeChecks(state) {
       false,
       "annual selection must not send the withheld legacy dashboard request",
     );
-    await page
-      .locator(".platform-admin__state--disabled")
-      .getByRole("heading", {
-        name: "Chức năng chưa được bật",
-        exact: true,
-      })
-      .waitFor();
+    if (view === "credit-costs")
+      await page.getByText("Số liệu tổng hợp ví chưa có", { exact: false }).waitFor();
+    else
+      await page
+        .locator(".platform-admin__state--disabled")
+        .getByRole("heading", { name: "Chức năng chưa được bật", exact: true })
+        .waitFor();
     assert.equal(await period.isEnabled(), true, "range remains usable without legacy data");
   }
 }

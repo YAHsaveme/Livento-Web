@@ -468,6 +468,15 @@ function annualRangeHarness(defect = "") {
         },
       };
     },
+    // The credit-costs view explains that its withheld legacy aggregate has no figures.
+    getByText: (text: string, options: { exact: boolean }) => {
+      assert.equal(text, "Số liệu tổng hợp ví chưa có");
+      assert.equal(options.exact, false);
+      return {
+        waitFor: async () =>
+          assert.equal(context.activeView, "credit-costs", "withheld note belongs to credit costs"),
+      };
+    },
     getByRole: (role: string, options: { name: string; exact: boolean }) => {
       assert.equal(role, "combobox");
       assert.equal(options.name, "Khoảng thời gian");

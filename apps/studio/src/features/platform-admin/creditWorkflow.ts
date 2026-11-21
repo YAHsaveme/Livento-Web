@@ -48,11 +48,12 @@ const scopeChanged =
 // Local precondition codes only; backend messages are never rendered.
 const localFailures: Record<string, string> = {
   CREDIT_REVIEW_REQUIRED:
-    "Đọc số dư tenant trước khi tạo nháp; không tạo nháp khi đang có lệnh chưa xác định.",
+    "Đọc số dư của không gian làm việc trước khi tạo nháp; không tạo nháp khi đang có lệnh chưa xác định.",
   CREDIT_CONFIRMATION_REQUIRED: "Đánh dấu xác nhận; chỉ lệnh ở trạng thái nháp mới được gửi cấp.",
   CREDIT_RECONCILE_UNAVAILABLE:
     "Chỉ đối soát lệnh đang gửi hoặc chờ đối soát. Đọc lại trạng thái lệnh trước.",
-  CREDIT_COMMAND_REQUIRED: "Chưa có lệnh để đọc lại. Tra cứu tenant và tạo nháp trước.",
+  CREDIT_COMMAND_REQUIRED:
+    "Chưa có lệnh để đọc lại. Tra cứu không gian làm việc và tạo nháp trước.",
   CREDIT_COMMAND_UNRESOLVED:
     "Đang có lệnh chưa xác định. Đọc lại trạng thái lệnh hoặc dùng khôi phục cục bộ trước khi tra cứu lại.",
   CREDIT_SESSION_CHANGED:
@@ -68,7 +69,7 @@ const localFailure = (error: unknown) =>
 export function creditActionError(error: unknown): string {
   return (
     localFailure(error) ??
-    "Kiểm tra mã doanh nghiệp (UUID), số lượng nguyên dương, hạn (nếu có) và lý do từ 3–64 ký tự."
+    "Kiểm tra không gian làm việc, số lượng nguyên dương, hạn (nếu có) và lý do từ 3–64 ký tự."
   );
 }
 export function creditFailure(error: unknown): string {
@@ -79,10 +80,11 @@ export function creditFailure(error: unknown): string {
   if (code === "TRIAL_ALREADY_GRANTED")
     return 'Khách này đã được cấp dùng thử trước đó. Nếu vẫn muốn cấp, đánh dấu "Xác nhận cấp dùng thử trùng" rồi tạo lại.';
   if (status === 401 || status === 403) return "Bạn không có quyền thực hiện thao tác này.";
-  if (status === 404) return "Chức năng chưa khả dụng hoặc không tìm thấy bản ghi.";
+  if (status === 404)
+    return "Không tìm thấy không gian làm việc hoặc bản ghi này, hoặc chức năng chưa khả dụng.";
   if (status === 429) return "Đã đạt giới hạn thao tác. Vui lòng chờ trước khi thử lại thủ công.";
   if (status === 400)
-    return "Kiểm tra mã doanh nghiệp, số lượng (không vượt giới hạn tối đa) và lý do (3–64 ký tự).";
+    return "Kiểm tra không gian làm việc, số lượng (không vượt giới hạn tối đa) và lý do (3–64 ký tự).";
   if (status === 409) return "Trạng thái lệnh đã thay đổi. Đọc lại trạng thái trước khi thao tác.";
   return "Dịch vụ chưa khả dụng. Kết quả ghi có thể chưa xác định; đọc lại trạng thái lệnh, không tạo cấp phát trùng.";
 }

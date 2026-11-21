@@ -259,7 +259,9 @@ const notMocked = JSON.stringify({ error: { code: "NOT_MOCKED" } });
               await shot("media-order-detail");
             }
             if (view === "credit-costs") {
-              await page.getByLabel(/Mã doanh nghiệp/).fill("71000000-0000-4000-8000-000000000001");
+              await page
+                .getByLabel("Không gian làm việc", { exact: true })
+                .fill("71000000-0000-4000-8000-000000000001");
               await page.getByRole("button", { name: /Đọc số dư/ }).click();
               await page.waitForTimeout(1200);
               await shot("wallet-read");
