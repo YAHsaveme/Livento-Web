@@ -48,11 +48,12 @@ const scopeChanged =
 // Local precondition codes only; backend messages are never rendered.
 const localFailures: Record<string, string> = {
   CREDIT_REVIEW_REQUIRED:
-    "Đọc số dư tenant trước khi tạo nháp; không tạo nháp khi đang có lệnh chưa xác định.",
+    "Đọc số dư của không gian làm việc trước khi tạo nháp; không tạo nháp khi đang có lệnh chưa xác định.",
   CREDIT_CONFIRMATION_REQUIRED: "Đánh dấu xác nhận; chỉ lệnh ở trạng thái nháp mới được gửi cấp.",
   CREDIT_RECONCILE_UNAVAILABLE:
     "Chỉ đối soát lệnh đang gửi hoặc chờ đối soát. Đọc lại trạng thái lệnh trước.",
-  CREDIT_COMMAND_REQUIRED: "Chưa có lệnh để đọc lại. Tra cứu tenant và tạo nháp trước.",
+  CREDIT_COMMAND_REQUIRED:
+    "Chưa có lệnh để đọc lại. Tra cứu không gian làm việc và tạo nháp trước.",
   CREDIT_COMMAND_UNRESOLVED:
     "Đang có lệnh chưa xác định. Đọc lại trạng thái lệnh hoặc dùng khôi phục cục bộ trước khi tra cứu lại.",
   CREDIT_SESSION_CHANGED:
