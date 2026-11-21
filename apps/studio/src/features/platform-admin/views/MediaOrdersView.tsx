@@ -500,6 +500,13 @@ function MediaOrderDetail({
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
+      // Escape inside a text field belongs to the field: closing here would discard what is being typed.
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || /^(TEXTAREA|INPUT|SELECT)$/.test(target.tagName))
+      )
+        return;
       event.preventDefault();
       onClose();
     }

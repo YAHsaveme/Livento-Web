@@ -1316,8 +1316,31 @@ function navigationKeyboardHarness(phone: boolean, defect = "") {
   assert.match(navigation, /aria-label="Đóng menu quản trị"/);
   assert.match(dashboard, /aria-label="Mở menu quản trị"/);
   const destinations = [...navigation.matchAll(/^ {2}\["([^"]+)",/gm)].map((match) => match[1]);
-  assert.equal(destinations.length, 23, "the 23 view ids stay reachable");
-  assert.ok(destinations.includes("media-orders") && destinations.includes("overview"));
+  assert.deepEqual(destinations, [
+    "overview",
+    "revenue",
+    "media-orders",
+    "plans",
+    "users",
+    "merchants",
+    "customer-care",
+    "web-analytics",
+    "studio-usage",
+    "geography",
+    "livestream",
+    "ai-quality",
+    "live-sessions",
+    "tts-endpoint",
+    "notifications",
+    "credit-costs",
+    "cost-tenants",
+    "avatars",
+    "account",
+    "authoring-settings",
+    "data-quality",
+    "audit-security",
+    "audit-rows",
+  ]);
   assert.match(navigation, /items\.some\(\(\[included\]\) => included === id\)/);
   assert.match(
     dashboard,
@@ -1582,4 +1605,15 @@ test("M8 fixture truth preserves absent denominators, partial evidence and one s
       /INVALID_RESPONSE/,
     );
   }
+});
+
+test("order drawer Escape never closes while the operator types in a text field", () => {
+  const view = readFileSync(
+    new URL("../src/features/platform-admin/views/MediaOrdersView.tsx", import.meta.url),
+    "utf8",
+  );
+  const handler = view.slice(view.indexOf('event.key !== "Escape"'), view.indexOf("onClose();"));
+  assert.match(handler, /TEXTAREA\|INPUT\|SELECT/);
+  assert.match(handler, /isContentEditable/);
+  assert.ok(handler.indexOf("TEXTAREA") < handler.indexOf("preventDefault"));
 });

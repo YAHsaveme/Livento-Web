@@ -105,6 +105,9 @@ test("preview shows a disabled, explained sign-out button instead of hiding it",
   );
   assert.doesNotMatch(dashboard, /hidden=\{mock\}/);
   assert.match(dashboard, /disabled=\{mock\}/);
-  assert.match(dashboard, /title=\{mock \? "Chế độ xem thử không có phiên quản trị thật để đăng xuất" : undefined\}/);
+  assert.match(
+    dashboard,
+    /title=\{mock \? "Chế độ xem thử không có phiên quản trị thật để đăng xuất" : undefined\}/,
+  );
   assert.match(dashboard, /if \(mock\) return;/);
 });
