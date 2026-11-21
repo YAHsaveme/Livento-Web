@@ -194,3 +194,94 @@
   font-size: 14px;
   line-height: 1.5;
 }
+
+.studio-account-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 16px;
+}
+
+.studio-account-strip .account-controls--topbar label {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.studio-account-strip .account-controls--sidebar,
+.studio-gate .account-controls--sidebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-width: 0;
+}
+
+.studio-account-strip .sidebar-account-card,
+.studio-gate .sidebar-account-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.studio-account-strip .sidebar-account-avatar,
+.studio-gate .sidebar-account-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.studio-account-strip .sidebar-account-copy,
+.studio-gate .sidebar-account-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.studio-account-strip .sidebar-account-logout,
+.studio-gate .sidebar-account-logout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+@media (max-width: 700px) {
+  .studio-account-strip > .account-controls,
+  .studio-account-strip .account-controls--topbar select {
+    width: 100%;
+  }
+  .studio-account-strip .account-controls--topbar select,
+  .studio-gate button,
+  .studio-gate a {
+    min-height: 44px;
+  }
+  .studio-gate a {
+    display: inline-flex;
+    align-items: center;
+  }
+  .studio-gate section > div {
+    flex-wrap: wrap;
+  }
+  .studio-gate .button-row button,
+  .studio-gate form button[type="submit"] {
+    width: 100%;
+  }
+  .studio-gate .account-controls--sidebar {
+    gap: 8px 16px;
+  }
+}

@@ -265,3 +265,30 @@ export function noRegenerateNote(part: MerchantScriptPart | undefined): string {
 }
 
 export const REGENERATE_UNAVAILABLE = "Chưa tạo lại được phần này. Bạn có thể sửa trực tiếp.";
+
+export interface RegenerateGate {
+  canOperate: boolean;
+  approved: boolean;
+  rewriting: boolean;
+  busy: boolean;
+  remaining?: number;
+  limit?: number;
+  failureLimit?: boolean;
+}
+
+// Why "Tạo lại phần này" cannot be pressed (or how many tries are left). Empty = nothing to say.
+// A disabled button with no reason made the owner press it again and again.
+export function regenerateReason(gate: RegenerateGate): string {
+  if (gate.approved) return "Phần này đã chốt nên không tạo lại được. Hãy bỏ chốt kịch bản để sửa.";
+  if (!gate.canOperate) return "Bạn chưa có quyền tạo lại phần này.";
+  if (gate.rewriting) return "Đang có một lượt tạo lại chạy. Chờ xong rồi bấm lại.";
+  if (gate.busy) return "Đang có thao tác khác chạy. Chờ xong rồi bấm lại.";
+  if (gate.failureLimit)
+    return "Phần này đã thử lại nhiều lần mà chưa được. Bạn không bị tính lượt. Hãy sửa tay phần kịch bản hoặc liên hệ hỗ trợ.";
+  const left = gate.remaining === undefined ? undefined : Math.max(0, gate.remaining);
+  const total = gate.limit === undefined ? "" : `/${gate.limit}`;
+  if (left === 0)
+    return `Đã dùng hết lượt AI soạn lại từng phần của phiên này (0${total}). Bạn có thể sửa trực tiếp.`;
+  if (left !== undefined) return `Còn ${left}${total} lượt soạn lại từng phần.`;
+  return "";
+}

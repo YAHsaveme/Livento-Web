@@ -1,0 +1,350 @@
+/* Bước 2 "Nội dung phiên": one calm column (media composer is hidden, see constants/uiFeatures.ts).
+   Spacing scale 8/12/16/24; readable text >= 12px; tap targets >= 44px on phones. */
+.studio-editor {
+  min-height: 0;
+}
+
+.studio-editor-header > div > span {
+  font-size: 12px;
+}
+
+.studio-editor-header h1 {
+  font-size: 20px;
+}
+
+.studio-editor-header small {
+  color: var(--studio-muted);
+  font-size: 12px;
+}
+
+.studio-project-title > span {
+  font-size: 12px;
+}
+
+.studio-project-title input,
+.studio-editor-header .studio-secondary-button {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.studio-editor-dirty {
+  margin: 0;
+  padding: 8px 20px;
+  color: var(--studio-muted);
+  border-bottom: 1px solid var(--studio-line);
+  font-size: 12px;
+}
+
+.studio-editor-workspace.is-simple {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 760px;
+  min-height: 0;
+  margin: 0 auto;
+  padding: 24px 20px 8px;
+}
+
+.is-simple > .studio-editor-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: none;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+}
+
+.is-simple > .studio-editor-preview-column {
+  padding: 0;
+  background: transparent;
+}
+
+/* Cards: same border, radius and padding for products, voice and canvas. */
+.is-simple .session-products-summary,
+.is-simple .session-backdrop,
+.is-simple .session-object-editor,
+.is-simple .studio-voice-panel,
+.is-simple .studio-canvas-toolbar {
+  width: 100%;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--studio-line);
+  border-radius: 12px;
+  background: #071831;
+}
+
+.is-simple .studio-canvas-toolbar {
+  gap: 12px;
+}
+
+.is-simple .studio-canvas-toolbar strong,
+.is-simple .session-products-head strong,
+.is-simple .studio-voice-panel strong {
+  font-size: 14px;
+}
+
+.is-simple .studio-canvas-toolbar small,
+.is-simple .session-products-summary small,
+.is-simple .studio-voice-panel small,
+.is-simple .studio-voice-panel label span,
+.is-simple .studio-voice-panel button,
+.is-simple .studio-voice-panel summary {
+  font-size: 12px;
+}
+
+.is-simple .session-products-summary {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.is-simple .session-products-summary ol {
+  margin: 0;
+}
+
+.is-simple .studio-canvas-toolbar button {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+/* Hình nền và lớp phủ: preview on the left, text and buttons on the right; stacks on phones. */
+.session-backdrop {
+  display: grid;
+  gap: 16px;
+}
+
+.session-backdrop-head {
+  display: grid;
+  gap: 4px;
+}
+
+.session-backdrop-head strong,
+.session-backdrop-body > strong {
+  font-size: 14px;
+}
+
+.session-backdrop small {
+  color: var(--studio-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.session-backdrop-slot {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--studio-line);
+}
+
+.session-backdrop-preview {
+  display: grid;
+  flex: 0 0 72px;
+  place-items: center;
+  width: 72px;
+  height: 128px;
+  overflow: hidden;
+  color: var(--studio-muted);
+  border: 1px solid var(--studio-line);
+  border-radius: 8px;
+  background: #0b1220;
+}
+
+/* Checkerboard so a transparent PNG reads as transparent, not as a black box. */
+.session-backdrop-preview.is-overlay {
+  background: repeating-conic-gradient(#1a2740 0 25%, #0b1220 0 50%) 0 / 16px 16px;
+}
+
+.session-backdrop-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.session-backdrop-body {
+  display: grid;
+  flex: 1 1 0;
+  gap: 6px;
+  min-width: 0;
+}
+
+.session-backdrop-state {
+  overflow-wrap: anywhere;
+}
+
+.session-backdrop-actions,
+.stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.session-backdrop-actions button,
+.stage-actions button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.session-backdrop-remove {
+  color: #ff9da9;
+  border: 1px solid rgba(239, 79, 104, 0.25);
+  border-radius: 7px;
+  background: rgba(239, 79, 104, 0.04);
+}
+
+.session-backdrop small.session-backdrop-error {
+  color: #ffb4b4;
+}
+
+.session-backdrop-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.session-backdrop-picker button {
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--studio-line);
+  border-radius: 8px;
+  background: #0b1220;
+}
+
+.session-backdrop-picker button[aria-pressed="true"] {
+  border-color: var(--studio-cyan);
+}
+
+.session-backdrop-picker img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 420px) {
+  .session-backdrop-slot {
+    flex-direction: column;
+  }
+
+  .session-backdrop-preview {
+    flex-basis: auto;
+  }
+}
+
+.studio-editor .merchant-script {
+  max-width: 760px;
+  margin: 8px auto 24px;
+  padding: 16px;
+}
+
+.studio-editor .merchant-script > strong {
+  font-size: 16px;
+}
+
+.studio-editor .merchant-script :is(p, li) {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.studio-editor .merchant-script .studio-step-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.studio-editor .merchant-script .studio-step-footer > button {
+  flex: 1 1 180px;
+  min-height: 44px;
+}
+
+.studio-editor-footer {
+  gap: 12px 16px;
+}
+
+.studio-editor-readiness > span {
+  font-size: 12px;
+}
+
+.studio-editor-footer .studio-primary-button {
+  min-height: 48px;
+}
+
+@media (max-width: 700px) {
+  .studio-editor-workspace.is-simple {
+    padding: 16px 12px 4px;
+  }
+
+  .studio-editor-header {
+    padding: 12px;
+  }
+
+  .studio-editor-header .studio-secondary-button {
+    min-width: 76px;
+  }
+
+  .studio-editor .merchant-script {
+    margin: 4px 12px 16px;
+  }
+
+  .is-simple .studio-canvas-toolbar > div:last-child button {
+    min-height: 44px;
+  }
+
+  .is-simple .studio-voice-panel :is(button, summary, select, input) {
+    min-height: 44px;
+  }
+
+  .is-simple .studio-voice-panel .studio-icon-button {
+    min-width: 44px;
+  }
+
+  .is-simple .session-products-actions button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .is-simple .session-products-summary :is(button, a) {
+    min-height: 44px;
+  }
+
+  .studio-editor .merchant-script .studio-step-footer > button {
+    flex-basis: 100%;
+  }
+}
+
+.is-simple
+  .studio-voice-panel
+  :is(.studio-voice-status, [class*="studio-voice-"] span, [class*="studio-voice-"] small) {
+  font-size: 12px;
+}
+
+.is-simple > .studio-editor-inspector,
+.is-simple > .studio-editor-preview-column {
+  order: 0;
+  align-self: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.is-simple .session-products-list li strong {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.studio-editor .merchant-script {
+  max-width: 720px;
+}

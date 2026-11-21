@@ -13,6 +13,7 @@ import {
   splitParts,
   scriptBlocks,
   blockNeedsConfirmation,
+  pasteIntoBlocks,
   type ScriptBlock,
 } from "../../features/studio-actions/scriptParts";
 import type {
@@ -20,10 +21,12 @@ import type {
   MerchantPreparation,
   MerchantScriptPart,
   PartNeedsIntent,
+  PartFailed,
   ScriptGeneration,
 } from "../../types";
 import { StatusPill } from "../common";
-import { scriptGateMessage } from "../../features/studio-actions/scriptGateMessages";
+import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
+import { gateViolationView } from "../../features/studio-actions/scriptGateMessages";
 import { PART_REPAIR_FAILED } from "../../features/studio-actions/partRepairMessages";
 import {
   BULK_APPROVE_LABEL,
@@ -47,6 +50,7 @@ import {
   canRegenerate,
   noRegenerateNote,
   REGENERATE_UNAVAILABLE,
+  regenerateReason,
   reconcileBlocks,
   adoptSavedIds,
   sentSnapshot,
@@ -88,6 +92,12 @@ const originOf = (block: ScriptBlock): ScriptDraftOrigin =>
 
 const MAX_PARTS = 200;
 
+const retryCountKey = (
+  productID: string,
+  block: ScriptBlock,
+  serverPart: MerchantScriptPart | undefined,
+) => `${productID}:${serverPart?.part_id || block.segmentIndex}`;
+
 const swap = (items: ScriptBlock[], a: number, b: number) => {
   const next = [...items];
   [next[a], next[b]] = [next[b], next[a]];
@@ -120,7 +130,9 @@ export function MerchantScriptReview({
   tenantID,
   sessionID,
   preparation,
-  runtimeActive,
+  canAuthor,
+  hasRuntime,
+  blockReason,
   canOperate,
   busy,
   onCreate,
@@ -136,7 +148,13 @@ export function MerchantScriptReview({
   tenantID: string;
   sessionID: string;
   preparation: MerchantPreparation | null;
-  runtimeActive: boolean;
+  // The script may be written now (script-first: any stream that can still go live; else avatar running).
+  canAuthor: boolean;
+  // An avatar session exists, so "Dùng cho phiên phát" can bind by hand. Without one the server binds
+  // the approved script when the avatar connects.
+  hasRuntime: boolean;
+  // Why writing is held (e.g. the product list is not saved yet); undefined when nothing holds it.
+  blockReason?: string;
   canOperate: boolean;
   busy: boolean;
   onCreate: () => Promise<void>;
@@ -146,7 +164,7 @@ export function MerchantScriptReview({
     versionID: string,
     intent?: "recap" | "intro",
     partID?: string,
-  ) => Promise<MerchantPreparation | PartNeedsIntent | null>;
+  ) => Promise<MerchantPreparation | PartNeedsIntent | PartFailed | null>;
   onGenerate: (
     hasPreparation: boolean,
     onProgress: (generation: ScriptGeneration) => void,
@@ -159,6 +177,7 @@ export function MerchantScriptReview({
   onBind: () => Promise<void>;
 }) {
   const [parts, setParts] = useState<Record<string, ScriptBlock[]>>({});
+  const [retryCounts, setRetryCounts] = useState<Record<string, number>>({});
   const [facts, setFacts] = useState<Record<string, Fact>>({});
   const [progress, setProgress] = useState<ScriptGeneration | null>(null);
   // Bumped to re-read the parts from the preparation after a successful generation.
@@ -183,6 +202,8 @@ export function MerchantScriptReview({
   // The part whose purpose (recap or intro) the owner is asked to choose.
   const [intentFor, setIntentFor] = useState("");
   const [rewriting, setRewriting] = useState(false);
+  const [failureLimitScope, setFailureLimitScope] = useState("");
+  const failureLimit = failureLimitScope === scope;
   // A second click in the same tick must not start a second rewrite.
   const rewritingNow = useRef(false);
 
@@ -190,6 +211,7 @@ export function MerchantScriptReview({
     touched.current = new Set<string>();
     flaggedAtLoad.current = {};
     setParts({});
+    setRetryCounts({});
     setProgress(null);
     setPartNotice("");
     setPartTarget("");
@@ -207,10 +229,10 @@ export function MerchantScriptReview({
 
   // After a reload, pick up a generation that is still running (progress and stop come back).
   useEffect(() => {
-    if (!runtimeActive) return;
+    if (!canAuthor) return;
     void onResume(setProgress);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tenantID, sessionID, runtimeActive]);
+  }, [tenantID, sessionID, canAuthor]);
 
   useEffect(() => {
     if (!productKey) return;
@@ -298,6 +320,29 @@ export function MerchantScriptReview({
     });
   }, [preparation, scope, syncTick]);
 
+  useEffect(() => {
+    setRetryCounts((current) => {
+      const next: Record<string, number> = {};
+      for (const [productID, blocks] of Object.entries(parts)) {
+        const item = preparation?.items[productID];
+        if (!item || item.state === "APPROVED") continue;
+        for (const block of blocks) {
+          if (block.segmentIndex === undefined) continue;
+          const serverPart = serverPartFor(block, item.current_version?.parts);
+          const key = retryCountKey(productID, block, serverPart);
+          const flagged =
+            (item.state === "GATE_FAILED" &&
+              item.gate?.violations?.some(
+                (violation) => violation.segment_index === block.segmentIndex,
+              )) ||
+            partStatus(block, serverPart).kind === "attention";
+          if (flagged && current[key]) next[key] = current[key];
+        }
+      }
+      return Object.keys(current).length === Object.keys(next).length ? current : next;
+    });
+  }, [parts, preparation]);
+
   // The Runtime only writes parts for products that have no text yet. To replace existing text the
   // preparation is started over, so the new script is written for every product.
   const hasText = Object.values(parts).some(
@@ -364,6 +409,10 @@ export function MerchantScriptReview({
     setIntentFor("");
     setPartNotice("Đang tạo lại phần này. Các phần còn lại được giữ.");
     try {
+      if (!intent) {
+        const key = retryCountKey(productID, block, before);
+        setRetryCounts((current) => ({ ...current, [key]: (current[key] || 0) + 1 }));
+      }
       const next = await onRegeneratePart(
         productID,
         block.segmentIndex,
@@ -372,6 +421,12 @@ export function MerchantScriptReview({
         block.partId,
       );
       if (currentScope.current !== capturedScope) return;
+      if (next && "failed" in next) {
+        // The real reason (rejected by the checks, no tries left...), not the generic line.
+        setPartNotice(next.failed);
+        if (next.limitReached) setFailureLimitScope(scope);
+        return;
+      }
       if (next && "needs_intent" in next) {
         // An older part has no saved purpose: ask once. If it still cannot be rewritten after the
         // owner chose, say so instead of asking again.
@@ -453,24 +508,28 @@ export function MerchantScriptReview({
           <p role="status">
             Còn {progress.remaining_generations}/{progress.generation_limit} lượt soạn toàn bộ
             {progress.remaining_part_generations !== undefined
-              ? ` · ${progress.remaining_part_generations} lượt soạn lại từng phần`
+              ? ` · ${Math.max(0, progress.remaining_part_generations)} lượt soạn lại từng phần`
               : ""}
             .
             {progress.target_duration_s
-              ? ` Tối đa khoảng ${Math.round(progress.target_duration_s / 60)} phút/sản phẩm. Sản phẩm ít thông tin sẽ được viết ngắn hơn.`
+              ? ` Mỗi sản phẩm tối đa khoảng ${Math.round(progress.target_duration_s / 60)} phút.`
               : ""}
           </p>
         )}
         <p>
-          Người dẫn AI nói theo kịch bản bạn đã duyệt. Khi trả lời bình luận, Người dẫn AI chỉ dùng
-          các câu thông tin sản phẩm bạn đã duyệt.
+          Người dẫn AI nói theo kịch bản bạn duyệt. Khi trả lời bình luận, chỉ dùng thông tin sản
+          phẩm đã duyệt.
         </p>
-        {runtimeActive ? (
+        {canAuthor ? (
           <>
+            {blockReason && (
+              <p className="merchant-script-next" role="status">
+                {blockReason}
+              </p>
+            )}
             <p className="merchant-script-next" role="status">
-              <b>Bước tiếp theo:</b> bấm “AI soạn kịch bản”. AI sẽ viết sẵn cả buổi live theo từng
-              phần: mở đầu, giới thiệu từng sản phẩm, chuyển tiếp và lời kết. Bạn đọc lại, sửa theo
-              ý mình rồi duyệt.
+              <b>Bước tiếp theo:</b> bấm “AI soạn kịch bản” để AI viết cả buổi live. Bạn đọc, sửa
+              rồi duyệt.
             </p>
             {busy && <p role="status">{progressLine}</p>}
             {generating && (
@@ -487,7 +546,13 @@ export function MerchantScriptReview({
                 type="button"
                 className="studio-primary-button"
                 onClick={() => void generate()}
-                disabled={!canOperate || busy || rewriting || progress?.remaining_generations === 0}
+                disabled={
+                  !canOperate ||
+                  busy ||
+                  rewriting ||
+                  Boolean(blockReason) ||
+                  progress?.remaining_generations === 0
+                }
               >
                 AI soạn kịch bản
               </button>
@@ -495,7 +560,7 @@ export function MerchantScriptReview({
                 type="button"
                 className="studio-secondary-button"
                 onClick={() => void onCreate()}
-                disabled={!canOperate || busy || rewriting}
+                disabled={!canOperate || busy || rewriting || Boolean(blockReason)}
               >
                 Tôi tự viết kịch bản
               </button>
@@ -503,8 +568,8 @@ export function MerchantScriptReview({
           </>
         ) : (
           <p className="merchant-script-next" role="status">
-            <b>Bước tiếp theo:</b> chọn sản phẩm của phiên, rồi bấm “Bắt đầu chuẩn bị” ở cuối trang.
-            Sau đó bạn sẽ soạn kịch bản ngay tại khung này.
+            <b>Bước tiếp theo:</b> chọn sản phẩm, rồi bấm “Bắt đầu chuẩn bị” ở cuối trang. Sau đó
+            bạn soạn kịch bản tại đây.
           </p>
         )}
       </section>
@@ -560,8 +625,13 @@ export function MerchantScriptReview({
     : null;
   const jumpToPart = (productID: string, partIndex: number) => {
     const heading = document.getElementById(`script-part-${productID}-${partIndex}`);
-    heading?.scrollIntoView({ block: "center" });
-    heading?.focus();
+    const group = heading?.closest("details");
+    if (group) group.open = true;
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({
+      block: "center",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    });
   };
   const openIDs = productIDs.filter((id) => preparation.items[id]?.state !== "APPROVED");
   const approvalInfo = productIDs.map((id) =>
@@ -579,14 +649,16 @@ export function MerchantScriptReview({
     bulk && bulk.productIDs.length > 0 && bulk.heldProducts > 0 && !allApproved,
   );
   const nextStep = allApproved
-    ? "Kịch bản đã duyệt. Bấm “Dùng cho phiên phát” để Người dẫn AI nói theo kịch bản này."
+    ? hasRuntime
+      ? "Đã duyệt. Bấm “Dùng cho phiên phát”."
+      : "Đã duyệt xong. Bạn bấm Tiếp tục; kịch bản tự gắn vào phiên khi kết nối avatar."
     : empty.length > 0
-      ? "Có sản phẩm chưa có lời. Bấm “AI soạn kịch bản” hoặc tự viết vào ô bên dưới."
+      ? "Có sản phẩm chưa có lời. Bấm “AI soạn kịch bản” hoặc tự viết bên dưới."
       : dirty
         ? "Bạn vừa sửa. Bấm “Kiểm tra” để lưu và kiểm tra lại."
         : reviewable.length === productIDs.length
-          ? "Đã qua kiểm tra. Đọc lại một lượt rồi bấm “Duyệt”."
-          : "Đọc từng phần bên dưới, sửa nếu muốn, rồi bấm “Kiểm tra”.";
+          ? "Đã qua kiểm tra. Đọc lại rồi bấm “Duyệt”."
+          : "Đọc từng phần, sửa nếu muốn, rồi bấm “Kiểm tra”.";
   const save = (changed: MerchantDraftInput[]) => {
     for (const draft of changed)
       sent.current[draft.product_id] = {
@@ -629,11 +701,11 @@ export function MerchantScriptReview({
         <p role="status">
           Còn {progress.remaining_generations}/{progress.generation_limit} lượt soạn toàn bộ
           {progress.remaining_part_generations !== undefined
-            ? ` · ${progress.remaining_part_generations} lượt soạn lại từng phần`
+            ? ` · ${Math.max(0, progress.remaining_part_generations)} lượt soạn lại từng phần`
             : ""}
           .
           {progress.target_duration_s
-            ? ` Tối đa khoảng ${Math.round(progress.target_duration_s / 60)} phút/sản phẩm. Sản phẩm ít thông tin sẽ được viết ngắn hơn.`
+            ? ` Mỗi sản phẩm tối đa khoảng ${Math.round(progress.target_duration_s / 60)} phút.`
             : ""}
         </p>
       )}
@@ -681,23 +753,27 @@ export function MerchantScriptReview({
         >
           Ước tính Người dẫn AI nói khoảng <b>{spokenMinutes} phút</b>.
           {spokenMinutes >= SPOKEN_WARNING_MINUTES
-            ? ` Người dẫn AI chỉ phát được tối đa khoảng ${AVATAR_SESSION_LIMIT_MINUTES} phút kể từ lúc bấm “Bắt đầu chuẩn bị”, nên kịch bản này có thể bị ngắt giữa chừng. Hãy rút bớt sản phẩm hoặc câu chữ, và duyệt xong kịch bản rồi mới bấm bắt đầu chuẩn bị.`
+            ? ` Người dẫn AI chỉ phát tối đa khoảng ${AVATAR_SESSION_LIMIT_MINUTES} phút kể từ lúc bấm “${SCRIPT_FIRST_FLOW ? "Kết nối avatar" : "Bắt đầu chuẩn bị"}”, nên kịch bản có thể bị ngắt giữa chừng. ${SCRIPT_FIRST_FLOW ? "Hãy rút gọn kịch bản." : "Hãy rút gọn, duyệt xong rồi mới bắt đầu chuẩn bị."}`
             : ""}
         </p>
       ) : null}
       <ol className="merchant-script-steps">
         <li>
-          Kịch bản gồm nhiều phần, Người dẫn AI nói lần lượt từ trên xuống: mở đầu, từng sản phẩm,
-          lời kết. Bạn sửa, thêm, xóa hoặc đổi thứ tự các phần.
+          Kịch bản gồm nhiều phần, đọc lần lượt từ trên xuống. Bạn có thể sửa, thêm, xóa hoặc đổi
+          thứ tự.
         </li>
         <li>
-          Bấm <b>Kiểm tra</b>: hệ thống lưu lại và kiểm tra độ dài, lặp từ, câu mâu thuẫn, cũng như
-          giá, giảm giá và thông tin so với dữ liệu sản phẩm đã duyệt. Kiểm tra tự động có thể sót,
-          nên bạn vẫn cần đọc lại và chốt. Tên từng phần (mở đầu, giới thiệu, lời kết…) chỉ là gợi ý
-          theo vị trí.
+          Bấm <b>Kiểm tra</b> để lưu và soát độ dài, lặp từ, mâu thuẫn, giá so với dữ liệu đã duyệt.
+          Máy có thể sót, nên hãy tự đọc lại.
         </li>
         <li>
-          Bấm <b>Duyệt</b> khi đồng ý, rồi <b>Dùng cho phiên phát</b>.
+          Bấm <b>Duyệt</b> khi đồng ý
+          {hasRuntime ? (
+            <>
+              , rồi <b>Dùng cho phiên phát</b>
+            </>
+          ) : null}
+          .
         </li>
       </ol>
       {approved.length === 0 && (
@@ -709,7 +785,7 @@ export function MerchantScriptReview({
               if (
                 productIDs.every((id) => !textOf(id)) ||
                 window.confirm(
-                  "AI sẽ viết lại toàn bộ kịch bản và thay các phần đang có, kể cả phần bạn đã sửa. Nếu AI không soạn được, lời hiện tại vẫn được giữ trên màn hình để bạn lưu lại. Tiếp tục?",
+                  "AI sẽ viết lại toàn bộ và thay cả phần bạn đã sửa. Nếu AI không soạn được, lời hiện tại vẫn được giữ. Tiếp tục?",
                 )
               )
                 void generate();
@@ -736,6 +812,27 @@ export function MerchantScriptReview({
         const fact = facts[productID];
         const violations = item?.gate?.violations || [];
         const list = parts[productID]?.length ? parts[productID] : [{ text: "" }];
+        const failedViolations = state === "GATE_FAILED" ? violations : [];
+        const partViolations = (block: ScriptBlock) =>
+          block.segmentIndex === undefined
+            ? []
+            : failedViolations.filter(
+                (violation) => violation.segment_index === block.segmentIndex,
+              );
+        const generalViolations = failedViolations.filter(
+          (violation) =>
+            violation.segment_index == null ||
+            !list.some((block) => block.segmentIndex === violation.segment_index),
+        );
+        const failedPartIndexes = list.flatMap((block, index) =>
+          partViolations(block).length > 0 ? [index] : [],
+        );
+        const headingFor = (index: number) =>
+          partHeading(
+            index + 1,
+            partLabel(productIndex, productIDs.length, index, list.length),
+            list.length <= 1,
+          );
         const locked = !canOperate || busy || rewriting || state === "APPROVED";
         const serverParts = item?.current_version?.parts;
         if (
@@ -759,11 +856,12 @@ export function MerchantScriptReview({
           const status: PartStatus =
             state === "APPROVED" && raw.kind === "attention" ? { kind: "original" } : raw;
           const headingID = `script-part-${productID}-${partIndex}`;
-          const heading = partHeading(
-            partIndex + 1,
-            partLabel(productIndex, productIDs.length, partIndex, list.length),
-            list.length <= 1,
-          );
+          const heading = headingFor(partIndex);
+          const localViolations = partViolations(block);
+          const violationID = `violations-${productID}-${partIndex}`;
+          const retryKey = retryCountKey(productID, block, serverPart);
+          const retries = retryCounts[retryKey] || 0;
+          const stillFlagged = localViolations.length > 0 || status.kind === "attention";
           const targetBusy = rewriting && partTarget === `${productID}:${block.segmentIndex}`;
           return (
             <div
@@ -778,6 +876,9 @@ export function MerchantScriptReview({
                   {heading}
                 </h4>
                 <PartBadge status={status} />
+                {localViolations.length > 0 && (
+                  <span className="merchant-script-part-fix">Cần sửa</span>
+                )}
               </div>
               {status.kind === "attention" && (
                 <div className="merchant-script-part-note">
@@ -800,23 +901,61 @@ export function MerchantScriptReview({
                 <textarea
                   value={block.text}
                   rows={Math.min(12, Math.max(4, block.text.split("\n").length + 2))}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    setRetryCounts((current) => {
+                      if (!current[retryKey]) return current;
+                      const next = { ...current };
+                      delete next[retryKey];
+                      return next;
+                    });
                     edit(productID, (current) => {
                       const next = [...current];
                       next[partIndex] = { ...next[partIndex], text: event.target.value };
                       return next;
-                    })
-                  }
-                  aria-invalid={state === "GATE_FAILED" || undefined}
+                    });
+                  }}
+                  onPaste={(event) => {
+                    const box = event.currentTarget;
+                    const result = pasteIntoBlocks(
+                      list,
+                      partIndex,
+                      { start: box.selectionStart, end: box.selectionEnd },
+                      event.clipboardData.getData("text"),
+                      newLocalKey,
+                    );
+                    if (!result) return;
+                    event.preventDefault();
+                    edit(productID, () => result.blocks);
+                  }}
+                  aria-invalid={localViolations.length > 0 || undefined}
                   aria-busy={targetBusy || undefined}
-                  aria-describedby={
-                    state === "GATE_FAILED" && violations.length > 0
-                      ? `violations-${productID}`
-                      : undefined
-                  }
+                  aria-describedby={localViolations.length > 0 ? violationID : undefined}
                   disabled={locked}
                 />
               </label>
+              {localViolations.length > 0 && (
+                <ul className="merchant-script-part-violations" role="alert" id={violationID}>
+                  {localViolations.map((violation, index) => {
+                    const view = gateViolationView(violation);
+                    return (
+                      <li key={index}>
+                        {view.text}
+                        {view.snippet && (
+                          <span className="merchant-script-violation-snippet">
+                            Đoạn bị báo: <q>{view.snippet}</q>
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {retries >= 3 && stillFlagged && (
+                <p className="merchant-script-part-retry" role="status">
+                  Bạn đã tạo lại phần này {retries} lần mà chưa đạt. Hãy tự sửa trực tiếp trong
+                  khung này (xóa hoặc viết lại câu bị báo), rồi bấm Kiểm tra.
+                </p>
+              )}
               {partTarget === `${productID}:${block.segmentIndex}` && partNotice && (
                 <p className="merchant-script-part-notice">{partNotice}</p>
               )}
@@ -826,6 +965,25 @@ export function MerchantScriptReview({
                   còn lại.
                 </small>
               )}
+              {onRegeneratePart &&
+                block.segmentIndex !== undefined &&
+                canRegenerate(serverPart) && (
+                  <small
+                    className="merchant-script-regen-reason"
+                    id={`regen-reason-${productID}-${partIndex}`}
+                    role="status"
+                  >
+                    {regenerateReason({
+                      canOperate,
+                      approved: state === "APPROVED",
+                      rewriting,
+                      busy,
+                      remaining: progress?.remaining_part_generations,
+                      failureLimit,
+                      limit: progress?.part_generation_limit,
+                    })}
+                  </small>
+                )}
               {canOperate && state !== "APPROVED" && (
                 <span className="merchant-script-part-actions">
                   {onRegeneratePart &&
@@ -834,8 +992,11 @@ export function MerchantScriptReview({
                       <button
                         type="button"
                         id={`regen-${productID}-${partIndex}`}
-                        className={status.kind === "attention" ? "is-primary" : undefined}
-                        disabled={locked || progress?.remaining_part_generations === 0}
+                        className={`studio-secondary-button${status.kind === "attention" ? " is-primary" : ""}`}
+                        disabled={
+                          locked || failureLimit || (progress?.remaining_part_generations ?? 1) <= 0
+                        }
+                        aria-describedby={`regen-reason-${productID}-${partIndex}`}
                         onClick={() => void regeneratePart(productID, block)}
                       >
                         {targetBusy ? "Đang tạo lại…" : "Tạo lại phần này"}
@@ -843,6 +1004,7 @@ export function MerchantScriptReview({
                     )}
                   <button
                     type="button"
+                    className="studio-secondary-button is-icon"
                     disabled={locked || partIndex === 0}
                     aria-label="Đưa phần này lên trên"
                     onClick={() =>
@@ -853,6 +1015,7 @@ export function MerchantScriptReview({
                   </button>
                   <button
                     type="button"
+                    className="studio-secondary-button is-icon"
                     disabled={locked || partIndex === list.length - 1}
                     aria-label="Đưa phần này xuống dưới"
                     onClick={() =>
@@ -863,6 +1026,7 @@ export function MerchantScriptReview({
                   </button>
                   <button
                     type="button"
+                    className="studio-secondary-button is-remove"
                     disabled={locked || (list.length === 1 && !block.text)}
                     onClick={() =>
                       edit(productID, (current) =>
@@ -961,16 +1125,32 @@ export function MerchantScriptReview({
                 Thêm phần
               </button>
             )}
-            {state === "GATE_FAILED" && violations.length > 0 && (
-              <ul
-                className="merchant-script-violations"
-                role="alert"
-                id={`violations-${productID}`}
-              >
-                {violations.map((violation, index) => (
-                  <li key={index}>{scriptGateMessage(violation.rule_id)}</li>
+            {failedPartIndexes.length > 0 && (
+              <p className="merchant-script-fix-links">
+                Cần sửa ở:{" "}
+                {failedPartIndexes.map((index, position) => (
+                  <span key={index}>
+                    {position > 0 && ", "}
+                    <button type="button" onClick={() => jumpToPart(productID, index)}>
+                      {headingFor(index)}
+                    </button>
+                  </span>
                 ))}
-              </ul>
+              </p>
+            )}
+            {generalViolations.length > 0 && (
+              <div>
+                <p>Lỗi chung của sản phẩm</p>
+                <ul
+                  className="merchant-script-violations"
+                  role="alert"
+                  id={`violations-${productID}`}
+                >
+                  {generalViolations.map((violation, index) => (
+                    <li key={index}>{gateViolationView(violation).text}</li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
         );
@@ -1032,14 +1212,22 @@ export function MerchantScriptReview({
             {BULK_APPROVE_LABEL}
           </button>
         )}
-        <button
-          type="button"
-          className="studio-primary-button"
-          onClick={() => void onBind()}
-          disabled={!canOperate || busy || rewriting || !allApproved}
-        >
-          Dùng cho phiên phát
-        </button>
+        {hasRuntime ? (
+          <button
+            type="button"
+            className="studio-primary-button"
+            onClick={() => void onBind()}
+            disabled={!canOperate || busy || rewriting || !allApproved}
+          >
+            Dùng cho phiên phát
+          </button>
+        ) : (
+          allApproved && (
+            <p className="merchant-script-approved" role="status">
+              Đã duyệt xong
+            </p>
+          )
+        )}
       </div>
       {/* Once anything is approved it may already be bound to the runtime; starting over would leave
           that binding in place, so restart is only offered while nothing is approved. */}

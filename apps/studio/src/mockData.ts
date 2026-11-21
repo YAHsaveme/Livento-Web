@@ -51,7 +51,7 @@ export const modules: BackendModule[] = [
   },
   {
     key: "workspace",
-    label: "Doanh nghiệp và đội ngũ",
+    label: "Không gian làm việc và đội ngũ",
     description: "Quản lý tài khoản, nhóm làm việc, thành viên và quyền sử dụng.",
     readiness: 86,
     risk: "medium",
@@ -94,7 +94,7 @@ export const modules: BackendModule[] = [
   {
     key: "platform",
     label: "Nền tảng livestream",
-    description: "Kết nối TikTok, Facebook, YouTube và các kênh bán hàng khác.",
+    description: "Kết nối trang Facebook để phát live. Các kênh khác sẽ được bổ sung sau.",
     readiness: 84,
     risk: "high",
     endpoints: [
@@ -165,7 +165,7 @@ export const modules: BackendModule[] = [
   {
     key: "audit",
     label: "Hoạt động phiên",
-    description: "Lưu lại các thao tác quan trọng để doanh nghiệp dễ kiểm tra và đối chiếu.",
+    description: "Lưu lại các thao tác quan trọng để đội ngũ dễ kiểm tra và đối chiếu.",
     readiness: 74,
     risk: "medium",
     endpoints: ["/audit-service/healthz"],

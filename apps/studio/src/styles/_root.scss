@@ -80,6 +80,17 @@ select {
   padding: 0 12px;
 }
 
+/* Ticks and radios are not text fields: no full-width 42px field box (it stretched them and pushed labels off-centre).
+   Components size them themselves; the tap area belongs on the label/row. */
+input[type="checkbox"],
+input[type="radio"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+}
+
 textarea {
   min-height: 148px;
   padding: 12px;

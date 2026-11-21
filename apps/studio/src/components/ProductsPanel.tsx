@@ -4,6 +4,7 @@ import { api } from "../api";
 import { streamStatusLabel } from "../labels";
 import type { Product, ProductStatus, SessionProducts, StreamSession } from "../types";
 import { ActionButton, Panel, StatusPill } from "./common";
+import { usePaged } from "./common/Pager";
 import { ProductGuidedEditor } from "./products/ProductGuidedEditor";
 
 const statusLabels: Record<ProductStatus, string> = {
@@ -57,6 +58,18 @@ export function ProductsPanel({
   const [saved, setSaved] = useState<SessionProducts | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [editing, setEditing] = useState<Product | "new" | null>(null);
+  const [highlightID, setHighlightID] = useState<string | null>(null);
+  const catalogRef = useRef<HTMLDivElement>(null);
+  const finishedRef = useRef(false);
+
+  useEffect(() => {
+    if (!highlightID) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    catalogRef.current?.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    catalogRef.current?.focus({ preventScroll: true });
+    const timeout = window.setTimeout(() => setHighlightID(null), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [highlightID]);
   // Saving a new product swaps "new" for the saved product; the editor must not remount then, or the
   // pasted text and typed lines would be lost.
   const editorKey = useRef("");
@@ -129,14 +142,18 @@ export function ProductsPanel({
     setNotice(null);
     try {
       await action();
-      if (success) setNotice({ tone: "good", text: success, scope });
+      if (success)
+        setNotice({ tone: "good", text: success, scope: finishedRef.current ? "catalog" : scope });
+      finishedRef.current = false;
     } catch (error) {
+      finishedRef.current = false;
       setNotice({
         tone: "danger",
         text: error instanceof Error ? error.message : "Chưa thực hiện được. Hãy thử lại.",
         scope,
       });
     } finally {
+      finishedRef.current = false;
       busyRef.current = "";
       setBusy("");
     }
@@ -173,6 +190,14 @@ export function ProductsPanel({
     (picked.length !== saved.product_ids.length ||
       picked.some((id, index) => id !== saved.product_ids[index]));
   const listed = showArchived ? all : all.filter((product) => product.status !== "archived");
+  // Selections on other pages stay in `picked`; paging only limits what is drawn.
+  const pickPaged = usePaged(pickable, 20, `${tenantID}|${sessionID}`);
+  const listPaged = usePaged(
+    listed,
+    20,
+    `${tenantID}|${showArchived}`,
+    listed.findIndex((product) => product.id === highlightID),
+  );
 
   function togglePick(id: string) {
     setPicked((current) =>
@@ -249,7 +274,7 @@ export function ProductsPanel({
         )}
         {session && (
           <ul className="products-pick" aria-label="Chọn sản phẩm cho phiên">
-            {pickable.map((product) => {
+            {pickPaged.rows.map((product) => {
               const isPicked = picked.includes(product.id);
               return (
                 <li key={product.id}>
@@ -283,6 +308,7 @@ export function ProductsPanel({
             })}
           </ul>
         )}
+        {session && pickPaged.pager}
         {session && canManage && (
           <div className="button-row">
             <ActionButton
@@ -306,112 +332,118 @@ export function ProductsPanel({
         )}
       </Panel>
 
-      <Panel
-        title="Danh mục sản phẩm"
-        icon={Package}
-        action={
-          canManage ? (
-            <ActionButton
-              icon={Plus}
-              label="Thêm sản phẩm"
-              compact
-              disabled={locked}
-              onClick={() => {
-                setNotice(null);
-                editorKey.current = `new-${Date.now()}`;
-                setEditing("new");
-              }}
-            />
-          ) : undefined
-        }
-      >
-        <Message notice={notice} scope="catalog" />
-        {!canManage && (
-          <p className="products-help">
-            Chỉ chủ sở hữu hoặc quản trị viên mới thêm và sửa được sản phẩm.
-          </p>
-        )}
-        {products === null && !loadError && <p className="products-help">Đang tải sản phẩm…</p>}
-        {products && listed.length === 0 && (
-          <div className="empty-state">
-            <strong>Chưa có sản phẩm</strong>
-            <span>Thêm sản phẩm đầu tiên để người dẫn AI có gì để giới thiệu.</span>
-          </div>
-        )}
-        {products && all.some((product) => product.status === "archived") && (
-          <label className="products-toggle">
-            <input
-              type="checkbox"
-              checked={showArchived}
-              onChange={(event) => setShowArchived(event.target.checked)}
-            />
-            Hiện cả sản phẩm đã lưu trữ
-          </label>
-        )}
-        {listed.length > 0 && (
-          <div className="products-table-wrap">
-            <table className="products-table">
-              <thead>
-                <tr>
-                  <th scope="col">Sản phẩm</th>
-                  <th scope="col">Giá</th>
-                  <th scope="col">Tồn kho</th>
-                  <th scope="col">Trạng thái</th>
-                  <th scope="col">Người dẫn AI được nói</th>
-                  <th scope="col">
-                    <span className="sr-only">Thao tác</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {listed.map((product) => (
-                  <tr key={product.id}>
-                    <th scope="row">{product.name}</th>
-                    <td data-label="Giá">{money.format(product.price_vnd)} đ</td>
-                    <td data-label="Tồn kho">{product.stock}</td>
-                    <td data-label="Trạng thái">
-                      <StatusPill
-                        label={statusLabels[product.status]}
-                        tone={
-                          product.status === "active"
-                            ? "good"
-                            : product.status === "archived"
-                              ? "info"
-                              : "warn"
-                        }
-                      />
-                    </td>
-                    <td data-label="Người dẫn AI được nói">
-                      {product.approved_claims} đã duyệt
-                      {product.pending_claims > 0 ? `, ${product.pending_claims} chờ duyệt` : ""}
-                    </td>
-                    <td>
-                      <button
-                        type="button"
-                        className="products-link"
-                        disabled={locked}
-                        aria-label={`${canManage ? "Sửa" : "Xem"} sản phẩm ${product.name}`}
-                        onClick={() => {
-                          const seq = ++openSeq.current;
-                          void run("open", async () => {
-                            const full = await api.getProduct(tenantID, product.id);
-                            if (seq === openSeq.current) {
-                              editorKey.current = full.id;
-                              setEditing(full);
-                            }
-                          });
-                        }}
-                      >
-                        {canManage ? "Sửa" : "Xem"}
-                      </button>
-                    </td>
+      <div ref={catalogRef} tabIndex={-1} className="products-catalog-anchor">
+        <Panel
+          title="Danh mục sản phẩm"
+          icon={Package}
+          action={
+            canManage ? (
+              <ActionButton
+                icon={Plus}
+                label="Thêm sản phẩm"
+                compact
+                disabled={locked}
+                onClick={() => {
+                  setNotice(null);
+                  editorKey.current = `new-${Date.now()}`;
+                  setEditing("new");
+                }}
+              />
+            ) : undefined
+          }
+        >
+          <Message notice={notice} scope="catalog" />
+          {!canManage && (
+            <p className="products-help">
+              Chỉ chủ sở hữu hoặc quản trị viên mới thêm và sửa được sản phẩm.
+            </p>
+          )}
+          {products === null && !loadError && <p className="products-help">Đang tải sản phẩm…</p>}
+          {products && listed.length === 0 && (
+            <div className="empty-state">
+              <strong>Chưa có sản phẩm</strong>
+              <span>Thêm sản phẩm đầu tiên để người dẫn AI có gì để giới thiệu.</span>
+            </div>
+          )}
+          {products && all.some((product) => product.status === "archived") && (
+            <label className="products-toggle">
+              <input
+                type="checkbox"
+                checked={showArchived}
+                onChange={(event) => setShowArchived(event.target.checked)}
+              />
+              Hiện cả sản phẩm đã lưu trữ
+            </label>
+          )}
+          {listed.length > 0 && (
+            <div className="products-table-wrap">
+              <table className="products-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Sản phẩm</th>
+                    <th scope="col">Giá</th>
+                    <th scope="col">Tồn kho</th>
+                    <th scope="col">Trạng thái</th>
+                    <th scope="col">Người dẫn AI được nói</th>
+                    <th scope="col">
+                      <span className="sr-only">Thao tác</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
+                </thead>
+                <tbody>
+                  {listPaged.rows.map((product) => (
+                    <tr
+                      key={product.id}
+                      className={product.id === highlightID ? "is-just-saved" : undefined}
+                    >
+                      <th scope="row">{product.name}</th>
+                      <td data-label="Giá">{money.format(product.price_vnd)} đ</td>
+                      <td data-label="Tồn kho">{product.stock}</td>
+                      <td data-label="Trạng thái">
+                        <StatusPill
+                          label={statusLabels[product.status]}
+                          tone={
+                            product.status === "active"
+                              ? "good"
+                              : product.status === "archived"
+                                ? "info"
+                                : "warn"
+                          }
+                        />
+                      </td>
+                      <td data-label="Người dẫn AI được nói">
+                        {product.approved_claims} đã duyệt
+                        {product.pending_claims > 0 ? `, ${product.pending_claims} chờ duyệt` : ""}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="products-link"
+                          disabled={locked}
+                          aria-label={`${canManage ? "Sửa" : "Xem"} sản phẩm ${product.name}`}
+                          onClick={() => {
+                            const seq = ++openSeq.current;
+                            void run("open", async () => {
+                              const full = await api.getProduct(tenantID, product.id);
+                              if (seq === openSeq.current) {
+                                editorKey.current = full.id;
+                                setEditing(full);
+                              }
+                            });
+                          }}
+                        >
+                          {canManage ? "Sửa" : "Xem"}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {listPaged.pager}
+        </Panel>
+      </div>
 
       {editing && (
         <ProductGuidedEditor
@@ -425,6 +457,11 @@ export function ProductsPanel({
           onSaved={async (product) => {
             setEditing(product);
             await refreshProducts();
+          }}
+          onFinished={(product) => {
+            setEditing(null);
+            setHighlightID(product.id);
+            finishedRef.current = true;
           }}
           onClose={() => {
             setNotice(null);

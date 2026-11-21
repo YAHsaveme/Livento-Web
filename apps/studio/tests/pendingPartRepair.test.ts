@@ -77,3 +77,36 @@ test("API SCRIPT_ codes and job codes map to short, specific messages", async ()
   );
   assert.equal(partRepairMessage("stale_revision"), partRepairMessage("SCRIPT_STALE_REVISION"));
 });
+
+test("a rejected rewrite tells the owner why, not only 'chưa viết lại được'", () => {
+  const why = "Phần này chưa đạt vì thiếu: giá 199.000đ. Giữ bản hiện tại.";
+  assert.equal(partRepairMessage("part_content_rejected", why), why);
+  assert.equal(
+    partRepairMessage(
+      "SCRIPT_PART_GENERATION_LIMIT",
+      "Phiên này đã hết lượt AI soạn lại từng phần.",
+    ),
+    "Phiên này đã hết lượt AI soạn lại từng phần.",
+  );
+  assert.match(partRepairMessage("part_model_budget_exhausted"), /hết lượt/);
+});
+
+test("refunded failure tells the owner no try was charged; old API without the field still works", async () => {
+  const { partWorkflowFailure, partRepairMessage } =
+    await import("../src/features/studio-actions/partRepairMessages.ts");
+  const refunded = partWorkflowFailure({
+    error_code: "part_content_rejected",
+    quota_refunded: true,
+    message: "Chưa viết lại được phần này, bạn không bị tính lượt.",
+  });
+  assert.match(refunded, /không bị tính lượt/);
+  assert.match(refunded, /sửa tay/);
+  assert.match(partWorkflowFailure({ quota_refunded: true }), /không bị tính lượt/);
+  const old = partWorkflowFailure({ error_code: "part_provider_unavailable" });
+  assert.equal(old, partRepairMessage("part_provider_unavailable"));
+  assert.match(partRepairMessage("SCRIPT_PART_FAILURE_LIMIT"), /sửa tay.*hỗ trợ/);
+  assert.match(
+    partRepairMessage("SCRIPT_PART_FAILURE_LIMIT", "Bạn đã thử quá nhiều."),
+    /quá nhiều/,
+  );
+});

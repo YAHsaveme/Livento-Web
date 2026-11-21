@@ -28,6 +28,7 @@ import type {
   StreamSession,
 } from "../../types";
 import { ActionButton, StatusPill } from "../common";
+import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
 import { StudioCommentReadiness } from "./StudioCommentReadiness";
 
 const destinationPlatforms: Platform[] = [
@@ -106,7 +107,7 @@ export function StudioContentStep({
           detail={
             ready
               ? `${productCount} sản phẩm, ${phases.length} phần nội dung`
-              : "LIVENTO sẽ chỉ dùng dữ liệu đã được doanh nghiệp duyệt"
+              : "LIVENTO sẽ chỉ dùng dữ liệu đã được không gian làm việc duyệt"
           }
           ready={ready}
         />
@@ -279,6 +280,7 @@ export function StudioChannelStep({
       <StudioCommentReadiness
         readiness={commentReadiness}
         runtimeActive={runtimeActive}
+        avatarLater={SCRIPT_FIRST_FLOW}
         realtimeState={realtimeState}
         onOpenPlatforms={
           connectableCommentPlatform

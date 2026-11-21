@@ -14,10 +14,47 @@ const KNOWN = [
   "illegal_transition",
   "idempotency_conflict",
   "invalid_parts",
+  "part_content_rejected",
+  "part_generation_limit",
+  "part_failure_limit",
 ];
 
-export function partRepairMessage(raw?: string): string {
+// Codes whose server wording is already a Vietnamese reason for the owner (e.g. "Phần này chưa đạt vì
+// thiếu: ..."). The generic line left the owner clicking again with no idea why.
+const SERVER_REASON = ["part_content_rejected", "part_generation_limit", "part_failure_limit"];
+const MESSAGES: Record<string, string> = {
+  part_content_rejected: "AI viết lại nhưng bản mới chưa đạt kiểm tra. Nội dung hiện tại được giữ.",
+  part_model_budget_exhausted:
+    "Phần này đã hết lượt gọi AI. Nội dung hiện tại được giữ, bạn có thể sửa trực tiếp.",
+  part_failure_limit:
+    "Phần này đã thử lại nhiều lần mà chưa được. Bạn không bị tính lượt. Hãy sửa tay phần kịch bản hoặc liên hệ hỗ trợ.",
+  part_generation_limit:
+    "Phiên này đã hết lượt AI soạn lại từng phần. Nội dung hiện tại được giữ, bạn có thể sửa trực tiếp.",
+  part_provider_unavailable:
+    "AI đang bận, chưa soạn lại được. Hãy thử lại sau ít phút. Nội dung hiện tại được giữ.",
+  part_budget_unavailable:
+    "Chưa kiểm tra được lượt soạn lại. Hãy thử lại sau ít phút. Nội dung hiện tại được giữ.",
+};
+
+export const PART_NOT_CHARGED = "Chưa viết lại được phần này, bạn không bị tính lượt.";
+
+// The failed workflow answer. When the API refunded the try (quota_refunded) say so, so the owner
+// does not think a try was lost. Older APIs have no such field: the normal message is used.
+export function partWorkflowFailure(status: {
+  error_code?: string;
+  error_message?: string;
+  message?: string;
+  quota_refunded?: boolean;
+}): string {
+  if (!status.quota_refunded) return partRepairMessage(status.error_code, status.error_message);
+  return `${status.message?.trim() || PART_NOT_CHARGED} Hãy thử lại hoặc sửa tay.`;
+}
+
+export function partRepairMessage(raw?: string, detail?: string): string {
   const code = partErrorCode(raw);
+  const reason = detail?.trim();
+  if (reason && SERVER_REASON.includes(code)) return reason;
+  if (MESSAGES[code]) return MESSAGES[code];
   if (code === "part_facts_changed")
     return "Thông tin sản phẩm đã đổi. Hãy cập nhật kịch bản trước khi tạo lại phần này.";
   if (code === "stale_revision")

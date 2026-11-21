@@ -4,10 +4,12 @@ export function ActionToast({
   message,
   error,
   onClose,
+  onRetry,
 }: {
   message: string;
   error: boolean;
   onClose(): void;
+  onRetry?: () => void;
 }) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -20,6 +22,11 @@ export function ActionToast({
   return (
     <aside className="action-toast" role={error ? "alert" : "status"}>
       <span>{message}</span>
+      {error && onRetry && (
+        <button type="button" onClick={onRetry}>
+          Thử lại
+        </button>
+      )}
       <button type="button" onClick={onClose}>
         Đóng
       </button>

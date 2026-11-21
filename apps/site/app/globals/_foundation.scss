@@ -146,6 +146,33 @@ svg {
   color: var(--livento-color-cyan);
 }
 
+/* The header links live inside <span class="session-actions">, so the rules above never reached them:
+   "Đăng nhập" and "Tạo tài khoản" were glued together. Space them and keep the primary button compact. */
+.site-header-actions .session-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 20px;
+  white-space: nowrap;
+}
+
+.site-header-actions .session-actions > a:not(.button) {
+  color: #c4d0e2;
+  font-size: 0.86rem;
+  font-weight: 600;
+  transition: color var(--livento-motion-fast) ease;
+}
+
+.site-header-actions .session-actions > a:not(.button):hover {
+  color: var(--livento-color-cyan);
+}
+
+.site-header-actions .session-actions > .button {
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding-inline: 16px;
+  font-size: 0.86rem;
+}
+
 .button {
   min-height: 42px;
   display: inline-flex;

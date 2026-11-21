@@ -19,7 +19,7 @@ import {
   SUBTITLES,
   VIDEO_TYPES,
   VOICES_UI,
-  type Option,
+  optionLabel,
 } from "./briefOptions";
 import {
   ACCEPT,
@@ -82,7 +82,7 @@ import {
 
 const STEPS = ["Sản phẩm", "Yêu cầu sáng tạo", "Xem lại và xác nhận"];
 
-const label = (list: Option[], code: string) => list.find((o) => o.code === code)?.label ?? code;
+const label = optionLabel;
 
 export function OrderFormView({
   type,

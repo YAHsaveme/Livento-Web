@@ -3,6 +3,7 @@ import { moderationActionLabel, moderationStatusLabel, severityLabel } from "../
 import { approvalOutcome } from "../features/studio-actions/moderationOutcome";
 import type { ModerationQueueEvent, ModerationQueueItem, RuleEvaluationResult } from "../types";
 import { ActionButton, Panel, StatusPill } from "./common";
+import { usePaged } from "./common/Pager";
 
 export function ModerationPanel({
   operations = false,
@@ -25,6 +26,7 @@ export function ModerationPanel({
   onEvaluate: () => void;
   onApprove: (item: ModerationQueueItem) => void;
 }) {
+  const paged = usePaged(items, 10);
   return (
     <div className="moderation-layout">
       {operations && (
@@ -55,7 +57,7 @@ export function ModerationPanel({
         <Panel title="Bình luận cần duyệt" icon={ListChecks}>
           {items.length === 0 && <p>Không có bình luận chờ duyệt.</p>}
           <div className="queue-list">
-            {items.map((item) => {
+            {paged.rows.map((item) => {
               const outcome = approvalOutcome(item, approvalEvents[item.id]);
               return (
                 <div key={item.id} className="moderation-row">
@@ -106,6 +108,7 @@ export function ModerationPanel({
               );
             })}
           </div>
+          {paged.pager}
         </Panel>
       )}
     </div>

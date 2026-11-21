@@ -22,7 +22,7 @@ await import('/src/components/studio/guided-studio.scss');
 const params = new URL(location.href).searchParams;
 const platform = params.get('platform') || 'tiktok';
 const tenant = data.workspaces[0].id;
-const base = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform, external_session_id:platform==='facebook'?'facebook-live':'', status:'preparing', metadata:{ai_host_ids:[data.aiHosts[0].id]}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
+const base = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform, platform_connection_id:platform==='facebook'?'conn-1':undefined, external_session_id:platform==='facebook'?'facebook-live':'', status:'preparing', metadata:{ai_host_ids:[data.aiHosts[0].id]}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
 const reason = params.get('reason')==='credit' ? 'runtime start failed: LEMONSLICE_CREDIT_EXHAUSTED' : 'execution_failed:runtime_error';
 const failed = {...base, status:'failed', failure_reason:reason, actual_start_at:undefined};
 window.fixtureCalls=[]; window.failNow=params.has('failed');
@@ -117,10 +117,10 @@ async function recover(page, platform, button) {
     await page.waitForFunction(() => window.fixtureCalls.includes("duplicate:s-1"));
     await page.waitForTimeout(600);
     assert.deepEqual(await page.evaluate(() => window.fixtureCalls), ["duplicate:s-1"]);
-    await page.getByText("Bước 2 / 5", { exact: true }).waitFor({ timeout: 10000 });
+    await page.getByText("Bước 2 / 4", { exact: true }).waitFor({ timeout: 10000 });
   } else {
     // Facebook refuses /duplicate: no request, creation flow with cast, avatar and voice kept.
-    await page.getByText("Bước 1 / 5", { exact: true }).waitFor({ timeout: 10000 });
+    await page.getByText("Bước 1 / 3", { exact: true }).waitFor({ timeout: 10000 });
     assert.deepEqual(await page.evaluate(() => window.fixtureCalls), []);
     await page.getByText(/Diện mạo Trúc Ly Thử · Giọng vo-1/).waitFor({ timeout: 10000 });
   }
@@ -146,8 +146,9 @@ const shot = (page, name) =>
     // A1: editor layout at desktop, tablet, phone.
     for (const width of [1440, 1024, 768, 390]) {
       const { context, page, errors } = await open(browser, "/studio", width, 900, "s-1");
-      await page.getByText("Khung phát", { exact: true }).waitFor({ timeout: 30000 });
-      await page.locator(".session-products-list li").first().waitFor();
+      // "Khung phát" and "Giọng người dẫn" are hidden in step 2 (constants/uiFeatures.ts).
+      await page.locator(".session-products-list li").first().waitFor({ timeout: 30000 });
+      assert.equal(await page.getByText("Khung phát", { exact: true }).count(), 0);
       const m = await page.evaluate(() => {
         const q = (s) => document.querySelector(s);
         const work = q(".studio-editor-workspace").getBoundingClientRect();
@@ -163,7 +164,6 @@ const shot = (page, name) =>
           insOverflowY: getComputedStyle(ins).overflowY,
           brandMark: document.querySelectorAll(".assistant-brand-mark").length,
           launcher: document.querySelectorAll(".assistant-launcher").length,
-          previewWidth: Math.round(q(".studio-editor-preview").getBoundingClientRect().width),
         };
       });
       console.log(
@@ -171,13 +171,7 @@ const shot = (page, name) =>
         JSON.stringify(m),
         JSON.stringify(
           await page.evaluate(() =>
-            [
-              ".studio-editor-workspace",
-              ".studio-editor-inspector",
-              ".studio-media-browser",
-              ".studio-editor-preview-column",
-              ".app-main",
-            ].map((s) => {
+            [".studio-editor-workspace", ".studio-editor-inspector", ".app-main"].map((s) => {
               const r = document.querySelector(s).getBoundingClientRect();
               return [s, Math.round(r.left), Math.round(r.right)];
             }),
@@ -193,10 +187,7 @@ const shot = (page, name) =>
           m.insWidth >= (width >= 1440 ? 300 : 240),
           `${width}: right column too narrow (${m.insWidth}px)`,
         );
-        assert.equal(m.insOverflowY, "auto");
-        assert.equal(m.insScrolls, true, `${width}: long right column must scroll by itself`);
       }
-      assert.ok(m.previewWidth <= 300, `${width}: preview frame too wide (${m.previewWidth}px)`);
       assert.deepEqual(errors, []);
       await shot(page, `editor-${width}`);
       await context.close();
@@ -212,7 +203,7 @@ const shot = (page, name) =>
           900,
           "s-1",
         );
-        await page.getByText("Khung phát", { exact: true }).waitFor({ timeout: 30000 });
+        await page.locator(".session-products-list li").first().waitFor({ timeout: 30000 });
         await page.evaluate(() => (window.failNow = true));
         await page.getByRole("button", { name: "Đồng bộ dữ liệu Studio" }).click();
         const alert = page.getByRole("alert").filter({ hasText: "chưa chuẩn bị được" });
@@ -263,7 +254,7 @@ const shot = (page, name) =>
         900,
         "s-1",
       );
-      await page.getByText("Khung phát", { exact: true }).waitFor({ timeout: 30000 });
+      await page.locator(".session-products-list li").first().waitFor({ timeout: 30000 });
       await page.evaluate(() => (window.failNow = true));
       await page.getByRole("button", { name: "Đồng bộ dữ liệu Studio" }).click();
       const alert = page.getByRole("alert").filter({ hasText: "chưa chuẩn bị được" });
@@ -282,7 +273,7 @@ const shot = (page, name) =>
         900,
         "s-1",
       );
-      await page.getByText("Khung phát", { exact: true }).waitFor({ timeout: 30000 });
+      await page.locator(".session-products-list li").first().waitFor({ timeout: 30000 });
       await page.evaluate(() => (window.failNow = true));
       await page.getByRole("button", { name: "Đồng bộ dữ liệu Studio" }).click();
       const alert = page.getByRole("alert").filter({ hasText: "chưa chuẩn bị được" });

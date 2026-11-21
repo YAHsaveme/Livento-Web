@@ -65,8 +65,10 @@ export function PlatformPanel({
   onRefreshConnection: (connectionID: string) => void;
   onDisconnectConnection: (connectionID: string) => void;
 }) {
-  const selected = integrations.find((item) => item.platform.id === platform) || integrations[0];
-  const options = integrations.map((item) => item.platform.id);
+  // Only Facebook is offered to customers for now; the other channels are announced as "coming later".
+  const offered = integrations.filter((item) => item.platform.id === "facebook");
+  const selected = offered.find((item) => item.platform.id === platform) || offered[0];
+  const options = offered.map((item) => item.platform.id);
 
   return (
     <div className="platform-layout">
@@ -76,13 +78,9 @@ export function PlatformPanel({
             <span>Kênh bán hàng</span>
             <h2 id="platform-catalog-title">Các nền tảng livestream</h2>
           </div>
-          <p>{connectedPlatformCount(integrations)} nền tảng đã kết nối</p>
+          <p>{connectedPlatformCount(offered)} nền tảng đã kết nối</p>
         </div>
-        <PlatformIntegrationCatalog
-          items={integrations}
-          selected={platform}
-          onSelect={onPlatform}
-        />
+        <PlatformIntegrationCatalog items={offered} selected={platform} onSelect={onPlatform} />
       </section>
 
       <div className="two-column">
@@ -305,8 +303,8 @@ export function PlatformPanel({
             dung cần thiết để tư vấn và không nhìn thấy thông tin nhạy cảm.
           </p>
           <p className="policy-copy">
-            Những nền tảng cần phê duyệt sẽ chỉ được bật sau khi tài khoản của doanh nghiệp đáp ứng
-            đầy đủ yêu cầu.
+            Những nền tảng cần phê duyệt sẽ chỉ được bật sau khi tài khoản của không gian làm việc
+            đáp ứng đầy đủ yêu cầu.
           </p>
         </Panel>
       </div>

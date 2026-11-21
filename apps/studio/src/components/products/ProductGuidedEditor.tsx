@@ -44,6 +44,7 @@ export function ProductGuidedEditor({
   messageNode,
   run,
   onSaved,
+  onFinished,
   onClose,
 }: {
   tenantID: string;
@@ -53,6 +54,7 @@ export function ProductGuidedEditor({
   messageNode: ReactNode;
   run: Run;
   onSaved: (product: Product) => Promise<void>;
+  onFinished?: (product: Product) => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(product?.name || "");
@@ -242,10 +244,9 @@ export function ProductGuidedEditor({
         setValues(valuesFromClaims(fresh.claims));
         setExtra("");
         await onSaved(fresh);
+        onFinished?.(fresh);
       },
-      typedClaims > 0
-        ? "Đã lưu sản phẩm và thông tin cho người dẫn AI."
-        : "Đã lưu sản phẩm. Bây giờ hãy dán mô tả để tách thông tin, hoặc tự điền các mục bên dưới.",
+      typedClaims > 0 ? "Đã lưu sản phẩm và thông tin cho người dẫn AI." : "Đã lưu sản phẩm.",
     );
   }
 

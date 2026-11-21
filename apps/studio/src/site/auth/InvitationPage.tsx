@@ -50,7 +50,9 @@ export function InvitationPage() {
     try {
       const member = await api.acceptWorkspaceInvitation(token);
       if (!member.tenant_id?.trim())
-        throw Error("Chưa xác định được doanh nghiệp vừa tham gia. Vui lòng thử lại lời mời.");
+        throw Error(
+          "Chưa xác định được không gian làm việc vừa tham gia. Vui lòng thử lại lời mời.",
+        );
       setAcceptedTenant(member.tenant_id);
       setState("success");
     } catch (acceptError) {

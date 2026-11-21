@@ -1,6 +1,8 @@
 import type {
   CountMode,
   CoverageState,
+  OrderCloser,
+  OrderClosers,
   OrderCodeRow,
   OrderSettings,
   OrderSettingsBody,
@@ -19,11 +21,13 @@ export const MISSING_QUANTITY_NOTE = "Thiếu số lượng = 1";
 export const countLabel = (mode: CountMode) => (mode === "comments" ? "lượt chốt" : "người chốt");
 export const sampleComment = (code: string) => `Chốt ${code || "A01"} 1`;
 // Codes saved but the switch still off: nothing is counted and the live panel stays empty, which
-// looked like a bug in the 2026-11-02 live test. Say it where the codes are entered.
+// looked like a bug in the 2026-11-02 live test. Say it where the codes are entered — as neutral
+// guidance (C2): with the switch auto-arming on a session's first code, an off state with saved
+// codes is the owner's own choice, so no error tone anywhere.
 export const ORDER_OFF_NOTICE =
-  "Mã chốt đã lưu nhưng ghi nhận đang TẮT, nên bình luận chốt chưa được đếm. Bật công tắc “Ghi nhận chốt qua comment” rồi bấm “Lưu cài đặt chốt qua comment”.";
-export const orderOffNotice = (savedEnabled: boolean, hasCode: boolean): string | null =>
-  !savedEnabled && hasCode ? ORDER_OFF_NOTICE : null;
+  "Mã chốt đã lưu nhưng ghi nhận chưa bật, nên bình luận chốt chưa được đếm. Bật công tắc “Ghi nhận chốt qua comment” rồi bấm “Lưu cài đặt chốt qua comment”.";
+export const orderOffNotice = (savedEnabled: boolean, savedHasCode: boolean): string | null =>
+  !savedEnabled && savedHasCode ? ORDER_OFF_NOTICE : null;
 // null = the API did not send both additive totals: unknown, never shown as 0.
 export const needsCheckTotal = (t: OrderTracking): number | null =>
   t.needs_info_total === null || t.needs_review_total === null
@@ -205,6 +209,60 @@ export function settingsBody(enabled: boolean, drafts: CodeDraft[]): OrderSettin
   };
 }
 
+// "Never had a saved code" — read from the SERVER answer only (settings.codes), the same rule the
+// viewer-syntax block follows: drafts say what the owner is typing, saved codes say what exists.
+export const hasSavedCode = (codes: readonly OrderSettingsCode[]): boolean =>
+  codes.some((c) => normalizeCode(c.code));
+
+// C2: a session's FIRST code implies the owner wants tracking on, so the form flips its own
+// switch (the owner still saves it — nothing is sent to the API here). "First" is judged on the
+// server answer: a session that already has saved codes with the switch off is the owner's own
+// choice and stays off. `manualOff` latches a hand-turned-off switch for the whole editing
+// session, so later edits never force it back on.
+export function autoEnableOnFirstCode(
+  savedHasCode: boolean,
+  draftHasCode: boolean,
+  enabled: boolean,
+  manualOff: boolean,
+): boolean {
+  return draftHasCode && !enabled && !savedHasCode && !manualOff;
+}
+
+// ---- viewer syntax block --------------------------------------------------------------------
+
+// The "Cú pháp cho người xem" block: what a viewer types, one line per SAVED code. It follows the
+// server answer only (settings.codes), never the editor's draft: saved is what viewers can type.
+export interface ViewerSyntaxLine {
+  session_product_id: string;
+  code: string;
+  name: string;
+  example: string;
+}
+
+export const VIEWER_SYNTAX_RULE = "Chốt <mã> <số lượng>";
+
+// Saved order kept, codes normalized; a product without a code (blank) drops out. The example
+// reuses sampleComment so the block and the per-row copy button show the same string.
+export function viewerSyntaxLines(codes: readonly OrderSettingsCode[]): ViewerSyntaxLine[] {
+  return codes
+    .map((c) => ({
+      session_product_id: c.session_product_id,
+      code: normalizeCode(c.code),
+      name: c.product_name,
+    }))
+    .filter((c) => c.code)
+    .map((c) => ({ ...c, example: sampleComment(c.code) }));
+}
+
+// The ready-to-paste paragraph: the rule once, then "MÃ: tên" per saved code. Empty = no saved
+// code, so the caller hides the block and its copy button together.
+export function viewerSyntaxCopyText(codes: readonly OrderSettingsCode[]): string {
+  const lines = viewerSyntaxLines(codes);
+  if (lines.length === 0) return "";
+  const entries = lines.map((l) => `${l.code}: ${l.name || "Sản phẩm"}`).join(". ");
+  return `Muốn chốt: bình luận “${VIEWER_SYNTAX_RULE}”. ${entries}.`;
+}
+
 // What may change, from the SERVER answer only (editable + session_status), never from the
 // editor's own draft rules: "codes" = everything (pre-live), "toggles" = switch and per-code
 // accepting (live/paused), "closed" = nothing (ended, or any state the server does not open).
@@ -213,6 +271,108 @@ export function settingsAccess(s: OrderSettings): SettingsAccess {
   if (s.editable) return "codes";
   return s.session_status === "live" || s.session_status === "paused" ? "toggles" : "closed";
 }
+
+// ---- who closed ("Ai đã chốt") --------------------------------------------------------------
+
+export const CLOSERS_LIMIT = 200;
+export const CLOSERS_RETENTION_NOTE =
+  "Tên và liên kết tự xóa sau 90 ngày; chỉ chủ shop và đội xem được";
+export const HIDDEN_NAME = "Ẩn danh";
+
+const nullable = (v: unknown, read: (x: unknown) => string): string | null =>
+  v === null || v === undefined ? null : read(v);
+// Only http(s) links reach an href: anything else (javascript:, data:) is a malformed answer.
+const link = (v: unknown): string | null =>
+  nullable(v, (x) => {
+    const s = str(x);
+    if (!/^https?:\/\//i.test(s)) throw bad();
+    return s;
+  });
+
+function parseCloser(v: unknown): OrderCloser {
+  const o = obj(v);
+  return {
+    id: str(o.id),
+    platform: str(o.platform),
+    author_id: nullable(o.author_id, str),
+    author_name: nullable(o.author_name, str),
+    author_hidden: bool(o.author_hidden),
+    code: str(o.code),
+    product_name: str(o.product_name),
+    quantity: count(o.quantity),
+    closed_at: time(o.closed_at),
+    comment_url: link(o.comment_url),
+    comment_text: nullable(o.comment_text, str),
+    video_offset_seconds: videoOffset(o.video_offset_seconds),
+    profile_url: link(o.profile_url),
+  };
+}
+
+// Purely a convenience next to the row: an unusable value hides the time, it never fails the whole list.
+function videoOffset(v: unknown): number | null {
+  return typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : null;
+}
+
+// "0:24", "12:05" or "1:02:05": the same shape Facebook shows on the replay.
+export function videoClock(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+}
+
+export function parseClosers(raw: unknown): OrderClosers {
+  const o = obj(raw);
+  const s = obj(o.summary);
+  const rate = s.hidden_rate;
+  if (typeof rate !== "number" || !(rate >= 0 && rate <= 1)) throw bad();
+  return {
+    closers: arr(o.closers).map(parseCloser),
+    summary: {
+      closings: count(s.closings),
+      hidden: count(s.hidden),
+      distinct_people: count(s.distinct_people),
+      quantity_total: count(s.quantity_total),
+      hidden_rate: rate,
+    },
+    truncated: bool(o.truncated),
+    retention_days: count(o.retention_days),
+  };
+}
+
+export const closerName = (c: OrderCloser): string =>
+  c.author_hidden || !c.author_name ? HIDDEN_NAME : c.author_name;
+
+// A hidden row has no author id, so there is no person to erase on its own.
+export const canEraseCloser = (c: OrderCloser): boolean => !c.author_hidden && Boolean(c.author_id);
+
+export const hiddenRateText = (rate: number): string => `${Math.round(rate * 100)}% ẩn danh`;
+
+// Facebook hides some commenters, and a hidden commenter has no id to tell two comments apart, so while any row is hidden
+// the number of people is only a lower bound (or unknown when every row is hidden): never "0 người".
+export const peopleText = (s: OrderClosers["summary"]): string => {
+  if (s.hidden_rate <= 0) return `${s.distinct_people} người`;
+  return s.distinct_people > 0 ? `${s.distinct_people}+ người` : "chưa rõ số người";
+};
+
+export const closersSummaryText = (s: OrderClosers["summary"]): string =>
+  `${s.closings} dòng · ${peopleText(s)} · ${s.quantity_total} sản phẩm · ${hiddenRateText(s.hidden_rate)}`;
+
+// One row per person per product (the newest quantity), and one row per comment for a hidden commenter, so the
+// rows here can be fewer than the comments counted above.
+export const CLOSERS_ROWS_NOTE =
+  "Mỗi người một dòng cho mỗi sản phẩm (lấy số lượng mới nhất). Facebook ẩn người bình luận nên mỗi bình luận ẩn danh là một dòng.";
+
+// Facebook cannot open one live comment directly; on the replay its comments are listed with this video time.
+export const CLOSERS_VIDEO_TIME_NOTE =
+  "Facebook không mở thẳng tới từng bình luận của video live. Trên bản xem lại, tìm bình luận theo mốc “Trong video”.";
+
+export const closersTruncatedText = (n: number) => `Chỉ hiện ${n} người gần nhất`;
+
+// Erasing is owner/admin on the server (403 otherwise); the UI shows it to no other role.
+export const canEraseClosers = (role: string | undefined): boolean =>
+  role === "owner" || role === "admin";
 
 // ---- read state ----------------------------------------------------------------------------
 

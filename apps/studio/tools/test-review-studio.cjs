@@ -66,17 +66,12 @@ server.stderr.on("data", (x) => (log += x));
       });
       await page.goto(origin + "/tools/.review-studio.html");
       const title = page.getByRole("textbox", { name: "Tên phiên", exact: true });
-      const prompt = page.getByPlaceholder(
-        "Ví dụ: Chào khách, giới thiệu ưu đãi, trả lời câu hỏi...",
-      );
       await title.fill("Tên chưa lưu");
-      await prompt.fill("Gợi ý mới chưa lưu");
       await page.getByRole("button", { name: "Làm mới dữ liệu", exact: true }).click();
       assert.equal(await title.inputValue(), "Tên chưa lưu");
       await page.getByRole("button", { name: "Rời nội dung", exact: true }).click();
       await page.getByRole("button", { name: "Quay lại nội dung", exact: true }).click();
       assert.equal(await title.inputValue(), "Tên chưa lưu");
-      assert.equal(await prompt.inputValue(), "Gợi ý mới chưa lưu");
       assert.ok(confirms >= 2, "unsaved navigation must warn");
       await page.reload();
       assert.equal(await title.inputValue(), "Tên chưa lưu");

@@ -4,8 +4,10 @@ import { api } from "../../api";
 import {
   MISSING_QUANTITY_NOTE,
   NOT_SOLD_LABEL,
+  autoEnableOnFirstCode,
   classifyError,
   codeErrors,
+  hasSavedCode,
   orderOffNotice,
   afterPut,
   createSequencer,
@@ -15,6 +17,8 @@ import {
   sampleComment,
   settingsAccess,
   settingsBody,
+  viewerSyntaxCopyText,
+  viewerSyntaxLines,
   type CodeDraft,
 } from "../../features/order-tracking/adapter";
 import type { OrderSettings } from "../../features/order-tracking/types";
@@ -49,9 +53,15 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "good" | "danger"; text: string } | null>(null);
   const [reload, setReload] = useState(0);
+  // The viewer-syntax copy confirmation ("Đã sao chép"), shown for a few seconds per copy.
+  const [syntaxCopied, setSyntaxCopied] = useState(false);
+  // C2: the owner turned the switch off by hand this editing session — latched, so the
+  // first-code auto-enable below never forces it back on (autoEnableOnFirstCode).
+  const manualOffRef = useRef(false);
   // GET and PUT share one ticket line: an answer older than the newest request is dropped.
   const seq = useRef(createSequencer()).current;
   const getAbort = useRef<AbortController | null>(null);
+  const syntaxCopiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const key = `${tenantID}|${sessionID}`;
   // The session this form shows; "" once unmounted, so late answers of a left session drop.
   const currentKey = useRef(key);
@@ -62,6 +72,12 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
       currentKey.current = "";
     };
   }, [key]);
+  useEffect(
+    () => () => {
+      if (syntaxCopiedTimer.current) clearTimeout(syntaxCopiedTimer.current);
+    },
+    [],
+  );
 
   const adopt = (s: OrderSettings) => {
     setSettings(s);
@@ -100,15 +116,37 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
   const canEditCodes = access === "codes" && !busy;
   const errors = codeErrors(drafts);
   const hasCode = drafts.some((d) => normalizeCode(d.code));
+  // The viewer syntax block follows the SAVED codes only (settings.codes), never the draft rows
+  // above: saved is what viewers can already type. No saved code = no block.
+  const viewerSyntax = viewerSyntaxLines(settings?.codes ?? []);
+  // The off guide follows the SAVED state too (C2): codes that are only being typed are not saved
+  // yet, so with the switch off before a first save nothing has been lost — nothing to announce.
   const offNotice =
-    state === "ready" && settings ? orderOffNotice(settings.enabled, hasCode) : null;
+    state === "ready" && settings
+      ? orderOffNotice(settings.enabled, hasSavedCode(settings.codes))
+      : null;
   const dirty =
     settings !== null &&
     JSON.stringify(settingsBody(enabled, drafts)) !==
       JSON.stringify(settingsBody(settings.enabled, draftsFrom(settings)));
 
-  const edit = (id: string, patch: Partial<CodeDraft>) =>
-    setDrafts((list) => list.map((d) => (d.session_product_id === id ? { ...d, ...patch } : d)));
+  const edit = (id: string, patch: Partial<CodeDraft>) => {
+    const next = drafts.map((d) => (d.session_product_id === id ? { ...d, ...patch } : d));
+    setDrafts(next);
+    // C2: the first code this session ever gets flips the form's own switch on (the owner still
+    // saves it). A session that already has saved codes keeps the owner's choice, and a
+    // hand-turned-off switch stays off (manualOffRef) — autoEnableOnFirstCode decides all three.
+    if (
+      patch.code !== undefined &&
+      autoEnableOnFirstCode(
+        hasSavedCode(settings?.codes ?? []),
+        next.some((d) => normalizeCode(d.code)),
+        enabled,
+        manualOffRef.current,
+      )
+    )
+      setEnabled(true);
+  };
 
   async function save() {
     setBusy(true);
@@ -150,6 +188,29 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
     }
   }
 
+  // The whole viewer syntax paragraph for chat. Same safe fallback as the per-code copy: without
+  // the clipboard the message says what to do instead, nothing throws at the user.
+  async function copyViewerSyntax() {
+    const text = viewerSyntaxCopyText(settings?.codes ?? []);
+    if (!text) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(text);
+      setSyntaxCopied(true);
+      if (syntaxCopiedTimer.current) clearTimeout(syntaxCopiedTimer.current);
+      syntaxCopiedTimer.current = setTimeout(() => {
+        syntaxCopiedTimer.current = null;
+        setSyntaxCopied(false);
+      }, 3000);
+    } catch {
+      setSyntaxCopied(false);
+      setMessage({
+        tone: "danger",
+        text: "Chưa sao chép được đoạn cú pháp. Hãy chép từng dòng ví dụ bên trên.",
+      });
+    }
+  }
+
   const body: ReactNode = (
     <>
       <label className="order-settings-switch">
@@ -164,14 +225,16 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
           role="switch"
           checked={enabled}
           disabled={!canToggle || state !== "ready" || (!enabled && !hasCode)}
-          onChange={(event) => setEnabled(event.target.checked)}
+          onChange={(event) => {
+            // A hand-turned-off switch latches: the form itself only ever flips the switch ON,
+            // so any off transition is the owner's and stops auto-enables for this editing
+            // session.
+            if (!event.target.checked) manualOffRef.current = true;
+            setEnabled(event.target.checked);
+          }}
         />
       </label>
-      {offNotice && (
-        <small role="alert" className="order-settings-error">
-          {offNotice}
-        </small>
-      )}
+      {offNotice && <small>{offNotice}</small>}
       {state === "loading" && <small>Đang tải…</small>}
       {state === "failed" && (
         <small role="alert">
@@ -264,6 +327,25 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
               {dirty ? "Lưu cài đặt chốt qua comment" : "Đã lưu"}
             </button>
           )}
+          {viewerSyntax.length > 0 && (
+            <div className="order-settings-viewer-syntax" aria-label="Cú pháp cho người xem">
+              <strong>Cú pháp cho người xem</strong>
+              <ul className="order-settings-list">
+                {viewerSyntax.map((l) => (
+                  <li key={l.session_product_id}>
+                    <code className="order-tracking-code">{l.example}</code>
+                    <small>{l.name || "Sản phẩm"}</small>
+                  </li>
+                ))}
+              </ul>
+              <div className="order-settings-row">
+                <button type="button" onClick={() => void copyViewerSyntax()}>
+                  <Copy size={14} aria-hidden="true" /> Sao chép
+                </button>
+                {syntaxCopied && <small role="status">Đã sao chép</small>}
+              </div>
+            </div>
+          )}
         </>
       )}
       {message && (
@@ -275,8 +357,10 @@ function SessionOrderSettingsInner({ tenantID, sessionID, reloadKey = "", compac
   );
 
   return compact ? (
-    <details className="order-settings is-compact" open={offNotice ? true : undefined}>
-      <summary>Cài đặt chốt qua comment{offNotice ? " · ĐANG TẮT" : ""}</summary>
+    // C2: neutral guidance no longer forces the box open — that treatment was for the old error.
+    // The summary suffix ("· chưa bật") still shows the state at a glance in the live room.
+    <details className="order-settings is-compact">
+      <summary>Cài đặt chốt qua comment{offNotice ? " · chưa bật" : ""}</summary>
       {body}
     </details>
   ) : (

@@ -11,7 +11,9 @@ import {
   canDownloadResults,
   canReply,
   cloneForm,
+  deliveryPromise,
   deliveryText,
+  historyInfo,
   fixAvailability,
   fixReasonLabel,
   fixRuleText,
@@ -29,12 +31,22 @@ import {
   type OrderType,
   type UnitBalances,
 } from "./model";
+import { fileRoleLabel, formGroups, riskChips } from "./briefOptions";
 import { ACCEPT, Field, NoticeLine, UploadPicker, useUploads, type Notice } from "./formParts";
 import { OrderFormView } from "./OrderFormView";
 
 type Tab = "photo" | "video" | "orders" | "info";
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString("vi-VN") : "");
+
+// Hạn giao hiện trên thẻ đơn: cam kết khi đang làm, tạm dừng khi chờ bổ sung, ngày giao khi xong.
+function dueText(o: MediaOrder): string {
+  if (o.status === "new" || o.status === "in_progress" || o.status === "redo_in_progress")
+    return `Cam kết giao trong ${deliveryPromise(o.order_type, o.quantity).hours} giờ làm việc`;
+  if (o.status === "needs_info") return "Đang tạm dừng, chờ bạn bổ sung";
+  if (o.status === "delivered" && o.delivered_at) return `Đã giao ${fmt(o.delivered_at)}`;
+  return "";
+}
 
 function FixForm({
   tenantID,
@@ -205,24 +217,30 @@ function OrderDetail({
   const results = order.files.filter((f) => f.role === "result");
   const inputs = order.files.filter((f) => f.role === "input");
   const fix = fixAvailability(order, now);
+  const groups = formGroups(order.form);
+  const chips = riskChips(order.form);
+  const productName = typeof order.form.product_name === "string" ? order.form.product_name : "";
+  const showFixBox = !order.fix_request && order.status === "delivered";
 
   return (
     <article className="media-orders__detail">
-      <button type="button" className="studio-secondary-button" onClick={onBack}>
+      <button type="button" className="studio-secondary-button media-orders__back" onClick={onBack}>
         Quay lại danh sách
       </button>
-      <h3>
-        Đơn {order.code} · {typeLabel(order.order_type)} ·{" "}
-        <span className={`media-orders__status is-${order.status}`}>
-          {statusLabel(order.status)}
-        </span>
-      </h3>
-      <p>{orderStatusNote(order)}</p>
-      <p>
-        Số lượng {order.quantity}. Đã trừ {order.units_charged} {unitLabel(order.unit_kind)}. Đặt
-        lúc {fmt(order.created_at)}.
-      </p>
-      <p>{deliveryText(order.order_type, order.quantity)}</p>
+
+      <header className="media-orders__head">
+        <div className="media-orders__head-top">
+          <p className="media-orders__eyebrow">
+            Đơn {order.code} · {typeLabel(order.order_type)}
+          </p>
+          <span className={`media-orders__status is-${order.status}`}>
+            {statusLabel(order.status)}
+          </span>
+        </div>
+        <h3>{productName || `Đơn ${order.code}`}</h3>
+        <p className="media-orders__muted">{orderStatusNote(order)}</p>
+      </header>
+
       <NoticeLine notice={notice} />
       {link && (
         <p role="status">
@@ -233,12 +251,42 @@ function OrderDetail({
         </p>
       )}
 
+      <section className="media-orders__block" aria-label="Tóm tắt">
+        <h4>Tóm tắt</h4>
+        <dl className="media-orders__kv">
+          <div>
+            <dt>Số lượng</dt>
+            <dd>
+              {order.quantity} {order.order_type === "photo" ? "ảnh" : "video"}
+            </dd>
+          </div>
+          <div>
+            <dt>Đã trừ</dt>
+            <dd>
+              {order.units_charged} {unitLabel(order.unit_kind)}
+            </dd>
+          </div>
+          <div>
+            <dt>Đặt lúc</dt>
+            <dd>{fmt(order.created_at)}</dd>
+          </div>
+          {order.delivered_at && (
+            <div>
+              <dt>Giao lúc</dt>
+              <dd>{fmt(order.delivered_at)}</dd>
+            </div>
+          )}
+        </dl>
+        <p className="media-orders__due">{deliveryText(order.order_type, order.quantity)}</p>
+      </section>
+
       {order.info_request && (
-        <section className="media-orders__box">
-          <strong>Đội ngũ cần bạn bổ sung</strong>
+        <section className="media-orders__block is-attention" aria-label="Cần bổ sung">
+          <h4>Đội ngũ cần bạn bổ sung</h4>
           <p>{order.info_request}</p>
           {canReply(order) && (
             <form
+              className="media-orders__reply"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!reply.trim())
@@ -271,6 +319,7 @@ function OrderDetail({
                 value={reply}
                 maxLength={2000}
                 aria-label="Câu trả lời"
+                placeholder="Nhập câu trả lời của bạn"
                 onChange={(e) => setReply(e.target.value)}
               />
               <UploadPicker
@@ -287,13 +336,14 @@ function OrderDetail({
         </section>
       )}
 
-      {order.delivery_note && <p>Ghi chú giao hàng: {order.delivery_note}</p>}
-
       {canDownloadResults(order) && results.length > 0 && (
-        <section className="media-orders__box">
-          <strong>Kết quả</strong>
-          {order.files_expire_at && <small>File được lưu đến {fmt(order.files_expire_at)}.</small>}
-          <ul className="media-orders__files">
+        <section className="media-orders__block" aria-label="Kết quả">
+          <h4>Kết quả giao hàng</h4>
+          {order.delivery_note && <p>Ghi chú giao hàng: {order.delivery_note}</p>}
+          {order.files_expire_at && (
+            <p className="media-orders__muted">File được lưu đến {fmt(order.files_expire_at)}.</p>
+          )}
+          <ul className="media-orders__files is-results">
             {results.map((f) => (
               <li key={f.id}>
                 <span>{f.file_name}</span>
@@ -310,16 +360,19 @@ function OrderDetail({
           </ul>
         </section>
       )}
+      {!canDownloadResults(order) && order.delivery_note && (
+        <p>Ghi chú giao hàng: {order.delivery_note}</p>
+      )}
 
       {order.fix_request && (
-        <section className="media-orders__box">
-          <strong>Yêu cầu sửa lỗi: {fixReasonLabel(order.fix_request.reason)}</strong>
+        <section className="media-orders__block" aria-label="Yêu cầu sửa lỗi">
+          <h4>Yêu cầu sửa lỗi: {fixReasonLabel(order.fix_request.reason)}</h4>
           <p>{fixStateText(order, now)}</p>
         </section>
       )}
-      {!order.fix_request && order.status === "delivered" && (
-        <section className="media-orders__box">
-          <strong>Sửa lỗi</strong>
+      {showFixBox && (
+        <section className="media-orders__block" aria-label="Sửa lỗi">
+          <h4>Sửa lỗi</h4>
           <p>{fixStateText(order, now)}</p>
           {fix.ok && !fixing && (
             <button
@@ -346,39 +399,87 @@ function OrderDetail({
         </section>
       )}
 
-      <button type="button" className="studio-secondary-button" onClick={() => onClone(order)}>
-        Nhân bản đơn
-      </button>
-      <small>
-        Nhân bản chép lại thông tin đơn, không chép ảnh. Hãy tải ảnh mới (ví dụ màu khác).
-      </small>
-
-      {canCancel(order) && (
-        <button
-          type="button"
-          className="studio-secondary-button"
-          disabled={busy}
-          onClick={() =>
-            void act(
-              () => api.cancelMediaOrder(tenantID, order.id),
-              "Đã hủy đơn. Lượt đang được hoàn lại vào ví.",
-            )
-          }
-        >
-          Hủy đơn và nhận lại lượt
-        </button>
+      {(groups.length > 0 || chips.length > 0) && (
+        <section className="media-orders__block" aria-label="Thông tin yêu cầu">
+          <h4>Thông tin yêu cầu</h4>
+          {chips.length > 0 && (
+            <ul className="media-orders__chips" aria-label="Lưu ý của đơn">
+              {chips.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          )}
+          {groups.map((g) => (
+            <div key={g.title} className="media-orders__subgroup">
+              <h5>{g.title}</h5>
+              <dl className="media-orders__kv is-stack">
+                {g.rows.map(([k, v]) => (
+                  <div key={k}>
+                    <dt>{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </section>
       )}
 
       {inputs.length > 0 && (
-        <details>
-          <summary>Ảnh bạn đã gửi ({inputs.length})</summary>
-          <ul className="media-orders__files">
+        <section className="media-orders__block" aria-label="Tệp đã tải">
+          <h4>Ảnh bạn đã gửi ({inputs.length})</h4>
+          <ul className="media-orders__files is-inputs">
             {inputs.map((f) => (
-              <li key={f.id}>{f.file_name}</li>
+              <li key={f.id}>
+                <span>{f.file_name}</span>
+                <small>{fileRoleLabel(order.form, f.id)}</small>
+              </li>
             ))}
           </ul>
-        </details>
+        </section>
       )}
+
+      {order.history.length > 0 && (
+        <section className="media-orders__block" aria-label="Lịch sử">
+          <h4>Lịch sử đơn</h4>
+          <ol className="media-orders__timeline">
+            {order.history.map((h, i) => {
+              const info = historyInfo(h.type);
+              return (
+                <li key={`${h.type}-${i}`}>
+                  <strong>{info.label}</strong>
+                  {info.note && <span>{info.note}</span>}
+                  <small>{fmt(h.created_at)}</small>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      )}
+
+      <div className="media-orders__actions">
+        <button type="button" className="studio-secondary-button" onClick={() => onClone(order)}>
+          Nhân bản đơn
+        </button>
+        {canCancel(order) && (
+          <button
+            type="button"
+            className="studio-secondary-button"
+            disabled={busy}
+            onClick={() =>
+              void act(
+                () => api.cancelMediaOrder(tenantID, order.id),
+                "Đã hủy đơn. Lượt đang được hoàn lại vào ví.",
+              )
+            }
+          >
+            Hủy đơn và nhận lại lượt
+          </button>
+        )}
+      </div>
+      <small className="media-orders__muted">
+        Nhân bản chép lại thông tin đơn, không chép ảnh. Hãy tải ảnh mới (ví dụ màu khác).
+      </small>
     </article>
   );
 }
@@ -470,19 +571,33 @@ function OrdersView({
   return (
     <div>
       <ul className="media-orders__list">
-        {state.orders.map((o) => (
-          <li key={o.id}>
-            <button type="button" onClick={() => setOpen(o)}>
-              <strong>
-                {o.code} · {typeLabel(o.order_type)} × {o.quantity}
-              </strong>
-              <span className={`media-orders__status is-${o.status}`}>{statusLabel(o.status)}</span>
-              <small>
-                Trừ {o.units_charged} {unitLabel(o.unit_kind)} · {fmt(o.created_at)}
-              </small>
-            </button>
-          </li>
-        ))}
+        {state.orders.map((o) => {
+          const name = typeof o.form.product_name === "string" ? o.form.product_name : "";
+          const due = dueText(o);
+          return (
+            <li key={o.id}>
+              <button
+                type="button"
+                className={`media-orders__order is-${o.status}`}
+                onClick={() => setOpen(o)}
+              >
+                <span className="media-orders__order-top">
+                  <span className="media-orders__order-title">{name || `Đơn ${o.code}`}</span>
+                  <span className={`media-orders__status is-${o.status}`}>
+                    {statusLabel(o.status)}
+                  </span>
+                </span>
+                <span className="media-orders__order-meta">
+                  {o.code} · {typeLabel(o.order_type)} × {o.quantity}
+                </span>
+                {due && <span className="media-orders__order-due">{due}</span>}
+                <small>
+                  Trừ {o.units_charged} {unitLabel(o.unit_kind)} · Đặt {fmt(o.created_at)}
+                </small>
+              </button>
+            </li>
+          );
+        })}
       </ul>
       {state.hasMore && (
         <button

@@ -4,8 +4,56 @@ import {
   creditPresentation,
   shouldRestoreFocus,
   spokenCredit,
+  needsTrialMinutes,
 } from "../src/components/creditState.ts";
 import { liveCreditForTenant, parseLiveCreditSummary } from "../src/api/liveCredits.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+test("trial notice requires a known empty balance and no active plan", () => {
+  for (const balance of [0, -1, 1, 60000, null]) {
+    const state = {
+      kind: "ready" as const,
+      summary: parseLiveCreditSummary({ unit: "ms", balance_ms: balance }),
+    };
+    assert.equal(needsTrialMinutes(state, false), balance !== null && balance <= 0);
+    assert.equal(needsTrialMinutes(state, true), false);
+    assert.equal(needsTrialMinutes(state, null), false);
+  }
+  for (const kind of ["loading", "unavailable", "forbidden", "off"] as const)
+    assert.equal(needsTrialMinutes({ kind }, false), false);
+  assert.equal(
+    needsTrialMinutes(
+      liveCreditForTenant(
+        {
+          tenantID: "old",
+          state: { kind: "ready", summary: parseLiveCreditSummary({ unit: "ms", balance_ms: 0 }) },
+        },
+        "new",
+      ),
+      false,
+    ),
+    false,
+  );
+});
+
+test("preparation shows a nonblocking contact notice using existing tenant-scoped data", () => {
+  const app = readFileSync(join(process.cwd(), "src/App.tsx"), "utf8");
+  assert.match(app, /active: plan.plan_code !== "free" && plan.status === "active"/);
+  assert.match(
+    app,
+    /needsTrialMinutes\(\s*liveCredit,\s*creditPlan\?\.tenantID === activeTenantID \? creditPlan\.active : null,?\s*\)/,
+  );
+  assert.match(
+    app,
+    /Không gian làm việc của bạn chưa có phút live\.\s+Liên hệ Livento để nhận gói dùng\s+thử\./,
+  );
+  assert.match(app, /<a href="\/lien-he">Liên hệ Livento<\/a>/);
+  assert.ok(
+    app.indexOf("Không gian làm việc của bạn chưa có phút live") <
+      app.lastIndexOf("{renderActiveModule()}"),
+  );
+});
 
 test("credit lots tolerate old API and never turn an unknown expiry into unlimited minutes", () => {
   const old = parseLiveCreditSummary({ unit: "ms", balance_ms: 60000 });

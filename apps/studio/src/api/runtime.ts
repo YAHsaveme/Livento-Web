@@ -6,6 +6,7 @@ import type {
   AIRuntimeMediaToken,
   AIRuntimeMediaSourcesResponse,
   MerchantPreparation,
+  PrepareCheckReport,
   ScriptGeneration,
   AIRuntimeSession,
   AIRuntimeSessionStart,
@@ -240,6 +241,17 @@ export function createRuntimeApi(transport: ApiTransport) {
       );
     },
 
+    // Reads only: starts no avatar, writes nothing, spends no credit. A failing check is a normal 200.
+    async getAIRuntimePrepareCheck(
+      tenantID: string,
+      streamSessionID: string,
+    ): Promise<PrepareCheckReport> {
+      return transport.request<PrepareCheckReport>(
+        `/workspaces/${tenantID}/ai-runtime/sessions/${streamSessionID}/prepare-check`,
+        { fallbackOnError: false },
+      );
+    },
+
     async getMerchantPreparation(
       tenantID: string,
       streamSessionID: string,
@@ -391,7 +403,13 @@ export function createRuntimeApi(transport: ApiTransport) {
       sessionID: string,
       productID: string,
       workflowID: string,
-    ): Promise<{ status: string; error_code?: string }> {
+    ): Promise<{
+      status: string;
+      error_code?: string;
+      error_message?: string;
+      message?: string;
+      quota_refunded?: boolean;
+    }> {
       return transport.request(
         `/workspaces/${tenantID}/ai-runtime/sessions/${sessionID}/merchant-preparation/parts/${encodeURIComponent(productID)}/workflows/${encodeURIComponent(workflowID)}`,
         { fallbackOnError: false },

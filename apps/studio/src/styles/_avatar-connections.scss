@@ -64,7 +64,8 @@
 
   &__terms {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
+    min-height: 44px;
     gap: 10px;
 
     input {

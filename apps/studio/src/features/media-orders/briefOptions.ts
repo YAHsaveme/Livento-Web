@@ -5,6 +5,14 @@ export interface Option {
   code: string;
   label: string;
 }
+// Mã lạ (API mới hơn Web) hiện mềm: bỏ gạch dưới/gạch nối, hoa đầu câu, không lộ snake_case.
+export function humanizeCode(code: string): string {
+  const t = code.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : "";
+}
+export const optionLabel = (list: Option[], code: string): string =>
+  list.find((x) => x.code === code)?.label ?? humanizeCode(code);
+
 const o = (pairs: Array<[string, string]>): Option[] =>
   pairs.map(([code, label]) => ({ code, label }));
 
@@ -245,8 +253,7 @@ export const RISK_FLAGS: Option[] = o([
   ["reference_video", "Có video tham khảo"],
   ["custom_script", "Khách tự viết lời thoại"],
 ]);
-export const riskFlagLabel = (code: string): string =>
-  RISK_FLAGS.find((f) => f.code === code)?.label ?? code;
+export const riskFlagLabel = (code: string): string => optionLabel(RISK_FLAGS, code);
 // Khung "Luật cố định" luôn hiện trong chi tiết đơn của đội (hợp đồng D6): đội đọc, không có prompt tự chèn.
 export const FIXED_RULES_TEXT =
   "Giữ đúng màu, hình dáng, chất liệu, họa tiết, logo và chữ có sẵn trên sản phẩm; không cắt/che logo; không thêm chữ ngoài phần chữ chèn khách yêu cầu; không đổi số lượng hay phụ kiện đi kèm.";
@@ -326,7 +333,7 @@ const text = (v: unknown): string =>
       : typeof v === "object"
         ? Object.entries(v as Record<string, unknown>)
             .filter(([, n]) => n)
-            .map(([k, n]) => `${MIX_KINDS.find((m) => m.code === k)?.label ?? k} ${text(n)}`)
+            .map(([k, n]) => `${optionLabel(MIX_KINDS, k)} ${text(n)}`)
             .join(", ")
         : String(v);
 
@@ -335,15 +342,16 @@ export const formVersionOf = (form: Record<string, unknown>): number =>
 
 // Dòng hiển thị của form một đơn cho đội: theo thứ tự cố định, mã lạ (API mới hơn Web) hiện nguyên mã.
 // Đơn v1 (không có form_version) hiện đúng như trước, không thêm dòng mới.
-export function formEntries(form: Record<string, unknown>): Array<[string, string]> {
+function formRows(form: Record<string, unknown>): Array<[string, string, string]> {
   const v2 = formVersionOf(form) === 2;
   const known = new Set(FIELDS.map((f) => f.key));
-  const rows: Array<[string, string]> = [];
+  const rows: Array<[string, string, string]> = [];
   for (const f of FIELDS) {
     if (!(f.key in form) || NOT_ROWS.has(f.key) || (v2 && DERIVED_V2.has(f.key))) continue;
-    const label = (code: string) => f.options?.find((x) => x.code === code)?.label ?? code;
+    const label = (code: string) => (f.options ? optionLabel(f.options, code) : code);
     const v = form[f.key];
     rows.push([
+      f.key,
       f.label,
       Array.isArray(v)
         ? v.map((c) => label(text(c))).join(", ")
@@ -353,8 +361,74 @@ export function formEntries(form: Record<string, unknown>): Array<[string, strin
     ]);
   }
   for (const [k, v] of Object.entries(form))
-    if (!known.has(k) && !NOT_ROWS.has(k)) rows.push([k, text(v)]);
+    if (!known.has(k) && !NOT_ROWS.has(k)) rows.push([k, humanizeCode(k), text(v)]);
   return rows;
+}
+
+export function formEntries(form: Record<string, unknown>): Array<[string, string]> {
+  return formRows(form).map(([, label, value]) => [label, value]);
+}
+
+// Nhóm hiển thị cho khách ở chi tiết đơn, chia giống form đặt đơn V2.
+const GROUP_OF: Record<string, string> = {
+  product_name: "Sản phẩm",
+  product_type: "Sản phẩm",
+  selling_points: "Sản phẩm",
+  colors_materials: "Sản phẩm",
+  product_size: "Sản phẩm",
+  presentation_type: "Sản phẩm",
+  purpose: "Đăng ở đâu và loại nội dung",
+  placement: "Đăng ở đâu và loại nội dung",
+  aspect_ratio: "Đăng ở đâu và loại nội dung",
+  image_role: "Đăng ở đâu và loại nội dung",
+  mix_allocation: "Đăng ở đâu và loại nội dung",
+  video_type: "Đăng ở đâu và loại nội dung",
+  duration_seconds: "Đăng ở đâu và loại nội dung",
+  style_preset: "Phong cách và nội dung",
+  style_notes: "Phong cách và nội dung",
+  reference_urls: "Phong cách và nội dung",
+  overlay_text: "Phong cách và nội dung",
+  overlay_position: "Phong cách và nội dung",
+  logo_mode: "Phong cách và nội dung",
+  avoid_options: "Phong cách và nội dung",
+  opening_style: "Video",
+  opening_scene: "Video",
+  pace: "Video",
+  audio_mode: "Video",
+  music: "Video",
+  voice: "Video",
+  script_mode: "Video",
+  script_text: "Video",
+  subtitles: "Video",
+  cta_type: "Video",
+  cta: "Video",
+};
+const GROUP_ORDER = [
+  "Sản phẩm",
+  "Đăng ở đâu và loại nội dung",
+  "Phong cách và nội dung",
+  "Video",
+  "Lưu ý khác",
+];
+const NOT_FOR_CUSTOMER = new Set([
+  "form_version",
+  "rights_confirmed",
+  "min_input_side_px",
+  "input_angles",
+]);
+
+export function formGroups(
+  form: Record<string, unknown>,
+): Array<{ title: string; rows: Array<[string, string]> }> {
+  const map = new Map<string, Array<[string, string]>>(GROUP_ORDER.map((t) => [t, []]));
+  for (const [key, label, value] of formRows(form)) {
+    if (NOT_FOR_CUSTOMER.has(key) || !value) continue;
+    map.get(GROUP_OF[key] ?? "Lưu ý khác")?.push([label, value]);
+  }
+  return GROUP_ORDER.flatMap((title) => {
+    const rows = map.get(title) ?? [];
+    return rows.length ? [{ title, rows }] : [];
+  });
 }
 
 // Cờ rủi ro server đã tính (form.risk_flags), nhãn tiếng Việt; mã lạ hiện nguyên mã.

@@ -35,16 +35,7 @@ export function realtimeEventToChat(event: RealtimeEvent): LiveChatEntry | null 
     id: event.event_id,
     kind: isAI ? "ai" : moderated ? "moderation" : "viewer",
     platform: platformValue(payload.platform),
-    author: isAI
-      ? "Người dẫn AI"
-      : firstString(
-          payload.author,
-          payload.author_username,
-          payload.username,
-          user?.nickname,
-          user?.display_name,
-          user?.username,
-        ) || "Khách xem",
+    author: isAI ? "Người dẫn AI" : authorName(payload, message, user) || "Khách xem",
     text,
     occurred_at: event.occurred_at,
     comment_key: isAI || moderated ? undefined : (commentKeyFromPayload(payload) ?? undefined),
@@ -74,6 +65,38 @@ function objectValue(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
+}
+
+// Realtime chat events carry the commenter as `user_name` (platform-connector NormalizedChatMessage);
+// Explicit name fields may be numeric; only ambiguous author/username fields can be platform ids.
+function authorName(
+  payload: Record<string, unknown>,
+  message?: Record<string, unknown>,
+  user?: Record<string, unknown>,
+) {
+  const from = objectValue(payload.from) || objectValue(message?.from);
+  const candidates: Array<[unknown, boolean]> = [
+    [payload.user_name, false],
+    [message?.user_name, false],
+    [payload.author_name, false],
+    [message?.author_name, false],
+    [payload.author, true],
+    [payload.author_username, true],
+    [payload.username, true],
+    [payload.display_name, false],
+    [user?.name, false],
+    [user?.user_name, false],
+    [user?.nickname, false],
+    [user?.display_name, false],
+    [user?.username, true],
+    [from?.name, false],
+  ];
+  for (const [value, mayBeID] of candidates) {
+    if (typeof value !== "string") continue;
+    const name = value.trim();
+    if (name && !(mayBeID && /^\d{6,}$/.test(name))) return name;
+  }
+  return "";
 }
 
 function firstString(...values: unknown[]) {

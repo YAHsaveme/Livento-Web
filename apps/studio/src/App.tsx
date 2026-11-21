@@ -4,10 +4,12 @@ import {
   workspaceCapabilities,
 } from "./components/workspace/workspaceCapabilities";
 import { canEditAIHost } from "./components/aiHostProfileRules";
+import { canEraseClosers } from "./features/order-tracking/adapter";
 import { byokAvatarFlag } from "./features/avatar-connections/adapter";
 import { customerApi } from "./customer/api";
 import { CreditChip } from "./components/CreditChip";
 import { CreditSessionSummary } from "./components/CreditSessionSummary";
+import { needsTrialMinutes } from "./components/creditState";
 import { AccountControls, openWorkspace } from "./components/AccountControls";
 import { WorkspaceOnboarding } from "./components/WorkspaceOnboarding";
 import { NotificationInbox } from "./features/notifications/NotificationInbox";
@@ -18,6 +20,7 @@ import { platformAdminMockFlag } from "./features/platform-admin/mockMode";
 import { normalizeRoutePath, readStudioEntryIntent, routePaths } from "@livento/web-contract";
 import { readAccessToken, subscribeAccessToken } from "./api/transport";
 import { redirectToLogin } from "./auth/session";
+import { withSignedArtifactUrls } from "./features/studio-actions/sessionBackdrop";
 import { restoredPreparationBinding } from "./features/studio-actions/merchantPreparationReadiness";
 import { isPlatformToken, platformAdminFlag } from "./features/platform-admin/session";
 import { PlatformAdminDashboard } from "./features/platform-admin/PlatformAdminDashboard";
@@ -151,6 +154,10 @@ import { forgetLastRealtimeEvent, subscribeToLiventoRealtime } from "./realtime/
 import { liveFollowInstance } from "./features/live-follow/instance";
 import { extractFollowEvent } from "./features/live-follow/liveFollow.ts";
 import { LiventoLoader } from "./site/components/LiventoLoader";
+// Loaded up front (not only with the lazy Studio chunk): the shared sidebar, advanced menu and the --studio-*
+// colour fallbacks live in this sheet, so a first screen other than Studio (new account -> Cài đặt) looked
+// different until the person opened the Studio tab.
+import "./components/studio/guided-studio.scss";
 import type {
   ActivityEvent,
   AIRuntimeAvatar,
@@ -213,6 +220,18 @@ const visibleListener = (callback: () => void) => {
 
 function App() {
   const token = useSyncExternalStore(subscribeAccessToken, readAccessToken);
+  // Same-document navigations (verification hand-off, Back/Forward after it) only change the URL:
+  // this component reads window.location on render, so each one needs a single re-render kick.
+  const [, setRouteTick] = useState(0);
+  useEffect(() => {
+    const rerender = () => setRouteTick((tick) => tick + 1);
+    window.addEventListener("livento:site-route", rerender);
+    window.addEventListener("popstate", rerender);
+    return () => {
+      window.removeEventListener("livento:site-route", rerender);
+      window.removeEventListener("popstate", rerender);
+    };
+  }, []);
   if (normalizeRoutePath(window.location.pathname) === routePaths.platformAdmin) {
     return platformAdminMockFlag() || platformAdminFlag() ? (
       <PlatformAdminDashboard />
@@ -246,6 +265,11 @@ function MerchantApp() {
   const [startupAttempt, setStartupAttempt] = useState(0);
   const startupStatusRef = useRef<HTMLElement>(null);
   const startupRetryLock = useRef(false);
+  useEffect(() => {
+    // Warm the lazy Studio chunk while start-up data loads; the same module the Suspense boundary
+    // below needs. Without this the Studio tab opened with a second loader after the data gate.
+    void import("./components/studio/ProfessionalLiveStudio").catch(() => undefined);
+  }, []);
   const [avatarCatalog, setAvatarCatalog] = useState<AvatarCatalogItem[]>([]);
   const [avatarCatalogStatus, setAvatarCatalogStatus] = useState<"loading" | "ready" | "error">(
     "loading",
@@ -586,7 +610,7 @@ function MerchantApp() {
   const [platformConnectionsLoading, setPlatformConnectionsLoading] = useState(false);
   const [platformConnectionsError, setPlatformConnectionsError] = useState("");
   const [platformConnectionsVersion, setPlatformConnectionsVersion] = useState(0);
-  const [selectedPlatform, setSelectedPlatform] = useState<Platform>("tiktok");
+  const [selectedPlatform, setSelectedPlatform] = useState<Platform>("facebook");
   const [scriptText, setScriptText] = useState("");
   const [moderationText, setModerationText] = useState("");
   const [platformComment, setPlatformComment] = useState("");
@@ -622,6 +646,10 @@ function MerchantApp() {
   const [commentReadiness, setCommentReadiness] = useState<SessionCommentReadiness | null>(null);
   const [studioMedia, setStudioMedia] = useState<Artifact[]>([]);
   const [studioAssets, setStudioAssets] = useState<SessionAssetAttachment[]>([]);
+  const signedStudioAssets = useMemo(
+    () => withSignedArtifactUrls(studioAssets, studioMedia),
+    [studioAssets, studioMedia],
+  );
   const guidedCreateAttemptRef = useRef<{
     signature: string;
     key: string;
@@ -664,7 +692,7 @@ function MerchantApp() {
       {
         label: "Phiên đang trực tiếp",
         value: String(liveCount),
-        change: `${streams.length} phiên của doanh nghiệp`,
+        change: `${streams.length} phiên của không gian làm việc`,
         tone: liveCount > 0 ? "good" : "info",
       },
       {
@@ -698,14 +726,23 @@ function MerchantApp() {
     activeTenantID,
     selectedStream.id,
   );
-  const [creditPlan, setCreditPlan] = useState<{ tenantID: string; free: boolean } | null>(null);
+  const [creditPlan, setCreditPlan] = useState<{
+    tenantID: string;
+    free: boolean;
+    active: boolean;
+  } | null>(null);
   useEffect(() => {
     if (!activeTenantID || !["ready", "setup"].includes(studioPhase)) return;
     let current = true;
     void customerApi
       .getEntitlements(activeTenantID)
       .then((plan) => {
-        if (current) setCreditPlan({ tenantID: activeTenantID, free: plan.plan_code === "free" });
+        if (current)
+          setCreditPlan({
+            tenantID: activeTenantID,
+            free: plan.plan_code === "free",
+            active: plan.plan_code !== "free" && plan.status === "active",
+          });
       })
       .catch(() => {
         if (current) setCreditPlan(null);
@@ -779,15 +816,26 @@ function MerchantApp() {
     });
     async function loadInitialState() {
       try {
-        const mode = await api.checkGateway();
+        // healthz and the cookie refresh are independent reads: start them together. The gateway
+        // answer still decides what happens next; the refresh only supplies the token or the
+        // signed-out signal. A refresh network failure rejects today and rejects tomorrow (only
+        // with a "connected" gateway, where the same throw path as before is taken).
+        const gatewayRead = api.checkGateway();
+        const sessionRead = api.token
+          ? Promise.resolve(true)
+          : api.refreshSession().catch((error: unknown) => ({ error }));
+        const [mode, session] = await Promise.all([gatewayRead, sessionRead]);
         if (!attempt.current()) return;
         setConnection(mode);
         if (mode === "error")
           throw new Error("LIVENTO tạm thời chưa thể kết nối. Vui lòng thử lại sau.");
-        if (mode !== "mock" && !api.token && !(await api.refreshSession())) {
-          if (!attempt.current()) return;
-          redirectToLogin();
-          return;
+        if (mode !== "mock") {
+          if (typeof session === "object") throw session.error;
+          if (!session) {
+            if (!attempt.current()) return;
+            redirectToLogin();
+            return;
+          }
         }
         if (!attempt.current()) return;
         const workspaceList = await api.listWorkspaces();
@@ -1360,6 +1408,7 @@ function MerchantApp() {
   });
   const {
     startAIRuntime,
+    connectAvatar,
     stopAIRuntime,
     interruptAIRuntime,
     runRescueCommand,
@@ -1593,7 +1642,7 @@ function MerchantApp() {
       window.location.reload();
     } catch {
       setFirstRunError(
-        "Chưa thể chuẩn bị doanh nghiệp của bạn. Vui lòng kiểm tra kết nối rồi bấm Thử lại. Phần đã chuẩn bị sẽ được giữ lại.",
+        "Chưa thể chuẩn bị không gian làm việc của bạn. Vui lòng kiểm tra kết nối rồi bấm Thử lại. Phần đã chuẩn bị sẽ được giữ lại.",
       );
       firstRunLock.current = false;
       setFirstRunBusy(false);
@@ -1693,9 +1742,10 @@ function MerchantApp() {
               commentReadiness={commentReadiness}
               commentRelayIngestURL={resolveCommentRelayIngestURL()}
               mediaLibrary={studioMedia}
-              sessionAssets={studioAssets}
+              sessionAssets={signedStudioAssets}
               snapshotSessionID={studioSnapshotSessionID}
               canOperate={canOperate}
+              canEraseClosers={canEraseClosers(currentRole)}
               busyAction={busyAction}
               onSelectStream={setSelectedStreamID}
               onSelectAvatar={setSelectedAvatarID}
@@ -1726,6 +1776,7 @@ function MerchantApp() {
               onLaunchFacebook={launchFacebookStream}
               onStartOpening={() => void startAIRuntimeOpening()}
               onStartRuntime={startAIRuntime}
+              onConnectAvatar={connectAvatar}
               onStopRuntime={() => void stopAIRuntime()}
               onInterruptRuntime={() => void interruptAIRuntime()}
               onSay={(text) => void sayWithAIRuntime(text)}
@@ -2138,7 +2189,16 @@ function MerchantApp() {
         showMediaOrders={mediaOrders.enabled}
       />
       <div className="app-main">
-        <ActionToast message={toast} error={toastError} onClose={() => setToast("")} />
+        <ActionToast
+          message={toast}
+          error={toastError}
+          onClose={() => setToast("")}
+          onRetry={
+            toastError && toast.startsWith("Mở trang kết nối Facebook")
+              ? () => void connectPlatform("facebook")
+              : undefined
+          }
+        />
         {usageGate === "on" && (
           <StudioAnalyticsConsent
             mode="prompt"
@@ -2250,13 +2310,31 @@ function MerchantApp() {
             }
           >
             {activeModule !== "live-studio" && <ModuleHeader module={activeModuleMeta} />}
+            {["live-studio", "command", "stream"].includes(activeModule) &&
+              !["live", "paused", "ending", "ended", "failed"].includes(selectedStream.status) &&
+              needsTrialMinutes(
+                liveCredit,
+                creditPlan?.tenantID === activeTenantID ? creditPlan.active : null,
+              ) && (
+                <div className="policy-copy trial-notice" role="status">
+                  <p>
+                    Không gian làm việc của bạn chưa có phút live. Liên hệ Livento để nhận gói dùng
+                    thử.
+                  </p>
+                  <a href="/lien-he">Liên hệ Livento</a>
+                </div>
+              )}
             {["live-studio", "command", "stream"].includes(activeModule) && (
               <CreditSessionSummary state={liveCredit} stream={selectedStream} />
             )}
             {activeModule === "analytics" &&
               import.meta.env.VITE_SESSION_HISTORY_ENABLED === "true" && (
                 <ErrorBoundary key={`history-${activeTenantID}`} label="Lịch sử live">
-                  <SessionHistoryPanel key={activeTenantID} tenantID={activeTenantID} />
+                  <SessionHistoryPanel
+                    key={activeTenantID}
+                    tenantID={activeTenantID}
+                    canEraseClosers={canEraseClosers(currentRole)}
+                  />
                 </ErrorBoundary>
               )}
             <ErrorBoundary key={activeModule} label={activeModuleMeta.label}>

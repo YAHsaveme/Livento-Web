@@ -19,6 +19,13 @@ export const WAIVERS = [
     expires: "2026-11-15T23:59:59Z",
     reason: "braces dev-only lint chain, no patched version published",
   },
+  {
+    // picomatch <= 4.0.7 is the newest published release; reached only through dev/build tooling
+    // (vite, sass, vite-plugin-pwa); `npm audit --omit=dev` is clean. Decision: Nam (owner), 2026-11-18.
+    id: "GHSA-fc5q-39xc-vjpf",
+    expires: "2026-12-18T23:59:59Z",
+    reason: "picomatch dev/build-only chain, no patched version published",
+  },
 ];
 
 const BLOCKING = new Set(["high", "critical"]);

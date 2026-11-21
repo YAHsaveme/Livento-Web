@@ -1,6 +1,8 @@
 import { streamStatusLabel } from "../../labels";
 import { MerchantScriptReview } from "./MerchantScriptReview";
 import { PreparationWindowNotice } from "./PreparationWindowNotice";
+import { SessionBackdropSlots } from "./SessionBackdropSlots";
+import { SessionObjectEditor } from "./SessionObjectEditor";
 import { SessionProductsSummary } from "./SessionProductsSummary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -38,6 +40,7 @@ import type {
   MerchantDraftInput,
   MerchantPreparation,
   PartNeedsIntent,
+  PartFailed,
   ScriptGeneration,
   PlaybackConfig,
   SessionAssetAttachment,
@@ -46,9 +49,21 @@ import type {
   TTSVoiceProfile,
 } from "../../types";
 import { api } from "../../api";
+import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
+import { channelStepHidden } from "../../features/studio-actions/guidedStep";
+import {
+  SHOW_SCRIPT_HINT,
+  SHOW_SESSION_BACKGROUND_FOREGROUND,
+  SHOW_SESSION_MEDIA_COMPOSER,
+  SHOW_SESSION_OBJECT_EDITOR,
+  SHOW_STEP2_STREAM_FRAME,
+  SHOW_STEP2_VOICE_PANEL,
+} from "../../constants/uiFeatures";
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
+import { isLayoutEditable } from "../../features/studio-actions/sessionObjects";
 import { isMerchantPreparationReady } from "../../features/studio-actions/merchantPreparationReadiness";
 import { StudioVoicePanel } from "./StudioVoicePanel";
+import type { StudioLayoutPatch } from "../../studio/stageEditor";
 import {
   changedProjectFields,
   persistProjectDraft,
@@ -72,6 +87,8 @@ export function StudioProjectEditor({
   sessionAssets,
   runtimeHealth,
   runtimeActive,
+  canAuthor,
+  scriptApproved,
   runtimeStartedAt,
   catalog,
   voiceProfiles,
@@ -113,6 +130,9 @@ export function StudioProjectEditor({
   sessionAssets: SessionAssetAttachment[];
   runtimeHealth: AIRuntimeHealth | null;
   runtimeActive: boolean;
+  // Script-first: the script can be written now (no avatar needed) / every product is approved.
+  canAuthor: boolean;
+  scriptApproved: boolean;
   runtimeStartedAt?: string;
   catalog: AIRuntimeCatalogPreparation | null;
   voiceProfiles: TTSVoiceProfile[];
@@ -124,9 +144,14 @@ export function StudioProjectEditor({
     title?: string;
     script?: string;
     canvasFormat?: StudioCanvasFormat;
+    studioLayout?: StudioLayoutPatch;
   }) => Promise<boolean>;
   onUpload: (file: File) => Promise<Artifact | null>;
-  onAttach: (artifact: Artifact, role: SessionAssetRole) => Promise<boolean>;
+  onAttach: (
+    artifact: Artifact,
+    role: SessionAssetRole,
+    playback?: PlaybackConfig,
+  ) => Promise<boolean>;
   onUpdate: (attachment: SessionAssetAttachment, playback: PlaybackConfig) => Promise<boolean>;
   onDetach: (attachmentID: string) => Promise<boolean>;
   onStartRuntime: () => Promise<void>;
@@ -140,7 +165,7 @@ export function StudioProjectEditor({
     versionID: string,
     intent?: "recap" | "intro",
     partID?: string,
-  ) => Promise<MerchantPreparation | PartNeedsIntent | null>;
+  ) => Promise<MerchantPreparation | PartNeedsIntent | PartFailed | null>;
   onGenerateMerchantScript: (
     hasPreparation: boolean,
     onProgress: (generation: ScriptGeneration) => void,
@@ -168,6 +193,8 @@ export function StudioProjectEditor({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const projectEditable = ["draft", "scheduled"].includes(stream.status);
+  // Frame layout (background, overlay, avatar, pictures, music) stays editable while preparing too.
+  const layoutEditable = isLayoutEditable(stream.status);
   const attachmentCountRef = useRef(sessionAssets.length);
   const [filter, setFilter] = useState<LibraryFilter>("all");
   const editorRef = useRef<HTMLElement>(null);
@@ -201,7 +228,7 @@ export function StudioProjectEditor({
     merchantPreparationBinding,
     stream.id,
   );
-  const ready = runtimeActive && merchantReady;
+  const ready = SCRIPT_FIRST_FLOW ? scriptApproved : runtimeActive && merchantReady;
   const busy = Boolean(busyAction);
 
   useEffect(() => {
@@ -290,15 +317,21 @@ export function StudioProjectEditor({
     loaded: false,
     failed: false,
   });
-  const productsBlock = !runtimeActive
+  // Old order: holds "Bắt đầu chuẩn bị". Script-first: holds writing the script, which is made from the
+  // saved product list (a list saved later would make the approved script stale).
+  const productsBlock = (SCRIPT_FIRST_FLOW ? projectEditable : !runtimeActive)
     ? productsState.unsaved
-      ? "Bấm “Lưu danh sách sản phẩm” trước khi bắt đầu chuẩn bị"
+      ? SCRIPT_FIRST_FLOW
+        ? "Bấm “Lưu danh sách sản phẩm” trước khi soạn kịch bản"
+        : "Bấm “Lưu danh sách sản phẩm” trước khi bắt đầu chuẩn bị"
       : productsState.failed
         ? "Chưa tải được danh sách sản phẩm; hãy tải lại trang"
         : !productsState.loaded
           ? "Đang tải danh sách sản phẩm…"
           : productsState.savedCount === 0
-            ? "Chọn ít nhất một sản phẩm để bắt đầu chuẩn bị"
+            ? SCRIPT_FIRST_FLOW
+              ? "Chọn ít nhất một sản phẩm rồi bấm “Lưu danh sách sản phẩm” để soạn kịch bản"
+              : "Chọn ít nhất một sản phẩm để bắt đầu chuẩn bị"
             : ""
     : "";
 
@@ -341,7 +374,7 @@ export function StudioProjectEditor({
 
   async function saveAndContinue() {
     if (projectEditable && !(await saveProject())) return;
-    if (!ready) {
+    if (!ready && !SCRIPT_FIRST_FLOW) {
       if (!runtimeActive) await onStartRuntime();
       else await onCreateMerchantPreparation();
       return;
@@ -354,9 +387,9 @@ export function StudioProjectEditor({
       <header className="studio-editor-header">
         <div>
           <span>
-            <Layers3 size={16} /> Nội dung và hình ảnh
+            <Layers3 size={16} /> Bước 2
           </span>
-          <h1 id="studio-editor-title">Dựng khung phát</h1>
+          <h1 id="studio-editor-title">Nội dung phiên</h1>
           <small>Trạng thái: {streamStatusLabel(stream.status)}</small>
         </div>
         <label className="studio-project-title">
@@ -378,143 +411,73 @@ export function StudioProjectEditor({
         </button>
       </header>
 
-      {dirty && <p role="status">Có thay đổi chưa lưu. Bản nháp được giữ trong trình duyệt này.</p>}
-      <div className="studio-editor-workspace">
-        <aside className="studio-media-browser" aria-label="Thư viện media">
-          <div className="studio-editor-panel-heading">
-            <div>
-              <strong>Thư viện</strong>
-              <small>Ảnh, video và âm thanh có thể tái sử dụng</small>
-            </div>
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              disabled={!canOperate || busy}
-            >
-              <Upload size={16} /> Nhập
-            </button>
-          </div>
-          <input
-            ref={inputRef}
-            className="studio-file-input"
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm"
-            onChange={(event) => {
-              void importFile(event.target.files?.[0]);
-              event.currentTarget.value = "";
-            }}
-          />
-          <div className="studio-media-filters" role="group" aria-label="Lọc thư viện">
-            {(["all", "image", "video", "audio"] as const).map((item) => (
+      {dirty && (
+        <p role="status" className="studio-editor-dirty">
+          Có thay đổi chưa lưu. Bản nháp được giữ trong trình duyệt này.
+        </p>
+      )}
+      <div className={`studio-editor-workspace${SHOW_SESSION_MEDIA_COMPOSER ? "" : " is-simple"}`}>
+        {SHOW_SESSION_MEDIA_COMPOSER && (
+          <aside className="studio-media-browser" aria-label="Thư viện media">
+            <div className="studio-editor-panel-heading">
+              <div>
+                <strong>Thư viện</strong>
+                <small>Ảnh, video và âm thanh có thể tái sử dụng</small>
+              </div>
               <button
                 type="button"
-                aria-pressed={filter === item}
-                className={filter === item ? "is-active" : ""}
-                onClick={() => setFilter(item)}
-                key={item}
-              >
-                {mediaFilterLabel(item)}
-              </button>
-            ))}
-          </div>
-          <div className="studio-media-grid">
-            {filteredMedia.map((artifact) => (
-              <MediaLibraryCard
-                key={artifact.id}
-                artifact={artifact}
-                disabled={!canOperate || busy}
-                onAttach={onAttach}
-              />
-            ))}
-            {filteredMedia.length === 0 && (
-              <button
-                type="button"
-                className="studio-media-empty"
                 onClick={() => inputRef.current?.click()}
+                disabled={!canOperate || busy}
               >
-                <Upload size={20} />
-                <strong>Nhập media đầu tiên</strong>
-                <small>LIVENTO lưu một lần để bạn dùng lại trong nhiều phiên.</small>
+                <Upload size={16} /> Nhập
               </button>
-            )}
-          </div>
-        </aside>
-
-        <main className="studio-editor-preview-column">
-          <div className="studio-canvas-toolbar" aria-label="Chọn tỷ lệ khung phát">
-            <div>
-              <strong>Khung phát</strong>
-              <small>LIVENTO tự sắp người dẫn theo video và tỷ lệ này</small>
             </div>
-            <div role="radiogroup" aria-label="Tỷ lệ màn hình">
-              {studioCanvasFormats.map((format) => {
-                const Icon =
-                  format.id === "portrait"
-                    ? Smartphone
-                    : format.id === "landscape"
-                      ? Monitor
-                      : Square;
-                return (
-                  <button
-                    key={format.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={canvasFormat === format.id}
-                    className={canvasFormat === format.id ? "is-active" : ""}
-                    onClick={() => updateDraft({ canvasFormat: format.id })}
-                    disabled={!canOperate || busy || !projectEditable}
-                    title={format.detail}
-                  >
-                    <Icon size={15} />
-                    <span>{format.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <StudioPreview
-            canvasFormat={canvasFormat}
-            background={background}
-            projectVideo={primaryVideo}
-            audioTrack={audioTrack}
-            hosts={previewHosts}
-            title={title}
-          />
-          <div className="studio-simple-timeline" aria-label="Timeline phiên">
-            <div className="studio-timeline-ruler">
-              <span>00:00</span>
-              <span>TỰ ĐỘNG LẶP</span>
-            </div>
-            <TimelineLane
-              icon={Image}
-              label="Nền"
-              assets={sessionAssets.filter((item) => item.role === "background")}
-              selectedID={selectedAttachmentID}
-              onSelect={setSelectedAttachmentID}
+            <input
+              ref={inputRef}
+              className="studio-file-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm"
+              onChange={(event) => {
+                void importFile(event.target.files?.[0]);
+                event.currentTarget.value = "";
+              }}
             />
-            <TimelineLane
-              icon={Video}
-              label="Video"
-              assets={sessionAssets.filter((item) =>
-                ["primary_video", "intro", "outro", "product_showcase"].includes(item.role),
+            <div className="studio-media-filters" role="group" aria-label="Lọc thư viện">
+              {(["all", "image", "video", "audio"] as const).map((item) => (
+                <button
+                  type="button"
+                  aria-pressed={filter === item}
+                  className={filter === item ? "is-active" : ""}
+                  onClick={() => setFilter(item)}
+                  key={item}
+                >
+                  {mediaFilterLabel(item)}
+                </button>
+              ))}
+            </div>
+            <div className="studio-media-grid">
+              {filteredMedia.map((artifact) => (
+                <MediaLibraryCard
+                  key={artifact.id}
+                  artifact={artifact}
+                  disabled={!canOperate || busy}
+                  onAttach={onAttach}
+                />
+              ))}
+              {filteredMedia.length === 0 && (
+                <button
+                  type="button"
+                  className="studio-media-empty"
+                  onClick={() => inputRef.current?.click()}
+                >
+                  <Upload size={20} />
+                  <strong>Nhập media đầu tiên</strong>
+                  <small>LIVENTO lưu một lần để bạn dùng lại trong nhiều phiên.</small>
+                </button>
               )}
-              selectedID={selectedAttachmentID}
-              onSelect={setSelectedAttachmentID}
-            />
-            <TimelineLane
-              icon={Sparkles}
-              label="Người dẫn AI"
-              fixedLabel={previewHosts.map((host) => host.name).join(" · ")}
-            />
-            <TimelineLane
-              icon={FileAudio}
-              label="Âm thanh"
-              assets={sessionAssets.filter((item) => item.role === "audio_track")}
-              selectedID={selectedAttachmentID}
-              onSelect={setSelectedAttachmentID}
-            />
-          </div>
-        </main>
+            </div>
+          </aside>
+        )}
 
         <aside className="studio-editor-inspector">
           <SessionProductsSummary
@@ -527,169 +490,306 @@ export function StudioProjectEditor({
             }}
             onState={setProductsState}
           />
-          <div className="studio-editor-panel-heading">
-            <div>
-              <strong>Điều chỉnh</strong>
-              <small>Chỉ hiện công cụ phù hợp với phần đang chọn</small>
-            </div>
-          </div>
-          {selectedAttachment ? (
-            <div className="studio-inspector-controls">
-              <span className="studio-inspector-kind">
-                {assetRoleLabel(selectedAttachment.role)}
-              </span>
-              <strong>{artifactName(selectedAttachment.artifact)}</strong>
-              {selectedAttachment.artifact?.type !== "image" && (
-                <label className="studio-toggle-row">
-                  <span>
-                    <strong>Lặp trong phiên</strong>
-                    <small>Tự phát lại khi media kết thúc</small>
+          {SHOW_SESSION_BACKGROUND_FOREGROUND && (
+            <SessionBackdropSlots
+              mediaLibrary={mediaLibrary}
+              sessionAssets={sessionAssets}
+              editable={canOperate && layoutEditable}
+              busy={busy}
+              onUpload={onUpload}
+              onAttach={onAttach}
+              onDetach={onDetach}
+              canvasFormat={canvasFormat}
+              onChangeFormat={
+                canOperate && projectEditable
+                  ? (format) => updateDraft({ canvasFormat: format })
+                  : undefined
+              }
+            />
+          )}
+          {SHOW_SESSION_OBJECT_EDITOR && (
+            <SessionObjectEditor
+              stream={stream}
+              host={previewHosts[0]}
+              hostCount={previewHosts.length}
+              title={title}
+              canvasFormat={canvasFormat}
+              mediaLibrary={mediaLibrary}
+              sessionAssets={sessionAssets}
+              canOperate={canOperate}
+              projectEditable={layoutEditable}
+              busy={busy}
+              onSave={onSave}
+              onUpload={onUpload}
+              onAttach={onAttach}
+              onUpdate={onUpdate}
+              onDetach={onDetach}
+            />
+          )}
+          {SHOW_SESSION_MEDIA_COMPOSER && (
+            <>
+              <div className="studio-editor-panel-heading">
+                <div>
+                  <strong>Điều chỉnh</strong>
+                  <small>Chỉ hiện công cụ phù hợp với phần đang chọn</small>
+                </div>
+              </div>
+              {selectedAttachment ? (
+                <div className="studio-inspector-controls">
+                  <span className="studio-inspector-kind">
+                    {assetRoleLabel(selectedAttachment.role)}
                   </span>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(playbackDraft.loop)}
-                    onChange={(event) =>
-                      setPlaybackDraft((current) => ({ ...current, loop: event.target.checked }))
-                    }
-                    disabled={!canOperate || busy}
-                  />
-                </label>
-              )}
-              {selectedAttachment.artifact?.type !== "image" && (
-                <label>
-                  <span>
-                    {selectedAttachment.role === "audio_track" ? "Âm lượng nhạc nền" : "Âm lượng"}{" "}
-                    <strong>{Math.round((playbackDraft.volume ?? 1) * 100)}%</strong>
-                  </span>
-                  <input
-                    type="range"
-                    min="0"
-                    max="1"
-                    step="0.05"
-                    value={playbackDraft.volume ?? 1}
-                    onChange={(event) =>
-                      setPlaybackDraft((current) => ({
-                        ...current,
-                        volume: Number(event.target.value),
-                      }))
-                    }
-                    disabled={!canOperate || busy}
-                  />
-                </label>
-              )}
-              {selectedAttachment.role === "audio_track" && (
-                <>
-                  <label className="studio-toggle-row">
-                    <span>
-                      <strong>Tự hạ nhạc khi người dẫn nói</strong>
-                      <small>Giữ lời nói rõ mà nhạc vẫn liền mạch</small>
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={playbackDraft.ducking_enabled ?? true}
-                      onChange={(event) =>
-                        setPlaybackDraft((current) => ({
-                          ...current,
-                          ducking_enabled: event.target.checked,
-                          fade_ms: current.fade_ms ?? 320,
-                        }))
-                      }
-                      disabled={!canOperate || busy}
-                    />
-                  </label>
-                  {(playbackDraft.ducking_enabled ?? true) && (
-                    <label>
+                  <strong>{artifactName(selectedAttachment.artifact)}</strong>
+                  {selectedAttachment.artifact?.type !== "image" && (
+                    <label className="studio-toggle-row">
                       <span>
-                        Nhạc khi người dẫn đang nói{" "}
-                        <strong>{Math.round((playbackDraft.ducking_level ?? 0.28) * 100)}%</strong>
+                        <strong>Lặp trong phiên</strong>
+                        <small>Tự phát lại khi media kết thúc</small>
                       </span>
                       <input
-                        type="range"
-                        min="0.08"
-                        max="0.6"
-                        step="0.02"
-                        value={playbackDraft.ducking_level ?? 0.28}
+                        type="checkbox"
+                        checked={Boolean(playbackDraft.loop)}
                         onChange={(event) =>
                           setPlaybackDraft((current) => ({
                             ...current,
-                            ducking_level: Number(event.target.value),
-                            fade_ms: current.fade_ms ?? 320,
+                            loop: event.target.checked,
                           }))
                         }
                         disabled={!canOperate || busy}
                       />
                     </label>
                   )}
-                  <div className="studio-audio-automation-note">
-                    <Volume2 size={16} />
-                    <span>
-                      <strong>Âm thanh thông minh</strong>
-                      <small>Nhạc tự giảm và trở lại êm khi người dẫn ngừng nói.</small>
-                    </span>
-                  </div>
-                </>
+                  {selectedAttachment.artifact?.type !== "image" && (
+                    <label>
+                      <span>
+                        {selectedAttachment.role === "audio_track"
+                          ? "Âm lượng nhạc nền"
+                          : "Âm lượng"}{" "}
+                        <strong>{Math.round((playbackDraft.volume ?? 1) * 100)}%</strong>
+                      </span>
+                      <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.05"
+                        value={playbackDraft.volume ?? 1}
+                        onChange={(event) =>
+                          setPlaybackDraft((current) => ({
+                            ...current,
+                            volume: Number(event.target.value),
+                          }))
+                        }
+                        disabled={!canOperate || busy}
+                      />
+                    </label>
+                  )}
+                  {selectedAttachment.role === "audio_track" && (
+                    <>
+                      <label className="studio-toggle-row">
+                        <span>
+                          <strong>Tự hạ nhạc khi người dẫn nói</strong>
+                          <small>Giữ lời nói rõ mà nhạc vẫn liền mạch</small>
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={playbackDraft.ducking_enabled ?? true}
+                          onChange={(event) =>
+                            setPlaybackDraft((current) => ({
+                              ...current,
+                              ducking_enabled: event.target.checked,
+                              fade_ms: current.fade_ms ?? 320,
+                            }))
+                          }
+                          disabled={!canOperate || busy}
+                        />
+                      </label>
+                      {(playbackDraft.ducking_enabled ?? true) && (
+                        <label>
+                          <span>
+                            Nhạc khi người dẫn đang nói{" "}
+                            <strong>
+                              {Math.round((playbackDraft.ducking_level ?? 0.28) * 100)}%
+                            </strong>
+                          </span>
+                          <input
+                            type="range"
+                            min="0.08"
+                            max="0.6"
+                            step="0.02"
+                            value={playbackDraft.ducking_level ?? 0.28}
+                            onChange={(event) =>
+                              setPlaybackDraft((current) => ({
+                                ...current,
+                                ducking_level: Number(event.target.value),
+                                fade_ms: current.fade_ms ?? 320,
+                              }))
+                            }
+                            disabled={!canOperate || busy}
+                          />
+                        </label>
+                      )}
+                      <div className="studio-audio-automation-note">
+                        <Volume2 size={16} />
+                        <span>
+                          <strong>Âm thanh thông minh</strong>
+                          <small>Nhạc tự giảm và trở lại êm khi người dẫn ngừng nói.</small>
+                        </span>
+                      </div>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="studio-primary-button"
+                    onClick={() => void onUpdate(selectedAttachment, playbackDraft)}
+                    disabled={!canOperate || busy}
+                  >
+                    <Check size={16} /> Áp dụng
+                  </button>
+                  <button
+                    type="button"
+                    className="studio-danger-text"
+                    onClick={() => void onDetach(selectedAttachment.id)}
+                    disabled={!canOperate || busy}
+                  >
+                    <Trash2 size={15} /> Gỡ khỏi phiên
+                  </button>
+                </div>
+              ) : (
+                <div className="studio-inspector-empty">
+                  <Layers3 size={22} />
+                  <strong>Chọn một đoạn trên timeline</strong>
+                  <small>Bạn sẽ thấy đúng các điều chỉnh dành cho đoạn đó.</small>
+                </div>
               )}
-              <button
-                type="button"
-                className="studio-primary-button"
-                onClick={() => void onUpdate(selectedAttachment, playbackDraft)}
-                disabled={!canOperate || busy}
-              >
-                <Check size={16} /> Áp dụng
-              </button>
-              <button
-                type="button"
-                className="studio-danger-text"
-                onClick={() => void onDetach(selectedAttachment.id)}
-                disabled={!canOperate || busy}
-              >
-                <Trash2 size={15} /> Gỡ khỏi phiên
-              </button>
-            </div>
-          ) : (
-            <div className="studio-inspector-empty">
-              <Layers3 size={22} />
-              <strong>Chọn một đoạn trên timeline</strong>
-              <small>Bạn sẽ thấy đúng các điều chỉnh dành cho đoạn đó.</small>
-            </div>
+            </>
           )}
-          <StudioVoicePanel
-            profiles={voiceProfiles}
-            state={voiceProfilesState}
-            selectedID={selectedVoiceProfileID}
-            canOperate={canOperate}
-            busyAction={busyAction}
-            onSelect={onSelectVoiceProfile}
-            onRefresh={onRefreshVoiceProfiles}
-            onCreate={onCreateVoiceProfile}
-            onDelete={onDeleteVoiceProfile}
-          />
-          <label className="studio-script-field">
-            <span>
-              <strong>Kịch bản gợi ý</strong>
-              <small>AI tuân theo nội dung đã duyệt trong suốt phiên phát.</small>
-              {!projectEditable && (
-                <small>
-                  Tên, tỷ lệ màn hình và gợi ý đã khóa khi bắt đầu chuẩn bị. Bạn vẫn có thể rà soát
-                  và duyệt nội dung bên dưới.
-                </small>
-              )}
-            </span>
-            <textarea
-              value={script}
-              onChange={(event) => updateDraft({ script: event.target.value })}
-              placeholder="Ví dụ: Chào khách, giới thiệu ưu đãi, trả lời câu hỏi..."
-              rows={6}
-              disabled={!canOperate || busy || !projectEditable}
+          {SHOW_STEP2_VOICE_PANEL && (
+            <StudioVoicePanel
+              profiles={voiceProfiles}
+              state={voiceProfilesState}
+              selectedID={selectedVoiceProfileID}
+              canOperate={canOperate}
+              busyAction={busyAction}
+              onSelect={onSelectVoiceProfile}
+              onRefresh={onRefreshVoiceProfiles}
+              onCreate={onCreateVoiceProfile}
+              onDelete={onDeleteVoiceProfile}
             />
-          </label>
+          )}
+          {SHOW_SCRIPT_HINT && (
+            <label className="studio-script-field">
+              <span>
+                <strong>Kịch bản gợi ý</strong>
+                <small>AI tuân theo nội dung đã duyệt trong suốt phiên phát.</small>
+                {!projectEditable && (
+                  <small>
+                    Tên, tỷ lệ màn hình và gợi ý đã khóa khi bắt đầu chuẩn bị. Bạn vẫn có thể rà
+                    soát và duyệt nội dung bên dưới.
+                  </small>
+                )}
+              </span>
+              <textarea
+                value={script}
+                onChange={(event) => updateDraft({ script: event.target.value })}
+                placeholder="Ví dụ: Chào khách, giới thiệu ưu đãi, trả lời câu hỏi..."
+                rows={6}
+                disabled={!canOperate || busy || !projectEditable}
+              />
+            </label>
+          )}
         </aside>
+
+        {(SHOW_STEP2_STREAM_FRAME || SHOW_SESSION_MEDIA_COMPOSER) && (
+          <main className="studio-editor-preview-column">
+            {SHOW_STEP2_STREAM_FRAME && (
+              <div className="studio-canvas-toolbar" aria-label="Chọn tỷ lệ khung phát">
+                <div>
+                  <strong>Khung phát</strong>
+                  <small>Chọn tỷ lệ hình khi phát</small>
+                </div>
+                <div role="radiogroup" aria-label="Tỷ lệ màn hình">
+                  {studioCanvasFormats.map((format) => {
+                    const Icon =
+                      format.id === "portrait"
+                        ? Smartphone
+                        : format.id === "landscape"
+                          ? Monitor
+                          : Square;
+                    return (
+                      <button
+                        key={format.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={canvasFormat === format.id}
+                        className={canvasFormat === format.id ? "is-active" : ""}
+                        onClick={() => updateDraft({ canvasFormat: format.id })}
+                        disabled={!canOperate || busy || !projectEditable}
+                        title={format.detail}
+                      >
+                        <Icon size={15} />
+                        <span>{format.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {SHOW_SESSION_MEDIA_COMPOSER && (
+              <>
+                <StudioPreview
+                  canvasFormat={canvasFormat}
+                  background={background}
+                  projectVideo={primaryVideo}
+                  audioTrack={audioTrack}
+                  hosts={previewHosts}
+                  title={title}
+                />
+                <div className="studio-simple-timeline" aria-label="Timeline phiên">
+                  <div className="studio-timeline-ruler">
+                    <span>00:00</span>
+                    <span>TỰ ĐỘNG LẶP</span>
+                  </div>
+                  <TimelineLane
+                    icon={Image}
+                    label="Nền"
+                    assets={sessionAssets.filter((item) => item.role === "background")}
+                    selectedID={selectedAttachmentID}
+                    onSelect={setSelectedAttachmentID}
+                  />
+                  <TimelineLane
+                    icon={Video}
+                    label="Video"
+                    assets={sessionAssets.filter((item) =>
+                      ["primary_video", "intro", "outro", "product_showcase"].includes(item.role),
+                    )}
+                    selectedID={selectedAttachmentID}
+                    onSelect={setSelectedAttachmentID}
+                  />
+                  <TimelineLane
+                    icon={Sparkles}
+                    label="Người dẫn AI"
+                    fixedLabel={previewHosts.map((host) => host.name).join(" · ")}
+                  />
+                  <TimelineLane
+                    icon={FileAudio}
+                    label="Âm thanh"
+                    assets={sessionAssets.filter((item) => item.role === "audio_track")}
+                    selectedID={selectedAttachmentID}
+                    onSelect={setSelectedAttachmentID}
+                  />
+                </div>
+              </>
+            )}
+          </main>
+        )}
       </div>
 
       <MerchantScriptReview
         tenantID={stream.tenant_id}
         preparation={merchantPreparation}
-        runtimeActive={runtimeActive}
+        canAuthor={canAuthor}
+        hasRuntime={runtimeActive}
+        blockReason={SCRIPT_FIRST_FLOW ? productsBlock : undefined}
         canOperate={canOperate}
         busy={busy}
         sessionID={stream.id}
@@ -706,19 +806,25 @@ export function StudioProjectEditor({
 
       <footer className="studio-editor-footer">
         <div className="studio-editor-readiness">
-          <Readiness
-            label="Hình ảnh người dẫn"
-            ready={Boolean(runtimeHealth?.render_backend || runtimeActive)}
-          />
-          <Readiness label="Người dẫn AI" ready={runtimeActive} />
-          <Readiness label="Nội dung đã phê duyệt" ready={merchantReady} />
+          {SCRIPT_FIRST_FLOW ? (
+            <Readiness label="Kịch bản đã duyệt" ready={scriptApproved} />
+          ) : (
+            <>
+              <Readiness
+                label="Hình ảnh người dẫn"
+                ready={Boolean(runtimeHealth?.render_backend || runtimeActive)}
+              />
+              <Readiness label="Người dẫn AI" ready={runtimeActive} />
+              <Readiness label="Nội dung đã phê duyệt" ready={merchantReady} />
+            </>
+          )}
         </div>
-        {runtimeActive && runtimeStartedAt && (
+        {!SCRIPT_FIRST_FLOW && runtimeActive && runtimeStartedAt && (
           <PreparationWindowNotice startedAt={runtimeStartedAt} />
         )}
-        {busyAction === "ai-runtime-start" && (
+        {!SCRIPT_FIRST_FLOW && busyAction === "ai-runtime-start" && (
           <p className="merchant-script-next" role="status">
-            Đang chuẩn bị người dẫn AI, thường mất 1–2 phút. Bạn đừng đóng trang.
+            Đang chuẩn bị, thường mất 1–2 phút. Đừng đóng trang.
           </p>
         )}
         <button
@@ -728,20 +834,24 @@ export function StudioProjectEditor({
           disabled={
             !canOperate ||
             busy ||
-            !runtimeHealth?.ok ||
+            (SCRIPT_FIRST_FLOW ? !ready : !runtimeHealth?.ok) ||
             !title.trim() ||
             // Starting preparation locks the product list, so it must be chosen and saved first.
-            Boolean(productsBlock) ||
+            (!SCRIPT_FIRST_FLOW && Boolean(productsBlock)) ||
             // Once preparation is running, the next action lives in the "Soạn lời cho KOL AI" box above.
             Boolean(runtimeActive && !ready)
           }
         >
           {busy ? <LoaderCircle className="studio-spin" size={17} /> : <Sparkles size={17} />}
           {ready
-            ? "Tiếp tục chọn kênh"
-            : !runtimeActive
-              ? productsBlock || "Bắt đầu chuẩn bị"
-              : "Hoàn tất phần “Soạn lời cho người dẫn AI” ở trên"}
+            ? channelStepHidden(stream, SCRIPT_FIRST_FLOW)
+              ? "Tiếp tục kết nối avatar"
+              : "Tiếp tục chọn kênh"
+            : SCRIPT_FIRST_FLOW
+              ? "Duyệt kịch bản ở trên để tiếp tục"
+              : !runtimeActive
+                ? productsBlock || "Bắt đầu chuẩn bị"
+                : "Hoàn tất kịch bản ở trên"}
         </button>
       </footer>
     </section>

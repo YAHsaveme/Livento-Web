@@ -6,6 +6,8 @@ import {
   orderTrackingFlag,
 } from "../features/order-tracking/adapter";
 import { useOrderTracking } from "../features/order-tracking/useOrderTracking";
+import { OrderClosersList } from "./OrderClosersList";
+import { usePaged } from "./common/Pager";
 
 const ON = orderTrackingFlag();
 const num = new Intl.NumberFormat("vi-VN");
@@ -26,7 +28,12 @@ const errorText: Record<string, string> = {
 
 // "Chốt qua comment": per code, how many closed and how much. Not a sale. Loading and errors
 // never show a number; the flag off renders nothing and calls nothing.
-export function OrderTrackingBlock(props: { tenantID: string; sessionID: string; poll: boolean }) {
+export function OrderTrackingBlock(props: {
+  tenantID: string;
+  sessionID: string;
+  poll: boolean;
+  canErase?: boolean;
+}) {
   return ON ? <OrderTrackingInner {...props} /> : null;
 }
 
@@ -34,13 +41,16 @@ function OrderTrackingInner({
   tenantID,
   sessionID,
   poll,
+  canErase = false,
 }: {
   tenantID: string;
   sessionID: string;
   poll: boolean;
+  canErase?: boolean;
 }) {
   const { view, reload } = useOrderTracking({ enabled: true, tenantID, sessionID, poll });
   const data = view.data;
+  const pagedCodes = usePaged(data?.per_code ?? [], 10, sessionID);
   // Feature off on the API, or never enabled for this session: nothing to show.
   if (view.status === "disabled" || (data && data.coverage.state === "not_started")) return null;
   const label = data ? countLabel(data.count_mode) : "";
@@ -85,7 +95,7 @@ function OrderTrackingInner({
           )}
           {data.per_code.length > 0 && (
             <ul className="order-tracking-list">
-              {data.per_code.map((row) => (
+              {pagedCodes.rows.map((row) => (
                 <li key={row.code}>
                   <span className="order-tracking-code">{row.code}</span>
                   <span className="order-tracking-name">{row.product_name || "Sản phẩm"}</span>
@@ -99,6 +109,7 @@ function OrderTrackingInner({
               ))}
             </ul>
           )}
+          {pagedCodes.pager}
           <p className="order-tracking-note">
             {check === null
               ? "Chưa có số lượt thiếu/cần kiểm tra."
@@ -124,6 +135,14 @@ function OrderTrackingInner({
             <p className="order-tracking-note">Cập nhật lúc {clock(data.read_at)}</p>
           )}
         </>
+      )}
+      {data && (
+        <OrderClosersList
+          tenantID={tenantID}
+          sessionID={sessionID}
+          poll={poll || data.coverage.state === "draining"}
+          canErase={canErase}
+        />
       )}
     </section>
   );

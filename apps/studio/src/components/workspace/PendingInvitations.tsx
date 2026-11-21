@@ -2,6 +2,7 @@ import { Clock3, Mail, X } from "lucide-react";
 import { roleLabel } from "../../labels";
 import type { WorkspaceInvitation } from "../../types";
 import { ActionButton, EmptyState, StatusPill } from "../common";
+import { usePaged } from "../common/Pager";
 
 export function PendingInvitations({
   invitations,
@@ -12,6 +13,7 @@ export function PendingInvitations({
   busyAction: string | null;
   onRevoke: (invitation: WorkspaceInvitation) => Promise<void>;
 }) {
+  const paged = usePaged(invitations, 10);
   return (
     <section className="pending-invitations" aria-labelledby="pending-invitations-title">
       <header>
@@ -29,7 +31,7 @@ export function PendingInvitations({
         />
       ) : (
         <div className="invitation-list">
-          {invitations.map((invitation) => (
+          {paged.rows.map((invitation) => (
             <div className="invitation-row" key={invitation.id}>
               <div>
                 <strong>{invitation.email}</strong>
@@ -46,6 +48,7 @@ export function PendingInvitations({
               />
             </div>
           ))}
+          {paged.pager}
         </div>
       )}
     </section>

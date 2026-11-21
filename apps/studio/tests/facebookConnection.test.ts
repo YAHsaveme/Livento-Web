@@ -2,6 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { facebookConnectionStatus } from "../src/features/facebook/connectionStatus";
 import type { PlatformOAuthConnection } from "../src/types";
+import {
+  facebookConnectionError,
+  facebookTesterMessage,
+} from "../src/features/facebook/connectionErrors";
+import { facebookDevelopmentLabel } from "../src/features/studio-actions/guidedSession.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 const connection: PlatformOAuthConnection = {
   id: "connection-a",
@@ -41,8 +48,10 @@ test("Facebook development/test access is displayed truthfully when production a
     },
   });
   assert.equal(status.state, "permitted");
-  assert.equal(status.mode, "DEVELOPMENT / TEST");
-  assert.match(status.message, /không đồng nghĩa sẵn sàng production/i);
+  assert.equal(status.mode, "Đang dùng thử với Facebook");
+  assert.equal(facebookDevelopmentLabel, "Đang dùng thử với Facebook");
+  assert.match(status.message, /được cho phép dùng thử/);
+  assert.doesNotMatch(status.message, /development|production/i);
 });
 
 test("Facebook missing permission and production approval denial remain visible", () => {
@@ -72,8 +81,8 @@ test("Facebook missing permission and production approval denial remain visible"
       blocked_reason: "production_approval_absent",
     },
   });
-  assert.equal(production.mode, "PRODUCTION");
-  assert.match(production.message, /không đồng nghĩa sẵn sàng production/i);
+  assert.equal(production.mode, "Đã kết nối");
+  assert.match(production.message, /chưa được xác nhận/i);
 });
 
 test("Frontend cannot turn an API denial into permission with stale or injected metadata", () => {
@@ -95,5 +104,70 @@ test("Frontend cannot turn an API denial into permission with stale or injected 
     },
   });
   assert.equal(status.state, "limited");
-  assert.match(status.message, /danh sách tài sản/i);
+  assert.match(status.message, /chưa được cho phép dùng thử/i);
+});
+
+test("Facebook tester failures give the invitation and acceptance steps", () => {
+  for (const message of [
+    "App not active",
+    "This app is not active",
+    "Feature unavailable",
+    "This app isn't available",
+    "not authorized",
+    "app is in development mode",
+    "missing tester role",
+    "tester required",
+    "missing role",
+    "You are not a tester",
+  ]) {
+    assert.equal(facebookConnectionError(new Error(message)), facebookTesterMessage);
+    assert.equal(
+      facebookConnectionError({ code: "access_denied", message }),
+      facebookTesterMessage,
+    );
+  }
+  assert.match(facebookTesterMessage, /chấp nhận lời mời trong Facebook/);
+});
+
+test("Facebook cancellation, permissions, missing Pages and unknown errors stay Vietnamese", () => {
+  assert.match(facebookConnectionError({ code: "access_denied" }), /đã hủy/);
+  assert.match(facebookConnectionError("user cancelled"), /đã hủy/);
+  assert.match(facebookConnectionError("missing permissions pages_show_list"), /chưa cấp đủ quyền/);
+  assert.match(
+    facebookConnectionError({ code: "access_denied", message: "missing permissions" }),
+    /chưa cấp đủ quyền/,
+  );
+  for (const message of ["no Pages found", "FACEBOOK_PAGE_NOT_FOUND", "empty_pages"]) {
+    assert.match(facebookConnectionError(message), /Tài khoản này chưa quản lý Trang Facebook nào/);
+  }
+  const fallback = "Chưa thể kết nối Facebook. Hãy thử lại sau ít phút.";
+  for (const error of [
+    new Error("Internal provider failure"),
+    null,
+    { message: "English server message" },
+  ])
+    assert.equal(facebookConnectionError(error), fallback);
+});
+
+test("connection and callback surfaces use safe messages and offer a retry", () => {
+  const source = (path: string) =>
+    readFileSync(join(process.cwd(), path.replace(/^\.\.\//, "")), "utf8");
+  const callback = source("../src/site/platform/PlatformOAuthCallbackPage.tsx");
+  assert.match(
+    callback,
+    /facebookConnectionError\(\{ code: oauthError, message: errorDescription \}\)/,
+  );
+  assert.match(callback, /facebookConnectionError\(error\)/);
+  assert.match(callback, /result.connections.length === 0/);
+  assert.match(callback, /Thử lại\s*<\/a>/);
+  assert.doesNotMatch(callback, /finishError\(errorDescription/);
+  assert.match(
+    source("../src/features/studio-actions/platforms.ts"),
+    /throw new Error\(facebookConnectionError\(error\)\)/,
+  );
+  assert.match(source("../src/components/ActionToast.tsx"), /onClick=\{onRetry\}>\s*Thử lại/);
+  assert.match(
+    source("../src/App.tsx"),
+    /onRetry=\{\s*toastError && toast\.startsWith\("Mở trang kết nối Facebook"\)/,
+  );
 });

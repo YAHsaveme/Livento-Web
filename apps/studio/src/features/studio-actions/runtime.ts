@@ -1,7 +1,7 @@
 import type React from "react";
 
 import { partRepairKey, finishPartRepair } from "./pendingPartRepair";
-import { partErrorCode, partRepairMessage } from "./partRepairMessages";
+import { partErrorCode, partRepairMessage, partWorkflowFailure } from "./partRepairMessages";
 import { saveScriptDrafts } from "./draftSave";
 import type { ActionFx, RunActionOptions } from "./runAction";
 import { api, ApiError } from "../../api";
@@ -18,6 +18,7 @@ import type {
   MerchantDraftInput,
   MerchantPreparation,
   PartNeedsIntent,
+  PartFailed,
   ScriptGeneration,
   StreamSession,
 } from "../../types";
@@ -44,6 +45,13 @@ import {
 } from "./executionOutcome";
 import { DIRECT_INPUT_DISABLED_NOTICE } from "./directInput";
 import { startGuidedPreparation, withGuidedErrors } from "./guidedSession";
+import {
+  CONNECT_BUTTON_LABEL,
+  ConnectAvatarError,
+  connectAvatar as runConnectAvatar,
+  type ConnectPhase,
+  type ConnectResult,
+} from "./connectAvatar";
 import { parallelSessionWarning, type PageNames } from "../session-list/model";
 
 // Bounded refresh of the shown execution state before an on-air stop. A failed read invalidates the
@@ -295,6 +303,80 @@ export function createRuntimeActions(context: RuntimeContext) {
     // A successful refresh must not overwrite a preparation error with a
     // misleading success toast.
     if (prepared) await refreshProfessionalStudio();
+  }
+
+  // Script-first "Kết nối avatar": read-only pre-check, start, wait for the avatar, the server binds the
+  // approved script, ready, preview. The screen follows the phases through onPhase and gets back what
+  // happened (blocked by a check, a failure and its phase, or done). A pre-migration (legacy) session
+  // keeps the old start above.
+  async function connectAvatar(
+    onPhase: (phase: ConnectPhase) => void,
+    options: { bindByHand?: boolean } = {},
+  ): Promise<ConnectResult> {
+    const mode = await api
+      .getStreamReadiness(activeTenantID, selectedStream.id)
+      .then((readiness) => readiness.preparation_mode)
+      .catch(() => undefined);
+    if (mode === "legacy") {
+      await startAIRuntime();
+      return { status: "legacy" };
+    }
+    // Warn, never block: a second live runs in parallel and shares the minutes of the workspace.
+    const warning = parallelSessionWarning(
+      streams,
+      pageNames,
+      "Chuẩn bị phiên này",
+      selectedStream.id,
+    );
+    if (warning && !window.confirm(warning)) return { status: "cancelled" };
+    // Set inside the action: a blocked or failed run still has to tell the screen why.
+    const stopped: { result?: ConnectResult } = {};
+    const done = await runAction(
+      "ai-runtime-start",
+      CONNECT_BUTTON_LABEL,
+      async (fx) => {
+        try {
+          const outcome = await runConnectAvatar(api, activeTenantID, selectedStream.id, {
+            onPhase,
+            isCurrent: fx.current,
+            bindByHand: options.bindByHand,
+          });
+          if (outcome.status === "blocked") {
+            stopped.result = outcome;
+            throw new Error(outcome.message);
+          }
+          if (outcome.status === "bind_pending") {
+            stopped.result = outcome;
+            throw new Error(
+              "Kịch bản chưa tự gắn vào phiên. Bấm “Gắn kịch bản” để gắn ngay, kịch bản đã duyệt vẫn được giữ.",
+            );
+          }
+          return outcome;
+        } catch (error) {
+          if (error instanceof ConnectAvatarError) {
+            stopped.result = { status: "failed", phase: error.phase, message: error.message };
+            // A lost answer can follow a committed start: show the status the server really has.
+            if (fx.current())
+              await api
+                .getStream(activeTenantID, selectedStream.id)
+                .then(upsertStream)
+                .catch(() => {});
+          }
+          throw error;
+        }
+      },
+      (outcome) => {
+        if (outcome.status !== "ready") return;
+        upsertStream(outcome.stream);
+        setRuntimeSession(outcome.session);
+        setRuntimeCatalog(catalogPreparationFromSession(outcome.session));
+        setRuntimeMediaSources(outcome.mediaSources);
+        if (outcome.preparation) setMerchantPreparation(outcome.preparation);
+        setMerchantPreparationBinding(outcome.binding);
+      },
+    );
+    if (done?.status === "ready") await refreshProfessionalStudio();
+    return done ?? stopped.result ?? { status: "cancelled" };
   }
 
   const shownGeneration = () => shownExecutions.get(selectedStream.id)?.generation;
@@ -593,7 +675,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     versionID: string,
     intent?: "recap" | "intro",
     partID?: string,
-  ): Promise<MerchantPreparation | PartNeedsIntent | null> {
+  ): Promise<MerchantPreparation | PartNeedsIntent | PartFailed | null> {
     const tenantID = activeTenantID,
       sessionID = selectedStream.id;
     const scope = [
@@ -605,6 +687,13 @@ export function createRuntimeActions(context: RuntimeContext) {
       versionID,
       ...(intent ? [intent] : []),
     ];
+    // The reason shown beside the part; the toast carries the same text.
+    let failure = "";
+    let limitReached = false;
+    const fail = (message: string): never => {
+      failure = message;
+      throw new Error(message);
+    };
     const done = await runAction(
       "merchant-part-regenerate",
       "AI soạn lại phần này",
@@ -633,12 +722,13 @@ export function createRuntimeActions(context: RuntimeContext) {
           }
           if (error instanceof ApiError && code !== (error.code || "").toLowerCase()) {
             finishPartRepair(scope, requestKey);
-            throw new Error(partRepairMessage(code));
+            if (code === "part_failure_limit") limitReached = true;
+            fail(partRepairMessage(code, error.message));
           }
           throw error;
         }
         if (!started.workflow_id)
-          throw new Error("Máy chủ chưa trả mã tiến trình soạn. Phần cũ vẫn được giữ.");
+          fail("Máy chủ chưa trả mã tiến trình soạn. Phần cũ vẫn được giữ.");
         for (let attempt = 0; attempt < 120; attempt++) {
           if (!fx.current()) return null;
           const status = await api.getMerchantPartWorkflow(
@@ -653,7 +743,7 @@ export function createRuntimeActions(context: RuntimeContext) {
             // An older part with no saved purpose: the screen asks the owner instead of showing an error.
             if (partErrorCode(status.error_code) === "part_brief_unavailable")
               return { needs_intent: true } as const;
-            throw new Error(partRepairMessage(status.error_code));
+            fail(partWorkflowFailure(status));
           }
           if (status.status === "completed") {
             const preparation = await api.getMerchantPreparation(tenantID, sessionID);
@@ -663,14 +753,16 @@ export function createRuntimeActions(context: RuntimeContext) {
           }
           await new Promise((resolve) => window.setTimeout(resolve, 1000));
         }
-        throw new Error(
+        return fail(
           "AI đang xử lý lâu hơn bình thường. Phần cũ vẫn được giữ; bấm lại cùng phần để kiểm tra tiến trình hiện tại.",
         );
       },
       undefined,
       { fence: true, scope: runAction.capture?.().scope },
     );
-    return done || null;
+    return (
+      done || (failure ? { failed: failure, ...(limitReached ? { limitReached } : {}) } : null)
+    );
   }
 
   // After a reload the screen asks whether a generation is still running and, if so, keeps following
@@ -817,6 +909,7 @@ export function createRuntimeActions(context: RuntimeContext) {
   }
   return {
     startAIRuntime,
+    connectAvatar,
     stopAIRuntime,
     interruptAIRuntime,
     runRescueCommand,

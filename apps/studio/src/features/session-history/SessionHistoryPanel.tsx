@@ -4,6 +4,7 @@ import { History } from "lucide-react";
 import { api } from "../../api";
 import { ApiError } from "../../api/errors";
 import { Panel } from "../../components/common";
+import { usePaged } from "../../components/common/Pager";
 import { OrderTrackingBlock } from "../../components/OrderTrackingBlock";
 import { streamStatusLabel } from "../../labels";
 import type { StatusEvent, StreamStatus } from "../../types";
@@ -19,7 +20,13 @@ import {
   type HistoryResult,
 } from "./model";
 
-export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
+export function SessionHistoryPanel({
+  tenantID,
+  canEraseClosers = false,
+}: {
+  tenantID: string;
+  canEraseClosers?: boolean;
+}) {
   const [draft, setDraft] = useState(defaultHistoryFilters);
   const [filters, setFilters] = useState(draft);
   const [cursors, setCursors] = useState([""]);
@@ -134,6 +141,9 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   const summary = result?.summary;
+  // Only the timeline is paged here (the session list above has its own cursor pager); the JSON report
+  // above still contains every event.
+  const pagedEvents = usePaged(events ?? [], 25, selected?.id ?? "");
   return (
     <Panel title="Lịch sử và báo cáo live" icon={History}>
       <div className="session-history">
@@ -341,6 +351,7 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
               tenantID={tenantID}
               sessionID={selected.id}
               poll={selected.status === "live" || selected.status === "paused"}
+              canErase={canEraseClosers}
             />
             <h4>Dòng thời gian trạng thái</h4>
             {timelineError ? (
@@ -362,14 +373,17 @@ export function SessionHistoryPanel({ tenantID }: { tenantID: string }) {
             ) : events.length === 0 ? (
               <p>Chưa có sự kiện trạng thái được ghi nhận.</p>
             ) : (
-              <ol>
-                {events.map((event) => (
-                  <li key={event.id}>
-                    <time>{historyTime(event.occurred_at)}</time> —{" "}
-                    {streamStatusLabel(event.to_status)}
-                  </li>
-                ))}
-              </ol>
+              <>
+                <ol start={pagedEvents.offset + 1}>
+                  {pagedEvents.rows.map((event) => (
+                    <li key={event.id}>
+                      <time>{historyTime(event.occurred_at)}</time> —{" "}
+                      {streamStatusLabel(event.to_status)}
+                    </li>
+                  ))}
+                </ol>
+                {pagedEvents.pager}
+              </>
             )}
             <button
               type="button"

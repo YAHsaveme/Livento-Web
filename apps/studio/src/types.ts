@@ -1,4 +1,5 @@
 import type { FacebookCommentAccess as FacebookCommentAccessContract } from "@livento/web-contract/platforms";
+import type { StageObject, StageOverlayKind } from "./studio/stageLayout";
 
 export type ConnectionMode = "checking" | "connected" | "mock" | "error";
 
@@ -523,6 +524,13 @@ export interface PartNeedsIntent {
   needs_intent: true;
 }
 
+// The rewrite was refused or failed; `failed` is the reason for the owner (Vietnamese).
+export interface PartFailed {
+  failed: string;
+  // 429 SCRIPT_PART_FAILURE_LIMIT: no more rewrites this session, edit by hand.
+  limitReached?: boolean;
+}
+
 export interface MerchantDraftInput {
   product_id: string;
   // Only for messages on this screen; never sent.
@@ -576,6 +584,20 @@ export interface ScriptGeneration {
   remaining_part_generations?: number;
   part_generation_limit?: number;
   target_duration_s?: number;
+}
+
+// One verdict of GET .../ai-runtime/sessions/{id}/prepare-check. A passing check may carry a code and
+// message as a warning; messages are Vietnamese and safe to show the owner.
+export interface PrepareCheck {
+  id: string;
+  ok: boolean;
+  code?: string;
+  message?: string;
+}
+
+export interface PrepareCheckReport {
+  ok: boolean;
+  checks: PrepareCheck[];
 }
 
 export interface MerchantPreparation {
@@ -982,6 +1004,9 @@ export interface PlaybackConfig {
   ducking_enabled?: boolean;
   ducking_level?: number;
   fade_ms?: number;
+  // Overlay assets only: where the picture sits on the live frame (% of the frame). Absent = the
+  // whole frame, as before.
+  layout?: StageObject & { kind?: StageOverlayKind };
 }
 
 export interface SessionAssetAttachment {
