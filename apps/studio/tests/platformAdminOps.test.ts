@@ -174,7 +174,11 @@ test("menu lists both new entries once and the views confirm before ending a ses
   const nav = source("AdminNavigation.tsx");
   for (const id of ["live-sessions", "account", "tts-endpoint"]) {
     assert.equal(nav.split(`["${id}", `).length - 1, 1, `${id} must be one menu item`);
-    assert.equal(nav.split(`"${id}"`).length - 1, 2, `${id} must be in exactly one menu group`);
+    const groups = nav.slice(
+      nav.indexOf("export const adminNavigationGroups"),
+      nav.indexOf("] as const;", nav.indexOf("export const adminNavigationGroups")),
+    );
+    assert.equal(groups.split(`"${id}"`).length - 1, 1, `${id} must be in exactly one menu group`);
   }
   const dashboard = source("PlatformAdminDashboard.tsx");
   assert.match(dashboard, /activeView === "live-sessions"/);

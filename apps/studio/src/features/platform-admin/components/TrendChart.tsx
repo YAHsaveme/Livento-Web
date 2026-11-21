@@ -21,7 +21,13 @@ export function TrendChart({
   return (
     <figure className="platform-admin__chart">
       <figcaption id={`${id}-title`}>{title}</figcaption>
-      <svg viewBox="0 0 100 40" role="img" aria-labelledby={`${id}-title`} focusable="false">
+      <svg
+        viewBox="0 0 100 40"
+        preserveAspectRatio="none"
+        role="img"
+        aria-labelledby={`${id}-title`}
+        focusable="false"
+      >
         {segments.map((segment, index) => {
           if (segment.length === 1)
             return (
@@ -33,15 +39,21 @@ export function TrendChart({
                 fill="var(--pa-brand-primary)"
               />
             );
+          const line = segment.map((point) => `${x(point.index)},${y(point.value)}`);
           return (
-            <polyline
-              key={index}
-              fill="none"
-              stroke="var(--pa-brand-primary)"
-              strokeWidth="1.5"
-              vectorEffect="non-scaling-stroke"
-              points={segment.map((point) => `${x(point.index)},${y(point.value)}`).join(" ")}
-            />
+            <g key={index}>
+              <polygon
+                className="platform-admin__chart-area"
+                points={`${x(segment[0].index)},36 ${line.join(" ")} ${x(segment[segment.length - 1].index)},36`}
+              />
+              <polyline
+                fill="none"
+                stroke="var(--pa-brand-primary)"
+                strokeWidth="1.5"
+                vectorEffect="non-scaling-stroke"
+                points={line.join(" ")}
+              />
+            </g>
           );
         })}
       </svg>

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { formatAdminMetric, type AdminUIAvailability } from "./metricFormatting";
 import { sparklineGeometry } from "./sparkline";
 
@@ -9,6 +10,7 @@ export function MetricCard({
   helper,
   format,
   trend,
+  icon,
 }: {
   label: string;
   value: number | null;
@@ -17,6 +19,8 @@ export function MetricCard({
   helper?: string;
   format?: (value: number) => string;
   trend?: (number | null)[];
+  /** Decorative lucide icon shown in the card head; the label already names the metric. */
+  icon?: ReactNode;
 }) {
   const shown =
     availability === "available" && value !== null && format
@@ -27,8 +31,16 @@ export function MetricCard({
     <article className="platform-admin__metric-card" data-availability={availability}>
       <div className="platform-admin__metric-card-head">
         <h3>{label}</h3>
+        {icon ? (
+          <span className="platform-admin__metric-card-icon" aria-hidden="true">
+            {icon}
+          </span>
+        ) : null}
       </div>
-      <p className="platform-admin__metric-card-value">
+      <p
+        className="platform-admin__metric-card-value"
+        data-kind={availability === "available" && value !== null ? "number" : "state"}
+      >
         {shown}
         {availability === "available" && unit ? <span> {unit}</span> : null}
       </p>

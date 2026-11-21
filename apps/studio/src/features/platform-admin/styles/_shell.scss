@@ -1,0 +1,652 @@
+// Fidelity pass 2: toolbar, Overview composition, KPI cards, status pills and the media-order
+// drawer, matched to the Figma file (qKBA3OfK9E2nDUTeen7fYR) and the Stitch Overview / Media Orders
+// exports. Presentation only: nothing here adds data, requests or actions.
+
+// ---- Content width and focus ring ------------------------------------------------------------------
+@media (min-width: 768px) {
+  .platform-admin.platform-admin--authenticated .platform-admin__body {
+    max-width: 1680px;
+    margin-inline: 0;
+    padding: 24px 28px 64px;
+  }
+}
+
+// Programmatic focus after choosing a view must not draw a heavy frame around the whole page for
+// pointer users; keyboard users still get the full 3px ring.
+.platform-admin .platform-admin__body:focus:not(:focus-visible) {
+  outline: none;
+}
+
+// ---- One toolbar row (>= 768px): title, range, reload, theme / sign-out -----------------------------
+@media (min-width: 768px) {
+  .platform-admin.platform-admin--authenticated .platform-admin__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+    padding: 12px 28px;
+    background: var(--pa-surface);
+  }
+
+  .platform-admin__bar > .platform-admin__mock-banner {
+    flex: 0 0 100%;
+    margin: 0;
+    padding: 6px 12px;
+  }
+
+  .platform-admin__bar > .platform-admin__header {
+    display: contents;
+  }
+
+  .platform-admin__bar .platform-admin__title {
+    order: 1;
+    flex: 1 1 200px;
+  }
+
+  .platform-admin__bar .platform-admin__title h1 {
+    font-size: 1.25rem;
+  }
+
+  .platform-admin__bar .platform-admin__title p {
+    font-size: 0.875rem;
+  }
+
+  .platform-admin.platform-admin--authenticated .platform-admin__bar > .platform-admin__filters {
+    order: 2;
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    align-items: center;
+    max-width: none;
+    margin: 0;
+    gap: 12px;
+  }
+
+  .platform-admin__bar > .platform-admin__filters label {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    max-width: none;
+    gap: 8px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .platform-admin__bar > .platform-admin__filters select {
+    width: auto;
+    min-width: 150px;
+  }
+
+  .platform-admin__bar > .platform-admin__filters .platform-admin__ghost {
+    margin-left: 0;
+  }
+
+  .platform-admin__bar .platform-admin__header-actions {
+    order: 3;
+    margin-inline-start: 0;
+  }
+}
+
+// Between 768 and 1099px the title takes its own line instead of squeezing the controls.
+@media (min-width: 768px) and (max-width: 1099px) {
+  .platform-admin__bar .platform-admin__title {
+    flex-basis: 100%;
+  }
+
+  .platform-admin__bar > .platform-admin__filters {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 767px) {
+  .platform-admin.platform-admin--authenticated .platform-admin__bar {
+    background: var(--pa-surface);
+  }
+}
+
+.platform-admin {
+  // ---- Overview composition --------------------------------------------------------------------------
+  .platform-admin__overview {
+    gap: 24px;
+    border-bottom: 0;
+  }
+
+  .platform-admin__overview-heading {
+    max-width: none;
+    gap: 8px;
+  }
+
+  .platform-admin__overview-heading h2 {
+    font-size: clamp(1.375rem, 1.1rem + 1vw, 1.75rem);
+    letter-spacing: -0.01em;
+  }
+
+  .platform-admin__overview-context {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .platform-admin__overview-context > p {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border: 1px solid var(--pa-line);
+    border-radius: 999px;
+    background: var(--pa-surface);
+    color: var(--pa-text-muted);
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+
+  .platform-admin__overview-context > p svg {
+    flex: none;
+    color: var(--pa-brand-primary);
+  }
+
+  .platform-admin__overview-context > p strong {
+    color: var(--pa-text);
+  }
+
+  .platform-admin__overview-context > .platform-admin__overview-stale {
+    border-color: var(--pa-warning);
+    color: var(--pa-warning);
+  }
+
+  .platform-admin__overview-context > .platform-admin__overview-stale svg {
+    color: var(--pa-warning);
+  }
+
+  // KPI cards: Stitch/Figma card with a brand accent edge, a label, a tonal icon chip and a big value.
+  .platform-admin__metric-card {
+    container-type: inline-size;
+    gap: 8px;
+    padding: 18px 20px;
+    border-radius: 12px;
+    border-left: 4px solid var(--pa-brand-primary);
+    box-shadow: 0 1px 2px var(--pa-shadow);
+  }
+
+  .platform-admin__metric-card:hover {
+    box-shadow: 0 6px 18px var(--pa-shadow);
+  }
+
+  .platform-admin__metric-card-head {
+    align-items: center;
+  }
+
+  .platform-admin__metric-card-head h3 {
+    flex: 1 1 0;
+    min-width: 0;
+    color: var(--pa-text-muted);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .platform-admin__metric-card-icon {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--pa-surface-raised);
+    color: var(--pa-brand-primary);
+  }
+
+  .platform-admin__metric-card-value {
+    overflow-wrap: break-word;
+    font-size: clamp(1.375rem, 10.5cqi, 2rem);
+    line-height: 1.15;
+  }
+
+  // "Chưa có dữ liệu" and similar are statuses, not figures: smaller than a number, still readable.
+  .platform-admin__metric-card-value[data-kind="state"] {
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 0;
+  }
+
+  .platform-admin__metric-card-value > span {
+    color: var(--pa-text-muted);
+    font-size: max(0.875rem, 0.5em);
+    font-weight: 600;
+  }
+
+  .platform-admin__metric-card-helper {
+    font-size: 0.875rem;
+  }
+
+  // "Cần chú ý": a card in the right column beside the trend charts.
+  .platform-admin__attention {
+    gap: 12px;
+    padding: 18px 20px;
+    border-left-width: 4px;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px var(--pa-shadow);
+  }
+
+  .platform-admin__attention h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1rem;
+  }
+
+  .platform-admin__attention h3 svg {
+    flex: none;
+    color: var(--pa-warning);
+  }
+
+  .platform-admin__attention ul {
+    gap: 10px;
+    padding-left: 0;
+    list-style: none;
+    color: var(--pa-text);
+    font-size: 0.9375rem;
+  }
+
+  .platform-admin__attention li {
+    position: relative;
+    padding-left: 18px;
+  }
+
+  .platform-admin__attention li::before {
+    content: "";
+    position: absolute;
+    top: 0.6em;
+    left: 2px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--pa-warning);
+  }
+
+  .platform-admin__overview-trends {
+    display: grid;
+    gap: 16px;
+  }
+
+  .platform-admin__overview-trends .platform-admin__chart {
+    margin: 0;
+  }
+
+  @media (min-width: 1180px) {
+    .platform-admin__overview {
+      grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+      grid-template-areas:
+        "head head"
+        "kpi kpi"
+        "trend side"
+        "funnel funnel";
+      align-items: start;
+    }
+
+    .platform-admin__overview > .platform-admin__overview-heading {
+      grid-area: head;
+    }
+
+    .platform-admin__overview > .platform-admin__metric-grid {
+      grid-area: kpi;
+    }
+
+    .platform-admin__overview > .platform-admin__overview-trends {
+      grid-area: trend;
+    }
+
+    .platform-admin__overview > .platform-admin__attention {
+      grid-area: side;
+    }
+
+    .platform-admin__overview > .platform-admin__overview-funnel {
+      grid-area: funnel;
+    }
+
+    .platform-admin__overview
+      > :not(
+        .platform-admin__overview-heading,
+        .platform-admin__metric-grid,
+        .platform-admin__overview-trends,
+        .platform-admin__attention,
+        .platform-admin__overview-funnel,
+        .platform-admin__sr-only
+      ) {
+      grid-column: 1 / -1;
+    }
+  }
+
+  // ---- Status pills, shared by media orders -------------------------------------------------------------
+  .platform-admin__status-pill {
+    --tone: var(--pa-text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--tone) 13%, var(--pa-surface));
+    color: color-mix(in srgb, var(--tone) 78%, var(--pa-text));
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+
+  .platform-admin__status-pill::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  [data-tone="info"] {
+    --tone: var(--pa-brand-primary);
+  }
+
+  [data-tone="success"] {
+    --tone: var(--pa-success);
+  }
+
+  [data-tone="warn"] {
+    --tone: var(--pa-warning);
+  }
+
+  [data-tone="danger"] {
+    --tone: var(--pa-danger);
+  }
+
+  // ---- Media orders: page header, toolbar, tally, table --------------------------------------------------
+  .platform-admin__media-orders > h2 {
+    font-size: clamp(1.375rem, 1.1rem + 1vw, 1.75rem);
+    letter-spacing: -0.01em;
+  }
+
+  .platform-admin__media-orders > p {
+    font-size: 0.9375rem;
+  }
+
+  .platform-admin__chip-filters {
+    margin-top: 16px;
+  }
+
+  .platform-admin__media-orders .platform-admin__filters {
+    padding: 14px 16px;
+    border: 1px solid var(--pa-line);
+    border-radius: 12px;
+    background: var(--pa-surface);
+  }
+
+  .platform-admin__status-tally {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-top: 16px;
+    color: var(--pa-text-muted);
+    font-size: 0.875rem;
+  }
+
+  .platform-admin__status-tally ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .platform-admin__status-tally li {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 4px 12px;
+    border: 1px solid color-mix(in srgb, var(--tone, var(--pa-text-muted)) 35%, var(--pa-line));
+    border-radius: 8px;
+    background: var(--pa-surface);
+    color: var(--pa-text);
+  }
+
+  .platform-admin__status-tally li strong {
+    color: color-mix(in srgb, var(--tone, var(--pa-text-muted)) 78%, var(--pa-text));
+    font-size: 1.125rem;
+  }
+
+  .platform-admin__media-orders .platform-admin__table-scroll {
+    margin-top: 16px;
+    border-radius: 12px;
+    background: var(--pa-surface);
+    box-shadow: 0 1px 2px var(--pa-shadow);
+  }
+
+  .platform-admin__media-orders .platform-admin__table-scroll caption {
+    padding: 14px 16px;
+    font-size: 1rem;
+    font-weight: 700;
+    text-align: left;
+  }
+
+  .platform-admin__media-orders .platform-admin__table-scroll th {
+    background: var(--pa-surface-raised);
+    color: var(--pa-text-muted);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  .platform-admin__media-orders .platform-admin__table-scroll tbody tr:hover td {
+    background: color-mix(in srgb, var(--pa-surface-raised) 55%, var(--pa-surface));
+  }
+
+  .platform-admin__media-orders .platform-admin__table-scroll code {
+    color: var(--pa-text);
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+
+  .platform-admin__type-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .platform-admin__type-cell svg {
+    flex: none;
+    color: var(--pa-brand-primary);
+  }
+
+  // ---- Order drawer -----------------------------------------------------------------------------------
+  .platform-admin__order-drawer {
+    width: min(600px, 100vw);
+  }
+
+  .platform-admin__order-drawer .platform-admin__customer-detail-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+
+  .platform-admin__order-drawer .platform-admin__customer-detail-head h3 {
+    flex: 0 1 auto;
+    font-size: 1.25rem;
+  }
+
+  .platform-admin__order-drawer .platform-admin__customer-detail-head button {
+    margin-left: auto;
+    min-height: 44px;
+  }
+
+  .platform-admin__progress + dl.platform-admin__wrap-text {
+    margin-top: 16px;
+  }
+
+  .platform-admin__order-drawer dl.platform-admin__wrap-text {
+    grid-template-columns: minmax(8rem, 11rem) minmax(0, 1fr);
+    gap: 8px 16px;
+    align-items: baseline;
+  }
+
+  .platform-admin__order-drawer dl > div {
+    display: contents;
+  }
+
+  .platform-admin__order-drawer dt {
+    margin-top: 0;
+  }
+
+  .platform-admin__order-drawer dd {
+    margin: 0;
+  }
+
+  .platform-admin__progress {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--pa-line);
+    border-radius: 12px;
+    background: var(--pa-surface-raised);
+  }
+
+  .platform-admin__progress h4 {
+    margin: 0;
+    color: var(--pa-text-muted);
+    font-size: 0.875rem;
+    letter-spacing: 0.04em;
+  }
+
+  .platform-admin__progress ol {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .platform-admin__progress li {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    color: var(--pa-text-muted);
+    font-size: 0.875rem;
+    text-align: center;
+  }
+
+  .platform-admin__progress li + li::before {
+    content: "";
+    position: absolute;
+    top: 13px;
+    right: 50%;
+    width: 100%;
+    height: 2px;
+    background: var(--pa-line-strong);
+  }
+
+  .platform-admin__progress li[data-state="done"] + li::before,
+  .platform-admin__progress li[data-state="current"]::before {
+    background: var(--pa-success);
+  }
+
+  .platform-admin__progress-dot {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 2px solid var(--pa-line-strong);
+    border-radius: 50%;
+    background: var(--pa-surface);
+    color: var(--pa-text-muted);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  .platform-admin__progress li[data-state="done"] .platform-admin__progress-dot {
+    border-color: var(--pa-success);
+    background: var(--pa-success);
+    color: #ffffff;
+  }
+
+  .platform-admin__progress li[data-state="current"] {
+    color: var(--pa-text);
+    font-weight: 700;
+  }
+
+  .platform-admin__progress li[data-state="current"] .platform-admin__progress-dot {
+    border-color: var(--pa-brand-primary);
+    background: var(--pa-brand-primary);
+    color: #ffffff;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--pa-brand-primary) 22%, transparent);
+  }
+
+  .platform-admin__progress > p,
+  .platform-admin__progress-closed {
+    color: var(--pa-text-muted);
+    font-size: 0.875rem;
+  }
+
+  .platform-admin__progress-closed {
+    margin-top: 12px;
+    padding: 12px 16px;
+    border: 1px dashed var(--pa-line-strong);
+    border-radius: 12px;
+  }
+
+  @media (max-width: 767px) {
+    .platform-admin__order-drawer dl.platform-admin__wrap-text {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2px;
+    }
+
+    .platform-admin__order-drawer dd {
+      margin-bottom: 8px;
+    }
+
+    .platform-admin__progress li {
+      font-size: 0.875rem;
+    }
+  }
+}
+
+// Pill-shaped status chips keep their tonal fill when pressed.
+.platform-admin[data-theme] .platform-admin__chip-filters button {
+  border-color: var(--pa-line-strong);
+  background: var(--pa-surface);
+  color: var(--pa-text);
+}
+
+.platform-admin[data-theme] .platform-admin__chip-filters button[aria-pressed="true"] {
+  border-color: var(--pa-action-bg);
+  background: var(--pa-action-bg);
+  color: var(--pa-action-fg);
+}
+
+// ---- Trend charts: full-width card with a filled area (same data, same table fallback) -----------------
+.platform-admin .platform-admin__chart {
+  margin: 0;
+  padding: 16px 20px 8px;
+  border: 1px solid var(--pa-line);
+  border-radius: 12px;
+  background: var(--pa-surface);
+  box-shadow: 0 1px 2px var(--pa-shadow);
+}
+
+.platform-admin .platform-admin__chart figcaption {
+  margin-bottom: 8px;
+  font-size: 1rem;
+}
+
+.platform-admin .platform-admin__chart svg {
+  height: clamp(140px, 16vw, 220px);
+  max-height: none;
+  background-image: linear-gradient(to bottom, var(--pa-line) 1px, transparent 1px);
+  background-size: 100% 25%;
+}
+
+.platform-admin__chart-area {
+  fill: color-mix(in srgb, var(--pa-brand-primary) 14%, transparent);
+  stroke: none;
+}

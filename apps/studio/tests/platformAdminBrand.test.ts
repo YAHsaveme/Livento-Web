@@ -106,14 +106,32 @@ test("every Admin button takes a brand fill through one variable-driven rule wit
   );
 });
 
-test("navigation group headers have a brand-tinted background, not plain muted text", () => {
-  const rule =
-    styles.match(
-      /\.platform-admin\[data-theme\] \.platform-admin__navigation-group-label \{([^}]*)\}/,
-    )?.[1] ?? "";
-  assert.match(rule, /background: var\(--pa-group-bg\)/);
-  assert.match(rule, /color: var\(--pa-group-fg\)/);
-});
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme}: sidebar text, active item and accent meet WCAG AA on the approved theme surfaces`, () => {
+    const nav = readFileSync(
+      new URL("../src/features/platform-admin/styles/_navigation.scss", import.meta.url),
+      "utf8",
+    );
+    const t = themeTokens(theme);
+    // Sidebar tokens only alias approved theme tokens (the brand contract bans the legacy navy/cyan).
+    const alias = Object.fromEntries(
+      [...tokens.matchAll(/--(pa-nav-[\w-]+):\s*var\(--(pa-[\w-]+)\)\s*;/g)].map((m) => [
+        m[1],
+        t[m[2]],
+      ]),
+    );
+    for (const key of ["pa-nav-text", "pa-nav-muted", "pa-nav-active-fg"])
+      for (const surface of ["pa-nav-bg", "pa-nav-bg-deep"])
+        assert.ok(
+          contrast(alias[key], alias[surface]) >= 4.5,
+          `${theme}: ${key} on ${surface} must reach 4.5:1`,
+        );
+    assert.ok(contrast(alias["pa-nav-active-fg"], alias["pa-nav-active-bg"]) >= 4.5);
+    assert.ok(contrast(alias["pa-nav-accent"], alias["pa-nav-bg"]) >= 3);
+    assert.match(nav, /navigation-group-label|navigation-groups h2/);
+    assert.doesNotMatch(nav, /text-transform:\s*uppercase/, "sidebar headings stay sentence case");
+  });
+}
 
 test("no later rule leaves a generic transparent or neutral fill on Admin buttons", () => {
   assert.doesNotMatch(styles, /\.platform-admin__ghost\s*\{[^}]*background:\s*transparent/);

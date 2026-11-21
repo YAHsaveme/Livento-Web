@@ -286,7 +286,7 @@ test("support commands send JSON/current version and canonical idempotency, hide
 test("Customer Care is one business menu entry whose tabs hold support, feedback and survey", () => {
   const nav = readFileSync(file("src/features/platform-admin/AdminNavigation.tsx"), "utf8");
   assert.match(nav, /\["merchants", "Cửa hàng"\],\s*\["customer-care", "Chăm sóc khách hàng"\]/);
-  assert.match(nav, /label: "Kinh doanh"[\s\S]*?"customer-care"/);
+  assert.match(nav, /label: "Khách hàng & hỗ trợ"[\s\S]*?"customer-care"/);
   assert.doesNotMatch(nav, /Doanh nghiệp/);
   assert.match(
     readFileSync(file("src/features/platform-admin/PlatformAdminDashboard.tsx"), "utf8"),

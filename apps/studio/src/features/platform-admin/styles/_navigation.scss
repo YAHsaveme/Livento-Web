@@ -1,4 +1,77 @@
-// Native compact navigation keeps the same grouping and order as the sidebar.
+// Admin sidebar. One markup, three presentations:
+//   >= 1024px  full sidebar (264px, collapsible to the 72px rail)
+//   768-1023px persistent 72px icon rail
+//   < 768px    off-canvas drawer opened from the header Menu button
+// The column is always the viewport tall (100vh fallback, then 100dvh) and keeps its own scroll, so
+// long page content can never move or shorten it. The compact select stays in the markup as the
+// native fallback and is hidden wherever the grouped list is shown.
+
+@mixin sidebar-column {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pa-nav-line) var(--pa-nav-bg);
+  transform: none;
+  visibility: visible;
+  width: auto;
+  border-bottom: 0;
+  border-right: 1px solid var(--pa-nav-line);
+}
+
+@mixin sidebar-rail {
+  .platform-admin__nav-head {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .platform-admin__nav-brand {
+    justify-content: center;
+  }
+  .platform-admin__nav-brand-text,
+  .platform-admin__nav-search,
+  .platform-admin__navigation-group-label {
+    display: none;
+  }
+  .platform-admin__navigation-groups {
+    padding-inline: 10px;
+    gap: 0;
+  }
+  .platform-admin__navigation-groups section + section {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--pa-nav-line);
+  }
+  .platform-admin__navigation-groups button {
+    justify-content: center;
+    padding-inline: 0;
+  }
+  .platform-admin__nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .platform-admin__nav-foot {
+    padding-inline: 10px;
+  }
+  .platform-admin__nav-collapse {
+    justify-content: center;
+    padding-inline: 0;
+  }
+}
+
 .platform-admin__navigation {
   min-width: 0;
   padding: 16px;
@@ -19,11 +92,343 @@
   width: 100%;
 }
 
-@media (min-width: 1024px) {
+// ---- Shared dark sidebar surface (every viewport) -------------------------------------------
+.platform-admin[data-theme] .platform-admin__navigation {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-bottom: 0;
+  border-right: 1px solid var(--pa-nav-line);
+  background: var(--pa-nav-bg);
+  color: var(--pa-nav-text);
+  font-size: 0.9375rem;
+}
+
+.platform-admin[data-theme] .platform-admin__nav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: none;
+  min-height: 72px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--pa-nav-line);
+  background: var(--pa-nav-bg-deep);
+}
+
+.platform-admin[data-theme] .platform-admin__nav-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--pa-nav-strong);
+  text-decoration: none;
+  letter-spacing: normal;
+}
+
+// A fixed-height slot scaled by height: the portrait mark is never stretched, cropped or recoloured.
+.platform-admin[data-theme] .platform-admin__nav-logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 48px;
+  border-radius: 10px;
+  background: var(--pa-nav-tile);
+  box-shadow: none;
+}
+
+.platform-admin[data-theme] .platform-admin__nav-logo img {
+  display: block;
+  width: auto;
+  height: 38px;
+  max-width: 34px;
+  object-fit: contain;
+}
+
+.platform-admin__nav-brand-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.platform-admin__nav-brand-text strong {
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.platform-admin__nav-brand-text small {
+  color: var(--pa-nav-muted);
+  font-size: 0.8125rem;
+}
+
+.platform-admin[data-theme] .platform-admin__nav-close {
+  display: none;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  --pa-btn-bg: transparent;
+  --pa-btn-fg: var(--pa-nav-text);
+  --pa-btn-border: var(--pa-nav-line);
+  --pa-btn-hover-bg: var(--pa-nav-hover-bg);
+  --pa-btn-hover-fg: var(--pa-nav-strong);
+  --pa-btn-hover-border: var(--pa-nav-muted);
+  box-shadow: none;
+}
+
+.platform-admin__nav-search {
+  position: relative;
+  flex: none;
+  margin: 14px 16px 6px;
+}
+
+.platform-admin__nav-search svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--pa-nav-muted);
+  pointer-events: none;
+}
+
+.platform-admin[data-theme] .platform-admin__nav-search input {
+  min-height: 44px;
+  padding: 0 12px 0 36px;
+  border-color: var(--pa-nav-line);
+  background: var(--pa-nav-field-bg);
+  color: var(--pa-nav-strong);
+  font-size: 0.9375rem;
+}
+
+.platform-admin[data-theme] .platform-admin__nav-search input::placeholder {
+  color: var(--pa-nav-muted);
+}
+
+.platform-admin[data-theme] .platform-admin__navigation :is(button, a, input):focus-visible {
+  outline: 3px solid var(--pa-nav-accent);
+  outline-offset: -3px;
+}
+
+.platform-admin[data-theme] .platform-admin__navigation .platform-admin__navigation-groups {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 4px;
+  padding: 8px 12px 12px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pa-nav-line) transparent;
+  align-content: start;
+}
+
+.platform-admin[data-theme] .platform-admin__navigation-groups h2 {
+  padding: 14px 12px 6px;
+  color: var(--pa-nav-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.platform-admin[data-theme] .platform-admin__navigation-groups ul {
+  display: grid;
+  gap: 2px;
+  list-style: none;
+  padding: 0;
+}
+
+.platform-admin[data-theme] .platform-admin__navigation .platform-admin__navigation-groups button {
+  --pa-btn-bg: transparent;
+  --pa-btn-fg: var(--pa-nav-text);
+  --pa-btn-border: transparent;
+  --pa-btn-hover-bg: var(--pa-nav-hover-bg);
+  --pa-btn-hover-fg: var(--pa-nav-strong);
+  --pa-btn-hover-border: transparent;
+  --pa-btn-active-bg: var(--pa-nav-hover-bg);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  box-shadow: none;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.platform-admin[data-theme]
+  .platform-admin__navigation
+  .platform-admin__navigation-groups
+  button
+  svg {
+  flex: none;
+}
+
+.platform-admin[data-theme]
+  .platform-admin__navigation
+  .platform-admin__navigation-groups
+  button:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+.platform-admin[data-theme]
+  .platform-admin__navigation
+  .platform-admin__navigation-groups
+  button[aria-current="page"] {
+  --pa-btn-bg: var(--pa-nav-active-bg);
+  --pa-btn-fg: var(--pa-nav-active-fg);
+  --pa-btn-border: var(--pa-nav-active-bg);
+  --pa-btn-hover-bg: var(--pa-nav-active-bg);
+  --pa-btn-hover-fg: var(--pa-nav-active-fg);
+  --pa-btn-hover-border: var(--pa-nav-active-bg);
+  box-shadow: inset 3px 0 0 var(--pa-nav-accent);
+}
+
+.platform-admin__nav-empty {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  color: var(--pa-nav-muted);
+  font-size: 0.9375rem;
+}
+
+.platform-admin__nav-empty svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.platform-admin[data-theme] .platform-admin__navigation .platform-admin__navigation-compact {
+  display: none;
+}
+
+.platform-admin__nav-foot {
+  flex: none;
+  padding: 10px 12px 14px;
+  border-top: 1px solid var(--pa-nav-line);
+  background: var(--pa-nav-bg-deep);
+}
+
+.platform-admin[data-theme] .platform-admin__nav-collapse {
+  --pa-btn-bg: transparent;
+  --pa-btn-fg: var(--pa-nav-text);
+  --pa-btn-border: var(--pa-nav-line);
+  --pa-btn-hover-bg: var(--pa-nav-hover-bg);
+  --pa-btn-hover-fg: var(--pa-nav-strong);
+  --pa-btn-hover-border: var(--pa-nav-muted);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px;
+  box-shadow: none;
+  font-size: 0.9375rem;
+}
+
+.platform-admin[data-theme] .platform-admin__nav-collapse:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+}
+
+// ---- Header menu button (phones only) and scrim ---------------------------------------------
+.platform-admin[data-theme] .platform-admin__menu-button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+}
+
+.platform-admin[data-theme] .platform-admin__nav-backdrop {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--pa-nav-scrim);
+  box-shadow: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 200ms ease-out,
+    visibility 0s linear 200ms;
+}
+
+.platform-admin[data-theme] .platform-admin__nav-backdrop[data-open="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+// ---- < 768px: off-canvas drawer ---------------------------------------------------------------
+@media (max-width: 767px) {
+  .platform-admin[data-theme] .platform-admin__navigation {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 60;
+    width: min(320px, 86vw);
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    transform: translateX(-100%);
+    visibility: hidden;
+    box-shadow: 0 0 40px var(--pa-shadow);
+    transition:
+      transform 220ms ease-out,
+      visibility 0s linear 220ms;
+  }
+
+  .platform-admin[data-theme] .platform-admin__navigation[data-open="true"] {
+    transform: translateX(0);
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  .platform-admin[data-theme] .platform-admin__nav-close {
+    display: inline-grid;
+  }
+
+  .platform-admin[data-theme] .platform-admin__nav-collapse {
+    display: none;
+  }
+
+  .platform-admin__nav-foot {
+    display: none;
+  }
+}
+
+// Drawer and rail both show the grouped list; only the phone-sized shell hides the desktop brand lockup.
+@media (max-width: 1023px) {
+  .platform-admin__navigation-groups {
+    display: grid;
+  }
+
+  .platform-admin__navigation .platform-admin__navigation-compact {
+    display: none;
+  }
+}
+
+// ---- 768-1023px: persistent icon rail ----------------------------------------------------------
+@media (min-width: 768px) and (max-width: 1023px) {
   .platform-admin.platform-admin--authenticated {
+    min-height: 100vh;
     min-height: 100dvh;
     display: grid;
-    grid-template-columns: 248px minmax(0, 1fr);
+    grid-template-columns: var(--pa-nav-rail-width) minmax(0, 1fr);
     grid-template-rows: auto 1fr;
     align-items: start;
   }
@@ -34,66 +439,14 @@
   }
 
   .platform-admin__navigation {
-    grid-column: 1;
-    grid-row: 1 / 3;
-    align-self: start;
-    position: sticky;
-    top: 0;
-    height: 100dvh;
-    min-height: 100dvh;
-    overflow-y: auto;
-    overscroll-behavior-y: contain;
-    scrollbar-width: thin;
-    scrollbar-color: var(--pa-line-strong) var(--pa-surface);
-    border-bottom: 0;
-    border-right: 1px solid var(--pa-line);
-    padding: 28px 16px;
+    @include sidebar-column;
   }
 
-  .platform-admin__navigation-groups {
-    display: grid;
-    gap: 24px;
+  .platform-admin[data-theme] .platform-admin__navigation {
+    @include sidebar-rail;
   }
 
-  .platform-admin__navigation-groups h2 {
-    padding: 0 12px 8px;
-    color: var(--pa-text-muted);
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-  }
-
-  .platform-admin__navigation-groups ul {
-    display: grid;
-    gap: 4px;
-    list-style: none;
-    padding: 0;
-  }
-
-  .platform-admin__navigation-groups button {
-    justify-content: flex-start;
-    width: 100%;
-    min-height: 44px;
-    padding: 10px 12px;
-    border-color: transparent;
-    background: transparent;
-    color: var(--pa-text-muted);
-    text-align: left;
-    line-height: 1.45;
-  }
-
-  .platform-admin__navigation-groups button[aria-current="page"] {
-    border-color: var(--pa-brand-primary);
-    background: var(--pa-surface-raised);
-    color: var(--pa-text);
-  }
-
-  .platform-admin__navigation-groups button:hover:not(:disabled) {
-    background: var(--pa-surface-raised);
-    color: var(--pa-text);
-  }
-
-  .platform-admin__navigation .platform-admin__navigation-compact {
+  .platform-admin[data-theme] .platform-admin__nav-foot {
     display: none;
   }
 
@@ -101,5 +454,76 @@
     grid-column: 2;
     grid-row: 2;
     width: 100%;
+  }
+
+  .platform-admin[data-theme] .platform-admin__menu-button,
+  .platform-admin__header .platform-admin__brand {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .platform-admin[data-theme] .platform-admin__menu-button,
+  .platform-admin__header .platform-admin__brand {
+    display: none;
+  }
+}
+
+// ---- >= 1024px: full sidebar, collapsible to the rail -----------------------------------------
+@media (min-width: 1024px) {
+  .platform-admin.platform-admin--authenticated {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    grid-template-columns: var(--pa-nav-width) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+
+  .platform-admin.platform-admin--authenticated:has(
+      .platform-admin__navigation[data-collapsed="true"]
+    ) {
+    grid-template-columns: var(--pa-nav-rail-width) minmax(0, 1fr);
+  }
+
+  .platform-admin__bar {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .platform-admin__navigation {
+    @include sidebar-column;
+    padding: 0;
+  }
+
+  .platform-admin__navigation-groups {
+    display: grid;
+  }
+
+  .platform-admin__navigation .platform-admin__navigation-compact {
+    display: none;
+  }
+
+  .platform-admin[data-theme] .platform-admin__navigation[data-collapsed="true"] {
+    @include sidebar-rail;
+  }
+
+  .platform-admin__body {
+    grid-column: 2;
+    grid-row: 2;
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .platform-admin[data-theme] .platform-admin__navigation,
+  .platform-admin[data-theme] .platform-admin__nav-backdrop {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .platform-admin[data-theme] .platform-admin__navigation-groups button[aria-current="page"] {
+    border: 2px solid Highlight;
   }
 }

@@ -1,9 +1,10 @@
 import { platformAdminMockFlag } from "./mockMode";
 import * as mockData from "./mockData";
 import { CustomerCareView } from "./views/CustomerCareView";
-import { Eye, EyeOff, LogOut, RefreshCw, TriangleAlert } from "lucide-react";
+import { Eye, EyeOff, LogOut, Menu, RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import liventoLogo from "./livento-admin-brand";
+import { useAdminNavDrawer } from "./useAdminNavDrawer";
 import {
   PlatformReadError,
   loginPlatformAdmin,
@@ -453,6 +454,22 @@ export function PlatformAdminDashboard() {
   const [revision, setRevision] = useState(0);
   const [state, setState] = useState<ReadState | null>(null);
   const [activeView, setActiveView] = useState<AdminViewID>("overview");
+  const navDrawer = useAdminNavDrawer(authorized);
+  const dismissNavDrawer = navDrawer.dismiss;
+  // Picking a destination closes the mobile drawer. Content focus waits for that close to commit:
+  // while the drawer is modal the content is inert, so a frame-timed focus alone can be dropped.
+  const drawerWasModal = useRef(false);
+  drawerWasModal.current = navDrawer.modal;
+  const focusAfterDrawer = useRef(false);
+  useEffect(() => {
+    focusAfterDrawer.current = drawerWasModal.current;
+    dismissNavDrawer();
+  }, [activeView, dismissNavDrawer]);
+  useEffect(() => {
+    if (navDrawer.open || !focusAfterDrawer.current) return;
+    focusAfterDrawer.current = false;
+    adminContentRef.current?.focus();
+  }, [navDrawer.open]);
   const activeNavigationLabel =
     fullNavigationItems.find(([id]) => id === navigationOwner(activeView))?.[1] ?? "Tổng quan";
   const [merchantOffset, setMerchantOffset] = useState(0);
@@ -953,7 +970,7 @@ export function PlatformAdminDashboard() {
       <a className="platform-admin__skip-link" href="#admin-content">
         {"Chuy\u1EC3n \u0111\u1EBFn n\u1ED9i dung ch\u00EDnh"}
       </a>
-      <div className="platform-admin__bar">
+      <div className="platform-admin__bar" inert={navDrawer.modal}>
         {mock ? (
           <aside className="platform-admin__mock-banner" role="note" aria-label="Local preview">
             <details>
@@ -966,6 +983,17 @@ export function PlatformAdminDashboard() {
           </aside>
         ) : null}
         <header className="platform-admin__header">
+          <button
+            type="button"
+            ref={navDrawer.triggerRef}
+            className="platform-admin__menu-button"
+            aria-label="Mở menu quản trị"
+            aria-expanded={navDrawer.open}
+            aria-controls="admin-navigation-panel"
+            onClick={navDrawer.openDrawer}
+          >
+            <Menu aria-hidden="true" size={22} />
+          </button>
           <a href="/" className="platform-admin__brand">
             <img
               className="lv-logo-mark"
@@ -984,8 +1012,8 @@ export function PlatformAdminDashboard() {
             <AdminThemeControl theme={resolvedTheme} onChange={changeTheme} />
             <button
               type="button"
-              hidden={mock}
               disabled={mock}
+              title={mock ? "Chế độ xem thử không có phiên quản trị thật để đăng xuất" : undefined}
               className="platform-admin__ghost"
               onClick={() => {
                 if (mock) return;
@@ -1020,8 +1048,20 @@ export function PlatformAdminDashboard() {
           </button>
         </div>
       </div>
-      <AdminNavigation active={activeView} items={menuItems} onChange={changeAdminView} />
-      <main ref={adminContentRef} id="admin-content" tabIndex={-1} className="platform-admin__body">
+      <AdminNavigation
+        active={activeView}
+        items={menuItems}
+        onChange={changeAdminView}
+        theme={resolvedTheme}
+        drawer={navDrawer}
+      />
+      <main
+        ref={adminContentRef}
+        id="admin-content"
+        tabIndex={-1}
+        className="platform-admin__body"
+        inert={navDrawer.modal}
+      >
         <p className="platform-admin__sr-only" role="status" aria-live="polite">
           Khu vực quản trị: {activeNavigationLabel}
         </p>

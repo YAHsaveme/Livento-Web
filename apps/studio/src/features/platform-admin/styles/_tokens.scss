@@ -3,6 +3,24 @@
   --pa-care-count-width: 7rem;
   --pa-care-padding: 0.75rem;
   --pa-care-radius: 0.5rem;
+  /* Sidebar follows the approved LIVENTO theme tokens in both themes (the brand contract bans the old
+     navy/cyan palette). The official logo is dark-to-pale blue, so it stays bare on the light theme and
+     sits on a light tile only on the dark theme. */
+  --pa-nav-width: 264px;
+  --pa-nav-rail-width: 72px;
+  --pa-nav-bg: var(--pa-surface);
+  --pa-nav-bg-deep: var(--pa-canvas);
+  --pa-nav-line: var(--pa-line);
+  --pa-nav-text: var(--pa-text);
+  --pa-nav-strong: var(--pa-text);
+  --pa-nav-muted: var(--pa-text-muted);
+  --pa-nav-hover-bg: var(--pa-control-hover-bg);
+  --pa-nav-active-bg: var(--pa-control-active-bg);
+  --pa-nav-active-fg: var(--pa-control-fg);
+  --pa-nav-accent: var(--pa-focus);
+  --pa-nav-field-bg: var(--pa-control-subtle-bg);
+  --pa-nav-tile: transparent;
+  --pa-nav-scrim: rgba(0, 0, 0, 0.55);
 }
 
 .platform-admin[data-theme="light"] {
@@ -58,6 +76,7 @@
 
 .platform-admin[data-theme="dark"] {
   color-scheme: dark;
+  --pa-nav-tile: #ffffff;
   --pa-canvas: #070d16;
   --pa-surface: #0e1622;
   --pa-surface-raised: #152030;

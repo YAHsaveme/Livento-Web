@@ -1,0 +1,184 @@
+// Media orders queue: status quick-filters, search, an actionable empty state and a side drawer for
+// the selected order. Presentation only; every action keeps its existing handler and endpoint.
+
+.platform-admin__media-orders > p {
+  max-width: 62ch;
+  margin-top: 4px;
+  color: var(--pa-text-muted);
+  font-size: 1rem;
+}
+
+.platform-admin__chip-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.platform-admin[data-theme] .platform-admin__chip-filters button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.platform-admin__media-orders .platform-admin__filters {
+  max-width: none;
+  margin-top: 16px;
+  margin-inline: 0;
+}
+
+.platform-admin__filters .platform-admin__search-field {
+  flex: 2 1 260px;
+  max-width: 420px;
+}
+
+.platform-admin__search-field > span {
+  position: relative;
+  display: block;
+  margin-top: 6px;
+}
+
+.platform-admin__search-field svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--pa-text-muted);
+  pointer-events: none;
+}
+
+.platform-admin .platform-admin__search-field input {
+  padding-left: 38px;
+}
+
+.platform-admin__empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 40px 20px;
+  border: 1px dashed var(--pa-line-strong);
+  border-radius: 12px;
+  background: var(--pa-surface);
+  color: var(--pa-text-muted);
+  text-align: center;
+}
+
+.platform-admin__empty-state strong {
+  color: var(--pa-text);
+  font-size: 1.0625rem;
+}
+
+.platform-admin__empty-state svg {
+  color: var(--pa-brand-primary);
+}
+
+// ---- Order detail drawer ------------------------------------------------------------------------
+.platform-admin__order-drawer-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+}
+
+.platform-admin[data-theme] .platform-admin__order-drawer-scrim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.5);
+  box-shadow: none;
+}
+
+.platform-admin[data-theme] .platform-admin__order-drawer-scrim:hover:not(:disabled) {
+  transform: none;
+  box-shadow: none;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.platform-admin .platform-admin__order-drawer {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(560px, 100vw);
+  margin: 0;
+  padding: 20px 20px 32px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  border: 0;
+  border-left: 1px solid var(--pa-line-strong);
+  border-radius: 0;
+  background: var(--pa-surface);
+  box-shadow: -24px 0 48px -24px var(--pa-shadow);
+  animation: platform-admin-drawer-in 200ms ease-out;
+}
+
+.platform-admin__order-drawer .platform-admin__customer-detail-head {
+  position: sticky;
+  top: -20px;
+  z-index: 1;
+  margin: -20px -20px 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--pa-line);
+  background: var(--pa-surface);
+}
+
+.platform-admin__order-drawer .platform-admin__customer-detail-head button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.platform-admin__order-drawer :is(h4, legend) {
+  margin-top: 18px;
+}
+
+@keyframes platform-admin-drawer-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@media (max-width: 767px) {
+  .platform-admin .platform-admin__order-drawer {
+    width: 100vw;
+    padding-inline: 16px;
+  }
+
+  .platform-admin__order-drawer .platform-admin__customer-detail-head {
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .platform-admin .platform-admin__order-drawer {
+    animation: none;
+  }
+}
+
+.platform-admin__order-drawer dl {
+  display: grid;
+  gap: 2px;
+  margin-top: 8px;
+}
+
+.platform-admin__order-drawer dt {
+  margin-top: 10px;
+  color: var(--pa-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.platform-admin__order-drawer dd {
+  font-size: 1rem;
+}

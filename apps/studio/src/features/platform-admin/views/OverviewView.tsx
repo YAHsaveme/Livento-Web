@@ -1,10 +1,43 @@
 import type { ReactNode } from "react";
+import {
+  Activity,
+  Banknote,
+  CalendarRange,
+  Clock3,
+  MessageSquareText,
+  MonitorPlay,
+  Radio,
+  Receipt,
+  TriangleAlert,
+  UserPlus,
+  Users,
+  Globe,
+} from "lucide-react";
 import { MetricCard } from "../components/MetricCard";
 import { TrendChart } from "../components/TrendChart";
 import { DataTable } from "../components/DataTable";
 import { metricStateLabel } from "../components/metricFormatting";
 import { vnd } from "../components/metricFormatting";
-import { buildOverviewModel, realtimeContextLabel, type OverviewSources } from "./overviewModel";
+import {
+  buildOverviewModel,
+  realtimeContextLabel,
+  type OverviewCardID,
+  type OverviewSources,
+} from "./overviewModel";
+
+// Presentation only: one decorative icon per existing card id.
+const cardIcons: Record<OverviewCardID, ReactNode> = {
+  paid_revenue: <Banknote size={20} />,
+  paid_transactions: <Receipt size={20} />,
+  total_users: <Users size={20} />,
+  new_users: <UserPlus size={20} />,
+  studio_active_users: <MonitorPlay size={20} />,
+  website_visitors: <Globe size={20} />,
+  studio_online: <Activity size={20} />,
+  livestream_live: <Radio size={20} />,
+  successful_lives: <Radio size={20} />,
+  feedback_count: <MessageSquareText size={20} />,
+};
 
 function datetime(value: string) {
   return new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -44,26 +77,36 @@ export function OverviewView({
         <h2 id="admin-overview-title">Tổng quan kinh doanh</h2>
         <div className="platform-admin__overview-context">
           <p>
-            Khoảng thời gian:{" "}
-            <strong>
-              {datetime(range.from)} – {datetime(range.to)}
-            </strong>
+            <CalendarRange aria-hidden="true" size={16} />
+            <span>
+              Khoảng thời gian:{" "}
+              <strong>
+                {datetime(range.from)} – {datetime(range.to)}
+              </strong>
+            </span>
           </p>
           {sources.realtime.kind === "ready" ? (
             <p>
-              Đang hoạt động: <strong>{realtimeContext} (giờ Việt Nam)</strong>
+              <Clock3 aria-hidden="true" size={16} />
+              <span>
+                Đang hoạt động: <strong>{realtimeContext} (giờ Việt Nam)</strong>
+              </span>
             </p>
           ) : null}
           {realtimeStale ? (
             <p className="platform-admin__overview-stale">
-              Dữ liệu gần thời gian thực đã cũ. Hãy tải lại để xác minh.
+              <TriangleAlert aria-hidden="true" size={16} />
+              <span>Dữ liệu gần thời gian thực đã cũ. Hãy tải lại để xác minh.</span>
             </p>
           ) : null}
         </div>
       </header>
 
       <section className="platform-admin__attention" aria-labelledby="admin-attention-title">
-        <h3 id="admin-attention-title">Cần chú ý</h3>
+        <h3 id="admin-attention-title">
+          <TriangleAlert aria-hidden="true" size={18} />
+          Cần chú ý
+        </h3>
         <ul>
           {model.notices.map((notice) => (
             <li key={notice}>{notice}</li>
@@ -86,13 +129,14 @@ export function OverviewView({
             helper={card.helper}
             format={card.format === "vnd" ? vnd : undefined}
             trend={card.id === "paid_revenue" ? revenueTrend : undefined}
+            icon={cardIcons[card.id]}
           />
         ))}
       </div>
 
       {activity}
 
-      <section aria-label="Xu hướng kinh doanh">
+      <section className="platform-admin__overview-trends" aria-label="Xu hướng kinh doanh">
         {sources.revenue.kind === "ready" && sources.revenue.data.series.length ? (
           <TrendChart
             title="Xu hướng doanh thu"
@@ -120,7 +164,10 @@ export function OverviewView({
         )}
       </section>
       {sources.overview.kind === "ready" ? (
-        <section aria-labelledby="admin-signup-funnel-title">
+        <section
+          className="platform-admin__overview-funnel"
+          aria-labelledby="admin-signup-funnel-title"
+        >
           <h3 id="admin-signup-funnel-title">Đăng ký đến thanh toán đầu tiên trong 30 ngày</h3>
           <p>
             Chỉ khách hàng đăng ký đã đủ 30 ngày theo dõi trước cuối kỳ mới vào mẫu tính tỷ lệ.

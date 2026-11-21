@@ -924,7 +924,15 @@ test("M6 desktop navigation groups the sixteen destinations in the approved orde
     new URL("../src/features/platform-admin/AdminNavigation.tsx", import.meta.url),
     "utf8",
   );
-  for (const group of ["Kinh doanh", "Phân tích", "Vận hành", "Hệ thống"])
+  for (const group of [
+    "Tổng quan",
+    "Đơn hàng nội dung",
+    "Khách hàng & hỗ trợ",
+    "Doanh thu & thanh toán",
+    "Phân tích",
+    "Vận hành",
+    "Hệ thống",
+  ])
     assert.ok(navigation.includes(group), `missing navigation group: ${group}`);
   assert.match(navigation, /aria-labelledby=/);
   assert.match(navigation, /aria-current=/);
@@ -1042,6 +1050,7 @@ async function exerciseRaceCapture(kind: string, timing: string, defect = "") {
     released = false,
     privacyChecked = false,
     closed = false;
+  let drawerOpened = false;
   let captureCalls = 0;
   const timers = new Set<ReturnType<typeof setTimeout>>();
   // Identity/filter hold the V2 overview read; the legacy dashboard read is withheld.
@@ -1086,6 +1095,16 @@ async function exerciseRaceCapture(kind: string, timing: string, defect = "") {
     },
     getByRole: (role: string, options: { name: string; exact: boolean }) => {
       assert.equal(options.exact, true);
+      if (role === "button") {
+        // Phone header: the real selectView opens the drawer with this button before choosing a view.
+        assert.equal(options.name, "Mở menu quản trị");
+        return {
+          isVisible: async () => true,
+          click: async () => {
+            drawerOpened = true;
+          },
+        };
+      }
       if (role === "heading")
         return {
           count: async () => {
@@ -1096,16 +1115,10 @@ async function exerciseRaceCapture(kind: string, timing: string, defect = "") {
       assert.equal(role, "combobox");
       return {
         selectOption: async (value: string) => {
-          if (value === "users") {
-            assert.equal(kind, "view");
-            assert.equal(options.name, "Khu vực quản trị");
-            triggerCapture();
-          } else {
-            assert.equal(kind, "filter");
-            assert.equal(options.name, "Khoảng thời gian");
-            assert.equal(value, "7d");
-            mutate();
-          }
+          assert.equal(kind, "filter");
+          assert.equal(options.name, "Khoảng thời gian");
+          assert.equal(value, "7d");
+          mutate();
         },
       };
     },
@@ -1116,6 +1129,23 @@ async function exerciseRaceCapture(kind: string, timing: string, defect = "") {
       } else assert.ok(released, "render frames must follow the delayed response");
     },
     locator: (selector: string) => {
+      if (selector === ".platform-admin__navigation")
+        return {
+          waitFor: async () => {},
+          getAttribute: async (name: string) => {
+            assert.equal(name, "data-open");
+            return drawerOpened ? "true" : "false";
+          },
+        };
+      if (selector === '[data-admin-view="users"]')
+        return {
+          waitFor: async () => assert.ok(drawerOpened, "phone drawer must be opened first"),
+          click: async () => {
+            assert.equal(kind, "view");
+            assert.ok(drawerOpened, "phone drawer must be opened first");
+            triggerCapture();
+          },
+        };
       assert.equal(selector, ".platform-admin__overview .platform-admin__metric-card-value");
       return {
         filter: ({ hasText }: { hasText: RegExp }) => ({
@@ -1141,6 +1171,11 @@ async function exerciseRaceCapture(kind: string, timing: string, defect = "") {
   const run = runInNewContext(`${checker.slice(start, end)}\n}; raceChecks`, {
     assert,
     URL,
+    // The delivered click helper runs for real against the doubled page.
+    selectView: runInNewContext(
+      `${checker.slice(checker.indexOf("async function selectView("), checker.indexOf("async function navigate("))}; selectView`,
+      {},
+    ),
     token: (identity: string) => identity,
     check: async (name: string, action: () => Promise<void>) => {
       if (name === `race/${kind}`) await action();
@@ -1226,11 +1261,7 @@ for (const kind of ["identity", "filter", "view"]) {
   );
 }
 
-function navigationKeyboardHarness(
-  desktop: boolean,
-  defect = "",
-  accessibleName = "Khu vực quản trị",
-) {
+function navigationKeyboardHarness(phone: boolean, defect = "") {
   const checker = readFileSync(
     new URL("../tools/visual-check-platform-admin.cjs", import.meta.url),
     "utf8",
@@ -1240,17 +1271,22 @@ function navigationKeyboardHarness(
     "utf8",
   );
   let activeView = "overview";
-  let highlighted = activeView;
-  let popupOpen = false;
-  const document = { activeElement: { id: "theme-dark" } };
-  const main = { id: "admin-content" };
-  const select = { id: "compact-navigation" };
-  const buttons = { overview: { id: "overview" }, revenue: { id: "revenue" } };
+  let drawerOpen = false;
+  const el = (id: string, label = "") => ({
+    id,
+    getAttribute: (name: string) => (name === "aria-label" ? label : null),
+  });
+  const main = el("admin-content");
+  const menu = el("menu", "Mở menu quản trị");
+  const close = el("close", "Đóng menu quản trị");
+  const doc = { activeElement: el("theme-dark") as { id: string } };
+  const buttons = { overview: el("overview"), "media-orders": el("media-orders") };
   const frames: (() => void)[] = [];
   const changes: string[] = [];
   const focusedViews: string[] = [];
+  const events: string[] = [];
   // Execute the delivered callbacks, including the deferred main-ref focus.
-  // Only native popup behavior and DOM rendering are doubled; host tests own Chromium.
+  // Only DOM rendering is doubled; host tests own Chromium.
   const changeSource = dashboard.match(/function changeAdminView\([\s\S]*?\n  \}/)?.[0];
   assert.ok(changeSource);
   const changeView = runInNewContext(`${stripTypeScriptTypes(changeSource)}; changeAdminView`, {
@@ -1266,32 +1302,20 @@ function navigationKeyboardHarness(
       current: {
         focus: () => {
           focusedViews.push(activeView);
-          if (defect !== "focus") document.activeElement = main;
+          // The drawer closes as part of the view change, then content takes focus.
+          drawerOpen = false;
+          if (defect !== "focus") doc.activeElement = main;
         },
       },
     },
   });
-  const compactSource = navigation.match(/<select[^>]*onChange=\{([^}]+)\}/)?.[1];
-  const sidebarSource = navigation.match(/onClick=\{([^}]+)\}/)?.[1];
-  assert.ok(compactSource);
+  const sidebarSource = navigation.match(/onClick=\{(\(\) => onChange\(id\))\}/)?.[1];
   assert.ok(sidebarSource);
-  const compactChange = runInNewContext(stripTypeScriptTypes(`(${compactSource})`), {
-    onChange: changeView,
-  });
-  const sidebarClick = runInNewContext(`(${sidebarSource})`, {
-    onChange: changeView,
-    id: "revenue",
-  });
-  const flushFrames = () => {
-    while (frames.length) frames.shift()!();
-  };
   assert.match(navigation, /aria-current=\{active === id \? "page" : undefined\}/);
-  assert.match(navigation, /<select value=\{active\}/);
-  const compactLabel = navigation
-    .match(/<label className="platform-admin__navigation-compact">([\s\S]*?)<select/)?.[1]
-    .trim();
-  assert.equal(compactLabel, "Khu vực quản trị");
-  const destinations = [...navigation.matchAll(/^  \["([^"]+)",/gm)].map((match) => match[1]);
+  assert.match(navigation, /<nav[^>]*aria-label="Khu vực quản trị"/);
+  assert.match(navigation, /aria-label="Đóng menu quản trị"/);
+  assert.match(dashboard, /aria-label="Mở menu quản trị"/);
+  const destinations = [...navigation.matchAll(/^ {2}\["([^"]+)",/gm)].map((match) => match[1]);
   assert.deepEqual(destinations, [
     "overview",
     "revenue",
@@ -1318,94 +1342,122 @@ function navigationKeyboardHarness(
     "audit-rows",
   ]);
   assert.match(navigation, /items\.some\(\(\[included\]\) => included === id\)/);
-  assert.match(navigation, /<option key=\{id\} value=\{id\}>\s*\{label\}/);
-  assert.match(navigation, /<nav[^>]*aria-label="Khu vực quản trị"/);
   assert.match(
     dashboard,
     /<AdminNavigation[\s\S]*?active=\{activeView\}[\s\S]*?onChange=\{changeAdminView\}/,
   );
-  assert.match(dashboard, /<main ref=\{adminContentRef\} id="admin-content" tabIndex=\{-1\}/);
+  assert.match(dashboard, /<main\s+ref=\{adminContentRef\}\s+id="admin-content"\s+tabIndex=\{-1\}/);
+  const flushFrames = () => {
+    while (frames.length) frames.shift()!();
+  };
+  const visibleItems = () => !phone || drawerOpen;
+  const itemLocator = (view: keyof typeof buttons) => ({
+    isVisible: async () => visibleItems(),
+    waitFor: async () => assert.ok(visibleItems(), `${view} must become visible`),
+    focus: async () => {
+      assert.ok(visibleItems(), "hidden items cannot take focus");
+      doc.activeElement = buttons[view];
+    },
+    click: async () => {
+      assert.ok(visibleItems(), "click needs a visible item (open the drawer on phones)");
+      runInNewContext(`(${sidebarSource})`, { onChange: changeView, id: view })();
+      flushFrames();
+    },
+    evaluate: async (fn: (node: object) => unknown) => fn(buttons[view]),
+    getAttribute: async (name: string) => {
+      assert.equal(name, "aria-current");
+      return activeView === view ? "page" : null;
+    },
+  });
+  const openDrawer = () => {
+    drawerOpen = true;
+    events.push("open");
+    if (defect !== "drawer-focus") doc.activeElement = close;
+  };
   const page = {
     locator: (selector: string) => {
-      if (selector === ".platform-admin__navigation-groups")
-        return { isVisible: async () => desktop };
-      if (selector === ".platform-admin__navigation-compact select")
-        return { inputValue: async () => activeView };
-      if (selector === "#admin-revenue-title" || selector === "#admin-overview-title")
+      if (selector === '[data-admin-view="overview"]') return itemLocator("overview");
+      if (selector === '[data-admin-view="media-orders"]') return itemLocator("media-orders");
+      if (selector === ".platform-admin__navigation")
+        return {
+          waitFor: async () => {},
+          getAttribute: async (name: string) => {
+            assert.equal(name, "data-open");
+            return drawerOpen ? "true" : "false";
+          },
+        };
+      if (selector === '.platform-admin__navigation[role="dialog"]')
+        return {
+          waitFor: async (options?: { state: string }) =>
+            assert.equal(
+              drawerOpen,
+              options?.state !== "detached",
+              "drawer dialog state must match",
+            ),
+        };
+      if (selector === '.platform-admin__navigation [aria-current="page"]')
+        return {
+          count: async () => 1,
+          getAttribute: async (name: string) => {
+            assert.equal(name, "data-admin-view");
+            return activeView;
+          },
+        };
+      if (selector === ".platform-admin__skip-link")
+        return {
+          focus: async () => {
+            doc.activeElement = el("skip");
+          },
+        };
+      if (selector === "#admin-overview-title" || selector === "#admin-media-orders-title")
         return {
           waitFor: async () =>
             assert.equal(
               activeView,
-              selector === "#admin-revenue-title" ? "revenue" : "overview",
+              selector === "#admin-media-orders-title" ? "media-orders" : "overview",
               "selected view heading must render",
             ),
         };
       if (selector === "#admin-content")
-        return { evaluate: async (fn: (el: object) => unknown) => fn(main) };
-      if (selector === '.platform-admin__navigation [aria-current="page"]')
-        return { count: async () => 1 };
-      const view = selector.match(
-        /^\[data-admin-view="(overview|revenue)"\]$/,
-      )?.[1] as keyof typeof buttons;
-      assert.ok(view, `unexpected navigation locator: ${selector}`);
-      return {
-        focus: async () => {
-          document.activeElement = buttons[view];
-        },
-        click: async () => {
-          runInNewContext(`(${sidebarSource})`, { onChange: changeView, id: view })();
-          flushFrames();
-        },
-        evaluate: async (fn: (el: object) => unknown) => fn(buttons[view]),
-        getAttribute: async (name: string) => {
-          assert.equal(name, "aria-current");
-          return activeView === view ? "page" : null;
-        },
-      };
-    },
-    getByLabel: (name: string, options: { exact: boolean }) => {
-      assert.equal(name, "Khu vực quản trị");
-      assert.equal(options.exact, true);
-      // Exact label text resolves to the aria-labelled nav, not its wrapping
-      // label's select (whose label text also contains all option text).
-      return {
-        focus: async () => {}, // HTMLElement.focus() on a non-focusable nav is a no-op.
-        selectOption: async () => assert.fail("label locator resolved to nav, not a select"),
-      };
+        return { evaluate: async (fn: (node: object) => unknown) => fn(main) };
+      return assert.fail(`unexpected navigation locator: ${selector}`);
     },
     getByRole: (role: string, options: { name: string; exact: boolean }) => {
-      assert.equal(role, "combobox");
-      assert.equal(options.name, "Khu vực quản trị");
+      assert.equal(role, "button");
       assert.equal(options.exact, true);
-      assert.equal(accessibleName, options.name, "compact accessible name must match exactly");
+      assert.ok(
+        options.name === "Mở menu quản trị" || options.name === "Đóng menu quản trị",
+        `unexpected button: ${options.name}`,
+      );
+      const target = options.name === "Mở menu quản trị" ? menu : close;
       return {
+        isVisible: async () => phone && target === menu,
         focus: async () => {
-          document.activeElement = select;
+          doc.activeElement = target;
         },
-        selectOption: async (view: string) => {
-          compactChange({ target: { value: view } });
-          flushFrames();
+        click: async () => {
+          assert.equal(target, menu);
+          openDrawer();
         },
+        evaluate: async (fn: (node: object) => unknown) => fn(target),
       };
     },
     keyboard: {
       press: async (key: string) => {
-        if (desktop) {
-          if (key === "Tab") document.activeElement = buttons.revenue;
-          else if (key === "Enter" && document.activeElement === buttons.revenue) sidebarClick();
-          else assert.fail(`unexpected sidebar key: ${key}`);
-        } else {
-          assert.equal(document.activeElement, select, "keys must reach the compact select");
-          if (key === "Space") popupOpen = true;
-          else if (key === "ArrowDown") {
-            // A closed native popup may consume the first arrow without a change event.
-            if (popupOpen) highlighted = "revenue";
-            else popupOpen = true;
-          } else if (key === "Enter" && popupOpen) {
-            popupOpen = false;
-            if (highlighted !== activeView) compactChange({ target: { value: highlighted } });
-          } else assert.fail(`unexpected compact key: ${key}`);
-        }
+        if (key === "Enter" && doc.activeElement === menu) openDrawer();
+        else if (key === "Escape") {
+          assert.ok(drawerOpen, "Escape is only expected while the drawer is open");
+          drawerOpen = false;
+          events.push("escape");
+          doc.activeElement = menu;
+        } else if (key === "Tab") {
+          const order = [buttons.overview, buttons["media-orders"]];
+          const index = order.indexOf(doc.activeElement as (typeof order)[number]);
+          assert.ok(index >= 0 && index < order.length - 1, "Tab must start on a nav item");
+          doc.activeElement = order[index + 1];
+        } else if (key === "Enter" && doc.activeElement === buttons["media-orders"])
+          void itemLocator("media-orders").click();
+        else assert.fail(`unexpected key ${key} on ${doc.activeElement.id}`);
         flushFrames();
       },
     },
@@ -1413,39 +1465,19 @@ function navigationKeyboardHarness(
       assert.equal(fn(), true, "view navigation must move focus to #admin-content");
     },
   };
-  const keyboardSource = checker.slice(
-    checker.indexOf("async function keyboardNavigation("),
-    checker.indexOf("async function browserContrast("),
-  );
-  const navigateSource = checker.slice(
-    checker.indexOf("async function navigate("),
-    checker.indexOf("async function accessibleRegions("),
-  );
+  const slice = (from: string, to: string) =>
+    checker.slice(checker.indexOf(from), checker.indexOf(to));
   const keyboardNavigation = runInNewContext(
-    `${navigateSource}; ${keyboardSource}; keyboardNavigation`,
+    `${slice("async function selectView(", "async function accessibleRegions(")}; ${slice("async function keyboardNavigation(", "async function browserContrast(")}; keyboardNavigation`,
     {
       assert,
-      document,
+      document: {
+        get activeElement() {
+          return doc.activeElement;
+        },
+      },
       getComputedStyle: () => ({ outlineStyle: "solid" }),
-      headingIDs: { overview: "admin-overview-title" },
-      settle: async () => {},
-    },
-  );
-  const start = checker.indexOf(
-    '      if (kind === "view") {',
-    checker.indexOf('const first = token("operator-race")'),
-  );
-  // The compact view-selection block ends where the checker starts synchronizing on
-  // the delayed request (no UI predicate wait follows it).
-  const end = checker.indexOf(
-    "// Resolved V2 cards can remain visible while overview is pending",
-    start,
-  );
-  assert.ok(start >= 0 && end > start, "compact race navigation block must exist");
-  const selectView = runInNewContext(
-    `(async (state) => { const { page } = state; ${checker.slice(start, end)} })`,
-    {
-      kind: "view",
+      headingIDs: { overview: "admin-overview-title", "media-orders": "admin-media-orders-title" },
       settle: async () => {},
     },
   );
@@ -1453,45 +1485,40 @@ function navigationKeyboardHarness(
     run: () => keyboardNavigation({ page }),
     changes,
     focusedViews,
-    selectView: async () => {
-      await selectView({ page });
-      assert.equal(activeView, "users", "compact select must commit Users view");
-      assert.equal(document.activeElement, main, "compact selection must move focus");
-    },
+    events,
   };
 }
 
-test("M8 compact race selector requires the exact named combobox and preserves view/focus", async () => {
-  const harness = navigationKeyboardHarness(false);
-  await harness.selectView();
-  await harness.run();
-  assert.deepEqual(harness.changes, ["users", "revenue", "overview"]);
-  assert.deepEqual(harness.focusedViews, ["users", "revenue", "overview"]);
-  for (const name of ["", "Sai nhãn", "Khu vực quản trị khác"])
-    await assert.rejects(
-      navigationKeyboardHarness(false, "", name).selectView(),
-      /compact accessible name must match exactly/,
-    );
-  await assert.rejects(
-    navigationKeyboardHarness(false, "view").selectView(),
-    /must commit Users view/,
-  );
-  await assert.rejects(navigationKeyboardHarness(false, "focus").selectView(), /must move focus/);
-});
-
-for (const desktop of [false, true])
-  test(`M8 ${desktop ? "sidebar" : "compact"} keyboard navigation commits the selected view and focuses main content`, async () => {
-    const harness = navigationKeyboardHarness(desktop);
+for (const phone of [false, true])
+  test(`M8 ${phone ? "phone drawer" : "sidebar and rail"} keyboard navigation commits the selected view and focuses main content`, async () => {
+    const harness = navigationKeyboardHarness(phone);
     await harness.run();
-    assert.deepEqual(harness.changes, ["revenue", "overview"]);
-    assert.deepEqual(harness.focusedViews, ["revenue", "overview"]);
+    assert.deepEqual(harness.changes, ["media-orders", "overview"]);
+    assert.deepEqual(harness.focusedViews, ["media-orders", "overview"]);
+    // Phones open the drawer by keyboard (focus lands on its close button), Escape closes it, then it reopens.
+    assert.deepEqual(harness.events, phone ? ["open", "escape", "open", "open"] : []);
   });
 
-test("M8 keyboard navigation rejects missing product focus or an unchanged selected view", async () => {
-  for (const desktop of [false, true]) {
-    await assert.rejects(navigationKeyboardHarness(desktop, "focus").run(), /must move focus/);
-    await assert.rejects(navigationKeyboardHarness(desktop, "view").run(), /selected view heading/);
+test("M8 keyboard navigation rejects missing product focus, an unchanged selected view or a drawer that does not take focus", async () => {
+  for (const phone of [false, true]) {
+    await assert.rejects(navigationKeyboardHarness(phone, "focus").run(), /must move focus/);
+    await assert.rejects(navigationKeyboardHarness(phone, "view").run(), /selected view heading/);
   }
+  await assert.rejects(
+    navigationKeyboardHarness(true, "drawer-focus").run(),
+    /drawer open moves focus to its close button/,
+  );
+});
+
+test("M8 the old compact select is not a driven control: harness reads the visible nav item and its aria-current", () => {
+  const checker = readFileSync(
+    new URL("../tools/visual-check-platform-admin.cjs", import.meta.url),
+    "utf8",
+  );
+  assert.ok(!/getByRole\("combobox", \{ name: "Khu vực quản trị"/.test(checker));
+  assert.ok(!/navigation-compact select"\)\s*\.inputValue/.test(checker));
+  assert.match(checker, /data-admin-view/);
+  assert.match(checker, /Mở menu quản trị/);
 });
 
 test("M8 synthetic route fixtures satisfy the real delivered contracts for every scenario", () => {
@@ -1578,4 +1605,15 @@ test("M8 fixture truth preserves absent denominators, partial evidence and one s
       /INVALID_RESPONSE/,
     );
   }
+});
+
+test("order drawer Escape never closes while the operator types in a text field", () => {
+  const view = readFileSync(
+    new URL("../src/features/platform-admin/views/MediaOrdersView.tsx", import.meta.url),
+    "utf8",
+  );
+  const handler = view.slice(view.indexOf('event.key !== "Escape"'), view.indexOf("onClose();"));
+  assert.match(handler, /TEXTAREA\|INPUT\|SELECT/);
+  assert.match(handler, /isContentEditable/);
+  assert.ok(handler.indexOf("TEXTAREA") < handler.indexOf("preventDefault"));
 });

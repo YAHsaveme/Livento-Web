@@ -1,5 +1,7 @@
 @use "./styles/tokens";
 @use "./styles/navigation";
+@use "./styles/media-orders";
+@use "./styles/shell";
 @use "./styles/accessibility";
 @use "./styles/avatars";
 @use "./styles/authoring-settings";
@@ -1135,18 +1137,6 @@
   outline-offset: 2px;
 }
 
-/* Sidebar navigation: soft brand fill at rest, deeper fill on hover. */
-.platform-admin[data-theme] .platform-admin__navigation-groups button {
-  --pa-btn-bg: var(--pa-control-subtle-bg);
-  --pa-btn-fg: var(--pa-control-subtle-fg);
-  --pa-btn-border: var(--pa-control-subtle-border);
-  --pa-btn-hover-border: var(--pa-control-border);
-}
-.platform-admin[data-theme] .platform-admin__navigation-groups button:hover:not(:disabled) {
-  transform: none;
-  box-shadow: none;
-}
-
 /* Strong fill: primary action and every selected / pressed / current state. */
 .platform-admin[data-theme] .platform-admin__primary,
 .platform-admin[data-theme] button[aria-pressed="true"],
@@ -1180,19 +1170,6 @@
   border-radius: 10px;
 }
 
-/* Section headers in the rail: tinted LIVENTO band with an accent edge. */
-.platform-admin[data-theme] .platform-admin__navigation-group-label {
-  margin: 0;
-  padding: 7px 12px;
-  border: 1px solid var(--pa-group-border);
-  border-left: 3px solid var(--pa-brand-primary);
-  border-radius: 8px;
-  background: var(--pa-group-bg);
-  color: var(--pa-group-fg);
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
 .platform-admin__metric-card-spark-dot {
   stroke-width: 4;
 }
