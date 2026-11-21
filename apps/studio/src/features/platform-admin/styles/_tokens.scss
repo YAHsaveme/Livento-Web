@@ -3,22 +3,24 @@
   --pa-care-count-width: 7rem;
   --pa-care-padding: 0.75rem;
   --pa-care-radius: 0.5rem;
-  /* Sidebar surface from the approved Stitch/Figma screens: navy in both themes. The official logo
-     is dark-to-pale blue, so it always sits on a light tile instead of being recoloured. */
+  /* Sidebar follows the approved LIVENTO theme tokens in both themes (the brand contract bans the old
+     navy/cyan palette). The official logo is dark-to-pale blue, so it stays bare on the light theme and
+     sits on a light tile only on the dark theme. */
   --pa-nav-width: 264px;
   --pa-nav-rail-width: 72px;
-  --pa-nav-bg: #071a33;
-  --pa-nav-bg-deep: #06162c;
-  --pa-nav-line: #1b365c;
-  --pa-nav-text: #d5e1f2;
-  --pa-nav-muted: #9db3d1;
-  --pa-nav-hover-bg: rgba(255, 255, 255, 0.08);
-  --pa-nav-active-bg: #0c356c;
-  --pa-nav-active-fg: #8cf3f7;
-  --pa-nav-accent: #5ce1e6;
-  --pa-nav-field-bg: #0d223f;
-  --pa-nav-tile: #ffffff;
-  --pa-nav-scrim: rgba(3, 12, 26, 0.62);
+  --pa-nav-bg: var(--pa-surface);
+  --pa-nav-bg-deep: var(--pa-canvas);
+  --pa-nav-line: var(--pa-line);
+  --pa-nav-text: var(--pa-text);
+  --pa-nav-strong: var(--pa-text);
+  --pa-nav-muted: var(--pa-text-muted);
+  --pa-nav-hover-bg: var(--pa-control-hover-bg);
+  --pa-nav-active-bg: var(--pa-control-active-bg);
+  --pa-nav-active-fg: var(--pa-control-fg);
+  --pa-nav-accent: var(--pa-focus);
+  --pa-nav-field-bg: var(--pa-control-subtle-bg);
+  --pa-nav-tile: transparent;
+  --pa-nav-scrim: rgba(0, 0, 0, 0.55);
 }
 
 .platform-admin[data-theme="light"] {
@@ -74,6 +76,7 @@
 
 .platform-admin[data-theme="dark"] {
   color-scheme: dark;
+  --pa-nav-tile: #ffffff;
   --pa-canvas: #070d16;
   --pa-surface: #0e1622;
   --pa-surface-raised: #152030;

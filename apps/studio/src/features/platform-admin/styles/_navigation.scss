@@ -122,7 +122,7 @@
   gap: 12px;
   min-width: 0;
   min-height: 44px;
-  color: #ffffff;
+  color: var(--pa-nav-strong);
   text-decoration: none;
   letter-spacing: normal;
 }
@@ -136,7 +136,7 @@
   height: 48px;
   border-radius: 10px;
   background: var(--pa-nav-tile);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+  box-shadow: none;
 }
 
 .platform-admin[data-theme] .platform-admin__nav-logo img {
@@ -175,7 +175,7 @@
   --pa-btn-fg: var(--pa-nav-text);
   --pa-btn-border: var(--pa-nav-line);
   --pa-btn-hover-bg: var(--pa-nav-hover-bg);
-  --pa-btn-hover-fg: #ffffff;
+  --pa-btn-hover-fg: var(--pa-nav-strong);
   --pa-btn-hover-border: var(--pa-nav-muted);
   box-shadow: none;
 }
@@ -200,7 +200,7 @@
   padding: 0 12px 0 36px;
   border-color: var(--pa-nav-line);
   background: var(--pa-nav-field-bg);
-  color: #ffffff;
+  color: var(--pa-nav-strong);
   font-size: 0.9375rem;
 }
 
@@ -231,7 +231,6 @@
   font-size: 0.8125rem;
   font-weight: 700;
   letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .platform-admin[data-theme] .platform-admin__navigation-groups ul {
@@ -246,7 +245,7 @@
   --pa-btn-fg: var(--pa-nav-text);
   --pa-btn-border: transparent;
   --pa-btn-hover-bg: var(--pa-nav-hover-bg);
-  --pa-btn-hover-fg: #ffffff;
+  --pa-btn-hover-fg: var(--pa-nav-strong);
   --pa-btn-hover-border: transparent;
   --pa-btn-active-bg: var(--pa-nav-hover-bg);
   display: flex;
@@ -323,7 +322,7 @@
   --pa-btn-fg: var(--pa-nav-text);
   --pa-btn-border: var(--pa-nav-line);
   --pa-btn-hover-bg: var(--pa-nav-hover-bg);
-  --pa-btn-hover-fg: #ffffff;
+  --pa-btn-hover-fg: var(--pa-nav-strong);
   --pa-btn-hover-border: var(--pa-nav-muted);
   display: flex;
   align-items: center;
@@ -387,7 +386,7 @@
     overscroll-behavior-y: contain;
     transform: translateX(-100%);
     visibility: hidden;
-    box-shadow: 0 0 40px rgba(3, 12, 26, 0.5);
+    box-shadow: 0 0 40px var(--pa-shadow);
     transition:
       transform 220ms ease-out,
       visibility 0s linear 220ms;

@@ -91,14 +91,14 @@
   padding: 0;
   border: 0;
   border-radius: 0;
-  background: rgba(7, 26, 51, 0.5);
+  background: rgba(0, 0, 0, 0.5);
   box-shadow: none;
 }
 
 .platform-admin[data-theme] .platform-admin__order-drawer-scrim:hover:not(:disabled) {
   transform: none;
   box-shadow: none;
-  background: rgba(7, 26, 51, 0.5);
+  background: rgba(0, 0, 0, 0.5);
 }
 
 .platform-admin .platform-admin__order-drawer {
