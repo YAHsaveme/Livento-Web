@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Package } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../api";
+import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
 import type { Product, StreamSession } from "../../types";
 import { SessionOrderSettings } from "./SessionOrderSettings";
 
@@ -163,7 +164,9 @@ export function SessionProductsSummary({
           <small>
             {isLocked
               ? "Danh sách đã khóa vì phiên đã bắt đầu chuẩn bị."
-              : "Chọn và sắp thứ tự. Lưu trước khi bấm “Bắt đầu chuẩn bị”, sau đó danh sách bị khóa."}
+              : SCRIPT_FIRST_FLOW
+                ? "Chọn và sắp thứ tự rồi lưu trước khi soạn kịch bản. Nếu đổi sản phẩm sau khi soạn, bạn cần soạn lại phần đã đổi."
+                : "Chọn và sắp thứ tự. Lưu trước khi bấm “Bắt đầu chuẩn bị”, sau đó danh sách bị khóa."}
           </small>
           {picked.length === 0 && (
             <small className="session-products-empty">Chưa chọn sản phẩm nào.</small>

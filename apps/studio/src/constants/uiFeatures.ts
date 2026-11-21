@@ -1,14 +1,22 @@
 // UI-only switches for customer screens. Code and API contracts stay; only the entry points hide.
 
 // Session media composer in "Bước 2 Nội dung": media library/import, preview frame, timeline,
-// background/video/music inspector. HIDDEN because nothing consumes it in a real live:
-// session assets only reach the custom studio-layout egress (livekit_runtime.go: customBaseURL is
-// built only when p0 == nil), and Facebook P0 sessions (LIVENTO_P0_BUSINESS_CONVERGENCE_ENABLED=true)
-// use LiveKit's default grid. 0 composition assets / 0 studio-layout requests in 30 days
-// (023-prep/BUSINESS_MODEL_2026-11/LIVE_OVERLAY_PRODUCT_CODE_DESIGN_2026-11-12.md section 1).
+// background/video/music inspector. HIDDEN: the egress layout page only draws background and overlay
+// images for Facebook sessions (see SHOW_SESSION_BACKGROUND_FOREGROUND); video and music assets are
+// not exposed.
 // Attachments already saved on old sessions are untouched (API data and contract unchanged).
-// Turn on again once the overlay/layout egress ships.
 export const SHOW_SESSION_MEDIA_COMPOSER = false;
+
+// "Hình nền và lớp phủ" in "Bước 2 Nội dung": two optional image slots (background behind the host,
+// transparent PNG in front of it) on top of the same attach/detach API. Not the full composer: no
+// video, music or timeline. The egress layout page draws `background` and `overlay` assets, and
+// Facebook sessions with one of them use that layout page. Redundant if SHOW_SESSION_MEDIA_COMPOSER is turned on.
+export const SHOW_SESSION_BACKGROUND_FOREGROUND = true;
+
+// "Bố cục khung hình" in "Bước 2 Nội dung": the live frame drawn by the same code as the egress
+// page, where the host, the order-code card and pictures (stickers, extra images) are dragged into
+// place, plus the background music slot. Replaces the hidden media composer's preview, which stays off.
+export const SHOW_SESSION_OBJECT_EDITOR = true;
 
 // "Kịch bản gợi ý" textarea (metadata.studio_script). HIDDEN: no Go API/Runtime code reads
 // studio_script, so the claim "AI tuân theo" was not true. The real script is the merchant script

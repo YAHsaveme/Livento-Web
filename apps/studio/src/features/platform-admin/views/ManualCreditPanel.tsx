@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createCreditCommand,
   dispatchCreditCommand,
@@ -17,7 +17,10 @@ import {
 import { createCreditWorkflow, creditActionError, emptyCreditState } from "../creditWorkflow";
 import { hasPlatformClaim, platformSession } from "../session";
 import { walletLabels, type TenantWallets } from "../walletContracts";
+import { readWorkspaceChoices } from "../workspacePickerApi";
+import { isWorkspaceUuid } from "../workspacePicker";
 import { WalletBalances } from "./WalletBalances";
+import { WorkspacePicker } from "./WorkspacePicker";
 
 const actionLabels: Record<CreditAction, string> = {
   grant: "Cấp thêm",
@@ -140,6 +143,18 @@ export function ManualCreditPanel({
     void action().catch((error) => setValidation(creditActionError(error)));
   };
   const command = state.command;
+  const loadWorkspaces = useCallback(
+    (signal: AbortSignal, search?: string) =>
+      preview ? Promise.resolve([]) : readWorkspaceChoices(token, signal, search),
+    [token, preview],
+  );
+  // Picking a workspace reads its balances straight away; the button below only retries.
+  const lockedForm = preview || state.busy || !!command || state.uncertain;
+  const pickTenant = (id: string) => {
+    setTenant(id);
+    if (state.before && !command) workflow.cancel();
+    if (isWorkspaceUuid(id) && !lockedForm) perform(() => workflow.lookup(id));
+  };
   const disabled = preview || state.busy;
   const minutesWallet = wallet === "minutes";
   const showTrial = minutesWallet && action === "grant";
@@ -153,7 +168,7 @@ export function ManualCreditPanel({
       <h3 id="admin-manual-credit-title">Cấp hoặc điều chỉnh ví thủ công</h3>
       <p>
         Mỗi lệnh làm việc với một ví: phút live, lượt ảnh hoặc lượt video. Ba ví tách riêng, không
-        đổi qua lại. Tạo lệnh để xem lại trước; số dư chỉ đổi khi xác nhận ở bước 2. Không nhập
+        đổi qua lại. Tạo lệnh để xem lại trước; số dư chỉ đổi khi xác nhận ở bước 3. Không nhập
         thông tin liên hệ riêng tư vào lý do.
       </p>
       {preview ? (
@@ -167,27 +182,21 @@ export function ManualCreditPanel({
           perform(() => workflow.lookup(tenant.trim()));
         }}
       >
-        <label htmlFor="admin-credit-tenant">Mã doanh nghiệp (UUID)</label>
-        <input
-          id="admin-credit-tenant"
+        <h4 id="admin-credit-step1">Bước 1: Chọn không gian làm việc và đọc số dư</h4>
+        <WorkspacePicker
           value={tenant}
-          onChange={(e) => {
-            setTenant(e.target.value);
-            if (state.before && !command) workflow.cancel();
-          }}
-          required
-          autoComplete="off"
-          spellCheck={false}
+          onChange={pickTenant}
+          load={loadWorkspaces}
           disabled={disabled || !!command || state.uncertain}
-          aria-describedby="admin-credit-tenant-help"
+          hint="Chọn không gian làm việc theo tên hoặc dán mã đầy đủ. Số dư tự hiện sau khi chọn."
         />
-        <p id="admin-credit-tenant-help">
-          Nhập UUID tenant cụ thể để đọc số dư; không tra cứu bằng email hoặc số điện thoại.
-        </p>
-        <button type="submit" disabled={disabled || !!command || state.uncertain}>
+        <button type="submit" disabled={disabled || !!command || state.uncertain || !tenant}>
           Đọc số dư các ví
         </button>
       </form>
+      <div role="status" aria-live="polite" aria-atomic="true">
+        {state.busy ? "Đang xử lý…" : validation || state.error}
+      </div>
       {state.before ? (
         <div>
           <strong>Số dư hiện tại</strong>
@@ -198,7 +207,7 @@ export function ManualCreditPanel({
           )}
         </div>
       ) : null}
-      {state.before && !command ? (
+      {!command ? (
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -214,8 +223,17 @@ export function ManualCreditPanel({
             );
           }}
         >
-          <fieldset disabled={disabled || state.uncertain}>
-            <legend>Bước 1: Tạo lệnh nháp</legend>
+          <fieldset
+            disabled={disabled || state.uncertain || !state.before}
+            className="platform-admin__credit-step"
+            data-locked={!state.before || undefined}
+          >
+            <legend>Bước 2: Tạo lệnh nháp</legend>
+            {!state.before ? (
+              <p role="note">
+                Chọn không gian làm việc để bắt đầu. Biểu mẫu này mở sau khi đọc được số dư.
+              </p>
+            ) : null}
             <label htmlFor="admin-credit-wallet">Ví</label>
             <select
               id="admin-credit-wallet"
@@ -317,10 +335,10 @@ export function ManualCreditPanel({
       {command ? (
         <section aria-labelledby="admin-credit-review-title">
           <h4 ref={review} tabIndex={-1} id="admin-credit-review-title">
-            Bước 2: Xem lại lệnh
+            Bước 3: Xem lại và xác nhận
           </h4>
           <dl className="platform-admin__wrap-text">
-            <dt>Tenant</dt>
+            <dt>Không gian làm việc</dt>
             <dd>{command.tenant_id}</dd>
             <dt>Mã lệnh</dt>
             <dd>{command.id}</dd>
@@ -365,7 +383,8 @@ export function ManualCreditPanel({
                   disabled={disabled || state.uncertain}
                   onChange={(e) => setConfirmed(e.target.checked)}
                 />
-                Tôi xác nhận tenant, ví, số lượng và lý do; thao tác này đổi số dư thật.
+                Tôi xác nhận không gian làm việc, ví, số lượng và lý do; thao tác này đổi số dư
+                thật.
               </label>
               <button
                 type="button"
@@ -431,15 +450,12 @@ export function ManualCreditPanel({
           ) : null}
         </section>
       ) : null}
-      <div role="status" aria-live="polite" aria-atomic="true">
-        {state.busy ? "Đang xử lý…" : validation || state.error}
-      </div>
       {state.uncertain && !command ? (
         <>
           <p role="alert">
             Chưa xác định kết quả tạo nháp. Đây không phải thành công hay thất bại. Hệ thống dùng
-            lại lệnh chưa xử lý xong của tenant, nên đọc số dư và tạo nháp lại cho cùng tenant sẽ
-            hiện lệnh đó thay vì tạo lệnh thứ hai.
+            lại lệnh chưa xử lý xong của không gian làm việc, nên đọc số dư và tạo nháp lại cho cùng
+            không gian làm việc sẽ hiện lệnh đó thay vì tạo lệnh thứ hai.
           </p>
           <button
             type="button"

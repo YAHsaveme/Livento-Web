@@ -1,4 +1,5 @@
 import type { FacebookCommentAccess as FacebookCommentAccessContract } from "@livento/web-contract/platforms";
+import type { StageObject, StageOverlayKind } from "./studio/stageLayout";
 
 export type ConnectionMode = "checking" | "connected" | "mock" | "error";
 
@@ -585,6 +586,20 @@ export interface ScriptGeneration {
   target_duration_s?: number;
 }
 
+// One verdict of GET .../ai-runtime/sessions/{id}/prepare-check. A passing check may carry a code and
+// message as a warning; messages are Vietnamese and safe to show the owner.
+export interface PrepareCheck {
+  id: string;
+  ok: boolean;
+  code?: string;
+  message?: string;
+}
+
+export interface PrepareCheckReport {
+  ok: boolean;
+  checks: PrepareCheck[];
+}
+
 export interface MerchantPreparation {
   id: string;
   product_ids: string[];
@@ -989,6 +1004,9 @@ export interface PlaybackConfig {
   ducking_enabled?: boolean;
   ducking_level?: number;
   fade_ms?: number;
+  // Overlay assets only: where the picture sits on the live frame (% of the frame). Absent = the
+  // whole frame, as before.
+  layout?: StageObject & { kind?: StageOverlayKind };
 }
 
 export interface SessionAssetAttachment {

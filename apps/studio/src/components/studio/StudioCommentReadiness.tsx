@@ -8,7 +8,10 @@ export function StudioCommentReadiness({
   realtimeState,
   onOpenPlatforms,
   compact = false,
+  avatarLater = false,
 }: {
+  // Script-first: the avatar is connected in a later step.
+  avatarLater?: boolean;
   readiness: SessionCommentReadiness | null;
   runtimeActive: boolean;
   realtimeState: RealtimeConnectionState;
@@ -67,7 +70,7 @@ export function StudioCommentReadiness({
           icon={Bot}
           label="Người dẫn AI"
           ready={studioReady}
-          detail={aiDeliveryDetail(readiness, runtimeActive, realtimeState)}
+          detail={aiDeliveryDetail(readiness, runtimeActive, realtimeState, avatarLater)}
         />
       </div>
 
@@ -137,10 +140,11 @@ function aiDeliveryDetail(
   readiness: SessionCommentReadiness | null,
   runtimeActive: boolean,
   realtimeState: RealtimeConnectionState,
+  avatarLater: boolean,
 ) {
   if (!readiness) return "Đang kiểm tra";
   if (!readiness.realtime_comments_entitled) return "Gói hiện tại chưa bật";
-  if (!runtimeActive) return "Chưa khởi động";
+  if (!runtimeActive) return avatarLater ? "Kết nối ở bước sau" : "Chưa khởi động";
   if (realtimeState !== "connected") return "Đang nối Studio";
   if (readiness.state !== "ready") return "Chờ nguồn bình luận";
   return "Sẵn sàng phản hồi";

@@ -64,6 +64,8 @@
 
 /* Cards: same border, radius and padding for products, voice and canvas. */
 .is-simple .session-products-summary,
+.is-simple .session-backdrop,
+.is-simple .session-object-editor,
 .is-simple .studio-voice-panel,
 .is-simple .studio-canvas-toolbar {
   width: 100%;
@@ -107,6 +109,138 @@
   min-height: 40px;
   padding: 0 14px;
   font-size: 13px;
+}
+
+/* Hình nền và lớp phủ: preview on the left, text and buttons on the right; stacks on phones. */
+.session-backdrop {
+  display: grid;
+  gap: 16px;
+}
+
+.session-backdrop-head {
+  display: grid;
+  gap: 4px;
+}
+
+.session-backdrop-head strong,
+.session-backdrop-body > strong {
+  font-size: 14px;
+}
+
+.session-backdrop small {
+  color: var(--studio-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.session-backdrop-slot {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-width: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--studio-line);
+}
+
+.session-backdrop-preview {
+  display: grid;
+  flex: 0 0 72px;
+  place-items: center;
+  width: 72px;
+  height: 128px;
+  overflow: hidden;
+  color: var(--studio-muted);
+  border: 1px solid var(--studio-line);
+  border-radius: 8px;
+  background: #0b1220;
+}
+
+/* Checkerboard so a transparent PNG reads as transparent, not as a black box. */
+.session-backdrop-preview.is-overlay {
+  background: repeating-conic-gradient(#1a2740 0 25%, #0b1220 0 50%) 0 / 16px 16px;
+}
+
+.session-backdrop-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.session-backdrop-body {
+  display: grid;
+  flex: 1 1 0;
+  gap: 6px;
+  min-width: 0;
+}
+
+.session-backdrop-state {
+  overflow-wrap: anywhere;
+}
+
+.session-backdrop-actions,
+.stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.session-backdrop-actions button,
+.stage-actions button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.session-backdrop-remove {
+  color: #ff9da9;
+  border: 1px solid rgba(239, 79, 104, 0.25);
+  border-radius: 7px;
+  background: rgba(239, 79, 104, 0.04);
+}
+
+.session-backdrop small.session-backdrop-error {
+  color: #ffb4b4;
+}
+
+.session-backdrop-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.session-backdrop-picker button {
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--studio-line);
+  border-radius: 8px;
+  background: #0b1220;
+}
+
+.session-backdrop-picker button[aria-pressed="true"] {
+  border-color: var(--studio-cyan);
+}
+
+.session-backdrop-picker img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+@media (max-width: 420px) {
+  .session-backdrop-slot {
+    flex-direction: column;
+  }
+
+  .session-backdrop-preview {
+    flex-basis: auto;
+  }
 }
 
 .studio-editor .merchant-script {

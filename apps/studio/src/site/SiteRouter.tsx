@@ -3,6 +3,7 @@ import { normalizeRoutePath, routePaths } from "@livento/web-contract";
 import { lazy, Suspense } from "react";
 import { HomePage } from "./home/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { Brand } from "./components/Brand";
 import { LiventoLoader } from "./components/LiventoLoader";
 import { SupportDock } from "./support/SupportDock";
 import { PWAStatusNotice } from "./pwa/PWAStatusNotice";
@@ -142,7 +143,22 @@ export function SiteRouter() {
         className={currentPath() === routePaths.studio ? "studio-workspace-layout" : undefined}
         data-lv-theme={currentPath() === routePaths.studio ? "dark" : undefined}
       >
-        <Suspense fallback={<LiventoLoader />}>{page}</Suspense>
+        <Suspense
+          fallback={
+            // The Studio chunk starts behind the same gate the data phase uses, so the entry shows
+            // one continuous loading screen instead of two different ones back to back.
+            currentPath() === routePaths.studio ? (
+              <div className="studio-gate studio-startup-gate" data-lv-theme="dark">
+                <Brand compact />
+                <LiventoLoader compact label="Đang chuẩn bị dữ liệu vận hành" />
+              </div>
+            ) : (
+              <LiventoLoader />
+            )
+          }
+        >
+          {page}
+        </Suspense>
         {currentPath() === routePaths.studio && <SupportDock />}
       </div>
       {!(currentPath() === routePaths.platformAdmin && platformAdminMockFlag()) && (

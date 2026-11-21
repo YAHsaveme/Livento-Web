@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   AvatarApiError,
   avatarErrorMessage,
@@ -17,10 +17,11 @@ import {
   type AvatarHistoryEntry,
   type AvatarStatus,
 } from "../avatarContracts";
-import type { AvatarApi, AvatarWorkspace } from "../avatarApi";
+import type { AvatarApi } from "../avatarApi";
 import type { createAvatarWorkflow } from "../avatarWorkflow";
 import { AvatarThumbnail } from "../components/AvatarThumbnail";
 import { AvatarStatusPanel } from "./AvatarStatusPanel";
+import { WorkspacePicker } from "./WorkspacePicker";
 
 type Workflow = ReturnType<typeof createAvatarWorkflow>;
 const actionLabel = { create: "Tạo", update: "Sửa", status: "Đổi trạng thái" } as const;
@@ -91,28 +92,10 @@ export function AvatarEditorPanel({
       alive.current = false;
     };
   }, []);
-  const [workspaces, setWorkspaces] = useState<AvatarWorkspace[]>([]);
-  const [wsSearch, setWsSearch] = useState("");
-  const [wsFailed, setWsFailed] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      api
-        .workspaces(controller.signal, wsSearch)
-        .then((rows) => {
-          if (controller.signal.aborted) return;
-          setWorkspaces(rows);
-          setWsFailed(false);
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setWsFailed(true);
-        });
-    }, 300);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [api, wsSearch]);
+  const loadWorkspaces = useCallback(
+    (signal: AbortSignal, search?: string) => api.workspaces(signal, search),
+    [api],
+  );
   const id = avatar?.id ?? "";
   useEffect(() => {
     if (!id) return;
@@ -268,48 +251,26 @@ export function AvatarEditorPanel({
             aria-describedby={describe("slug", true)}
           />
         </Field>
-        <Field
-          name="owner_tenant_id"
-          label="Cấp riêng cho không gian làm việc"
-          error={shown.owner_tenant_id}
-          hint={
-            mode === "edit"
-              ? "Khóa sau khi tạo."
-              : wsFailed
-                ? "Không tải được danh sách không gian làm việc. Thử gõ lại ô tìm kiếm."
-                : "Chọn không gian làm việc để chỉ không gian làm việc đó thấy avatar này. Mặc định: dùng chung cho mọi user."
-          }
-        >
-          <select
-            {...field("owner_tenant_id")}
+        <div className="platform-admin__avatar-field" data-field="owner_tenant_id">
+          <WorkspacePicker
+            label="Cấp riêng cho không gian làm việc"
+            value={form.owner_tenant_id}
+            onChange={(id) => set("owner_tenant_id", id)}
+            load={loadWorkspaces}
             disabled={busy || mode === "edit"}
-            aria-describedby={describe("owner_tenant_id", true)}
-          >
-            <option value="">Dùng chung cho mọi user</option>
-            {form.owner_tenant_id && !workspaces.some((w) => w.id === form.owner_tenant_id) ? (
-              <option value={form.owner_tenant_id}>
-                Không gian làm việc {form.owner_tenant_id.slice(0, 8)}
-              </option>
-            ) : null}
-            {workspaces.map((w) => (
-              <option key={w.id} value={w.id}>
-                {(w.name ?? "Không gian làm việc chưa đặt tên") +
-                  ` · ${w.customers} người dùng · ${w.id.slice(0, 8)}`}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {mode === "create" ? (
-          <Field name="owner_search" label="Tìm không gian làm việc (tên hoặc email chủ)">
-            <input
-              value={wsSearch}
-              onChange={(event) => setWsSearch(event.target.value)}
-              maxLength={120}
-              autoComplete="off"
-              disabled={busy}
-            />
-          </Field>
-        ) : null}
+            emptyLabel="Dùng chung cho mọi user"
+            hint={
+              mode === "edit"
+                ? "Khóa sau khi tạo."
+                : "Chọn không gian làm việc để chỉ không gian làm việc đó thấy avatar này. Mặc định: dùng chung cho mọi user."
+            }
+          />
+          {shown.owner_tenant_id ? (
+            <small className="platform-admin__avatar-error" id="avatar-owner_tenant_id-error">
+              {shown.owner_tenant_id}
+            </small>
+          ) : null}
+        </div>
         <Field name="display_name" label="Tên hiển thị" error={shown.display_name}>
           <input
             {...field("display_name")}

@@ -20,6 +20,9 @@ import {
 import { platformLabel } from "../../labels";
 import { eventTitle, realtimeEventToChat } from "../../studio/eventPresentation";
 import type {
+  Artifact,
+  PlaybackConfig,
+  SessionAssetRole,
   StudioLiveKitMedia,
   CommentRelayGrant,
   CreatedCommentRelayGrant,
@@ -32,9 +35,11 @@ import type {
   SessionCommentReadiness,
   StreamSession,
 } from "../../types";
+import type { StudioLayoutPatch } from "../../studio/stageEditor";
 import { DIRECT_INPUT_DISABLED_NOTICE } from "../../features/studio-actions/directInput";
 import { ActionButton, StatusPill } from "../common";
-import { StudioSessionStage } from "./StudioSessionStage";
+import { StudioSessionStage, isCampaignDemoSession } from "./StudioSessionStage";
+import { StudioLiveComposition } from "./StudioLiveComposition";
 import { StudioCommentRelayPanel } from "./StudioCommentRelayPanel";
 import { StudioCommentReadiness } from "./StudioCommentReadiness";
 import { CommentFollowBadge, LiveFollowStrip } from "./LiveFollow";
@@ -45,9 +50,11 @@ export function StudioOnAirRoom({
   stream,
   hostName,
   media,
+  mediaLibrary,
   sessionAssets,
   isLiveAvatarActive,
   canOperate,
+  canEraseClosers,
   busyAction,
   events,
   realtimeState,
@@ -77,13 +84,20 @@ export function StudioOnAirRoom({
   onCopyOBSBrowserSource,
   onCreateCommentRelay,
   onRevokeCommentRelay,
+  onSaveLayout,
+  onUploadMedia,
+  onAttachMedia,
+  onUpdateMedia,
+  onDetachMedia,
 }: {
   stream: StreamSession;
   hostName: string;
   media: StudioLiveKitMedia;
+  mediaLibrary: Artifact[];
   sessionAssets: SessionAssetAttachment[];
   isLiveAvatarActive: boolean;
   canOperate: boolean;
+  canEraseClosers?: boolean;
   busyAction: string | null;
   events: RealtimeEvent[];
   realtimeState: RealtimeConnectionState;
@@ -118,6 +132,16 @@ export function StudioOnAirRoom({
     expiresInMinutes: number,
   ) => Promise<CreatedCommentRelayGrant | null>;
   onRevokeCommentRelay: (grantID: string) => Promise<boolean>;
+  // Live edits of the broadcast composition (placement, pictures, background, music).
+  onSaveLayout: (input: { studioLayout: StudioLayoutPatch }) => Promise<boolean>;
+  onUploadMedia: (file: File) => Promise<Artifact | null>;
+  onAttachMedia: (
+    artifact: Artifact,
+    role: SessionAssetRole,
+    playback?: PlaybackConfig,
+  ) => Promise<boolean>;
+  onUpdateMedia: (attachment: SessionAssetAttachment, playback: PlaybackConfig) => Promise<boolean>;
+  onDetachMedia: (attachmentID: string) => Promise<boolean>;
 }) {
   const [composerOpen, setComposerOpen] = useState(false);
   const [line, setLine] = useState("");
@@ -223,22 +247,44 @@ export function StudioOnAirRoom({
       />
 
       <LiveFollowStrip tenantID={stream.tenant_id} sessionID={stream.id} />
-      <OrderTrackingBlock tenantID={stream.tenant_id} sessionID={stream.id} poll />
+      <OrderTrackingBlock
+        tenantID={stream.tenant_id}
+        sessionID={stream.id}
+        poll
+        canErase={canEraseClosers}
+      />
       <SessionOrderSettings tenantID={stream.tenant_id} sessionID={stream.id} compact />
 
       <div className="studio-onair-layout">
         <div className="studio-onair-stage studio-stage-minimal">
-          <StudioSessionStage
-            stream={stream}
-            hostName={hostName}
-            media={media}
-            sessionAssets={sessionAssets}
-            isBroadcasting={activeBroadcastEgress.length > 0}
-            isLiveAvatarActive={isLiveAvatarActive}
-            canOperate={canOperate}
-            onNarrate={onNarrate}
-            onInterrupt={onInterrupt}
-          />
+          {isCampaignDemoSession(stream, sessionAssets) ? (
+            <StudioSessionStage
+              stream={stream}
+              hostName={hostName}
+              media={media}
+              sessionAssets={sessionAssets}
+              isBroadcasting={activeBroadcastEgress.length > 0}
+              isLiveAvatarActive={isLiveAvatarActive}
+              canOperate={canOperate}
+              onNarrate={onNarrate}
+              onInterrupt={onInterrupt}
+            />
+          ) : (
+            <StudioLiveComposition
+              stream={stream}
+              hostName={hostName}
+              media={media}
+              mediaLibrary={mediaLibrary}
+              sessionAssets={sessionAssets}
+              canOperate={canOperate}
+              busy={Boolean(busyAction)}
+              onSave={onSaveLayout}
+              onUpload={onUploadMedia}
+              onAttach={onAttachMedia}
+              onUpdate={onUpdateMedia}
+              onDetach={onDetachMedia}
+            />
+          )}
         </div>
 
         <details className="studio-onair-comments" open>

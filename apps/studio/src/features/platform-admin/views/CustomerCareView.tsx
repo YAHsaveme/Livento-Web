@@ -185,7 +185,7 @@ export function CustomerCareQueue({
                     <dd>
                       <code>{row.requester_id}</code>
                     </dd>
-                    <dt>Doanh nghiệp</dt>
+                    <dt>Không gian làm việc</dt>
                     <dd>
                       <code>{row.tenant_id ?? "Chưa có"}</code>
                     </dd>
@@ -248,7 +248,7 @@ export function CustomerCareDetail({
         <dd>
           <code>{data.requester_id}</code>
         </dd>
-        <dt>Doanh nghiệp</dt>
+        <dt>Không gian làm việc</dt>
         <dd>
           <code>{data.tenant_id ?? "Chưa có"}</code>
         </dd>

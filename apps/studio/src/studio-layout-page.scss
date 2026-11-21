@@ -1,0 +1,20 @@
+/* Page-level resets of the egress page only; the stage rules live in studio-layout.scss, which the
+   Studio editor preview also loads. */
+:root {
+  color: #f6fbff;
+  background: #02060d;
+  font-family: var(--lv-font-sans);
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#studio-layout-root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}

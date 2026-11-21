@@ -71,7 +71,7 @@ export function StudioStageComposition({
   );
 }
 
-function StageAsset({
+export function StageAsset({
   attachment,
   className,
   audioEnabled = false,
@@ -147,7 +147,7 @@ function StageAsset({
   );
 }
 
-function findLastAttachment(assets: SessionAssetAttachment[], roles: SessionAssetRole[]) {
+export function findLastAttachment(assets: SessionAssetAttachment[], roles: SessionAssetRole[]) {
   return [...assets].reverse().find((asset) => roles.includes(asset.role));
 }
 

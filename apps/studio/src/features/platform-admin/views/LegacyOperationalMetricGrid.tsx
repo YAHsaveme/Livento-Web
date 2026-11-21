@@ -28,11 +28,19 @@ const units: Record<Metric["unit"], string> = {
 export function LegacyOperationalMetricGrid({
   state,
   items,
+  unavailableNote,
 }: {
   state: LegacyDashboardViewState;
   items: readonly LegacyMetricDefinition[];
+  /** Replaces the generic "feature off" block when the aggregate source is simply not available. */
+  unavailableNote?: string;
 }) {
-  if (state.kind !== "ready") return <AdminState kind={state.kind} />;
+  if (state.kind !== "ready")
+    return unavailableNote && state.kind === "disabled" ? (
+      <p role="note">{unavailableNote}</p>
+    ) : (
+      <AdminState kind={state.kind} />
+    );
   const byID = new Map(state.data.metrics.map((metric) => [metric.id, metric]));
   const generatedAt = Date.parse(state.data.generated_at);
   const stale = !Number.isFinite(generatedAt) || Date.now() - generatedAt > 60_000;

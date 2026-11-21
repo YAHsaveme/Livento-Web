@@ -1,5 +1,6 @@
-import { parseSettings, parseTracking } from "../features/order-tracking/adapter";
+import { parseClosers, parseSettings, parseTracking } from "../features/order-tracking/adapter";
 import type {
+  OrderClosers,
   OrderSettings,
   OrderSettingsBody,
   OrderTracking,
@@ -22,6 +23,33 @@ export function createOrderTrackingApi(transport: ApiTransport) {
         signal,
       });
       return parseTracking(raw);
+    },
+
+    async getOrderClosers(
+      tenantID: string,
+      sessionID: string,
+      limit: number,
+      signal?: AbortSignal,
+    ): Promise<OrderClosers> {
+      const raw = await transport.request<unknown>(
+        `${base(tenantID, sessionID)}/closers?limit=${limit}`,
+        { fallbackOnError: false, optional: true, signal },
+      );
+      return parseClosers(raw);
+    },
+
+    // authorID omitted = erase the whole session's list. Resolves to the number of rows erased.
+    async deleteOrderClosers(
+      tenantID: string,
+      sessionID: string,
+      authorID?: string,
+    ): Promise<number> {
+      const query = authorID ? `?author_id=${encodeURIComponent(authorID)}` : "";
+      const raw = await transport.request<{ deleted?: unknown }>(
+        `${base(tenantID, sessionID)}/closers${query}`,
+        { method: "DELETE", fallbackOnError: false, optional: true },
+      );
+      return typeof raw?.deleted === "number" ? raw.deleted : 0;
     },
 
     async getOrderSettings(

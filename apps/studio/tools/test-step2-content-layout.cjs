@@ -1,4 +1,4 @@
-// Real-App browser check of "Bước 2 / 5 Nội dung" (GuidedLiveStudio step 1, StudioProjectEditor).
+// Real-App browser check of "Bước 2 Nội dung" (GuidedLiveStudio step 1, StudioProjectEditor).
 // Local fixtures only, no provider calls. Screenshots: STEP2_SHOT_PREFIX=before|after, STEP2_SHOT_DIR.
 // Asserts: no horizontal overflow, aligned button rows, hidden (not backed) features stay hidden,
 // legacy draft content still renders, touch targets >= 44px, and Tab follows the visible cards.
@@ -23,7 +23,7 @@ const params = new URL(location.href).searchParams;
 const legacyMedia = params.has('media');
 const state = params.get('state') || 'preparing';
 const tenant = data.workspaces[0].id;
-const base = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform:'facebook', external_session_id:'facebook-live', status:state==='draft'?'draft':'preparing', metadata:{ai_host_ids:[data.aiHosts[0].id], studio_canvas_format:'landscape'}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
+const base = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform:'facebook', platform_connection_id:'conn-1', external_session_id:'facebook-live', status:state==='draft'?'draft':'preparing', metadata:{ai_host_ids:[data.aiHosts[0].id], studio_canvas_format:'landscape'}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
 if (legacyMedia) base.metadata.studio_script = 'Nội dung gợi ý đã lưu từ phiên cũ.';
 const pixel='data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAACAkQBADs=';
 const media={id:'m1',tenant_id:tenant,type:'image',url:pixel,metadata:{file_name:'nen-cu.png'}};
@@ -122,12 +122,15 @@ async function open(browser, query, width, height) {
             const r = el.getBoundingClientRect();
             return r.width > 0 && (r.right > vw + 1 || r.left < -1);
           });
+          // The stage preview is a picture of the live frame: its text and draggable objects scale
+          // with the frame and are not interface text or tap targets.
+          const inPreview = (el) => el.closest("[data-stage-editor]") !== null;
           const small = [
             ...document.querySelectorAll(
               ".studio-editor button, .studio-editor summary, .studio-editor input:not([type=checkbox]):not([type=file]), .studio-editor select",
             ),
           ]
-            .filter((el) => el.getBoundingClientRect().width > 0)
+            .filter((el) => el.getBoundingClientRect().width > 0 && !inPreview(el))
             .filter((el) => {
               const r = el.getBoundingClientRect();
               return r.height < 44 || r.width < 44;
@@ -140,7 +143,10 @@ async function open(browser, query, width, height) {
               ".studio-editor textarea, .studio-editor p, .studio-editor small, .studio-editor span",
             ),
           ]
-            .filter((el) => el.getBoundingClientRect().width > 0 && el.textContent.trim())
+            .filter(
+              (el) =>
+                el.getBoundingClientRect().width > 0 && el.textContent.trim() && !inPreview(el),
+            )
             .map((el) => [
               parseFloat(getComputedStyle(el).fontSize),
               el.className + ":" + el.textContent.trim().slice(0, 20),
@@ -166,8 +172,10 @@ async function open(browser, query, width, height) {
             minFont: Math.min(...sizes.map((s) => s[0])),
             tiny,
             radios,
+            // "Thêm ảnh" is the stage editor's own button, not the hidden media composer; "Thư viện có sẵn"
+            // opens the built-in backgrounds, stickers and music, which are backed by public/library.
             hasLibrary:
-              /Nhập media|Thư viện|Thêm ảnh|Thêm video|Thêm âm thanh|Nền|Âm thanh|Timeline|TỰ ĐỘNG LẶP/.test(
+              /Nhập media|Thư viện(?! có sẵn)|Thêm video|Thêm âm thanh|Nền|Âm thanh|Timeline|TỰ ĐỘNG LẶP/.test(
                 text,
               ),
             hasPreview: Boolean(document.querySelector(".studio-editor-preview")),
@@ -183,7 +191,11 @@ async function open(browser, query, width, height) {
           assert.equal(m.hasLibrary, false, "unbacked media features must stay hidden");
           assert.equal(m.hasPreview, false, "fake preview must stay hidden");
           assert.equal(m.hasHint, false, "unused script hint must stay hidden");
-          assert.equal(m.radios.length, 0, "frame picker (Khung phát) is hidden in step 2");
+          assert.equal(
+            m.radios.length,
+            query.includes("state=draft") ? 3 : 0,
+            "frame picker (Khung phát) shows portrait, landscape, square only while the session is a draft",
+          );
           assert.equal(
             await page.getByText("Giọng người dẫn", { exact: true }).count(),
             0,

@@ -59,3 +59,38 @@ export interface OrderSettingsBody {
   enabled: boolean;
   codes: Array<{ session_product_id: string; code: string; accepting: boolean }>;
 }
+
+// "Ai đã chốt": who closed, for the shop team. author_name/author_id/profile_url are personal data:
+// never logged, never put in an error message.
+export interface OrderCloser {
+  id: string;
+  platform: string;
+  author_id: string | null;
+  author_name: string | null;
+  author_hidden: boolean;
+  code: string;
+  product_name: string;
+  quantity: number;
+  closed_at: string;
+  comment_url: string | null;
+  // The words the viewer wrote; null for rows saved before the API kept them.
+  comment_text: string | null;
+  // Seconds from the start of the Facebook video to the comment (the 0:24 on the replay); null when unknown.
+  video_offset_seconds: number | null;
+  profile_url: string | null;
+}
+
+export interface OrderClosersSummary {
+  closings: number;
+  hidden: number;
+  distinct_people: number;
+  quantity_total: number;
+  hidden_rate: number;
+}
+
+export interface OrderClosers {
+  closers: OrderCloser[];
+  summary: OrderClosersSummary;
+  truncated: boolean;
+  retention_days: number;
+}

@@ -398,7 +398,7 @@ test("known local credit errors map to specific safe guidance without backend de
   }
   assert.ok(seen.size >= 6, "codes need distinct operator guidance");
   for (const code of ["INVALID_CREDIT_ID", "INVALID_CREDIT_INPUT"])
-    assert.match(creditActionError(Error(code)), /UUID/);
+    assert.match(creditActionError(Error(code)), /không gian làm việc/);
   const leak = creditActionError(Error("private backend detail secret@example.test"));
   assert.doesNotMatch(leak, /private|secret/);
 });

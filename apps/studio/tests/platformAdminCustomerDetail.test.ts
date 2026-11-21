@@ -295,8 +295,8 @@ test("panel renders every section as inert text and never a raw contact before r
     "90 phút live",
     "12 lượt ảnh",
     "4 lượt bắt đầu",
-    "Sao chép mã doanh nghiệp",
-    "Mở màn hình cấp thủ công",
+    "Sao chép mã không gian làm việc",
+    "Cấp ví cho không gian làm việc này",
     "ghi nhật ký kiểm toán",
     "k***@e***.invalid",
   ])

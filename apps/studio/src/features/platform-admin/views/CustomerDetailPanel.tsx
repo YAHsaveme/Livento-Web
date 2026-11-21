@@ -175,12 +175,12 @@ function CopyTenant({ id }: { id: string }) {
           const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
           if (!clipboard) return setStatus(`Không sao chép được. Hãy chọn và sao chép mã: ${id}`);
           clipboard.writeText(id).then(
-            () => setStatus("Đã sao chép mã doanh nghiệp."),
+            () => setStatus("Đã sao chép mã không gian làm việc."),
             () => setStatus(`Không sao chép được. Hãy chọn và sao chép mã: ${id}`),
           );
         }}
       >
-        Sao chép mã doanh nghiệp
+        Sao chép mã không gian làm việc
       </button>
       <span aria-live="polite">{status}</span>
     </>
@@ -261,7 +261,7 @@ export function CustomerDetailBody({
                 <li key={workspace.id}>
                   <strong>{workspace.name}</strong> · {roleLabels[workspace.role] ?? workspace.role}
                   <br />
-                  Mã doanh nghiệp: <code>{workspace.id}</code>
+                  Không gian làm việc: <code>{workspace.id}</code>
                   {workspace.subscriptions.map((plan, index) => (
                     <div key={index}>
                       Gói: {plan.plan_name} · {statusLabels[plan.status] ?? plan.status}
@@ -290,7 +290,7 @@ export function CustomerDetailBody({
                   <CopyTenant id={workspace.id} />
                   {onOpenCredit ? (
                     <button type="button" onClick={() => onOpenCredit(workspace.id)}>
-                      Mở màn hình cấp thủ công
+                      Cấp ví cho không gian làm việc này
                     </button>
                   ) : null}
                 </li>

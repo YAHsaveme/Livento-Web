@@ -201,7 +201,7 @@ test("the wizard is single-KOL and shows loading and the current choice in plain
 
 test("an older multi-KOL draft collapses to one KOL so it can still be saved", () => {
   const studio = readFileSync(
-    new URL("../src/components/studio/GuidedLiveStudio.tsx", import.meta.url),
+    new URL("../src/features/studio-actions/guidedStep.ts", import.meta.url),
     "utf8",
   );
   assert.match(studio, /function soleKolWhileEditable/);

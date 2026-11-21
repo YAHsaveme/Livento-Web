@@ -1,6 +1,15 @@
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
 import type { AIRuntimeSession, MerchantPreparation } from "../../types";
 
+// Script-first: the owner may leave the script step once every product of the set is approved. There is
+// no avatar yet, so no receipt exists; the server binds the approved script when the avatar connects.
+export function isMerchantScriptApproved(preparation: MerchantPreparation | null): boolean {
+  if (!preparation || preparation.product_ids.length === 0) return false;
+  return preparation.product_ids.every(
+    (productID) => preparation.items[productID]?.state === "APPROVED",
+  );
+}
+
 // Studio may continue only after the current approved set has an exact,
 // successful binding receipt for the selected session. Approval alone is not
 // evidence that runtime will speak those versions.

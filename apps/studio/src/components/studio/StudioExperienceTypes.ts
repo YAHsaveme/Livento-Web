@@ -39,8 +39,10 @@ import type {
   GuidedSessionIdentity,
   TTSVoiceProfile,
 } from "../../types";
+import type { ConnectPhase, ConnectResult } from "../../features/studio-actions/connectAvatar";
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport";
 import type { StudioCanvasFormat } from "../../studio/studioComposition";
+import type { StudioLayoutPatch } from "../../studio/stageEditor";
 
 export type StudioExperienceProps = {
   streams: StreamSession[];
@@ -80,6 +82,7 @@ export type StudioExperienceProps = {
   sessionAssets: SessionAssetAttachment[];
   snapshotSessionID: string;
   canOperate: boolean;
+  canEraseClosers?: boolean;
   busyAction: string | null;
   onSelectStream: (id: string) => void;
   onSelectAvatar: (id: string) => void;
@@ -102,9 +105,14 @@ export type StudioExperienceProps = {
     title?: string;
     script?: string;
     canvasFormat?: StudioCanvasFormat;
+    studioLayout?: StudioLayoutPatch;
   }) => Promise<boolean>;
   onUploadMedia: (file: File) => Promise<Artifact | null>;
-  onAttachMedia: (artifact: Artifact, role: SessionAssetRole) => Promise<boolean>;
+  onAttachMedia: (
+    artifact: Artifact,
+    role: SessionAssetRole,
+    playback?: PlaybackConfig,
+  ) => Promise<boolean>;
   onUpdateMedia: (
     attachment: SessionAssetAttachment,
     playbackConfig: PlaybackConfig,
@@ -115,6 +123,11 @@ export type StudioExperienceProps = {
   onLaunchFacebook: () => Promise<boolean>;
   onStartOpening: () => void;
   onStartRuntime: () => Promise<void>;
+  /** Script-first "Kết nối avatar"; `onPhase` reports each phase as it starts. */
+  onConnectAvatar: (
+    onPhase: (phase: ConnectPhase) => void,
+    options?: { bindByHand?: boolean },
+  ) => Promise<ConnectResult>;
   onStopRuntime: () => void;
   onInterruptRuntime: () => void;
   onSay: (text: string) => void;

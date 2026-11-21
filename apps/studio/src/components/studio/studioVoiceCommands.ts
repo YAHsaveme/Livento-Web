@@ -81,7 +81,7 @@ const commandPatterns: CommandPattern[] = [
   },
   {
     action: "go_to_review",
-    patterns: [/\b(buoc|mo|sang) (kiem tra|xem lai|duyet)\b/, /\bbuoc bon\b/],
+    patterns: [/\b(buoc|mo|sang) (kiem tra|xem lai|duyet|ket noi avatar)\b/, /\bbuoc bon\b/],
   },
   {
     action: "go_to_launch",

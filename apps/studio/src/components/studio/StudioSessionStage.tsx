@@ -24,6 +24,17 @@ const vinhTienCampaign = {
   })),
 };
 
+// A demo campaign (matched by title) with no pictures attached keeps its scripted stage.
+export function isCampaignDemoSession(
+  stream: Pick<StreamSession, "title" | "description">,
+  sessionAssets: readonly SessionAssetAttachment[],
+) {
+  return (
+    sessionAssets.length === 0 &&
+    /vinh\s*ti[eê]n|vinhomes|green paradise/i.test(`${stream.title} ${stream.description || ""}`)
+  );
+}
+
 export function StudioSessionStage({
   stream,
   hostName,
@@ -45,12 +56,9 @@ export function StudioSessionStage({
   onNarrate: (text: string) => void;
   onInterrupt: () => void;
 }) {
-  const isVinhTienSession = /vinh\s*ti[eê]n|vinhomes|green paradise/i.test(
-    `${stream.title} ${stream.description || ""}`,
-  );
   const canvasClass = studioCanvasClass(readStudioCanvasFormat(stream.metadata));
 
-  if (isVinhTienSession && sessionAssets.length === 0) {
+  if (isCampaignDemoSession(stream, sessionAssets)) {
     return (
       <CampaignBroadcastStage
         campaign={vinhTienCampaign}

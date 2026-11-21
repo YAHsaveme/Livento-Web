@@ -68,7 +68,7 @@ const localFailure = (error: unknown) =>
 export function creditActionError(error: unknown): string {
   return (
     localFailure(error) ??
-    "Kiểm tra mã doanh nghiệp (UUID), số lượng nguyên dương, hạn (nếu có) và lý do từ 3–64 ký tự."
+    "Kiểm tra không gian làm việc, số lượng nguyên dương, hạn (nếu có) và lý do từ 3–64 ký tự."
   );
 }
 export function creditFailure(error: unknown): string {
@@ -79,10 +79,11 @@ export function creditFailure(error: unknown): string {
   if (code === "TRIAL_ALREADY_GRANTED")
     return 'Khách này đã được cấp dùng thử trước đó. Nếu vẫn muốn cấp, đánh dấu "Xác nhận cấp dùng thử trùng" rồi tạo lại.';
   if (status === 401 || status === 403) return "Bạn không có quyền thực hiện thao tác này.";
-  if (status === 404) return "Chức năng chưa khả dụng hoặc không tìm thấy bản ghi.";
+  if (status === 404)
+    return "Không tìm thấy không gian làm việc hoặc bản ghi này, hoặc chức năng chưa khả dụng.";
   if (status === 429) return "Đã đạt giới hạn thao tác. Vui lòng chờ trước khi thử lại thủ công.";
   if (status === 400)
-    return "Kiểm tra mã doanh nghiệp, số lượng (không vượt giới hạn tối đa) và lý do (3–64 ký tự).";
+    return "Kiểm tra không gian làm việc, số lượng (không vượt giới hạn tối đa) và lý do (3–64 ký tự).";
   if (status === 409) return "Trạng thái lệnh đã thay đổi. Đọc lại trạng thái trước khi thao tác.";
   return "Dịch vụ chưa khả dụng. Kết quả ghi có thể chưa xác định; đọc lại trạng thái lệnh, không tạo cấp phát trùng.";
 }
