@@ -48,7 +48,15 @@ export function partWorkflowFailure(status: {
 }): string {
   if (partErrorCode(status.error_code, status.error_message) === "part_failure_limit")
     return MESSAGES.part_failure_limit;
-  if (!status.quota_refunded) return partRepairMessage(status.error_code, status.error_message);
+  const reason = partRepairMessage(status.error_code, status.error_message);
+  if (!status.quota_refunded) return reason;
+  // Keep the real reason (e.g. "Phần này chưa đạt vì thiếu: ...") and add that the try was refunded;
+  // the API's generic refund line alone left the owner guessing what to change.
+  // Only a content rejection is worth another click; the other reasons already say what to do.
+  if (reason !== PART_REPAIR_FAILED)
+    return partErrorCode(status.error_code) === "part_content_rejected"
+      ? `${reason} Bạn không bị tính lượt, hãy thử lại hoặc sửa tay.`
+      : `${reason} Bạn không bị tính lượt.`;
   return `${status.message?.trim() || PART_NOT_CHARGED} Hãy thử lại hoặc sửa tay.`;
 }
 
