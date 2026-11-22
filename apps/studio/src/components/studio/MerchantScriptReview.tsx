@@ -164,7 +164,7 @@ export function MerchantScriptReview({
   blockReason?: string;
   canOperate: boolean;
   busy: boolean;
-  onCreate: () => Promise<void>;
+  onCreate: (keepDrafts?: boolean) => Promise<void>;
   onRegeneratePart?: (
     productID: string,
     segmentIndex: number,
@@ -1359,6 +1359,23 @@ export function MerchantScriptReview({
           )
         )}
       </div>
+      {/* After a price or product change the script no longer matches; this keeps the written text,
+          picks up the new facts and asks for approval again (the gate catches an old price). */}
+      <button
+        type="button"
+        className="studio-secondary-button merchant-script-restart"
+        onClick={() => {
+          if (
+            window.confirm(
+              "Cập nhật kịch bản theo giá và sản phẩm mới nhất? Nội dung đã viết được giữ lại, bạn cần kiểm tra và duyệt lại từng sản phẩm.",
+            )
+          )
+            void onCreate(true);
+        }}
+        disabled={!canOperate || busy || rewriting}
+      >
+        Cập nhật theo giá mới
+      </button>
       {/* Once anything is approved it may already be bound to the runtime; starting over would leave
           that binding in place, so restart is only offered while nothing is approved. */}
       {approved.length === 0 && (

@@ -166,3 +166,33 @@ test("pre-save read: success returns the session, failure or timeout returns nul
   );
   assert.equal(await readLatestStream("t", "s", () => new Promise(() => {}), 20), null);
 });
+
+test("a refreshed preparation gets back the written text of products still on the list", async () => {
+  const { carriedDrafts } = await import("../src/features/studio-actions/merchantScriptDraft.ts");
+  const item = (text: string) => ({
+    state: "APPROVED" as const,
+    current_version: { id: "v", display_text: text, spoken_text: text },
+  });
+  const scope = {
+    tenant_id: "t",
+    business_session_id: "s",
+    fact_source: "f",
+    product_facts_version: "a",
+    promotion_version: "p",
+  };
+  const previous = {
+    id: "old",
+    product_ids: ["kept", "removed", "blank"],
+    items: { kept: item(" Áo thun cotton "), removed: item("Quần"), blank: item("  ") },
+    merchant_scope: scope,
+  };
+  const fresh = {
+    id: "new",
+    product_ids: ["kept", "blank", "added"],
+    items: {},
+    merchant_scope: { ...scope, product_facts_version: "b" },
+  };
+  assert.deepEqual(carriedDrafts(previous, fresh), [
+    { product_id: "kept", display_text: "Áo thun cotton" },
+  ]);
+});
