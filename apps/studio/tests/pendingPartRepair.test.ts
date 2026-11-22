@@ -112,7 +112,11 @@ test("refunded failure tells the owner no try was charged; old API without the f
   assert.match(withReason, /không bị tính lượt/);
   assert.match(
     partWorkflowFailure({ error_code: "part_facts_changed", quota_refunded: true }),
-    /Thông tin sản phẩm đã đổi.*không bị tính lượt/,
+    /Thông tin sản phẩm đã đổi.*không bị tính lượt\.$/,
+  );
+  assert.doesNotMatch(
+    partWorkflowFailure({ error_code: "part_model_budget_exhausted", quota_refunded: true }),
+    /thử lại/,
   );
   const old = partWorkflowFailure({ error_code: "part_provider_unavailable" });
   assert.equal(old, partRepairMessage("part_provider_unavailable"));
