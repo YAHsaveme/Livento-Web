@@ -102,6 +102,18 @@ test("refunded failure tells the owner no try was charged; old API without the f
   assert.match(refunded, /không bị tính lượt/);
   assert.match(refunded, /sửa tay/);
   assert.match(partWorkflowFailure({ quota_refunded: true }), /không bị tính lượt/);
+  const withReason = partWorkflowFailure({
+    error_code: "part_content_rejected",
+    error_message: "Phần này chưa đạt vì thiếu: Chất liệu cotton. Giữ bản hiện tại.",
+    quota_refunded: true,
+    message: "Chưa viết lại được phần này, bạn không bị tính lượt.",
+  });
+  assert.match(withReason, /chưa đạt vì thiếu: Chất liệu cotton/);
+  assert.match(withReason, /không bị tính lượt/);
+  assert.match(
+    partWorkflowFailure({ error_code: "part_facts_changed", quota_refunded: true }),
+    /Thông tin sản phẩm đã đổi.*không bị tính lượt/,
+  );
   const old = partWorkflowFailure({ error_code: "part_provider_unavailable" });
   assert.equal(old, partRepairMessage("part_provider_unavailable"));
   assert.match(partRepairMessage("SCRIPT_PART_FAILURE_LIMIT"), /Phiên này.*sửa trực tiếp nội dung/);
