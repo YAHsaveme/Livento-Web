@@ -129,6 +129,10 @@ function PartBadge({ status }: { status: PartStatus }) {
 }
 
 // Where the shop owner reads, edits and approves what KOL AI will say, part by part and in order.
+const REVIEW_NOT_PASSED = "Chưa có sản phẩm nào qua kiểm tra. Sửa các phần báo đỏ rồi bấm lại.";
+const REVIEW_FAILED = "Chưa kiểm tra được. Thử lại sau ít phút.";
+const REVIEW_RELOAD = "Kịch bản vừa thay đổi. Tải lại trang rồi thử lại.";
+
 export function MerchantScriptReview({
   tenantID,
   sessionID,
@@ -182,11 +186,11 @@ export function MerchantScriptReview({
   const [checking, setChecking] = useState(false);
   const checkingNow = useRef(false);
   const busy = externalBusy || checking;
-  const [reviewNotice, setReviewNotice] = useState(false);
+  const [reviewNotice, setReviewNotice] = useState<string | null>(null);
   const reviewSection = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (!reviewNotice || checking) return;
+    if (reviewNotice !== REVIEW_NOT_PASSED || checking) return;
     const list = reviewSection.current?.querySelector<HTMLElement>(
       ".merchant-script-part-violations",
     );
@@ -235,7 +239,7 @@ export function MerchantScriptReview({
     setPartTarget("");
     setIntentFor("");
     setRewriting(false);
-    setReviewNotice(false);
+    setReviewNotice(null);
     rewritingNow.current = false;
     // Product facts belong to the products, not to one preparation: they stay across a restart.
   }, [scope]);
@@ -711,13 +715,17 @@ export function MerchantScriptReview({
     )
       return;
     checkingNow.current = true;
-    setReviewNotice(false);
+    setReviewNotice(null);
     setChecking(true);
     try {
       const refreshed = await check();
       if (currentScope.current !== scope) return;
-      if (!refreshed || refreshed.id !== preparation.id) {
-        setReviewNotice(true);
+      if (!refreshed) {
+        setReviewNotice(REVIEW_FAILED);
+        return;
+      }
+      if (refreshed.id !== preparation.id) {
+        setReviewNotice(REVIEW_RELOAD);
         return;
       }
       // Plan against the response, not the preparation captured before saving/checking.
@@ -732,7 +740,7 @@ export function MerchantScriptReview({
         ),
       );
       if (rest.productIDs.length === 0 || rest.blocked !== null) {
-        setReviewNotice(true);
+        setReviewNotice(rest.blocked === null ? REVIEW_NOT_PASSED : REVIEW_RELOAD);
         return;
       }
       if (
@@ -748,7 +756,7 @@ export function MerchantScriptReview({
   };
   const edit = (id: string, change: (current: ScriptBlock[]) => ScriptBlock[]) => {
     if (busy || checkingNow.current) return;
-    setReviewNotice(false);
+    setReviewNotice(null);
     touched.current.add(id);
     setParts((current) => {
       const changed = change(current[id]?.length ? current[id] : [{ text: "" }]);
@@ -769,7 +777,7 @@ export function MerchantScriptReview({
       className="studio-content-summary merchant-script"
       aria-label="Soạn kịch bản cho Người dẫn AI"
       onClickCapture={(event) => {
-        if ((event.target as HTMLElement).closest("button, summary")) setReviewNotice(false);
+        if ((event.target as HTMLElement).closest("button, summary")) setReviewNotice(null);
       }}
     >
       <strong>Kịch bản cho Người dẫn AI</strong>
@@ -1053,7 +1061,7 @@ export function MerchantScriptReview({
               </label>
               {localViolations.length > 0 && (
                 <>
-                  {warningsBlock && <b>Nên xem lại</b>}
+                  {warningsBlock && <b>Cần sửa trước khi duyệt</b>}
                   <ul
                     className="merchant-script-part-violations"
                     role="alert"
@@ -1269,7 +1277,7 @@ export function MerchantScriptReview({
             )}
             {generalViolations.length > 0 && (
               <div>
-                <p>{warningsBlock ? "Nên xem lại" : "Lỗi chung của sản phẩm"}</p>
+                <p>{warningsBlock ? "Cần sửa trước khi duyệt" : "Lỗi chung của sản phẩm"}</p>
                 <ul
                   className="merchant-script-violations merchant-script-part-violations"
                   role="alert"
@@ -1288,7 +1296,7 @@ export function MerchantScriptReview({
       })}
       {reviewNotice && (
         <p className="merchant-script-next" role="status" aria-live="polite">
-          Chưa có sản phẩm nào qua kiểm tra. Sửa các phần báo đỏ rồi bấm lại.
+          {reviewNotice}
         </p>
       )}
       <div className="studio-step-footer">

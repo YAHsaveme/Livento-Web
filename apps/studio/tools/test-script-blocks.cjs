@@ -305,7 +305,13 @@ server.stderr.on("data", (x) => (log += x));
             await page.locator("textarea").first().inputValue(),
             "Bản chỉnh sửa cần giữ",
           );
-          await page.getByRole("status").filter({ hasText: noApprovalText }).waitFor();
+          const expectedNotice =
+            mode === "save-fail" || mode === "check-fail"
+              ? "Chưa kiểm tra được. Thử lại sau ít phút."
+              : mode === "blocked"
+                ? "Kịch bản vừa thay đổi. Tải lại trang rồi thử lại."
+                : noApprovalText;
+          await page.getByRole("status").filter({ hasText: expectedNotice }).waitFor();
           if (mode === "none" || mode === "warnings-only") {
             assert.equal(
               await page
@@ -327,11 +333,11 @@ server.stderr.on("data", (x) => (log += x));
             );
           }
           await page.locator("textarea").first().fill("Tiếp tục sửa nội dung");
-          assert.equal(await page.getByText(noApprovalText, { exact: true }).count(), 0);
+          assert.equal(await page.getByText(expectedNotice, { exact: true }).count(), 0);
           await reviewButton().click();
-          await page.getByRole("status").filter({ hasText: noApprovalText }).waitFor();
+          await page.getByRole("status").filter({ hasText: expectedNotice }).waitFor();
           await page.getByRole("button", { name: "Thêm phần", exact: true }).first().click();
-          assert.equal(await page.getByText(noApprovalText, { exact: true }).count(), 0);
+          assert.equal(await page.getByText(expectedNotice, { exact: true }).count(), 0);
         }
         assert.deepEqual(errors, []);
         console.log(
