@@ -284,7 +284,7 @@ export function regenerateReason(gate: RegenerateGate): string {
   if (gate.rewriting) return "Đang có một lượt tạo lại chạy. Chờ xong rồi bấm lại.";
   if (gate.busy) return "Đang có thao tác khác chạy. Chờ xong rồi bấm lại.";
   if (gate.failureLimit)
-    return "Phần này đã thử lại nhiều lần mà chưa được. Bạn không bị tính lượt. Hãy sửa tay phần kịch bản hoặc liên hệ hỗ trợ.";
+    return "Phiên này đã thử tạo lại nhiều lần mà chưa được. Bạn có thể sửa trực tiếp nội dung.";
   const left = gate.remaining === undefined ? undefined : Math.max(0, gate.remaining);
   const total = gate.limit === undefined ? "" : `/${gate.limit}`;
   if (left === 0)

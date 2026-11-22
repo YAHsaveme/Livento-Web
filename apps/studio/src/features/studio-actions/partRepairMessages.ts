@@ -21,13 +21,13 @@ const KNOWN = [
 
 // Codes whose server wording is already a Vietnamese reason for the owner (e.g. "Phần này chưa đạt vì
 // thiếu: ..."). The generic line left the owner clicking again with no idea why.
-const SERVER_REASON = ["part_content_rejected", "part_generation_limit", "part_failure_limit"];
+const SERVER_REASON = ["part_content_rejected", "part_generation_limit"];
 const MESSAGES: Record<string, string> = {
   part_content_rejected: "AI viết lại nhưng bản mới chưa đạt kiểm tra. Nội dung hiện tại được giữ.",
   part_model_budget_exhausted:
     "Phần này đã hết lượt gọi AI. Nội dung hiện tại được giữ, bạn có thể sửa trực tiếp.",
   part_failure_limit:
-    "Phần này đã thử lại nhiều lần mà chưa được. Bạn không bị tính lượt. Hãy sửa tay phần kịch bản hoặc liên hệ hỗ trợ.",
+    "Phiên này đã thử tạo lại nhiều lần mà chưa được. Bạn có thể sửa trực tiếp nội dung.",
   part_generation_limit:
     "Phiên này đã hết lượt AI soạn lại từng phần. Nội dung hiện tại được giữ, bạn có thể sửa trực tiếp.",
   part_provider_unavailable:
@@ -46,6 +46,8 @@ export function partWorkflowFailure(status: {
   message?: string;
   quota_refunded?: boolean;
 }): string {
+  if (partErrorCode(status.error_code, status.error_message) === "part_failure_limit")
+    return MESSAGES.part_failure_limit;
   if (!status.quota_refunded) return partRepairMessage(status.error_code, status.error_message);
   return `${status.message?.trim() || PART_NOT_CHARGED} Hãy thử lại hoặc sửa tay.`;
 }

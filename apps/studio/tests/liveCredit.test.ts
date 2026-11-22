@@ -333,3 +333,53 @@ test("prepare rejections map by API code to Vietnamese copy", () => {
   assert.match(typedErrorMessage("ENTITLEMENT_EXHAUSTED") || "", /hết phút live/);
   assert.match(typedErrorMessage("PREPARE_LIMIT_REACHED") || "", /3 phiên/);
 });
+
+test("script and product error codes override English server messages", async () => {
+  for (const [code, message] of [
+    ["VALIDATION_FAILED", "Thông tin gửi lên chưa hợp lệ. Kiểm tra lại rồi thử lại."],
+    [
+      "AI_RUNTIME_INVALID_STATE",
+      "Thao tác này chưa làm được ở trạng thái hiện tại. Tải lại trang rồi thử lại.",
+    ],
+    ["PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm. Hãy lưu sản phẩm trước rồi thử lại."],
+    [
+      "INTAKE_BUSY_TRY_AGAIN",
+      "Hệ thống đang tách thông tin của sản phẩm này. Đợi một lát rồi thử lại.",
+    ],
+  ]) {
+    assert.equal(typedErrorMessage(code), message);
+    assert.equal(typedErrorMessage(code, "English server detail"), message);
+    assert.equal(typedErrorMessage(code, ""), message);
+    for (const status of [400, 200]) {
+      reply(JSON.stringify({ success: false, error: { code, message: "English server detail" } }), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
+      await assert.rejects(client.getProduct("t", "p"), (error: Error) => {
+        assert.equal(error.message, message);
+        return true;
+      });
+      for (const serverMessage of [
+        "Vui lòng kiểm tra lại thông tin phiên phát.",
+        "Vui lòng kiểm tra lại thông tin phiên phát.".normalize("NFD"),
+        "Đ",
+        "Ư",
+        "ấ",
+        "â",
+        "ă",
+        "ê",
+        "ô",
+      ]) {
+        assert.equal(typedErrorMessage(code, serverMessage), serverMessage);
+        reply(JSON.stringify({ success: false, error: { code, message: serverMessage } }), {
+          status,
+          headers: { "content-type": "application/json" },
+        });
+        await assert.rejects(client.getProduct("t", "p"), (error: Error) => {
+          assert.equal(error.message, serverMessage);
+          return true;
+        });
+      }
+    }
+  }
+});

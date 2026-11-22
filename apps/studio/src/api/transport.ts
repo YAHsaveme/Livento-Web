@@ -334,7 +334,10 @@ export class ApiTransport {
           const errorPayload = (await response.json()) as ApiEnvelope<unknown>;
           if (isEnvelope(errorPayload) && errorPayload.error) {
             code = errorPayload.error.code || code;
-            message = typedErrorMessage(code) || errorPayload.error.message || message;
+            message =
+              typedErrorMessage(code, errorPayload.error.message) ||
+              errorPayload.error.message ||
+              message;
             errorData = errorPayload.data;
             errorDetails = errorPayload.error;
           }
@@ -383,7 +386,11 @@ export class ApiTransport {
       const json = (await response.json()) as ApiEnvelope<T> | T;
       if (isEnvelope(json)) {
         if (!json.success && json.error) {
-          throw new ApiError(json.error.message, json.error.code, response.status);
+          throw new ApiError(
+            typedErrorMessage(json.error.code, json.error.message) || json.error.message,
+            json.error.code,
+            response.status,
+          );
         }
         if (json.data === undefined)
           throw new ApiError("API không trả về dữ liệu.", "EMPTY_RESPONSE", response.status);

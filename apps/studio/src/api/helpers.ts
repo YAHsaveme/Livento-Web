@@ -44,7 +44,11 @@ const typedErrorMessages: Record<string, string> = {
     "Sản phẩm này đang được dùng trong một phiên đã bắt đầu chuẩn bị nội dung nên chưa sửa được. Hãy kết thúc phiên đó hoặc tạo phiên mới.",
   PRODUCT_CLAIM_STALE: "Nội dung vừa được thay đổi ở nơi khác. Hãy tải lại rồi đọc và duyệt lại.",
   PRODUCT_INVALID: "Thông tin sản phẩm chưa hợp lệ. Hãy kiểm tra tên, giá và tồn kho.",
-  PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm hoặc phiên này.",
+  PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm. Hãy lưu sản phẩm trước rồi thử lại.",
+  VALIDATION_FAILED: "Thông tin gửi lên chưa hợp lệ. Kiểm tra lại rồi thử lại.",
+  AI_RUNTIME_INVALID_STATE:
+    "Thao tác này chưa làm được ở trạng thái hiện tại. Tải lại trang rồi thử lại.",
+  INTAKE_BUSY_TRY_AGAIN: "Hệ thống đang tách thông tin của sản phẩm này. Đợi một lát rồi thử lại.",
   PRODUCT_FAILED: "Hệ thống chưa lưu được sản phẩm. Hãy thử lại sau.",
   ENTITLEMENT_EXHAUSTED: "Bạn đã hết phút live. Mua thêm gói để chuẩn bị phiên.",
   PREPARE_LIMIT_REACHED:
@@ -52,7 +56,20 @@ const typedErrorMessages: Record<string, string> = {
   LIVE_CREDIT_INTERNAL_ERROR: "Hệ thống chưa đọc được số dư. Hãy thử lại sau.",
 };
 
-export function typedErrorMessage(code: string): string | undefined {
+const preserveVietnameseCodes = new Set([
+  "VALIDATION_FAILED",
+  "AI_RUNTIME_INVALID_STATE",
+  "PRODUCT_NOT_FOUND",
+  "INTAKE_BUSY_TRY_AGAIN",
+]);
+
+export function typedErrorMessage(code: string, serverMessage = ""): string | undefined {
+  // Normalize decomposed accents too; ordinary ASCII letters do not identify Vietnamese copy.
+  if (
+    preserveVietnameseCodes.has(code) &&
+    /[đ\u0300\u0301\u0302\u0303\u0306\u0309\u031b\u0323]/iu.test(serverMessage.normalize("NFD"))
+  )
+    return serverMessage;
   return typedErrorMessages[code];
 }
 

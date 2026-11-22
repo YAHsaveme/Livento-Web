@@ -174,8 +174,8 @@ test("the script is written and approved on a draft with no avatar call", async 
   const { context, page } = await open({ script: "none" });
   await page.getByRole("button", { name: "Tôi tự viết kịch bản", exact: true }).waitFor();
   await page.getByRole("button", { name: "Tôi tự viết kịch bản", exact: true }).click();
-  await page.getByRole("button", { name: "Kiểm tra", exact: true }).click();
-  await page.getByRole("button", { name: "Duyệt", exact: true }).click();
+  await page.getByRole("button", { name: "Kiểm tra và duyệt", exact: true }).click();
+
   await page.getByText("Đã duyệt xong", { exact: true }).waitFor();
   assert.deepEqual(await calls(page), ["create-script", "review", "approve"]);
   await context.close();

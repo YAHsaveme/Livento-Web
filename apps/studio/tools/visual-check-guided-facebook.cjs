@@ -87,9 +87,9 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
             .click();
           await page
             .getByRole("region", { name: "Soạn kịch bản cho Người dẫn AI" })
-            .getByRole("button", { name: "Kiểm tra", exact: true })
+            .getByRole("button", { name: "Kiểm tra và duyệt", exact: true })
             .click();
-          await page.getByRole("button", { name: "Duyệt", exact: true }).click();
+
           assert.equal(
             await page.getByRole("button", { name: "Dùng cho phiên phát", exact: true }).count(),
             0,

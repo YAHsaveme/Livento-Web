@@ -104,9 +104,17 @@ test("refunded failure tells the owner no try was charged; old API without the f
   assert.match(partWorkflowFailure({ quota_refunded: true }), /không bị tính lượt/);
   const old = partWorkflowFailure({ error_code: "part_provider_unavailable" });
   assert.equal(old, partRepairMessage("part_provider_unavailable"));
-  assert.match(partRepairMessage("SCRIPT_PART_FAILURE_LIMIT"), /sửa tay.*hỗ trợ/);
+  assert.match(partRepairMessage("SCRIPT_PART_FAILURE_LIMIT"), /Phiên này.*sửa trực tiếp nội dung/);
   assert.match(
     partRepairMessage("SCRIPT_PART_FAILURE_LIMIT", "Bạn đã thử quá nhiều."),
-    /quá nhiều/,
+    /Phiên này.*sửa trực tiếp nội dung/,
+  );
+  assert.equal(
+    partWorkflowFailure({
+      error_code: "part_failure_limit",
+      quota_refunded: true,
+      message: "Phần này đã thử lại nhiều lần. Hãy liên hệ hỗ trợ.",
+    }),
+    "Phiên này đã thử tạo lại nhiều lần mà chưa được. Bạn có thể sửa trực tiếp nội dung.",
   );
 });

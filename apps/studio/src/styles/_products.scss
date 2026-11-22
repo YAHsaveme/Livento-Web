@@ -1026,3 +1026,20 @@ details.merchant-script-group > summary {
   font: inherit;
   cursor: pointer;
 }
+
+.merchant-script-warnings {
+  min-width: 0;
+  padding: 10px 12px;
+  color: var(--paper);
+  border: 1px solid #d98a00;
+  border-radius: 8px;
+  background: color-mix(in srgb, #f5a524 12%, transparent);
+  overflow-wrap: anywhere;
+  ul {
+    margin: 8px 0;
+    padding-left: 20px;
+  }
+  p {
+    margin: 8px 0 0;
+  }
+}
