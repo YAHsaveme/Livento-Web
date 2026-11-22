@@ -35,7 +35,14 @@ const initial = {
           id: `old-${id}`,
           display_text: `Nội dung ${id}`,
           spoken_text: `Nội dung ${id}`,
-          parts: [{ segment_index: 0, display_text: `Nội dung ${id}`, source: "llm" }],
+          parts: [
+            {
+              segment_index: 0,
+              display_text: `Nội dung ${id}`,
+              source: "llm",
+              brief: { purpose: "intro" },
+            },
+          ],
         },
         needs_attention_count: id === "a" ? 0 : 1,
         gate: { state: "passed", violations: [warning, { ...warning, segment_index: null }] },
@@ -50,10 +57,17 @@ function Fixture() {
   const [preparation, setPreparation] = useState(initial);
   const saved = useRef(initial);
   const [calls, setCalls] = useState<string[]>([]);
+  const [checkPending, setCheckPending] = useState(false);
+  const finishCheck = useRef<(() => void) | null>(null);
   const record = (call: string) => setCalls((current) => [...current, call]);
   return (
     <>
       <output aria-label="Thao tác kịch bản">{JSON.stringify(calls)}</output>
+      {checkPending && (
+        <button type="button" onClick={() => finishCheck.current?.()}>
+          Hoàn tất kiểm tra
+        </button>
+      )}
       <MerchantScriptReview
         tenantID="fixture"
         sessionID="review"
@@ -64,6 +78,7 @@ function Fixture() {
         busy={false}
         onCreate={noop}
         onGenerate={async () => false}
+        onRegeneratePart={async () => null}
         onCancelGenerate={noop}
         onResume={noop}
         onSaveDrafts={async (drafts) => {
@@ -80,7 +95,13 @@ function Fixture() {
         }}
         onSubmit={async () => {
           record("check");
-          await new Promise((resolve) => setTimeout(resolve, 50));
+          if (mode === "pending") {
+            await new Promise<void>((resolve) => {
+              finishCheck.current = resolve;
+              setCheckPending(true);
+            });
+            setCheckPending(false);
+          } else await new Promise((resolve) => setTimeout(resolve, 50));
           if (mode === "check-fail") return;
           const next = structuredClone(saved.current);
           for (const id of next.product_ids) {
@@ -88,13 +109,24 @@ function Fixture() {
             item.current_version_id = `checked-${id}`;
             item.current_version!.id = `checked-${id}`;
             item.state =
-              mode === "none" || (mode === "partial" && id === "b") ? "GATE_FAILED" : "REVIEWABLE";
+              mode === "none" || mode === "warnings-only" || (mode === "partial" && id === "b")
+                ? "GATE_FAILED"
+                : "REVIEWABLE";
+            if (mode === "blocked") item.current_version_id = "";
             if (item.state === "GATE_FAILED") {
               item.gate = {
                 state: "gate_failed",
                 violations: [
                   ...item.gate!.violations!,
-                  { message: "Too long", rule_id: "SPEECH_DURATION_SEGMENT", segment_index: 0 },
+                  ...(mode === "warnings-only"
+                    ? []
+                    : [
+                        {
+                          message: "Too long",
+                          rule_id: "SPEECH_DURATION_SEGMENT",
+                          segment_index: 0,
+                        },
+                      ]),
                 ],
               };
             }

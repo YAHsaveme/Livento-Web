@@ -157,7 +157,7 @@ server.stderr.on("data", (x) => (log += x));
           await blocks.first().locator("textarea").inputValue(),
           "Bản nháp cũ vẫn sửa được",
         );
-        // The review workflow uses fresh check results and never treats warnings as errors.
+        // The review workflow uses fresh results; warnings only block when the gate failed.
         const reviewCalls = async () =>
           JSON.parse(await page.getByLabel("Thao tác kịch bản").textContent());
         const reviewButton = () =>
@@ -173,6 +173,41 @@ server.stderr.on("data", (x) => (log += x));
             () => document.querySelector("textarea")?.value === "Nội dung a",
           );
         };
+        const noApprovalText =
+          "Chưa có sản phẩm nào qua kiểm tra. Sửa các phần báo đỏ rồi bấm lại.";
+        await openReview("pending");
+        await reviewButton().click();
+        await page.getByRole("button", { name: "Hoàn tất kiểm tra", exact: true }).waitFor();
+        assert.deepEqual(await reviewCalls(), ["check"]);
+        for (const textarea of await page.locator("textarea").all())
+          assert.equal(await textarea.evaluate((element) => element.readOnly), true);
+        for (const name of [
+          "Đưa phần này lên trên",
+          "Đưa phần này xuống dưới",
+          "Xóa phần",
+          "Thêm phần",
+          "Tạo lại phần này",
+        ]) {
+          const controls = page.getByRole("button", { name, exact: true });
+          assert.ok((await controls.count()) > 0, `${name} is present while checking`);
+          for (const control of await controls.all())
+            assert.equal(await control.isDisabled(), true);
+        }
+        // A dispatched paste must not bypass the read-only editor and split the pending snapshot.
+        await page
+          .locator("textarea")
+          .first()
+          .evaluate((element) => {
+            const clipboardData = new DataTransfer();
+            clipboardData.setData("text", "Phần mới\n\nPhần tiếp theo");
+            element.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true }));
+          });
+        assert.equal(await page.locator("textarea").count(), 2);
+        assert.equal(await page.locator("textarea").first().inputValue(), "Nội dung a");
+        await page.getByRole("button", { name: "Hoàn tất kiểm tra", exact: true }).click();
+        await page.getByText("Đã duyệt xong", { exact: true }).waitFor();
+        assert.deepEqual(await reviewCalls(), ["check", "approve:a,b:checked-a,checked-b"]);
+
         await openReview("warnings");
         await page.screenshot({
           path: path.join(output, `review-warnings-${theme}-${width}.png`),
@@ -194,6 +229,10 @@ server.stderr.on("data", (x) => (log += x));
         assert.match(
           await page.locator(".merchant-script-warnings").first().innerText(),
           /Nên xem lại.*Giá/s,
+        );
+        assert.match(
+          await page.locator(".merchant-script-warnings").first().innerText(),
+          /Bạn vẫn duyệt được/,
         );
         assert.match(
           await page.locator(".merchant-script-warnings").first().innerText(),
@@ -241,8 +280,14 @@ server.stderr.on("data", (x) => (log += x));
             await page.locator(".merchant-script-part-violations").first().innerText(),
             /Giá trong lời thoại/,
           );
+          const failedItem = page.locator(".merchant-script-item").nth(1);
+          assert.match(
+            await failedItem.locator(".merchant-script-warnings").first().innerText(),
+            /Nên xem lại/,
+          );
+          assert.doesNotMatch(await failedItem.innerText(), /Bạn vẫn duyệt được/);
         }
-        for (const mode of ["save-fail", "check-fail", "none"]) {
+        for (const mode of ["save-fail", "check-fail", "none", "warnings-only", "blocked"]) {
           await openReview(mode);
           await page.locator("textarea").first().fill("Bản chỉnh sửa cần giữ");
           await reviewButton().click();
@@ -260,10 +305,37 @@ server.stderr.on("data", (x) => (log += x));
             await page.locator("textarea").first().inputValue(),
             "Bản chỉnh sửa cần giữ",
           );
+          await page.getByRole("status").filter({ hasText: noApprovalText }).waitFor();
+          if (mode === "none" || mode === "warnings-only") {
+            assert.equal(
+              await page
+                .locator(".merchant-script-part-violations")
+                .first()
+                .evaluate((element) => element === document.activeElement),
+              true,
+            );
+            assert.doesNotMatch(
+              await page.locator(".merchant-script-item").first().innerText(),
+              /Bạn vẫn duyệt được/,
+            );
+          }
+          if (mode === "warnings-only") {
+            assert.equal(await page.locator(".merchant-script-warnings").count(), 0);
+            assert.match(
+              await page.locator(".merchant-script-part-violations").first().innerText(),
+              /Giá trong lời thoại/,
+            );
+          }
+          await page.locator("textarea").first().fill("Tiếp tục sửa nội dung");
+          assert.equal(await page.getByText(noApprovalText, { exact: true }).count(), 0);
+          await reviewButton().click();
+          await page.getByRole("status").filter({ hasText: noApprovalText }).waitFor();
+          await page.getByRole("button", { name: "Thêm phần", exact: true }).first().click();
+          assert.equal(await page.getByText(noApprovalText, { exact: true }).count(), 0);
         }
         assert.deepEqual(errors, []);
         console.log(
-          `PASS script blocks ${theme} ${width}: grouping, confirmation, manual/reorder/reload, failure, success, keyboard, overflow`,
+          `PASS script blocks ${theme} ${width}: grouping, confirmation, manual/reorder/reload, review locking, warnings, blocked review feedback/focus, failure, success, keyboard, overflow`,
         );
         await page.close();
       }

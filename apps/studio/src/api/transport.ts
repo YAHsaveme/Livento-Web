@@ -334,7 +334,10 @@ export class ApiTransport {
           const errorPayload = (await response.json()) as ApiEnvelope<unknown>;
           if (isEnvelope(errorPayload) && errorPayload.error) {
             code = errorPayload.error.code || code;
-            message = typedErrorMessage(code) || errorPayload.error.message || message;
+            message =
+              typedErrorMessage(code, errorPayload.error.message) ||
+              errorPayload.error.message ||
+              message;
             errorData = errorPayload.data;
             errorDetails = errorPayload.error;
           }
@@ -384,7 +387,7 @@ export class ApiTransport {
       if (isEnvelope(json)) {
         if (!json.success && json.error) {
           throw new ApiError(
-            typedErrorMessage(json.error.code) || json.error.message,
+            typedErrorMessage(json.error.code, json.error.message) || json.error.message,
             json.error.code,
             response.status,
           );

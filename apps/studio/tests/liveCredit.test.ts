@@ -336,10 +336,10 @@ test("prepare rejections map by API code to Vietnamese copy", () => {
 
 test("script and product error codes override English server messages", async () => {
   for (const [code, message] of [
-    ["VALIDATION_FAILED", "Thông tin chưa hợp lệ. Hãy kiểm tra lại sản phẩm và thử lại."],
+    ["VALIDATION_FAILED", "Thông tin gửi lên chưa hợp lệ. Kiểm tra lại rồi thử lại."],
     [
       "AI_RUNTIME_INVALID_STATE",
-      "Kịch bản đang ở trạng thái không cho thao tác này. Tải lại trang rồi thử lại.",
+      "Thao tác này chưa làm được ở trạng thái hiện tại. Tải lại trang rồi thử lại.",
     ],
     ["PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm. Hãy lưu sản phẩm trước rồi thử lại."],
     [
@@ -348,6 +348,8 @@ test("script and product error codes override English server messages", async ()
     ],
   ]) {
     assert.equal(typedErrorMessage(code), message);
+    assert.equal(typedErrorMessage(code, "English server detail"), message);
+    assert.equal(typedErrorMessage(code, ""), message);
     for (const status of [400, 200]) {
       reply(JSON.stringify({ success: false, error: { code, message: "English server detail" } }), {
         status,
@@ -357,6 +359,27 @@ test("script and product error codes override English server messages", async ()
         assert.equal(error.message, message);
         return true;
       });
+      for (const serverMessage of [
+        "Vui lòng kiểm tra lại thông tin phiên phát.",
+        "Vui lòng kiểm tra lại thông tin phiên phát.".normalize("NFD"),
+        "Đ",
+        "Ư",
+        "ấ",
+        "â",
+        "ă",
+        "ê",
+        "ô",
+      ]) {
+        assert.equal(typedErrorMessage(code, serverMessage), serverMessage);
+        reply(JSON.stringify({ success: false, error: { code, message: serverMessage } }), {
+          status,
+          headers: { "content-type": "application/json" },
+        });
+        await assert.rejects(client.getProduct("t", "p"), (error: Error) => {
+          assert.equal(error.message, serverMessage);
+          return true;
+        });
+      }
     }
   }
 });

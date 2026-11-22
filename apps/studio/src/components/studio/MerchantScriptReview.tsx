@@ -182,6 +182,18 @@ export function MerchantScriptReview({
   const [checking, setChecking] = useState(false);
   const checkingNow = useRef(false);
   const busy = externalBusy || checking;
+  const [reviewNotice, setReviewNotice] = useState(false);
+  const reviewSection = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!reviewNotice || checking) return;
+    const list = reviewSection.current?.querySelector<HTMLElement>(
+      ".merchant-script-part-violations",
+    );
+    if (!list) return;
+    list.closest("details")?.setAttribute("open", "");
+    list.focus();
+  }, [reviewNotice, checking]);
   const [parts, setParts] = useState<Record<string, ScriptBlock[]>>({});
   const [retryCounts, setRetryCounts] = useState<Record<string, number>>({});
   const [facts, setFacts] = useState<Record<string, Fact>>({});
@@ -223,6 +235,7 @@ export function MerchantScriptReview({
     setPartTarget("");
     setIntentFor("");
     setRewriting(false);
+    setReviewNotice(false);
     rewritingNow.current = false;
     // Product facts belong to the products, not to one preparation: they stay across a restart.
   }, [scope]);
@@ -698,10 +711,15 @@ export function MerchantScriptReview({
     )
       return;
     checkingNow.current = true;
+    setReviewNotice(false);
     setChecking(true);
     try {
       const refreshed = await check();
-      if (!refreshed || currentScope.current !== scope || refreshed.id !== preparation.id) return;
+      if (currentScope.current !== scope) return;
+      if (!refreshed || refreshed.id !== preparation.id) {
+        setReviewNotice(true);
+        return;
+      }
       // Plan against the response, not the preparation captured before saving/checking.
       const rest = planApproveRest(
         refreshed.product_ids.map((id) =>
@@ -713,7 +731,10 @@ export function MerchantScriptReview({
           ),
         ),
       );
-      if (rest.productIDs.length === 0 || rest.blocked !== null) return;
+      if (rest.productIDs.length === 0 || rest.blocked !== null) {
+        setReviewNotice(true);
+        return;
+      }
       if (
         rest.productIDs.length < refreshed.product_ids.length &&
         !window.confirm(approveRestConfirmText(rest))
@@ -726,6 +747,8 @@ export function MerchantScriptReview({
     }
   };
   const edit = (id: string, change: (current: ScriptBlock[]) => ScriptBlock[]) => {
+    if (busy || checkingNow.current) return;
+    setReviewNotice(false);
     touched.current.add(id);
     setParts((current) => {
       const changed = change(current[id]?.length ? current[id] : [{ text: "" }]);
@@ -742,8 +765,12 @@ export function MerchantScriptReview({
 
   return (
     <section
+      ref={reviewSection}
       className="studio-content-summary merchant-script"
       aria-label="Soạn kịch bản cho Người dẫn AI"
+      onClickCapture={(event) => {
+        if ((event.target as HTMLElement).closest("button, summary")) setReviewNotice(false);
+      }}
     >
       <strong>Kịch bản cho Người dẫn AI</strong>
       {progress?.remaining_generations !== undefined && (
@@ -859,8 +886,13 @@ export function MerchantScriptReview({
         const violations = item?.gate?.violations || [];
         const list = parts[productID]?.length ? parts[productID] : [{ text: "" }];
         const findings = splitGateViolations(violations);
-        const failedViolations = state === "GATE_FAILED" ? findings.errors : [];
-        const warnings = state === "REVIEWABLE" || state === "GATE_FAILED" ? findings.warnings : [];
+        const warningsBlock = state === "GATE_FAILED" && findings.errors.length === 0;
+        const failedViolations =
+          state === "GATE_FAILED" ? (warningsBlock ? findings.warnings : findings.errors) : [];
+        const warnings =
+          state === "REVIEWABLE" || (state === "GATE_FAILED" && !warningsBlock)
+            ? findings.warnings
+            : [];
         const partWarnings = (block: ScriptBlock) =>
           block.segmentIndex === undefined
             ? []
@@ -889,7 +921,9 @@ export function MerchantScriptReview({
                   );
                 })}
               </ul>
-              <p>Bạn vẫn duyệt được. Hãy chắc thông tin này đúng với sản phẩm.</p>
+              {state === "REVIEWABLE" && (
+                <p>Bạn vẫn duyệt được. Hãy chắc thông tin này đúng với sản phẩm.</p>
+              )}
             </div>
           );
         const partViolations = (block: ScriptBlock) =>
@@ -994,6 +1028,10 @@ export function MerchantScriptReview({
                     });
                   }}
                   onPaste={(event) => {
+                    if (locked || checkingNow.current) {
+                      event.preventDefault();
+                      return;
+                    }
                     const box = event.currentTarget;
                     const result = pasteIntoBlocks(
                       list,
@@ -1010,24 +1048,33 @@ export function MerchantScriptReview({
                   aria-busy={targetBusy || undefined}
                   aria-describedby={localViolations.length > 0 ? violationID : undefined}
                   disabled={locked}
+                  readOnly={busy}
                 />
               </label>
               {localViolations.length > 0 && (
-                <ul className="merchant-script-part-violations" role="alert" id={violationID}>
-                  {localViolations.map((violation, index) => {
-                    const view = gateViolationView(violation);
-                    return (
-                      <li key={index}>
-                        {view.text}
-                        {view.snippet && (
-                          <span className="merchant-script-violation-snippet">
-                            Đoạn bị báo: <q>{view.snippet}</q>
-                          </span>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+                <>
+                  {warningsBlock && <b>Nên xem lại</b>}
+                  <ul
+                    className="merchant-script-part-violations"
+                    role="alert"
+                    id={violationID}
+                    tabIndex={-1}
+                  >
+                    {localViolations.map((violation, index) => {
+                      const view = gateViolationView(violation);
+                      return (
+                        <li key={index}>
+                          {view.text}
+                          {view.snippet && (
+                            <span className="merchant-script-violation-snippet">
+                              Đoạn bị báo: <q>{view.snippet}</q>
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </>
               )}
               {warningNote(partWarnings(block))}
               {retries >= 3 && stillFlagged && (
@@ -1141,6 +1188,7 @@ export function MerchantScriptReview({
                   </button>
                   <button
                     type="button"
+                    disabled={locked}
                     onClick={() => {
                       setIntentFor("");
                       setPartNotice("");
@@ -1194,10 +1242,11 @@ export function MerchantScriptReview({
             ) : (
               clearIdx.map((index) => renderPart(list[index], index))
             )}
-            {!locked && list.length < MAX_PARTS && (
+            {canOperate && state !== "APPROVED" && list.length < MAX_PARTS && (
               <button
                 type="button"
                 className="studio-secondary-button"
+                disabled={locked}
                 onClick={() =>
                   edit(productID, (current) => [...current, { text: "", key: newLocalKey() }])
                 }
@@ -1220,11 +1269,12 @@ export function MerchantScriptReview({
             )}
             {generalViolations.length > 0 && (
               <div>
-                <p>Lỗi chung của sản phẩm</p>
+                <p>{warningsBlock ? "Nên xem lại" : "Lỗi chung của sản phẩm"}</p>
                 <ul
-                  className="merchant-script-violations"
+                  className="merchant-script-violations merchant-script-part-violations"
                   role="alert"
                   id={`violations-${productID}`}
+                  tabIndex={-1}
                 >
                   {generalViolations.map((violation, index) => (
                     <li key={index}>{gateViolationView(violation).text}</li>
@@ -1236,6 +1286,11 @@ export function MerchantScriptReview({
           </div>
         );
       })}
+      {reviewNotice && (
+        <p className="merchant-script-next" role="status" aria-live="polite">
+          Chưa có sản phẩm nào qua kiểm tra. Sửa các phần báo đỏ rồi bấm lại.
+        </p>
+      )}
       <div className="studio-step-footer">
         <button
           type="button"
