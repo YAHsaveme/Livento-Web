@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   gateViolationView,
+  splitGateViolations,
   scriptGateMessage,
 } from "../src/features/studio-actions/scriptGateMessages.ts";
 
@@ -82,4 +83,23 @@ test("writer-side codes read as plain Vietnamese, never as the raw code", () => 
 
 test("a name from the object prototype is not taken for a rule code", () => {
   assert.match(scriptGateMessage("constructor"), /Lời thoại chưa đạt một kiểm tra/);
+});
+
+test("warnings are separated from errors and missing severity remains an error", () => {
+  const legacy = { message: "Legacy finding", rule_id: "CLAIM_PRICE" };
+  const error = { message: "Error", severity: "error" as const };
+  const warning = {
+    message: "Warning '299.000d'",
+    rule_id: "CLAIM_PRICE",
+    severity: "warning" as const,
+  };
+  assert.deepEqual(splitGateViolations([legacy, warning, error]), {
+    errors: [legacy, error],
+    warnings: [warning],
+  });
+  assert.deepEqual(splitGateViolations([]), { errors: [], warnings: [] });
+  assert.deepEqual(gateViolationView(warning), {
+    text: scriptGateMessage("CLAIM_PRICE"),
+    snippet: "299.000d",
+  });
 });

@@ -26,7 +26,10 @@ import type {
 } from "../../types";
 import { StatusPill } from "../common";
 import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
-import { gateViolationView } from "../../features/studio-actions/scriptGateMessages";
+import {
+  gateViolationView,
+  splitGateViolations,
+} from "../../features/studio-actions/scriptGateMessages";
 import { PART_REPAIR_FAILED } from "../../features/studio-actions/partRepairMessages";
 import {
   BULK_APPROVE_LABEL,
@@ -134,7 +137,7 @@ export function MerchantScriptReview({
   hasRuntime,
   blockReason,
   canOperate,
-  busy,
+  busy: externalBusy,
   onCreate,
   onGenerate,
   onRegeneratePart,
@@ -172,10 +175,13 @@ export function MerchantScriptReview({
   onCancelGenerate: () => Promise<void>;
   onResume: (onProgress: (generation: ScriptGeneration) => void) => Promise<void>;
   onSaveDrafts: (drafts: MerchantDraftInput[]) => Promise<boolean>;
-  onSubmit: (productIDs: string[]) => Promise<void>;
+  onSubmit: (productIDs: string[]) => Promise<MerchantPreparation | null | void>;
   onApprove: (productIDs: string[], versionIDs: Record<string, string>) => Promise<void>;
   onBind: () => Promise<void>;
 }) {
+  const [checking, setChecking] = useState(false);
+  const checkingNow = useRef(false);
+  const busy = externalBusy || checking;
   const [parts, setParts] = useState<Record<string, ScriptBlock[]>>({});
   const [retryCounts, setRetryCounts] = useState<Record<string, number>>({});
   const [facts, setFacts] = useState<Record<string, Fact>>({});
@@ -644,9 +650,12 @@ export function MerchantScriptReview({
   );
   // Only when the server tells where each part came from can "no warning" be trusted.
   const bulk = statusOn ? planBulkApprove(approvalInfo) : null;
-  const rest = planApproveRest(approvalInfo);
   const canBulkApprove = Boolean(
-    bulk && bulk.productIDs.length > 0 && bulk.heldProducts > 0 && !allApproved,
+    bulk &&
+    bulk.productIDs.length > 0 &&
+    bulk.heldProducts > 0 &&
+    !allApproved &&
+    !openIDs.every((id) => preparation.items[id]?.state === "REVIEWABLE"),
   );
   const nextStep = allApproved
     ? hasRuntime
@@ -655,10 +664,10 @@ export function MerchantScriptReview({
     : empty.length > 0
       ? "Có sản phẩm chưa có lời. Bấm “AI soạn kịch bản” hoặc tự viết bên dưới."
       : dirty
-        ? "Bạn vừa sửa. Bấm “Kiểm tra” để lưu và kiểm tra lại."
+        ? "Bạn vừa sửa. Bấm “Kiểm tra và duyệt” để lưu, kiểm tra và duyệt."
         : reviewable.length === productIDs.length
-          ? "Đã qua kiểm tra. Đọc lại rồi bấm “Duyệt”."
-          : "Đọc từng phần, sửa nếu muốn, rồi bấm “Kiểm tra”.";
+          ? "Đã qua kiểm tra. Đọc lại rồi bấm “Kiểm tra và duyệt”."
+          : "Đọc từng phần, sửa nếu muốn, rồi bấm “Kiểm tra và duyệt”.";
   const save = (changed: MerchantDraftInput[]) => {
     for (const draft of changed)
       sent.current[draft.product_id] = {
@@ -674,7 +683,47 @@ export function MerchantScriptReview({
     );
     const saved = changed.length === 0 || (await save(changed));
     if (saved) openIDs.forEach((id) => removeScriptDraft(scope, id));
-    if (saved) await onSubmit(openIDs);
+    if (!saved || currentScope.current !== scope) return;
+    return onSubmit(openIDs);
+  };
+  const checkAndApprove = async () => {
+    if (
+      checkingNow.current ||
+      busy ||
+      rewriting ||
+      !canOperate ||
+      allApproved ||
+      empty.length > 0 ||
+      openIDs.length === 0
+    )
+      return;
+    checkingNow.current = true;
+    setChecking(true);
+    try {
+      const refreshed = await check();
+      if (!refreshed || currentScope.current !== scope || refreshed.id !== preparation.id) return;
+      // Plan against the response, not the preparation captured before saving/checking.
+      const rest = planApproveRest(
+        refreshed.product_ids.map((id) =>
+          bulkProductFor(
+            id,
+            refreshed.items[id],
+            false,
+            splitParts(refreshed.items[id]?.current_version?.display_text || "").length,
+          ),
+        ),
+      );
+      if (rest.productIDs.length === 0 || rest.blocked !== null) return;
+      if (
+        rest.productIDs.length < refreshed.product_ids.length &&
+        !window.confirm(approveRestConfirmText(rest))
+      )
+        return;
+      await onApprove(rest.productIDs, rest.versionIDs);
+    } finally {
+      checkingNow.current = false;
+      setChecking(false);
+    }
   };
   const edit = (id: string, change: (current: ScriptBlock[]) => ScriptBlock[]) => {
     touched.current.add(id);
@@ -763,18 +812,15 @@ export function MerchantScriptReview({
           thứ tự.
         </li>
         <li>
-          Bấm <b>Kiểm tra</b> để lưu và soát độ dài, lặp từ, mâu thuẫn, giá so với dữ liệu đã duyệt.
-          Máy có thể sót, nên hãy tự đọc lại.
+          Khi đồng ý với nội dung, bấm <b>Kiểm tra và duyệt</b> để lưu, soát độ dài, lặp từ, mâu
+          thuẫn, giá so với dữ liệu đã duyệt và duyệt sản phẩm qua kiểm tra. Máy có thể sót, nên hãy
+          tự đọc lại.
         </li>
-        <li>
-          Bấm <b>Duyệt</b> khi đồng ý
-          {hasRuntime ? (
-            <>
-              , rồi <b>Dùng cho phiên phát</b>
-            </>
-          ) : null}
-          .
-        </li>
+        {hasRuntime && (
+          <li>
+            Sau khi duyệt, bấm <b>Dùng cho phiên phát</b>.
+          </li>
+        )}
       </ol>
       {approved.length === 0 && (
         <div className="studio-step-footer">
@@ -812,7 +858,40 @@ export function MerchantScriptReview({
         const fact = facts[productID];
         const violations = item?.gate?.violations || [];
         const list = parts[productID]?.length ? parts[productID] : [{ text: "" }];
-        const failedViolations = state === "GATE_FAILED" ? violations : [];
+        const findings = splitGateViolations(violations);
+        const failedViolations = state === "GATE_FAILED" ? findings.errors : [];
+        const warnings = state === "REVIEWABLE" || state === "GATE_FAILED" ? findings.warnings : [];
+        const partWarnings = (block: ScriptBlock) =>
+          block.segmentIndex === undefined
+            ? []
+            : warnings.filter((violation) => violation.segment_index === block.segmentIndex);
+        const generalWarnings = warnings.filter(
+          (violation) =>
+            violation.segment_index == null ||
+            !list.some((block) => block.segmentIndex === violation.segment_index),
+        );
+        const warningNote = (entries: typeof warnings) =>
+          entries.length > 0 && (
+            <div className="merchant-script-warnings" role="status">
+              <b>Nên xem lại</b>
+              <ul>
+                {entries.map((violation, index) => {
+                  const view = gateViolationView(violation);
+                  return (
+                    <li key={index}>
+                      {view.text}
+                      {view.snippet && (
+                        <span className="merchant-script-violation-snippet">
+                          Đoạn bị báo: <q>{view.snippet}</q>
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p>Bạn vẫn duyệt được. Hãy chắc thông tin này đúng với sản phẩm.</p>
+            </div>
+          );
         const partViolations = (block: ScriptBlock) =>
           block.segmentIndex === undefined
             ? []
@@ -950,10 +1029,11 @@ export function MerchantScriptReview({
                   })}
                 </ul>
               )}
+              {warningNote(partWarnings(block))}
               {retries >= 3 && stillFlagged && (
                 <p className="merchant-script-part-retry" role="status">
                   Bạn đã tạo lại phần này {retries} lần mà chưa đạt. Hãy tự sửa trực tiếp trong
-                  khung này (xóa hoặc viết lại câu bị báo), rồi bấm Kiểm tra.
+                  khung này (xóa hoặc viết lại câu bị báo), rồi bấm Kiểm tra và duyệt.
                 </p>
               )}
               {partTarget === `${productID}:${block.segmentIndex}` && partNotice && (
@@ -1152,6 +1232,7 @@ export function MerchantScriptReview({
                 </ul>
               </div>
             )}
+            {warningNote(generalWarnings)}
           </div>
         );
       })}
@@ -1172,32 +1253,18 @@ export function MerchantScriptReview({
         </button>
         <button
           type="button"
-          className="studio-secondary-button"
-          onClick={() => void check()}
-          disabled={!canOperate || busy || rewriting || allApproved || empty.length > 0}
-        >
-          Kiểm tra
-        </button>
-        <button
-          type="button"
-          className="studio-secondary-button"
-          onClick={() => {
-            if (
-              rest.productIDs.length < productIDs.length &&
-              !window.confirm(approveRestConfirmText(rest))
-            )
-              return;
-            void onApprove(rest.productIDs, rest.versionIDs);
-          }}
+          className="studio-primary-button"
+          onClick={() => void checkAndApprove()}
           disabled={
             !canOperate ||
             busy ||
             rewriting ||
-            rest.productIDs.length === 0 ||
-            rest.blocked !== null
+            allApproved ||
+            empty.length > 0 ||
+            openIDs.length === 0
           }
         >
-          Duyệt
+          Kiểm tra và duyệt
         </button>
         {canBulkApprove && bulk && (
           <button

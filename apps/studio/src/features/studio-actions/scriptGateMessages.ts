@@ -42,3 +42,13 @@ export function gateViolationView(violation: { message?: string; rule_id?: strin
     snippet: characters.length > 120 ? `${characters.slice(0, 119).join("")}…` : quoted || null,
   };
 }
+
+// Older Runtime responses omit severity: those findings remain blocking errors.
+export function splitGateViolations<T extends { message?: string; severity?: "error" | "warning" }>(
+  violations: T[],
+): { errors: T[]; warnings: T[] } {
+  return {
+    errors: violations.filter((violation) => violation.severity !== "warning"),
+    warnings: violations.filter((violation) => violation.severity === "warning"),
+  };
+}

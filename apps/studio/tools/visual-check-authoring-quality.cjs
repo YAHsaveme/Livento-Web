@@ -21,7 +21,7 @@ const root=createRoot(document.getElementById('fixture'));
 const progress={status:'idle',total:1,done:0,products:[],remaining_generations:which==='quota'?0:3,generation_limit:3,remaining_part_generations:10,part_generation_limit:10,target_duration_s:360};
 function Review(){
  const [preparation,setPreparation]=React.useState(prep());
- return React.createElement(MerchantScriptReview,{tenantID:'t',sessionID:'s1',preparation,runtimeActive:true,canOperate:true,busy:false,onCreate:noop,onGenerate:async()=>false,onCancelGenerate:noop,onResume:async(cb)=>cb(progress),onRegeneratePart:async()=>{if(which==='part-fail')return null;const next=prep(repaired);next.items.p1.current_version_id='v2';next.items.p1.current_version.id='v2';setPreparation(next);return next;},onSaveDrafts:async(drafts)=>{window.savedDraftCount=(window.savedDraftCount||0)+drafts.length;if(drafts.length){const next=prep(repaired);next.items.p1.current_version.parts=[];setPreparation(next);}return true;},onSubmit:async()=>{window.checked=true;setPreparation(p=>({...p}));},onApprove:noop,onBind:noop});
+ return React.createElement(MerchantScriptReview,{tenantID:'t',sessionID:'s1',preparation,runtimeActive:true,canOperate:true,busy:false,onCreate:noop,onGenerate:async()=>false,onCancelGenerate:noop,onResume:async(cb)=>cb(progress),onRegeneratePart:async()=>{if(which==='part-fail')return null;const next=prep(repaired);next.items.p1.current_version_id='v2';next.items.p1.current_version.id='v2';setPreparation(next);return next;},onSaveDrafts:async(drafts)=>{window.savedDraftCount=(window.savedDraftCount||0)+drafts.length;if(drafts.length){const next=prep(repaired);next.items.p1.current_version.parts=[];setPreparation(next);}return true;},onSubmit:async()=>{window.checked=true;setPreparation(p=>({...p}));return preparation;},onApprove:noop,onBind:noop});
 }
 root.render(which==='admin'?React.createElement('div',{className:'platform-admin'},React.createElement(AuthoringSettingsView,{token:'',mock:true})):React.createElement(Review));
 </script></body></html>`;
@@ -77,7 +77,7 @@ root.render(which==='admin'?React.createElement('div',{className:'platform-admin
               ),
             );
             if (which === "repair") {
-              await page.getByRole("button", { name: "Kiểm tra", exact: true }).click();
+              await page.getByRole("button", { name: "Kiểm tra và duyệt", exact: true }).click();
               await page.waitForFunction(() => window.checked === true);
               assert.equal(
                 await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).isDisabled(),

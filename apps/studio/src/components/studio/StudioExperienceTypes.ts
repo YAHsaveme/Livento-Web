@@ -149,7 +149,7 @@ export type StudioExperienceProps = {
   onCancelMerchantScript: () => Promise<void>;
   onResumeMerchantScript: (onProgress: (generation: ScriptGeneration) => void) => Promise<void>;
   onSaveMerchantPreparationDrafts: (drafts: MerchantDraftInput[]) => Promise<boolean>;
-  onSubmitMerchantPreparation: (productIDs: string[]) => Promise<void>;
+  onSubmitMerchantPreparation: (productIDs: string[]) => Promise<MerchantPreparation | null | void>;
   onApproveMerchantPreparation: (
     productIDs: string[],
     versionIDs: Record<string, string>,

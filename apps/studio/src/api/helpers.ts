@@ -44,7 +44,11 @@ const typedErrorMessages: Record<string, string> = {
     "Sản phẩm này đang được dùng trong một phiên đã bắt đầu chuẩn bị nội dung nên chưa sửa được. Hãy kết thúc phiên đó hoặc tạo phiên mới.",
   PRODUCT_CLAIM_STALE: "Nội dung vừa được thay đổi ở nơi khác. Hãy tải lại rồi đọc và duyệt lại.",
   PRODUCT_INVALID: "Thông tin sản phẩm chưa hợp lệ. Hãy kiểm tra tên, giá và tồn kho.",
-  PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm hoặc phiên này.",
+  PRODUCT_NOT_FOUND: "Không tìm thấy sản phẩm. Hãy lưu sản phẩm trước rồi thử lại.",
+  VALIDATION_FAILED: "Thông tin chưa hợp lệ. Hãy kiểm tra lại sản phẩm và thử lại.",
+  AI_RUNTIME_INVALID_STATE:
+    "Kịch bản đang ở trạng thái không cho thao tác này. Tải lại trang rồi thử lại.",
+  INTAKE_BUSY_TRY_AGAIN: "Hệ thống đang tách thông tin của sản phẩm này. Đợi một lát rồi thử lại.",
   PRODUCT_FAILED: "Hệ thống chưa lưu được sản phẩm. Hãy thử lại sau.",
   ENTITLEMENT_EXHAUSTED: "Bạn đã hết phút live. Mua thêm gói để chuẩn bị phiên.",
   PREPARE_LIMIT_REACHED:

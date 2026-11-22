@@ -277,5 +277,8 @@ test("regenerateReason never shows negative tries and locks on the failure limit
   const { regenerateReason } = await import("../src/features/studio-actions/scriptPartStatus.ts");
   const base = { canOperate: true, approved: false, rewriting: false, busy: false };
   assert.match(regenerateReason({ ...base, remaining: -2, limit: 10 }), /hết lượt.*0\/10/);
-  assert.match(regenerateReason({ ...base, remaining: 5, failureLimit: true }), /liên hệ hỗ trợ/);
+  assert.match(
+    regenerateReason({ ...base, remaining: 5, failureLimit: true }),
+    /Phiên này.*sửa trực tiếp nội dung/,
+  );
 });

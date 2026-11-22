@@ -563,7 +563,12 @@ export interface MerchantPreparationItem {
   needs_attention_part_ids?: string[];
   gate?: {
     state: "passed" | "gate_failed";
-    violations?: Array<{ message: string; rule_id?: string; segment_index?: number | null }>;
+    violations?: Array<{
+      message: string;
+      rule_id?: string;
+      segment_index?: number | null;
+      severity?: "error" | "warning";
+    }>;
   } | null;
 }
 

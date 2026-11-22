@@ -636,7 +636,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       const failed = generation.products.filter((item) => item.state === "failed");
       throw new Error(
         failed.length > 0
-          ? `Chưa hoàn thành ${failed.length} sản phẩm${failed[0].message ? `: ${failed[0].message}` : ""}. Các phần đã tạo vẫn được giữ. Bạn có thể dùng “Soạn lại phần này” cho phần cần sửa nếu còn lượt.`
+          ? `Chưa hoàn thành ${failed.length} sản phẩm${failed[0].message ? `: ${failed[0].message}` : ""}. Các phần đã tạo vẫn được giữ. Bạn có thể dùng “Tạo lại phần này” cho phần cần sửa nếu còn lượt.`
           : "AI chưa soạn xong kịch bản. Bạn bấm “AI soạn kịch bản” lại hoặc tự viết.",
       );
     }
@@ -827,7 +827,7 @@ export function createRuntimeActions(context: RuntimeContext) {
   }
 
   async function submitMerchantPreparation(productIDs: string[]) {
-    await runAction(
+    return runAction(
       "merchant-preparation-review",
       "Kiểm tra kịch bản theo dữ kiện đã duyệt",
       () => api.submitMerchantPreparation(activeTenantID, selectedStream.id, productIDs),

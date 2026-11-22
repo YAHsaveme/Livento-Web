@@ -333,3 +333,30 @@ test("prepare rejections map by API code to Vietnamese copy", () => {
   assert.match(typedErrorMessage("ENTITLEMENT_EXHAUSTED") || "", /hết phút live/);
   assert.match(typedErrorMessage("PREPARE_LIMIT_REACHED") || "", /3 phiên/);
 });
+
+test("script and product error codes override English server messages", async () => {
+  for (const [code, message] of [
+    ["VALIDATION_FAILED", "Thông tin chưa hợp lệ. Hãy kiểm tra lại sản phẩm và thử lại."],
+    [
+      "AI_RUNTIME_INVALID_STATE",
+      "Kịch bản đang ở trạng thái không cho thao tác này. Tải lại trang rồi thử lại.",
+    ],
+    ["PRODUCT_NOT_FOUND", "Không tìm thấy sản phẩm. Hãy lưu sản phẩm trước rồi thử lại."],
+    [
+      "INTAKE_BUSY_TRY_AGAIN",
+      "Hệ thống đang tách thông tin của sản phẩm này. Đợi một lát rồi thử lại.",
+    ],
+  ]) {
+    assert.equal(typedErrorMessage(code), message);
+    for (const status of [400, 200]) {
+      reply(JSON.stringify({ success: false, error: { code, message: "English server detail" } }), {
+        status,
+        headers: { "content-type": "application/json" },
+      });
+      await assert.rejects(client.getProduct("t", "p"), (error: Error) => {
+        assert.equal(error.message, message);
+        return true;
+      });
+    }
+  }
+});
