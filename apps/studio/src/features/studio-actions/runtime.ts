@@ -4,6 +4,8 @@ import { partRepairKey, finishPartRepair } from "./pendingPartRepair";
 import { partErrorCode, partRepairMessage, partWorkflowFailure } from "./partRepairMessages";
 import { saveScriptDrafts } from "./draftSave";
 import { carriedDrafts } from "./merchantScriptDraft";
+import { writeScriptDraft } from "./scriptDraftStorage";
+import { splitParts } from "./scriptParts";
 import type { ActionFx, RunActionOptions } from "./runAction";
 import { api, ApiError } from "../../api";
 import type {
@@ -574,29 +576,37 @@ export function createRuntimeActions(context: RuntimeContext) {
     );
   }
 
-  // keepDrafts: start a fresh preparation on the current prices and products but put the written text
+  // keepDrafts: start a fresh preparation on the current prices and products but put the saved text
   // back, so a price change after approval is not a dead end. Every product must be approved again.
   async function createMerchantPreparation(keepDrafts = false) {
     const tenantID = activeTenantID,
-      sessionID = selectedStream.id;
+      sessionID = selectedStream.id,
+      storageTenantID = selectedStream.tenant_id; // the review screen keys its drafts on the stream's tenant
     await runAction(
       "merchant-preparation-create",
-      "Chuẩn bị dữ kiện sản phẩm để rà soát",
+      keepDrafts ? "Cập nhật kịch bản theo giá mới" : "Chuẩn bị dữ kiện sản phẩm để rà soát",
       async (fx) => {
         const previous = keepDrafts ? await api.getMerchantPreparation(tenantID, sessionID) : null;
         const created = await api.createMerchantPreparation(tenantID, sessionID);
         const drafts = previous ? carriedDrafts(previous, created) : [];
         if (drafts.length === 0) return created;
-        if (fx.current()) applyMerchantPreparation(created);
-        const save = () => api.saveMerchantPreparationDrafts(tenantID, sessionID, drafts);
-        // The old text lives only in `previous` now, so one quiet retry before giving up on it.
-        return save()
-          .catch(save)
-          .catch(() => {
-            throw new Error(
-              "Đã cập nhật giá và sản phẩm mới nhưng chưa chép lại được nội dung cũ. Hãy viết lại hoặc dùng “AI soạn kịch bản”.",
+        try {
+          return await api.saveMerchantPreparationDrafts(tenantID, sessionID, drafts);
+        } catch {
+          // The old text now lives only here: park it as unsaved drafts of the new set (same key the
+          // review screen restores from), so the owner sees it and can save it instead of losing it.
+          for (const draft of drafts)
+            writeScriptDraft(
+              `${storageTenantID}:${sessionID}:${created.id}`,
+              draft.product_id,
+              "",
+              splitParts(draft.display_text),
             );
-          });
+          if (fx.current()) applyMerchantPreparation(created);
+          throw new Error(
+            "Đã lấy giá và sản phẩm mới. Nội dung cũ đang hiện lại nhưng chưa lưu, hãy bấm “Lưu bản nháp”.",
+          );
+        }
       },
       applyMerchantPreparation,
     );

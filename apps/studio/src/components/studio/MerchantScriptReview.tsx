@@ -1359,20 +1359,22 @@ export function MerchantScriptReview({
           )
         )}
       </div>
-      {/* After a price or product change the script no longer matches; this keeps the written text,
-          picks up the new facts and asks for approval again (the gate catches an old price). */}
+      {/* After a price or product change the script no longer matches; this keeps the saved text,
+          picks up the new facts and asks for approval again (the gate catches an old price as an error).
+          An earlier binding stays on the old set until the new one is approved and bound, as with restart. */}
       <button
         type="button"
         className="studio-secondary-button merchant-script-restart"
         onClick={() => {
           if (
             window.confirm(
-              "Cập nhật kịch bản theo giá và sản phẩm mới nhất? Nội dung đã viết được giữ lại, bạn cần kiểm tra và duyệt lại từng sản phẩm.",
+              "Cập nhật kịch bản theo giá và sản phẩm mới nhất? Nội dung đã lưu được giữ lại, bạn cần kiểm tra và duyệt lại từng sản phẩm.",
             )
           )
             void onCreate(true);
         }}
-        disabled={!canOperate || busy || rewriting}
+        disabled={!canOperate || busy || rewriting || dirty}
+        title={dirty ? "Hãy lưu bản nháp trước khi cập nhật." : undefined}
       >
         Cập nhật theo giá mới
       </button>
