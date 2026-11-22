@@ -158,7 +158,7 @@ export function StudioProjectEditor({
   onPrepareCatalog: () => Promise<void>;
   merchantPreparation: MerchantPreparation | null;
   merchantPreparationBinding: AIRuntimeScriptSetBindingResponse | null;
-  onCreateMerchantPreparation: () => Promise<void>;
+  onCreateMerchantPreparation: (keepDrafts?: boolean) => Promise<void>;
   onRegenerateMerchantPart: (
     productID: string,
     segmentIndex: number,

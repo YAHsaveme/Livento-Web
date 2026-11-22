@@ -69,7 +69,7 @@ test("API SCRIPT_ codes and job codes map to short, specific messages", async ()
   assert.equal(partErrorCode("API_ERROR", "part_brief_unavailable: x"), "part_brief_unavailable");
   assert.equal(
     partRepairMessage("SCRIPT_PART_FACTS_CHANGED"),
-    "Thông tin sản phẩm đã đổi. Hãy cập nhật kịch bản trước khi tạo lại phần này.",
+    "Thông tin sản phẩm đã đổi. Bấm “Cập nhật theo giá mới” ở cuối trang trước khi tạo lại phần này.",
   );
   assert.equal(
     partRepairMessage("SCRIPT_STALE_REVISION"),

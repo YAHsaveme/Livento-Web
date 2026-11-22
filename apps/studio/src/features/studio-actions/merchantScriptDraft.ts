@@ -1,4 +1,4 @@
-import type { MerchantPreparationItem } from "../../types";
+import type { MerchantPreparation, MerchantPreparationItem } from "../../types";
 
 // Words a shop owner sees for the state of one product's script.
 export const scriptStateLabels: Record<MerchantPreparationItem["state"], string> = {
@@ -25,3 +25,16 @@ export const scriptStateTones: Record<
   GENERATING: "info",
   FAILED: "danger",
 };
+
+// Text to put back after a fresh preparation picks up new prices or products: the old draft of every
+// product still on the list. Only the display text travels, so the spoken text is rebuilt and the gate
+// re-checks it against the new facts (an old price is caught there, not carried into the live).
+export function carriedDrafts(
+  previous: MerchantPreparation,
+  fresh: MerchantPreparation,
+): Array<{ product_id: string; display_text: string }> {
+  return fresh.product_ids.flatMap((productID) => {
+    const text = previous.items[productID]?.current_version?.display_text?.trim();
+    return text ? [{ product_id: productID, display_text: text }] : [];
+  });
+}

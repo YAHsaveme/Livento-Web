@@ -40,7 +40,7 @@ export const CONNECT_PHASE_LABELS: Record<ConnectPhase, string> = {
 export const CONNECT_BUTTON_LABEL = "Kết nối avatar";
 export const CONNECT_KEPT_NOTE = "Kịch bản của bạn vẫn được giữ, bạn không phải soạn lại.";
 export const FACTS_CHANGED_MESSAGE =
-  "Sản phẩm, giá hoặc khuyến mãi đã đổi sau khi soạn kịch bản. Hãy sinh lại phần đã đổi ở bước Nội dung rồi duyệt lại.";
+  "Sản phẩm, giá hoặc khuyến mãi đã đổi sau khi soạn kịch bản. Ở bước Nội dung, bấm “Cập nhật theo giá mới” rồi duyệt lại.";
 const FACTS_CHANGED_CODE = "merchant_facts_changed";
 const SCRIPT_CODES = new Set(["script_missing", "script_not_approved"]);
 const STARTED_STATUSES = ["preparing", "ready", "live", "paused"];
