@@ -845,6 +845,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             stream={selectedStream}
             onManageProducts={props.onOpenProducts}
             hosts={props.hosts}
+            avatarCatalog={props.avatarCatalog}
             hostID={activeHost.id}
             hostName={castDisplayName}
             mediaLibrary={props.mediaLibrary}

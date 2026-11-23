@@ -158,6 +158,16 @@ export function continueBlockedReason(input: {
   return null;
 }
 
+/** The thumbnail of the look a host was given in the session cast, for drawing it on the stage before the live video exists. */
+export function hostPreviewImage(
+  cast: StreamCastMember[] | undefined,
+  hostID: string,
+  catalog: AvatarCatalogItem[],
+): string | undefined {
+  const lookID = cast?.find((member) => member.ai_host_id === hostID)?.avatar_catalog_id;
+  return lookID ? catalog.find((item) => item.id === lookID)?.thumbnail_url : undefined;
+}
+
 /** Every selected KOL has its own avatar; otherwise the session cannot be created from this step. */
 export function castHasDistinctAvatars(hostIDs: string[], choices: AvatarChoices): boolean {
   const ids = hostIDs.map((hostID) => choices[hostID]?.avatar_catalog_id ?? "");

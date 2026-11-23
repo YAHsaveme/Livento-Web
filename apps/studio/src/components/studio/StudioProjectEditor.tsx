@@ -35,6 +35,7 @@ import {
 import type {
   AIHost,
   AIRuntimeCatalogPreparation,
+  AvatarCatalogItem,
   AIRuntimeHealth,
   Artifact,
   MerchantDraftInput,
@@ -49,6 +50,7 @@ import type {
   TTSVoiceProfile,
 } from "../../types";
 import { api } from "../../api";
+import { hostPreviewImage } from "../../features/avatar-picker/logic";
 import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
 import { NO_SELLABLE_PRODUCTS_MESSAGE } from "../../features/products/productFields";
 import { channelStepHidden } from "../../features/studio-actions/guidedStep";
@@ -82,6 +84,7 @@ type PreviewHost = { id: string; name: string; portrait?: string };
 export function StudioProjectEditor({
   stream,
   hosts,
+  avatarCatalog,
   hostID,
   hostName,
   mediaLibrary,
@@ -126,6 +129,8 @@ export function StudioProjectEditor({
   onManageProducts: () => void;
   stream: StreamSession;
   hosts: AIHost[];
+  // The look catalog: the stage draws each host with the look it was given.
+  avatarCatalog?: AvatarCatalogItem[];
   hostID: string;
   hostName: string;
   mediaLibrary: Artifact[];
@@ -296,10 +301,13 @@ export function StudioProjectEditor({
       return {
         id,
         name: host?.name || (index === 0 ? hostName : `Người dẫn AI ${index + 1}`),
-        portrait: id === "host-mai-001" ? grahamPortrait : undefined,
+        portrait:
+          id === "host-mai-001"
+            ? grahamPortrait
+            : hostPreviewImage(stream.cast, id, avatarCatalog ?? []),
       };
     });
-  }, [hostID, hostName, hosts, stream.cast]);
+  }, [avatarCatalog, hostID, hostName, hosts, stream.cast]);
 
   async function importFile(file?: File) {
     if (!file) return;

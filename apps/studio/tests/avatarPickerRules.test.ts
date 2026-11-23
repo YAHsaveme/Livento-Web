@@ -6,6 +6,7 @@ import {
   continueBlockedReason,
   defaultVoiceLabel,
   effectiveChoices,
+  hostPreviewImage,
   suggestedVoiceName,
   takenByOthers,
   voiceInUseLabel,
@@ -161,4 +162,54 @@ test("an empty host list, a loading or failed catalog and a busy save have their
   assert.equal(continueBlockedReason({ ...ready, hostCount: 0, selectedCount: 0 }), null);
   assert.equal(continueBlockedReason({ ...ready, catalogReady: false }), null);
   assert.equal(continueBlockedReason({ ...ready, busy: true }), null);
+});
+
+// The stage editor draws the look the shop chose for the host, not just its initials.
+const looks = parseAvatarCatalog({
+  avatars: [
+    {
+      id: "look-a",
+      slug: "look-a",
+      display_name: "Một",
+      gender: "female",
+      language: "vi",
+      sample_line: "Chào.",
+      tier: "standard",
+      eligible: true,
+      thumbnail_url: "https://cdn.example/a.jpg",
+    },
+    {
+      id: "look-b",
+      slug: "look-b",
+      display_name: "Hai",
+      gender: "male",
+      language: "vi",
+      sample_line: "Chào.",
+      tier: "standard",
+      eligible: true,
+    },
+  ],
+});
+const cast = [
+  { ai_host_id: "h1", position: 1, avatar_catalog_id: "look-a" },
+  { ai_host_id: "h2", position: 2, avatar_catalog_id: "look-b" },
+  { ai_host_id: "h3", position: 3 },
+];
+
+test("a host is shown with the thumbnail of the look it was given", () => {
+  assert.equal(hostPreviewImage(cast, "h1", looks), "https://cdn.example/a.jpg");
+});
+
+test("a look without a thumbnail, no look, an unknown host or no cast gives no image", () => {
+  assert.equal(hostPreviewImage(cast, "h2", looks), undefined);
+  assert.equal(hostPreviewImage(cast, "h3", looks), undefined);
+  assert.equal(hostPreviewImage(cast, "zz", looks), undefined);
+  assert.equal(hostPreviewImage(undefined, "h1", looks), undefined);
+});
+
+test("a look that is not in the catalog any more gives no image", () => {
+  assert.equal(
+    hostPreviewImage([{ ai_host_id: "h1", position: 1, avatar_catalog_id: "gone" }], "h1", looks),
+    undefined,
+  );
 });

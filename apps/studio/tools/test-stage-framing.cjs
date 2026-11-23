@@ -26,6 +26,25 @@ swap(
   "api.updateSessionAsset=async(_t,_s,att,playback)=>{if(window.fixtureFail)",
   "api.updateSessionAsset=async(_t,_s,att,playback)=>{window.fixtureStarts=(window.fixtureStarts||0)+1;if(window.fixtureGate)await window.fixtureGate;if(window.fixtureFail)",
 );
+// A real host (not the built-in demo one, which carries its own portrait): realHost renames it, and
+// hostThumb gives the look chosen for it (cast.avatar_catalog_id = av-1) a thumbnail.
+const HOST = "host-real-1";
+swap(
+  "listAIHosts:data.aiHosts,listAIConfigs:data.aiConfigs",
+  `listAIHosts:(fx.realHost?data.aiHosts.map(h=>h.id===data.aiHosts[0].id?{...h,id:'${HOST}'}:h):data.aiHosts),listAIConfigs:(fx.realHost?data.aiConfigs.map(c=>c.ai_host_id===data.aiHosts[0].id?{...c,ai_host_id:'${HOST}'}:c):data.aiConfigs)`,
+);
+swap(
+  "metadata:{ai_host_ids:[data.aiHosts[0].id]",
+  `metadata:{ai_host_ids:[(fx.realHost?'${HOST}':data.aiHosts[0].id)]`,
+);
+swap(
+  "cast:[{ai_host_id:data.aiHosts[0].id,",
+  `cast:[{ai_host_id:(fx.realHost?'${HOST}':data.aiHosts[0].id),`,
+);
+swap(
+  "eligible:true,suggested_voice_id:'vo-1'}],listLiveKitEgress",
+  "eligible:true,suggested_voice_id:'vo-1',...(fx.hostThumb?{thumbnail_url:fx.hostThumb}:{})}],listLiveKitEgress",
+);
 swap(
   "if(fx.flatOverlay) window.fixtureAssets.push(",
   "if(fx.background) window.fixtureAssets.push(attachment('att-bg','m1','background',{autoplay:true,...(fx.background.fit?{fit:fx.background.fit}:{})}));\nif(fx.flatOverlay) window.fixtureAssets.push(",

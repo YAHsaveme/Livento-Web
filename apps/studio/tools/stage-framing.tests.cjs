@@ -367,6 +367,34 @@ test("a picture's rotation key does nothing while the background is selected", a
   assert.equal(count, 0);
 });
 
+// The host on the stage ------------------------------------------------------------------------------
+
+const LOOK = svgUrl2(100, 100, '<rect width="100" height="100" fill="#00ff00"/>');
+
+test("the host on the stage is drawn with the look chosen for it", async () => {
+  const shown = await withEditor({ realHost: true, hostThumb: LOOK }, {}, async (page) => {
+    await page.locator(".stage-editor-avatar").waitFor();
+    return {
+      src: await page.locator(".stage-editor-avatar img").getAttribute("src"),
+      initials: await page.locator(".stage-editor-avatar span").count(),
+    };
+  });
+  assert.equal(shown.src, LOOK);
+  assert.equal(shown.initials, 0);
+});
+
+test("a look without a thumbnail leaves the host's initials on the stage", async () => {
+  const shown = await withEditor({ realHost: true }, {}, async (page) => {
+    await page.locator(".stage-editor-avatar").waitFor();
+    return {
+      images: await page.locator(".stage-editor-avatar img").count(),
+      initials: await page.locator(".stage-editor-avatar span").innerText(),
+    };
+  });
+  assert.equal(shown.images, 0);
+  assert.match(shown.initials, /\S/);
+});
+
 // Edits made while a save is outstanding ------------------------------------------------------------
 
 const holdSaves = (page) =>
