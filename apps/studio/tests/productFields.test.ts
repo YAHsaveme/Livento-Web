@@ -440,3 +440,12 @@ test("promotionDateProblem asks for an end date on new offer lines only", () => 
     "",
   );
 });
+
+test("hasPromoDate accepts dates before giá and excludes common price fractions", () => {
+  assert.equal(hasPromoDate("Đến 30/11 giá chỉ còn 199k"), true);
+  assert.equal(hasPromoDate("Đến 1/2/2027 giá chỉ còn 199k"), true);
+  assert.equal(hasPromoDate("Đến 2/4 giá chỉ còn 199k"), true);
+  for (const fraction of ["1/2", "1/3", "2/3", "1/4", "3/4"]) {
+    assert.equal(hasPromoDate(`Mua với ${fraction} giá`), false, fraction);
+  }
+});

@@ -26,8 +26,8 @@ export const RISK_FLAGS = [
 export const RISK_CONFIRM_SENTENCE =
   "Tôi xác nhận thông tin này đúng sự thật và tôi chịu trách nhiệm khi người dẫn AI nói nó trong live.";
 export const NAME_HINT = "Có tên riêng không thấy trong văn bản gốc, hãy kiểm tra.";
-// The Runtime thinks the fact describes another product (e.g. a whole price list was pasted): it starts
-// unticked. Ticking it confirms this flag for the save; other risk flags still need their checkbox.
+// Facts that may describe another product start unticked. Ticking one includes it in the save.
+// The marker stays in the panel so the API can still check the wording for risk.
 export const OTHER_PRODUCT_FLAG = "other_product";
 export const OTHER_PRODUCT_LABEL = "Có vẻ là thông tin của sản phẩm khác";
 export const OWNER_LABEL = "Bạn tự sửa/thêm";
@@ -259,8 +259,8 @@ export function buildCommitBody(rows: IntakeRow[]): { facts: CommitFact[] } {
         type: r.type,
         text: r.text.trim(),
         origin: rowOrigin(r),
-        flags: normalizeFlags(r.flags),
-        confirmed_risk: isRisky(r.flags) ? r.confirmed : isOtherProduct(r.flags),
+        flags: normalizeFlags(r.flags).filter((flag) => flag !== OTHER_PRODUCT_FLAG),
+        confirmed_risk: isRisky(r.flags) && r.confirmed,
       })),
   };
 }

@@ -512,7 +512,7 @@ test("the product editor keeps one key while a new product is saved (no remount,
   assert.match(intake, /if \(before === "" && productID !== ""\) return;/);
 });
 
-test("ticking an other_product row confirms it in the request body", () => {
+test("ticking an other_product row includes it with no API risk confirmation", () => {
   const [row] = initialRows([fact({ flags: ["other_product"] })]);
   assert.equal(row.checked, false);
   assert.equal(isRisky(row.flags), false);
@@ -526,11 +526,52 @@ test("ticking an other_product row confirms it in the request body", () => {
         type: row.type,
         text: row.text,
         origin: "extracted",
-        flags: ["other_product"],
-        confirmed_risk: true,
+        flags: [],
+        confirmed_risk: false,
       },
     ],
   });
+});
+
+test("the server's wording warning still applies to a ticked other_product row", async () => {
+  const [row] = initialRows([fact({ text: "Chữa khỏi tiểu đường", flags: ["other_product"] })]);
+  const { facts } = buildCommitBody([applyRowChange(row, { checked: true })]);
+  const warning = Object.assign(new Error("Câu có cụm “chữa khỏi”."), {
+    code: "CLAIM_RISK_CONFIRMATION_REQUIRED",
+    status: 409,
+    details: { indexes: [0] },
+  });
+  const sent: boolean[] = [];
+  const result = {
+    created: [{ id: "claim", type: row.type, text: row.text }],
+    skipped_duplicates: 0,
+  };
+  const transport = {
+    request: async (_path: string, { body }: { body: { facts: typeof facts } }) => {
+      const [submitted] = body.facts;
+      assert.deepEqual(submitted.flags, []);
+      sent.push(submitted.confirmed_risk);
+      if (!submitted.confirmed_risk) throw warning;
+      return result;
+    },
+  };
+  const api = createProductIntakeApi(transport as never);
+  const send = (confirmed: boolean, error?: unknown) =>
+    api.commitProductIntake("t", "p", confirmed ? confirmCommitRisk(facts, error) : facts);
+
+  await assert.rejects(
+    withRiskConfirmation(send, () => false),
+    warning,
+  );
+  assert.deepEqual(sent, [false]);
+
+  sent.length = 0;
+  const saved = await withRiskConfirmation(send, (message) => {
+    assert.match(message, /chữa khỏi/);
+    return true;
+  });
+  assert.deepEqual(saved.value.created, result.created);
+  assert.deepEqual(sent, [false, true]);
 });
 
 test("an other_product row with a health flag still requires the risk checkbox", () => {
@@ -541,7 +582,9 @@ test("an other_product row with a health flag still requires the risk checkbox",
 
   const confirmed = applyRowChange(ticked, { confirmed: true });
   assert.equal(validateRows([confirmed], 0).ok, true);
-  assert.equal(buildCommitBody([confirmed]).facts[0].confirmed_risk, true);
+  const [submitted] = buildCommitBody([confirmed]).facts;
+  assert.deepEqual(submitted.flags, ["health"]);
+  assert.equal(submitted.confirmed_risk, true);
 });
 
 test("a ticked offer (promotion or time_limited) must carry its end date", () => {

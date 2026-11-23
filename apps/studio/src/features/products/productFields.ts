@@ -471,9 +471,12 @@ function parseProductAmount(s: string): number | null {
 
 export const PROMO_DATE_HINT = "Ghi rõ ưu đãi đến ngày nào (ví dụ: đến 30/11)";
 export function hasPromoDate(text: string): boolean {
+  // Common fractions followed by "giá" describe a price reduction.
   const dates = text
     .normalize("NFC")
-    .matchAll(/(?:^|[^\d/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/]|\s*giá(?!\p{L}))/giu);
+    .matchAll(
+      /(?:^|[^\d/])(?!(?:1\/[2-4]|2\/3|3\/4)\s*giá(?!\p{L}))(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/])/giu,
+    );
   for (const [, rawDay, rawMonth, year] of dates) {
     // A bare "24/7" describes around-the-clock availability.
     if (!year && rawDay === "24" && rawMonth === "7") continue;
