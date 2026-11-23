@@ -111,8 +111,18 @@ test("hero autoplays muted only when allowed, idle and visible; story plays with
   assert.match(media, /onPlaying=\{\(\) => setPlaying\(true\)\}/);
 });
 
-test("the film is letterboxed, never cropped, and phones keep a 16:9 story frame", () => {
+test("hero is a full-bleed cover video; only the story player is letterboxed", () => {
+  // Hero: the poster and the loop both fill the whole hero (cover), edge to edge.
   assert.match(
+    styles,
+    /\.cinematic-hero \.cinematic-media__poster,\s*\.cinematic-hero \.cinematic-media__video--demo\s*{[^}]*object-fit:\s*cover/s,
+  );
+  // Story: the full-length film is never cropped.
+  assert.match(
+    styles,
+    /\.host-stage__cinematic \.cinematic-media__video--demo\s*{[^}]*object-fit:\s*contain/s,
+  );
+  assert.doesNotMatch(
     styles,
     /\.cinematic-media--demo \.cinematic-media__poster,\s*\.cinematic-media--demo \.cinematic-media__video--demo\s*{[^}]*object-fit:\s*contain/s,
   );
@@ -120,20 +130,24 @@ test("the film is letterboxed, never cropped, and phones keep a 16:9 story frame
   assert.match(styles, /\.hero-film-link/);
 });
 
-test("the hero film never sits behind the headline: right half on wide screens, 16:9 band when stacked", () => {
-  const layout = styles.slice(styles.indexOf("// DEMO SAAS carries its own centered typography"));
-  assert.match(layout, /@media \(min-width: 1024px\)[\s\S]*inset:\s*50% 0 auto 48%/);
-  assert.match(layout, /mask-composite:\s*intersect/);
-  assert.match(
-    layout,
-    /@media \(max-width: 1023px\) and \(min-height: 501px\), \(max-width: 639px\)/,
-  );
-  assert.match(layout, /padding-top:\s*calc\(100vw \* 9 \/ 16\)/);
-  assert.match(layout, /aspect-ratio:\s*16 \/ 9/);
+test("the hero keeps the film behind the copy: no boxed half, no band above the copy, text-safe veil", () => {
+  assert.doesNotMatch(styles, /inset:\s*50% 0 auto 48%/);
+  assert.doesNotMatch(styles, /padding-top:\s*calc\(100vw \* 9 \/ 16\)/);
+  assert.doesNotMatch(styles, /mask-composite/);
+  assert.doesNotMatch(styles, /\.cinematic-hero \.cinematic-hero__veil\s*{[^}]*display:\s*none/s);
+  const media =
+    styles.match(/\.cinematic-hero__media,\s*\.cinematic-hero__veil\s*{([^}]*)}/s)?.[1] ?? "";
+  assert.match(media, /position:\s*absolute/);
+  assert.match(media, /inset:\s*0/);
+  // The hero is at least a full viewport tall so the film truly fills the first screen.
+  assert.match(styles, /\.cinematic-hero\s*{[^}]*min-height:\s*(?:calc\(100svh - 80px\)|100svh)/s);
+  // Phones get a dedicated veil (the 16:9 source is cropped to portrait) and an object-position.
   assert.match(
     styles,
-    /\.cinematic-home \.host-stage__film-note\s*{[^}]*color:\s*var\(--lv-mist\)/s,
+    /@media \(max-width: 767px\)[\s\S]*\.cinematic-hero \.cinematic-media__video--demo[\s\S]*object-position/,
   );
+  assert.match(styles, /\.cinematic-hero__veil[\s\S]*linear-gradient/);
+  assert.match(styles, /\.cinematic-hero__copy\s*{[^}]*text-shadow:/s);
 });
 
 test("deployment copies public media and the CSP allows same-origin video", () => {

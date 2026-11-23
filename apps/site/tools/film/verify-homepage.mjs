@@ -36,7 +36,14 @@ const expect = (condition, message) => {
 };
 
 const viewports = [
+  { name: "desktop-1920x1080", viewport: { width: 1920, height: 1080 }, isMobile: false },
   { name: "desktop-1440x900", viewport: { width: 1440, height: 900 }, isMobile: false },
+  {
+    name: "tablet-768x1024",
+    viewport: { width: 768, height: 1024 },
+    isMobile: true,
+    hasTouch: true,
+  },
   { name: "mobile-390x844", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
   { name: "mobile-375x812", viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true },
 ];
@@ -68,7 +75,107 @@ async function sample(page, selector, ms = 3000) {
   const first = await read();
   await page.waitForTimeout(ms);
   const last = await read();
-  return { first, last, advanced: Boolean(first && last && last.currentTime > first.currentTime + 1) };
+  return {
+    first,
+    last,
+    advanced: Boolean(first && last && last.currentTime > first.currentTime + 1),
+  };
+}
+
+// Full-bleed geometry: the playing video must cover the whole hero, behind readable, clickable copy.
+async function heroGeometry(page, name) {
+  const g = await page.evaluate(() => {
+    const box = (el) => {
+      const r = el.getBoundingClientRect();
+      return {
+        x: r.left,
+        y: r.top + scrollY,
+        w: r.width,
+        h: r.height,
+        right: r.right,
+        bottom: r.bottom + scrollY,
+      };
+    };
+    const hero = document.querySelector(".cinematic-hero");
+    const media = document.querySelector(".cinematic-hero__media");
+    const video = media.querySelector("video");
+    const poster = media.querySelector("img");
+    const header = document.querySelector("header");
+    const h1 = hero.querySelector("h1");
+    const ctas = [...hero.querySelectorAll(".hero-actions a")];
+    const heroBox = box(hero);
+    const videoBox = box(video);
+    const overlapW = Math.max(
+      0,
+      Math.min(heroBox.right, videoBox.right) - Math.max(heroBox.x, videoBox.x),
+    );
+    const overlapH = Math.max(
+      0,
+      Math.min(heroBox.bottom, videoBox.bottom) - Math.max(heroBox.y, videoBox.y),
+    );
+    const rects = ctas.map((a) => a.getBoundingClientRect());
+    const clickable = ctas.map((a) => {
+      const r = a.getBoundingClientRect();
+      const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return top === a || a.contains(top);
+    });
+    let overlapping = false;
+    for (let i = 0; i < rects.length; i++)
+      for (let j = i + 1; j < rects.length; j++) {
+        const a = rects[i],
+          b = rects[j];
+        if (
+          a.left < b.right - 1 &&
+          b.left < a.right - 1 &&
+          a.top < b.bottom - 1 &&
+          b.top < a.bottom - 1
+        )
+          overlapping = true;
+      }
+    const h1Box = box(h1);
+    return {
+      viewport: { w: innerWidth, h: innerHeight },
+      hero: heroBox,
+      video: videoBox,
+      coverage: (overlapW * overlapH) / (heroBox.w * heroBox.h),
+      videoFit: getComputedStyle(video).objectFit,
+      posterFit: poster ? getComputedStyle(poster).objectFit : null,
+      heroToViewportHeight: heroBox.h / innerHeight,
+      headerBottom: header ? header.getBoundingClientRect().bottom : 0,
+      heroTop: heroBox.y,
+      h1Inside:
+        h1Box.x >= heroBox.x &&
+        h1Box.right <= heroBox.right + 1 &&
+        h1Box.y >= heroBox.y &&
+        h1Box.bottom <= heroBox.bottom,
+      ctaClickable: clickable,
+      ctaOverlap: overlapping,
+      ctaCount: ctas.length,
+      zOrder: getComputedStyle(media).zIndex,
+    };
+  });
+  expect(
+    g.coverage > 0.995,
+    name + ": video covers only " + (g.coverage * 100).toFixed(1) + "% of the hero",
+  );
+  expect(
+    g.video.w >= g.hero.w - 1 && g.video.h >= g.hero.h - 1,
+    name + ": video box smaller than hero",
+  );
+  expect(g.videoFit === "cover", name + ": hero video object-fit " + g.videoFit);
+  expect(g.posterFit === "cover", name + ": hero poster object-fit " + g.posterFit);
+  expect(g.heroTop >= g.headerBottom - 1, name + ": hero starts under the header");
+  expect(g.h1Inside, name + ": headline leaves the hero");
+  expect(
+    g.ctaCount >= 2 && g.ctaClickable.every(Boolean),
+    name + ": a CTA is covered or not clickable",
+  );
+  expect(!g.ctaOverlap, name + ": CTAs overlap");
+  expect(
+    g.heroToViewportHeight >= 0.85,
+    name + ": hero shorter than the first screen (" + g.heroToViewportHeight.toFixed(2) + ")",
+  );
+  return g;
 }
 
 async function playbackRun({ name, viewport, isMobile, hasTouch }, browser) {
@@ -80,7 +187,10 @@ async function playbackRun({ name, viewport, isMobile, hasTouch }, browser) {
   expect(!OLD_FILM.test(html), `${name}: HTML mentions a historical film`);
 
   // Hero loop: wait for real playback, then watch it advance.
-  await page.waitForSelector(".cinematic-hero__media video", { state: "attached", timeout: 25_000 });
+  await page.waitForSelector(".cinematic-hero__media video", {
+    state: "attached",
+    timeout: 25_000,
+  });
   await page.waitForFunction(
     () => {
       const node = document.querySelector(".cinematic-hero__media video");
@@ -92,17 +202,31 @@ async function playbackRun({ name, viewport, isMobile, hasTouch }, browser) {
   const hero = await sample(page, ".cinematic-hero__media video");
   expect(hero.advanced, `${name}: hero video did not advance`);
   expect(hero.last.muted, `${name}: hero video is not muted`);
-  expect(hero.last.videoWidth === 1920 && hero.last.videoHeight === 1080, `${name}: hero is not 1920x1080`);
-  expect(hero.last.currentSrc.endsWith("livento-demo-saas-homepage.mp4"), `${name}: hero src ${hero.last.currentSrc}`);
+  expect(
+    hero.last.videoWidth === 1920 && hero.last.videoHeight === 1080,
+    `${name}: hero is not 1920x1080`,
+  );
+  expect(
+    hero.last.currentSrc.endsWith("livento-demo-saas-homepage.mp4"),
+    `${name}: hero src ${hero.last.currentSrc}`,
+  );
   await page.waitForTimeout(600);
+  const geometry = await heroGeometry(page, name);
   await page.screenshot({ path: path.join(out, `${name}-hero.png`) });
 
   // The served bytes are the committed manifest bytes.
-  const served = await page.request.get(`${base}/assets/livento/film/livento-demo-saas-homepage.mp4`);
+  const served = await page.request.get(
+    `${base}/assets/livento/film/livento-demo-saas-homepage.mp4`,
+  );
   const servedBody = await served.body();
   expect(sha(servedBody) === manifest.video.sha256, `${name}: served MP4 hash differs`);
-  const servedPoster = await page.request.get(`${base}/assets/livento/film/livento-demo-saas-poster.webp`);
-  expect(sha(await servedPoster.body()) === manifest.poster.sha256, `${name}: served poster hash differs`);
+  const servedPoster = await page.request.get(
+    `${base}/assets/livento/film/livento-demo-saas-poster.webp`,
+  );
+  expect(
+    sha(await servedPoster.body()) === manifest.poster.sha256,
+    `${name}: served poster hash differs`,
+  );
   const headers = served.headers();
 
   // Story: reach the real button with the keyboard, start with Enter, expect sound.
@@ -124,9 +248,28 @@ async function playbackRun({ name, viewport, isMobile, hasTouch }, browser) {
   const story = await sample(page, ".host-stage__cinematic video");
   expect(story.advanced, `${name}: story video did not advance`);
   expect(story.last.muted === false && story.last.volume > 0, `${name}: story audio is muted`);
-  const heroPaused = await page.evaluate(() => document.querySelector(".cinematic-hero__media video")?.paused);
+  const heroPaused = await page.evaluate(
+    () => document.querySelector(".cinematic-hero__media video")?.paused,
+  );
   expect(heroPaused === true, `${name}: hero kept playing while the story played`);
-  const controls = await page.evaluate(() => document.querySelector(".host-stage__cinematic video")?.controls);
+  const storyGeometry = await page.evaluate(() => {
+    const v = document.querySelector(".host-stage__cinematic video");
+    const screen = document.querySelector(".host-stage__screen").getBoundingClientRect();
+    return {
+      fit: getComputedStyle(v).objectFit,
+      ratio: screen.width / screen.height,
+      w: screen.width,
+      h: screen.height,
+    };
+  });
+  expect(storyGeometry.fit === "contain", name + ": story is not letterboxed (contain)");
+  expect(
+    Math.abs(storyGeometry.ratio - 16 / 9) < 0.02,
+    name + ": story frame is not 16:9 (" + storyGeometry.ratio.toFixed(3) + ")",
+  );
+  const controls = await page.evaluate(
+    () => document.querySelector(".host-stage__cinematic video")?.controls,
+  );
   expect(controls === true, `${name}: native controls missing after start`);
   await page.screenshot({ path: path.join(out, `${name}-story-playing.png`) });
 
@@ -138,11 +281,19 @@ async function playbackRun({ name, viewport, isMobile, hasTouch }, browser) {
   return {
     name,
     hero,
+    geometry,
+    storyGeometry,
     story,
     heroPausedWhileStoryPlays: heroPaused,
     overflow,
     mp4Requests: mp4Requests.length,
-    served: { bytes: servedBody.length, status: served.status(), contentType: headers["content-type"], acceptRanges: headers["accept-ranges"], cacheControl: headers["cache-control"] },
+    served: {
+      bytes: servedBody.length,
+      status: served.status(),
+      contentType: headers["content-type"],
+      acceptRanges: headers["accept-ranges"],
+      cacheControl: headers["cache-control"],
+    },
   };
 }
 
@@ -159,7 +310,9 @@ async function staticOnly(browser, label, options, init) {
   const heroVideos = await page.locator(".cinematic-hero__media video").count();
   const posters = await page.locator(".cinematic-hero__media .cinematic-media__poster").count();
   const posterLoaded = await page.evaluate(
-    () => document.querySelector(".cinematic-hero__media img")?.complete && document.querySelector(".cinematic-hero__media img")?.naturalWidth > 0,
+    () =>
+      document.querySelector(".cinematic-hero__media img")?.complete &&
+      document.querySelector(".cinematic-hero__media img")?.naturalWidth > 0,
   );
   await page.screenshot({ path: path.join(out, `${label}.png`) });
   await context.close();
@@ -186,13 +339,26 @@ async function missingRun(browser) {
   expect(videos === 0, "missing: a <video> exists");
   expect(placeholder === 2, `missing: placeholders ${placeholder}`);
   expect(/đang được cập nhật/.test(text), "missing: placeholder text absent");
-  expect(!OLD_FILM.test(html) && !requests.some((url) => OLD_FILM.test(url) || /\.(mp4|webm)/.test(url)), "missing: old/any film referenced");
-  return { videos, placeholder, text, filmRequests: requests.filter((url) => /\.(mp4|webm)|livento-film/.test(url)) };
+  expect(
+    !OLD_FILM.test(html) && !requests.some((url) => OLD_FILM.test(url) || /\.(mp4|webm)/.test(url)),
+    "missing: old/any film referenced",
+  );
+  return {
+    videos,
+    placeholder,
+    text,
+    filmRequests: requests.filter((url) => /\.(mp4|webm)|livento-film/.test(url)),
+  };
 }
 
 const browser = await chromium.launch({ channel });
 try {
-  const report = { base, channel, browserVersion: browser.version(), checkedAt: new Date().toISOString() };
+  const report = {
+    base,
+    channel,
+    browserVersion: browser.version(),
+    checkedAt: new Date().toISOString(),
+  };
   if (expectMissing) report.missing = await missingRun(browser);
   else {
     report.results = [];
@@ -200,13 +366,24 @@ try {
     report.fallbacks = [
       await staticOnly(browser, "reduced-motion-desktop", { reducedMotion: "reduce" }),
       await staticOnly(browser, "save-data-desktop", {}, () =>
-        Object.defineProperty(Navigator.prototype, "connection", { get: () => ({ saveData: true }), configurable: true }),
+        Object.defineProperty(Navigator.prototype, "connection", {
+          get: () => ({ saveData: true }),
+          configurable: true,
+        }),
       ),
-      await staticOnly(browser, "reduced-motion-mobile-375", { reducedMotion: "reduce", viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true }),
+      await staticOnly(browser, "reduced-motion-mobile-375", {
+        reducedMotion: "reduce",
+        viewport: { width: 375, height: 812 },
+        isMobile: true,
+        hasTouch: true,
+      }),
     ];
   }
   report.failures = failures;
-  writeFileSync(path.join(out, expectMissing ? "verify-missing.json" : "verify-homepage.json"), `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync(
+    path.join(out, expectMissing ? "verify-missing.json" : "verify-homepage.json"),
+    `${JSON.stringify(report, null, 2)}\n`,
+  );
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   if (failures.length) process.exitCode = 1;
 } finally {
