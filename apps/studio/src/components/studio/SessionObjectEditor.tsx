@@ -90,6 +90,10 @@ import { useDebouncedFlush } from "./useDebouncedFlush";
 
 const NUDGE_SAVE_DELAY_MS = 500;
 const HISTORY_LIMIT = 50;
+// Steps (arrow, zoom, rotate presses) kept while a save is outstanding; more than a held key could
+// produce in a slow save is not worth replaying.
+const WAITING_STEPS_LIMIT = 200;
+const SAVE_FAILED_NOTICE = "Chưa lưu được, khung giữ nguyên như trước. Hãy thử lại.";
 
 // What is saved for one object: a placement (null = its default) or, for the background, a fit.
 type Snapshot = { object: StageObject | null; fit: FrameFit | null };
@@ -180,8 +184,12 @@ export function SessionObjectEditor({
     past: [],
     future: [],
   });
+  const [notice, setNotice] = useState("");
   const draftsRef = useRef(drafts);
   const pendingNudge = useRef<string | null>(null);
+  const savingNow = useRef(false);
+  const lastSaveFailed = useRef(false);
+  const waiting = useRef<{ id: string; next: (entry: EditorObject) => StageChange | null }[]>([]);
   const singleHost = hostCount <= 1;
   const studioEditable = canOperate && projectEditable && singleHost;
   const units = frameSize(canvasFormat);
@@ -265,11 +273,24 @@ export function SessionObjectEditor({
     setDrafts(next);
   }, []);
 
+  // `savingNow` is the synchronous twin of `saving`: a key pressed in the same tick a save starts
+  // must already see it. A save that comes back false (the action has shown its own error toast)
+  // is remembered so the steps that waited behind it are not applied to the old picture.
   async function withSaving<T>(action: () => Promise<T>) {
+    savingNow.current = true;
     setSaving(true);
+    setNotice("");
     try {
-      return await action();
+      const result = await action();
+      lastSaveFailed.current = result === false;
+      if (result === false) setNotice(SAVE_FAILED_NOTICE);
+      return result;
+    } catch (error) {
+      lastSaveFailed.current = true;
+      setNotice(SAVE_FAILED_NOTICE);
+      throw error;
     } finally {
+      savingNow.current = false;
       setSaving(false);
     }
   }
@@ -358,19 +379,49 @@ export function SessionObjectEditor({
     if (id && draft) void commit(id, draft);
   }, NUDGE_SAVE_DELAY_MS);
 
-  // A small change that waits for more of the same before it is saved as one step.
+  // The saved state of one object with its draft on top, read now (not at the last render) so
+  // several steps applied in the same tick add up.
+  function currentEntry(id: string) {
+    const entry = baseRef.current.find((item) => item.id === id);
+    return entry ? applyDraft(entry, draftsRef.current[id]) : undefined;
+  }
+
+  // A small change that waits for more of the same before it is saved as one step. A step that
+  // arrives while a save is outstanding, or while another object's change is waiting to be saved,
+  // is not dropped: it waits in order and is applied to the saved result once that is settled.
   function stepChange(id: string, next: (entry: EditorObject) => StageChange | null) {
-    const entry = objectsRef.current.find((item) => item.id === id);
-    if (saving || cropping || !entry?.editable) return;
-    // Another object's change is still waiting to be saved: ignore until it is.
-    if (pendingNudge.current && pendingNudge.current !== id) return;
+    const entry = currentEntry(id);
+    if (cropping || !entry?.editable) return;
+    if (savingNow.current || (pendingNudge.current && pendingNudge.current !== id)) {
+      if (waiting.current.length < WAITING_STEPS_LIMIT) waiting.current.push({ id, next });
+      return;
+    }
     const change = next(entry);
     if (!change) return;
     pendingNudge.current = id;
     setNudging(true);
+    setNotice("");
     setDraft(id, change);
     nudgeSave.schedule();
   }
+  const stepChangeRef = useRef(stepChange);
+  stepChangeRef.current = stepChange;
+
+  // Once nothing is being saved or waiting to be saved, the steps that queued up go in. If the save
+  // they waited behind failed, they are dropped (the picture is back as it was) and the user is told.
+  useEffect(() => {
+    if (saving || nudging) return;
+    const steps = waiting.current;
+    waiting.current = [];
+    const failed = lastSaveFailed.current;
+    lastSaveFailed.current = false;
+    if (!steps.length) return;
+    if (failed) {
+      setNotice(`${SAVE_FAILED_NOTICE} ${steps.length} thao tác bấm trong lúc lưu đã được bỏ.`);
+      return;
+    }
+    for (const step of steps) stepChangeRef.current(step.id, step.next);
+  }, [saving, nudging]);
 
   function nudge(id: string, key: string, step: number) {
     stepChange(id, (entry) =>
@@ -794,7 +845,7 @@ export function SessionObjectEditor({
     groups.push(historyGroup);
   }
 
-  const status = saving || nudging ? "Đang lưu…" : saved ? "Đã lưu" : "";
+  const status = saving || nudging ? "Đang lưu…" : notice || (saved ? "Đã lưu" : "");
 
   return (
     <section
@@ -834,7 +885,13 @@ export function SessionObjectEditor({
         onCropRequest={startCrop}
         onCropEnd={(apply) => void endCrop(apply)}
       />
-      <p className="stage-save-status" role="status" aria-live="polite" data-save-status={status}>
+      <p
+        className="stage-save-status"
+        role="status"
+        aria-live="polite"
+        data-save-status={status}
+        data-save-failed={notice && !saving && !nudging ? "" : undefined}
+      >
         {status}
       </p>
       {lockedNote && <small className="stage-editor-note">{lockedNote}</small>}

@@ -20,6 +20,12 @@ swap('LIVENTO_STAGE_EDITOR_PORT || "46260"', 'LIVENTO_STAGE_FRAMING_PORT || "462
 swap("tools/.stage-editor-app-preview.html", "tools/.stage-framing-app-preview.html");
 swap("type:'image',url:wide,", "type:'image',url:(fx.urls||{})[id]||wide,");
 swap("z:s.z??40}}", "z:s.z??40,...(s.crop?{crop:s.crop}:{})}}");
+// A request can be held on a gate the test opens later: fixtureStarts counts requests that have
+// left the editor, fixtureGate (a promise) keeps them unanswered, fixtureFail then fails them.
+swap(
+  "api.updateSessionAsset=async(_t,_s,att,playback)=>{if(window.fixtureFail)",
+  "api.updateSessionAsset=async(_t,_s,att,playback)=>{window.fixtureStarts=(window.fixtureStarts||0)+1;if(window.fixtureGate)await window.fixtureGate;if(window.fixtureFail)",
+);
 swap(
   "if(fx.flatOverlay) window.fixtureAssets.push(",
   "if(fx.background) window.fixtureAssets.push(attachment('att-bg','m1','background',{autoplay:true,...(fx.background.fit?{fit:fx.background.fit}:{})}));\nif(fx.flatOverlay) window.fixtureAssets.push(",

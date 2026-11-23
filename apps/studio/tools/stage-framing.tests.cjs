@@ -367,6 +367,120 @@ test("a picture's rotation key does nothing while the background is selected", a
   assert.equal(count, 0);
 });
 
+// Edits made while a save is outstanding ------------------------------------------------------------
+
+const holdSaves = (page) =>
+  page.evaluate(() => {
+    window.fixtureGate = new Promise((release) => (window.fixtureRelease = release));
+  });
+const releaseSaves = (page) =>
+  page.evaluate(() => {
+    window.fixtureGate = null;
+    window.fixtureRelease();
+  });
+const startedRequests = (page, count) =>
+  page.waitForFunction((n) => (window.fixtureStarts || 0) >= n, count, { timeout: 8000 });
+const savedXs = async (page) => (await calls(page, "update")).map((c) => c.playback.layout.x_pct);
+const saveStatus = (page) => page.locator(".stage-save-status").textContent();
+
+test("arrow presses made while a save is in flight are kept and saved after it", async () => {
+  const xs = await withEditor(withSticker({ x: 50, y: 50 }), {}, async (page) => {
+    await page.locator(`[data-stage-object="${STICKER.id}"]`).click();
+    await holdSaves(page);
+    await page.keyboard.press("ArrowRight");
+    await startedRequests(page, 1); // the first change has left the editor and is unanswered
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+    await releaseSaves(page);
+    await waitForCalls(page, "update", 2);
+    await settle(page);
+    return savedXs(page);
+  });
+  assert.deepEqual(xs, [51, 54]);
+});
+
+test("presses on a held save do not start a second request until the first is answered", async () => {
+  const started = await withEditor(withSticker({ x: 50, y: 50 }), {}, async (page) => {
+    await page.locator(`[data-stage-object="${STICKER.id}"]`).click();
+    await holdSaves(page);
+    await page.keyboard.press("ArrowRight");
+    await startedRequests(page, 1);
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(1200); // longer than the wait before a change is saved
+    const whileHeld = await page.evaluate(() => window.fixtureStarts);
+    await releaseSaves(page);
+    await waitForCalls(page, "update", 2);
+    return whileHeld;
+  });
+  assert.equal(started, 1);
+});
+
+test("a scale step made while a save is in flight is applied on top of the saved size", async () => {
+  const widths = await withEditor(withSticker({ x: 50, y: 50, w: 30 }), {}, async (page) => {
+    await page.locator(`[data-stage-object="${STICKER.id}"]`).click();
+    await holdSaves(page);
+    await page.keyboard.press("ArrowRight");
+    await startedRequests(page, 1);
+    await page.keyboard.press("+");
+    await releaseSaves(page);
+    await waitForCalls(page, "update", 2);
+    await settle(page);
+    return (await calls(page, "update")).map((c) => c.playback.layout);
+  });
+  assert.equal(widths[0].w_pct, 30);
+  near(widths[1].w_pct, 33, 0.05, "width after +");
+  near(widths[1].x_pct, 51, 0.01, "x kept");
+});
+
+test("a failed save puts the picture back, says so, and drops the presses that waited", async () => {
+  const result = await withEditor(withSticker({ x: 50, y: 50 }), {}, async (page) => {
+    await page.locator(`[data-stage-object="${STICKER.id}"]`).click();
+    await holdSaves(page);
+    await page.keyboard.press("ArrowRight");
+    await startedRequests(page, 1);
+    await page.keyboard.press("ArrowRight");
+    await page.evaluate(() => (window.fixtureFail = true));
+    await releaseSaves(page);
+    await page.waitForFunction(() =>
+      document.querySelector(".stage-save-status")?.textContent?.includes("Chưa lưu được"),
+    );
+    await settle(page);
+    return { started: await page.evaluate(() => window.fixtureStarts), saved: await savedXs(page) };
+  });
+  assert.equal(result.started, 1);
+  assert.deepEqual(result.saved, []);
+});
+
+test("after a failed save the next press is saved from the old position", async () => {
+  const xs = await withEditor(withSticker({ x: 50, y: 50 }), {}, async (page) => {
+    await page.locator(`[data-stage-object="${STICKER.id}"]`).click();
+    await page.evaluate(() => (window.fixtureFail = true));
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() => (window.fixtureStarts || 0) >= 1);
+    await settle(page);
+    await page.evaluate(() => (window.fixtureFail = false));
+    await page.keyboard.press("ArrowRight");
+    await waitForCalls(page, "update");
+    return savedXs(page);
+  });
+  assert.deepEqual(xs, [51]);
+});
+
+test("the status reads Đang lưu while saving and Đã lưu after", async () => {
+  const seen = await withEditor(withSticker({ x: 50, y: 50 }), {}, async (page) => {
+    await page.locator(`[data-stage-object="${STICKER.id}"]`).click();
+    await holdSaves(page);
+    await page.keyboard.press("ArrowRight");
+    await startedRequests(page, 1);
+    const saving = await saveStatus(page);
+    await releaseSaves(page);
+    await page.waitForFunction(
+      () => document.querySelector(".stage-save-status")?.textContent === "Đã lưu",
+    );
+    return saving;
+  });
+  assert.equal(seen, "Đang lưu…");
+});
+
 test("a picture snaps to the safe margin and shows the guide while dragged", async () => {
   const result = await withEditor(withSticker({ x: 50, y: 50 }), {}, async (page) => {
     const frame = await frameBox(page);

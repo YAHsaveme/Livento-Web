@@ -337,6 +337,10 @@
   color: var(--studio-green, #4ade80);
 }
 
+.stage-save-status[data-save-failed] {
+  color: var(--studio-amber, #fbbf24);
+}
+
 .stage-precise {
   display: grid;
   gap: 12px;
