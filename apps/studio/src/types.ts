@@ -1,5 +1,5 @@
 import type { FacebookCommentAccess as FacebookCommentAccessContract } from "@livento/web-contract/platforms";
-import type { StageObject, StageOverlayKind } from "./studio/stageLayout";
+import type { FrameFit, StageObject, StageOverlayKind } from "./studio/stageLayout";
 
 export type ConnectionMode = "checking" | "connected" | "mock" | "error";
 
@@ -1014,6 +1014,9 @@ export interface PlaybackConfig {
   // Overlay assets only: where the picture sits on the live frame (% of the frame). Absent = the
   // whole frame, as before.
   layout?: StageObject & { kind?: StageOverlayKind };
+  // Background, or an overlay without layout: how the picture fills the frame (zoom, pan). Absent =
+  // cover for a background, contain for an overlay, centred. Never sent together with layout.
+  fit?: FrameFit;
 }
 
 export interface SessionAssetAttachment {

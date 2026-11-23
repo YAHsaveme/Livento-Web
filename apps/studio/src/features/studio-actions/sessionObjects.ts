@@ -1,5 +1,5 @@
-import { normalizeObject } from "../../studio/stageEditor.ts";
-import type { StageObject, StageOverlayKind } from "../../studio/stageLayout.ts";
+import { normalizeFit, normalizeObject } from "../../studio/stageEditor.ts";
+import type { FrameFit, StageObject, StageOverlayKind } from "../../studio/stageLayout.ts";
 import type {
   Artifact,
   PlaybackConfig,
@@ -20,13 +20,27 @@ export function findDuplicateArtifact(
   return assets.find((item) => item.artifact_id === artifact.id);
 }
 
-// The API replaces a whole playback_config, so a move or resize keeps the rest of it.
+// The API replaces a whole playback_config, so a move or resize keeps the rest of it. A placed
+// picture is no longer full-frame, so any fit goes (the API refuses layout and fit together).
 export function placementPlayback(
   playback: PlaybackConfig | undefined,
   kind: StageOverlayKind,
   object: StageObject,
 ): PlaybackConfig {
-  return { ...playback, layout: { kind, ...normalizeObject(object, kind) } };
+  const { fit: _fit, ...rest } = playback ?? {};
+  return { ...rest, layout: { kind, ...normalizeObject(object, kind) } };
+}
+
+// A background's framing; null goes back to the default (fill the frame, centred).
+export function fitPlayback(playback: PlaybackConfig | undefined, fit: FrameFit | null) {
+  const { fit: _fit, layout: _layout, ...rest } = playback ?? {};
+  return fit ? { ...rest, fit: normalizeFit(fit) } : rest;
+}
+
+// An overlay taken back to the whole frame, as it was before it was first moved.
+export function fullFramePlayback(playback: PlaybackConfig | undefined): PlaybackConfig {
+  const { layout: _layout, fit: _fit, ...rest } = playback ?? {};
+  return rest;
 }
 
 // Background music -----------------------------------------------------------------------------

@@ -621,7 +621,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       const fresh = await api.getMerchantPreparation(activeTenantID, selectedStream.id);
       if (issued?.current?.() === false) return false;
       if (mode === "review") setMerchantPreparation(fresh);
-      else setMerchantPreparation((current) => (current?.id === fresh.id ? fresh : current));
+      else setMerchantPreparation((current) => (current?.id === fresh?.id ? fresh : current));
       return true;
     } catch {
       return false;

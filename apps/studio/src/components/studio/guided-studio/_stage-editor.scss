@@ -189,6 +189,214 @@
   transform: translateX(-50%);
 }
 
+/* The background takes the whole frame under every other object (z 1, above the picture and its
+   light, below the avatar at 30). Its chrome sits inside the frame, which clips its overflow. */
+.stage-editor-frame .stage-editor-backdrop {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+}
+
+.stage-editor-backdrop .stage-chrome {
+  inset: 6px;
+  border-style: dashed;
+  border-radius: 6px;
+}
+
+.stage-editor-backdrop .stage-handle.is-nw,
+.stage-editor-backdrop .stage-handle.is-ne {
+  top: -1px;
+}
+
+.stage-editor-backdrop .stage-handle.is-sw,
+.stage-editor-backdrop .stage-handle.is-se {
+  bottom: -1px;
+}
+
+.stage-editor-backdrop .stage-handle.is-nw,
+.stage-editor-backdrop .stage-handle.is-sw {
+  left: -1px;
+}
+
+.stage-editor-backdrop .stage-handle.is-ne,
+.stage-editor-backdrop .stage-handle.is-se {
+  right: -1px;
+}
+
+/* Crop mode: the whole picture is shown, the kept part is bright and the cut part dimmed. */
+.stage-crop-box {
+  position: absolute;
+  border: 2px solid #fff;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.5),
+    0 0 0 9999px rgba(3, 8, 18, 0.62);
+  pointer-events: none;
+}
+
+.stage-crop-handle {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border: 2px solid var(--studio-cyan, #4de2d8);
+  border-radius: 3px;
+  background: #fff;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.stage-crop-handle::before {
+  position: absolute;
+  inset: -14px;
+  content: "";
+}
+
+.stage-crop-handle.is-nw {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+.stage-crop-handle.is-n {
+  top: 0;
+  left: 50%;
+  cursor: ns-resize;
+}
+.stage-crop-handle.is-ne {
+  top: 0;
+  left: 100%;
+  cursor: nesw-resize;
+}
+.stage-crop-handle.is-e {
+  top: 50%;
+  left: 100%;
+  cursor: ew-resize;
+}
+.stage-crop-handle.is-se {
+  top: 100%;
+  left: 100%;
+  cursor: nwse-resize;
+}
+.stage-crop-handle.is-s {
+  top: 100%;
+  left: 50%;
+  cursor: ns-resize;
+}
+.stage-crop-handle.is-sw {
+  top: 100%;
+  left: 0;
+  cursor: nesw-resize;
+}
+.stage-crop-handle.is-w {
+  top: 50%;
+  left: 0;
+  cursor: ew-resize;
+}
+
+.stage-editor-frame.is-cropping .stage-editor-interactive:not(:has(.stage-crop-box)) {
+  pointer-events: none;
+}
+
+/* Guides while dragging: the safe margin and the lines an object has snapped to. */
+.stage-safe-zone {
+  position: absolute;
+  z-index: 180;
+  border: 1px dashed rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+}
+
+.stage-guide {
+  position: absolute;
+  z-index: 190;
+  background: #ff4fa3;
+  pointer-events: none;
+}
+
+.stage-guide.is-x {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  transform: translateX(-0.5px);
+}
+
+.stage-guide.is-y {
+  left: 0;
+  right: 0;
+  height: 1px;
+  transform: translateY(-0.5px);
+}
+
+.stage-save-status {
+  min-height: 1.4em;
+  margin: -8px 0 0;
+  color: var(--studio-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.stage-save-status[data-save-status="Đã lưu"] {
+  color: var(--studio-green, #4ade80);
+}
+
+.stage-precise {
+  display: grid;
+  gap: 12px;
+}
+
+.stage-zoom-slider,
+.stage-precise-field {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.stage-zoom-slider input {
+  width: 100%;
+  min-height: 44px;
+}
+
+.stage-precise-details summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.stage-precise-details[open] {
+  display: grid;
+  gap: 10px;
+}
+
+.stage-precise-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.stage-precise-field input {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  border: 1px solid var(--studio-line);
+  border-radius: 8px;
+  background: #0b1220;
+}
+
+.stage-precise-field input:focus-visible {
+  outline: 2px solid var(--studio-cyan, #4de2d8);
+  outline-offset: 1px;
+}
+
+@media (min-width: 720px) {
+  .stage-precise-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .stage-editor-note {
   display: block;
 }

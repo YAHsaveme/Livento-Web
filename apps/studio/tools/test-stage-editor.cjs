@@ -138,7 +138,7 @@ async function openEditor(fixture = {}, { width = 1280, height = 1000, touch = f
     isMobile: touch,
   });
   const page = await context.newPage();
-  page.on("pageerror", (error) => console.error("pageerror:", error.message));
+  page.on("pageerror", (error) => console.error("pageerror:", error.stack || error.message));
   await context.addInitScript((value) => {
     window.__fixture = value;
     sessionStorage.setItem("livento.studio.open-session", "s-1");
