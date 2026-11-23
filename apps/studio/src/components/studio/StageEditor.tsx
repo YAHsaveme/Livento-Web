@@ -14,7 +14,9 @@ import { KeyedAvatar } from "./KeyedAvatar";
 import { StageCanvas, type StageItem } from "../../studio/StageCanvas";
 import {
   AVATAR_VIDEO_SIZE,
+  BIG_ROTATE_STEP_DEG,
   CROP_HANDLES,
+  ROTATE_STEP_DEG,
   SAFE_MARGIN_PCT,
   dragCrop,
   dragObject,
@@ -27,6 +29,7 @@ import {
   resizeFit,
   resizeObject,
   rotateObject,
+  rotationKeyDirection,
   sameFit,
   sameObject,
   scaleObject,
@@ -126,6 +129,7 @@ export function StageEditor({
   onCommit,
   onAbort,
   onNudge,
+  onRotate,
   onScale,
   onOrderTagDefault,
   onAspect,
@@ -151,6 +155,8 @@ export function StageEditor({
   onCommit: (id: string, change: StageChange) => void;
   onAbort: (id: string) => void;
   onNudge: (id: string, key: string, step: number) => void;
+  // "[" / "]": turn the selected object by a number of degrees (the rotate handle for the keyboard).
+  onRotate: (id: string, deg: number) => void;
   // Ctrl/⌘ + wheel or a trackpad pinch: scale (zoom for the background), saved after a pause.
   onScale: (id: string, factor: number) => void;
   onOrderTagDefault: (object: StageObject) => void;
@@ -413,6 +419,13 @@ export function StageEditor({
     } else if (isArrowKey(event.key)) {
       event.preventDefault();
       onNudge(entry.id, event.key, event.shiftKey ? BIG_NUDGE : 1);
+    } else if (rotationKeyDirection(event.key) !== 0) {
+      event.preventDefault();
+      const step =
+        event.shiftKey || event.key === "{" || event.key === "}"
+          ? BIG_ROTATE_STEP_DEG
+          : ROTATE_STEP_DEG;
+      onRotate(entry.id, rotationKeyDirection(event.key) * step);
     } else if (event.key === "+" || event.key === "=" || event.key === "-") {
       event.preventDefault();
       onScale(entry.id, event.key === "-" ? 1 / 1.1 : 1.1);

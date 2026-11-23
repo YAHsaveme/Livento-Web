@@ -190,6 +190,27 @@ export function rotateObject(
   return normalizeObject({ ...start, rotation_deg: rotation }, kind);
 }
 
+// Keyboard rotation: "]" turns clockwise and "[" counter-clockwise, so the rotate handle (which
+// only a pointer can drag) has a keyboard equivalent. No snapping: a one-degree press must show.
+// With Shift the same keys type "}" and "{", which turn by the larger step.
+export const ROTATE_STEP_DEG = 5;
+export const BIG_ROTATE_STEP_DEG = 15;
+
+export function rotationKeyDirection(key: string): -1 | 0 | 1 {
+  return key === "]" || key === "}" ? 1 : key === "[" || key === "{" ? -1 : 0;
+}
+
+export function rotateObjectBy(
+  object: StageObject,
+  deg: number,
+  kind: StageObjectKind,
+): StageObject {
+  return normalizeObject(
+    { ...object, rotation_deg: normalizeAngle((object.rotation_deg ?? 0) + deg) },
+    kind,
+  );
+}
+
 const ARROWS: Record<string, Point> = {
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },

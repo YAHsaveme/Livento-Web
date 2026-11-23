@@ -333,6 +333,40 @@ test("Đặt dưới đáy puts the picture across the bottom edge", async () =>
   near(layout.y_pct + height / 2, 100, 0.1, "bottom edge");
 });
 
+test("the ] key turns a picture 5 degrees a press and saves the presses as one change", async () => {
+  const result = await withEditor(withSticker({ x: 50, y: 50 }), {}, async (page) => {
+    await page.locator(`[data-stage-object="${STICKER.id}"]`).click();
+    for (let i = 0; i < 3; i++) await page.keyboard.press("]");
+    await waitForCalls(page, "update");
+    await settle(page);
+    return { count: (await calls(page, "update")).length, layout: (await lastUpdate(page)).layout };
+  });
+  assert.equal(result.count, 1);
+  near(result.layout.rotation_deg, 15, 0.01, "rotation");
+  near(result.layout.x_pct, 50, 0.01, "x stays");
+});
+
+test("the [ key turns a picture back and a brace key takes the larger step", async () => {
+  const layout = await withEditor(withSticker({ x: 50, y: 50 }), {}, async (page) => {
+    await page.locator(`[data-stage-object="${STICKER.id}"]`).click();
+    await page.keyboard.press("{");
+    await waitForCalls(page, "update");
+    return (await lastUpdate(page)).layout;
+  });
+  near(layout.rotation_deg, -15, 0.01, "rotation");
+});
+
+test("a picture's rotation key does nothing while the background is selected", async () => {
+  const count = await withEditor({ background: {} }, {}, async (page) => {
+    await page.locator(".stage-toolbar-objects").getByRole("button", { name: "Ảnh nền" }).click();
+    await backdrop(page).focus();
+    await page.keyboard.press("]");
+    await settle(page);
+    return (await calls(page, "update")).length;
+  });
+  assert.equal(count, 0);
+});
+
 test("a picture snaps to the safe margin and shows the guide while dragged", async () => {
   const result = await withEditor(withSticker({ x: 50, y: 50 }), {}, async (page) => {
     const frame = await frameBox(page);

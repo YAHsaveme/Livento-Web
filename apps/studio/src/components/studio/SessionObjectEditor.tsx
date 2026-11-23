@@ -59,6 +59,7 @@ import {
   raiseZ,
   readStudioLayout,
   resetPlacedObject,
+  rotateObjectBy,
   sameFit,
   sameObject,
   scaleObject,
@@ -381,6 +382,15 @@ export function SessionObjectEditor({
     );
   }
 
+  // The background is only panned and zoomed, never turned.
+  function rotate(id: string, deg: number) {
+    stepChange(id, (entry) =>
+      entry.kind !== "background" && entry.object
+        ? { object: rotateObjectBy(entry.object, deg, entry.kind) }
+        : null,
+    );
+  }
+
   function scale(id: string, factor: number) {
     stepChange(id, (entry) =>
       entry.kind === "background" && entry.fit
@@ -533,7 +543,7 @@ export function SessionObjectEditor({
       : selected.kind === "background"
         ? "Đang chọn: Ảnh nền. Kéo để dời ảnh, kéo góc hoặc chụm 2 ngón để phóng to/thu nhỏ, phím mũi tên để dời 1% (Shift: 5%)."
         : isPicture(selected)
-          ? `Đang chọn: ${selected.label}. Kéo để di chuyển (tự hít vào đường gióng, giữ Alt để tắt), kéo góc để đổi cỡ, nút tròn phía trên để xoay, nhấp đúp để cắt.`
+          ? `Đang chọn: ${selected.label}. Kéo để di chuyển (tự hít vào đường gióng, giữ Alt để tắt), kéo góc để đổi cỡ, nút tròn phía trên để xoay, nhấp đúp để cắt. Bàn phím: phím mũi tên để dời, + / - để đổi cỡ, [ / ] để xoay.`
           : `Đang chọn: ${selected.label}. Kéo trên khung, hoặc dùng phím mũi tên để dịch 1% (Shift: 5%).`;
 
   const historyGroup: ToolbarGroup = {
@@ -814,6 +824,7 @@ export function SessionObjectEditor({
         onCommit={(id, change) => void commit(id, change)}
         onAbort={(id) => setDraft(id, null)}
         onNudge={nudge}
+        onRotate={rotate}
         onScale={scale}
         onOrderTagDefault={rememberOrderTagDefault}
         onAspect={rememberAspect}
