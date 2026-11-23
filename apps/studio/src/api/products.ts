@@ -66,7 +66,8 @@ export function createProductsApi(transport: ApiTransport) {
     async createProductClaim(
       tenantID: string,
       productID: string,
-      input: { claim_type: string; claim_text: string },
+      // confirmed_risk: the owner accepted the server's CLAIM_RISK_CONFIRMATION_REQUIRED warning.
+      input: { claim_type: string; claim_text: string; confirmed_risk?: boolean },
     ): Promise<ProductClaim> {
       return transport.request<ProductClaim>(`${base(tenantID)}/${productID}/claims`, {
         method: "POST",
@@ -93,6 +94,7 @@ export function createProductsApi(transport: ApiTransport) {
         status?: ProductClaim["status"];
         // Required to approve: the wording the person actually read.
         expected_text?: string;
+        confirmed_risk?: boolean;
       },
     ): Promise<ProductClaim> {
       return transport.request<ProductClaim>(`${base(tenantID)}/${productID}/claims/${claimID}`, {

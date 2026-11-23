@@ -4,7 +4,10 @@ import { readFileSync } from "node:fs";
 import {
   brandPronunciationInput,
   completeness,
+  hasPromoDate,
   parseLines,
+  parseVndInput,
+  promotionDateProblem,
   normalizeBrandPronunciation,
   planClaimChanges,
   softWarnings,
@@ -358,5 +361,46 @@ test("softWarnings stays quiet for different lines", () => {
       "Chuột",
     ),
     [],
+  );
+});
+
+test("parseVndInput reads the ways a shop owner types a price", () => {
+  const cases: Array<[string, number | null]> = [
+    ["189000", 189000],
+    ["199.000", 199000],
+    ["199,000", 199000],
+    ["1.200.000", 1200000],
+    ["199k", 199000],
+    ["199 K", 199000],
+    ["1tr2", 1200000],
+    ["1tr", 1000000],
+    ["1,5tr", 1500000],
+    ["1.5 triệu", 1500000],
+    ["150.000đ", 150000],
+    ["150000 vnd", 150000],
+    ["150 000 đồng", 150000],
+    ["0", 0],
+    ["", null],
+    ["1.5", null],
+    ["abc", null],
+    ["-5", null],
+    ["1,5tr2", null],
+  ];
+  for (const [input, expected] of cases) assert.equal(parseVndInput(input), expected, input);
+});
+
+test("promotionDateProblem asks for an end date on new offer lines only", () => {
+  assert.equal(hasPromoDate("Giảm 10% đến 30/11"), true);
+  assert.equal(hasPromoDate("Giảm 10% đến 5/1/2027"), true);
+  assert.equal(hasPromoDate("Giảm 10% trong tháng này"), false);
+  assert.equal(promotionDateProblem({ promotion: "Giảm 10% đến 30/11" }, []), "");
+  assert.match(
+    promotionDateProblem({ promotion: "Mua 2 tặng 1 móc khóa" }, []),
+    /Ghi rõ ưu đãi đến ngày nào \(ví dụ: đến 30\/11\)/,
+  );
+  // A line already stored is kept as is, so an older offer never blocks an unrelated edit.
+  assert.equal(
+    promotionDateProblem({ promotion: "Mua 2 tặng 1 móc khóa" }, ["Mua 2 tặng 1 móc khóa"]),
+    "",
   );
 });

@@ -31,6 +31,7 @@ import {
   splitGateViolations,
 } from "../../features/studio-actions/scriptGateMessages";
 import { PART_REPAIR_FAILED } from "../../features/studio-actions/partRepairMessages";
+import { BIND_LABEL } from "../../features/studio-actions/connectAvatar";
 import {
   BULK_APPROVE_LABEL,
   approveRestConfirmText,
@@ -122,7 +123,7 @@ function PartBadge({ status }: { status: PartStatus }) {
       </span>
     );
   if (status.kind === "original")
-    return <span className="merchant-script-badge">Thông tin gốc</span>;
+    return <span className="merchant-script-badge">Lấy nguyên từ thông tin sản phẩm</span>;
   if (status.kind === "llm")
     return <span className="merchant-script-badge is-quiet">AI đã viết</span>;
   return null;
@@ -131,7 +132,41 @@ function PartBadge({ status }: { status: PartStatus }) {
 // Where the shop owner reads, edits and approves what KOL AI will say, part by part and in order.
 const REVIEW_NOT_PASSED = "Chưa có sản phẩm nào qua kiểm tra. Sửa các phần báo đỏ rồi bấm lại.";
 const REVIEW_FAILED = "Chưa kiểm tra được. Thử lại sau ít phút.";
-const REVIEW_RELOAD = "Kịch bản vừa thay đổi. Tải lại trang rồi thử lại.";
+const REVIEW_RELOADED =
+  "Kịch bản vừa thay đổi. Đã tải bản mới nhất, hãy đọc lại rồi bấm “Kiểm tra và duyệt”.";
+const PLACEHOLDER_HOLD = "Còn phần chưa soạn được, hãy sửa hoặc xóa phần đó.";
+const CHECK_AGAIN = "Kiểm tra lại";
+
+// How many AI runs are left, in words a shop owner reads at a glance.
+function runsLeft(progress: ScriptGeneration) {
+  return `AI còn soạn được ${progress.remaining_generations} lần cả kịch bản${
+    progress.remaining_part_generations !== undefined
+      ? `, ${Math.max(0, progress.remaining_part_generations)} lần từng phần`
+      : ""
+  }.${
+    progress.target_duration_s
+      ? ` Mỗi sản phẩm tối đa khoảng ${Math.round(progress.target_duration_s / 60)} phút.`
+      : ""
+  }`;
+}
+
+// Products without approved information: the AI host can only say their name and price.
+function NoInfoNote({ count, onManage }: { count: number; onManage?: () => void }) {
+  if (count <= 0) return null;
+  return (
+    <p className="merchant-script-next" role="status">
+      {count} sản phẩm chưa có thông tin, người dẫn AI chỉ nói được tên và giá.
+      {onManage && (
+        <>
+          {" "}
+          <button type="button" className="session-products-link" onClick={onManage}>
+            Thêm thông tin sản phẩm
+          </button>
+        </>
+      )}
+    </p>
+  );
+}
 
 export function MerchantScriptReview({
   tenantID,
@@ -151,13 +186,16 @@ export function MerchantScriptReview({
   onSubmit,
   onApprove,
   onBind,
+  noInfoCount = 0,
+  noSellable = false,
+  onManageProducts,
 }: {
   tenantID: string;
   sessionID: string;
   preparation: MerchantPreparation | null;
   // The script may be written now (script-first: any stream that can still go live; else avatar running).
   canAuthor: boolean;
-  // An avatar session exists, so "Dùng cho phiên phát" can bind by hand. Without one the server binds
+  // An avatar session exists, so "Đưa kịch bản vào phiên live" can bind by hand. Without one the server binds
   // the approved script when the avatar connects.
   hasRuntime: boolean;
   // Why writing is held (e.g. the product list is not saved yet); undefined when nothing holds it.
@@ -182,6 +220,12 @@ export function MerchantScriptReview({
   onSubmit: (productIDs: string[]) => Promise<MerchantPreparation | null | void>;
   onApprove: (productIDs: string[], versionIDs: Record<string, string>) => Promise<void>;
   onBind: () => Promise<void>;
+  // Saved products of the session that have no approved information yet.
+  noInfoCount?: number;
+  // None of the saved products is on sale: the server would refuse with NO_SELLABLE_PRODUCTS.
+  noSellable?: boolean;
+  // Opens the product list to add information (the caller asks before leaving unsaved edits).
+  onManageProducts?: () => void;
 }) {
   const [checking, setChecking] = useState(false);
   const checkingNow = useRef(false);
@@ -378,12 +422,23 @@ export function MerchantScriptReview({
     });
   }, [parts, preparation]);
 
-  // The Runtime only writes parts for products that have no text yet. To replace existing text the
-  // preparation is started over, so the new script is written for every product.
+  // When some products have text and some are empty, the API writes only the empty ones and keeps the
+  // rest. When every product has text, it writes them all again (the screen asks first).
   const hasText = Object.values(parts).some(
     (list) => joinParts(list.map((block) => block.text)) !== "",
   );
+  // A generation still running on the server (e.g. the screen stopped following it): follow it again
+  // instead of starting a new one.
+  const stillRunning = progress?.status === "running" && !busy;
+  const checkAgain = () => void onResume(setProgress);
+  const noSellableNote = noSellable && (
+    <p className="merchant-script-next" role="status">
+      Chưa có sản phẩm đang bán trong danh sách. Đổi trạng thái sản phẩm sang “Đang bán” hoặc chọn
+      sản phẩm khác.
+    </p>
+  );
   const generate = async () => {
+    if (stillRunning) return checkAgain();
     const capturedScope = scope;
     setProgress(null);
     touched.current = new Set<string>();
@@ -468,7 +523,7 @@ export function MerchantScriptReview({
         if (intent) setPartNotice(REGENERATE_UNAVAILABLE);
         else {
           setIntentFor(`${productID}:${block.segmentIndex}`);
-          setPartNotice("Phần này là nhắc lại hay giới thiệu? Chọn một để AI viết đúng ý.");
+          setPartNotice("Phần này dùng để: chọn một ý bên dưới để AI viết đúng.");
         }
         return;
       }
@@ -540,16 +595,7 @@ export function MerchantScriptReview({
       >
         <strong>Kịch bản cho Người dẫn AI</strong>
         {progress?.remaining_generations !== undefined && (
-          <p role="status">
-            Còn {progress.remaining_generations}/{progress.generation_limit} lượt soạn toàn bộ
-            {progress.remaining_part_generations !== undefined
-              ? ` · ${Math.max(0, progress.remaining_part_generations)} lượt soạn lại từng phần`
-              : ""}
-            .
-            {progress.target_duration_s
-              ? ` Mỗi sản phẩm tối đa khoảng ${Math.round(progress.target_duration_s / 60)} phút.`
-              : ""}
-          </p>
+          <p role="status">{runsLeft(progress)}</p>
         )}
         <p>
           Người dẫn AI nói theo kịch bản bạn duyệt. Khi trả lời bình luận, chỉ dùng thông tin sản
@@ -568,7 +614,12 @@ export function MerchantScriptReview({
                 ? "đã hết lượt AI soạn. Bấm “Tôi tự viết kịch bản” để tự viết."
                 : "bấm “AI soạn kịch bản” để AI viết cả buổi live. Bạn đọc, sửa rồi duyệt."}
             </p>
+            {!blockReason && noSellableNote}
+            <NoInfoNote count={noInfoCount} onManage={onManageProducts} />
             {busy && <p role="status">{progressLine}</p>}
+            {stillRunning && (
+              <p role="status">AI vẫn đang soạn, bấm “{CHECK_AGAIN}” để xem.</p>
+            )}
             {generating && (
               <button
                 type="button"
@@ -587,11 +638,11 @@ export function MerchantScriptReview({
                   !canOperate ||
                   busy ||
                   rewriting ||
-                  Boolean(blockReason) ||
-                  progress?.remaining_generations === 0
+                  (!stillRunning &&
+                    (Boolean(blockReason) || noSellable || progress?.remaining_generations === 0))
                 }
               >
-                AI soạn kịch bản
+                {stillRunning ? CHECK_AGAIN : "AI soạn kịch bản"}
               </button>
               <button
                 type="button"
@@ -640,6 +691,14 @@ export function MerchantScriptReview({
   );
   unsaved.current = dirty;
   const empty = productIDs.filter((id) => !textOf(id));
+  // Only the empty products are written when some already have text (the rest is kept).
+  const fillOnly = empty.length > 0 && empty.length < productIDs.length;
+  // A part the Runtime could not write must be fixed or removed before the check.
+  const hasPlaceholder = productIDs.some(
+    (id) =>
+      preparation.items[id]?.state !== "APPROVED" &&
+      (parts[id] || []).some((block) => isPlaceholder(block.text)),
+  );
   const outOfRuns = progress?.remaining_generations === 0;
   const factsChanged = preparation.facts_changed === true;
   // Starts a new script on today's prices and products, keeping the saved text; every product is approved
@@ -649,7 +708,7 @@ export function MerchantScriptReview({
       window.confirm(
         `${question} Nội dung đã lưu được giữ lại, bạn cần kiểm tra và duyệt lại từng sản phẩm.${
           hasRuntime
-            ? " Avatar đang chạy: sau khi duyệt lại, bấm “Dùng cho phiên phát” thì mới lên sóng được."
+            ? ` Avatar đang chạy: sau khi duyệt lại, bấm “${BIND_LABEL}” thì mới lên sóng được.`
             : ""
         }`,
       )
@@ -706,17 +765,17 @@ export function MerchantScriptReview({
     !openIDs.every((id) => preparation.items[id]?.state === "REVIEWABLE"),
   );
   const nextStep = factsChanged
-    ? "Giá hoặc sản phẩm đã đổi. Bấm “Cập nhật theo giá mới” ở khung đỏ bên trên."
+    ? "Sản phẩm đã thay đổi. Bấm “Cập nhật kịch bản” ở khung đỏ bên trên."
     : allApproved
       ? hasRuntime
-        ? "Đã duyệt. Bấm “Dùng cho phiên phát”."
+        ? `Đã duyệt. Bấm “${BIND_LABEL}”.`
         : "Đã duyệt xong. Bạn bấm Tiếp tục; kịch bản tự gắn vào phiên khi kết nối avatar."
       : empty.length > 0
         ? outOfRuns
           ? "Có sản phẩm chưa có lời. Đã hết lượt AI soạn, hãy tự viết vào ô trống bên dưới."
-          : "Có sản phẩm chưa có lời. Bấm “AI soạn kịch bản” hoặc tự viết bên dưới."
+          : `Có sản phẩm chưa có lời. Bấm “${fillOnly ? `AI soạn cho ${empty.length} sản phẩm còn trống` : "AI soạn kịch bản"}” hoặc tự viết bên dưới.`
         : dirty
-          ? "Bạn vừa sửa. Bấm “Kiểm tra và duyệt” để lưu, kiểm tra và duyệt."
+          ? "Bạn vừa sửa. Bấm “Lưu bản nháp”, rồi bấm “Kiểm tra và duyệt”."
           : reviewable.length === productIDs.length
             ? "Đã qua kiểm tra. Đọc lại rồi bấm “Kiểm tra và duyệt”."
             : "Đọc từng phần, sửa nếu muốn, rồi bấm “Kiểm tra và duyệt”.";
@@ -746,6 +805,7 @@ export function MerchantScriptReview({
       !canOperate ||
       allApproved ||
       empty.length > 0 ||
+      hasPlaceholder ||
       openIDs.length === 0
     )
       return;
@@ -760,7 +820,8 @@ export function MerchantScriptReview({
         return;
       }
       if (refreshed.id !== preparation.id) {
-        setReviewNotice(REVIEW_RELOAD);
+        await onResume(setProgress);
+        setReviewNotice(REVIEW_RELOADED);
         return;
       }
       // Plan against the response, not the preparation captured before saving/checking.
@@ -775,7 +836,8 @@ export function MerchantScriptReview({
         ),
       );
       if (rest.productIDs.length === 0 || rest.blocked !== null) {
-        setReviewNotice(rest.blocked === null ? REVIEW_NOT_PASSED : REVIEW_RELOAD);
+        if (rest.blocked !== null) await onResume(setProgress);
+        setReviewNotice(rest.blocked === null ? REVIEW_NOT_PASSED : REVIEW_RELOADED);
         return;
       }
       if (
@@ -817,16 +879,7 @@ export function MerchantScriptReview({
     >
       <strong>Kịch bản cho Người dẫn AI</strong>
       {progress?.remaining_generations !== undefined && (
-        <p role="status">
-          Còn {progress.remaining_generations}/{progress.generation_limit} lượt soạn toàn bộ
-          {progress.remaining_part_generations !== undefined
-            ? ` · ${Math.max(0, progress.remaining_part_generations)} lượt soạn lại từng phần`
-            : ""}
-          .
-          {progress.target_duration_s
-            ? ` Mỗi sản phẩm tối đa khoảng ${Math.round(progress.target_duration_s / 60)} phút.`
-            : ""}
-        </p>
+        <p role="status">{runsLeft(progress)}</p>
       )}
       {!statusOn && progress?.products.some((product) => product.recovered_parts) && (
         <ul className="merchant-script-recovered" role="status">
@@ -865,18 +918,18 @@ export function MerchantScriptReview({
       {factsChanged && (
         <div className="studio-inline-alert compact" role="alert">
           <div>
-            <strong>Giá hoặc sản phẩm đã đổi sau khi soạn kịch bản</strong>
+            <strong>Sản phẩm đã thay đổi sau khi soạn kịch bản</strong>
             <p>
-              Kịch bản đang nói theo giá cũ. Bấm nút dưới đây để dùng giá mới; nội dung đã lưu được
-              giữ lại, bạn chỉ cần kiểm tra và duyệt lại.
+              Giá, khuyến mãi, thông tin hoặc danh sách sản phẩm đã đổi. Bấm “Cập nhật kịch bản” để
+              dùng thông tin mới; nội dung đã lưu được giữ lại, bạn chỉ cần kiểm tra và duyệt lại.
             </p>
             <button
               type="button"
               className="studio-primary-button"
-              onClick={() => refresh("Cập nhật kịch bản theo giá và sản phẩm mới nhất?")}
+              onClick={() => refresh("Cập nhật kịch bản theo thông tin sản phẩm mới nhất?")}
               disabled={!canOperate || busy || rewriting || dirty}
             >
-              Cập nhật theo giá mới
+              Cập nhật kịch bản
             </button>
             {dirty && <p>Hãy bấm “Lưu bản nháp” trước, để không mất chỗ bạn vừa sửa.</p>}
           </div>
@@ -908,10 +961,15 @@ export function MerchantScriptReview({
         </li>
         {hasRuntime && (
           <li>
-            Sau khi duyệt, bấm <b>Dùng cho phiên phát</b>.
+            Sau khi duyệt, bấm <b>{BIND_LABEL}</b>.
           </li>
         )}
       </ol>
+      {approved.length === 0 && noSellableNote}
+      {approved.length === 0 && (
+        <NoInfoNote count={noInfoCount} onManage={dirty ? undefined : onManageProducts} />
+      )}
+      {stillRunning && <p role="status">AI vẫn đang soạn, bấm “{CHECK_AGAIN}” để xem.</p>}
       {approved.length === 0 && (
         <div className="studio-step-footer">
           <button
@@ -919,6 +977,8 @@ export function MerchantScriptReview({
             className="studio-secondary-button"
             onClick={() => {
               if (
+                stillRunning ||
+                fillOnly ||
                 productIDs.every((id) => !textOf(id)) ||
                 window.confirm(
                   "AI sẽ viết lại toàn bộ và thay cả phần bạn đã sửa. Nếu AI không soạn được, lời hiện tại vẫn được giữ. Tiếp tục?",
@@ -926,9 +986,18 @@ export function MerchantScriptReview({
               )
                 void generate();
             }}
-            disabled={!canOperate || busy || rewriting || progress?.remaining_generations === 0}
+            disabled={
+              !canOperate ||
+              busy ||
+              rewriting ||
+              (!stillRunning && (noSellable || progress?.remaining_generations === 0))
+            }
           >
-            AI soạn kịch bản
+            {stillRunning
+              ? CHECK_AGAIN
+              : fillOnly
+                ? `AI soạn cho ${empty.length} sản phẩm còn trống`
+                : "AI soạn kịch bản"}
           </button>
           {generating && (
             <button
@@ -1237,20 +1306,20 @@ export function MerchantScriptReview({
                   role="group"
                   aria-label="Chọn ý cho phần này"
                 >
-                  <b>Phần này là:</b>
-                  <button
-                    type="button"
-                    disabled={locked}
-                    onClick={() => void regeneratePart(productID, block, "recap")}
-                  >
-                    Nhắc lại
-                  </button>
+                  <b>Phần này dùng để:</b>
                   <button
                     type="button"
                     disabled={locked}
                     onClick={() => void regeneratePart(productID, block, "intro")}
                   >
-                    Giới thiệu
+                    Giới thiệu sản phẩm lần đầu
+                  </button>
+                  <button
+                    type="button"
+                    disabled={locked}
+                    onClick={() => void regeneratePart(productID, block, "recap")}
+                  >
+                    Nhắc lại cho người mới vào xem
                   </button>
                   <button
                     type="button"
@@ -1265,7 +1334,7 @@ export function MerchantScriptReview({
                         ?.focus();
                     }}
                   >
-                    Sửa tay
+                    Tự sửa
                   </button>
                 </div>
               )}
@@ -1357,36 +1426,48 @@ export function MerchantScriptReview({
           {reviewNotice}
         </p>
       )}
+      {hasPlaceholder && !allApproved && (
+        <p className="merchant-script-next" role="status">
+          {PLACEHOLDER_HOLD}
+        </p>
+      )}
       <div className="studio-step-footer">
-        <button
-          type="button"
-          className="studio-secondary-button"
-          onClick={() =>
-            void save(
-              draftBody().filter(
-                (d) => openIDs.includes(d.product_id) && d.display_text !== savedText(d.product_id),
-              ),
-            )
-          }
-          disabled={!canOperate || busy || rewriting || allApproved || empty.length > 0 || !dirty}
-        >
-          Lưu bản nháp
-        </button>
-        <button
-          type="button"
-          className="studio-primary-button"
-          onClick={() => void checkAndApprove()}
-          disabled={
-            !canOperate ||
-            busy ||
-            rewriting ||
-            allApproved ||
-            empty.length > 0 ||
-            openIDs.length === 0
-          }
-        >
-          Kiểm tra và duyệt
-        </button>
+        {/* One main button at a time: save while there are unsaved edits, then check and approve. */}
+        {dirty && !allApproved ? (
+          <button
+            type="button"
+            className="studio-primary-button"
+            onClick={() =>
+              void save(
+                draftBody().filter(
+                  (d) =>
+                    openIDs.includes(d.product_id) && d.display_text !== savedText(d.product_id),
+                ),
+              )
+            }
+            disabled={!canOperate || busy || rewriting || empty.length > 0}
+          >
+            Lưu bản nháp
+          </button>
+        ) : (
+          !allApproved && (
+            <button
+              type="button"
+              className="studio-primary-button"
+              onClick={() => void checkAndApprove()}
+              disabled={
+                !canOperate ||
+                busy ||
+                rewriting ||
+                empty.length > 0 ||
+                hasPlaceholder ||
+                openIDs.length === 0
+              }
+            >
+              Kiểm tra và duyệt
+            </button>
+          )
+        )}
         {canBulkApprove && bulk && (
           <button
             type="button"
@@ -1400,22 +1481,21 @@ export function MerchantScriptReview({
             {BULK_APPROVE_LABEL}
           </button>
         )}
-        {hasRuntime ? (
-          <button
-            type="button"
-            className="studio-primary-button"
-            onClick={() => void onBind()}
-            disabled={!canOperate || busy || rewriting || !allApproved}
-          >
-            Dùng cho phiên phát
-          </button>
-        ) : (
-          allApproved && (
+        {allApproved &&
+          (hasRuntime ? (
+            <button
+              type="button"
+              className="studio-primary-button"
+              onClick={() => void onBind()}
+              disabled={!canOperate || busy || rewriting}
+            >
+              {BIND_LABEL}
+            </button>
+          ) : (
             <p className="merchant-script-approved" role="status">
               Đã duyệt xong
             </p>
-          )
-        )}
+          ))}
       </div>
       {/* Rarely needed, so kept out of the way of the main buttons. Restart is offered only while nothing
           is approved; once approved, editing goes through a fresh script that keeps the saved text. */}

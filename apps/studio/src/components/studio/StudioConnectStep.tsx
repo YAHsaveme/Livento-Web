@@ -19,6 +19,7 @@ import type {
 } from "../../types";
 import type { StudioLayoutPatch } from "../../studio/stageEditor";
 import {
+  BIND_LABEL,
   CONNECT_BUTTON_LABEL,
   CONNECT_PHASES,
   CONNECT_PHASE_LABELS,
@@ -214,11 +215,11 @@ export function StudioConnectStep({
           <div className="studio-inline-alert compact" role="alert">
             <CircleAlert size={19} />
             <div>
-              <strong>Giá sản phẩm đã đổi</strong>
+              <strong>Sản phẩm đã thay đổi</strong>
               <p>
-                Kịch bản vẫn đang nói giá cũ, chưa nên lên sóng. Quay lại bước Nội dung, bấm “Cập
-                nhật theo giá mới” trong khung đỏ rồi duyệt lại
-                {runtimeActive ? ", sau đó bấm “Dùng cho phiên phát”." : "."}
+                Giá, khuyến mãi, thông tin hoặc danh sách sản phẩm đã đổi, chưa nên lên sóng. Quay
+                lại bước Nội dung, bấm “Cập nhật kịch bản” trong khung đỏ rồi duyệt lại
+                {runtimeActive ? `, sau đó bấm “${BIND_LABEL}”.` : "."}
               </p>
               <button type="button" className="studio-secondary-button" onClick={onBackToContent}>
                 Quay lại bước Nội dung
@@ -233,8 +234,7 @@ export function StudioConnectStep({
             <div>
               <strong>Kịch bản mới chưa được duyệt</strong>
               <p>
-                Avatar vẫn đang chạy. Quay lại bước Nội dung, bấm “Kiểm tra và duyệt”, rồi bấm “Dùng
-                cho phiên phát”. Hãy làm sớm, phiên chỉ giữ avatar trong một thời gian ngắn.
+                {`Avatar vẫn đang chạy. Quay lại bước Nội dung, bấm “Kiểm tra và duyệt”, rồi bấm “${BIND_LABEL}”. Hãy làm sớm, phiên chỉ giữ avatar trong một thời gian ngắn.`}
               </p>
               {runtimeStartedAt && (
                 <PreparationWindowNotice
@@ -255,7 +255,7 @@ export function StudioConnectStep({
             {resuming
               ? "Avatar đang được kết nối. Bấm “Tiếp tục kết nối” để xem tiến độ; hệ thống không kết nối trùng."
               : needsBind
-                ? "Avatar đã chạy nhưng kịch bản đã duyệt chưa gắn vào phiên. Bấm “Gắn kịch bản”."
+                ? `Avatar đã chạy nhưng kịch bản đã duyệt chưa vào phiên. Bấm “${BIND_LABEL}”.`
                 : `Từ lúc kết nối đến khi lên sóng bạn có khoảng ${READY_WINDOW_MINUTES} phút. Hãy kiểm tra xong rồi mới bấm “${CONNECT_BUTTON_LABEL}”.`}
           </p>
         )}
@@ -274,7 +274,7 @@ export function StudioConnectStep({
             <div>
               <strong>
                 {connect.blocked.reason === "facts_changed"
-                  ? "Giá sản phẩm đã đổi"
+                  ? "Sản phẩm đã thay đổi"
                   : "Chưa thể kết nối avatar"}
               </strong>
               <p>{connect.blocked.message}</p>
@@ -306,9 +306,9 @@ export function StudioConnectStep({
           <div className="studio-inline-alert compact" role="status">
             <CircleAlert size={19} />
             <div>
-              <strong>Kịch bản chưa tự gắn vào phiên</strong>
+              <strong>Kịch bản chưa tự vào phiên</strong>
               <p>
-                Avatar đã chạy. Bấm “Gắn kịch bản” để gắn kịch bản đã duyệt; bạn không phải soạn
+                Avatar đã chạy. Bấm “{BIND_LABEL}” để dùng kịch bản đã duyệt; bạn không phải soạn
                 lại.
               </p>
             </div>
@@ -317,7 +317,7 @@ export function StudioConnectStep({
 
         {connected && connect.previewError && (
           <p className="merchant-script-next" role="status">
-            Chưa mở được tín hiệu xem thử: {connect.previewError} Bấm “Mở tín hiệu xem thử” để thử
+            Chưa xem thử được hình avatar: {connect.previewError} Bấm “Xem thử hình avatar” để thử
             lại.
           </p>
         )}
@@ -327,7 +327,7 @@ export function StudioConnectStep({
             <>
               <ActionButton
                 icon={Eye}
-                label="Mở tín hiệu xem thử"
+                label="Xem thử hình avatar"
                 busy={busyAction === "ai-runtime-preview"}
                 onClick={onOpenPreview}
                 disabled={Boolean(busyAction)}
@@ -349,7 +349,7 @@ export function StudioConnectStep({
               {running
                 ? "Đang kết nối…"
                 : needsBind || connect.bindPending
-                  ? "Gắn kịch bản"
+                  ? BIND_LABEL
                   : connect.failure || connect.blocked?.reason === "check_failed"
                     ? "Thử lại"
                     : resuming

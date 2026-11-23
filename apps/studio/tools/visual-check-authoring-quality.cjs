@@ -42,7 +42,7 @@ root.render(which==='admin'?React.createElement('div',{className:'platform-admin
           assert.equal(await page.getByRole("spinbutton").first().inputValue(), "6");
           assert.equal(await page.getByRole("button", { name: "Lưu cấu hình" }).isDisabled(), true);
         } else {
-          await page.getByText(/Còn .* lượt soạn toàn bộ/).waitFor();
+          await page.getByText(/AI còn soạn được .* lần cả kịch bản/).waitFor();
           if (which === "quota")
             assert.equal(
               await page
@@ -80,9 +80,9 @@ root.render(which==='admin'?React.createElement('div',{className:'platform-admin
               await page.getByRole("button", { name: "Kiểm tra và duyệt", exact: true }).click();
               await page.waitForFunction(() => window.checked === true);
               assert.equal(
-                await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).isDisabled(),
-                true,
-                "clean content must not send empty draft list",
+                await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).count(),
+                0,
+                "clean content shows no draft save button",
               );
               assert.equal(
                 await page.evaluate(() => window.savedDraftCount || 0),

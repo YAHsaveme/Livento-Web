@@ -316,6 +316,8 @@ export function StudioProjectEditor({
     savedCount: 0,
     loaded: false,
     failed: false,
+    sellableCount: 0,
+    noInfoCount: 0,
   });
   // Old order: holds "Bắt đầu chuẩn bị". Script-first: holds writing the script, which is made from the
   // saved product list (a list saved later would make the approved script stale).
@@ -325,15 +327,20 @@ export function StudioProjectEditor({
         ? "Bấm “Lưu danh sách sản phẩm” trước khi soạn kịch bản"
         : "Bấm “Lưu danh sách sản phẩm” trước khi bắt đầu chuẩn bị"
       : productsState.failed
-        ? "Chưa tải được danh sách sản phẩm; hãy tải lại trang"
+        ? "Chưa tải được danh sách sản phẩm; bấm “Thử lại” ở mục Sản phẩm giới thiệu"
         : !productsState.loaded
           ? "Đang tải danh sách sản phẩm…"
           : productsState.savedCount === 0
             ? SCRIPT_FIRST_FLOW
               ? "Chọn ít nhất một sản phẩm rồi bấm “Lưu danh sách sản phẩm” để soạn kịch bản"
               : "Chọn ít nhất một sản phẩm để bắt đầu chuẩn bị"
-            : ""
+            : productsState.sellableCount === 0
+              ? "Chưa có sản phẩm đang bán trong danh sách. Đổi trạng thái sản phẩm sang “Đang bán” hoặc chọn sản phẩm khác"
+              : ""
     : "";
+  // The server refuses to prepare a list without a product on sale (NO_SELLABLE_PRODUCTS).
+  const noSellable =
+    productsState.loaded && productsState.savedCount > 0 && productsState.sellableCount === 0;
 
   async function saveProject() {
     const submitted = { title: title.trim(), script, canvasFormat };
@@ -386,9 +393,6 @@ export function StudioProjectEditor({
     <section ref={editorRef} className="studio-editor" aria-labelledby="studio-editor-title">
       <header className="studio-editor-header">
         <div>
-          <span>
-            <Layers3 size={16} /> Bước 2
-          </span>
           <h1 id="studio-editor-title">Nội dung phiên</h1>
           <small>Trạng thái: {streamStatusLabel(stream.status)}</small>
         </div>
@@ -802,6 +806,11 @@ export function StudioProjectEditor({
         onSubmit={onSubmitMerchantPreparation}
         onApprove={onApproveMerchantPreparation}
         onBind={onBindMerchantPreparation}
+        noInfoCount={productsState.loaded ? productsState.noInfoCount : 0}
+        noSellable={noSellable}
+        onManageProducts={() => {
+          if (!dirty || window.confirm(PROJECT_DRAFT_LEAVE_NOTICE)) onManageProducts();
+        }}
       />
 
       <footer className="studio-editor-footer">

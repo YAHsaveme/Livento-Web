@@ -7,14 +7,21 @@ import {
   completeness,
   normalizeBrandPronunciation,
   parseLines,
+  parseVndInput,
   planClaimChanges,
   productFieldGroups,
+  promotionDateProblem,
   pronunciationRejection,
   softWarnings,
   valuesFromClaims,
   validateFields,
 } from "../../features/products/productFields";
-import { mergeCommitted, productIntakeFlag } from "../../features/product-intake/adapter";
+import {
+  claimTextRejection,
+  mergeCommitted,
+  productIntakeFlag,
+  withRiskConfirmation,
+} from "../../features/product-intake/adapter";
 import type { Product, ProductStatus } from "../../types";
 import { ActionButton, Panel } from "../common";
 import { ProductIntakePanel } from "./ProductIntakePanel";
@@ -24,11 +31,6 @@ const intakeOn = productIntakeFlag();
 const maxPrice = 100_000_000_000;
 const maxStock = 1_000_000;
 const money = new Intl.NumberFormat("vi-VN");
-
-function toInt(value: string): number | null {
-  if (!/^\d+$/.test(value.trim())) return null;
-  return Number(value.trim());
-}
 
 type Run = (key: string, action: () => Promise<void>, success?: string) => Promise<void>;
 
@@ -60,7 +62,7 @@ export function ProductGuidedEditor({
   const [name, setName] = useState(product?.name || "");
   const [shortDescription, setShortDescription] = useState(product?.short_description || "");
   const [price, setPrice] = useState(product ? String(product.price_vnd) : "");
-  const [stock, setStock] = useState(product ? String(product.stock) : "0");
+  const [stock, setStock] = useState(product ? String(product.stock) : "");
   const [status, setStatus] = useState<ProductStatus>(product?.status || "active");
   const [sku, setSku] = useState(product?.sku || "");
   const [brand, setBrand] = useState(product?.brand || "");
@@ -84,13 +86,15 @@ export function ProductGuidedEditor({
   // a save sends it, sends "" to clear it, or leaves it out (see brandPronunciationInput).
   const persistedPronunciation = useRef(product?.brand_pronunciation || "");
   const [formError, setFormError] = useState("");
+  // The server refused a line (CLAIM_TEXT_NOT_ALLOWED): its message, shown under that group.
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   // Đóng and Lưu stay locked while the intake panel extracts or commits, so a late answer can never reopen a closed editor.
   const [intakeBusy, setIntakeBusy] = useState(false);
   const locked = busy !== "" || intakeBusy;
   const frame = useRef<HTMLDivElement>(null);
   const progress = useMemo(() => completeness(values, extra), [values, extra]);
   const warnings = useMemo(() => softWarnings(values, extra, name), [values, extra, name]);
-  const priceValue = toInt(price);
+  const priceValue = parseVndInput(price);
 
   // The editor opens below the list, out of sight. Bring it into view and move keyboard focus into it.
   useEffect(() => {
@@ -125,11 +129,12 @@ export function ProductGuidedEditor({
   // Checks the basics (name, price, stock, brand reading) and builds the product write. Used by the
   // full save and by the draft save that opens the intake before anything else was filled in.
   function basicsInput() {
-    const stockValue = toInt(stock);
+    // Stock is optional: left empty, it is not sent at all.
+    const stockValue = stock.trim() === "" ? undefined : parseVndInput(stock);
     if (name.trim().length < 2) return void setFormError("Tên sản phẩm cần ít nhất 2 ký tự.");
     if (priceValue === null || priceValue > maxPrice)
       return void setFormError("Giá bán là số nguyên không âm, tối đa 100 tỷ đồng.");
-    if (stockValue === null || stockValue > maxStock)
+    if (stockValue === null || (stockValue ?? 0) > maxStock)
       return void setFormError("Tồn kho là số nguyên không âm, tối đa 1.000.000.");
     // The pronunciation field is hidden while the brand is empty, so it is cleared with the brand.
     const spoken = normalizeBrandPronunciation(brand.trim(), hasBrand ? brandPronunciation : "");
@@ -144,7 +149,7 @@ export function ProductGuidedEditor({
       ...brandPronunciationInput(spoken.value, persistedPronunciation.current),
       category: category.trim(),
       price_vnd: priceValue,
-      stock: stockValue,
+      ...(stockValue === undefined ? {} : { stock: stockValue }),
       status,
     };
   }
@@ -184,7 +189,9 @@ export function ProductGuidedEditor({
     const input = basicsInput();
     if (!input) return;
     const problem = validateFields(values, extra);
-    if (problem) return setFormError(problem);
+    const blocking = problem || promotionDateProblem(values, shown.current.values());
+    if (blocking) return setFormError(blocking);
+    setFieldErrors({});
     // Only typed information needs the owner's confirmation; name and price alone save without it.
     if (typedClaims > 0 && !confirmed)
       return setFormError("Hãy tick xác nhận thông tin trên là đúng sự thật trước khi lưu.");
@@ -214,22 +221,40 @@ export function ProductGuidedEditor({
           for (const { plan } of plans)
             for (const claim of plan.archive)
               await api.updateProductClaim(tenantID, saved.id, claim.id, { status: "archived" });
+          // A risky line (409 CLAIM_RISK_CONFIRMATION_REQUIRED) is sent again with confirmed_risk once
+          // the owner agrees to the server's message; a refused line shows its reason under its group.
+          const risk = (ok: boolean) => (ok ? { confirmed_risk: true } : {});
           for (const { field, plan } of plans) {
-            for (const claim of plan.approve)
-              await api.updateProductClaim(tenantID, saved.id, claim.id, {
-                status: "approved",
-                expected_text: claim.claim_text,
-              });
-            for (const text of plan.create) {
-              const created = await api.createProductClaim(tenantID, saved.id, {
-                claim_type: field.type,
-                claim_text: text,
-              });
-              shown.current.set(created.id, created.claim_text);
-              await api.updateProductClaim(tenantID, saved.id, created.id, {
-                status: "approved",
-                expected_text: created.claim_text,
-              });
+            try {
+              for (const claim of plan.approve)
+                await withRiskConfirmation((ok) =>
+                  api.updateProductClaim(tenantID, saved.id, claim.id, {
+                    status: "approved",
+                    expected_text: claim.claim_text,
+                    ...risk(ok),
+                  }),
+                );
+              for (const text of plan.create) {
+                const created = await withRiskConfirmation((ok) =>
+                  api.createProductClaim(tenantID, saved.id, {
+                    claim_type: field.type,
+                    claim_text: text,
+                    ...risk(ok),
+                  }),
+                );
+                shown.current.set(created.id, created.claim_text);
+                await withRiskConfirmation((ok) =>
+                  api.updateProductClaim(tenantID, saved.id, created.id, {
+                    status: "approved",
+                    expected_text: created.claim_text,
+                    ...risk(ok),
+                  }),
+                );
+              }
+            } catch (error) {
+              const refused = claimTextRejection(error);
+              if (refused) setFieldErrors((current) => ({ ...current, [field.type]: refused }));
+              throw error;
             }
           }
         } catch (error) {
@@ -280,10 +305,10 @@ export function ProductGuidedEditor({
                 inputMode="numeric"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
-                placeholder="Ví dụ: 189000"
+                placeholder="Ví dụ: 189000 hoặc 189k"
               />
               {priceValue !== null && priceValue > 0 && (
-                <small>{money.format(priceValue)} đồng</small>
+                <small>= {money.format(priceValue)} đồng</small>
               )}
             </label>
             <label>
@@ -330,7 +355,12 @@ export function ProductGuidedEditor({
             </label>
             <label>
               Tồn kho
-              <input inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value)} />
+              <input
+                inputMode="numeric"
+                value={stock}
+                onChange={(e) => setStock(e.target.value)}
+                placeholder="Không bắt buộc"
+              />
             </label>
           </div>
         </fieldset>
@@ -362,6 +392,11 @@ export function ProductGuidedEditor({
                   }
                   placeholder={`Mỗi dòng một ý. Ví dụ:\n${field.example}`}
                 />
+                {fieldErrors[field.type] && (
+                  <small className="products-notice danger" role="alert">
+                    {fieldErrors[field.type]}
+                  </small>
+                )}
               </label>
             ))}
           </fieldset>

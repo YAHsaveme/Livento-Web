@@ -435,3 +435,41 @@ export function completeness(values: Record<string, string>, extra: string) {
     missing: core.filter((field) => !filled.includes(field)),
   };
 }
+
+// What a shop owner types for a price or a stock count: "199.000", "199,000", "199k", "1tr2" (1.200.000),
+// "1,5tr", "150.000đ", "150000 vnd", with or without spaces. Null when it is not a whole amount.
+export function parseVndInput(value: string): number | null {
+  const s = value
+    .toLowerCase()
+    .normalize("NFC")
+    .replace(/\s+/g, "")
+    .replace(/(?:đồng|dong|vnđ|vnd|đ|d)$/u, "");
+  const unit = /^(\d+)(?:[.,](\d+))?(k|nghìn|nghin|ngàn|ngan|tr|triệu|trieu)(\d*)$/u.exec(s);
+  if (unit) {
+    const [, whole, decimal, word, tail] = unit;
+    if (decimal !== undefined && tail) return null;
+    const amount = Math.round(
+      Number(`${whole}.${decimal ?? (tail || "0")}`) * (/^(?:k|ng)/.test(word) ? 1000 : 1_000_000),
+    );
+    return Number.isSafeInteger(amount) ? amount : null;
+  }
+  if (/^\d{1,3}([.,])\d{3}(?:\1\d{3})*$/.test(s)) return Number(s.replace(/[.,]/g, ""));
+  return /^\d+$/.test(s) && Number.isSafeInteger(Number(s)) ? Number(s) : null;
+}
+
+// A short-term offer must say until when, so the AI never announces an offer that already ended.
+export const PROMO_DATE_HINT = "Ghi rõ ưu đãi đến ngày nào (ví dụ: đến 30/11)";
+export const hasPromoDate = (text: string): boolean =>
+  /(?:^|\D)\d{1,2}\/\d{1,2}(?:\/(?:\d{4}|\d{2}))?(?!\d)/.test(text);
+
+// The first typed offer line that is new (not already stored) and has no end date ("" when fine).
+export function promotionDateProblem(
+  values: Record<string, string>,
+  stored: Iterable<string>,
+): string {
+  const known = new Set(stored);
+  const line = parseLines(values.promotion || "").find(
+    (text) => !known.has(text) && !hasPromoDate(text),
+  );
+  return line ? `Mục “Ưu đãi và điều kiện”: dòng “${line}”. ${PROMO_DATE_HINT}.` : "";
+}

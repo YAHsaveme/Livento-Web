@@ -85,7 +85,7 @@ export function StudioContentStep({
           <FileText size={16} /> Nội dung bán hàng
         </span>
         <h1 id="studio-content-title">Chuẩn bị nội dung</h1>
-        <p>LIVENTO tự lấy sản phẩm đã duyệt và dựng kịch bản. Bạn chỉ cần kiểm tra kết quả.</p>
+        <p>LIVENTO tự lấy sản phẩm đang bán và dựng kịch bản. Bạn chỉ cần kiểm tra kết quả.</p>
       </header>
 
       <div className="studio-task-list" aria-label="Trạng thái chuẩn bị nội dung">

@@ -241,8 +241,8 @@ test("changed product facts explain what to redo and go back to the script step"
 
 test("a server that does not bind in time offers the manual bind and then finishes", async () => {
   const { context, page } = await connectFromApprovedScript({ bind: "slow" });
-  await button(page, "Gắn kịch bản").waitFor({ timeout: 90000 });
-  await button(page, "Gắn kịch bản").click();
+  await button(page, "Đưa kịch bản vào phiên live").waitFor({ timeout: 90000 });
+  await button(page, "Đưa kịch bản vào phiên live").click();
   await button(page, "Kiểm tra lại").waitFor();
   await context.close();
 });

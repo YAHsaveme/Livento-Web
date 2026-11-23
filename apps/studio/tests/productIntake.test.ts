@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   NAME_HINT,
+  OTHER_PRODUCT_LABEL,
   applyRowChange,
+  claimTextRejection,
+  withRiskConfirmation,
   RISK_CONFIRM_SENTENCE,
   buildCommitBody,
   claimsLeft,
@@ -416,7 +419,7 @@ test("error: INTAKE_BUSY says the AI is busy", () => {
 test("error: PRODUCT_IN_USE explains the live session lock", () => {
   assert.equal(
     intakeErrorMessage({ code: "PRODUCT_IN_USE", status: 409 }),
-    "Sản phẩm đang được dùng trong một phiên live nên chưa sửa được thông tin; thử lại sau khi phiên kết thúc.",
+    "Sản phẩm đang dùng trong một phiên đã kết nối avatar, chưa sửa được lúc này.",
   );
 });
 
@@ -499,4 +502,86 @@ test("the product editor keeps one key while a new product is saved (no remount,
     "utf8",
   );
   assert.match(intake, /if \(before === "" && productID !== ""\) return;/);
+});
+
+test("other_product starts unticked, has its label and needs no risk confirmation", () => {
+  const [row] = initialRows([fact({ flags: ["other_product"] })]);
+  assert.equal(row.checked, false);
+  assert.equal(isRisky(row.flags), false);
+  assert.equal(OTHER_PRODUCT_LABEL, "Có vẻ là thông tin của sản phẩm khác");
+  const ticked = applyRowChange(row, { checked: true });
+  assert.equal(validateRows([ticked], 0).ok, true);
+  assert.deepEqual(buildCommitBody([ticked]).facts[0].flags, ["other_product"]);
+});
+
+test("a ticked offer (promotion or time_limited) must carry its end date", () => {
+  const hint = "Ghi rõ ưu đãi đến ngày nào (ví dụ: đến 30/11).";
+  const promo = { ...manualRow("m1", "promotion"), text: "Giảm 20% cho đơn đầu tiên" };
+  assert.equal(validateRows([promo], 0).byRow.m1, hint);
+  assert.equal(validateRows([{ ...promo, text: "Giảm 20% đến 30/11" }], 0).ok, true);
+  assert.equal(validateRows([{ ...promo, text: "Giảm 20% đến hết 30/11/2026" }], 0).ok, true);
+  const limited = {
+    ...manualRow("m2"),
+    text: "Tặng kèm túi vải trong tuần này",
+    flags: ["time_limited"],
+    confirmed: true,
+  };
+  assert.equal(validateRows([limited], 0).byRow.m2, hint);
+  // An unticked offer is not checked.
+  assert.equal(
+    validateRows(
+      [
+        { ...promo, checked: false },
+        { ...manualRow("m3"), text: "Áo cotton mát" },
+      ],
+      0,
+    ).ok,
+    true,
+  );
+});
+
+test("buildCommitBody confirmAll marks every committed fact confirmed_risk", () => {
+  const rows = [{ ...manualRow("m1"), text: "Áo cotton mát" }];
+  assert.equal(buildCommitBody(rows).facts[0].confirmed_risk, false);
+  assert.equal(buildCommitBody(rows, true).facts[0].confirmed_risk, true);
+});
+
+test("withRiskConfirmation resends with confirmed only after the owner agrees", async () => {
+  const refusal = Object.assign(new Error("Câu có cụm “chữa khỏi”."), {
+    code: "CLAIM_RISK_CONFIRMATION_REQUIRED",
+    status: 409,
+  });
+  const sent: boolean[] = [];
+  const send = async (confirmed: boolean) => {
+    sent.push(confirmed);
+    if (!confirmed) throw refusal;
+    return "saved";
+  };
+  let asked = "";
+  assert.equal(await withRiskConfirmation(send, (m) => ((asked = m), true)), "saved");
+  assert.deepEqual(sent, [false, true]);
+  assert.match(asked, /chữa khỏi/);
+  sent.length = 0;
+  await assert.rejects(
+    withRiskConfirmation(send, () => false),
+    refusal,
+  );
+  assert.deepEqual(sent, [false]);
+  const other = Object.assign(new Error("x"), { code: "PRODUCT_INVALID" });
+  await assert.rejects(
+    withRiskConfirmation(
+      async () => Promise.reject(other),
+      () => assert.fail("not asked"),
+    ),
+    other,
+  );
+});
+
+test("claimTextRejection returns the server reason only for CLAIM_TEXT_NOT_ALLOWED", () => {
+  const refused = Object.assign(new Error("Không ghi cam kết chữa bệnh."), {
+    code: "CLAIM_TEXT_NOT_ALLOWED",
+  });
+  assert.equal(claimTextRejection(refused), "Không ghi cam kết chữa bệnh.");
+  assert.equal(claimTextRejection(Object.assign(new Error("y"), { code: "OTHER" })), "");
+  assert.equal(claimTextRejection(null), "");
 });

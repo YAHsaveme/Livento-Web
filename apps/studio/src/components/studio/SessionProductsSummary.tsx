@@ -8,6 +8,8 @@ import { SessionOrderSettings } from "./SessionOrderSettings";
 const money = new Intl.NumberFormat("vi-VN");
 const usable = (product: Product) =>
   product.status === "active" || product.status === "out_of_stock";
+// Above this many products the "add" chips get a search box, so a phone screen stays usable.
+const FILTER_FROM = 8;
 
 // Choose and order the products of THIS session without leaving Studio. The order chosen here is the
 // order KOL AI presents them in. Once preparation starts the list is locked, so the approved script
@@ -33,6 +35,9 @@ export function SessionProductsSummary({
     savedCount: number;
     loaded: boolean;
     failed: boolean;
+    // Saved products that are on sale, and saved products the AI can use but knows nothing about.
+    sellableCount: number;
+    noInfoCount: number;
   }) => void;
 }) {
   const [products, setProducts] = useState<Product[] | null>(null);
@@ -42,6 +47,8 @@ export function SessionProductsSummary({
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "good" | "danger"; text: string } | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [filter, setFilter] = useState("");
 
   useEffect(() => {
     let live = true;
@@ -84,7 +91,7 @@ export function SessionProductsSummary({
     return () => {
       live = false;
     };
-  }, [stream.id, stream.tenant_id]);
+  }, [stream.id, stream.tenant_id, reloadTick]);
 
   const byID = new Map((products || []).map((product) => [product.id, product]));
   const changed =
@@ -92,15 +99,22 @@ export function SessionProductsSummary({
     (picked.length !== saved.length || picked.some((id, index) => id !== saved[index]));
   const isLocked = locked || preparing;
   const editable = canEdit && !isLocked && !busy && !editorBusy;
+  const savedProducts = (saved ?? []).flatMap((id) => byID.get(id) ?? []);
+  const sellableCount = savedProducts.filter((product) => product.status === "active").length;
+  const noInfoCount = savedProducts.filter(
+    (product) => usable(product) && product.approved_claims === 0,
+  ).length;
   useEffect(() => {
     onState({
       unsaved: changed,
       savedCount: saved ? saved.length : 0,
       loaded: state === "ready",
       failed: state === "failed",
+      sellableCount,
+      noInfoCount,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [changed, saved, state]);
+  }, [changed, saved, state, sellableCount, noInfoCount]);
 
   // Unsaved picks survive leaving Studio (sidebar, Back) and coming back to this session.
   const picksKey = `livento.studio.picks:${stream.id}`;
@@ -113,9 +127,13 @@ export function SessionProductsSummary({
       // storage blocked: the picks just do not survive leaving the screen
     }
   }, [changed, picked, state, saved, picksKey]);
-  const choices = (products || []).filter(
+  const allChoices = (products || []).filter(
     (product) => !picked.includes(product.id) && usable(product),
   );
+  const needle = filter.trim().toLocaleLowerCase("vi");
+  const choices = needle
+    ? allChoices.filter((product) => product.name.toLocaleLowerCase("vi").includes(needle))
+    : allChoices;
 
   const toggle = (id: string) =>
     setPicked((current) =>
@@ -158,7 +176,18 @@ export function SessionProductsSummary({
         </strong>
       </div>
       {state === "loading" && <small>Đang tải…</small>}
-      {state === "failed" && <small>Chưa tải được danh sách sản phẩm của phiên.</small>}
+      {state === "failed" && (
+        <small role="alert">
+          Chưa tải được danh sách sản phẩm của phiên.{" "}
+          <button
+            type="button"
+            className="session-products-link"
+            onClick={() => setReloadTick((tick) => tick + 1)}
+          >
+            Thử lại
+          </button>
+        </small>
+      )}
       {state === "ready" && (
         <>
           <small>
@@ -220,9 +249,19 @@ export function SessionProductsSummary({
               })}
             </ol>
           )}
-          {editable && choices.length > 0 && (
+          {editable && allChoices.length > 0 && (
             <div className="session-products-add">
               <small>Thêm vào phiên:</small>
+              {allChoices.length > FILTER_FROM && (
+                <input
+                  type="search"
+                  value={filter}
+                  onChange={(event) => setFilter(event.target.value)}
+                  placeholder="Tìm theo tên sản phẩm"
+                  aria-label="Tìm sản phẩm để thêm vào phiên"
+                />
+              )}
+              {choices.length === 0 && <small>Không có sản phẩm nào khớp.</small>}
               {choices.map((product) => (
                 <button
                   type="button"

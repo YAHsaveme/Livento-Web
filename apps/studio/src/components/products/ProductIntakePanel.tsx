@@ -4,6 +4,7 @@ import { api } from "../../api";
 import {
   MAX_SOURCE_CHARS,
   NAME_HINT,
+  OTHER_PRODUCT_LABEL,
   OWNER_LABEL,
   RISK_CONFIRM_SENTENCE,
   RISK_LABEL,
@@ -13,11 +14,13 @@ import {
   hasNameHint,
   initialRows,
   intakeErrorMessage,
+  isOtherProduct,
   isRisky,
   manualRow,
   ownerTouched,
   riskFlags,
   validateRows,
+  withRiskConfirmation,
   type CommitResult,
   type ExtractResult,
   type IntakeRow,
@@ -138,17 +141,22 @@ export function ProductIntakePanel({
     setBusy("commit");
     setError("");
     try {
-      const result = await api.commitProductIntake(
-        tenantID,
-        productID || resolvedID.current,
-        buildCommitBody(rows).facts,
+      const result = await withRiskConfirmation((confirmed) =>
+        api.commitProductIntake(
+          tenantID,
+          productID || resolvedID.current,
+          buildCommitBody(rows, confirmed).facts,
+        ),
       );
       // The editor may have been closed or switched meanwhile: never reopen or update it then.
       if (!mounted.current) return;
       await onCommitted(result.created);
       if (!mounted.current) return;
       setDone(
-        `Đã thêm ${result.created.length} ý (bỏ qua ${result.skipped_duplicates} ý trùng). Bạn có thể xem và sửa trong các mục bên dưới.`,
+        [
+          `Đã thêm ${result.created.length} ý (bỏ qua ${result.skipped_duplicates} ý trùng). Bạn có thể xem và sửa trong các mục bên dưới.`,
+          ...(result.warnings || []).map((w) => `Nên xem lại: ${w}`),
+        ].join(" "),
       );
       setRows(null);
       setExtract(null);
@@ -185,8 +193,8 @@ export function ProductIntakePanel({
       </summary>
       <div className="products-group">
         <p className="products-help">
-          Dán mô tả, bảng giá hoặc nội dung trang bán hàng. Hệ thống đề xuất các ý, bạn tick ý đúng
-          và sửa tự do. Chỉ ý đã tick mới được lưu cho người dẫn AI.
+          Dán mô tả của MỘT sản phẩm (không dán cả bảng giá nhiều sản phẩm). Hệ thống đề xuất các
+          ý, bạn tick ý đúng và sửa tự do. Chỉ ý đã tick mới được lưu cho người dẫn AI.
           {productID === "" &&
             " Chưa lưu sản phẩm? Điền tên và giá ở trên, hệ thống sẽ tự lưu bản nháp khi bạn bấm Tách thông tin."}
         </p>
@@ -246,6 +254,7 @@ export function ProductIntakePanel({
             <ul className="products-intake-list" aria-label="Danh sách ý đề xuất">
               {rows.map((row) => {
                 const risky = isRisky(row.flags);
+                const other = isOtherProduct(row.flags);
                 const factIndex = Number(row.key.slice(1).split("-")[0]);
                 const conflict =
                   !row.manual &&
@@ -297,10 +306,11 @@ export function ProductIntakePanel({
                       aria-describedby={problem ? `${rid}-err` : undefined}
                       onChange={(e) => patch(row.key, { text: e.target.value })}
                     />
-                    {(ownerTouched(row) || hasNameHint(row.flags) || risky || conflict) && (
+                    {(ownerTouched(row) || hasNameHint(row.flags) || risky || conflict || other) && (
                       <div className="intake-chips">
                         {ownerTouched(row) && <span className="intake-chip">{OWNER_LABEL}</span>}
                         {hasNameHint(row.flags) && <span className="intake-chip">{NAME_HINT}</span>}
+                        {other && <span className="intake-chip warn">{OTHER_PRODUCT_LABEL}</span>}
                         {conflict && (
                           <span className="intake-chip warn">Cần kiểm tra thời hạn</span>
                         )}

@@ -269,7 +269,7 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
         await open("?approved=1");
         assert.equal(await summary.count(), 0);
         const approvedText = await page.locator(".merchant-script").innerText();
-        assert.match(approvedText, /Thông tin gốc/);
+        assert.match(approvedText, /Lấy nguyên từ thông tin sản phẩm/);
         assert.doesNotMatch(approvedText, /Cần xem|Đang giữ thông tin gốc/);
         await page.setViewportSize({ width, height: 2600 });
         await page.screenshot({
@@ -283,7 +283,7 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
         await part(1).getByRole("button", { name: "Tạo lại phần này" }).click();
         const ask = page.getByRole("group", { name: "Chọn ý cho phần này" });
         await ask.waitFor();
-        assert.match(await ask.innerText(), /Nhắc lại[\s\S]*Giới thiệu[\s\S]*Sửa tay/);
+        assert.match(await ask.innerText(), /Phần này dùng để[\s\S]*Giới thiệu sản phẩm lần đầu[\s\S]*Nhắc lại cho người mới[\s\S]*Tự sửa/);
         for (const button of await ask.getByRole("button").all())
           assert.ok((await button.boundingBox()).height >= 44, "intent button is 44px tall");
         assert.match(await part(1).innerText(), /Cần xem/, "nothing changed yet");
@@ -292,12 +292,12 @@ const FALLBACK_TEXT = "Áo khoác denim giá 180.000 đ. Bảo hành 7 ngày.";
           path: path.join(output, `intent-${theme}-${width}.png`),
           fullPage: true,
         });
-        await ask.getByRole("button", { name: "Sửa tay" }).click();
+        await ask.getByRole("button", { name: "Tự sửa" }).click();
         assert.equal(await ask.count(), 0);
         assert.equal(await page.evaluate(() => document.activeElement?.tagName), "TEXTAREA");
         await part(1).getByRole("button", { name: "Tạo lại phần này" }).click();
         await ask.waitFor();
-        await ask.getByRole("button", { name: "Nhắc lại" }).click();
+        await ask.getByRole("button", { name: "Nhắc lại cho người mới vào xem" }).click();
         await page
           .getByRole("status")
           .filter({ hasText: "Đã viết lại phần 2." })

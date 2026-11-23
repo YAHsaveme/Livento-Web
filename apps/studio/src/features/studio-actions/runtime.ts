@@ -351,7 +351,7 @@ export function createRuntimeActions(context: RuntimeContext) {
           if (outcome.status === "bind_pending") {
             stopped.result = outcome;
             throw new Error(
-              "Kịch bản chưa tự gắn vào phiên. Bấm “Gắn kịch bản” để gắn ngay, kịch bản đã duyệt vẫn được giữ.",
+              "Kịch bản chưa tự gắn vào phiên. Bấm “Đưa kịch bản vào phiên live” để làm ngay, kịch bản đã duyệt vẫn được giữ.",
             );
           }
           return outcome;
@@ -584,7 +584,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       storageTenantID = selectedStream.tenant_id; // the review screen keys its drafts on the stream's tenant
     await runAction(
       "merchant-preparation-create",
-      keepDrafts ? "Cập nhật kịch bản theo giá mới" : "Chuẩn bị dữ kiện sản phẩm để rà soát",
+      keepDrafts ? "Cập nhật kịch bản" : "Chuẩn bị dữ kiện sản phẩm để rà soát",
       async (fx) => {
         const previous = keepDrafts ? await api.getMerchantPreparation(tenantID, sessionID) : null;
         const created = await api.createMerchantPreparation(tenantID, sessionID);
@@ -662,7 +662,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       if (!fx.current()) return generation;
       if (attempt >= SCRIPT_POLL_ATTEMPTS)
         throw new Error(
-          "AI soạn kịch bản lâu hơn bình thường. Tiến trình vẫn được lưu ở máy chủ; tải lại trang để xem kết quả. Bấm lặp khi tiến trình đang chạy không tạo thêm lượt.",
+          "AI vẫn đang soạn, bấm “Kiểm tra lại” để xem.",
         );
       await new Promise((resolve) => window.setTimeout(resolve, SCRIPT_POLL_MS));
       generation = await api.getMerchantScriptGeneration(tenantID, sessionID);

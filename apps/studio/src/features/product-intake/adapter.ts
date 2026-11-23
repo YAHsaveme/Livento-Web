@@ -3,6 +3,8 @@ import {
   claimMinLength,
   fieldTypes,
   maxClaimsPerProduct,
+  PROMO_DATE_HINT,
+  hasPromoDate,
 } from "../products/productFields.ts";
 
 // Default OFF: only the exact string "true" turns product intake on (no API call, no UI otherwise).
@@ -22,6 +24,10 @@ export const RISK_FLAGS = [
 export const RISK_CONFIRM_SENTENCE =
   "Tôi xác nhận thông tin này đúng sự thật và tôi chịu trách nhiệm khi người dẫn AI nói nó trong live.";
 export const NAME_HINT = "Có tên riêng không thấy trong văn bản gốc, hãy kiểm tra.";
+// The Runtime thinks the fact describes another product (e.g. a whole price list was pasted): it starts
+// unticked, but needs no risk confirmation once the owner ticks it.
+export const OTHER_PRODUCT_FLAG = "other_product";
+export const OTHER_PRODUCT_LABEL = "Có vẻ là thông tin của sản phẩm khác";
 export const OWNER_LABEL = "Bạn tự sửa/thêm";
 
 // The Runtime emits "health"; the API also accepts the older name "health_claim". It is read as an alias
@@ -82,6 +88,8 @@ export interface CommitFact {
 export interface CommitResult {
   created: Array<{ id: string; type: string; text: string }>;
   skipped_duplicates: number;
+  // Do-not-block notes from the API after the save (absent on an older API).
+  warnings?: string[];
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -143,12 +151,17 @@ export const isRisky = (flags: string[]): boolean =>
 export const riskFlags = (flags: string[]): Array<(typeof RISK_FLAGS)[number]> =>
   RISK_FLAGS.filter((f) => normalizeFlags(flags).includes(f));
 export const hasNameHint = (flags: string[]): boolean => flags.includes("unknown_proper_name");
+export const isOtherProduct = (flags: string[]): boolean => flags.includes(OTHER_PRODUCT_FLAG);
+// A short-term offer must carry its end date before it is saved.
+export const needsPromoDate = (row: Pick<IntakeRow, "type" | "flags">): boolean =>
+  row.type === "promotion" || normalizeFlags(row.flags).includes("time_limited");
 
-// Non-risky facts start ticked; a risky one starts UNticked until the owner reads and confirms it.
+// Non-risky facts start ticked; a risky one (or one about another product) starts UNticked until the
+// owner reads it.
 export function initialRows(facts: ExtractedFact[]): IntakeRow[] {
   return facts.map((fact, i) => ({
     key: `x${fact.index}-${i}`,
-    checked: !isRisky(fact.flags),
+    checked: !isRisky(fact.flags) && !isOtherProduct(fact.flags),
     type: fact.type,
     text: fact.text,
     original: fact.text,
@@ -223,6 +236,7 @@ export function validateRows(rows: IntakeRow[], existingClaims: number): RowsChe
       byRow[row.key] = `Cần ít nhất ${claimMinLength} ký tự (hiện ${length}).`;
     else if (length > claimMaxLength)
       byRow[row.key] = `Tối đa ${claimMaxLength} ký tự (hiện ${length}). Hãy tách thành hai ý.`;
+    else if (needsPromoDate(row) && !hasPromoDate(row.text)) byRow[row.key] = `${PROMO_DATE_HINT}.`;
     else if (isRisky(row.flags) && !row.confirmed)
       byRow[row.key] = "Ý này cần bạn xác nhận riêng trước khi lưu.";
   }
@@ -238,7 +252,8 @@ export function validateRows(rows: IntakeRow[], existingClaims: number): RowsChe
   };
 }
 
-export function buildCommitBody(rows: IntakeRow[]): { facts: CommitFact[] } {
+// confirmAll: the owner accepted the API's CLAIM_RISK_CONFIRMATION_REQUIRED warning for this commit.
+export function buildCommitBody(rows: IntakeRow[], confirmAll = false): { facts: CommitFact[] } {
   return {
     facts: rows
       .filter((r) => r.checked)
@@ -247,9 +262,33 @@ export function buildCommitBody(rows: IntakeRow[]): { facts: CommitFact[] } {
         text: r.text.trim(),
         origin: rowOrigin(r),
         flags: normalizeFlags(r.flags),
-        confirmed_risk: isRisky(r.flags) && r.confirmed,
+        confirmed_risk: confirmAll || (isRisky(r.flags) && r.confirmed),
       })),
   };
+}
+
+// 409 CLAIM_RISK_CONFIRMATION_REQUIRED: the server lists the risky phrases in its message. The owner
+// reads it; on yes the same request goes again with confirmed_risk. Any other error passes through.
+export async function withRiskConfirmation<T>(
+  send: (confirmed: boolean) => Promise<T>,
+  ask: (message: string) => boolean = (message) => window.confirm(message),
+): Promise<T> {
+  try {
+    return await send(false);
+  } catch (error) {
+    const e = (isRecord(error) || error instanceof Error ? error : {}) as ErrorLike;
+    if (e.code !== "CLAIM_RISK_CONFIRMATION_REQUIRED") throw error;
+    const text = error instanceof Error && error.message ? error.message : "";
+    const question = "Bạn chắc chắn thông tin này đúng sự thật và vẫn muốn lưu?";
+    if (!ask(text ? `${text}\n\n${question}` : question)) throw error;
+    return send(true);
+  }
+}
+
+// 400 CLAIM_TEXT_NOT_ALLOWED: the server's own reason, shown next to the field ("" otherwise).
+export function claimTextRejection(error: unknown): string {
+  const e = (isRecord(error) || error instanceof Error ? error : {}) as ErrorLike;
+  return e.code === "CLAIM_TEXT_NOT_ALLOWED" && error instanceof Error ? error.message : "";
 }
 
 // Append committed statements to the typed lines of the editor (never replace what is being typed).
@@ -265,6 +304,9 @@ export function mergeCommitted(
   }
   return next;
 }
+
+export const PRODUCT_IN_USE_MESSAGE =
+  "Sản phẩm đang dùng trong một phiên đã kết nối avatar, chưa sửa được lúc này.";
 
 const DROP_TEXT: Record<string, string> = {
   evidence_not_in_source: "không có trong văn bản gốc",
@@ -344,7 +386,7 @@ export function intakeErrorMessage(error: unknown): string {
     case "INTAKE_BUSY":
       return "AI đang bận, thử lại sau ít phút.";
     case "PRODUCT_IN_USE":
-      return "Sản phẩm đang được dùng trong một phiên live nên chưa sửa được thông tin; thử lại sau khi phiên kết thúc.";
+      return PRODUCT_IN_USE_MESSAGE;
     case "INTAKE_TOO_MANY_CLAIMS":
       return `Sản phẩm đã đủ ${maxClaimsPerProduct} ý. Hãy bỏ bớt ý cũ hoặc ý đã tick.`;
   }
