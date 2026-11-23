@@ -130,6 +130,34 @@ export function takenByOthers(hostID: string, choices: AvatarChoices): Record<st
   return out;
 }
 
+/**
+ * Why the continue button of the host step is off, when the shop owner can do something about it.
+ * Null when nothing blocks, and also when another message on the page already explains it (no host
+ * profile at all, the look catalog still loading or failed, a save in progress).
+ */
+export function continueBlockedReason(input: {
+  canOperate: boolean;
+  busy: boolean;
+  hostCount: number;
+  /** Hosts with an active configuration, the only ones that can be chosen. */
+  readyHostCount: number;
+  selectedCount: number;
+  catalogReady: boolean;
+  allHaveDistinctAvatar: boolean;
+}): string | null {
+  if (input.hostCount === 0 || input.busy || !input.catalogReady) return null;
+  if (!input.canOperate) {
+    return "Hiện chưa lưu được ở bước này: tài khoản chưa đủ quyền hoặc phiên chưa sẵn sàng.";
+  }
+  if (input.selectedCount === 0) {
+    return input.readyHostCount > 0
+      ? "Chọn một người dẫn ở trên để tiếp tục."
+      : "Chưa có người dẫn nào sẵn sàng. Hãy hoàn tất cấu hình ở mục Người dẫn AI.";
+  }
+  if (!input.allHaveDistinctAvatar) return "Chọn diện mạo cho người dẫn để tiếp tục.";
+  return null;
+}
+
 /** Every selected KOL has its own avatar; otherwise the session cannot be created from this step. */
 export function castHasDistinctAvatars(hostIDs: string[], choices: AvatarChoices): boolean {
   const ids = hostIDs.map((hostID) => choices[hostID]?.avatar_catalog_id ?? "");

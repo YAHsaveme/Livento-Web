@@ -30,9 +30,12 @@ await import('/src/studio-experience.scss');
 await import('/src/components/studio/guided-studio.scss');
 await import('/src/styles/_ui-polish.scss');
 await import('@livento/web-contract/brand.scss');
-const scenario = new URLSearchParams(location.search).get('voices');
+const query = new URLSearchParams(location.search);
+const scenario = query.get('voices');
+// state: unselected | noconfig | readonly | noavatar (the default is a complete choice)
+const state = query.get('state') || 'complete';
 const hosts = [{id:'h1',tenant_id:'t',name:'Trúc Ly'}];
-const configs = [{id:'c1',ai_host_id:'h1',tenant_id:'t',version:1,status:'active'}];
+const configs = [{id:'c1',ai_host_id:'h1',tenant_id:'t',version:1,status:state === 'noconfig' ? 'draft' : 'active'}];
 const catalog = [
   {id:'a1',slug:'a1',display_name:'Diện mạo Một',gender:'female',language:'vi',sample_line:'Xin chào.',tier:'standard',eligible:true,suggested_voice_id:'vo-1'},
   {id:'a2',slug:'a2',display_name:'Diện mạo Hai',gender:'male',language:'vi',sample_line:'Chào cả nhà.',tier:'standard',eligible:true,suggested_voice_id:'vo-2'},
@@ -44,11 +47,11 @@ const ttsVoices = scenario.startsWith('none') ? {voices:[],available:false} : kn
 // A voice the shop chose itself (not the avatar's suggestion): changing the look must ask.
 const startVoice = (scenario === 'custom' || scenario === 'none-custom') ? 'vo-2' : 'vo-1';
 function Fixture(){
-  const [choices,setChoices]=React.useState({h1:{avatar_catalog_id:'a1',voice_id:startVoice}});
+  const [choices,setChoices]=React.useState(state === 'noavatar' ? {} : {h1:{avatar_catalog_id:'a1',voice_id:startVoice}});
   const [calls,setCalls]=React.useState([]);
   window.fixtureCalls = calls;
   return React.createElement(StudioKolStep,{
-    hosts,configs,selectedIDs:['h1'],canOperate:true,busy:false,creatingNew:false,
+    hosts,configs,selectedIDs:state === 'unselected' || state === 'noconfig' ? [] : ['h1'],canOperate:state !== 'readonly',busy:false,creatingNew:false,
     avatarCatalog:catalog,avatarCatalogStatus:'ready',byokAllowed:true,avatarChoices:choices,ttsVoices,
     onPreviewVoice:async()=>new Blob(),onChange:()=>{},
     onAvatarChange:(hostID,item,keep)=>{setCalls(c=>[...c,{avatar:item.id,keep}]);
@@ -104,14 +107,14 @@ after(async () => {
 const MIN_TOUCH = 40;
 const VIEWPORTS = { phone: { width: 375, height: 812 }, desktop: { width: 1280, height: 900 } };
 
-async function withStep(voices, viewport, fn) {
+async function withStep(voices, viewport, fn, state = "complete") {
   await ready;
   const page = await browser.newPage({ viewport: VIEWPORTS[viewport] });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   try {
-    await page.goto(`${origin}/tools/.avatar-voice-names.html?voices=${voices}`);
-    await page.locator(".studio-avatar-choice").waitFor();
+    await page.goto(`${origin}/tools/.avatar-voice-names.html?voices=${voices}&state=${state}`);
+    await page.locator(".studio-step-footer").waitFor();
     const result = await fn(page);
     assert.deepEqual(errors, [], `page errors: ${errors}`);
     return result;
@@ -237,4 +240,49 @@ test("a voice the shop chose itself is described as theirs when the list is miss
   );
   assert.match(text, /Giọng sẽ dùng: giọng bạn đã chọn trước đó/);
   assert.doesNotMatch(text, /vo-2/);
+});
+
+// The continue button says why it is off ---------------------------------------------------------
+
+const footer = (page) =>
+  page.evaluate(() => {
+    const button = document.querySelector(".studio-step-footer .studio-primary-button");
+    const reasonId = button.getAttribute("aria-describedby");
+    const reason = reasonId ? document.getElementById(reasonId) : null;
+    const box = reason?.getBoundingClientRect();
+    return {
+      disabled: button.disabled,
+      reason: reason?.textContent?.trim() ?? null,
+      inside: box ? box.left >= 0 && box.right <= window.innerWidth : null,
+      live: reason?.getAttribute("role") ?? null,
+    };
+  });
+
+const REASONS = {
+  unselected: /Chọn một người dẫn ở trên để tiếp tục\./,
+  noconfig: /Chưa có người dẫn nào sẵn sàng.*Người dẫn AI/,
+  readonly: /chưa lưu được ở bước này/,
+  noavatar: /Chọn diện mạo cho người dẫn để tiếp tục\./,
+};
+
+for (const viewport of ["phone", "desktop"]) {
+  for (const [state, pattern] of Object.entries(REASONS)) {
+    test(`${viewport}: the continue button explains "${state}"`, async () => {
+      const result = await withStep("known", viewport, footer, state);
+      assert.equal(result.disabled, true);
+      assert.match(result.reason ?? "", pattern);
+      assert.equal(result.inside, true, "the reason fits inside the screen width");
+    });
+  }
+}
+
+test("a complete choice has an enabled button and no reason", async () => {
+  const result = await withStep("known", "phone", footer);
+  assert.equal(result.disabled, false);
+  assert.equal(result.reason, null);
+});
+
+test("the reason is announced politely to a screen reader", async () => {
+  const result = await withStep("known", "desktop", footer, "unselected");
+  assert.equal(result.live, "status");
 });

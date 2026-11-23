@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { parseAvatarCatalog } from "../src/api/avatarCatalog.ts";
 import {
   castHasDistinctAvatars,
+  continueBlockedReason,
   defaultVoiceLabel,
   effectiveChoices,
   suggestedVoiceName,
@@ -111,4 +112,53 @@ test("without a voice list the voice in use is described, not named by id", () =
   assert.equal(voiceInUseLabel("vo-1", "vo-1"), "giọng gợi ý của diện mạo");
   assert.equal(voiceInUseLabel("vo-7", "vo-1"), "giọng bạn đã chọn trước đó");
   assert.equal(voiceInUseLabel("vo-7", undefined), "giọng bạn đã chọn trước đó");
+});
+
+// The continue button says why it is off, in words a shop owner can act on.
+const ready = {
+  canOperate: true,
+  busy: false,
+  hostCount: 1,
+  readyHostCount: 1,
+  selectedCount: 1,
+  catalogReady: true,
+  allHaveDistinctAvatar: true,
+};
+
+test("nothing blocks a complete choice", () => {
+  assert.equal(continueBlockedReason(ready), null);
+});
+
+test("a host that is not chosen asks to choose one", () => {
+  assert.equal(
+    continueBlockedReason({ ...ready, selectedCount: 0 }),
+    "Chọn một người dẫn ở trên để tiếp tục.",
+  );
+});
+
+test("when no host is ready the reason points to the host settings", () => {
+  assert.match(
+    continueBlockedReason({ ...ready, selectedCount: 0, readyHostCount: 0 }) ?? "",
+    /Chưa có người dẫn nào sẵn sàng.*Người dẫn AI/,
+  );
+});
+
+test("a chosen host without its own look asks for a look", () => {
+  assert.equal(
+    continueBlockedReason({ ...ready, allHaveDistinctAvatar: false }),
+    "Chọn diện mạo cho người dẫn để tiếp tục.",
+  );
+});
+
+test("a missing permission is named before anything else", () => {
+  assert.match(
+    continueBlockedReason({ ...ready, canOperate: false, selectedCount: 0 }) ?? "",
+    /chưa lưu được ở bước này/,
+  );
+});
+
+test("an empty host list, a loading or failed catalog and a busy save have their own messages", () => {
+  assert.equal(continueBlockedReason({ ...ready, hostCount: 0, selectedCount: 0 }), null);
+  assert.equal(continueBlockedReason({ ...ready, catalogReady: false }), null);
+  assert.equal(continueBlockedReason({ ...ready, busy: true }), null);
 });

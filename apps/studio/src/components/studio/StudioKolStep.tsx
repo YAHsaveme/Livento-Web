@@ -4,6 +4,7 @@ import grahamPortrait from "../../../assets/liveavatar-graham-black-suit.webp";
 import type { AIHost, AIHostConfig, AvatarCatalogItem, TTSVoiceList } from "../../types";
 import {
   castHasDistinctAvatars,
+  continueBlockedReason,
   takenByOthers,
   voiceOptions,
   needsVoiceQuestion,
@@ -74,6 +75,18 @@ export function StudioKolStep({
     if (selectedIDs.includes(hostID)) return;
     onChange([hostID]);
   }
+
+  const blockedReason = continueBlockedReason({
+    canOperate,
+    busy,
+    hostCount: hosts.length,
+    readyHostCount: hosts.filter((host) =>
+      configs.some((config) => config.ai_host_id === host.id && config.status === "active"),
+    ).length,
+    selectedCount: selectedIDs.length,
+    catalogReady: avatarCatalogStatus === "ready" && avatarCatalog.some((item) => item.eligible),
+    allHaveDistinctAvatar: castHasDistinctAvatars(selectedIDs, avatarChoices),
+  });
 
   return (
     <section className="studio-step-surface studio-kol-step" aria-labelledby="studio-kol-title">
@@ -343,11 +356,17 @@ export function StudioKolStep({
             Phiên này sẽ do người dẫn đang chọn dẫn. Bạn có thể đổi người dẫn hoặc diện mạo khi
             phiên còn chỉnh sửa được.
           </p>
+          {blockedReason && (
+            <p id="studio-kol-blocked" className="studio-step-footer-reason" role="status">
+              {blockedReason}
+            </p>
+          )}
         </div>
         <button
           type="button"
           className="studio-primary-button"
           onClick={onContinue}
+          aria-describedby={blockedReason ? "studio-kol-blocked" : undefined}
           disabled={
             !canOperate ||
             selectedIDs.length === 0 ||
