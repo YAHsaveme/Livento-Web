@@ -244,6 +244,16 @@ export function MerchantScriptReview({
     // Product facts belong to the products, not to one preparation: they stay across a restart.
   }, [scope]);
 
+  // Unsaved edits live only in this browser: warn before the tab is closed or reloaded.
+  const unsaved = useRef(false);
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (unsaved.current) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
+
   // The backup belongs to the session, not to one preparation: restarting the script replaces the
   // preparation but must not lose the text the person had.
   useEffect(() => {
@@ -551,8 +561,10 @@ export function MerchantScriptReview({
               </p>
             )}
             <p className="merchant-script-next" role="status">
-              <b>Bước tiếp theo:</b> bấm “AI soạn kịch bản” để AI viết cả buổi live. Bạn đọc, sửa
-              rồi duyệt.
+              <b>Bước tiếp theo:</b>{" "}
+              {progress?.remaining_generations === 0
+                ? "đã hết lượt AI soạn. Bấm “Tôi tự viết kịch bản” để tự viết."
+                : "bấm “AI soạn kịch bản” để AI viết cả buổi live. Bạn đọc, sửa rồi duyệt."}
             </p>
             {busy && <p role="status">{progressLine}</p>}
             {generating && (
@@ -624,7 +636,24 @@ export function MerchantScriptReview({
   const dirty = productIDs.some(
     (id) => preparation.items[id]?.state !== "APPROVED" && textOf(id) !== savedText(id),
   );
+  unsaved.current = dirty;
   const empty = productIDs.filter((id) => !textOf(id));
+  const outOfRuns = progress?.remaining_generations === 0;
+  const factsChanged = preparation.facts_changed === true;
+  // Starts a new script on today's prices and products, keeping the saved text; every product is approved
+  // again. With the avatar running, the old script stops counting until the new one is approved and used.
+  const refresh = () => {
+    if (
+      window.confirm(
+        `Cập nhật kịch bản theo giá và sản phẩm mới nhất? Nội dung đã lưu được giữ lại, bạn cần kiểm tra và duyệt lại từng sản phẩm.${
+          hasRuntime
+            ? " Avatar đang chạy: sau khi duyệt lại, bấm “Dùng cho phiên phát” thì mới lên sóng được."
+            : ""
+        }`,
+      )
+    )
+      void onCreate(true);
+  };
   const statusOn = serverSendsStatus(
     productIDs.map((id) => ({
       parts: preparation.items[id]?.current_version?.parts,
@@ -674,17 +703,21 @@ export function MerchantScriptReview({
     !allApproved &&
     !openIDs.every((id) => preparation.items[id]?.state === "REVIEWABLE"),
   );
-  const nextStep = allApproved
-    ? hasRuntime
-      ? "Đã duyệt. Bấm “Dùng cho phiên phát”."
-      : "Đã duyệt xong. Bạn bấm Tiếp tục; kịch bản tự gắn vào phiên khi kết nối avatar."
-    : empty.length > 0
-      ? "Có sản phẩm chưa có lời. Bấm “AI soạn kịch bản” hoặc tự viết bên dưới."
-      : dirty
-        ? "Bạn vừa sửa. Bấm “Kiểm tra và duyệt” để lưu, kiểm tra và duyệt."
-        : reviewable.length === productIDs.length
-          ? "Đã qua kiểm tra. Đọc lại rồi bấm “Kiểm tra và duyệt”."
-          : "Đọc từng phần, sửa nếu muốn, rồi bấm “Kiểm tra và duyệt”.";
+  const nextStep = factsChanged
+    ? "Giá hoặc sản phẩm đã đổi. Bấm “Cập nhật theo giá mới” ở khung đỏ bên trên."
+    : allApproved
+      ? hasRuntime
+        ? "Đã duyệt. Bấm “Dùng cho phiên phát”."
+        : "Đã duyệt xong. Bạn bấm Tiếp tục; kịch bản tự gắn vào phiên khi kết nối avatar."
+      : empty.length > 0
+        ? outOfRuns
+          ? "Có sản phẩm chưa có lời. Đã hết lượt AI soạn, hãy tự viết vào ô trống bên dưới."
+          : "Có sản phẩm chưa có lời. Bấm “AI soạn kịch bản” hoặc tự viết bên dưới."
+        : dirty
+          ? "Bạn vừa sửa. Bấm “Kiểm tra và duyệt” để lưu, kiểm tra và duyệt."
+          : reviewable.length === productIDs.length
+            ? "Đã qua kiểm tra. Đọc lại rồi bấm “Kiểm tra và duyệt”."
+            : "Đọc từng phần, sửa nếu muốn, rồi bấm “Kiểm tra và duyệt”.";
   const save = (changed: MerchantDraftInput[]) => {
     for (const draft of changed)
       sent.current[draft.product_id] = {
@@ -827,6 +860,26 @@ export function MerchantScriptReview({
       <p className="sr-only" role="status" aria-live="polite">
         {partNotice}
       </p>
+      {factsChanged && (
+        <div className="studio-inline-alert compact" role="alert">
+          <div>
+            <strong>Giá hoặc sản phẩm đã đổi sau khi soạn kịch bản</strong>
+            <p>
+              Kịch bản đang nói theo giá cũ. Bấm nút dưới đây để dùng giá mới; nội dung đã lưu được
+              giữ lại, bạn chỉ cần kiểm tra và duyệt lại.
+            </p>
+            <button
+              type="button"
+              className="studio-primary-button"
+              onClick={refresh}
+              disabled={!canOperate || busy || rewriting || dirty}
+            >
+              Cập nhật theo giá mới
+            </button>
+            {dirty && <p>Hãy bấm “Lưu bản nháp” trước, để không mất chỗ bạn vừa sửa.</p>}
+          </div>
+        </div>
+      )}
       <p className="merchant-script-next" role="status">
         <b>Bước tiếp theo:</b> {nextStep}
       </p>
@@ -1359,39 +1412,33 @@ export function MerchantScriptReview({
           )
         )}
       </div>
-      {/* After a price or product change the script no longer matches; this keeps the saved text,
-          picks up the new facts and asks for approval again (the gate catches an old price as an error).
-          An earlier binding stays on the old set until the new one is approved and bound, as with restart. */}
-      <button
-        type="button"
-        className="studio-secondary-button merchant-script-restart"
-        onClick={() => {
-          if (
-            window.confirm(
-              "Cập nhật kịch bản theo giá và sản phẩm mới nhất? Nội dung đã lưu được giữ lại, bạn cần kiểm tra và duyệt lại từng sản phẩm.",
-            )
-          )
-            void onCreate(true);
-        }}
-        disabled={!canOperate || busy || rewriting || dirty}
-        title={dirty ? "Hãy lưu bản nháp trước khi cập nhật." : undefined}
-      >
-        Cập nhật theo giá mới
-      </button>
-      {/* Once anything is approved it may already be bound to the runtime; starting over would leave
-          that binding in place, so restart is only offered while nothing is approved. */}
-      {approved.length === 0 && (
-        <button
-          type="button"
-          className="studio-secondary-button merchant-script-restart"
-          onClick={() => {
-            if (window.confirm("Làm lại từ đầu? Kịch bản đang soạn sẽ bị bỏ.")) void onCreate();
-          }}
-          disabled={!canOperate || busy || rewriting}
-        >
-          Làm lại từ đầu
-        </button>
-      )}
+      {/* Rarely needed, so kept out of the way of the main buttons. Restart is offered only while nothing
+          is approved; once approved, editing goes through a fresh script that keeps the saved text. */}
+      <details className="merchant-script-tech">
+        <summary>Tùy chọn khác</summary>
+        {approved.length > 0 ? (
+          <button
+            type="button"
+            className="studio-secondary-button merchant-script-restart"
+            onClick={refresh}
+            disabled={!canOperate || busy || rewriting || dirty}
+          >
+            Sửa lại kịch bản đã duyệt
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="studio-secondary-button merchant-script-restart"
+            onClick={() => {
+              if (window.confirm("Làm lại từ đầu? Kịch bản đang soạn sẽ bị bỏ.")) void onCreate();
+            }}
+            disabled={!canOperate || busy || rewriting}
+          >
+            Làm lại từ đầu
+          </button>
+        )}
+        {dirty && <p>Hãy bấm “Lưu bản nháp” trước khi dùng các tùy chọn này.</p>}
+      </details>
       <details className="merchant-script-tech">
         <summary>Chi tiết kỹ thuật</summary>
         <small>

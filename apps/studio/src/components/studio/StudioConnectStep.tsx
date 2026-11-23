@@ -116,6 +116,8 @@ export function StudioConnectStep({
   // Avatar is up but the approved script is not on it (an older session, or the server did not bind in
   // time): the owner binds by hand instead of connecting again.
   const needsBind = runtimeActive && !catalogReady && !running;
+  // The avatar runs but the script was refreshed or edited and is not approved yet: binding would fail.
+  const needsApproval = (needsBind || Boolean(connect.bindPending)) && !scriptApproved;
   const resuming = stream.status === "preparing" && !running && !needsBind;
   const showPhases = running || connected || connect.failure || connect.bindPending;
   const startBlocked = !canOperate || Boolean(busyAction) || !scriptApproved || !channelReady;
@@ -156,7 +158,9 @@ export function StudioConnectStep({
           <p>
             {connected
               ? "Người dẫn AI đã sẵn sàng với kịch bản bạn duyệt. Chỉnh khung hình ở bên cạnh, rồi bấm Phát trực tiếp."
-              : "Kịch bản đã duyệt. Avatar chỉ được kết nối ở bước này, ngay trước khi bạn lên sóng."}
+              : scriptApproved
+                ? "Kịch bản đã duyệt. Avatar chỉ được kết nối ở bước này, ngay trước khi bạn lên sóng."
+                : "Kịch bản chưa được duyệt. Quay lại bước Nội dung để duyệt trước."}
           </p>
         </header>
 
@@ -203,7 +207,24 @@ export function StudioConnectStep({
           </p>
         )}
 
-        {!connected && !running && !connect.blocked && !connect.failure && (
+        {needsApproval && !running && (
+          <div className="studio-inline-alert compact" role="alert">
+            <CircleAlert size={19} />
+            <div>
+              <strong>Kịch bản mới chưa được duyệt</strong>
+              <p>
+                Avatar vẫn đang chạy. Quay lại bước Nội dung, bấm “Kiểm tra và duyệt”, rồi bấm “Dùng
+                cho phiên phát”. Hãy làm sớm, phiên chỉ giữ avatar trong khoảng{" "}
+                {READY_WINDOW_MINUTES} phút.
+              </p>
+              <button type="button" className="studio-secondary-button" onClick={onBackToContent}>
+                Quay lại bước Nội dung
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!connected && !running && !connect.blocked && !connect.failure && !needsApproval && (
           <p className="merchant-script-next" role="status">
             {resuming
               ? "Avatar đang được kết nối. Bấm “Tiếp tục kết nối” để xem tiến độ; hệ thống không kết nối trùng."
@@ -227,7 +248,7 @@ export function StudioConnectStep({
             <div>
               <strong>
                 {connect.blocked.reason === "facts_changed"
-                  ? "Cần soạn lại phần đã đổi"
+                  ? "Giá sản phẩm đã đổi"
                   : "Chưa thể kết nối avatar"}
               </strong>
               <p>{connect.blocked.message}</p>
@@ -246,11 +267,16 @@ export function StudioConnectStep({
             <div>
               <strong>Dừng ở bước “{CONNECT_PHASE_LABELS[connect.failure.phase]}”</strong>
               <p>{connect.failure.message}</p>
+              {connect.failure.phase === "binding" && (
+                <button type="button" className="studio-secondary-button" onClick={onBackToContent}>
+                  Quay lại bước Nội dung
+                </button>
+              )}
             </div>
           </div>
         )}
 
-        {connect.bindPending && (
+        {connect.bindPending && !needsApproval && (
           <div className="studio-inline-alert compact" role="status">
             <CircleAlert size={19} />
             <div>
@@ -288,7 +314,9 @@ export function StudioConnectStep({
               className="studio-primary-button"
               onClick={needsBind || connect.bindPending ? onBindByHand : onConnect}
               disabled={
-                needsBind || connect.bindPending ? !canOperate || Boolean(busyAction) : startBlocked
+                needsBind || connect.bindPending
+                  ? !canOperate || Boolean(busyAction) || !scriptApproved
+                  : startBlocked
               }
             >
               {running ? <LoaderCircle className="studio-spin" size={17} /> : <Plug size={17} />}

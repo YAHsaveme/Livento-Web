@@ -607,6 +607,8 @@ export interface PrepareCheckReport {
 
 export interface MerchantPreparation {
   id: string;
+  // Set by the API when a price, discount, claim or the product list changed after the script was made.
+  facts_changed?: boolean;
   product_ids: string[];
   items: Record<string, MerchantPreparationItem>;
   merchant_scope: {
