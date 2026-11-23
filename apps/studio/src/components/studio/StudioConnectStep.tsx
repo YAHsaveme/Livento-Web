@@ -64,6 +64,7 @@ export function StudioConnectStep({
   runtimeActive,
   runtimeStartedAt,
   scriptApproved,
+  factsChanged,
   catalogReady,
   channelReady,
   voiceProfileName,
@@ -89,6 +90,7 @@ export function StudioConnectStep({
   runtimeActive: boolean;
   runtimeStartedAt?: string;
   scriptApproved: boolean;
+  factsChanged?: boolean;
   catalogReady: boolean;
   channelReady: boolean;
   voiceProfileName?: string;
@@ -207,16 +209,38 @@ export function StudioConnectStep({
           </p>
         )}
 
-        {needsApproval && !running && (
+        {factsChanged && !running && (
+          <div className="studio-inline-alert compact" role="alert">
+            <CircleAlert size={19} />
+            <div>
+              <strong>Giá sản phẩm đã đổi</strong>
+              <p>
+                Kịch bản vẫn đang nói giá cũ, chưa nên lên sóng. Quay lại bước Nội dung, bấm “Cập
+                nhật theo giá mới” trong khung đỏ, duyệt lại rồi bấm “Dùng cho phiên phát”.
+              </p>
+              <button type="button" className="studio-secondary-button" onClick={onBackToContent}>
+                Quay lại bước Nội dung
+              </button>
+            </div>
+          </div>
+        )}
+
+        {needsApproval && !running && !factsChanged && (
           <div className="studio-inline-alert compact" role="alert">
             <CircleAlert size={19} />
             <div>
               <strong>Kịch bản mới chưa được duyệt</strong>
               <p>
                 Avatar vẫn đang chạy. Quay lại bước Nội dung, bấm “Kiểm tra và duyệt”, rồi bấm “Dùng
-                cho phiên phát”. Hãy làm sớm, phiên chỉ giữ avatar trong khoảng{" "}
-                {READY_WINDOW_MINUTES} phút.
+                cho phiên phát”. Hãy làm sớm, phiên chỉ giữ avatar trong một thời gian ngắn.
               </p>
+              {runtimeStartedAt && (
+                <PreparationWindowNotice
+                  startedAt={runtimeStartedAt}
+                  windowMinutes={READY_WINDOW_MINUTES}
+                  connected
+                />
+              )}
               <button type="button" className="studio-secondary-button" onClick={onBackToContent}>
                 Quay lại bước Nội dung
               </button>
@@ -332,7 +356,7 @@ export function StudioConnectStep({
             </button>
           )}
         </div>
-        {connected && goLive}
+        {connected && !factsChanged && goLive}
       </div>
     </section>
   );

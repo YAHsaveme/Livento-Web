@@ -924,6 +924,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             runtimeActive={runtimeActive}
             runtimeStartedAt={runtimeSession?.started_at || runtimeSession?.created_at}
             scriptApproved={scriptApproved}
+            factsChanged={props.merchantPreparation?.facts_changed === true}
             catalogReady={catalogReady}
             channelReady={channelReady}
             voiceProfileName={

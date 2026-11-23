@@ -248,7 +248,9 @@ export function MerchantScriptReview({
   const unsaved = useRef(false);
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
-      if (unsaved.current) event.preventDefault();
+      if (!unsaved.current) return;
+      event.preventDefault();
+      event.returnValue = "";
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
@@ -642,10 +644,10 @@ export function MerchantScriptReview({
   const factsChanged = preparation.facts_changed === true;
   // Starts a new script on today's prices and products, keeping the saved text; every product is approved
   // again. With the avatar running, the old script stops counting until the new one is approved and used.
-  const refresh = () => {
+  const refresh = (question: string) => {
     if (
       window.confirm(
-        `Cập nhật kịch bản theo giá và sản phẩm mới nhất? Nội dung đã lưu được giữ lại, bạn cần kiểm tra và duyệt lại từng sản phẩm.${
+        `${question} Nội dung đã lưu được giữ lại, bạn cần kiểm tra và duyệt lại từng sản phẩm.${
           hasRuntime
             ? " Avatar đang chạy: sau khi duyệt lại, bấm “Dùng cho phiên phát” thì mới lên sóng được."
             : ""
@@ -871,7 +873,7 @@ export function MerchantScriptReview({
             <button
               type="button"
               className="studio-primary-button"
-              onClick={refresh}
+              onClick={() => refresh("Cập nhật kịch bản theo giá và sản phẩm mới nhất?")}
               disabled={!canOperate || busy || rewriting || dirty}
             >
               Cập nhật theo giá mới
@@ -938,6 +940,9 @@ export function MerchantScriptReview({
             </button>
           )}
         </div>
+      )}
+      {outOfRuns && !generating && (
+        <p role="status">Đã hết lượt AI soạn toàn bộ. Bạn vẫn sửa trực tiếp được trong từng ô.</p>
       )}
       {generating && <p role="status">{progressLine}</p>}
       {productIDs.map((productID, productIndex) => {
@@ -1420,7 +1425,7 @@ export function MerchantScriptReview({
           <button
             type="button"
             className="studio-secondary-button merchant-script-restart"
-            onClick={refresh}
+            onClick={() => refresh("Mở lại kịch bản đã duyệt để sửa?")}
             disabled={!canOperate || busy || rewriting || dirty}
           >
             Sửa lại kịch bản đã duyệt
