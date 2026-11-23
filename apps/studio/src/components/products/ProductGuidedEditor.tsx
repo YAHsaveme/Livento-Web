@@ -9,6 +9,7 @@ import {
   needsPromoDate,
   normalizeBrandPronunciation,
   parseLines,
+  parseStockInput,
   parseVndInput,
   planClaimChanges,
   productFieldGroups,
@@ -21,6 +22,7 @@ import {
 } from "../../features/products/productFields";
 import {
   claimTextRejection,
+  createAndApproveClaim,
   mergeCommitted,
   productIntakeFlag,
   withRiskConfirmation,
@@ -141,7 +143,7 @@ export function ProductGuidedEditor({
   // full save and by the draft save that opens the intake before anything else was filled in.
   function basicsInput() {
     // Stock is optional: left empty, it is not sent at all.
-    const stockValue = !stockEdited || stock.trim() === "" ? undefined : parseVndInput(stock);
+    const stockValue = !stockEdited || stock.trim() === "" ? undefined : parseStockInput(stock);
     if (name.trim().length < 2) return void setFormError("Tên sản phẩm cần ít nhất 2 ký tự.");
     if (priceValue === null || priceValue > maxPrice)
       return void setFormError("Giá bán là số nguyên không âm, tối đa 100 tỷ đồng.");
@@ -265,20 +267,22 @@ export function ProductGuidedEditor({
             }
             for (const text of plan.create) {
               claimText = text;
-              const created = await withRiskConfirmation((ok) =>
-                api.createProductClaim(tenantID, saved.id, {
-                  claim_type: field.type,
-                  claim_text: text,
-                  ...risk(ok),
-                }),
-              );
-              shown.current.set(created.id, created.claim_text);
-              await withRiskConfirmation((ok) =>
-                api.updateProductClaim(tenantID, saved.id, created.id, {
-                  status: "approved",
-                  expected_text: created.claim_text,
-                  ...risk(ok),
-                }),
+              await createAndApproveClaim(
+                async (ok) => {
+                  const created = await api.createProductClaim(tenantID, saved.id, {
+                    claim_type: field.type,
+                    claim_text: text,
+                    ...risk(ok),
+                  });
+                  shown.current.set(created.id, created.claim_text);
+                  return created;
+                },
+                (created, ok) =>
+                  api.updateProductClaim(tenantID, saved.id, created.id, {
+                    status: "approved",
+                    expected_text: created.claim_text,
+                    ...risk(ok),
+                  }),
               );
             }
           } catch (error) {
@@ -386,6 +390,7 @@ export function ProductGuidedEditor({
             <label>
               Tồn kho
               <input
+                inputMode="numeric"
                 value={stock}
                 onChange={(e) => {
                   setStockEdited(true);

@@ -8,6 +8,10 @@ export const claimMinLength = 5;
 export const claimMaxLength = 500;
 // The AI context keeps at most this many statements per product.
 export const maxClaimsPerProduct = 40;
+export const PRODUCT_IN_USE_MESSAGE =
+  "Sản phẩm đang dùng trong một phiên đã kết nối avatar, chưa sửa được lúc này.";
+export const NO_SELLABLE_PRODUCTS_MESSAGE =
+  "Chưa có sản phẩm đang bán trong danh sách. Cần ít nhất một sản phẩm ở trạng thái Đang bán hoặc Hết hàng. Hãy đổi trạng thái hoặc chọn sản phẩm khác.";
 
 export interface ProductField {
   type: string;
@@ -436,18 +440,24 @@ export function completeness(values: Record<string, string>, extra: string) {
   };
 }
 
-// What a shop owner types for a price or a stock count: "199.000", "199,000", "199k", "1tr2" (1.200.000),
-// "1,5tr", "150.000đ", "150000 vnd", with or without spaces. Null when it is not a whole amount.
+const normalizeAmount = (value: string) => value.toLowerCase().normalize("NFC").replace(/\s+/g, "");
+
+// Prices accept a currency suffix, for example "150.000đ" or "150000 vnd".
 export function parseVndInput(value: string): number | null {
-  const s = value
-    .toLowerCase()
-    .normalize("NFC")
-    .replace(/\s+/g, "")
-    .replace(/(?:đồng|dong|vnđ|vnd|đ|d)$/u, "");
+  return parseProductAmount(normalizeAmount(value).replace(/(?:đồng|dong|vnđ|vnd|đ|d)$/u, ""));
+}
+
+export function parseStockInput(value: string): number | null {
+  return parseProductAmount(normalizeAmount(value));
+}
+
+// A whole amount, optionally written with grouping separators or a unit such as "199k" or "1tr2".
+function parseProductAmount(s: string): number | null {
   const unit = /^(\d+)(?:[.,](\d+))?(k|nghìn|nghin|ngàn|ngan|tr|triệu|trieu)(\d*)$/u.exec(s);
   if (unit) {
     const [, whole, decimal, word, tail] = unit;
-    if (decimal !== undefined && tail) return null;
+    // Three digits after the separator can be either a decimal or a thousands group.
+    if (decimal !== undefined && (decimal.length === 3 || tail)) return null;
     const places = /^(?:k|ng)/.test(word) ? 3 : 6;
     const fraction = (decimal ?? tail).replace(/0+$/, "");
     if (fraction.length > places) return null;
@@ -461,12 +471,17 @@ export function parseVndInput(value: string): number | null {
 
 export const PROMO_DATE_HINT = "Ghi rõ ưu đãi đến ngày nào (ví dụ: đến 30/11)";
 export function hasPromoDate(text: string): boolean {
-  const dates = text.matchAll(/(?:^|[^\d/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/])/g);
+  const dates = text
+    .normalize("NFC")
+    .matchAll(/(?:^|[^\d/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/]|\s*giá(?!\p{L}))/giu);
   for (const [, rawDay, rawMonth, year] of dates) {
+    // A bare "24/7" describes around-the-clock availability.
+    if (!year && rawDay === "24" && rawMonth === "7") continue;
     const day = Number(rawDay);
     const month = Number(rawMonth);
+    if (month < 1 || month > 12 || day < 1 || day > 31) continue;
     const maxDay = new Date(Date.UTC(Number(year ?? 2000), month, 0)).getUTCDate();
-    if (month >= 1 && month <= 12 && day >= 1 && day <= maxDay) return true;
+    if (day <= maxDay) return true;
   }
   return false;
 }

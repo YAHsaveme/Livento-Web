@@ -10,8 +10,10 @@ import { createRunAction } from "../src/features/studio-actions/runAction";
 import { createAnalyticsActions } from "../src/features/studio-actions/analytics";
 import { createRequestGate } from "../src/studio/startupData";
 import { ApiError } from "../src/api";
+import { typedErrorMessage } from "../src/api/helpers";
+import { intakeErrorMessage } from "../src/features/product-intake/adapter";
 import { aiConfigs, aiHosts, streams } from "../src/mockData";
-import type { LiveKitEgress, StreamSession } from "../src/types";
+import type { LiveKitEgress, MerchantPreparation, StreamSession } from "../src/types";
 
 type Context = Parameters<typeof createProjectsActions>[0];
 for (const superseded of [false, true]) {
@@ -391,21 +393,39 @@ test("a generate click follows the server's running job even before the screen h
   assert.equal(generate.mock.callCount(), 0);
 });
 
-test("reloading a stale review applies a different preparation ID", async (t) => {
-  const fresh = { id: "replacement-set" } as any;
+test("quiet reload refreshes the current set and explicit review reload can replace it", async (t) => {
+  const initial = { id: "current-set" } as any;
+  const updated = { ...initial, facts_changed: true };
+  const replacement = { id: "replacement-set" } as any;
+  let current: MerchantPreparation | null = null;
+  let fresh = updated;
   t.mock.method(api, "getMerchantPreparation", async () => fresh);
-  const loaded: unknown[] = [];
   const runtime = createRuntimeActions(
     runtimeContext({
-      setMerchantPreparation: (preparation) => loaded.push(preparation),
+      setMerchantPreparation: (preparation) => {
+        current = typeof preparation === "function" ? preparation(current) : preparation;
+      },
     }),
   );
-  assert.equal(await runtime.reloadMerchantPreparation(), true);
-  assert.deepEqual(loaded, [fresh]);
+  await runtime.reloadMerchantPreparation();
+  assert.equal(current, null);
+  current = initial;
+  await runtime.reloadMerchantPreparation();
+  assert.equal(current, updated);
+  fresh = replacement;
+  await runtime.reloadMerchantPreparation();
+  assert.equal(current, updated);
+  assert.equal(await runtime.reloadMerchantPreparation("review"), true);
+  assert.equal(current, replacement);
+});
+
+test("product writes and intake explain the same PRODUCT_IN_USE lock", () => {
+  const error = new ApiError("Product in use", "PRODUCT_IN_USE", 409);
+  assert.equal(typedErrorMessage(error.code), intakeErrorMessage(error));
 });
 
 test("preparation shows the server's reason when the picked products are no longer sellable", async (t) => {
-  const message = "Chỉ còn sản phẩm đã hết hàng trong danh sách.";
+  const message = "Chỉ còn sản phẩm nháp trong danh sách.";
   t.mock.method(api, "createMerchantPreparation", async () => {
     throw new ApiError(message, "NO_SELLABLE_PRODUCTS", 400);
   });

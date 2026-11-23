@@ -154,7 +154,7 @@ export function ProductIntakePanel({
     const { facts } = buildCommitBody(rows);
     const submitted = rows.filter((row) => row.checked);
     try {
-      const result = await withRiskConfirmation((confirmed, rejection) =>
+      const { value: result } = await withRiskConfirmation((confirmed, rejection) =>
         api.commitProductIntake(
           tenantID,
           targetID,

@@ -3,6 +3,7 @@ import {
   claimMinLength,
   fieldTypes,
   maxClaimsPerProduct,
+  PRODUCT_IN_USE_MESSAGE,
   PROMO_DATE_HINT,
   hasPromoDate,
   needsPromoDate,
@@ -26,7 +27,7 @@ export const RISK_CONFIRM_SENTENCE =
   "Tôi xác nhận thông tin này đúng sự thật và tôi chịu trách nhiệm khi người dẫn AI nói nó trong live.";
 export const NAME_HINT = "Có tên riêng không thấy trong văn bản gốc, hãy kiểm tra.";
 // The Runtime thinks the fact describes another product (e.g. a whole price list was pasted): it starts
-// unticked, but needs no risk confirmation once the owner ticks it.
+// unticked. Ticking it confirms this flag for the save; other risk flags still need their checkbox.
 export const OTHER_PRODUCT_FLAG = "other_product";
 export const OTHER_PRODUCT_LABEL = "Có vẻ là thông tin của sản phẩm khác";
 export const OWNER_LABEL = "Bạn tự sửa/thêm";
@@ -259,7 +260,7 @@ export function buildCommitBody(rows: IntakeRow[]): { facts: CommitFact[] } {
         text: r.text.trim(),
         origin: rowOrigin(r),
         flags: normalizeFlags(r.flags),
-        confirmed_risk: isRisky(r.flags) && r.confirmed,
+        confirmed_risk: isOtherProduct(r.flags) || (isRisky(r.flags) && r.confirmed),
       })),
   };
 }
@@ -277,17 +278,28 @@ export function confirmCommitRisk(facts: CommitFact[], error: unknown): CommitFa
 export async function withRiskConfirmation<T>(
   send: (confirmed: boolean, error?: unknown) => Promise<T>,
   ask: (message: string) => boolean = (message) => window.confirm(message),
-): Promise<T> {
+): Promise<{ value: T; confirmed: boolean }> {
   try {
-    return await send(false);
+    return { value: await send(false), confirmed: false };
   } catch (error) {
     const e = (isRecord(error) || error instanceof Error ? error : {}) as ErrorLike;
     if (e.code !== "CLAIM_RISK_CONFIRMATION_REQUIRED") throw error;
     const text = error instanceof Error && error.message ? error.message : "";
     const question = "Bạn chắc chắn thông tin này đúng sự thật và vẫn muốn lưu?";
     if (!ask(text ? `${text}\n\n${question}` : question)) throw error;
-    return send(true, error);
+    return { value: await send(true, error), confirmed: true };
   }
+}
+
+// A confirmation given when creating the claim also covers approving that same line.
+export async function createAndApproveClaim<T>(
+  create: (confirmed: boolean) => Promise<T>,
+  approve: (claim: T, confirmed: boolean) => Promise<unknown>,
+  ask?: (message: string) => boolean,
+) {
+  const { value, confirmed } = await withRiskConfirmation(create, ask);
+  if (confirmed) await approve(value, true);
+  else await withRiskConfirmation((ok) => approve(value, ok), ask);
 }
 
 // 400 CLAIM_TEXT_NOT_ALLOWED: the server's own reason, shown next to the field ("" otherwise).
@@ -309,9 +321,6 @@ export function mergeCommitted(
   }
   return next;
 }
-
-export const PRODUCT_IN_USE_MESSAGE =
-  "Sản phẩm đang dùng trong một phiên đã kết nối avatar, chưa sửa được lúc này.";
 
 const DROP_TEXT: Record<string, string> = {
   evidence_not_in_source: "không có trong văn bản gốc",

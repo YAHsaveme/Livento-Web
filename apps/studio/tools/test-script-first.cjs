@@ -26,14 +26,15 @@ const tenant = data.workspaces[0].id;
 const platform = fx.platform || 'facebook';
 let current = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform, platform_account_id:'page-1', platform_connection_id: platform==='facebook'&&!fx.noPage?'conn-1':undefined, status: fx.status||'draft', metadata:{ai_host_ids:[data.aiHosts[0].id], studio_canvas_format:'portrait', ...(platform==='tiktok'?{broadcast_destination_ids:['d1']}:{})}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
 const productNames=['Áo sơ mi cotton tay dài Livento Classic','Giày sneaker trắng basic nữ đế cao'];
-const products=productNames.map((name,i)=>({id:'p'+i,tenant_id:tenant,name,status:fx.soldOut?'out_of_stock':'active',price_vnd:150000+i*1000,stock:5,approved_claims:fx.noInfo?0:25,pending_claims:0,claims:[]}));
+const products=productNames.map((name,i)=>({id:'p'+i,tenant_id:tenant,name,status:fx.productStatus||'active',price_vnd:150000+i*1000,stock:fx.productStatus==='out_of_stock'?0:5,approved_claims:fx.noInfo?0:25,pending_claims:0,claims:[]}));
 const item=(state)=>({state,current_version_id:'v1',approved_version_id:state==='APPROVED'?'v1':undefined,current_version:{id:'v1',display_text:'Xin chào cả nhà.',spoken_text:'Xin chào cả nhà.'}});
 const makePrep=(state)=>({id:'set-1',product_ids:['p0','p1'],items:{p0:item(state),p1:item(state)},merchant_scope:{tenant_id:tenant,business_session_id:'s-1',fact_source:'fixture',product_facts_version:'f1',promotion_version:'x'}});
 let preparation = fx.script==='approved' ? makePrep('APPROVED') : null;
 if(fx.script==='mixed'){
   preparation=makePrep('DRAFT');
+  preparation.items.p0=item(fx.existingState||'DRAFT');
   preparation.items.p0.current_version.display_text='Lời giới thiệu đã lưu.';
-  preparation.items.p1.current_version.display_text='';
+  preparation.items.p1={state:fx.blankState||'EMPTY'};
 }
 if(fx.script==='placeholder'){
   preparation=makePrep('DRAFT');
@@ -209,9 +210,9 @@ test("the write-script button is held until the product list is saved and non-em
 });
 
 test("a list with no products on sale explains why create and generate are disabled", async () => {
-  const { context, page } = await open({ soldOut: true });
+  const { context, page } = await open({ productStatus: "draft" });
   await page
-    .getByText(/Chưa có sản phẩm đang bán trong danh sách/)
+    .getByText(/Chưa có sản phẩm đang bán trong danh sách.*Đang bán hoặc Hết hàng/)
     .first()
     .waitFor();
   assert.equal(await button(page, "AI soạn kịch bản").isDisabled(), true);
@@ -230,8 +231,12 @@ test("a product load failure can be retried in the editor", async () => {
   await context.close();
 });
 
-test("mixed scripts generate only for the blank product without asking to replace existing text", async () => {
-  const { context, page } = await open({ script: "mixed", noInfo: true });
+test("out-of-stock products count as sellable and generation fills an EMPTY product without a prompt", async () => {
+  const { context, page } = await open({
+    script: "mixed",
+    productStatus: "out_of_stock",
+    noInfo: true,
+  });
   const dialogs = [];
   page.on("dialog", async (dialog) => {
     dialogs.push(dialog.message());
@@ -254,6 +259,28 @@ test("mixed scripts generate only for the blank product without asking to replac
   );
   assert.deepEqual(await calls(page), ["generate"]);
   assert.deepEqual(dialogs, []);
+  await context.close();
+});
+
+test("a blank product that failed generation requires rewrite-all confirmation", async () => {
+  const { context, page } = await open({ script: "mixed", blankState: "FAILED" });
+  const [dialog] = await Promise.all([
+    page.waitForEvent("dialog").then(async (dialog) => {
+      await dialog.dismiss();
+      return dialog;
+    }),
+    button(page, "AI soạn kịch bản").click(),
+  ]);
+  assert.match(dialog.message(), /viết lại toàn bộ/);
+  assert.deepEqual(await calls(page), []);
+  await context.close();
+});
+
+test("one approved product hides the Generate footer and leaves the blank product for manual writing", async () => {
+  const { context, page } = await open({ script: "mixed", existingState: "APPROVED" });
+  await page.getByText(/Có sản phẩm chưa có lời. Hãy tự viết vào ô trống/).waitFor();
+  assert.equal(await page.getByRole("button", { name: /^AI soạn/ }).count(), 0);
+  assert.deepEqual(await calls(page), []);
   await context.close();
 });
 

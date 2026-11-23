@@ -11,6 +11,7 @@ import {
   buildCommitBody,
   claimsLeft,
   confirmCommitRisk,
+  createAndApproveClaim,
   dropReasonText,
   droppedSummary,
   initialRows,
@@ -511,14 +512,28 @@ test("the product editor keeps one key while a new product is saved (no remount,
   assert.match(intake, /if \(before === "" && productID !== ""\) return;/);
 });
 
-test("other_product starts unticked, has its label and needs no risk confirmation", () => {
+test("ticking an other_product row confirms it in the request body", () => {
   const [row] = initialRows([fact({ flags: ["other_product"] })]);
   assert.equal(row.checked, false);
   assert.equal(isRisky(row.flags), false);
   assert.equal(OTHER_PRODUCT_LABEL, "Có vẻ là thông tin của sản phẩm khác");
+  assert.deepEqual(buildCommitBody([row]), { facts: [] });
   const ticked = applyRowChange(row, { checked: true });
   assert.equal(validateRows([ticked], 0).ok, true);
-  assert.deepEqual(buildCommitBody([ticked]).facts[0].flags, ["other_product"]);
+  assert.deepEqual(buildCommitBody([ticked]), {
+    facts: [
+      {
+        type: row.type,
+        text: row.text,
+        origin: "extracted",
+        flags: ["other_product"],
+        confirmed_risk: true,
+      },
+    ],
+  });
+  const [mixed] = initialRows([fact({ flags: ["other_product", "health"] })]);
+  assert.equal(validateRows([{ ...mixed, checked: true }], 0).ok, false);
+  assert.equal(validateRows([{ ...mixed, checked: true, confirmed: true }], 0).ok, true);
 });
 
 test("a ticked offer (promotion or time_limited) must carry its end date", () => {
@@ -579,7 +594,10 @@ test("withRiskConfirmation resends with confirmed only after the owner agrees", 
     return "saved";
   };
   let asked = "";
-  assert.equal(await withRiskConfirmation(send, (m) => ((asked = m), true)), "saved");
+  assert.deepEqual(await withRiskConfirmation(send, (m) => ((asked = m), true)), {
+    value: "saved",
+    confirmed: true,
+  });
   assert.deepEqual(sent, [false, true]);
   assert.match(asked, /chữa khỏi/);
   sent.length = 0;
@@ -596,6 +614,48 @@ test("withRiskConfirmation resends with confirmed only after the owner agrees", 
     ),
     other,
   );
+});
+
+test("a new claim asks once whether the risk is found on create or approve", async () => {
+  const refusal = Object.assign(new Error("Câu cần xác nhận."), {
+    code: "CLAIM_RISK_CONFIRMATION_REQUIRED",
+  });
+  const draft = { id: "new-claim", claim_text: "Câu cần xác nhận." };
+  for (const riskyOnCreate of [true, false]) {
+    const calls: Array<[string, boolean]> = [];
+    let prompts = 0;
+    await createAndApproveClaim(
+      async (confirmed) => {
+        calls.push(["create", confirmed]);
+        if (riskyOnCreate && !confirmed) throw refusal;
+        return draft;
+      },
+      async (claim, confirmed) => {
+        assert.equal(claim, draft);
+        calls.push(["approve", confirmed]);
+        if (!confirmed) throw refusal;
+      },
+      () => {
+        prompts++;
+        return true;
+      },
+    );
+    assert.equal(prompts, 1);
+    assert.deepEqual(
+      calls,
+      riskyOnCreate
+        ? [
+            ["create", false],
+            ["create", true],
+            ["approve", true],
+          ]
+        : [
+            ["create", false],
+            ["approve", false],
+            ["approve", true],
+          ],
+    );
+  }
 });
 
 test("claimTextRejection returns the server reason only for CLAIM_TEXT_NOT_ALLOWED", () => {

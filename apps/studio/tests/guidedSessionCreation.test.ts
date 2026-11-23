@@ -383,6 +383,13 @@ test("readinessMessage tells the owner when Facebook cannot see the stream", () 
   assert.match(message, /Facebook chưa nhận được hình/);
 });
 
+test("readinessMessage uses the live script binding wording", () => {
+  assert.equal(
+    readinessMessage({ blockers: ["merchant_binding_required"] } as StreamReadiness),
+    "Nội dung đã duyệt chưa được đưa vào phiên live",
+  );
+});
+
 test("execution_failed:runtime_error reads as ready expiry only for a session that never broadcast", () => {
   const reason = "execution_failed:runtime_error";
   assert.equal(avatarCreditMessage(reason, true), readySessionLikelyExpiredMessage);

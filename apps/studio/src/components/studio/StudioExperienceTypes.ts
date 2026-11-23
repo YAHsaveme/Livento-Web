@@ -135,7 +135,7 @@ export type StudioExperienceProps = {
   merchantPreparation: MerchantPreparation | null;
   merchantPreparationBinding: AIRuntimeScriptSetBindingResponse | null;
   onCreateMerchantPreparation: (keepDrafts?: boolean) => Promise<void>;
-  onReloadMerchantPreparation?: () => Promise<boolean>;
+  onReloadMerchantPreparation?: (mode?: "review") => Promise<boolean>;
   onRegenerateMerchantPart: (
     productID: string,
     segmentIndex: number,

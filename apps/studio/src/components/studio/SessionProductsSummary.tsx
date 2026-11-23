@@ -101,7 +101,7 @@ export function SessionProductsSummary({
   const editable = canEdit && !isLocked && !busy && !editorBusy;
   const sellable = (saved ?? []).flatMap((id) => {
     const product = byID.get(id);
-    return product?.status === "active" ? [product] : [];
+    return product && usable(product) ? [product] : [];
   });
   const sellableCount = sellable.length;
   const noInfoCount = sellable.filter((product) => product.approved_claims === 0).length;

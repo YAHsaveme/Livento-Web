@@ -50,6 +50,7 @@ import type {
 } from "../../types";
 import { api } from "../../api";
 import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
+import { NO_SELLABLE_PRODUCTS_MESSAGE } from "../../features/products/productFields";
 import { channelStepHidden } from "../../features/studio-actions/guidedStep";
 import {
   SHOW_SCRIPT_HINT,
@@ -173,7 +174,7 @@ export function StudioProjectEditor({
   ) => Promise<boolean>;
   onCancelMerchantScript: () => Promise<void>;
   onResumeMerchantScript: (onProgress: (generation: ScriptGeneration) => void) => Promise<void>;
-  onReloadMerchantPreparation?: () => Promise<boolean>;
+  onReloadMerchantPreparation?: (mode?: "review") => Promise<boolean>;
   onSaveMerchantPreparationDrafts: (drafts: MerchantDraftInput[]) => Promise<boolean>;
   onSubmitMerchantPreparation: (productIDs: string[]) => Promise<MerchantPreparation | null | void>;
   onApproveMerchantPreparation: (
@@ -337,7 +338,7 @@ export function StudioProjectEditor({
               ? "Chọn ít nhất một sản phẩm rồi bấm “Lưu danh sách sản phẩm” để soạn kịch bản"
               : "Chọn ít nhất một sản phẩm để bắt đầu chuẩn bị"
             : productsState.sellableCount === 0
-              ? "Chưa có sản phẩm đang bán trong danh sách. Đổi trạng thái sản phẩm sang “Đang bán” hoặc chọn sản phẩm khác"
+              ? NO_SELLABLE_PRODUCTS_MESSAGE
               : ""
     : "";
   // The server refuses to prepare a list without a product on sale (NO_SELLABLE_PRODUCTS).
@@ -803,7 +804,7 @@ export function StudioProjectEditor({
         onRegeneratePart={onRegenerateMerchantPart}
         onCancelGenerate={onCancelMerchantScript}
         onResume={onResumeMerchantScript}
-        onReload={onReloadMerchantPreparation}
+        onReload={onReloadMerchantPreparation && (() => onReloadMerchantPreparation("review"))}
         onSaveDrafts={onSaveMerchantPreparationDrafts}
         onSubmit={onSubmitMerchantPreparation}
         onApprove={onApproveMerchantPreparation}

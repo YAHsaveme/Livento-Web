@@ -613,14 +613,15 @@ export function createRuntimeActions(context: RuntimeContext) {
     );
   }
 
-  // Re-read the latest script set on a step change or after a stale review. The binding is
-  // checked against the new preparation before it counts as ready.
-  async function reloadMerchantPreparation() {
+  // A quiet step change refreshes the script already on screen. The explicit stale-review reload
+  // can adopt a replacement set. The binding is checked against the script before it counts as ready.
+  async function reloadMerchantPreparation(mode?: "review") {
     const issued = runAction.capture?.();
     try {
       const fresh = await api.getMerchantPreparation(activeTenantID, selectedStream.id);
       if (issued?.current?.() === false) return false;
-      setMerchantPreparation(fresh);
+      if (mode === "review") setMerchantPreparation(fresh);
+      else setMerchantPreparation((current) => (current?.id === fresh.id ? fresh : current));
       return true;
     } catch {
       return false;

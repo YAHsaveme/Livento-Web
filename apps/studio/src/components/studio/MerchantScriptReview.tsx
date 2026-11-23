@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../api";
+import { NO_SELLABLE_PRODUCTS_MESSAGE } from "../../features/products/productFields";
 import {
+  scriptGenerationScope,
   scriptStateLabels,
   scriptStateTones,
 } from "../../features/studio-actions/merchantScriptDraft";
@@ -431,8 +433,6 @@ export function MerchantScriptReview({
     });
   }, [parts, preparation]);
 
-  // When some products have text and some are empty, the API writes only the empty ones and keeps the
-  // rest. When every product has text, it writes them all again (the screen asks first).
   const hasText = Object.values(parts).some(
     (list) => joinParts(list.map((block) => block.text)) !== "",
   );
@@ -453,8 +453,7 @@ export function MerchantScriptReview({
   const creatingBlocked = Boolean(blockReason) || noSellable || progress?.status === "running";
   const noSellableNote = noSellable && (
     <p className="merchant-script-next" role="status">
-      Chưa có sản phẩm đang bán trong danh sách. Đổi trạng thái sản phẩm sang “Đang bán” hoặc chọn
-      sản phẩm khác.
+      {NO_SELLABLE_PRODUCTS_MESSAGE}
     </p>
   );
   const generate = async () => {
@@ -723,19 +722,16 @@ export function MerchantScriptReview({
   );
   unsaved.current = dirty;
   const empty = productIDs.filter((id) => !textOf(id));
-  // Only the empty products are written when some already have text (the rest is kept).
-  const fillOnly = empty.length > 0 && empty.length < productIDs.length;
-  const generateLabel = fillOnly
-    ? `AI soạn cho ${empty.length} sản phẩm còn trống`
-    : "AI soạn kịch bản";
+  const { fillCount, confirmRewrite } = scriptGenerationScope(preparation, empty);
+  const generateLabel =
+    fillCount > 0 ? `AI soạn cho ${fillCount} sản phẩm còn trống` : "AI soạn kịch bản";
   // A part the Runtime could not write must be fixed or removed before the check.
   const hasPlaceholder = productIDs.some((id) =>
     (parts[id] || []).some((block) => isPlaceholder(block.text)),
   );
   const outOfRuns = progress?.remaining_generations === 0;
   const factsChanged = preparation.facts_changed === true;
-  const showGenerate =
-    stillRunning || generating || (!factsChanged && (approved.length === 0 || fillOnly));
+  const showGenerate = approved.length === 0 && (stillRunning || generating || !factsChanged);
   // Starts a new script on today's prices and products, keeping the saved text; every product is approved
   // again. With the avatar running, the old script stops counting until the new one is approved and used.
   const refresh = (question: string) => {
@@ -811,7 +807,9 @@ export function MerchantScriptReview({
         : empty.length > 0
           ? outOfRuns
             ? "Có sản phẩm chưa có lời. Đã hết lượt AI soạn, hãy tự viết vào ô trống bên dưới."
-            : `Có sản phẩm chưa có lời. Bấm “${generateLabel}” hoặc tự viết bên dưới.`
+            : approved.length > 0
+              ? "Có sản phẩm chưa có lời. Hãy tự viết vào ô trống bên dưới."
+              : `Có sản phẩm chưa có lời. Bấm “${generateLabel}” hoặc tự viết bên dưới.`
           : reviewable.length === productIDs.length
             ? "Đã qua kiểm tra. Đọc lại rồi bấm “Kiểm tra và duyệt”."
             : "Đọc từng phần, sửa nếu muốn, rồi bấm “Kiểm tra và duyệt”.";
@@ -1012,7 +1010,7 @@ export function MerchantScriptReview({
             onClick={() => {
               if (
                 stillRunning ||
-                empty.length > 0 ||
+                !confirmRewrite ||
                 window.confirm(
                   "AI sẽ viết lại toàn bộ và thay cả phần bạn đã sửa. Nếu AI không soạn được, lời hiện tại vẫn được giữ. Tiếp tục?",
                 )
