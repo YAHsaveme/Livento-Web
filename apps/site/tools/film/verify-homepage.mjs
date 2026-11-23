@@ -46,6 +46,8 @@ async function probeVideo(page, selector) {
       advanced: node.currentTime > start + 1,
       ariaHidden: node.getAttribute("aria-hidden"),
       muted: node.muted,
+      decodedFrames: node.getVideoPlaybackQuality().totalVideoFrames,
+      droppedFrames: node.getVideoPlaybackQuality().droppedVideoFrames,
     }),
     first,
   );
@@ -72,19 +74,24 @@ async function check({ name, viewport, isMobile, hasTouch }, browser) {
 
   await page.locator("#san-khau-ai .host-stage__screen").scrollIntoViewIfNeeded();
   const story = await probeVideo(page, ".host-stage__cinematic video");
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   await page
     .locator("#san-khau-ai .host-stage__screen")
     .screenshot({ path: path.join(out, `${name}-story.png`) });
   await page.waitForTimeout(500);
   await context.close();
   const total = media.reduce((sum, entry) => sum + (entry.bytes ?? 0), 0);
-  return { name, hero, story, media, mediaBytes: total };
+  return { name, hero, story, media, mediaBytes: total, overflow };
 }
 
 async function staticOnly(browser, label, options, init) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...options });
   if (init) await context.addInitScript(init);
   const page = await context.newPage();
+  const filmRequests = [];
+  page.on("request", (request) => {
+    if (/\/assets\/livento\/film\/.*\.(mp4|webm)/.test(request.url())) filmRequests.push(request.url());
+  });
   await page.goto(base, { waitUntil: "load" });
   await page.waitForTimeout(4000);
   await page.locator("#san-khau-ai").scrollIntoViewIfNeeded();
@@ -93,7 +100,7 @@ async function staticOnly(browser, label, options, init) {
   const posters = await page.locator(".cinematic-media__poster").count();
   await page.screenshot({ path: path.join(out, `${label}.png`) });
   await context.close();
-  return { label, videos, posters };
+  return { label, videos, posters, filmRequests };
 }
 
 const browser = await chromium.launch();
@@ -113,8 +120,10 @@ try {
   writeFileSync(path.join(out, "verify-homepage.json"), `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
   const failed =
-    results.some((r) => !r.hero.advanced || !r.story.advanced) ||
-    fallbacks.some((f) => f.videos !== 0 || f.posters < 2);
+    results.some((r) => r.overflow || [r.hero, r.story].some((v) =>
+      !v.advanced || !v.muted || v.ariaHidden !== "true" || v.decodedFrames < 2 ||
+      (r.name.startsWith("mobile") ? v.width >= v.height : v.width <= v.height))) ||
+    fallbacks.some((f) => f.videos !== 0 || f.posters < 2 || f.filmRequests.length !== 0);
   process.exitCode = failed ? 1 : 0;
 } finally {
   await browser.close();

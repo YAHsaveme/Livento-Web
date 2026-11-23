@@ -64,6 +64,8 @@ export {
 } from "./visualMedia.ts";
 export type {
   LiventoCinematicMedia,
+  LiventoFilmRendition,
+  LiventoFilmSource,
   LiventoVisualAsset,
   LiventoVisualScene,
   LiventoVisualTarget,

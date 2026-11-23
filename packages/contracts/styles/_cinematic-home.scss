@@ -201,23 +201,6 @@
   font-size: var(--lv-type-small-size);
 }
 
-.cinematic-hero__editorial-frame {
-  grid-column: 9 / 13;
-  align-self: end;
-  aspect-ratio: 4 / 5;
-  max-height: min(48vh, 440px);
-  border: 1px solid color-mix(in srgb, var(--lv-mist) 30%, transparent);
-  border-radius: 28px 28px 72px 28px;
-  box-shadow:
-    0 32px 80px color-mix(in srgb, var(--lv-navy) 48%, transparent),
-    inset 0 0 0 8px color-mix(in srgb, var(--lv-white) 5%, transparent);
-  transform: translateY(12px) rotate(1.5deg);
-}
-
-.cinematic-hero__editorial-frame .livento-visual__image {
-  object-position: 90% center;
-}
-
 .cinematic-hero__truth-rail {
   grid-column: 1 / 13;
   display: grid;
@@ -457,34 +440,32 @@
 .host-stage__media {
   position: relative;
   align-self: start;
-  aspect-ratio: 16 / 11;
+  display: grid;
+  gap: var(--lv-space-16);
+}
+
+// The story film carries its own on-screen text, so the frame stays clear of veils and overlays.
+.host-stage__screen {
+  position: relative;
+  aspect-ratio: 16 / 9;
   overflow: clip;
   border: 1px solid color-mix(in srgb, var(--lv-mist) 24%, transparent);
-  border-radius: 48px 48px 48px 136px;
+  border-radius: 32px 32px 32px 96px;
+  background: var(--lv-night-1);
   box-shadow: 0 40px 96px color-mix(in srgb, var(--lv-navy) 55%, transparent);
 }
 
-.host-stage__cinematic::after {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  content: "";
-  pointer-events: none;
-  background: linear-gradient(
-    0deg,
-    color-mix(in srgb, var(--lv-navy) 88%, transparent),
-    transparent 50%
-  );
+.host-stage__film-note {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--lv-mist);
+  font-size: var(--lv-type-small-size);
+  line-height: 1.6;
 }
 
 .host-stage__filmstrip {
-  position: absolute;
-  z-index: 4;
-  right: var(--lv-space-24);
-  bottom: var(--lv-space-24);
-  left: var(--lv-space-24);
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--lv-space-8);
 }
 
@@ -1139,10 +1120,6 @@
     width: 100%;
   }
 
-  .cinematic-hero__editorial-frame {
-    display: none;
-  }
-
   .cinematic-hero__truth-rail {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     margin-top: var(--lv-space-24);
@@ -1212,13 +1189,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .host-stage__media {
-    aspect-ratio: 4 / 5;
-    border-radius: 28px 28px 28px 88px;
+  .host-stage__screen {
+    aspect-ratio: 9 / 16;
+    border-radius: 28px 28px 28px 72px;
   }
 
   .host-stage__filmstrip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--lv-space-4);
   }
 
   .workflow-transformation__layout {
@@ -1384,17 +1362,6 @@
     padding: var(--lv-space-8) var(--lv-space-16);
   }
 
-  .cinematic-hero__editorial-frame {
-    display: block;
-    grid-column: 2;
-    max-height: calc(100svh - 96px);
-  }
-
-  .cinematic-hero__editorial-frame figcaption {
-    top: var(--lv-space-8);
-    bottom: auto;
-  }
-
   .cinematic-hero__truth-rail {
     display: none;
   }
@@ -1441,10 +1408,6 @@
     animation-delay: 130ms;
   }
 
-  .cinematic-hero__editorial-frame {
-    animation: cinematic-frame-arrive 860ms var(--public-ease-cinematic) 120ms both;
-  }
-
   .final-cinematic-close__orb {
     animation: cinematic-orb-breathe 6s ease-in-out infinite;
   }
@@ -1458,17 +1421,6 @@
   to {
     opacity: 1;
     transform: none;
-  }
-}
-
-@keyframes cinematic-frame-arrive {
-  from {
-    opacity: 0.68;
-    transform: translateY(28px) rotate(2.5deg);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(12px) rotate(1.5deg);
   }
 }
 
@@ -1491,7 +1443,6 @@
     scroll-behavior: auto !important;
   }
 
-  .cinematic-hero__editorial-frame,
   .public-p1 .cinematic-pricing .minute-pack {
     transform: none;
   }

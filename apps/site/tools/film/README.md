@@ -59,13 +59,24 @@ Then, from `apps/site`:
 ```sh
 node tools/film/render.mjs                                   # all four renditions
 node tools/film/render.mjs --only hero-landscape             # one rendition
+node tools/film/render.mjs --only hero-landscape,hero-portrait --reuse-frames # resume without deleting frames
 node tools/film/render.mjs --only story-portrait --preview 12.4,22.5   # stills only
 ```
 
 Frames and avatar cells are written to `tools/film/.cache/` (git-ignored).
-After a render, copy the new `sha256`, `bytes`, `durationSeconds` and
-`seamSsim` values from `film.manifest.json` into the `cinematicMedia` contract;
-`packages/contracts/tests/visualMedia.test.ts` fails until they match.
+After rendering finishes, run these sequentially with the same `FFMPEG` and `FFPROBE`:
+
+```sh
+node tools/film/verify-files.mjs
+node tools/film/sync-contract.mjs
+```
+
+Verification fully decodes all eight videos, checks codec, dimensions, frame rate,
+frame count, duration and absence of audio, measures the loop seam and seals each
+video/poster hash and size in `film.manifest.json`. Synchronization generates
+`packages/contracts/src/filmManifest.ts`; it refuses unverified manifest entries.
+The contract tests check every shipped source and poster against that data.
+Keep old exports and logs until playback/integration acceptance is complete.
 
 To preview interactively, open
 `film.html?cut=story&o=landscape&avatarFrames=1020` from a file URL and call

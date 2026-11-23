@@ -99,13 +99,6 @@ export default async function HomePage() {
             <p className="hero-price-note">Gói phút có hạn dùng rõ ràng, xem bảng giá bên dưới.</p>
           </div>
 
-          <LiventoVisual
-            assetId="hero-beauty-host"
-            className="cinematic-hero__editorial-frame"
-            sizes="(min-width: 1280px) 380px, (min-width: 1024px) 30vw, 42vw"
-            showDisclosure
-          />
-
           <dl className="cinematic-hero__truth-rail" aria-label="Phạm vi sản phẩm hiện tại">
             <div>
               <dt>Điểm phát</dt>
@@ -188,8 +181,20 @@ export default async function HomePage() {
         </div>
         <div className="shell-container host-stage__story">
           <div className="host-stage__media">
-            <CinematicMedia mediaId="product-studio-cinematic" className="host-stage__cinematic" />
+            <div className="host-stage__screen">
+              <CinematicMedia
+                mediaId="product-studio-cinematic"
+                className="host-stage__cinematic"
+              />
+            </div>
+            <p className="host-stage__film-note">
+              Phim minh họa, không có âm thanh: chọn sản phẩm và mã chốt, AI soạn kịch bản để bạn
+              duyệt, chọn Người dẫn AI, giọng nói và sân khấu, rồi phát trên Facebook Live. Người
+              xem bình luận mã như “Chốt A12” để chốt đơn; bạn theo dõi bình luận và mã chốt trong
+              Studio mà không cần thuê người dẫn cho mỗi phiên.
+            </p>
             <div className="host-stage__filmstrip">
+              <LiventoVisual assetId="hero-beauty-host" sizes="16vw" />
               <LiventoVisual assetId="hero-fashion-host" sizes="16vw" />
               <LiventoVisual assetId="hero-food-host" sizes="16vw" />
               <LiventoVisual assetId="hero-home-kitchen-host" sizes="16vw" />

@@ -1,0 +1,57 @@
+# Checkpoint tiếp tục film — 2026-11-23
+
+## Trạng thái và blocker hiện tại
+
+- Worktree duy nhất: `Livento-Web-film`, nhánh `feat/homepage-film-20261123`, HEAD vẫn `1fdd2c2` (chưa tạo commit mới).
+- Renderer đã kết thúc exit 0. Công cụ xác minh video đã kết thúc exit 0. Không có render/test/server nào do lượt này khởi chạy còn hoạt động.
+- Lệnh `git add` và `git commit` đều bị chặn bởi filesystem permission:
+
+```text
+fatal: Unable to create 'D:/Livento Project/LIVENTO/_LIVE_MAIN_20261123/Livento-Web/.git/worktrees/Livento-Web-film/index.lock': Permission denied
+```
+
+- Git metadata của worktree nằm trong sibling `Livento-Web`, ngoài writable root hiện tại. Không vượt sandbox, không đổi metadata, không copy checkout, không reset/clean/delete. Dừng theo chỉ định khi ghi bị chặn.
+- Không sửa repo Studio/API hoặc backup. Không cập nhật hai tài liệu ở parent vì parent cũng ngoài writable root; tài liệu này là checkpoint bổ sung cần coordinator chuyển tiếp.
+
+## Mốc render đã xác minh
+
+- Đã đọc toàn bộ checkpoint cinematic cũ và hai tài liệu master/handoff. Dùng xác nhận Desktop Commander 15:43:41 ICT rằng không có renderer/writer khác; không lặp lại truy vấn Win32_Process bị cấm.
+- Resume hero từ cache với timeout screenshot 120 giây và `--only hero-landscape,hero-portrait --reuse-frames`. Không xóa cache/story/log cũ.
+- Lần gọi đầu dùng sai đường dẫn ffmpeg tương đối; đã dừng phiên đó bằng Ctrl-C, giữ cache và log. Lần gọi thứ hai dùng đường dẫn tuyệt đối và hoàn tất exit 0.
+- Log mới: `apps/site/tools/film/.cache/render-hero-resume-20261123.log` (lần đầu), `render-hero-resume-20261123-b.log` (hoàn tất).
+- Cache cuối: hero-landscape 384, hero-portrait 384; story-landscape và story-portrait mỗi bản 990 frame. Hero encode 360 frame, 24 frame dư dùng blend vòng lặp.
+- Tám video đều được `verify-files.mjs` giải mã toàn bộ bằng ffmpeg `-v error -xerror`, probe codec/kích thước/fps/thời lượng/số frame/không có audio và đo seam. Exit 0; log `.cache/verify-files-20261123.log`.
+- Manifest đo độc lập đã ghi tại `apps/site/tools/film/film.manifest.json`, có hash SHA256, kích thước tệp, codec, số frame, decoded=true, seam cho từng codec. Poster được hash; chưa kiểm tra browser playback hay nghiệm thu trực quan video.
+
+| Bản | Kích thước | Thời lượng/fps | MP4 bytes | WebM bytes | Seam MP4 / WebM |
+| --- | --- | --- | --- | --- | --- |
+| story-landscape | 1920×1080 | 33s / 30 | 3324213 | 3352760 | 0.990762 / 0.993470 |
+| story-portrait | 720×1280 | 33s / 30 | 2248208 | 2103097 | 0.991968 / 0.993814 |
+| hero-landscape | 1920×1080 | 12s / 30 | 1498676 | 1157508 | 0.980013 / 0.984052 |
+| hero-portrait | 720×1280 | 12s / 30 | 825734 | 789070 | 0.971770 / 0.978679 |
+
+## Chỉnh sửa đang dở — chưa được coi là pass
+
+- `visualMedia.ts`: thay contract cũ bằng FilmSource/FilmRendition, hai rendition và helper lấy số liệu từ `filmManifest.ts`.
+- **Chưa chạy `sync-contract.mjs`; `packages/contracts/src/filmManifest.ts` chưa tồn tại. Contract hiện chưa hoàn chỉnh/typecheck chưa chạy.** Đây là bước tiếp theo sau khi quyền Git được khôi phục, không dùng placeholder để che lỗi.
+- Thêm `sync-contract.mjs`: chỉ chấp nhận manifest có decoded=true cho đủ tám video, sinh `filmManifest.ts` bên trong repo. Syntax check PASS, chưa chạy.
+- Homepage test: sửa regex JSX chấp nhận newline; thay yêu cầu xóa tài sản cinematic ở cả hai app bằng kiểm tra Site/contract không chọn đường dẫn cinematic cũ. Giữ nguyên tệp cũ.
+- `verify-homepage.mjs`: bổ sung decoded/dropped frames, kiểm tra hướng video, overflow và không request MP4/WebM ở reduced-motion/Save-Data. Syntax check PASS; chưa chạy browser.
+- README cập nhật lệnh resume/verify/sync. Các sửa đổi có sẵn của người trước được giữ nguyên.
+- `node --check` renderer, verify-files, sync-contract, verify-homepage PASS. `git diff --check` PASS trước lần commit bị chặn.
+- Chưa chạy test contract/Homepage, typecheck, lint, Next build hoặc browser playback trong lượt này. Không tuyên bố hero/integration hoàn tất.
+
+## Giới hạn UX/tooling
+
+- Skill orchestrate ở cả `.codex/skills` và `.agents/skills` là junction hỏng, không đọc được SKILL.md; đã kiểm tra lại. Tiếp tục một writer theo chỉ định trực tiếp của người dùng.
+- XIAS canonical `D:/Livento Project/LIVENTO/_agent-skills/vendor/ux-ui-agent-skills/AGENTS.md` không tồn tại. Wrapper xias-ui-architecture đã đọc; gate canonical chưa chạy.
+- Đã đọc vibe-coding-advisor, uxui-evaluator, interface-auditor; UXUI_API_KEY không có, không chạy flow-checker/API, không có score/contrast/a11y conformance claim.
+- Chỉ xem một PNG cache story ở 22s, không dùng ảnh tĩnh làm bằng chứng playback/chuyển động. Cần xem video thực tế, kiểm tra typography và loop khi tiếp tục.
+
+## Bước tiếp theo khi quyền ghi Git được cấp đúng phạm vi
+
+1. Đọc checkpoint này và git status. Không khởi chạy lại render: tất cả output đã tồn tại và giải mã PASS.
+2. Commit riêng renderer + verify-files + manifest + public film output bằng thông điệp dự kiến `fix(site): resume cached hero renders and seal decoded film exports`.
+3. Từ `apps/site`: `node tools/film/sync-contract.mjs`; chạy contract tests và Homepage tests, typecheck không incremental, lint; sửa lỗi dựa trên kết quả rồi Next build.
+4. Chạy Site và `verify-homepage.mjs` tuần tự sau build; kiểm tra desktop/mobile, reduced motion/Save-Data, browser playback, ảnh/video thực, payload và UI. Script browser hiện dùng Playwright cục bộ có sẵn vì MCP Playwright không được cung cấp ở lượt này.
+5. Commit mốc integration đã test. Cập nhật parent progress/handoff qua coordinator có quyền ghi phù hợp. Không merge/rebase/push Studio hoặc API; chuẩn bị kế hoạch tích hợp và Avatar UX sau khi film được nghiệm thu.

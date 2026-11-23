@@ -1,3 +1,5 @@
+import { filmManifest } from "./filmManifest.ts";
+
 export type LiventoVisualTarget = "site" | "studio";
 export type LiventoVisualScene = "assistant" | "hero" | "product" | "studio" | "world";
 
@@ -122,7 +124,6 @@ export const liventoVisualAssets: readonly LiventoVisualAsset[] = [
     scene: "hero",
     targets: siteOnly,
     alt: "Người dẫn AI minh họa đang giới thiệu bộ sản phẩm làm đẹp",
-    loading: "eager",
   }),
   defineVisualAsset({
     id: "hero-fashion-host",
@@ -297,75 +298,96 @@ export const liventoVisualAssets: readonly LiventoVisualAsset[] = [
   }),
 ];
 
+export type LiventoFilmSource = {
+  readonly src: `/assets/livento/film/${string}.${"mp4" | "webm"}`;
+  readonly type: "video/webm" | "video/mp4";
+  readonly bytes: number;
+  readonly sha256: string;
+};
+
+export type LiventoFilmRendition = {
+  readonly orientation: "landscape" | "portrait";
+  readonly media: string;
+  readonly width: number;
+  readonly height: number;
+  readonly poster: `/assets/livento/film/${string}.webp`;
+  readonly posterSha256: string;
+  readonly sources: readonly LiventoFilmSource[];
+};
+
 export type LiventoCinematicMedia = {
   readonly id: "hero-cinematic" | "product-studio-cinematic";
-  readonly src: `/assets/livento/cinematic/${string}.mp4`;
-  readonly poster: `/assets/livento/cinematic/${string}.webp`;
+  readonly kind: "ambient-loop" | "story-film";
+  readonly src: LiventoFilmSource["src"];
+  readonly poster: LiventoFilmRendition["poster"];
   readonly sha256: string;
   readonly posterSha256: string;
-  readonly width: 1920;
-  readonly height: 1080;
+  readonly width: number;
+  readonly height: number;
   readonly durationSeconds: number;
   readonly seamSsim: number;
+  readonly fps: number;
+  readonly hasAudio: false;
+  readonly renditions: readonly [LiventoFilmRendition, LiventoFilmRendition];
   readonly targets: readonly LiventoVisualTarget[];
-  readonly loading: "desktop-progressive" | "below-fold-intersection";
+  readonly loading: "idle-after-load" | "below-fold-intersection";
   readonly preload: "none";
   readonly autoPlay: true;
   readonly muted: true;
   readonly loop: true;
   readonly playsInline: true;
-  readonly mobile: "poster";
+  readonly mobile: "portrait-rendition";
   readonly reducedMotion: "poster";
   readonly saveData: "poster";
   readonly fallbackAssetId: string;
 };
 
-export const cinematicMedia: readonly LiventoCinematicMedia[] = [
-  {
-    id: "hero-cinematic",
-    src: "/assets/livento/cinematic/livento-hero-cinematic-loop-11.392s.mp4",
-    poster: "/assets/livento/cinematic/livento-hero-cinematic-loop-poster.webp",
-    sha256: "CE108E2641AB802E73819AFBA6B1F5675647274F3E61E8CD1B76A8DB8788E53D",
-    posterSha256: "D10B71CE84669E7CC7ED8BD00BBC1E7EA4C841AF006E54DF803E353909605942",
-    width: 1920,
-    height: 1080,
-    durationSeconds: 11.392,
-    seamSsim: 0.974473,
+function defineFilm(cut: "hero" | "story"): LiventoCinematicMedia {
+  const landscape = filmManifest[`${cut}-landscape`];
+  const portrait = filmManifest[`${cut}-portrait`];
+  const renditions = [landscape, portrait].map((entry, index): LiventoFilmRendition => ({
+    orientation: index === 0 ? "landscape" : "portrait",
+    media: index === 0 ? "(min-width: 768px)" : "(max-width: 767px)",
+    width: entry.width,
+    height: entry.height,
+    poster: entry.poster.path.replace(/^public/, "") as LiventoFilmRendition["poster"],
+    posterSha256: entry.poster.sha256,
+    sources: (["webm", "mp4"] as const).map((kind) => ({
+      src: entry[kind].path.replace(/^public/, "") as LiventoFilmSource["src"],
+      type: kind === "webm" ? "video/webm" : "video/mp4",
+      bytes: entry[kind].bytes,
+      sha256: entry[kind].sha256,
+    })),
+  })) as [LiventoFilmRendition, LiventoFilmRendition];
+  return {
+    id: cut === "hero" ? "hero-cinematic" : "product-studio-cinematic",
+    kind: cut === "hero" ? "ambient-loop" : "story-film",
+    src: renditions[0].sources[1]!.src,
+    sha256: landscape.mp4.sha256,
+    poster: renditions[0].poster,
+    posterSha256: landscape.poster.sha256,
+    width: landscape.width,
+    height: landscape.height,
+    durationSeconds: landscape.durationSeconds,
+    seamSsim: Math.min(landscape.seamSsim, portrait.seamSsim),
+    fps: landscape.fps,
+    hasAudio: false,
+    renditions,
     targets: siteOnly,
-    loading: "desktop-progressive",
+    loading: cut === "hero" ? "idle-after-load" : "below-fold-intersection",
     preload: "none",
     autoPlay: true,
     muted: true,
     loop: true,
     playsInline: true,
-    mobile: "poster",
+    mobile: "portrait-rendition",
     reducedMotion: "poster",
     saveData: "poster",
-    fallbackAssetId: "hero-beauty-host",
-  },
-  {
-    id: "product-studio-cinematic",
-    src: "/assets/livento/cinematic/livento-product-studio-cinematic-loop-25.867s.mp4",
-    poster: "/assets/livento/cinematic/livento-product-studio-cinematic-loop-poster.webp",
-    sha256: "F7F3644B15ED0CF81C1698B4DB85A11EF9C74363DCC4B301BE145143D3A89C76",
-    posterSha256: "4A06E8F6882CBD6DB7C4117650AFF293714A7B205872CBCA09F1442ABCFC6B29",
-    width: 1920,
-    height: 1080,
-    durationSeconds: 25.867,
-    seamSsim: 0.961074,
-    targets: siteAndStudio,
-    loading: "below-fold-intersection",
-    preload: "none",
-    autoPlay: true,
-    muted: true,
-    loop: true,
-    playsInline: true,
-    mobile: "poster",
-    reducedMotion: "poster",
-    saveData: "poster",
-    fallbackAssetId: "product-multi-category-showroom",
-  },
-];
+    fallbackAssetId: cut === "hero" ? "hero-beauty-host" : "product-multi-category-showroom",
+  };
+}
+
+export const cinematicMedia: readonly LiventoCinematicMedia[] = [defineFilm("hero"), defineFilm("story")];
 
 export function findLiventoVisualAsset(id: string): LiventoVisualAsset | undefined {
   return liventoVisualAssets.find((asset) => asset.id === id);

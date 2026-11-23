@@ -149,14 +149,20 @@ async function renderFrames(browser, name, variant, avatarFrames) {
     await page.close();
     return { film, total, dir };
   }
-  rmSync(dir, { recursive: true, force: true });
+  // The newest two frames may be incomplete after interruption. Re-render them in place while
+  // preserving the rest of the cache, instead of deleting cached files before resuming.
+  const retryFrames = new Set(reuseFrames && existsSync(dir) ? readdirSync(dir).sort().slice(-2) : []);
+  if (!reuseFrames) rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const started = process.hrtime.bigint();
   for (let i = 0; i < total; i += 1) {
+    const frame = path.join(dir, `${String(i).padStart(5, "0")}.png`);
+    if (reuseFrames && existsSync(frame) && !retryFrames.has(path.basename(frame))) continue;
     await page.evaluate((t) => window.__seek(t), i / FPS);
     await page.screenshot({
       path: path.join(dir, `${String(i).padStart(5, "0")}.png`),
       type: "png",
+      timeout: 120_000,
     });
     if (i % 150 === 0) process.stdout.write(`  ${name}: frame ${i}/${total}\n`);
   }

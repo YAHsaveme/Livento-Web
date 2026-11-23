@@ -91,18 +91,71 @@ test("all 18 Site visuals are used once as authored scene material", () => {
   );
 });
 
-test("sealed video is progressive enhancement with poster, data and motion fallbacks", () => {
+test("films are progressive enhancement behind a responsive poster with data and motion fallbacks", () => {
   assert.match(media, /findLiventoCinematicMedia/);
-  assert.match(media, /matchMedia\("\(min-width: 1024px\).*pointer: fine/);
+  // The poster owns LCP: a <picture> picks the portrait or landscape still before any video exists.
+  assert.match(
+    media,
+    /<picture>[\s\S]*<source[\s\S]*media=\{portraitRendition\.media\}[\s\S]*cinematic-media__poster/,
+  );
+  assert.match(media, /fetchPriority: eager \? "high" : "auto"/);
+  // The film mounts only when idle, on screen, with motion allowed and Save-Data off.
   assert.match(media, /prefers-reduced-motion: reduce/);
   assert.match(media, /connection\?\.saveData/);
+  assert.match(media, /requestIdleCallback/);
   assert.match(media, /IntersectionObserver/);
-  assert.match(media, /<CspImage[\s\S]*poster/s);
+  assert.match(media, /capable && idle && visible/);
+  // Decorative, muted, looping and inline; sources follow the contract order (WebM, then MP4).
   assert.match(media, /preload="none"/);
+  assert.match(media, /aria-hidden="true"/);
   assert.match(media, /autoPlay/);
   assert.match(media, /muted/);
   assert.match(media, /loop/);
   assert.match(media, /playsInline/);
+  assert.match(media, /rendition\.sources\.map/);
+  assert.doesNotMatch(media, /<track|controls/);
+});
+
+test("the story film's silent on-screen message is repeated as real page text", () => {
+  assert.match(page, /<CinematicMedia\s+mediaId="product-studio-cinematic"/);
+  const note = (page.match(/<p className="host-stage__film-note">([\s\S]*?)<\/p>/)?.[1] ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+  for (const phrase of [
+    "không có âm thanh",
+    "duyệt",
+    "Facebook Live",
+    "Chốt A12",
+    "không cần thuê người dẫn",
+  ])
+    assert.ok(note.includes(phrase), phrase);
+});
+
+test("the homepage film is reproducible from committed, deterministic authoring source", () => {
+  const film = path.join(root, "tools/film");
+  for (const file of [
+    "film.html",
+    "film.css",
+    "film.js",
+    "render.mjs",
+    "README.md",
+    "film.manifest.json",
+  ])
+    assert.ok(existsSync(path.join(film, file)), file);
+  const script = readFileSync(path.join(film, "film.js"), "utf8");
+  assert.match(script, /window\.__seek = async/);
+  assert.doesNotMatch(
+    script,
+    /Date\.now|performance\.now|Math\.random|requestAnimationFrame|setTimeout|setInterval/,
+  );
+  // Truth rules apply to the burned-in film copy too.
+  assert.match(script, /Facebook Live/);
+  assert.doesNotMatch(script, /TikTok|Shopee|YouTube|Lazada|Tiki/);
+  assert.doesNotMatch(script, /\d{1,3}(?:\.\d{3})+\s?(?:đ|₫|VND)/);
+  // Preserve historical exports until integration acceptance; the Site must stop selecting them.
+  const contract = readFileSync(path.join(root, "../../packages/contracts/src/visualMedia.ts"), "utf8");
+  for (const source of [page, media, contract])
+    assert.doesNotMatch(source, /\/assets\/livento\/cinematic\//);
 });
 
 test("desktop storytelling has three bounded sticky moments and neutral mobile behavior", () => {
@@ -122,10 +175,6 @@ test("desktop storytelling has three bounded sticky moments and neutral mobile b
     );
   }
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)/);
-  assert.match(
-    styles,
-    /\.cinematic-hero__editorial-frame \.livento-visual__image\s*{[^}]*object-position:\s*90% center/s,
-  );
   assert.match(
     styles,
     /@media \(max-width: 767px\)[\s\S]*\.cinematic-hero__content\s*{[^}]*padding-block:\s*var\(--lv-space-48\) var\(--lv-space-24\)/s,
@@ -165,14 +214,20 @@ test("final close secondary signup action outranks the light public button theme
   assert.match(hover, /background:\s*var\(--lv-night-2\)/);
 });
 
-test("short landscape keeps the editorial caption clear of the support dock", () => {
+test("the hero leaves the moving live stage visible instead of covering it with a still", () => {
+  assert.doesNotMatch(page, /cinematic-hero__editorial-frame/);
+  assert.doesNotMatch(styles, /cinematic-hero__editorial-frame/);
   const shortLandscape = styles
     .split("@media (min-width: 640px) and (max-height: 500px) {")[1]
     ?.split("\n@media ")[0];
+  assert.match(shortLandscape ?? "", /\.cinematic-hero__copy\s*{\s*grid-column:\s*1;/);
+  // The story film is shown unveiled: 16:9 on wide screens, 9:16 on phones.
+  assert.match(styles, /\.host-stage__screen\s*{[^}]*aspect-ratio:\s*16 \/ 9/s);
   assert.match(
-    shortLandscape ?? "",
-    /\.cinematic-hero__editorial-frame figcaption\s*{\s*top:\s*var\(--lv-space-8\);\s*bottom:\s*auto;\s*}/,
+    styles,
+    /@media \(max-width: 767px\)[\s\S]*\.host-stage__screen\s*{[^}]*aspect-ratio:\s*9 \/ 16/s,
   );
+  assert.doesNotMatch(styles, /host-stage__cinematic::after/);
 });
 
 test("homepage has no fixed scene dot rail and keeps native section anchors", () => {
