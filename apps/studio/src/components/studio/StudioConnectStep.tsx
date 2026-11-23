@@ -23,6 +23,7 @@ import {
   CONNECT_BUTTON_LABEL,
   CONNECT_PHASES,
   CONNECT_PHASE_LABELS,
+  FACTS_CHANGED_MESSAGE,
   type ConnectPhase,
   type ConnectView,
 } from "../../features/studio-actions/connectAvatar";
@@ -216,11 +217,7 @@ export function StudioConnectStep({
             <CircleAlert size={19} />
             <div>
               <strong>Sản phẩm đã thay đổi</strong>
-              <p>
-                Giá, khuyến mãi, thông tin hoặc danh sách sản phẩm đã đổi, chưa nên lên sóng. Quay
-                lại bước Nội dung, bấm “Cập nhật kịch bản” trong khung đỏ rồi duyệt lại
-                {runtimeActive ? `, sau đó bấm “${BIND_LABEL}”.` : "."}
-              </p>
+              <p>{FACTS_CHANGED_MESSAGE}</p>
               <button type="button" className="studio-secondary-button" onClick={onBackToContent}>
                 Quay lại bước Nội dung
               </button>

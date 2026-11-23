@@ -99,11 +99,12 @@ export function SessionProductsSummary({
     (picked.length !== saved.length || picked.some((id, index) => id !== saved[index]));
   const isLocked = locked || preparing;
   const editable = canEdit && !isLocked && !busy && !editorBusy;
-  const savedProducts = (saved ?? []).flatMap((id) => byID.get(id) ?? []);
-  const sellableCount = savedProducts.filter((product) => product.status === "active").length;
-  const noInfoCount = savedProducts.filter(
-    (product) => usable(product) && product.approved_claims === 0,
-  ).length;
+  const sellable = (saved ?? []).flatMap((id) => {
+    const product = byID.get(id);
+    return product?.status === "active" ? [product] : [];
+  });
+  const sellableCount = sellable.length;
+  const noInfoCount = sellable.filter((product) => product.approved_claims === 0).length;
   useEffect(() => {
     onState({
       unsaved: changed,
@@ -130,7 +131,8 @@ export function SessionProductsSummary({
   const allChoices = (products || []).filter(
     (product) => !picked.includes(product.id) && usable(product),
   );
-  const needle = filter.trim().toLocaleLowerCase("vi");
+  const showFilter = (products || []).filter(usable).length > FILTER_FROM;
+  const needle = showFilter ? filter.trim().toLocaleLowerCase("vi") : "";
   const choices = needle
     ? allChoices.filter((product) => product.name.toLocaleLowerCase("vi").includes(needle))
     : allChoices;
@@ -252,8 +254,9 @@ export function SessionProductsSummary({
           {editable && allChoices.length > 0 && (
             <div className="session-products-add">
               <small>Thêm vào phiên:</small>
-              {allChoices.length > FILTER_FROM && (
+              {showFilter && (
                 <input
+                  className="session-products-search"
                   type="search"
                   value={filter}
                   onChange={(event) => setFilter(event.target.value)}
@@ -276,8 +279,8 @@ export function SessionProductsSummary({
           )}
           {!isLocked && (products || []).filter(usable).length === 0 && (
             <small className="session-products-empty">
-              Bạn chưa có sản phẩm nào đang bán. Hãy thêm sản phẩm trong mục “Sản phẩm”, rồi quay
-              lại đây: Studio giữ nguyên phiên bạn đang chuẩn bị.
+              Bạn chưa có sản phẩm nào để chọn. Hãy thêm sản phẩm trong mục “Sản phẩm”, rồi quay lại
+              đây: Studio giữ nguyên phiên bạn đang chuẩn bị.
             </small>
           )}
           {editable && (

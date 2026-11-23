@@ -64,7 +64,8 @@ export function partStatus(block: ScriptBlock, server?: MerchantScriptPart): Par
   return { kind: "unknown" };
 }
 
-export const FALLBACK_NOTE = "AI chưa viết được lời thoại phù hợp. Đang giữ thông tin gốc.";
+export const FALLBACK_NOTE =
+  "AI chưa viết được lời thoại phù hợp. Phần này lấy nguyên từ thông tin sản phẩm.";
 export const LEGACY_ATTENTION_NOTE = "Phần này cần bạn đọc lại.";
 
 // Friendly reasons. Technical codes, guards and budgets are never shown.

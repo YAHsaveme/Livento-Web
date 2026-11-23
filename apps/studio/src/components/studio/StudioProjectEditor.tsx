@@ -110,6 +110,7 @@ export function StudioProjectEditor({
   onRegenerateMerchantPart,
   onCancelMerchantScript,
   onResumeMerchantScript,
+  onReloadMerchantPreparation,
   onSaveMerchantPreparationDrafts,
   onSubmitMerchantPreparation,
   onApproveMerchantPreparation,
@@ -172,6 +173,7 @@ export function StudioProjectEditor({
   ) => Promise<boolean>;
   onCancelMerchantScript: () => Promise<void>;
   onResumeMerchantScript: (onProgress: (generation: ScriptGeneration) => void) => Promise<void>;
+  onReloadMerchantPreparation?: () => Promise<boolean>;
   onSaveMerchantPreparationDrafts: (drafts: MerchantDraftInput[]) => Promise<boolean>;
   onSubmitMerchantPreparation: (productIDs: string[]) => Promise<MerchantPreparation | null | void>;
   onApproveMerchantPreparation: (
@@ -339,8 +341,7 @@ export function StudioProjectEditor({
               : ""
     : "";
   // The server refuses to prepare a list without a product on sale (NO_SELLABLE_PRODUCTS).
-  const noSellable =
-    productsState.loaded && productsState.savedCount > 0 && productsState.sellableCount === 0;
+  const noSellable = productsState.loaded && productsState.sellableCount === 0;
 
   async function saveProject() {
     const submitted = { title: title.trim(), script, canvasFormat };
@@ -793,7 +794,7 @@ export function StudioProjectEditor({
         preparation={merchantPreparation}
         canAuthor={canAuthor}
         hasRuntime={runtimeActive}
-        blockReason={SCRIPT_FIRST_FLOW ? productsBlock : undefined}
+        blockReason={productsBlock}
         canOperate={canOperate}
         busy={busy}
         sessionID={stream.id}
@@ -802,6 +803,7 @@ export function StudioProjectEditor({
         onRegeneratePart={onRegenerateMerchantPart}
         onCancelGenerate={onCancelMerchantScript}
         onResume={onResumeMerchantScript}
+        onReload={onReloadMerchantPreparation}
         onSaveDrafts={onSaveMerchantPreparationDrafts}
         onSubmit={onSubmitMerchantPreparation}
         onApprove={onApproveMerchantPreparation}

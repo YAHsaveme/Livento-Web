@@ -5,6 +5,7 @@ import {
   maxClaimsPerProduct,
   PROMO_DATE_HINT,
   hasPromoDate,
+  needsPromoDate,
 } from "../products/productFields.ts";
 
 // Default OFF: only the exact string "true" turns product intake on (no API call, no UI otherwise).
@@ -152,10 +153,6 @@ export const riskFlags = (flags: string[]): Array<(typeof RISK_FLAGS)[number]> =
   RISK_FLAGS.filter((f) => normalizeFlags(flags).includes(f));
 export const hasNameHint = (flags: string[]): boolean => flags.includes("unknown_proper_name");
 export const isOtherProduct = (flags: string[]): boolean => flags.includes(OTHER_PRODUCT_FLAG);
-// A short-term offer must carry its end date before it is saved.
-export const needsPromoDate = (row: Pick<IntakeRow, "type" | "flags">): boolean =>
-  row.type === "promotion" || normalizeFlags(row.flags).includes("time_limited");
-
 // Non-risky facts start ticked; a risky one (or one about another product) starts UNticked until the
 // owner reads it.
 export function initialRows(facts: ExtractedFact[]): IntakeRow[] {
@@ -236,7 +233,8 @@ export function validateRows(rows: IntakeRow[], existingClaims: number): RowsChe
       byRow[row.key] = `Cần ít nhất ${claimMinLength} ký tự (hiện ${length}).`;
     else if (length > claimMaxLength)
       byRow[row.key] = `Tối đa ${claimMaxLength} ký tự (hiện ${length}). Hãy tách thành hai ý.`;
-    else if (needsPromoDate(row) && !hasPromoDate(row.text)) byRow[row.key] = `${PROMO_DATE_HINT}.`;
+    else if (needsPromoDate(row.type, row.flags) && !hasPromoDate(row.text))
+      byRow[row.key] = `${PROMO_DATE_HINT}.`;
     else if (isRisky(row.flags) && !row.confirmed)
       byRow[row.key] = "Ý này cần bạn xác nhận riêng trước khi lưu.";
   }
@@ -252,8 +250,7 @@ export function validateRows(rows: IntakeRow[], existingClaims: number): RowsChe
   };
 }
 
-// confirmAll: the owner accepted the API's CLAIM_RISK_CONFIRMATION_REQUIRED warning for this commit.
-export function buildCommitBody(rows: IntakeRow[], confirmAll = false): { facts: CommitFact[] } {
+export function buildCommitBody(rows: IntakeRow[]): { facts: CommitFact[] } {
   return {
     facts: rows
       .filter((r) => r.checked)
@@ -262,15 +259,23 @@ export function buildCommitBody(rows: IntakeRow[], confirmAll = false): { facts:
         text: r.text.trim(),
         origin: rowOrigin(r),
         flags: normalizeFlags(r.flags),
-        confirmed_risk: confirmAll || (isRisky(r.flags) && r.confirmed),
+        confirmed_risk: isRisky(r.flags) && r.confirmed,
       })),
   };
+}
+
+// The API may identify submitted facts by index. Without indexes the warning covers the request.
+export function confirmCommitRisk(facts: CommitFact[], error: unknown): CommitFact[] {
+  const indexes = riskIndexes(error).filter((index) => index >= 0 && index < facts.length);
+  return facts.map((fact, index) =>
+    indexes.length === 0 || indexes.includes(index) ? { ...fact, confirmed_risk: true } : fact,
+  );
 }
 
 // 409 CLAIM_RISK_CONFIRMATION_REQUIRED: the server lists the risky phrases in its message. The owner
 // reads it; on yes the same request goes again with confirmed_risk. Any other error passes through.
 export async function withRiskConfirmation<T>(
-  send: (confirmed: boolean) => Promise<T>,
+  send: (confirmed: boolean, error?: unknown) => Promise<T>,
   ask: (message: string) => boolean = (message) => window.confirm(message),
 ): Promise<T> {
   try {
@@ -281,7 +286,7 @@ export async function withRiskConfirmation<T>(
     const text = error instanceof Error && error.message ? error.message : "";
     const question = "Bạn chắc chắn thông tin này đúng sự thật và vẫn muốn lưu?";
     if (!ask(text ? `${text}\n\n${question}` : question)) throw error;
-    return send(true);
+    return send(true, error);
   }
 }
 
@@ -352,10 +357,11 @@ export function retryMinutes(error: ErrorLike): number | null {
 }
 
 // INTAKE_RISK_NOT_CONFIRMED carries the rows that lack a confirmation in error.indexes.
-export function riskIndexes(error: ErrorLike): number[] {
+export function riskIndexes(error: unknown): number[] {
+  const e = isRecord(error) ? error : {};
   const from = [
-    isRecord(error.details) ? error.details.indexes : undefined,
-    isRecord(error.data) ? error.data.indexes : undefined,
+    isRecord(e.details) ? e.details.indexes : undefined,
+    isRecord(e.data) ? e.data.indexes : undefined,
   ];
   const list = from.find(Array.isArray);
   return Array.isArray(list) ? list.filter((n): n is number => Number.isInteger(n)) : [];
@@ -363,6 +369,9 @@ export function riskIndexes(error: ErrorLike): number[] {
 export function intakeErrorMessage(error: unknown): string {
   const e = (isRecord(error) || error instanceof Error ? error : {}) as ErrorLike;
   switch (e.code) {
+    case "CLAIM_TEXT_NOT_ALLOWED":
+    case "CLAIM_RISK_CONFIRMATION_REQUIRED":
+      return error instanceof Error && error.message ? error.message : "Chưa lưu được ý này.";
     case "INTAKE_INVALID":
       return "Văn bản chưa hợp lệ. Hãy dán lại phần mô tả sản phẩm.";
     case "INTAKE_TOO_LARGE":

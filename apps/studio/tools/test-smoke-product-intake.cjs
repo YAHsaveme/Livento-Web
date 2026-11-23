@@ -16,11 +16,11 @@ const G = {
   s: "shipping",
   l: "limitation",
 };
-const R = { g: "guarantee", d: "discount", t: "time_limited" };
+const R = { g: "guarantee", d: "discount", t: "time_limited", o: "other_product" };
 // [group, text, flags]: 4 plain-risk (guarantee/discount/time limited) facts are not pre-ticked.
 const rows = [
   ["f", "Tên sản phẩm: Máy xay sinh tố cầm tay mini sạc USB Fresho M2", []],
-  ["f", "Ngành hàng: Đồ gia dụng nhà bếp", []],
+  ["f", "Ngành hàng: Đồ gia dụng nhà bếp", ["o"]],
   ["p", "Giá: 289.000 đồng (giá niêm yết 399.000 đồng, đang giảm khoảng 28%)", ["d"]],
   ["b", "Đối tượng: Dân văn phòng, sinh viên, người tập gym", []],
   ["f", "Dung tích 380 ml", []],
@@ -56,7 +56,15 @@ const facts=${JSON.stringify(facts)};
 window.calls=[]; window.commits=[];
 const sleep=(ms)=>new Promise(r=>setTimeout(r,ms));
 api.extractProductIntake=async()=>{window.calls.push('extract');await sleep(200);return {facts,dropped_count:0,dropped:[],warnings:[]};};
-api.commitProductIntake=async(_t,id,body)=>{window.calls.push('commit');window.commits.push({id,facts:body});await sleep(200);return {created:body.map((f,i)=>({id:'c'+i,type:f.type,text:f.text})),skipped_duplicates:0};};
+api.commitProductIntake=async(_t,id,body)=>{
+  window.calls.push('commit');
+  window.commits.push({id,facts:body});
+  const refused=body.findIndex(f=>f.text==='Dung tích 400 ml');
+  if(refused>=0) throw Object.assign(new Error('Dung tích chưa được xác nhận.'),{code:'CLAIM_TEXT_NOT_ALLOWED',status:400,details:{indexes:[refused]}});
+  const risk=body.findIndex(f=>f.text==='Dung tích 410 ml'&&!f.confirmed_risk);
+  if(risk>=0) throw Object.assign(new Error('Hãy xác nhận dung tích mới.'),{code:'CLAIM_RISK_CONFIRMATION_REQUIRED',status:409,details:{indexes:[risk]}});
+  return {created:body.map((f,i)=>({id:'c'+i,type:f.type,text:f.text})),skipped_duplicates:0,warnings:['Hãy kiểm tra thông tin bảo hành.']};
+};
 const base={id:'p1',tenant_id:'t',short_description:'',description:'',status:'active',stock:0,approved_claims:0,pending_claims:0,claims:[],created_at:'',updated_at:''};
 api.createProduct=async(_t,input)=>{window.calls.push('create');window.created=input;await sleep(150);return {...base,name:input.name,price_vnd:input.price_vnd};};
 api.updateProduct=async()=>{window.calls.push('update');return base;};
@@ -100,13 +108,16 @@ const file = path.join(studio, "tools/.smoke-product.html");
       {
         const { page, errors } = await open(width);
         await page.getByLabel(/^Tên sản phẩm/).fill("Máy xay Fresho M2");
-        await page.getByLabel(/^Giá bán/).fill("289000");
+        await page.getByLabel(/^Giá bán/).fill("1tr2");
+        await page.getByText("= 1.200.000 đồng", { exact: true }).waitFor();
+        assert.equal(await page.getByLabel("Tồn kho", { exact: true }).inputValue(), "");
         await page.getByRole("button", { name: "Lưu sản phẩm", exact: true }).click();
         await page.waitForFunction(() => window.saved === 1);
         assert.deepEqual(await page.evaluate(() => window.calls), ["create"]);
         const created = await page.evaluate(() => window.created);
         assert.equal(created.name, "Máy xay Fresho M2");
-        assert.equal(created.price_vnd, 289000);
+        assert.equal(created.price_vnd, 1200000);
+        assert.equal("stock" in created, false);
         await noOverflow(page, "name+price save");
         assert.deepEqual(errors, []);
         await page.close();
@@ -129,6 +140,10 @@ const file = path.join(studio, "tools/.smoke-product.html");
             .count();
         const preTicked = await ticked();
         assert.ok(preTicked > 0 && preTicked < 20, `risky facts are not pre-ticked (${preTicked})`);
+        const other = page.locator(".intake-row", {
+          hasText: "Có vẻ là thông tin của sản phẩm khác",
+        });
+        assert.equal(await other.getByRole("checkbox", { name: /^Dùng ý này/ }).isChecked(), false);
         // tick the warranty: it needs the owner's confirmation before it can be saved
         const save = page.getByRole("button", { name: "Lưu các ý đã tick" });
         await page.getByLabel("Dùng ý này: Bảo hành 6 tháng", { exact: true }).check();
@@ -136,28 +151,48 @@ const file = path.join(studio, "tools/.smoke-product.html");
         const row = page.locator(".intake-row", { hasText: "Bảo hành 6 tháng" }).first();
         await row.locator(".intake-confirm input").check();
         assert.equal(await save.isDisabled(), false);
+        const offer = page.locator(".intake-row", { hasText: "Ưu đãi có thời hạn" }).last();
+        const offerToggle = offer.getByRole("checkbox", { name: /^Dùng ý này/ });
+        await offerToggle.check();
+        await offer.getByText(/Ghi rõ ưu đãi đến ngày nào/).waitFor();
+        assert.equal(await save.isDisabled(), true);
+        await offerToggle.uncheck();
         // untick one plain fact and edit another: only what is ticked is sent, with the edited text
         await page.getByLabel("Dùng ý này: Bỏ vừa túi xách", { exact: true }).uncheck();
-        await page
-          .locator(".intake-row", { hasText: "Dung tích 380 ml" })
-          .first()
-          .getByLabel("Nội dung")
-          .fill("Dung tích 400 ml");
+        const capacity = page.locator(".intake-row", { hasText: "Dung tích 380 ml" }).first();
+        await capacity.getByLabel("Nội dung").fill("Dung tích 400 ml");
+        await save.click();
+        await capacity
+          .getByRole("alert")
+          .filter({ hasText: "Dung tích chưa được xác nhận." })
+          .waitFor();
+        await capacity.getByLabel("Nội dung").fill("Dung tích 410 ml");
+        page.once("dialog", async (dialog) => {
+          assert.match(dialog.message(), /Hãy xác nhận dung tích mới/);
+          await dialog.accept();
+        });
         await save.click();
         await page.getByText(/Đã thêm \d+ ý/).waitFor();
+        await page.getByText(/Hãy kiểm tra thông tin bảo hành/).waitFor();
         const commits = await page.evaluate(() => window.commits);
-        assert.equal(commits.length, 1);
+        assert.equal(commits.length, 3);
         assert.equal(commits[0].id, "p1");
-        const sent = commits[0].facts.map((f) => f.text);
+        assert.deepEqual(
+          commits[2].facts,
+          commits[1].facts.map((fact) =>
+            fact.text === "Dung tích 410 ml" ? { ...fact, confirmed_risk: true } : fact,
+          ),
+        );
+        const sent = commits[2].facts.map((f) => f.text);
         assert.equal(sent.length, preTicked + 1 - 1, "pre-ticked + warranty - 'Bỏ vừa túi xách'");
-        assert.ok(sent.includes("Bảo hành 6 tháng") && sent.includes("Dung tích 400 ml"));
+        assert.ok(sent.includes("Bảo hành 6 tháng") && sent.includes("Dung tích 410 ml"));
         assert.ok(!sent.includes("Bỏ vừa túi xách") && !sent.includes("Dung tích 380 ml"));
         await noOverflow(page, "after intake save");
         assert.deepEqual(errors, []);
         await page.close();
       }
       console.log(
-        `PASS product-intake ${width}: save name+price, extract 20, risk confirm, tick/edit, commit once`,
+        `PASS product-intake ${width}: VND preview, optional stock, date check, inline refusal, risk retry and warnings`,
       );
     }
   } finally {

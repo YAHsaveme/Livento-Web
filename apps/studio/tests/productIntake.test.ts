@@ -10,6 +10,7 @@ import {
   RISK_CONFIRM_SENTENCE,
   buildCommitBody,
   claimsLeft,
+  confirmCommitRisk,
   dropReasonText,
   droppedSummary,
   initialRows,
@@ -488,6 +489,12 @@ test("commit goes to the ai-runtime products route with the facts", async () => 
     [calls[0].path, out.skipped_duplicates],
     ["/workspaces/t/ai-runtime/products/p/intake/commit", 2],
   );
+  assert.deepEqual(out.warnings, []);
+});
+
+test("commit keeps meaningful string warnings from the server", async () => {
+  const { api } = recorder({ warnings: ["Cần kiểm tra giá.", "", null, 3] });
+  assert.deepEqual((await api.commitProductIntake("t", "p", [])).warnings, ["Cần kiểm tra giá."]);
 });
 
 test("the product editor keeps one key while a new product is saved (no remount, no lost paste)", () => {
@@ -540,10 +547,24 @@ test("a ticked offer (promotion or time_limited) must carry its end date", () =>
   );
 });
 
-test("buildCommitBody confirmAll marks every committed fact confirmed_risk", () => {
-  const rows = [{ ...manualRow("m1"), text: "Áo cotton mát" }];
-  assert.equal(buildCommitBody(rows).facts[0].confirmed_risk, false);
-  assert.equal(buildCommitBody(rows, true).facts[0].confirmed_risk, true);
+test("an accepted intake warning adds confirmation to the affected submitted facts", () => {
+  const { facts } = buildCommitBody([
+    { ...manualRow("m1"), text: "Áo cotton mát" },
+    { ...manualRow("m2"), text: "Ý bỏ qua", checked: false },
+    { ...manualRow("m3"), text: "Lời giới thiệu cần xác nhận" },
+  ]);
+  assert.deepEqual(confirmCommitRisk(facts, { details: { indexes: [1] } }), [
+    facts[0],
+    { ...facts[1], confirmed_risk: true },
+  ]);
+  assert.deepEqual(
+    facts.map((fact) => fact.confirmed_risk),
+    [false, false],
+  );
+  assert.deepEqual(
+    confirmCommitRisk(facts, {}).map((fact) => fact.confirmed_risk),
+    [true, true],
+  );
 });
 
 test("withRiskConfirmation resends with confirmed only after the owner agrees", async () => {
@@ -582,6 +603,7 @@ test("claimTextRejection returns the server reason only for CLAIM_TEXT_NOT_ALLOW
     code: "CLAIM_TEXT_NOT_ALLOWED",
   });
   assert.equal(claimTextRejection(refused), "Không ghi cam kết chữa bệnh.");
+  assert.equal(intakeErrorMessage(refused), "Không ghi cam kết chữa bệnh.");
   assert.equal(claimTextRejection(Object.assign(new Error("y"), { code: "OTHER" })), "");
   assert.equal(claimTextRejection(null), "");
 });

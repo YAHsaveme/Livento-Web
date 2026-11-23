@@ -246,7 +246,11 @@ server.stderr.on("data", (x) => (log += x));
           true,
         );
         await page.locator("textarea").first().fill("Nội dung đã sửa");
-        assert.equal(await reviewButton().count(), 0, "only the save button while edits are unsaved");
+        assert.equal(
+          await reviewButton().count(),
+          0,
+          "only the save button while edits are unsaved",
+        );
         await saveButton().click();
         await reviewButton().waitFor();
         // Two synchronous clicks must still make a single check/approve sequence.
@@ -316,7 +320,10 @@ server.stderr.on("data", (x) => (log += x));
                 (b) => b.textContent.trim() === "Kiểm tra và duyệt",
               ).disabled,
           );
-          assert.deepEqual(await reviewCalls(), ["save", "check"]);
+          assert.deepEqual(
+            await reviewCalls(),
+            mode === "blocked" ? ["save", "check", "reload"] : ["save", "check"],
+          );
           assert.equal(
             await page.locator("textarea").first().inputValue(),
             "Bản chỉnh sửa cần giữ",

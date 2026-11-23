@@ -379,12 +379,16 @@ test("parseVndInput reads the ways a shop owner types a price", () => {
     ["150.000đ", 150000],
     ["150000 vnd", 150000],
     ["150 000 đồng", 150000],
+    ["1,000,000", 1000000],
+    ["1,001k", 1001],
     ["0", 0],
     ["", null],
     ["1.5", null],
     ["abc", null],
     ["-5", null],
     ["1,5tr2", null],
+    ["0,0001k", null],
+    ["9.007.199.254.740.993", null],
   ];
   for (const [input, expected] of cases) assert.equal(parseVndInput(input), expected, input);
 });
@@ -393,6 +397,10 @@ test("promotionDateProblem asks for an end date on new offer lines only", () => 
   assert.equal(hasPromoDate("Giảm 10% đến 30/11"), true);
   assert.equal(hasPromoDate("Giảm 10% đến 5/1/2027"), true);
   assert.equal(hasPromoDate("Giảm 10% trong tháng này"), false);
+  assert.equal(hasPromoDate("Giảm 10% đến 31/11"), false);
+  assert.equal(hasPromoDate("Giảm 10% đến 29/2/2027"), false);
+  assert.equal(hasPromoDate("Giảm 10% đến 29/2/2028"), true);
+  assert.equal(hasPromoDate("Giảm 10% đến 30/11/26"), false);
   assert.equal(promotionDateProblem({ promotion: "Giảm 10% đến 30/11" }, []), "");
   assert.match(
     promotionDateProblem({ promotion: "Mua 2 tặng 1 móc khóa" }, []),

@@ -499,6 +499,18 @@
   gap: 8px;
   align-items: center;
 }
+.session-products-search {
+  flex: 0 0 100%;
+  min-width: 0;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  color: var(--paper);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 16px;
+}
 .session-products-message.good {
   color: #9be7b0;
 }

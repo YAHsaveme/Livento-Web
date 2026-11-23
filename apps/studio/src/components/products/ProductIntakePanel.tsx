@@ -10,6 +10,8 @@ import {
   RISK_LABEL,
   applyRowChange,
   buildCommitBody,
+  claimTextRejection,
+  confirmCommitRisk,
   droppedSummary,
   hasNameHint,
   initialRows,
@@ -19,6 +21,7 @@ import {
   manualRow,
   ownerTouched,
   riskFlags,
+  riskIndexes,
   validateRows,
   withRiskConfirmation,
   type CommitResult,
@@ -58,6 +61,8 @@ export function ProductIntakePanel({
   const [extract, setExtract] = useState<ExtractResult | null>(null);
   const [busy, setBusy] = useState<"" | "extract" | "commit">("");
   const [error, setError] = useState("");
+  const [commitError, setCommitError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState("");
   const [tried, setTried] = useState(false);
   // Open by default and remembered while the form is being filled in.
@@ -96,6 +101,8 @@ export function ProductIntakePanel({
     setRows(null);
     setExtract(null);
     setError("");
+    setCommitError("");
+    setFieldErrors({});
     setDone("");
     setTried(false);
   }, [productID, tenantID]);
@@ -112,6 +119,8 @@ export function ProductIntakePanel({
     abort.current = controller;
     setBusy("extract");
     setError("");
+    setCommitError("");
+    setFieldErrors({});
     setDone("");
     try {
       let id = productID || resolvedID.current;
@@ -139,13 +148,17 @@ export function ProductIntakePanel({
     if (!rows || !check?.ok || locked || submitting.current) return;
     submitting.current = true;
     setBusy("commit");
-    setError("");
+    setCommitError("");
+    setFieldErrors({});
+    const targetID = productID || resolvedID.current;
+    const { facts } = buildCommitBody(rows);
+    const submitted = rows.filter((row) => row.checked);
     try {
-      const result = await withRiskConfirmation((confirmed) =>
+      const result = await withRiskConfirmation((confirmed, rejection) =>
         api.commitProductIntake(
           tenantID,
-          productID || resolvedID.current,
-          buildCommitBody(rows, confirmed).facts,
+          targetID,
+          confirmed ? confirmCommitRisk(facts, rejection) : facts,
         ),
       );
       // The editor may have been closed or switched meanwhile: never reopen or update it then.
@@ -164,17 +177,27 @@ export function ProductIntakePanel({
       setTried(false);
       window.setTimeout(() => status.current?.focus(), 0);
     } catch (e) {
-      if (mounted.current) setError(intakeErrorMessage(e));
+      if (!mounted.current) return;
+      const refusal = claimTextRejection(e);
+      const affected = riskIndexes(e).flatMap((index) => submitted[index] ?? []);
+      if (refusal && (affected.length || submitted.length === 1)) {
+        const rejectedRows = affected.length ? affected : submitted;
+        setFieldErrors(Object.fromEntries(rejectedRows.map((row) => [row.key, refusal])));
+      } else {
+        setCommitError(intakeErrorMessage(e));
+      }
     } finally {
       submitting.current = false;
       if (mounted.current) setBusy("");
     }
   }
 
-  const patch = (key: string, change: Partial<IntakeRow>) =>
+  const patch = (key: string, change: Partial<IntakeRow>) => {
+    setFieldErrors((current) => ({ ...current, [key]: "" }));
     setRows((list) =>
       list ? list.map((r) => (r.key === key ? applyRowChange(r, change) : r)) : list,
     );
+  };
 
   return (
     <details
@@ -193,8 +216,8 @@ export function ProductIntakePanel({
       </summary>
       <div className="products-group">
         <p className="products-help">
-          Dán mô tả của MỘT sản phẩm (không dán cả bảng giá nhiều sản phẩm). Hệ thống đề xuất các
-          ý, bạn tick ý đúng và sửa tự do. Chỉ ý đã tick mới được lưu cho người dẫn AI.
+          Dán mô tả của MỘT sản phẩm (không dán cả bảng giá nhiều sản phẩm). Hệ thống đề xuất các ý,
+          bạn tick ý đúng và sửa tự do. Chỉ ý đã tick mới được lưu cho người dẫn AI.
           {productID === "" &&
             " Chưa lưu sản phẩm? Điền tên và giá ở trên, hệ thống sẽ tự lưu bản nháp khi bạn bấm Tách thông tin."}
         </p>
@@ -251,6 +274,11 @@ export function ProductIntakePanel({
                 {w.message}
               </p>
             ))}
+            {commitError && (
+              <p className="products-notice danger" role="alert">
+                {commitError}
+              </p>
+            )}
             <ul className="products-intake-list" aria-label="Danh sách ý đề xuất">
               {rows.map((row) => {
                 const risky = isRisky(row.flags);
@@ -261,7 +289,7 @@ export function ProductIntakePanel({
                   extract.warnings.some(
                     (w) => w.code === "policy_period_conflict" && w.facts.includes(factIndex),
                   );
-                const problem = check?.byRow[row.key];
+                const problem = check?.byRow[row.key] || fieldErrors[row.key];
                 const rid = `${ids}-${row.key}`;
                 return (
                   <li
@@ -306,7 +334,11 @@ export function ProductIntakePanel({
                       aria-describedby={problem ? `${rid}-err` : undefined}
                       onChange={(e) => patch(row.key, { text: e.target.value })}
                     />
-                    {(ownerTouched(row) || hasNameHint(row.flags) || risky || conflict || other) && (
+                    {(ownerTouched(row) ||
+                      hasNameHint(row.flags) ||
+                      risky ||
+                      conflict ||
+                      other) && (
                       <div className="intake-chips">
                         {ownerTouched(row) && <span className="intake-chip">{OWNER_LABEL}</span>}
                         {hasNameHint(row.flags) && <span className="intake-chip">{NAME_HINT}</span>}

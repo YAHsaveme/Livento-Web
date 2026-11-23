@@ -90,3 +90,19 @@ test("a session's product set is read and replaced under /products/sessions", as
   );
   assert.deepEqual(calls[1].body, { product_ids: [P] });
 });
+
+test("manual claim requests carry confirmed_risk at the top level after confirmation", async () => {
+  const { api, calls } = client();
+  const claim = { claim_type: "feature", claim_text: "Câu đã đọc lại.", confirmed_risk: true };
+  const approval = {
+    status: "approved" as const,
+    expected_text: claim.claim_text,
+    confirmed_risk: true,
+  };
+  await api.createProductClaim(T, P, claim);
+  await api.updateProductClaim(T, P, C, approval);
+  assert.deepEqual(
+    calls.map((call) => call.body),
+    [claim, approval],
+  );
+});

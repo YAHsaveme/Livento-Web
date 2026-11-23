@@ -1,4 +1,7 @@
 export const PART_REPAIR_FAILED = "Chưa viết lại được. Nội dung hiện tại được giữ.";
+export const FACTS_CHANGED_TITLE = "Sản phẩm đã thay đổi sau khi soạn kịch bản";
+export const UPDATE_SCRIPT_LABEL = "Cập nhật kịch bản";
+export const FACTS_CHANGED_MESSAGE = `Giá, khuyến mãi, thông tin hoặc danh sách sản phẩm đã đổi. Bấm “${UPDATE_SCRIPT_LABEL}” để dùng thông tin mới; nội dung đã lưu được giữ lại, bạn chỉ cần kiểm tra và duyệt lại.`;
 
 // The API answers SCRIPT_<CODE> and keeps the upstream code in its message; the job status uses the
 // lowercase code. Both mean the same thing.
@@ -65,8 +68,7 @@ export function partRepairMessage(raw?: string, detail?: string): string {
   const reason = detail?.trim();
   if (reason && SERVER_REASON.includes(code)) return reason;
   if (MESSAGES[code]) return MESSAGES[code];
-  if (code === "part_facts_changed")
-    return "Thông tin sản phẩm đã đổi. Bấm “Cập nhật kịch bản” ở khung đỏ phía trên trước khi tạo lại phần này.";
+  if (code === "part_facts_changed") return `${FACTS_CHANGED_TITLE}. ${FACTS_CHANGED_MESSAGE}`;
   if (code === "stale_revision")
     return "Kịch bản đã được cập nhật ở nơi khác. Tải lại để tiếp tục.";
   if (["part_source_changed", "part_source_missing", "part_not_found"].includes(code))

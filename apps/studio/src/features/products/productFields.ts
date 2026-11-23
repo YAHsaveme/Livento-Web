@@ -448,26 +448,38 @@ export function parseVndInput(value: string): number | null {
   if (unit) {
     const [, whole, decimal, word, tail] = unit;
     if (decimal !== undefined && tail) return null;
-    const amount = Math.round(
-      Number(`${whole}.${decimal ?? (tail || "0")}`) * (/^(?:k|ng)/.test(word) ? 1000 : 1_000_000),
-    );
+    const places = /^(?:k|ng)/.test(word) ? 3 : 6;
+    const fraction = (decimal ?? tail).replace(/0+$/, "");
+    if (fraction.length > places) return null;
+    const amount = Number(whole + fraction.padEnd(places, "0"));
     return Number.isSafeInteger(amount) ? amount : null;
   }
-  if (/^\d{1,3}([.,])\d{3}(?:\1\d{3})*$/.test(s)) return Number(s.replace(/[.,]/g, ""));
-  return /^\d+$/.test(s) && Number.isSafeInteger(Number(s)) ? Number(s) : null;
+  if (!/^\d+$/.test(s) && !/^\d{1,3}([.,])\d{3}(?:\1\d{3})*$/.test(s)) return null;
+  const amount = Number(s.replace(/[.,]/g, ""));
+  return Number.isSafeInteger(amount) ? amount : null;
 }
 
-// A short-term offer must say until when, so the AI never announces an offer that already ended.
 export const PROMO_DATE_HINT = "Ghi rõ ưu đãi đến ngày nào (ví dụ: đến 30/11)";
-export const hasPromoDate = (text: string): boolean =>
-  /(?:^|\D)\d{1,2}\/\d{1,2}(?:\/(?:\d{4}|\d{2}))?(?!\d)/.test(text);
+export function hasPromoDate(text: string): boolean {
+  const dates = text.matchAll(/(?:^|[^\d/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/])/g);
+  for (const [, rawDay, rawMonth, year] of dates) {
+    const day = Number(rawDay);
+    const month = Number(rawMonth);
+    const maxDay = new Date(Date.UTC(Number(year ?? 2000), month, 0)).getUTCDate();
+    if (month >= 1 && month <= 12 && day >= 1 && day <= maxDay) return true;
+  }
+  return false;
+}
 
-// The first typed offer line that is new (not already stored) and has no end date ("" when fine).
+export const needsPromoDate = (type: string, flags: readonly string[] = []): boolean =>
+  type === "promotion" || flags.includes("time_limited");
+
+// Already approved offers can stay as-is when editing other product information.
 export function promotionDateProblem(
   values: Record<string, string>,
-  stored: Iterable<string>,
+  approved: Iterable<string>,
 ): string {
-  const known = new Set(stored);
+  const known = new Set(approved);
   const line = parseLines(values.promotion || "").find(
     (text) => !known.has(text) && !hasPromoDate(text),
   );
