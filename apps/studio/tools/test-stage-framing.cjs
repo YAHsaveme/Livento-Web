@@ -31,6 +31,11 @@ swap(
   "if(window.fixtureFail)throw new Error('Máy chủ từ chối');window.fixtureCalls.push({op:'update'",
   "if(window.fixtureFail)throw Object.assign(new Error(window.fixtureFailMessage||'Máy chủ từ chối'),window.fixtureFailCode?{code:window.fixtureFailCode,status:window.fixtureFailStatus||400}:{});window.fixtureCalls.push({op:'update'",
 );
+// The same for the session update that saves the host and the order card.
+swap(
+  "if(window.fixtureFail)throw new Error('Máy chủ từ chối');window.fixtureCalls.push({op:'stream'",
+  "if(window.fixtureFail)throw Object.assign(new Error(window.fixtureFailMessage||'Máy chủ từ chối'),window.fixtureFailCode?{code:window.fixtureFailCode,status:window.fixtureFailStatus||400}:{});window.fixtureCalls.push({op:'stream'",
+);
 // A real host (not the built-in demo one, which carries its own portrait): realHost renames it, and
 // hostThumb gives the look chosen for it (cast.avatar_catalog_id = av-1) a thumbnail.
 const HOST = "host-real-1";

@@ -34,6 +34,7 @@ import {
   buildSavedMetadata,
   isStudioLayoutMergeStatus,
 } from "./projectMetadata";
+import { asVietnameseLayoutError } from "./assetErrors";
 import { refreshExecutionState, sendExecutionCommand } from "./runtime";
 import { maxStudioCastMembers, studioCastFromHosts, waitForActiveEgress } from "./support";
 import { sameCastChoices, type AvatarChoices } from "../avatar-picker/logic";
@@ -412,6 +413,7 @@ export function createProjectsActions(context: ProjectsContext) {
       input.studioLayout !== undefined &&
       Object.keys(input).length === 1 &&
       isStudioLayoutMergeStatus(selectedStream.status);
+    const layoutSave = input.studioLayout !== undefined && Object.keys(input).length === 1;
     const savedMetadata = layoutOnly
       ? buildLayoutOnlyMetadata(selectedStream.metadata || {}, input.studioLayout!)
       : buildSavedMetadata(
@@ -438,6 +440,9 @@ export function createProjectsActions(context: ProjectsContext) {
               if (current.status !== selectedStream.status) upsertStream(current);
             })
             .catch(() => {});
+          // Moving the host or the order card: say why in Vietnamese. A title or script save keeps
+          // the server's own text.
+          if (layoutSave) asVietnameseLayoutError(error);
           throw error;
         }
       },

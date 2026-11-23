@@ -638,6 +638,80 @@ for (const [code, english, vietnamese] of REFUSALS) {
   });
 }
 
+// The host and the order card are saved with the session (PATCH of the stream).
+const CARD = '[data-stage-object="order_tag"]';
+const cardXs = async (page) =>
+  (await calls(page, "stream")).map((c) => c.body.metadata.studio_layout.order_tag.x_pct);
+
+const SESSION_REFUSALS = [
+  ["BAD_REQUEST", "Invalid request body", /chưa được cập nhật/],
+  [
+    "VALIDATION_ERROR",
+    "validation failed: studio_layout.order_tag.w_pct",
+    /không chấp nhận thay đổi này/,
+  ],
+  ["INVALID_TRANSITION", "invalid status transition", /không cho sửa phần này nữa/],
+  ["NOT_FOUND", "session not found", /Không tìm thấy mục này/],
+  ["INTERNAL_ERROR", "An unexpected error occurred", /Hệ thống đang bận/],
+];
+
+for (const [code, english, vietnamese] of SESSION_REFUSALS) {
+  test(`the order card refused with ${code} is explained in Vietnamese, not with the server's English`, async () => {
+    const shown = await withEditor({}, {}, async (page) => {
+      await page.locator(CARD).click();
+      await refuseWith(page, code, english);
+      await page.keyboard.press("ArrowRight");
+      const toast = page.locator(".action-toast[role=alert] span");
+      await toast.waitFor();
+      await page.waitForFunction(() =>
+        document.querySelector(".stage-save-status")?.textContent?.includes("Chưa lưu được"),
+      );
+      return { toast: await toast.innerText(), saved: await cardXs(page) };
+    });
+    assert.match(shown.toast, /thất bại:/);
+    assert.match(shown.toast, vietnamese);
+    assert.ok(!shown.toast.includes(english), `the English text is shown: ${shown.toast}`);
+    assert.deepEqual(shown.saved, []);
+  });
+}
+
+test("after a refused card save the next press is saved from where the card was", async () => {
+  const xs = await withEditor({}, {}, async (page) => {
+    await page.locator(CARD).click();
+    await refuseWith(page, "VALIDATION_ERROR", "validation failed");
+    await page.keyboard.press("ArrowRight");
+    await page.waitForFunction(() =>
+      document.querySelector(".stage-save-status")?.textContent?.includes("Chưa lưu được"),
+    );
+    await page.evaluate(() => (window.fixtureFail = false));
+    await page.keyboard.press("ArrowRight");
+    await waitForCalls(page, "stream");
+    await settle(page);
+    return cardXs(page);
+  });
+  assert.equal(xs.length, 1);
+  // The refused press changed nothing: the saved position is one step from the start, not two.
+  const start = await withEditor({}, {}, async (page) => {
+    await page.locator(CARD).click();
+    await page.keyboard.press("ArrowRight");
+    await waitForCalls(page, "stream");
+    return (await cardXs(page))[0];
+  });
+  near(xs[0], start, 0.01, "one step from the start");
+});
+
+test("a refused card save with a code the layout save does not know keeps the server's own text", async () => {
+  const toast = await withEditor({}, {}, async (page) => {
+    await page.locator(CARD).click();
+    await refuseWith(page, "SOMETHING_NEW", "Máy chủ đang bảo trì");
+    await page.keyboard.press("ArrowRight");
+    const alert = page.locator(".action-toast[role=alert] span");
+    await alert.waitFor();
+    return alert.innerText();
+  });
+  assert.match(toast, /Máy chủ đang bảo trì/);
+});
+
 test("a refusal with a code the asset actions do not know keeps the server's own text", async () => {
   const toast = await withEditor(withSticker({ x: 50, y: 50 }), {}, async (page) => {
     await page.locator(`[data-stage-object="${STICKER.id}"]`).click();

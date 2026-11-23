@@ -4,6 +4,8 @@ import { ApiError } from "../src/api/errors.ts";
 import {
   assetErrorText,
   asVietnameseAssetError,
+  asVietnameseLayoutError,
+  layoutErrorText,
 } from "../src/features/studio-actions/assetErrors.ts";
 
 // What a shop owner reads when saving a picture or a background framing is refused: the API's own
@@ -79,5 +81,58 @@ test("a network error, an unknown code and a plain error pass through untouched"
   assert.throws(
     () => asVietnameseAssetError("text"),
     (error) => error === "text",
+  );
+});
+
+// The host and the order card are saved with the session itself (PATCH of the stream), whose codes
+// are the same generic ones plus INVALID_TRANSITION for a session that can no longer be changed.
+
+test("a session layout save has Vietnamese text for the stream endpoint's codes", () => {
+  for (const code of [
+    ...CODES.filter((c) => !["DUPLICATE_ATTACHMENT", "ARTIFACT_NOT_READY"].includes(c)),
+    "INVALID_TRANSITION",
+  ]) {
+    const text = layoutErrorText(code);
+    assert.ok(text, code);
+    assert.doesNotMatch(text, /Invalid request|unexpected error|must be|transition/i, code);
+  }
+});
+
+test("the picture-only codes are not claimed by a session layout save", () => {
+  assert.equal(layoutErrorText("DUPLICATE_ATTACHMENT"), undefined);
+  assert.equal(layoutErrorText("ARTIFACT_NOT_READY"), undefined);
+});
+
+test("an invalid transition reads like a session that can no longer be edited", () => {
+  assert.equal(layoutErrorText("INVALID_TRANSITION"), layoutErrorText("SESSION_NOT_EDITABLE"));
+});
+
+test("a session layout error is rethrown in Vietnamese with code and status kept", () => {
+  const original = new ApiError(
+    "validation failed: studio_layout.avatar.w_pct",
+    "VALIDATION_ERROR",
+    400,
+  );
+  try {
+    asVietnameseLayoutError(original);
+    assert.fail("must throw");
+  } catch (error) {
+    assert.ok(error instanceof ApiError);
+    assert.equal(error.code, "VALIDATION_ERROR");
+    assert.equal(error.status, 400);
+    assert.equal(error.message, layoutErrorText("VALIDATION_ERROR"));
+  }
+});
+
+test("a session layout error with another code keeps the server's own text", () => {
+  const other = new ApiError("Tài khoản chưa xác minh", "ACCOUNT_VERIFICATION_REQUIRED", 403);
+  assert.throws(
+    () => asVietnameseLayoutError(other),
+    (error) => error === other,
+  );
+  const network = new ApiError("Không kết nối được hệ thống.", "NETWORK_ERROR", 0);
+  assert.throws(
+    () => asVietnameseLayoutError(network),
+    (error) => error === network,
   );
 });
