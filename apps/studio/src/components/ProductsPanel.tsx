@@ -61,6 +61,9 @@ export function ProductsPanel({
   const [highlightID, setHighlightID] = useState<string | null>(null);
   const catalogRef = useRef<HTMLDivElement>(null);
   const finishedRef = useRef(false);
+  // The product the seller has just added: it is ticked for the session on its own (see onFinished).
+  const createdRef = useRef<string | null>(null);
+  const [justAdded, setJustAdded] = useState<string | null>(null);
 
   useEffect(() => {
     if (!highlightID) return;
@@ -309,6 +312,11 @@ export function ProductsPanel({
           </ul>
         )}
         {session && pickPaged.pager}
+        {justAdded && changed && picked.includes(justAdded) && byID.get(justAdded) && (
+          <p className="products-notice good products-preselected" role="status">
+            Đã chọn sẵn “{byID.get(justAdded)?.name}” cho phiên này. Bấm “Lưu lựa chọn” để xác nhận.
+          </p>
+        )}
         {session && canManage && (
           <div className="button-row">
             <ActionButton
@@ -455,10 +463,26 @@ export function ProductsPanel({
           messageNode={<Message notice={notice} scope="editor" />}
           run={run}
           onSaved={async (product) => {
+            if (editing === "new") createdRef.current = product.id;
             setEditing(product);
             await refreshProducts();
           }}
           onFinished={(product) => {
+            // A beginner who has just added a product wants it in this session: tick it for them, say
+            // so next to the save button, and still wait for them to press it.
+            if (
+              createdRef.current === product.id &&
+              canManage &&
+              ready &&
+              !sessionLocked &&
+              usable(product)
+            ) {
+              setPicked((current) =>
+                current.includes(product.id) ? current : [...current, product.id],
+              );
+              setJustAdded(product.id);
+            }
+            createdRef.current = null;
             setEditing(null);
             setHighlightID(product.id);
             finishedRef.current = true;
