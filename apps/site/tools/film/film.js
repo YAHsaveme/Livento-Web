@@ -1,7 +1,7 @@
 /* LIVENTO homepage films — deterministic timeline.
  *
  * Every visual property is a pure function of the time `t` passed to window.__seek(t).
- * There are no CSS transitions, no requestAnimationFrame loops and no Date/now() reads, so a
+ * There are no CSS transitions, animation loops or wall-clock reads, so a
  * frame-by-frame renderer produces identical output on every run.
  *
  * Cuts:
