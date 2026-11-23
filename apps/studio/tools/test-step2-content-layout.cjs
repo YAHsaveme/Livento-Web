@@ -209,7 +209,7 @@ async function open(browser, query, width, height) {
           );
           const expected = await controls.evaluateAll((elements) => {
             const cardSelector =
-              ".session-products-summary, .studio-voice-panel, .studio-canvas-toolbar";
+              ".session-products-summary, .studio-script-shortcut, .studio-voice-panel, .studio-canvas-toolbar";
             const cards = [...document.querySelectorAll(cardSelector)].sort(
               (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top,
             );
@@ -230,7 +230,7 @@ async function open(browser, query, width, height) {
               await page.evaluate(
                 () =>
                   document.activeElement.closest(
-                    ".session-products-summary, .studio-voice-panel, .studio-canvas-toolbar",
+                    ".session-products-summary, .studio-script-shortcut, .studio-voice-panel, .studio-canvas-toolbar",
                   )?.className ?? "outside workspace cards",
               ),
             );

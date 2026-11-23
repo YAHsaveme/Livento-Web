@@ -60,14 +60,18 @@ const htmlFile = path.join(studio, "tools/.journey-app.html");
     const width = Number(process.argv[2] || 375);
     const height = Number(process.argv[3] || 812);
     const stepsFile = process.argv[4];
-    const fx = { emptyProducts: true };
+    const fx = { emptyProducts: process.env.EMPTY !== "0", ...JSON.parse(process.env.FX || "{}") };
     const context = await browser.newContext({ viewport: { width, height } });
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await context.addInitScript((value) => {
-      window.__fixture = value;
-    }, fx);
+    await context.addInitScript(
+      ([value, open]) => {
+        window.__fixture = value;
+        if (open) sessionStorage.setItem("livento.studio.open-session", "s-1");
+      },
+      [fx, process.env.OPEN === "1"],
+    );
     await context.route("**/*", async (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== origin) return route.abort();

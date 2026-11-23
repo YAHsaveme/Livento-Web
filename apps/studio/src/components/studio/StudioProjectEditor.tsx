@@ -1,5 +1,5 @@
 import { streamStatusLabel } from "../../labels";
-import { MerchantScriptReview } from "./MerchantScriptReview";
+import { MerchantScriptReview, SCRIPT_SECTION_ID } from "./MerchantScriptReview";
 import { PreparationWindowNotice } from "./PreparationWindowNotice";
 import { SessionBackdropSlots } from "./SessionBackdropSlots";
 import { SessionObjectEditor } from "./SessionObjectEditor";
@@ -351,6 +351,22 @@ export function StudioProjectEditor({
     : "";
   // The server refuses to prepare a list without a product on sale (NO_SELLABLE_PRODUCTS).
   const noSellable = productsState.loaded && productsState.sellableCount === 0;
+  // The script button is the main action of this step but sits below the optional pictures and
+  // music: once the products are saved and on sale, a shortcut near them takes the seller there.
+  const scriptShortcut =
+    canAuthor &&
+    !merchantPreparation &&
+    productsState.loaded &&
+    !productsState.unsaved &&
+    productsState.savedCount > 0 &&
+    productsState.sellableCount > 0;
+  function goToScript() {
+    const section = document.getElementById(SCRIPT_SECTION_ID);
+    if (!section) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    section.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    section.focus({ preventScroll: true });
+  }
 
   async function saveProject() {
     const submitted = { title: title.trim(), script, canvasFormat };
@@ -504,6 +520,17 @@ export function StudioProjectEditor({
             }}
             onState={setProductsState}
           />
+          {scriptShortcut && (
+            <div className="studio-script-shortcut">
+              <p>
+                Sản phẩm đã sẵn sàng. Bước tiếp theo là soạn kịch bản. Hình nền, lớp phủ và nhạc nền
+                ở dưới đều không bắt buộc.
+              </p>
+              <button type="button" className="studio-primary-button" onClick={goToScript}>
+                Đi tới soạn kịch bản
+              </button>
+            </div>
+          )}
           {SHOW_SESSION_BACKGROUND_FOREGROUND && (
             <SessionBackdropSlots
               mediaLibrary={mediaLibrary}

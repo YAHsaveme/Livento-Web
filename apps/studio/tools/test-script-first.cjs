@@ -209,6 +209,56 @@ test("the write-script button is held until the product list is saved and non-em
   await context.close();
 });
 
+// The script button is the main action of the content step but sits below the optional pictures and
+// music (about five phone screens down): a shortcut near the products takes the seller there.
+const SHORTCUT = "Đi tới soạn kịch bản";
+
+test("the content step has a shortcut to the script that brings it into view and focuses it", async () => {
+  const { context, page } = await open({ script: "none" }, { width: 375, height: 812 });
+  const shortcut = button(page, SHORTCUT);
+  await shortcut.waitFor();
+  const where = await page.evaluate(() => ({
+    shortcut:
+      [...document.querySelectorAll("button")]
+        .find((b) => b.textContent.trim() === "Đi tới soạn kịch bản")
+        .getBoundingClientRect().top + scrollY,
+    panel: document.getElementById("studio-script-section").getBoundingClientRect().top + scrollY,
+  }));
+  assert.ok(where.shortcut < 2 * 812, `the shortcut is within two screens (${where.shortcut}px)`);
+  assert.ok(where.panel - where.shortcut > 1500, "the script panel is far below the shortcut");
+  await shortcut.focus();
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(1200);
+  const after = await page.evaluate(() => ({
+    top: document.getElementById("studio-script-section").getBoundingClientRect().top,
+    focused: document.activeElement?.id,
+  }));
+  assert.ok(after.top >= -4 && after.top < 400, `the script panel is in view (top ${after.top})`);
+  assert.equal(after.focused, "studio-script-section");
+  assert.deepEqual(await calls(page), [], "the shortcut sends nothing");
+  await context.close();
+});
+
+test("the shortcut is not offered once a script exists", async () => {
+  const { context, page } = await open({ script: "mixed" });
+  await button(page, "Kiểm tra và duyệt")
+    .waitFor()
+    .catch(() => {});
+  await page.waitForTimeout(800);
+  assert.equal(await button(page, SHORTCUT).count(), 0);
+  await context.close();
+});
+
+test("the shortcut is not offered when no product is on sale", async () => {
+  const { context, page } = await open({ productStatus: "draft" });
+  await page
+    .getByText(/Chưa có sản phẩm đang bán trong danh sách/)
+    .first()
+    .waitFor();
+  assert.equal(await button(page, SHORTCUT).count(), 0);
+  await context.close();
+});
+
 test("a list with no products on sale explains why create and generate are disabled", async () => {
   const { context, page } = await open({ productStatus: "draft" });
   await page
