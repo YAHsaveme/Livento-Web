@@ -1,9 +1,12 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { publicFAQs, publicHomepageSchema, routePaths } from "@livento/web-contract";
 import { headers } from "next/headers";
 import { CinematicMedia } from "@/components/home/CinematicMedia";
+import { DemoSaasMedia } from "@/components/home/DemoSaasMedia";
 import { LiventoVisual } from "@/components/home/LiventoVisual";
 import { PlanCredits } from "@/components/PlanCredits";
 import { migrationHref } from "@/lib/legacy";
@@ -62,6 +65,10 @@ const resources = [
 
 export default async function HomePage() {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  // Preserve the existing cinematic until the exact DEMO SAAS media is installed.
+  const demoSaasReady = ["livento-demo-saas-homepage.mp4", "livento-demo-saas-poster.webp"].every(
+    (name) => existsSync(join(process.cwd(), "public", "assets", "livento", "film", name)),
+  );
 
   return (
     <main className="public-p1 cinematic-home" id="main-content" tabIndex={-1}>
@@ -79,7 +86,11 @@ export default async function HomePage() {
         data-scene="hero"
         aria-labelledby="home-title"
       >
-        <CinematicMedia mediaId="hero-cinematic" className="cinematic-hero__media" />
+        {demoSaasReady ? (
+          <DemoSaasMedia mode="hero" className="cinematic-hero__media" />
+        ) : (
+          <CinematicMedia mediaId="hero-cinematic" className="cinematic-hero__media" />
+        )}
         <div className="cinematic-hero__veil" aria-hidden="true" />
         <div className="shell-container cinematic-hero__content">
           <div className="cinematic-hero__copy">
@@ -182,17 +193,29 @@ export default async function HomePage() {
         <div className="shell-container host-stage__story">
           <div className="host-stage__media">
             <div className="host-stage__screen">
-              <CinematicMedia
-                mediaId="product-studio-cinematic"
-                className="host-stage__cinematic"
-              />
+              {demoSaasReady ? (
+                <DemoSaasMedia mode="story" className="host-stage__cinematic" />
+              ) : (
+                <CinematicMedia
+                  mediaId="product-studio-cinematic"
+                  className="host-stage__cinematic"
+                />
+              )}
             </div>
-            <p className="host-stage__film-note">
-              Phim minh họa, không có âm thanh: chọn sản phẩm và mã chốt, AI soạn kịch bản để bạn
-              duyệt, chọn Người dẫn AI, giọng nói và sân khấu, rồi phát trên Facebook Live. Người
-              xem bình luận mã như “Chốt A12” để chốt đơn; bạn theo dõi bình luận và mã chốt trong
-              Studio mà không cần thuê người dẫn cho mỗi phiên.
-            </p>
+            {demoSaasReady ? (
+              <p className="host-stage__demo-note">
+                DEMO SAAS là phim do LIVENTO cung cấp. Nhấn phát trên video để xem trọn nội dung và
+                nghe âm thanh. Phiên bản trên đầu trang tự phát không tiếng.
+              </p>
+            ) : null}
+            <div hidden={demoSaasReady}>
+              <p className="host-stage__film-note">
+                Phim minh họa, không có âm thanh: chọn sản phẩm và mã chốt, AI soạn kịch bản để bạn
+                duyệt, chọn Người dẫn AI, giọng nói và sân khấu, rồi phát trên Facebook Live. Người
+                xem bình luận mã như “Chốt A12” để chốt đơn; bạn theo dõi bình luận và mã chốt trong
+                Studio mà không cần thuê người dẫn cho mỗi phiên.
+              </p>
+            </div>
             <div className="host-stage__filmstrip">
               <LiventoVisual assetId="hero-beauty-host" sizes="16vw" />
               <LiventoVisual assetId="hero-fashion-host" sizes="16vw" />

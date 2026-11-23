@@ -104,6 +104,19 @@
   object-fit: cover;
 }
 
+.cinematic-media--demo .cinematic-media__video--demo {
+  object-fit: contain;
+  background: var(--lv-night-1);
+}
+
+// Keep the 16:9 source typography legible on portrait mobile viewports.
+@media (max-width: 767px) {
+  .cinematic-media--demo .cinematic-media__poster {
+    object-fit: contain;
+    background: var(--lv-night-1);
+  }
+}
+
 .cinematic-media__poster {
   z-index: 0;
 }
