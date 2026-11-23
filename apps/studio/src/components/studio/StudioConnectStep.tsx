@@ -122,7 +122,8 @@ export function StudioConnectStep({
   const needsApproval = (needsBind || Boolean(connect.bindPending)) && !scriptApproved;
   const resuming = stream.status === "preparing" && !running && !needsBind;
   const showPhases = running || connected || connect.failure || connect.bindPending;
-  const startBlocked = !canOperate || Boolean(busyAction) || !scriptApproved || !channelReady;
+  const startBlocked =
+    !canOperate || Boolean(busyAction) || !scriptApproved || !channelReady || Boolean(factsChanged);
 
   return (
     <section className="studio-review-layout" aria-labelledby="studio-connect-title">
@@ -216,7 +217,8 @@ export function StudioConnectStep({
               <strong>Giá sản phẩm đã đổi</strong>
               <p>
                 Kịch bản vẫn đang nói giá cũ, chưa nên lên sóng. Quay lại bước Nội dung, bấm “Cập
-                nhật theo giá mới” trong khung đỏ, duyệt lại rồi bấm “Dùng cho phiên phát”.
+                nhật theo giá mới” trong khung đỏ rồi duyệt lại
+                {runtimeActive ? ", sau đó bấm “Dùng cho phiên phát”." : "."}
               </p>
               <button type="button" className="studio-secondary-button" onClick={onBackToContent}>
                 Quay lại bước Nội dung
@@ -266,7 +268,7 @@ export function StudioConnectStep({
           />
         )}
 
-        {connect.blocked && (
+        {connect.blocked && !factsChanged && (
           <div className="studio-inline-alert compact" role="alert">
             <CircleAlert size={19} />
             <div>
