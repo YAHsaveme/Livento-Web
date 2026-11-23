@@ -1,5 +1,3 @@
-import { filmManifest } from "./filmManifest.ts";
-
 export type LiventoVisualTarget = "site" | "studio";
 export type LiventoVisualScene = "assistant" | "hero" | "product" | "studio" | "world";
 
@@ -298,101 +296,6 @@ export const liventoVisualAssets: readonly LiventoVisualAsset[] = [
   }),
 ];
 
-export type LiventoFilmSource = {
-  readonly src: `/assets/livento/film/${string}.${"mp4" | "webm"}`;
-  readonly type: "video/webm" | "video/mp4";
-  readonly bytes: number;
-  readonly sha256: string;
-};
-
-export type LiventoFilmRendition = {
-  readonly orientation: "landscape" | "portrait";
-  readonly media: string;
-  readonly width: number;
-  readonly height: number;
-  readonly poster: `/assets/livento/film/${string}.webp`;
-  readonly posterSha256: string;
-  readonly sources: readonly LiventoFilmSource[];
-};
-
-export type LiventoCinematicMedia = {
-  readonly id: "hero-cinematic" | "product-studio-cinematic";
-  readonly kind: "ambient-loop" | "story-film";
-  readonly src: LiventoFilmSource["src"];
-  readonly poster: LiventoFilmRendition["poster"];
-  readonly sha256: string;
-  readonly posterSha256: string;
-  readonly width: number;
-  readonly height: number;
-  readonly durationSeconds: number;
-  readonly seamSsim: number;
-  readonly fps: number;
-  readonly hasAudio: false;
-  readonly renditions: readonly [LiventoFilmRendition, LiventoFilmRendition];
-  readonly targets: readonly LiventoVisualTarget[];
-  readonly loading: "idle-after-load" | "below-fold-intersection";
-  readonly preload: "none";
-  readonly autoPlay: true;
-  readonly muted: true;
-  readonly loop: true;
-  readonly playsInline: true;
-  readonly mobile: "portrait-rendition";
-  readonly reducedMotion: "poster";
-  readonly saveData: "poster";
-  readonly fallbackAssetId: string;
-};
-
-function defineFilm(cut: "hero" | "story"): LiventoCinematicMedia {
-  const landscape = filmManifest[`${cut}-landscape`];
-  const portrait = filmManifest[`${cut}-portrait`];
-  const renditions = [landscape, portrait].map((entry, index): LiventoFilmRendition => ({
-    orientation: index === 0 ? "landscape" : "portrait",
-    media: index === 0 ? "(min-width: 768px)" : "(max-width: 767px)",
-    width: entry.width,
-    height: entry.height,
-    poster: entry.poster.path.replace(/^public/, "") as LiventoFilmRendition["poster"],
-    posterSha256: entry.poster.sha256,
-    sources: (["webm", "mp4"] as const).map((kind) => ({
-      src: entry[kind].path.replace(/^public/, "") as LiventoFilmSource["src"],
-      type: kind === "webm" ? "video/webm" : "video/mp4",
-      bytes: entry[kind].bytes,
-      sha256: entry[kind].sha256,
-    })),
-  })) as [LiventoFilmRendition, LiventoFilmRendition];
-  return {
-    id: cut === "hero" ? "hero-cinematic" : "product-studio-cinematic",
-    kind: cut === "hero" ? "ambient-loop" : "story-film",
-    src: renditions[0].sources[1]!.src,
-    sha256: landscape.mp4.sha256,
-    poster: renditions[0].poster,
-    posterSha256: landscape.poster.sha256,
-    width: landscape.width,
-    height: landscape.height,
-    durationSeconds: landscape.durationSeconds,
-    seamSsim: Math.min(landscape.seamSsim, portrait.seamSsim),
-    fps: landscape.fps,
-    hasAudio: false,
-    renditions,
-    targets: siteOnly,
-    loading: cut === "hero" ? "idle-after-load" : "below-fold-intersection",
-    preload: "none",
-    autoPlay: true,
-    muted: true,
-    loop: true,
-    playsInline: true,
-    mobile: "portrait-rendition",
-    reducedMotion: "poster",
-    saveData: "poster",
-    fallbackAssetId: cut === "hero" ? "hero-beauty-host" : "product-multi-category-showroom",
-  };
-}
-
-export const cinematicMedia: readonly LiventoCinematicMedia[] = [defineFilm("hero"), defineFilm("story")];
-
 export function findLiventoVisualAsset(id: string): LiventoVisualAsset | undefined {
   return liventoVisualAssets.find((asset) => asset.id === id);
-}
-
-export function findLiventoCinematicMedia(id: string): LiventoCinematicMedia | undefined {
-  return cinematicMedia.find((media) => media.id === id);
 }

@@ -16,7 +16,16 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,7 +63,8 @@ function run(commandArgs, { allowFail = false } = {}) {
     maxBuffer: 64 * 1024 * 1024,
   });
   if (result.error) throw new Error(`Không chạy được ffmpeg (${ffmpeg}): ${result.error.message}`);
-  if (result.status !== 0 && !allowFail) throw new Error(`ffmpeg ${commandArgs.join(" ")}\n${result.stderr}`);
+  if (result.status !== 0 && !allowFail)
+    throw new Error(`ffmpeg ${commandArgs.join(" ")}\n${result.stderr}`);
   return result.stdout + result.stderr;
 }
 
@@ -66,9 +76,12 @@ function inspect(file) {
   const size = videoLine.match(/, (\d{2,5})x(\d{2,5})/);
   const fps = videoLine.match(/([\d.]+) fps/);
   const audio = text.match(/Stream #0:\d.*Audio: (\w+)[^,]*, (\d+) Hz, (\w+)/);
-  if (!duration || !codec || !size || !fps || !audio) throw new Error(`Không đọc được thông tin ${file}:\n${text}`);
+  if (!duration || !codec || !size || !fps || !audio)
+    throw new Error(`Không đọc được thông tin ${file}:\n${text}`);
   return {
-    durationSeconds: Number((Number(duration[1]) * 3600 + Number(duration[2]) * 60 + Number(duration[3])).toFixed(3)),
+    durationSeconds: Number(
+      (Number(duration[1]) * 3600 + Number(duration[2]) * 60 + Number(duration[3])).toFixed(3),
+    ),
     videoCodec: codec[1],
     width: Number(size[1]),
     height: Number(size[2]),
@@ -93,20 +106,77 @@ function ssim(first, second, graph) {
 
 function encodeVideo(source, target) {
   run([
-    "-v", "error", "-y", "-i", source,
-    "-map", "0:v:0", "-map", "0:a:0", "-map_metadata", "-1",
-    "-fflags", "+bitexact", "-flags:v", "+bitexact", "-flags:a", "+bitexact",
-    "-c:v", "libx264", "-preset", "slow", "-crf", "22", "-maxrate", "5000k", "-bufsize", "10000k",
-    "-profile:v", "high", "-level", "4.1", "-pix_fmt", "yuv420p", "-g", "48", "-threads", "1",
-    "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
-    "-c:a", "copy", "-movflags", "+faststart", target,
+    "-v",
+    "error",
+    "-y",
+    "-i",
+    source,
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a:0",
+    "-map_metadata",
+    "-1",
+    "-fflags",
+    "+bitexact",
+    "-flags:v",
+    "+bitexact",
+    "-flags:a",
+    "+bitexact",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "slow",
+    "-crf",
+    "22",
+    "-maxrate",
+    "5000k",
+    "-bufsize",
+    "10000k",
+    "-profile:v",
+    "high",
+    "-level",
+    "4.1",
+    "-pix_fmt",
+    "yuv420p",
+    "-g",
+    "48",
+    "-threads",
+    "1",
+    "-colorspace",
+    "bt709",
+    "-color_primaries",
+    "bt709",
+    "-color_trc",
+    "bt709",
+    "-color_range",
+    "tv",
+    "-c:a",
+    "copy",
+    "-movflags",
+    "+faststart",
+    target,
   ]);
 }
 
 function extractPoster(video, target) {
   run([
-    "-v", "error", "-y", "-i", video, "-frames:v", "1", "-vf", "scale=1920:1080:flags=lanczos",
-    "-c:v", "libwebp", "-quality", "92", "-compression_level", "6", target,
+    "-v",
+    "error",
+    "-y",
+    "-i",
+    video,
+    "-frames:v",
+    "1",
+    "-vf",
+    "scale=1920:1080:flags=lanczos",
+    "-c:v",
+    "libwebp",
+    "-quality",
+    "92",
+    "-compression_level",
+    "6",
+    target,
   ]);
 }
 
@@ -115,20 +185,33 @@ function verifyFaststart(file) {
   const head = readFileSync(file).subarray(0, 1_000_000);
   const moov = head.indexOf("moov");
   const mdat = head.indexOf("mdat");
-  if (moov < 0 || (mdat >= 0 && mdat < moov)) throw new Error(`${file}: moov atom không nằm trước mdat.`);
+  if (moov < 0 || (mdat >= 0 && mdat < moov))
+    throw new Error(`${file}: moov atom không nằm trước mdat.`);
 }
 
 function sealed(file, base) {
-  return { path: path.relative(base, file).replaceAll("\\", "/"), bytes: statSync(file).size, sha256: sha256(file) };
+  return {
+    path: path.relative(base, file).replaceAll("\\", "/"),
+    bytes: statSync(file).size,
+    sha256: sha256(file),
+  };
 }
 
 if (!existsSync(sourcePath)) throw new Error(`Không tìm thấy nguồn DEMO SAAS: ${sourcePath}`);
 const sourceHash = sha256(sourcePath);
 if (sourceHash !== APPROVED_SOURCE.sha256 || statSync(sourcePath).size !== APPROVED_SOURCE.bytes)
-  throw new Error(`DỪNG: nguồn có SHA256 ${sourceHash}, không phải bản DEMO SAAS đã duyệt (${APPROVED_SOURCE.sha256}).`);
+  throw new Error(
+    `DỪNG: nguồn có SHA256 ${sourceHash}, không phải bản DEMO SAAS đã duyệt (${APPROVED_SOURCE.sha256}).`,
+  );
 const sourceInfo = inspect(sourcePath);
-if (sourceInfo.width !== 1920 || sourceInfo.height !== 1080 || Math.abs(sourceInfo.durationSeconds - APPROVED_SOURCE.durationSeconds) > 0.05)
-  throw new Error(`Nguồn không đúng 1920x1080 / ${APPROVED_SOURCE.durationSeconds}s: ${JSON.stringify(sourceInfo)}`);
+if (
+  sourceInfo.width !== 1920 ||
+  sourceInfo.height !== 1080 ||
+  Math.abs(sourceInfo.durationSeconds - APPROVED_SOURCE.durationSeconds) > 0.05
+)
+  throw new Error(
+    `Nguồn không đúng 1920x1080 / ${APPROVED_SOURCE.durationSeconds}s: ${JSON.stringify(sourceInfo)}`,
+  );
 
 const workDir = mkdtempSync(path.join(os.tmpdir(), "livento-demo-saas-"));
 try {
@@ -139,11 +222,19 @@ try {
   verifyFaststart(video);
 
   const info = inspect(video);
-  if (info.videoCodec !== "h264" || info.width !== 1920 || info.height !== 1080 || info.fps !== 24 || info.audioCodec !== "aac" || Math.abs(info.durationSeconds - sourceInfo.durationSeconds) > 0.05)
+  if (
+    info.videoCodec !== "h264" ||
+    info.width !== 1920 ||
+    info.height !== 1080 ||
+    info.fps !== 24 ||
+    info.audioCodec !== "aac" ||
+    Math.abs(info.durationSeconds - sourceInfo.durationSeconds) > 0.05
+  )
     throw new Error(`Bản xuất sai thông số: ${JSON.stringify(info)}`);
   const sourceAudio = audioFingerprint(sourcePath);
   const outputAudio = audioFingerprint(video);
-  if (!sourceAudio || sourceAudio !== outputAudio) throw new Error("Âm thanh bản xuất không giống hệt âm thanh gốc.");
+  if (!sourceAudio || sourceAudio !== outputAudio)
+    throw new Error("Âm thanh bản xuất không giống hệt âm thanh gốc.");
   const videoSsim = ssim(video, sourcePath, "[0:v][1:v]ssim");
   if (videoSsim < 0.99) throw new Error(`Chất lượng hình quá thấp, SSIM ${videoSsim}.`);
 
@@ -153,12 +244,15 @@ try {
     poster,
     "[0:v]trim=end_frame=1,format=rgb24[a];[1:v]scale=1920:1080,format=rgb24[b];[a][b]ssim",
   );
-  if (posterSsim < 0.97) throw new Error(`Poster không khớp khung hình đầu của video (SSIM ${posterSsim}).`);
+  if (posterSsim < 0.97)
+    throw new Error(`Poster không khớp khung hình đầu của video (SSIM ${posterSsim}).`);
 
   if (flag("--check")) {
     const committed = path.join(filmDir, VIDEO_NAME);
     const same = existsSync(committed) && sha256(committed) === sha256(video);
-    process.stdout.write(`${same ? "REPRODUCIBLE" : "DIFFERENT"}: ${sha256(video)} vs committed ${existsSync(committed) ? sha256(committed) : "missing"}\n`);
+    process.stdout.write(
+      `${same ? "REPRODUCIBLE" : "DIFFERENT"}: ${sha256(video)} vs committed ${existsSync(committed) ? sha256(committed) : "missing"}\n`,
+    );
     process.exitCode = same ? 0 : 2;
   } else {
     mkdirSync(filmDir, { recursive: true });
@@ -167,7 +261,12 @@ try {
     const version = run(["-version"]).split("\n")[0].trim();
     const manifest = {
       note: "Generated by tools/film/build-demo-saas.mjs from the user-supplied DEMO SAAS.mp4. Do not edit by hand.",
-      source: { name: "DEMO SAAS.mp4", sha256: sourceHash, bytes: statSync(sourcePath).size, ...sourceInfo },
+      source: {
+        name: "DEMO SAAS.mp4",
+        sha256: sourceHash,
+        bytes: statSync(sourcePath).size,
+        ...sourceInfo,
+      },
       video: {
         ...sealed(path.join(filmDir, VIDEO_NAME), site),
         ...info,

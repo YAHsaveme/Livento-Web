@@ -5,7 +5,7 @@ import test from "node:test";
 
 const root = process.cwd();
 const page = readFileSync(path.join(root, "app/(marketing)/page.tsx"), "utf8");
-const media = readFileSync(path.join(root, "components/home/CinematicMedia.tsx"), "utf8");
+const media = readFileSync(path.join(root, "components/home/DemoSaasMedia.tsx"), "utf8");
 const publicStyles = readFileSync(
   path.join(root, "../../packages/contracts/styles/public.scss"),
   "utf8",
@@ -91,44 +91,50 @@ test("all 18 Site visuals are used once as authored scene material", () => {
   );
 });
 
-test("films are progressive enhancement behind a responsive poster with data and motion fallbacks", () => {
-  assert.match(media, /findLiventoCinematicMedia/);
-  // The poster owns LCP: a <picture> picks the portrait or landscape still before any video exists.
-  assert.match(
-    media,
-    /<picture>[\s\S]*<source[\s\S]*media=\{portraitRendition\.media\}[\s\S]*cinematic-media__poster/,
-  );
-  assert.match(media, /fetchPriority: eager \? "high" : "auto"/);
-  // The film mounts only when idle, on screen, with motion allowed and Save-Data off.
+test("the hero film is progressive enhancement behind a poster with data and motion fallbacks", () => {
+  // The poster owns LCP: it is a real <img> before any video exists.
+  assert.match(media, /fetchPriority: "high"/);
+  assert.match(media, /cinematic-media__poster/);
+  // The loop mounts only when idle, on screen, with motion allowed and Save-Data off.
   assert.match(media, /prefers-reduced-motion: reduce/);
+  assert.match(media, /prefers-reduced-data: reduce/);
   assert.match(media, /connection\?\.saveData/);
   assert.match(media, /requestIdleCallback/);
   assert.match(media, /IntersectionObserver/);
-  assert.match(media, /capable && idle && visible/);
-  // Decorative, muted, looping and inline; sources follow the contract order (WebM, then MP4).
-  assert.match(media, /preload="none"/);
-  assert.match(media, /aria-hidden="true"/);
-  assert.match(media, /autoPlay/);
-  assert.match(media, /muted/);
-  assert.match(media, /loop/);
-  assert.match(media, /playsInline/);
-  assert.match(media, /rendition\.sources\.map/);
-  assert.doesNotMatch(media, /<track|controls/);
+  assert.match(media, /allowed && idle && visible/);
+  assert.match(media, /armed && allowed/);
+  // Decorative, muted, looping and inline; the same single MP4 source feeds both players.
+  const hero = media.slice(
+    media.indexOf("function HeroLoop"),
+    media.indexOf("function StoryPlayer"),
+  );
+  assert.match(hero, /aria-hidden="true"/);
+  assert.match(hero, /\bmuted\b/);
+  assert.match(hero, /\bloop\b/);
+  assert.match(hero, /playsInline/);
+  assert.doesNotMatch(hero, /controls|autoPlay/);
+  assert.equal(media.match(/<source /g)?.length, 2);
+  assert.doesNotMatch(media, /<track|webm/);
 });
 
-test("the story film's silent on-screen message is repeated as real page text", () => {
-  assert.match(page, /<CinematicMedia\s+mediaId="product-studio-cinematic"/);
+test("the story keeps the film click-to-play with sound and a real button for keyboards", () => {
+  const story = media.slice(media.indexOf("function StoryPlayer"));
+  assert.match(story, /preload="none"/);
+  assert.match(story, /<button type="button" className="demo-saas-play"/);
+  assert.match(story, /node\.muted = false/);
+  assert.match(story, /controls=\{!enhanced \|\| started\}/);
+  assert.match(story, /aria-label="Phim giới thiệu DEMO SAAS/);
+  assert.doesNotMatch(story, /autoPlay/);
+});
+
+test("the story's on-screen message is repeated as real page text", () => {
+  assert.match(page, /<DemoSaasMedia mode="story"/);
   const note = (page.match(/<p className="host-stage__film-note">([\s\S]*?)<\/p>/)?.[1] ?? "")
     .replace(/\s+/g, " ")
     .trim();
-  for (const phrase of [
-    "không có âm thanh",
-    "duyệt",
-    "Facebook Live",
-    "Chốt A12",
-    "không cần thuê người dẫn",
-  ])
+  for (const phrase of ["DEMO SAAS", "có âm thanh", "Người dẫn AI", "Xem toàn bộ phim"])
     assert.ok(note.includes(phrase), phrase);
+  assert.doesNotMatch(note, /không có âm thanh|Chốt A12/);
 });
 
 test("the homepage film is reproducible from committed, deterministic authoring source", () => {
@@ -152,10 +158,13 @@ test("the homepage film is reproducible from committed, deterministic authoring 
   assert.match(script, /Facebook Live/);
   assert.doesNotMatch(script, /TikTok|Shopee|YouTube|Lazada|Tiki/);
   assert.doesNotMatch(script, /\d{1,3}(?:\.\d{3})+\s?(?:đ|₫|VND)/);
-  // Preserve historical exports until integration acceptance; the Site must stop selecting them.
-  const contract = readFileSync(path.join(root, "../../packages/contracts/src/visualMedia.ts"), "utf8");
+  // Historical exports stay on disk as unused files; nothing the Homepage ships may select them.
+  const contract = readFileSync(
+    path.join(root, "../../packages/contracts/src/visualMedia.ts"),
+    "utf8",
+  );
   for (const source of [page, media, contract])
-    assert.doesNotMatch(source, /\/assets\/livento\/cinematic\//);
+    assert.doesNotMatch(source, /\/assets\/livento\/cinematic\/|livento-film-/);
 });
 
 test("desktop storytelling has three bounded sticky moments and neutral mobile behavior", () => {
@@ -221,11 +230,11 @@ test("the hero leaves the moving live stage visible instead of covering it with 
     .split("@media (min-width: 640px) and (max-height: 500px) {")[1]
     ?.split("\n@media ")[0];
   assert.match(shortLandscape ?? "", /\.cinematic-hero__copy\s*{\s*grid-column:\s*1;/);
-  // The story film is shown unveiled: 16:9 on wide screens, 9:16 on phones.
+  // The story film is shown unveiled: one 16:9 film, uncropped on every viewport.
   assert.match(styles, /\.host-stage__screen\s*{[^}]*aspect-ratio:\s*16 \/ 9/s);
   assert.match(
     styles,
-    /@media \(max-width: 767px\)[\s\S]*\.host-stage__screen\s*{[^}]*aspect-ratio:\s*9 \/ 16/s,
+    /@media \(max-width: 767px\)[\s\S]*\.host-stage__screen\s*{[^}]*aspect-ratio:\s*16 \/ 9/s,
   );
   assert.doesNotMatch(styles, /host-stage__cinematic::after/);
 });
@@ -241,6 +250,11 @@ test("homepage has no fixed scene dot rail and keeps native section anchors", ()
   assert.ok(sectionIds.size >= 7);
   const anchors = [...page.matchAll(/href="#([a-z0-9-]+)"/g)].map((m) => m[1]);
   assert.ok(anchors.length > 0);
-  for (const anchor of anchors) assert.ok(sectionIds.has(anchor), `#${anchor} has no section`);
+  // The hero film link targets the story player (a div inside the stage section), not a section.
+  const playerIds = new Set(
+    [...page.matchAll(/<div[^>]*?\sid="(phim-demo-saas)"/g)].map((m) => m[1]),
+  );
+  for (const anchor of anchors)
+    assert.ok(sectionIds.has(anchor) || playerIds.has(anchor), `#${anchor} has no target`);
   assert.match(page, /<main[^>]*id="main-content"/);
 });

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile, stat } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { cinematicMedia, liventoVisualAssets } from "../src/visualMedia.ts";
+import { liventoVisualAssets } from "../src/visualMedia.ts";
 
 const repositoryRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -39,7 +39,6 @@ test("no sealed still competes with the hero film poster for eager loading", () 
     [],
   );
   for (const asset of liventoVisualAssets) assert.equal(asset.fetchPriority, "auto", asset.id);
-  assert.equal(cinematicMedia[0]?.loading, "idle-after-load");
 });
 
 test("each selected image is copied only to its declared application targets", async () => {
@@ -51,74 +50,8 @@ test("each selected image is copied only to its declared application targets", a
   }
 });
 
-// Byte ceilings per file (WebM and MP4 alike) keep the films cheap on phones.
-const budgets = {
-  "hero-cinematic": { landscape: 2_200_000, portrait: 1_400_000 },
-  "product-studio-cinematic": { landscape: 4_000_000, portrait: 2_500_000 },
-} as const;
-
-test("films cannot gate LCP and always declare a real static escape path", async () => {
-  assert.deepEqual(
-    cinematicMedia.map(({ id, kind }) => [id, kind]),
-    [
-      ["hero-cinematic", "ambient-loop"],
-      ["product-studio-cinematic", "story-film"],
-    ],
-  );
-
-  for (const media of cinematicMedia) {
-    assert.equal(media.preload, "none");
-    assert.equal(media.autoPlay, true);
-    assert.equal(media.muted, true);
-    assert.equal(media.hasAudio, false);
-    assert.equal(media.loop, true);
-    assert.equal(media.playsInline, true);
-    assert.equal(media.fps, 30);
-    assert.equal(media.mobile, "portrait-rendition");
-    assert.equal(media.reducedMotion, "poster");
-    assert.equal(media.saveData, "poster");
-    assert.notEqual(media.fallbackAssetId, "");
-    assert.ok(media.seamSsim >= 0.9, `${media.id} loop seam ${media.seamSsim}`);
-    assert.deepEqual(media.targets, ["site"]);
-    assert.deepEqual(
-      media.renditions.map(({ orientation, media: query }) => [orientation, query]),
-      [
-        ["landscape", "(min-width: 768px)"],
-        ["portrait", "(max-width: 767px)"],
-      ],
-    );
-  }
-
-  assert.equal(cinematicMedia[0]?.loading, "idle-after-load");
-  assert.equal(cinematicMedia[1]?.loading, "below-fold-intersection");
-  assert.ok(cinematicMedia[0]!.durationSeconds >= 10 && cinematicMedia[0]!.durationSeconds <= 16);
-  assert.ok(cinematicMedia[1]!.durationSeconds >= 25 && cinematicMedia[1]!.durationSeconds <= 40);
-});
-
-test("every film rendition ships WebM before MP4 within budget and matches its sealed hash", async () => {
-  for (const media of cinematicMedia) {
-    for (const rendition of media.renditions) {
-      const portrait = rendition.orientation === "portrait";
-      assert.ok(portrait ? rendition.height > rendition.width : rendition.width > rendition.height);
-      assert.deepEqual(
-        rendition.sources.map(({ type }) => type),
-        ["video/webm", "video/mp4"],
-      );
-      for (const source of rendition.sources) {
-        assert.match(source.src, /^\/assets\/livento\/film\/livento-film-[a-z-]+\.(webm|mp4)$/);
-        assert.ok(source.bytes <= budgets[media.id][rendition.orientation], source.src);
-        for (const target of media.targets) {
-          const file = `${repositoryRoot}apps/${target}/public${source.src}`;
-          assert.equal((await stat(file)).size, source.bytes, source.src);
-          assert.equal(await sha256(file), source.sha256, `${target}:${source.src}`);
-        }
-      }
-      for (const target of media.targets)
-        assert.equal(
-          await sha256(`${repositoryRoot}apps/${target}/public${rendition.poster}`),
-          rendition.posterSha256,
-          `${target}:${rendition.poster}`,
-        );
-    }
-  }
+test("the contract exposes no film selection; the Homepage film is DEMO SAAS only", async () => {
+  const contract = await import("../src/index.ts");
+  assert.equal("cinematicMedia" in contract, false);
+  assert.equal("findLiventoCinematicMedia" in contract, false);
 });
