@@ -531,9 +531,17 @@ test("ticking an other_product row confirms it in the request body", () => {
       },
     ],
   });
-  const [mixed] = initialRows([fact({ flags: ["other_product", "health"] })]);
-  assert.equal(validateRows([{ ...mixed, checked: true }], 0).ok, false);
-  assert.equal(validateRows([{ ...mixed, checked: true, confirmed: true }], 0).ok, true);
+});
+
+test("an other_product row with a health flag still requires the risk checkbox", () => {
+  const [row] = initialRows([fact({ flags: ["other_product", "health"] })]);
+  const ticked = applyRowChange(row, { checked: true });
+  assert.equal(validateRows([ticked], 0).ok, false);
+  assert.equal(buildCommitBody([ticked]).facts[0].confirmed_risk, false);
+
+  const confirmed = applyRowChange(ticked, { confirmed: true });
+  assert.equal(validateRows([confirmed], 0).ok, true);
+  assert.equal(buildCommitBody([confirmed]).facts[0].confirmed_risk, true);
 });
 
 test("a ticked offer (promotion or time_limited) must carry its end date", () => {

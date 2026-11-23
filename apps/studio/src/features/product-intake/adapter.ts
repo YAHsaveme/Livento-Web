@@ -260,7 +260,7 @@ export function buildCommitBody(rows: IntakeRow[]): { facts: CommitFact[] } {
         text: r.text.trim(),
         origin: rowOrigin(r),
         flags: normalizeFlags(r.flags),
-        confirmed_risk: isOtherProduct(r.flags) || (isRisky(r.flags) && r.confirmed),
+        confirmed_risk: isRisky(r.flags) ? r.confirmed : isOtherProduct(r.flags),
       })),
   };
 }

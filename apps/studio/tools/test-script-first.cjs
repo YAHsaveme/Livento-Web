@@ -221,6 +221,15 @@ test("a list with no products on sale explains why create and generate are disab
   await context.close();
 });
 
+test("out-of-stock products without approved claims allow preparation and generation", async () => {
+  const { context, page } = await open({ productStatus: "out_of_stock", noInfo: true });
+  await button(page, "Tôi tự viết kịch bản").and(page.locator(":enabled")).waitFor();
+  await button(page, "AI soạn kịch bản").click();
+  await button(page, "Kiểm tra và duyệt").waitFor();
+  assert.deepEqual(await calls(page), ["create-script", "generate"]);
+  await context.close();
+});
+
 test("a product load failure can be retried in the editor", async () => {
   const { context, page } = await open({ retryProducts: true });
   await page

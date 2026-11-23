@@ -91,7 +91,9 @@ createRoot(document.getElementById('fixture')).render(React.createElement(compon
             .click();
 
           assert.equal(
-            await page.getByRole("button", { name: "Đưa kịch bản vào phiên live", exact: true }).count(),
+            await page
+              .getByRole("button", { name: "Đưa kịch bản vào phiên live", exact: true })
+              .count(),
             0,
           );
           await page.getByText("Đã duyệt xong", { exact: true }).waitFor();
