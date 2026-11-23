@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <title>LIVENTO homepage film</title>
+    <!--
+      Deterministic authoring source for the homepage films. Nothing here runs on wall-clock time:
+      render.mjs loads this page, calls window.__seek(seconds) for every frame and screenshots it.
+      Query: ?cut=story|hero&o=landscape|portrait
+    -->
+    <link rel="stylesheet" href="./film.css" />
+  </head>
+  <body>
+    <div id="stage">
+      <div id="bg" aria-hidden="true">
+        <div class="glow" id="glowA"></div>
+        <div class="glow" id="glowB"></div>
+        <div class="glow" id="glowC"></div>
+        <canvas id="field"></canvas>
+        <div class="beam" id="beamA"></div>
+        <div class="beam" id="beamB"></div>
+      </div>
+
+      <div id="world">
+        <section id="intro">
+          <div id="introRing"></div>
+          <img id="introLogo" src="../../public/brand/official/livento-logoAsset-3.svg" alt="" />
+          <div id="introWord">LIVENTO</div>
+          <div id="introLine" class="kinetic">Người dẫn AI cho phiên live Facebook</div>
+        </section>
+
+        <div id="captions"></div>
+
+        <section id="products" class="glass panel">
+          <header class="panel-head">
+            <span class="dot ok"></span>
+            <strong>Phiên live tối nay</strong>
+            <em>Chọn sản phẩm</em>
+          </header>
+          <div id="productList"></div>
+        </section>
+
+        <section id="script" class="glass panel">
+          <header class="panel-head">
+            <span class="dot"></span>
+            <strong>Kịch bản</strong>
+            <em>AI soạn · bạn duyệt</em>
+          </header>
+          <div class="script-body">
+            <ol id="scriptParts"></ol>
+            <div class="script-doc">
+              <div class="script-label">Giới thiệu A12</div>
+              <p id="scriptText"></p>
+              <div class="script-actions">
+                <span class="script-hint">Đọc lại, sửa nếu cần</span>
+                <span id="approve" class="approve">Duyệt phần này</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside id="toolbar" class="glass"></aside>
+        <div id="ghost" class="glass"></div>
+
+        <section id="phone">
+          <div id="phoneScreen">
+            <img
+              id="phoneBg"
+              src="../../public/assets/livento/visual/world-luminous-cloud-stage.webp"
+              alt=""
+            />
+            <div id="phoneTint"></div>
+            <img id="avatar" alt="" />
+            <div id="phoneTop">
+              <span id="liveBadge"><i></i>TRỰC TIẾP</span>
+              <span id="fbBadge">Facebook Live</span>
+            </div>
+            <span id="aiTag">Người dẫn AI · Trúc Ly</span>
+            <div id="voice" class="glass">
+              <div id="wave"></div>
+              <span>Giọng Trúc Ly · Tiếng Việt</span>
+            </div>
+            <div id="overlayProduct" class="glass">
+              <img src="../../public/assets/livento/visual/product-beauty-stilllife.webp" alt="" />
+              <div><strong>Bộ dưỡng da</strong><span>Mã A12</span></div>
+            </div>
+            <div id="orderCard">Bình luận <b>Chốt A12</b> để giữ hàng</div>
+            <div id="comments"></div>
+          </div>
+        </section>
+
+        <div id="connect" class="glass">
+          <span class="fb">f</span>
+          <div>
+            <strong>Trang Facebook</strong><span id="connectState">Đang kiểm tra kết nối…</span>
+          </div>
+        </div>
+
+        <section id="monitor" class="glass panel">
+          <header class="panel-head">
+            <span class="dot live"></span>
+            <strong>Theo dõi phiên</strong>
+          </header>
+          <div class="mon-row"><span class="dot ok"></span>Phát ổn định</div>
+          <div class="mon-row"><span class="dot ok"></span>Lọc bình luận đang bật</div>
+          <div class="mon-title">Mã chốt mới</div>
+          <div id="orders"></div>
+        </section>
+
+        <section id="benefits"></section>
+
+        <section id="endcard">
+          <img id="endLogo" src="../../public/brand/official/livento-logoAsset-3.svg" alt="" />
+          <div id="endWord">LIVENTO</div>
+          <h2 id="endTitle" class="kinetic">Đưa Người dẫn AI của bạn lên sóng.</h2>
+          <div id="cta"><span>Mở LIVENTO Studio</span><i></i></div>
+        </section>
+
+        <svg id="cursor" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M5 3l20 12-9 2-4 9z" />
+        </svg>
+      </div>
+
+      <div id="disclosure">Hình ảnh minh họa</div>
+      <div id="floaters"></div>
+    </div>
+    <script src="./film.js"></script>
+  </body>
+</html>
