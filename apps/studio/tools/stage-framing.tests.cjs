@@ -367,6 +367,108 @@ test("a picture's rotation key does nothing while the background is selected", a
   assert.equal(count, 0);
 });
 
+// Reopening what was saved ----------------------------------------------------------------------------
+// Whatever the editor saved is fed back to a fresh page as the session's saved state: the picture
+// must be drawn where it was left. (Fixture API: this proves the editor reads back what it writes,
+// not that any server stores it.)
+
+for (const format of ["portrait", "landscape"]) {
+  const metadata = { studio_canvas_format: format };
+  const relative = async (page) => {
+    const frame = await frameBox(page);
+    const box = await objectBox(page, STICKER.id);
+    return {
+      x: (box.x - frame.x) / frame.width,
+      y: (box.y - frame.y) / frame.height,
+      w: box.width / frame.width,
+      h: box.height / frame.height,
+    };
+  };
+
+  test(`reopening a cropped, turned, moved picture draws it where it was left (${format})`, async () => {
+    const first = await withEditor(
+      { ...withSticker({ x: 40, y: 55, w: 30 }), metadata },
+      {},
+      async (page) => {
+        const object = page.locator(`[data-stage-object="${STICKER.id}"]`);
+        await object.click();
+        await button(page, /^Cắt ảnh:/).click();
+        const box = await page.locator("[data-crop-box]").boundingBox();
+        const west = center(await page.locator('[data-crop-handle="w"]').boundingBox());
+        await mouseDrag(page, west, { x: west.x + box.width * 0.25, y: west.y });
+        await button(page, /^Xong:/).click();
+        await waitForCalls(page, "update", 1);
+        await settle(page);
+        await object.click();
+        for (let i = 0; i < 3; i++) await page.keyboard.press("]");
+        for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowRight");
+        await waitForCalls(page, "update", 2);
+        await settle(page);
+        return { layout: (await lastUpdate(page)).layout, box: await relative(page) };
+      },
+    );
+    const l = first.layout;
+    assert.ok(l.crop && l.crop.left_pct > 20, "the crop was saved");
+    near(l.rotation_deg, 15, 0.01, "rotation saved");
+    const second = await withEditor(
+      {
+        stickers: [
+          {
+            ...STICKER,
+            kind: l.kind,
+            x: l.x_pct,
+            y: l.y_pct,
+            w: l.w_pct,
+            rot: l.rotation_deg,
+            z: l.z,
+            crop: l.crop,
+          },
+        ],
+        metadata,
+      },
+      {},
+      relative,
+    );
+    for (const key of ["x", "y", "w", "h"]) near(second[key], first.box[key], 0.003, key);
+  });
+
+  test(`reopening a zoomed, moved background shows the same part of the picture (${format})`, async () => {
+    const first = await withEditor(
+      { background: {}, urls: { m1: SPLIT }, metadata },
+      {},
+      async (page) => {
+        await page
+          .locator(".stage-toolbar-objects")
+          .getByRole("button", { name: "Ảnh nền" })
+          .click();
+        await button(page, /^Phóng to:/).click();
+        await waitForCalls(page, "update", 1);
+        await settle(page);
+        await button(page, /^Phóng to:/).click();
+        await waitForCalls(page, "update", 2);
+        await settle(page);
+        await backdrop(page).focus();
+        for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
+        await waitForCalls(page, "update", 3);
+        await settle(page);
+        return {
+          fit: (await lastUpdate(page)).fit,
+          shot: await editorShot(page, `reopen-bg-${format}`),
+        };
+      },
+    );
+    assert.ok(first.fit && first.fit.zoom > 1.5, "the zoom was saved");
+    const second = await withEditor(
+      { background: { fit: first.fit }, urls: { m1: SPLIT }, metadata },
+      {},
+      (page) => editorShot(page, `reopen-bg-${format}-reopened`),
+    );
+    const before = splitAt(first.shot, 0.3);
+    assert.ok(before !== null, "the split is visible");
+    near(splitAt(second, 0.3), before, 0.004, "the red | blue split");
+  });
+}
+
 // The host on the stage ------------------------------------------------------------------------------
 
 const LOOK = svgUrl2(100, 100, '<rect width="100" height="100" fill="#00ff00"/>');
