@@ -26,6 +26,11 @@ swap(
   "api.updateSessionAsset=async(_t,_s,att,playback)=>{if(window.fixtureFail)",
   "api.updateSessionAsset=async(_t,_s,att,playback)=>{window.fixtureStarts=(window.fixtureStarts||0)+1;if(window.fixtureGate)await window.fixtureGate;if(window.fixtureFail)",
 );
+// A refused update can carry the API's error code, status and (English) message, as the real API does.
+swap(
+  "if(window.fixtureFail)throw new Error('Máy chủ từ chối');window.fixtureCalls.push({op:'update'",
+  "if(window.fixtureFail)throw Object.assign(new Error(window.fixtureFailMessage||'Máy chủ từ chối'),window.fixtureFailCode?{code:window.fixtureFailCode,status:window.fixtureFailStatus||400}:{});window.fixtureCalls.push({op:'update'",
+);
 // A real host (not the built-in demo one, which carries its own portrait): realHost renames it, and
 // hostThumb gives the look chosen for it (cast.avatar_catalog_id = av-1) a thumbnail.
 const HOST = "host-real-1";

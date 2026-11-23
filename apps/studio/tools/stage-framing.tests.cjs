@@ -595,6 +595,61 @@ test("after a failed save the next press is saved from the old position", async 
   assert.deepEqual(xs, [51]);
 });
 
+// A refused save is explained in Vietnamese ---------------------------------------------------------
+
+const refuseWith = (page, code, message) =>
+  page.evaluate(
+    ([c, m]) => {
+      window.fixtureFail = true;
+      window.fixtureFailCode = c;
+      window.fixtureFailMessage = m;
+    },
+    [code, message],
+  );
+
+const REFUSALS = [
+  ["BAD_REQUEST", "Invalid request body", /chưa được cập nhật/],
+  [
+    "VALIDATION_ERROR",
+    "playback layout w_pct must be between 2 and 200",
+    /không chấp nhận thay đổi này/,
+  ],
+  ["SESSION_NOT_EDITABLE", "session is not editable", /không cho sửa phần này nữa/],
+  ["INTERNAL_ERROR", "An unexpected error occurred", /Hệ thống đang bận/],
+];
+
+for (const [code, english, vietnamese] of REFUSALS) {
+  test(`a save refused with ${code} is explained in Vietnamese, not with the server's English`, async () => {
+    const shown = await withEditor(withSticker({ x: 50, y: 50 }), {}, async (page) => {
+      await page.locator(`[data-stage-object="${STICKER.id}"]`).click();
+      await refuseWith(page, code, english);
+      await page.keyboard.press("ArrowRight");
+      const toast = page.locator(".action-toast[role=alert] span");
+      await toast.waitFor();
+      await page.waitForFunction(() =>
+        document.querySelector(".stage-save-status")?.textContent?.includes("Chưa lưu được"),
+      );
+      return { toast: await toast.innerText(), saved: await savedXs(page) };
+    });
+    assert.match(shown.toast, /thất bại:/);
+    assert.match(shown.toast, vietnamese);
+    assert.ok(!shown.toast.includes(english), `the English text is shown: ${shown.toast}`);
+    assert.deepEqual(shown.saved, []);
+  });
+}
+
+test("a refusal with a code the asset actions do not know keeps the server's own text", async () => {
+  const toast = await withEditor(withSticker({ x: 50, y: 50 }), {}, async (page) => {
+    await page.locator(`[data-stage-object="${STICKER.id}"]`).click();
+    await refuseWith(page, "SOMETHING_NEW", "Máy chủ đang bảo trì");
+    await page.keyboard.press("ArrowRight");
+    const alert = page.locator(".action-toast[role=alert] span");
+    await alert.waitFor();
+    return alert.innerText();
+  });
+  assert.match(toast, /Máy chủ đang bảo trì/);
+});
+
 test("the status reads Đang lưu while saving and Đã lưu after", async () => {
   const seen = await withEditor(withSticker({ x: 50, y: 50 }), {}, async (page) => {
     await page.locator(`[data-stage-object="${STICKER.id}"]`).click();

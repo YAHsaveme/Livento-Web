@@ -1,5 +1,6 @@
 import type React from "react";
 import { api } from "../../api";
+import { asVietnameseAssetError } from "./assetErrors";
 import type {
   AIHost,
   AIHostConfig,
@@ -92,15 +93,17 @@ export function createMediaActions(context: MediaContext) {
             ? "Thêm âm thanh"
             : "Thêm video vào phiên",
       () =>
-        api.attachSessionAsset(activeTenantID, selectedStream.id, artifact, role, {
-          autoplay: true,
-          loop: role === "background" || role === "primary_video" || role === "audio_track",
-          volume: role === "audio_track" ? 0.75 : 1,
-          ...(role === "audio_track"
-            ? { ducking_enabled: true, ducking_level: 0.28, fade_ms: 320 }
-            : {}),
-          ...playback,
-        }),
+        api
+          .attachSessionAsset(activeTenantID, selectedStream.id, artifact, role, {
+            autoplay: true,
+            loop: role === "background" || role === "primary_video" || role === "audio_track",
+            volume: role === "audio_track" ? 0.75 : 1,
+            ...(role === "audio_track"
+              ? { ducking_enabled: true, ducking_level: 0.28, fade_ms: 320 }
+              : {}),
+            ...playback,
+          })
+          .catch(asVietnameseAssetError),
       (attachment) =>
         setStudioAssets((current) => [
           ...current.filter((item) => item.id !== attachment.id),
@@ -117,7 +120,10 @@ export function createMediaActions(context: MediaContext) {
     const updated = await runAction(
       `studio-media-update-${attachment.id}`,
       "Cập nhật media",
-      () => api.updateSessionAsset(activeTenantID, selectedStream.id, attachment, playbackConfig),
+      () =>
+        api
+          .updateSessionAsset(activeTenantID, selectedStream.id, attachment, playbackConfig)
+          .catch(asVietnameseAssetError),
       (next) =>
         setStudioAssets((current) => current.map((item) => (item.id === next.id ? next : item))),
     );
@@ -128,7 +134,10 @@ export function createMediaActions(context: MediaContext) {
     const removed = await runAction(
       `studio-media-detach-${attachmentID}`,
       "Gỡ media khỏi phiên",
-      () => api.detachSessionAsset(activeTenantID, selectedStream.id, attachmentID),
+      () =>
+        api
+          .detachSessionAsset(activeTenantID, selectedStream.id, attachmentID)
+          .catch(asVietnameseAssetError),
       () => setStudioAssets((current) => current.filter((item) => item.id !== attachmentID)),
     );
     return Boolean(removed);
