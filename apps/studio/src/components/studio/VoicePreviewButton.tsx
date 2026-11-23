@@ -36,8 +36,12 @@ export function VoicePreviewButton({
     setState("idle");
   }
 
-  // The voice changed or the card went away: whatever is playing is not the chosen voice any more.
-  useEffect(() => stop, [voiceID]);
+  // The voice changed or the card went away: whatever is playing is not the chosen voice any more,
+  // and an error about the previous voice must not make the new one look broken.
+  useEffect(() => {
+    setMessage("");
+    return stop;
+  }, [voiceID]);
 
   async function play() {
     const run = ++runRef.current;

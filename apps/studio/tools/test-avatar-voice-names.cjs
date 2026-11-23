@@ -34,6 +34,8 @@ const query = new URLSearchParams(location.search);
 const scenario = query.get('voices');
 // state: unselected | noconfig | readonly | noavatar (the default is a complete choice)
 const state = query.get('state') || 'complete';
+// preview: ok | fail (the preview request is refused) | slow (it waits until window.releasePreview())
+const preview = query.get('preview') || 'ok';
 const hosts = [{id:'h1',tenant_id:'t',name:'Trúc Ly'}];
 const configs = [{id:'c1',ai_host_id:'h1',tenant_id:'t',version:1,status:state === 'noconfig' ? 'draft' : 'active'}];
 const catalog = [
@@ -53,7 +55,7 @@ function Fixture(){
   return React.createElement(StudioKolStep,{
     hosts,configs,selectedIDs:state === 'unselected' || state === 'noconfig' ? [] : ['h1'],canOperate:state !== 'readonly',busy:false,creatingNew:false,
     avatarCatalog:catalog,avatarCatalogStatus:'ready',byokAllowed:true,avatarChoices:choices,ttsVoices,
-    onPreviewVoice:async()=>new Blob(),onChange:()=>{},
+    onPreviewVoice:async()=>{window.previewRequests=(window.previewRequests||0)+1;if(preview==='fail')throw Object.assign(new Error('x'),{status:500});if(preview==='slow')await new Promise((r)=>{window.releasePreview=r});return new Blob()},onChange:()=>{},
     onAvatarChange:(hostID,item,keep)=>{setCalls(c=>[...c,{avatar:item.id,keep}]);
       setChoices(c=>({...c,[hostID]:{avatar_catalog_id:item.id,voice_id:keep!==undefined?keep:(item.suggested_voice_id||'')}}));},
     onVoiceChange:(hostID,voice)=>setChoices(c=>({...c,[hostID]:{...c[hostID],voice_id:voice}})),
@@ -107,13 +109,15 @@ after(async () => {
 const MIN_TOUCH = 40;
 const VIEWPORTS = { phone: { width: 375, height: 812 }, desktop: { width: 1280, height: 900 } };
 
-async function withStep(voices, viewport, fn, state = "complete") {
+async function withStep(voices, viewport, fn, state = "complete", preview = "ok") {
   await ready;
   const page = await browser.newPage({ viewport: VIEWPORTS[viewport] });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   try {
-    await page.goto(`${origin}/tools/.avatar-voice-names.html?voices=${voices}&state=${state}`);
+    await page.goto(
+      `${origin}/tools/.avatar-voice-names.html?voices=${voices}&state=${state}&preview=${preview}`,
+    );
     await page.locator(".studio-step-footer").waitFor();
     const result = await fn(page);
     assert.deepEqual(errors, [], `page errors: ${errors}`);
@@ -285,4 +289,93 @@ test("a complete choice has an enabled button and no reason", async () => {
 test("the reason is announced politely to a screen reader", async () => {
   const result = await withStep("known", "desktop", footer, "unselected");
   assert.equal(result.live, "status");
+});
+
+// Voice preview feedback belongs to the voice it was asked for ------------------------------------
+
+const previewButton = (page) => page.locator(".studio-voice-choice .voice-preview__button");
+const previewMessage = (page) => page.locator(".studio-voice-choice .voice-preview__message");
+const chooseVoice = (page, label) =>
+  page.locator(".studio-voice-choice select").selectOption({ label });
+
+test("a failed preview is reported politely, in words, for the voice that failed", async () => {
+  const result = await withStep(
+    "known",
+    "desktop",
+    async (page) => {
+      await previewButton(page).click();
+      await previewMessage(page).waitFor();
+      return {
+        text: await previewMessage(page).innerText(),
+        role: await previewMessage(page).getAttribute("role"),
+      };
+    },
+    "complete",
+    "fail",
+  );
+  assert.match(result.text, /Không nghe thử được/);
+  assert.equal(result.role, "status");
+});
+
+test("choosing another voice clears the old preview error", async () => {
+  const left = await withStep(
+    "known",
+    "desktop",
+    async (page) => {
+      await previewButton(page).click();
+      await previewMessage(page).waitFor();
+      await chooseVoice(page, "Giọng Sài Gòn nam");
+      await page.waitForTimeout(300);
+      return previewMessage(page).count();
+    },
+    "complete",
+    "fail",
+  );
+  assert.equal(left, 0, "the error of the previous voice is still shown");
+});
+
+test("a preview that fails for the new voice is reported again after the old one was cleared", async () => {
+  const result = await withStep(
+    "known",
+    "desktop",
+    async (page) => {
+      await previewButton(page).click();
+      await previewMessage(page).waitFor();
+      await chooseVoice(page, "Giọng Sài Gòn nam");
+      await page.waitForTimeout(200);
+      await previewButton(page).click();
+      await previewMessage(page).waitFor();
+      return {
+        text: await previewMessage(page).innerText(),
+        requests: await page.evaluate(() => window.previewRequests),
+      };
+    },
+    "complete",
+    "fail",
+  );
+  assert.match(result.text, /Không nghe thử được/);
+  assert.equal(result.requests, 2);
+});
+
+test("an answer that arrives after the voice was changed is ignored", async () => {
+  const result = await withStep(
+    "known",
+    "desktop",
+    async (page) => {
+      await previewButton(page).click();
+      await page.waitForFunction(() => window.previewRequests === 1);
+      assert.equal((await previewButton(page).innerText()).trim(), "Đang tạo...");
+      await chooseVoice(page, "Giọng Sài Gòn nam");
+      await page.evaluate(() => window.releasePreview());
+      await page.waitForTimeout(400);
+      return {
+        label: (await previewButton(page).innerText()).trim(),
+        messages: await previewMessage(page).count(),
+      };
+    },
+    "complete",
+    "slow",
+  );
+  assert.equal(result.label, "Nghe thử");
+  assert.equal(result.messages, 0);
 });
