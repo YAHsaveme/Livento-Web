@@ -1,6 +1,7 @@
 import { adminTimestampNanos, adminQueryTimestampNanos, isAdminTimestamp } from "./contracts.ts";
 
-export type AdminRangePreset = "day" | "7d" | "31d" | "12m";
+// day/7d/31d/12m roll back from now; today/week/month/year are calendar periods counted in Vietnam time.
+export type AdminRangePreset = "day" | "7d" | "31d" | "12m" | "today" | "week" | "month" | "year";
 export type AdminBucket = "day" | "week" | "month" | "year";
 
 export interface AdminRangeQuery {
@@ -41,6 +42,7 @@ export interface RevenueOrdersQuery extends AdminRangeQuery {
 }
 
 const dayMs = 86_400_000;
+const minuteMs = 60_000;
 const dayNanos = 86_400_000_000_000n;
 
 function parsedWindow(from: string, to: string) {
@@ -73,6 +75,23 @@ function params(entries: Record<string, string | number | boolean | undefined>) 
   return out.toString();
 }
 
+// Asia/Ho_Chi_Minh is UTC+7 all year (no daylight saving), the zone the API groups its buckets in.
+const vietnamOffsetMs = 7 * 60 * 60 * 1000;
+
+// Midnight (Vietnam) that opens the calendar period the moment `now` falls in, as a real instant.
+function vietnamPeriodStart(now: Date, unit: "today" | "week" | "month" | "year"): Date {
+  const local = new Date(now.getTime() + vietnamOffsetMs);
+  const year = local.getUTCFullYear();
+  const month = local.getUTCMonth();
+  const day = local.getUTCDate();
+  let startLocal: number;
+  if (unit === "year") startLocal = Date.UTC(year, 0, 1);
+  else if (unit === "month") startLocal = Date.UTC(year, month, 1);
+  else if (unit === "week") startLocal = Date.UTC(year, month, day - ((local.getUTCDay() + 6) % 7));
+  else startLocal = Date.UTC(year, month, day);
+  return new Date(startLocal - vietnamOffsetMs);
+}
+
 export function rangeQuery(preset: AdminRangePreset, now = new Date()): AdminRangeQuery {
   const to = new Date(now);
   if (!Number.isFinite(to.getTime())) throw new Error("INVALID_QUERY");
@@ -92,6 +111,15 @@ export function rangeQuery(preset: AdminRangePreset, now = new Date()): AdminRan
       from = new Date(to);
       from.setUTCMonth(from.getUTCMonth() - 12);
       bucket = "month";
+      break;
+    case "today":
+    case "week":
+    case "month":
+    case "year":
+      from = vietnamPeriodStart(to, preset);
+      // A period that has just begun still needs a window that ends after it starts.
+      if (to.getTime() - from.getTime() < minuteMs) from = new Date(to.getTime() - minuteMs);
+      if (preset === "year") bucket = "month";
       break;
   }
   return { from: from.toISOString(), to: to.toISOString(), bucket };

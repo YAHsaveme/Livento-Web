@@ -958,6 +958,60 @@ async function annualRangeChecks(state) {
     assert.equal(await period.isEnabled(), true, "range remains usable without legacy data");
   }
 }
+// Calendar periods are counted in Vietnam time and the grouping can be changed; the operational
+// views, which only answer up to 31 days, cannot take the year.
+async function calendarRangeChecks(state) {
+  const { page } = state;
+  const period = page.getByRole("combobox", { name: "Khoảng thời gian", exact: true });
+  const group = page.getByRole("combobox", { name: "Nhóm theo", exact: true });
+  const revenueFrom = (since) =>
+    state.requests
+      .slice(since)
+      .filter((r) => r.endpoint === "revenue")
+      .map((r) => new URL(r.url).searchParams);
+  let since = state.requests.length;
+  await period.selectOption("month");
+  await settle(state);
+  let latest = revenueFrom(since).at(-1);
+  assert.ok(latest, "this month sends a revenue request");
+  const local = new Date(new Date(latest.get("from")).getTime() + 7 * 3600 * 1000);
+  assert.deepEqual(
+    [local.getUTCDate(), local.getUTCHours(), local.getUTCMinutes()],
+    [1, 0, 0],
+    "this month starts on the 1st at 00:00 Vietnam time",
+  );
+  assert.equal(latest.get("bucket"), "day");
+  assert.equal(await group.inputValue(), "day");
+  since = state.requests.length;
+  await group.selectOption("week");
+  await settle(state);
+  assert.ok(
+    revenueFrom(since).some((q) => q.get("bucket") === "week"),
+    "grouping by week is sent to the API",
+  );
+  since = state.requests.length;
+  await period.selectOption("year");
+  await settle(state);
+  latest = revenueFrom(since).at(-1);
+  assert.equal(latest.get("bucket"), "month", "this year starts grouped by month");
+  assert.equal(await group.inputValue(), "month", "choosing a period resets the grouping");
+  const yearStart = new Date(new Date(latest.get("from")).getTime() + 7 * 3600 * 1000);
+  assert.deepEqual(
+    [yearStart.getUTCMonth(), yearStart.getUTCDate(), yearStart.getUTCHours()],
+    [0, 1, 0],
+    "this year starts on 1 January at 00:00 Vietnam time",
+  );
+  await navigate(state, "livestream");
+  assert.equal(await period.inputValue(), "31d", "an operational view cannot keep the year");
+  assert.equal(
+    await period.locator('option[value="year"]').evaluate((option) => option.disabled),
+    true,
+    "the year is disabled in an operational view",
+  );
+  await period.selectOption("today");
+  await settle(state);
+  assert.equal(await period.inputValue(), "today", "today is usable in an operational view");
+}
 async function customerCareChecks(enabled) {
   await check("Customer Care management, conflict refresh and separate grants", async () => {
     let version = 1,
@@ -1155,6 +1209,9 @@ async function behaviorChecks(enabled, disabled) {
       await page.getByRole("heading", { name: "Tổng quan kinh doanh", exact: true }).waitFor();
       await settle(state);
       await annualRangeChecks(state);
+      await navigate(state, "overview");
+      await calendarRangeChecks(state);
+      await navigate(state, "overview");
       await navigate(state, "users");
       await page
         .getByRole("combobox", { name: "Trạng thái tài khoản", exact: true })

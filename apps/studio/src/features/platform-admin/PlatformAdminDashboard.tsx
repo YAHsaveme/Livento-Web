@@ -53,6 +53,7 @@ import {
   surveyContactsQueryString,
   revenueOrdersQueryString,
   rangeQuery,
+  type AdminBucket,
   type AdminRangePreset,
   type AdminPagedQuery,
   type FeedbackListQuery,
@@ -445,7 +446,14 @@ export function PlatformAdminDashboard() {
     const initial = rangeQuery("day");
     return { from: initial.from, to: initial.to };
   });
-  const [v2Range, setV2Range] = useState(() => rangeQuery("day"));
+  const [v2Base, setV2Base] = useState(() => rangeQuery("day"));
+  // The time series are grouped by day, week or month; each period starts with its natural grouping
+  // and the person can change it (the API groups in Vietnam time).
+  const [bucketChoice, setBucketChoice] = useState<AdminBucket | null>(null);
+  const v2Range = bucketChoice ? { ...v2Base, bucket: bucketChoice } : v2Base;
+  // The operational sources only answer up to 31 days: a longer period is read as the last 31 days there.
+  const operationalPresetOf = (preset: AdminRangePreset): AdminRangePreset =>
+    preset === "12m" || preset === "year" ? "31d" : preset;
   const [offset, setOffset] = useState(0);
   const [tab, setTab] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -522,10 +530,11 @@ export function PlatformAdminDashboard() {
   function applyRangePreset(preset: AdminRangePreset) {
     const now = new Date();
     const nextV2 = rangeQuery(preset, now);
-    const operationalPreset: AdminRangePreset = preset === "12m" ? "31d" : preset;
+    const operationalPreset = operationalPresetOf(preset);
     const nextOperational = rangeQuery(operationalPreset, now);
     setRangePreset(preset);
-    setV2Range(nextV2);
+    setV2Base(nextV2);
+    setBucketChoice(null);
     setWindowRange({ from: nextOperational.from, to: nextOperational.to });
     resetScopedOffsets();
   }
@@ -536,7 +545,8 @@ export function PlatformAdminDashboard() {
   }
   function changeAdminView(view: AdminViewID) {
     setActiveView(view);
-    if (operationalView(view) && rangePreset === "12m") applyRangePreset("31d");
+    if (operationalView(view) && operationalPresetOf(rangePreset) !== rangePreset)
+      applyRangePreset("31d");
     else resetScopedOffsets();
     window.requestAnimationFrame(() => adminContentRef.current?.focus());
   }
@@ -801,9 +811,9 @@ export function PlatformAdminDashboard() {
   function refresh() {
     const now = new Date();
     const nextV2 = rangeQuery(rangePreset, now);
-    const operationalPreset: AdminRangePreset = rangePreset === "12m" ? "31d" : rangePreset;
+    const operationalPreset = operationalPresetOf(rangePreset);
     const nextOperational = rangeQuery(operationalPreset, now);
-    setV2Range(nextV2);
+    setV2Base(nextV2);
     setWindowRange({ from: nextOperational.from, to: nextOperational.to });
     setRevision((value) => value + 1);
   }
@@ -1034,12 +1044,33 @@ export function PlatformAdminDashboard() {
               value={rangePreset}
               onChange={(event) => applyRangePreset(event.target.value as AdminRangePreset)}
             >
-              <option value="day">24 giờ qua</option>
-              <option value="7d">7 ngày qua</option>
-              <option value="31d">31 ngày qua</option>
-              <option value="12m" disabled={operationalView(activeView)}>
-                12 tháng qua
-              </option>
+              <optgroup label="Tính lùi từ bây giờ">
+                <option value="day">24 giờ qua</option>
+                <option value="7d">7 ngày qua</option>
+                <option value="31d">31 ngày qua</option>
+                <option value="12m" disabled={operationalView(activeView)}>
+                  12 tháng qua
+                </option>
+              </optgroup>
+              <optgroup label="Theo lịch (giờ Việt Nam)">
+                <option value="today">Hôm nay</option>
+                <option value="week">Tuần này (từ thứ Hai)</option>
+                <option value="month">Tháng này</option>
+                <option value="year" disabled={operationalView(activeView)}>
+                  Năm nay
+                </option>
+              </optgroup>
+            </select>
+          </label>
+          <label>
+            Nhóm theo
+            <select
+              value={v2Range.bucket}
+              onChange={(event) => setBucketChoice(event.target.value as AdminBucket)}
+            >
+              <option value="day">Ngày</option>
+              <option value="week">Tuần</option>
+              <option value="month">Tháng</option>
             </select>
           </label>
           <button type="button" className="platform-admin__ghost" onClick={refresh}>
@@ -1096,7 +1127,7 @@ export function PlatformAdminDashboard() {
                 aria-labelledby="admin-legacy-title"
               >
                 <h2 id="admin-legacy-title">Chi tiết vận hành</h2>
-                {rangePreset === "12m" ? (
+                {operationalPresetOf(rangePreset) !== rangePreset ? (
                   <p className="platform-admin__explanation">
                     Chi tiết vận hành bên dưới dùng 31 ngày gần nhất để giữ đúng giới hạn nguồn dữ
                     liệu vận hành.

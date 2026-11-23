@@ -400,7 +400,9 @@ function annualRangeHarness(defect = "") {
     setRangePreset: (value: string) => {
       context.rangePreset = value;
     },
-    setV2Range: (range: { from: string; to: string; bucket: string }) => {
+    // The calendar periods added setBucketChoice; the base range is what a preset sets.
+    setBucketChoice: () => {},
+    setV2Base: (range: { from: string; to: string; bucket: string }) => {
       const bucket = defect === "bucket" ? "day" : range.bucket;
       state.requests.push({
         endpoint: "revenue",
@@ -422,13 +424,14 @@ function annualRangeHarness(defect = "") {
     window: { requestAnimationFrame: () => {} },
   };
   const operational = dashboard.match(/function operationalView\([\s\S]*?\n\}/)?.[0];
+  const presetOf = dashboard.match(/const operationalPresetOf = [^;]*;/)?.[0];
   const callbacks = dashboard.match(
     /function applyRangePreset\([\s\S]*?\n  \}\s*function changeAdminView\([\s\S]*?\n  \}/,
   )?.[0];
   const disabled = dashboard.match(/<option\s+value="12m"\s+disabled=\{([^}]+)\}/)?.[1];
-  assert.ok(operational && callbacks && disabled);
+  assert.ok(operational && presetOf && callbacks && disabled);
   const vm = runInNewContext(
-    `${stripTypeScriptTypes(operational + "\n" + callbacks)}; ({ operationalView, applyRangePreset, changeAdminView })`,
+    `${stripTypeScriptTypes(operational + "\n" + presetOf + "\n" + callbacks)}; ({ operationalView, applyRangePreset, changeAdminView })`,
     context,
   );
   const period = {
