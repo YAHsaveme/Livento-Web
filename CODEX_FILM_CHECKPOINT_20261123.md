@@ -73,3 +73,38 @@ fatal: Unable to create 'D:/Livento Project/LIVENTO/_LIVE_MAIN_20261123/Livento-
 - Chạy bản sao script chỉ đổi viewport mobile thành 375×812 và viewport fallback thành 375×812: hero/story portrait tiến khoảng 2,5 giây, 80/81 decoded frames, 0 dropped trong khoảng đo, không overflow; reduced motion và Save-Data đều 2 poster, 0 video và 0 request video. Nhãn fallback trong JSON vẫn ghi desktop do chỉ đổi viewport. Desktop lần thứ hai có 3 dropped frames ở story; mẫu ngắn này không phải benchmark hiệu năng. Báo cáo `.cache/browser-check-375/` (git-ignored).
 - Các số lượng frame và thời gian chứng minh playback ngắn, không chứng minh chất lượng chuyển động, loop seam trực quan, hoặc toàn bộ bộ phim. Chưa xem các đoạn liên tục theo timecode ở cả hai hướng và hero; chưa có phê bình nghệ thuật hoặc nghiệm thu. Chưa sửa nguồn, chưa render mẫu cải tiến, chưa chạy lại tests/build vì không đổi mã. Các xuất phẩm hiện tại vẫn chưa được chấp nhận về nghệ thuật.
 - Playwright MCP và XIAS canonical AGENTS.md không có trong phiên; orchestrate SKILL.md không truy cập được như checkpoint trước. UXUI enriched/flow API không chạy. Cần tiếp tục xem chuyển động liên tục và thực hiện cải tiến nguồn có kiểm chứng nếu cần, sau đó render đoạn ngắn, chạy các gate bị ảnh hưởng; không suy diễn chất lượng từ poster hoặc thống kê decode.
+
+## 2026-11-24 — Claude: phê bình chuyển động + nâng cấp cảnh sản phẩm 3D (chưa nghiệm thu)
+
+Nguồn xem: các khung liên tục 2 fps trích từ `livento-film-story-landscape.mp4` (contact sheet, không phải xem video thời gian thực; không nghe/không đánh giá nhịp). Kết luận chỉ dựa trên các khung này và mã nguồn `film.js`.
+
+### Phê bình theo timecode (bản story hiện có)
+| Timecode | Nhận xét | Kết |
+| --- | --- | --- |
+| 0.0–3.6 | Logo + chữ động, không có cảnh người bán/thử thách; mở đầu chưa kể vấn đề | FAIL (nội dung) |
+| 3.6–8.6 | Bảng UI 3 hàng, ảnh sản phẩm là JPG tĩnh trong khung; chỉ trượt vào + dấu ✓. Chuyển động duy nhất của camera là zoom 1.8% | FAIL – yếu nhất |
+| 8.6–13.6 | Gõ chữ + nhấn nút "Duyệt"; UI chuyển động thật nhưng phẳng, chủ thể = chữ | TRUNG BÌNH |
+| 13.6–18.6 | Người dẫn Trúc Ly là footage thật chuyển động; khung điện thoại lắp từng lớp | PASS tương đối |
+| 18.6–25.4 | Bình luận chạy, mã chốt; footage người dẫn tiếp tục; layout dày | TRUNG BÌNH |
+| 25.4–33 | Lợi ích + CTA: kinetic typography, không có chủ thể vật lý | TRUNG BÌNH/FAIL điện ảnh |
+
+### Nâng cấp đã làm: cảnh 3.7–8.7 (sản phẩm)
+- `tools/film/product3d.js` (mới): chai serum dựng bằng lathe mesh (72 phân đoạn, ~1.3k mặt), shading Blinn-Phong + phản xạ môi trường softbox, bóng đổ tiếp xúc và phản chiếu sàn, painter's algorithm trên Canvas 2D; thuần hàm của `t`, không dùng đồng hồ/ngẫu nhiên.
+- Ba dòng thời gian độc lập: (1) vật thể tự xoay + lắc nhẹ, bóp bầu dropper hai lần (hình học đổi thật) và giọt rơi; (2) camera orbit ~77° + dolly 15.5→10.8 + crane; (3) hai đèn key/rim quay riêng.
+- `film.html/css/js`: canvas `#prod3d` ở trên bảng sản phẩm; bảng danh sách thu 0.72 và hạ xuống dưới. Hero cut không đổi.
+- `tools/film/preview-segment.mjs` (mới): render đoạn ngắn vào `.cache/segments/` (git-ignored), không chạm video/manifest/contract. `render.mjs --preview` vẫn dùng cho ảnh tĩnh.
+- Test mới `apps/site/tests/filmProduct3d.test.ts` (5 test): xác định; camera khóa vẫn có chuyển động vật thể (màu mặt đổi >40%, bán kính bầu co, giọt rơi >20px); chủ thể khóa vẫn có dolly (>25% kích thước); đèn một mình đổi shading; ≥27/30 cặp khung 30fps khác nhau.
+
+### Đã chạy
+- Contract 95/95, Site `node --test` 64/64 (59 + 5 mới), `tsc --noEmit` pass. Không chạy Next build (không đổi mã app/Next; tools/film nằm ngoài bundle).
+- Preview 4.2–8.4 s landscape: 126 khung, `.cache/segments/product3d-landscape-4.2s-8.4s.mp4` (~1.1 MB). Đã xem 8 khung đại diện cách đều 16 khung: dolly vào, đổi hướng, bóp bầu, giọt, sáng tối đổi — xác nhận có chuyển động. Chưa xem phát thời gian thực. Chưa render portrait preview (layout portrait đã đặt nhưng chưa xem).
+
+### QUAN TRỌNG
+- Chín MP4/WebM trong `public/assets/livento/film/` và manifest KHÔNG đổi: chưa re-render nên các tệp đó KHÔNG chứa nâng cấp. Muốn có phải chạy `render.mjs` + `verify-files.mjs` + `sync-contract.mjs`.
+- Chưa dùng credit nào, không gọi dịch vụ ngoài.
+
+### Điểm yếu điện ảnh còn lại
+- Chai chỉ là mô hình stylized: nhãn trắng phẳng, không chữ/texture, mặt kính faceted nhẹ, không khúc xạ thật; chưa phải ảnh sản phẩm thương hiệu. Giọt rơi nằm trong cổ chai (ước lệ).
+- Cảnh đầu (người bán/thử thách) chưa có; 8.6–13.6 và 25–33 s vẫn UI/typography phẳng; chỉ một sản phẩm 3D (bộ dưỡng da); áo/tai nghe vẫn ảnh tĩnh trong danh sách.
+- Không có âm thanh; chưa có chuyển cảnh sản phẩm→script có chuyển động liên tục.
+- Bước tiếp: portrait preview, thêm hai mô hình (áo/tai nghe) hoặc chuyển Three.js, nhãn có chữ, rồi mới re-render đầy đủ. Runway/Topview/HeyGen chỉ cân nhắc sau khi xác minh số dư.

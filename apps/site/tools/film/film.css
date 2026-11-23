@@ -270,6 +270,15 @@ body {
 }
 
 /* ---------- products ---------- */
+#prod3d {
+  position: absolute;
+  opacity: 0;
+}
+
+#products {
+  transform-origin: 0 0;
+}
+
 .product {
   display: flex;
   align-items: center;

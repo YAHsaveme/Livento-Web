@@ -121,7 +121,8 @@
   const LAYOUT = PORTRAIT
     ? {
         cap: { x: 90, y: 150, w: 900, size: 84, sub: 38 },
-        products: { left: 70, top: 790, width: 940 },
+        products: { left: 70, top: 1010, width: 940 },
+        stage3d: { left: 70, top: 430, width: 940, height: 560 },
         script: { left: 46, top: 760, width: 988 },
         phone: { h: 1180, x: 540, y: 660 },
         phoneLive: { x: 380, s: 0.92 },
@@ -135,7 +136,8 @@
       }
     : {
         cap: { x: 130, y: 300, w: 720, size: 76, sub: 32 },
-        products: { left: 940, top: 210, width: 840 },
+        products: { left: 940, top: 650, width: 840 },
+        stage3d: { left: 940, top: 90, width: 840, height: 540 },
         script: { left: 890, top: 190, width: 930 },
         phone: { h: 880, x: 1240, y: 100 },
         phoneLive: { x: 1180, s: 1 },
@@ -309,6 +311,11 @@
   })();
 
   box($("products"), LAYOUT.products);
+  const stage3d = $("prod3d");
+  stage3d.width = LAYOUT.stage3d.width;
+  stage3d.height = LAYOUT.stage3d.height;
+  box(stage3d, LAYOUT.stage3d);
+  const ctx3d = stage3d.getContext("2d");
   const productNodes = PRODUCTS.map((product) => {
     const node = el("div", "product");
     node.innerHTML = `
@@ -615,9 +622,13 @@
     put($("products"), {
       o: pIn * (1 - pOut),
       y: (1 - pIn) * 70,
-      s: mix(0.94, 1, pIn) + pOut * 0.06,
+      s: 0.72 * (mix(0.94, 1, pIn) + pOut * 0.06),
       blur: pOut * 12,
     });
+    // Procedural 3D product: spins, squeezes and drips on its own; camera orbits and dollies separately.
+    const stIn = prog(t, 3.7, 4.4, ease.outExpo);
+    put(stage3d, { o: stIn * (1 - pOut), s: mix(0.96, 1, stIn), blur: pOut * 12 });
+    if (stIn > 0 && pOut < 1) window.LiventoProduct3D.draw(ctx3d, t - 3.7, stage3d.width, stage3d.height);
     productNodes.forEach(({ node, check }, i) => {
       const a = 4.2 + i * 0.5;
       const p = prog(t, a, a + 0.8, ease.outExpo);
