@@ -120,6 +120,22 @@ test("the film is letterboxed, never cropped, and phones keep a 16:9 story frame
   assert.match(styles, /\.hero-film-link/);
 });
 
+test("the hero film never sits behind the headline: right half on wide screens, 16:9 band when stacked", () => {
+  const layout = styles.slice(styles.indexOf("// DEMO SAAS carries its own centered typography"));
+  assert.match(layout, /@media \(min-width: 1024px\)[\s\S]*inset:\s*50% 0 auto 48%/);
+  assert.match(layout, /mask-composite:\s*intersect/);
+  assert.match(
+    layout,
+    /@media \(max-width: 1023px\) and \(min-height: 501px\), \(max-width: 639px\)/,
+  );
+  assert.match(layout, /padding-top:\s*calc\(100vw \* 9 \/ 16\)/);
+  assert.match(layout, /aspect-ratio:\s*16 \/ 9/);
+  assert.match(
+    styles,
+    /\.cinematic-home \.host-stage__film-note\s*{[^}]*color:\s*var\(--lv-mist\)/s,
+  );
+});
+
 test("deployment copies public media and the CSP allows same-origin video", () => {
   const dockerfile = readFileSync(path.join(root, "../../deployments/site/Dockerfile"), "utf8");
   assert.match(dockerfile, /COPY --from=build [^\n]*\/apps\/site\/public \.\/apps\/site\/public/);

@@ -1,5 +1,15 @@
 # LIVENTO homepage films
 
+> **Current Homepage film (2026-11-24): the user-supplied `DEMO SAAS.mp4` only.** One MP4
+> (`public/assets/livento/film/livento-demo-saas-homepage.mp4`, 1080p H.264 + the original AAC audio)
+> and one poster feed both the muted hero loop and the click-to-play story player. Build it with
+> `FFMPEG=<ffmpeg> node tools/film/build-demo-saas.mjs` (refuses any source whose SHA-256 is not
+> the approved one, writes `demo-saas.manifest.json`); check it in a real browser with
+> `node tools/film/verify-homepage.mjs <url> <out-dir>`. There is **no fallback film**: a deployment
+> without these files shows a still placeholder. Everything below describes the older
+> motion-graphics films; their binaries are kept on disk **unused** and nothing the Homepage ships
+> may reference them.
+
 Source for the two films on the Site homepage. They replace the earlier
 "cinematic" loops, which were cross-faded AI still images with a slow zoom
 (about one visibly new frame in eight) and unreadable fake UI.
