@@ -67,6 +67,12 @@ export function suggestedVoiceName(id: string | undefined, voices: TTSVoice[]): 
   return (id && voices.find((voice) => voice.id === id)?.name) || null;
 }
 
+/** When the voice list is missing: the voice in use described by where it came from, never by its id. */
+export function voiceInUseLabel(id: string, suggestedID: string | undefined): string {
+  if (!id) return defaultVoiceLabel;
+  return id === suggestedID ? "giọng gợi ý của diện mạo" : "giọng bạn đã chọn trước đó";
+}
+
 /** A voice as the shop owner reads it: its name, its id if the list does not know it, the default when none is set. */
 export function voiceLabel(id: string, voices: TTSVoice[]): string {
   return id ? (suggestedVoiceName(id, voices) ?? id) : defaultVoiceLabel;

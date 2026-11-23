@@ -6,9 +6,9 @@ import {
   castHasDistinctAvatars,
   takenByOthers,
   voiceOptions,
-  defaultVoiceLabel,
   needsVoiceQuestion,
   suggestedVoiceName,
+  voiceInUseLabel,
   voiceLabel as voiceNameFor,
   type AvatarChoices,
 } from "../../features/avatar-picker/logic";
@@ -318,7 +318,9 @@ export function StudioKolStep({
                     </>
                   ) : (
                     <>
-                      <p>Giọng sẽ dùng: {chosen.voice_id || defaultVoiceLabel}</p>
+                      <p>
+                        Giọng sẽ dùng: {voiceInUseLabel(chosen.voice_id, known?.suggested_voice_id)}
+                      </p>
                       <small role="status">Danh sách giọng chưa tải được</small>
                     </>
                   )}

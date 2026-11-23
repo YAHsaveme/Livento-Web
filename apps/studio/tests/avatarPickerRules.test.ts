@@ -7,6 +7,7 @@ import {
   effectiveChoices,
   suggestedVoiceName,
   takenByOthers,
+  voiceInUseLabel,
   voiceLabel,
 } from "../src/features/avatar-picker/logic.ts";
 
@@ -102,4 +103,12 @@ test("a voice is labelled by name, by id when unknown, and by the default when e
   assert.equal(voiceLabel("vo-1", voices), "Giọng Hà Nội nữ");
   assert.equal(voiceLabel("vo-9", voices), "vo-9");
   assert.equal(voiceLabel("", voices), defaultVoiceLabel);
+});
+
+// When the voice list could not be loaded the voice in use is still described, without its id.
+test("without a voice list the voice in use is described, not named by id", () => {
+  assert.equal(voiceInUseLabel("", "vo-1"), defaultVoiceLabel);
+  assert.equal(voiceInUseLabel("vo-1", "vo-1"), "giọng gợi ý của diện mạo");
+  assert.equal(voiceInUseLabel("vo-7", "vo-1"), "giọng bạn đã chọn trước đó");
+  assert.equal(voiceInUseLabel("vo-7", undefined), "giọng bạn đã chọn trước đó");
 });
