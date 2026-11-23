@@ -9,6 +9,9 @@ import type {
 import type { AIRuntimeScriptSetBindingResponse } from "../../api/transport.ts";
 import { guidedErrorMessage, startGuidedPreparation } from "./guidedSession.ts";
 import { restoredPreparationBinding } from "./merchantPreparationReadiness.ts";
+import { FACTS_CHANGED_MESSAGE } from "./partRepairMessages.ts";
+
+export { FACTS_CHANGED_MESSAGE } from "./partRepairMessages.ts";
 
 // "Kết nối avatar": the last step before going live. The script was written and approved earlier with no
 // avatar. This runs, in order: checking (read-only pre-check, nothing is started or charged) ->
@@ -28,19 +31,19 @@ export const CONNECT_PHASES: ConnectPhase[] = [
   "preview",
 ];
 
+export const BIND_LABEL = "Đưa kịch bản vào phiên live";
+
 export const CONNECT_PHASE_LABELS: Record<ConnectPhase, string> = {
   checking: "Kiểm tra điều kiện",
   starting: "Bắt đầu kết nối",
   waiting_active: "Chờ người dẫn AI sẵn sàng",
-  binding: "Gắn kịch bản đã duyệt",
+  binding: BIND_LABEL,
   ready: "Xác nhận phiên sẵn sàng",
-  preview: "Mở tín hiệu xem thử",
+  preview: "Xem thử hình avatar",
 };
 
 export const CONNECT_BUTTON_LABEL = "Kết nối avatar";
 export const CONNECT_KEPT_NOTE = "Kịch bản của bạn vẫn được giữ, bạn không phải soạn lại.";
-export const FACTS_CHANGED_MESSAGE =
-  "Sản phẩm, giá hoặc khuyến mãi đã đổi sau khi soạn kịch bản. Ở bước Nội dung, bấm “Cập nhật theo giá mới” trong khung đỏ rồi duyệt lại.";
 const FACTS_CHANGED_CODE = "merchant_facts_changed";
 const SCRIPT_CODES = new Set(["script_missing", "script_not_approved"]);
 const STARTED_STATUSES = ["preparing", "ready", "live", "paused"];
@@ -79,7 +82,7 @@ export interface ConnectHooks {
   isCurrent?: () => boolean;
   sleep?: (ms: number) => Promise<void>;
   timing?: ConnectTiming;
-  // The owner pressed "Gắn kịch bản": ask the server to bind the approved script instead of waiting for it.
+  // The owner pressed "Đưa kịch bản vào phiên live": ask the server to bind the approved script instead of waiting for it.
   bindByHand?: boolean;
 }
 
@@ -288,7 +291,10 @@ async function waitForBinding(context: Context, active: AIRuntimeSession) {
     if (active.status === "failed" || active.status === "stopped")
       throw new ConnectAvatarError(
         "binding",
-        failureText(active.last_error, "Người dẫn đã dừng trước khi gắn kịch bản."),
+        failureText(
+          active.last_error,
+          "Người dẫn đã dừng trước khi kịch bản được đưa vào phiên live.",
+        ),
       );
     const binding = restoredPreparationBinding(active, preparation, sessionID);
     if (binding) return { session: active, preparation, binding };

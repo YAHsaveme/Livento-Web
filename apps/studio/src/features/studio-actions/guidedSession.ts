@@ -133,7 +133,7 @@ export async function withGuidedErrors<T>(action: () => Promise<T>): Promise<T> 
 export function readinessMessage(readiness: StreamReadiness) {
   const labels: Record<string, string> = {
     runtime_not_active: "Người dẫn chưa hoạt động",
-    merchant_binding_required: "Nội dung đã duyệt chưa được gắn vào phiên",
+    merchant_binding_required: "Nội dung đã duyệt chưa được đưa vào phiên live",
     facebook_live_binding_required: guidedErrorMessages.FACEBOOK_LIVE_BINDING_REQUIRED,
     platform_binding_forbidden: guidedErrorMessages.PLATFORM_BINDING_FORBIDDEN,
     session_not_ready: "Máy chủ chưa xác nhận phiên sẵn sàng",

@@ -69,7 +69,7 @@ test("API SCRIPT_ codes and job codes map to short, specific messages", async ()
   assert.equal(partErrorCode("API_ERROR", "part_brief_unavailable: x"), "part_brief_unavailable");
   assert.equal(
     partRepairMessage("SCRIPT_PART_FACTS_CHANGED"),
-    "Thông tin sản phẩm đã đổi. Bấm “Cập nhật theo giá mới” ở khung đỏ phía trên trước khi tạo lại phần này.",
+    "Sản phẩm đã thay đổi sau khi soạn kịch bản. Giá, khuyến mãi, thông tin hoặc danh sách sản phẩm đã đổi. Bấm “Cập nhật kịch bản” để dùng thông tin mới; nội dung đã lưu được giữ lại, bạn chỉ cần kiểm tra và duyệt lại.",
   );
   assert.equal(
     partRepairMessage("SCRIPT_STALE_REVISION"),
@@ -112,7 +112,7 @@ test("refunded failure tells the owner no try was charged; old API without the f
   assert.match(withReason, /không bị tính lượt/);
   assert.match(
     partWorkflowFailure({ error_code: "part_facts_changed", quota_refunded: true }),
-    /Thông tin sản phẩm đã đổi.*không bị tính lượt\.$/,
+    /Sản phẩm đã thay đổi sau khi soạn kịch bản.*không bị tính lượt\.$/,
   );
   assert.doesNotMatch(
     partWorkflowFailure({ error_code: "part_model_budget_exhausted", quota_refunded: true }),

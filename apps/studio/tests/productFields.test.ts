@@ -4,7 +4,11 @@ import { readFileSync } from "node:fs";
 import {
   brandPronunciationInput,
   completeness,
+  hasPromoDate,
   parseLines,
+  parseStockInput,
+  parseVndInput,
+  promotionDateProblem,
   normalizeBrandPronunciation,
   planClaimChanges,
   softWarnings,
@@ -359,4 +363,89 @@ test("softWarnings stays quiet for different lines", () => {
     ),
     [],
   );
+});
+
+test("parseVndInput reads the ways a shop owner types a price", () => {
+  const cases: Array<[string, number | null]> = [
+    ["189000", 189000],
+    ["199.000", 199000],
+    ["199,000", 199000],
+    ["1.200.000", 1200000],
+    ["199k", 199000],
+    ["199 K", 199000],
+    ["1tr2", 1200000],
+    ["1tr", 1000000],
+    ["1,5tr", 1500000],
+    ["1tr250", 1250000],
+    ["1tr05", 1050000],
+    ["1k5", 1500],
+    ["1.5 triệu", 1500000],
+    ["150.000đ", 150000],
+    ["150000 vnd", 150000],
+    ["150 000 đồng", 150000],
+    ["1,000,000", 1000000],
+    ["1,001k", null],
+    ["1.200k", null],
+    ["1.250tr", null],
+    ["0", 0],
+    ["", null],
+    ["1.5", null],
+    ["abc", null],
+    ["-5", null],
+    ["1,5tr2", null],
+    ["0,0001k", null],
+    ["9.007.199.254.740.993", null],
+  ];
+  for (const [input, expected] of cases) assert.equal(parseVndInput(input), expected, input);
+});
+
+test("stock accepts a count and rejects currency suffixes", () => {
+  for (const input of ["1000", "1.000", "1,000", "1 000", "1k"])
+    assert.equal(parseStockInput(input), 1000, input);
+  for (const input of ["1000đ", "1000 VND", "1000 đồng", "-1"])
+    assert.equal(parseStockInput(input), null, input);
+});
+
+test("the product editor uses the numeric keyboard for stock and shows the invalid price hint", () => {
+  const editor = readFileSync(
+    new URL("../src/components/products/ProductGuidedEditor.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(editor, /<input\s+inputMode="numeric"\s+value=\{stock\}/);
+  assert.match(editor, /<input\s+value=\{price\}/);
+  assert.match(editor, /priceValue === null[\s\S]*?Giá bán là số nguyên không âm/);
+});
+
+test("promotionDateProblem asks for an end date on new offer lines only", () => {
+  assert.equal(hasPromoDate("Giảm 10% đến 30/11"), true);
+  assert.equal(hasPromoDate("Giảm 10% đến 5/1/2027"), true);
+  assert.equal(hasPromoDate("Giảm 10% trong tháng này"), false);
+  assert.equal(hasPromoDate("Giảm 10% đến 31/11"), false);
+  assert.equal(hasPromoDate("Giảm 10% đến 29/2/2027"), false);
+  assert.equal(hasPromoDate("Giảm 10% đến 29/2/2028"), true);
+  assert.equal(hasPromoDate("Giảm 10% đến 30/11/26"), false);
+  assert.equal(hasPromoDate("Chỉ còn 1/2 giá, hỗ trợ 24/7"), false);
+  assert.equal(hasPromoDate("Mua 1/2 GIÁ"), false);
+  assert.equal(hasPromoDate("Giảm đến 00/12 hoặc 32/1 hay 1/13"), false);
+  assert.equal(hasPromoDate("Còn 1/2 giá đến 30/11"), true);
+  assert.equal(hasPromoDate("Giảm đến 24/7/2027"), true);
+  assert.equal(promotionDateProblem({ promotion: "Giảm 10% đến 30/11" }, []), "");
+  assert.match(
+    promotionDateProblem({ promotion: "Mua 2 tặng 1 móc khóa" }, []),
+    /Ghi rõ ưu đãi đến ngày nào \(ví dụ: đến 30\/11\)/,
+  );
+  // A line already stored is kept as is, so an older offer never blocks an unrelated edit.
+  assert.equal(
+    promotionDateProblem({ promotion: "Mua 2 tặng 1 móc khóa" }, ["Mua 2 tặng 1 móc khóa"]),
+    "",
+  );
+});
+
+test("hasPromoDate accepts dates before giá and excludes common price fractions", () => {
+  assert.equal(hasPromoDate("Đến 30/11 giá chỉ còn 199k"), true);
+  assert.equal(hasPromoDate("Đến 1/2/2027 giá chỉ còn 199k"), true);
+  assert.equal(hasPromoDate("Đến 2/4 giá chỉ còn 199k"), true);
+  for (const fraction of ["1/2", "1/3", "2/3", "1/4", "3/4"]) {
+    assert.equal(hasPromoDate(`Mua với ${fraction} giá`), false, fraction);
+  }
 });

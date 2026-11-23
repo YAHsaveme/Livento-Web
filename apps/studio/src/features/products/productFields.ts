@@ -8,6 +8,10 @@ export const claimMinLength = 5;
 export const claimMaxLength = 500;
 // The AI context keeps at most this many statements per product.
 export const maxClaimsPerProduct = 40;
+export const PRODUCT_IN_USE_MESSAGE =
+  "Sản phẩm đang dùng trong một phiên đã kết nối avatar, chưa sửa được lúc này.";
+export const NO_SELLABLE_PRODUCTS_MESSAGE =
+  "Chưa có sản phẩm đang bán trong danh sách. Cần ít nhất một sản phẩm ở trạng thái Đang bán hoặc Hết hàng. Hãy đổi trạng thái hoặc chọn sản phẩm khác.";
 
 export interface ProductField {
   type: string;
@@ -434,4 +438,68 @@ export function completeness(values: Record<string, string>, extra: string) {
     total: core.length,
     missing: core.filter((field) => !filled.includes(field)),
   };
+}
+
+const normalizeAmount = (value: string) => value.toLowerCase().normalize("NFC").replace(/\s+/g, "");
+
+// Prices accept a currency suffix, for example "150.000đ" or "150000 vnd".
+export function parseVndInput(value: string): number | null {
+  return parseProductAmount(normalizeAmount(value).replace(/(?:đồng|dong|vnđ|vnd|đ|d)$/u, ""));
+}
+
+export function parseStockInput(value: string): number | null {
+  return parseProductAmount(normalizeAmount(value));
+}
+
+// A whole amount, optionally written with grouping separators or a unit such as "199k" or "1tr2".
+function parseProductAmount(s: string): number | null {
+  const unit = /^(\d+)(?:[.,](\d+))?(k|nghìn|nghin|ngàn|ngan|tr|triệu|trieu)(\d*)$/u.exec(s);
+  if (unit) {
+    const [, whole, decimal, word, tail] = unit;
+    // Three digits after the separator can be either a decimal or a thousands group.
+    if (decimal !== undefined && (decimal.length === 3 || tail)) return null;
+    const places = /^(?:k|ng)/.test(word) ? 3 : 6;
+    const fraction = (decimal ?? tail).replace(/0+$/, "");
+    if (fraction.length > places) return null;
+    const amount = Number(whole + fraction.padEnd(places, "0"));
+    return Number.isSafeInteger(amount) ? amount : null;
+  }
+  if (!/^\d+$/.test(s) && !/^\d{1,3}([.,])\d{3}(?:\1\d{3})*$/.test(s)) return null;
+  const amount = Number(s.replace(/[.,]/g, ""));
+  return Number.isSafeInteger(amount) ? amount : null;
+}
+
+export const PROMO_DATE_HINT = "Ghi rõ ưu đãi đến ngày nào (ví dụ: đến 30/11)";
+export function hasPromoDate(text: string): boolean {
+  // Common fractions followed by "giá" describe a price reduction.
+  const dates = text
+    .normalize("NFC")
+    .matchAll(
+      /(?:^|[^\d/])(?!(?:1\/[2-4]|2\/3|3\/4)\s*giá(?!\p{L}))(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/])/giu,
+    );
+  for (const [, rawDay, rawMonth, year] of dates) {
+    // A bare "24/7" describes around-the-clock availability.
+    if (!year && rawDay === "24" && rawMonth === "7") continue;
+    const day = Number(rawDay);
+    const month = Number(rawMonth);
+    if (month < 1 || month > 12 || day < 1 || day > 31) continue;
+    const maxDay = new Date(Date.UTC(Number(year ?? 2000), month, 0)).getUTCDate();
+    if (day <= maxDay) return true;
+  }
+  return false;
+}
+
+export const needsPromoDate = (type: string, flags: readonly string[] = []): boolean =>
+  type === "promotion" || flags.includes("time_limited");
+
+// Already approved offers can stay as-is when editing other product information.
+export function promotionDateProblem(
+  values: Record<string, string>,
+  approved: Iterable<string>,
+): string {
+  const known = new Set(approved);
+  const line = parseLines(values.promotion || "").find(
+    (text) => !known.has(text) && !hasPromoDate(text),
+  );
+  return line ? `Mục “Ưu đãi và điều kiện”: dòng “${line}”. ${PROMO_DATE_HINT}.` : "";
 }

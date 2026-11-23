@@ -10,7 +10,10 @@ import {
   readLatestStream,
   serverChangedEditedField,
 } from "../src/features/studio-actions/projectDraft.ts";
-import { scriptStateLabels } from "../src/features/studio-actions/merchantScriptDraft.ts";
+import {
+  scriptGenerationScope,
+  scriptStateLabels,
+} from "../src/features/studio-actions/merchantScriptDraft.ts";
 import {
   readScriptDraft,
   writeScriptDraft,
@@ -23,6 +26,44 @@ test("every script state has a plain Vietnamese label", () => {
     assert.ok(scriptStateLabels[state].length > 0, state);
     assert.ok(!/[A-Z_]{4,}/.test(scriptStateLabels[state]), `${state} must not show the raw state`);
   }
+});
+
+test("generation fills only when every product without text is in EMPTY state", () => {
+  const preparation = (states: Record<string, string>) => ({
+    product_ids: Object.keys(states),
+    items: Object.fromEntries(Object.entries(states).map(([id, state]) => [id, { state }])),
+  });
+  assert.deepEqual(
+    scriptGenerationScope(preparation({ a: "DRAFT", b: "EMPTY", c: "empty" }), ["b", "c"]),
+    { fillCount: 2, confirmRewrite: false },
+  );
+  for (const state of ["FAILED", "CANCELLED", "GATE_FAILED", "DRAFT", "REVIEWABLE"]) {
+    assert.deepEqual(
+      scriptGenerationScope(preparation({ a: "DRAFT", b: "EMPTY", c: state }), ["b", "c"]),
+      { fillCount: 0, confirmRewrite: true },
+      state,
+    );
+  }
+  assert.deepEqual(scriptGenerationScope(preparation({ a: "DRAFT" }), ["a"]), {
+    fillCount: 0,
+    confirmRewrite: true,
+  });
+  assert.deepEqual(scriptGenerationScope(preparation({ a: "EMPTY" }), []), {
+    fillCount: 0,
+    confirmRewrite: true,
+  });
+  assert.deepEqual(scriptGenerationScope(preparation({ a: "EMPTY" }), ["a"]), {
+    fillCount: 0,
+    confirmRewrite: false,
+  });
+});
+
+test("session product chips and reorder buttons have 44px tap targets", () => {
+  const styles = readFileSync(new URL("../src/styles/_products.scss", import.meta.url), "utf8");
+  assert.match(
+    styles,
+    /\.session-products-actions button,\s*\.session-products-chip \{\s*min-height: 44px;\s*min-width: 44px;/,
+  );
 });
 
 test("draft recovery is scoped to tenant/session/preparation and the server text it edited", () => {

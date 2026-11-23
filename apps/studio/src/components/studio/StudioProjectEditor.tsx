@@ -50,6 +50,7 @@ import type {
 } from "../../types";
 import { api } from "../../api";
 import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
+import { NO_SELLABLE_PRODUCTS_MESSAGE } from "../../features/products/productFields";
 import { channelStepHidden } from "../../features/studio-actions/guidedStep";
 import {
   SHOW_SCRIPT_HINT,
@@ -110,6 +111,7 @@ export function StudioProjectEditor({
   onRegenerateMerchantPart,
   onCancelMerchantScript,
   onResumeMerchantScript,
+  onReloadMerchantPreparation,
   onSaveMerchantPreparationDrafts,
   onSubmitMerchantPreparation,
   onApproveMerchantPreparation,
@@ -172,6 +174,7 @@ export function StudioProjectEditor({
   ) => Promise<boolean>;
   onCancelMerchantScript: () => Promise<void>;
   onResumeMerchantScript: (onProgress: (generation: ScriptGeneration) => void) => Promise<void>;
+  onReloadMerchantPreparation?: (mode?: "review") => Promise<boolean>;
   onSaveMerchantPreparationDrafts: (drafts: MerchantDraftInput[]) => Promise<boolean>;
   onSubmitMerchantPreparation: (productIDs: string[]) => Promise<MerchantPreparation | null | void>;
   onApproveMerchantPreparation: (
@@ -316,6 +319,8 @@ export function StudioProjectEditor({
     savedCount: 0,
     loaded: false,
     failed: false,
+    sellableCount: 0,
+    noInfoCount: 0,
   });
   // Old order: holds "Bắt đầu chuẩn bị". Script-first: holds writing the script, which is made from the
   // saved product list (a list saved later would make the approved script stale).
@@ -325,15 +330,19 @@ export function StudioProjectEditor({
         ? "Bấm “Lưu danh sách sản phẩm” trước khi soạn kịch bản"
         : "Bấm “Lưu danh sách sản phẩm” trước khi bắt đầu chuẩn bị"
       : productsState.failed
-        ? "Chưa tải được danh sách sản phẩm; hãy tải lại trang"
+        ? "Chưa tải được danh sách sản phẩm; bấm “Thử lại” ở mục Sản phẩm giới thiệu"
         : !productsState.loaded
           ? "Đang tải danh sách sản phẩm…"
           : productsState.savedCount === 0
             ? SCRIPT_FIRST_FLOW
               ? "Chọn ít nhất một sản phẩm rồi bấm “Lưu danh sách sản phẩm” để soạn kịch bản"
               : "Chọn ít nhất một sản phẩm để bắt đầu chuẩn bị"
-            : ""
+            : productsState.sellableCount === 0
+              ? NO_SELLABLE_PRODUCTS_MESSAGE
+              : ""
     : "";
+  // The server refuses to prepare a list without a product on sale (NO_SELLABLE_PRODUCTS).
+  const noSellable = productsState.loaded && productsState.sellableCount === 0;
 
   async function saveProject() {
     const submitted = { title: title.trim(), script, canvasFormat };
@@ -386,9 +395,6 @@ export function StudioProjectEditor({
     <section ref={editorRef} className="studio-editor" aria-labelledby="studio-editor-title">
       <header className="studio-editor-header">
         <div>
-          <span>
-            <Layers3 size={16} /> Bước 2
-          </span>
           <h1 id="studio-editor-title">Nội dung phiên</h1>
           <small>Trạng thái: {streamStatusLabel(stream.status)}</small>
         </div>
@@ -789,7 +795,7 @@ export function StudioProjectEditor({
         preparation={merchantPreparation}
         canAuthor={canAuthor}
         hasRuntime={runtimeActive}
-        blockReason={SCRIPT_FIRST_FLOW ? productsBlock : undefined}
+        blockReason={productsBlock}
         canOperate={canOperate}
         busy={busy}
         sessionID={stream.id}
@@ -798,10 +804,16 @@ export function StudioProjectEditor({
         onRegeneratePart={onRegenerateMerchantPart}
         onCancelGenerate={onCancelMerchantScript}
         onResume={onResumeMerchantScript}
+        onReload={onReloadMerchantPreparation && (() => onReloadMerchantPreparation("review"))}
         onSaveDrafts={onSaveMerchantPreparationDrafts}
         onSubmit={onSubmitMerchantPreparation}
         onApprove={onApproveMerchantPreparation}
         onBind={onBindMerchantPreparation}
+        noInfoCount={productsState.loaded ? productsState.noInfoCount : 0}
+        noSellable={noSellable}
+        onManageProducts={() => {
+          if (!dirty || window.confirm(PROJECT_DRAFT_LEAVE_NOTICE)) onManageProducts();
+        }}
       />
 
       <footer className="studio-editor-footer">

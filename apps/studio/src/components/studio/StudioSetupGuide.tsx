@@ -53,7 +53,7 @@ export function StudioSetupGuide(props: StudioSetupGuideProps) {
     },
     {
       title: "Chuẩn bị nội dung",
-      text: "Nạp sản phẩm đã duyệt và tạo kịch bản bán hàng.",
+      text: "Nạp sản phẩm đang bán và tạo kịch bản bán hàng.",
       done: props.catalogReady,
       actionLabel: props.catalogReady ? "Đã có kịch bản" : "Chuẩn bị nội dung",
       disabled:

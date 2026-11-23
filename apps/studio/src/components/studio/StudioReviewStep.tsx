@@ -90,7 +90,7 @@ export function StudioReviewStep({
         <div className="studio-review-actions">
           <ActionButton
             icon={Eye}
-            label="Mở tín hiệu xem thử"
+            label="Xem thử hình avatar"
             busy={busyAction === "ai-runtime-preview"}
             onClick={onOpenPreview}
             disabled={!isRuntimeActive || Boolean(busyAction)}

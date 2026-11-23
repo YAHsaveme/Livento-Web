@@ -49,6 +49,7 @@ import {
 import { DIRECT_INPUT_DISABLED_NOTICE } from "./directInput";
 import { startGuidedPreparation, withGuidedErrors } from "./guidedSession";
 import {
+  BIND_LABEL,
   CONNECT_BUTTON_LABEL,
   ConnectAvatarError,
   connectAvatar as runConnectAvatar,
@@ -351,7 +352,7 @@ export function createRuntimeActions(context: RuntimeContext) {
           if (outcome.status === "bind_pending") {
             stopped.result = outcome;
             throw new Error(
-              "Kịch bản chưa tự gắn vào phiên. Bấm “Gắn kịch bản” để gắn ngay, kịch bản đã duyệt vẫn được giữ.",
+              `Kịch bản chưa tự vào phiên. Bấm “${BIND_LABEL}” để dùng kịch bản đã duyệt.`,
             );
           }
           return outcome;
@@ -584,7 +585,7 @@ export function createRuntimeActions(context: RuntimeContext) {
       storageTenantID = selectedStream.tenant_id; // the review screen keys its drafts on the stream's tenant
     await runAction(
       "merchant-preparation-create",
-      keepDrafts ? "Cập nhật kịch bản theo giá mới" : "Chuẩn bị dữ kiện sản phẩm để rà soát",
+      keepDrafts ? "Cập nhật kịch bản" : "Chuẩn bị dữ kiện sản phẩm để rà soát",
       async (fx) => {
         const previous = keepDrafts ? await api.getMerchantPreparation(tenantID, sessionID) : null;
         const created = await api.createMerchantPreparation(tenantID, sessionID);
@@ -604,7 +605,7 @@ export function createRuntimeActions(context: RuntimeContext) {
             );
           if (fx.current()) applyMerchantPreparation(created);
           throw new Error(
-            "Đã lấy giá và sản phẩm mới. Nội dung cũ đang hiện lại nhưng chưa lưu, hãy bấm “Lưu bản nháp”.",
+            "Đã lấy thông tin sản phẩm mới. Nội dung cũ đang hiện lại nhưng chưa lưu, hãy bấm “Lưu bản nháp”.",
           );
         }
       },
@@ -612,14 +613,18 @@ export function createRuntimeActions(context: RuntimeContext) {
     );
   }
 
-  // Quiet re-read when the owner moves between steps, so "facts_changed" (a price edited in Products)
-  // shows without a page reload. Only the same script set is replaced, and the binding is left alone.
-  async function reloadMerchantPreparation() {
+  // A quiet step change refreshes the script already on screen. The explicit stale-review reload
+  // can adopt a replacement set. The binding is checked against the script before it counts as ready.
+  async function reloadMerchantPreparation(mode?: "review") {
+    const issued = runAction.capture?.();
     try {
       const fresh = await api.getMerchantPreparation(activeTenantID, selectedStream.id);
-      setMerchantPreparation((current) => (current && current.id === fresh.id ? fresh : current));
+      if (issued?.current?.() === false) return false;
+      if (mode === "review") setMerchantPreparation(fresh);
+      else setMerchantPreparation((current) => (current?.id === fresh.id ? fresh : current));
+      return true;
     } catch {
-      /* Not worth a notice: the next action reads it again. */
+      return false;
     }
   }
 
@@ -661,9 +666,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     for (let attempt = 0; generation.status === "running"; attempt += 1) {
       if (!fx.current()) return generation;
       if (attempt >= SCRIPT_POLL_ATTEMPTS)
-        throw new Error(
-          "AI soạn kịch bản lâu hơn bình thường. Tiến trình vẫn được lưu ở máy chủ; tải lại trang để xem kết quả. Bấm lặp khi tiến trình đang chạy không tạo thêm lượt.",
-        );
+        throw new Error("AI vẫn đang soạn, bấm “Kiểm tra lại” để xem.");
       await new Promise((resolve) => window.setTimeout(resolve, SCRIPT_POLL_MS));
       generation = await api.getMerchantScriptGeneration(tenantID, sessionID);
       if (!fx.current()) return generation;
@@ -697,6 +700,15 @@ export function createRuntimeActions(context: RuntimeContext) {
       "merchant-script-generate",
       "AI soạn kịch bản",
       async (fx) => {
+        const existing = await api
+          .getMerchantScriptGeneration(tenantID, sessionID)
+          .catch((error) => {
+            if (error instanceof ApiError && error.status === 404) return null;
+            throw error;
+          });
+        if (!fx.current()) return;
+        if (existing?.status === "running")
+          return followGeneration(tenantID, sessionID, existing, onProgress, fx);
         if (!hasPreparation) {
           const created = await api.createMerchantPreparation(tenantID, sessionID);
           if (fx.current()) applyMerchantPreparation(created);
@@ -761,7 +773,10 @@ export function createRuntimeActions(context: RuntimeContext) {
             finishPartRepair(scope, requestKey);
             return { needs_intent: true } as const;
           }
-          if (error instanceof ApiError && code !== (error.code || "").toLowerCase()) {
+          if (
+            error instanceof ApiError &&
+            (code === "part_facts_changed" || code !== (error.code || "").toLowerCase())
+          ) {
             finishPartRepair(scope, requestKey);
             if (code === "part_failure_limit") limitReached = true;
             fail(partRepairMessage(code, error.message));
@@ -894,7 +909,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     setMerchantPreparationBinding(null);
     await runAction(
       "merchant-preparation-bind",
-      "Gắn đúng kịch bản đã phê duyệt vào phiên phát",
+      BIND_LABEL,
       () => api.bindMerchantPreparation(activeTenantID, selectedStream.id),
       (receipt) => setMerchantPreparationBinding(receiptForSession(receipt, selectedStream.id)),
     );
@@ -903,7 +918,7 @@ export function createRuntimeActions(context: RuntimeContext) {
   async function openAIRuntimePreview() {
     await runAction(
       "ai-runtime-preview",
-      "Mở màn hình người dẫn AI",
+      "Xem thử hình avatar",
       () => api.mintAIRuntimeMediaSources(activeTenantID, selectedStream.id),
       (result) => setRuntimeMediaSources(result.sources),
     );

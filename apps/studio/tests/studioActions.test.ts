@@ -10,8 +10,10 @@ import { createRunAction } from "../src/features/studio-actions/runAction";
 import { createAnalyticsActions } from "../src/features/studio-actions/analytics";
 import { createRequestGate } from "../src/studio/startupData";
 import { ApiError } from "../src/api";
+import { typedErrorMessage } from "../src/api/helpers";
+import { intakeErrorMessage } from "../src/features/product-intake/adapter";
 import { aiConfigs, aiHosts, streams } from "../src/mockData";
-import type { LiveKitEgress, StreamSession } from "../src/types";
+import type { LiveKitEgress, MerchantPreparation, StreamSession } from "../src/types";
 
 type Context = Parameters<typeof createProjectsActions>[0];
 for (const superseded of [false, true]) {
@@ -75,6 +77,10 @@ for (const superseded of [false, true]) {
 test("switching sessions resumes B's running script while an old A request is pending", async (t) => {
   let scope = "tenant|A";
   let finishA!: (value: any) => void;
+  let startA!: () => void;
+  const startedA = new Promise<void>((resolve) => {
+    startA = resolve;
+  });
   let progressB = 0;
   let readsB = 0;
   let restored: any;
@@ -103,9 +109,11 @@ test("switching sessions resumes B's running script while an old A request is pe
     async () =>
       await new Promise<any>((resolve) => {
         finishA = resolve;
+        startA();
       }),
   );
   t.mock.method(api, "getMerchantScriptGeneration", async (_tenant, session) => {
+    if (session === "A") return { status: "idle", products: [] } as any;
     assert.equal(session, "B");
     return { status: ++readsB === 1 ? "running" : "succeeded", products: [] } as any;
   });
@@ -124,6 +132,7 @@ test("switching sessions resumes B's running script while an old A request is pe
     }),
   );
   const generatingA = actionsA.generateMerchantScript(true, noop);
+  await startedA;
   scope = "tenant|B";
   const actionsB = createRuntimeActions(
     runtimeContext({
@@ -167,16 +176,23 @@ for (const gap of ["generation-read", "preparation-read", "running-read"] as con
     let busy: string | null = null;
     let restored: unknown;
     let progress = 0;
+    let generationReads = 0;
     let preparationStarted!: () => void;
+    let generationStarted!: () => void;
+    const enteredGeneration = new Promise<void>((resolve) => {
+      generationStarted = resolve;
+    });
     const enteredPreparation = new Promise<void>((resolve) => {
       preparationStarted = resolve;
     });
     t.mock.method(api, "getMerchantScriptGeneration", async () =>
-      gap === "preparation-read"
-        ? ({ status: "succeeded", products: [] } as any)
-        : await new Promise<any>((resolve) => {
-            finishRead = resolve;
-          }),
+      ++generationReads > 1
+        ? ({ status: "idle", products: [] } as any)
+        : gap === "preparation-read"
+          ? ({ status: "succeeded", products: [] } as any)
+          : await new Promise<any>((resolve) => {
+              finishRead = resolve;
+            }),
     );
     t.mock.method(api, "getMerchantPreparation", async () => {
       preparationStarted();
@@ -192,6 +208,7 @@ for (const gap of ["generation-read", "preparation-read", "running-read"] as con
       async () =>
         await new Promise<any>((resolve) => {
           finishStart = resolve;
+          generationStarted();
         }),
     );
     const noop = () => {};
@@ -218,6 +235,7 @@ for (const gap of ["generation-read", "preparation-read", "running-read"] as con
     });
     if (gap === "preparation-read") await enteredPreparation;
     const generation = actions.generateMerchantScript(true, noop);
+    await enteredGeneration;
     assert.equal(busy, "merchant-script-generate");
     finishRead(
       gap === "preparation-read"
@@ -326,6 +344,107 @@ test("resume restores a completed script without creating or generating it again
   assert.equal(restored, preparation);
   assert.equal(create.mock.callCount(), 0);
   assert.equal(generate.mock.callCount(), 0);
+});
+
+test("a generate click follows the server's running job even before the screen has progress", async (t) => {
+  const originalWindow = globalThis.window;
+  globalThis.window = {
+    setTimeout: (callback: () => void) => {
+      callback();
+      return 0;
+    },
+  } as any;
+  t.after(() => {
+    globalThis.window = originalWindow;
+  });
+  let reads = 0;
+  t.mock.method(
+    api,
+    "getMerchantScriptGeneration",
+    async () => ({ status: ++reads === 1 ? "running" : "succeeded", products: [] }) as any,
+  );
+  t.mock.method(api, "getMerchantPreparation", async () => ({ id: "existing-set" }) as any);
+  const create = t.mock.method(api, "createMerchantPreparation", async () => {
+    assert.fail("must reuse the existing preparation");
+  });
+  const generate = t.mock.method(api, "startMerchantScriptGeneration", async () => {
+    assert.fail("must follow the running job");
+  });
+  const progress: string[] = [];
+  const noop = () => {};
+  const runtime = createRuntimeActions(
+    runtimeContext({
+      runAction: createRunAction({
+        setBusyAction: noop,
+        setToast: noop,
+        addActivity: noop,
+        setConnection: noop,
+      }),
+    }),
+  );
+  assert.equal(
+    await runtime.generateMerchantScript(false, ({ status }) => {
+      progress.push(status);
+    }),
+    true,
+  );
+  assert.deepEqual(progress, ["running", "succeeded"]);
+  assert.equal(create.mock.callCount(), 0);
+  assert.equal(generate.mock.callCount(), 0);
+});
+
+test("quiet reload refreshes the current set and explicit review reload can replace it", async (t) => {
+  const initial = { id: "current-set" } as any;
+  const updated = { ...initial, facts_changed: true };
+  const replacement = { id: "replacement-set" } as any;
+  let current: MerchantPreparation | null = null;
+  let fresh = updated;
+  t.mock.method(api, "getMerchantPreparation", async () => fresh);
+  const runtime = createRuntimeActions(
+    runtimeContext({
+      setMerchantPreparation: (preparation) => {
+        current = typeof preparation === "function" ? preparation(current) : preparation;
+      },
+    }),
+  );
+  await runtime.reloadMerchantPreparation();
+  assert.equal(current, null);
+  current = initial;
+  await runtime.reloadMerchantPreparation();
+  assert.equal(current, updated);
+  fresh = replacement;
+  await runtime.reloadMerchantPreparation();
+  assert.equal(current, updated);
+  assert.equal(await runtime.reloadMerchantPreparation("review"), true);
+  assert.equal(current, replacement);
+});
+
+test("product writes and intake explain the same PRODUCT_IN_USE lock", () => {
+  const error = new ApiError("Product in use", "PRODUCT_IN_USE", 409);
+  assert.equal(typedErrorMessage(error.code), intakeErrorMessage(error));
+});
+
+test("preparation shows the server's reason when the picked products are no longer sellable", async (t) => {
+  const message = "Chỉ còn sản phẩm nháp trong danh sách.";
+  t.mock.method(api, "createMerchantPreparation", async () => {
+    throw new ApiError(message, "NO_SELLABLE_PRODUCTS", 400);
+  });
+  const noop = () => {};
+  let toast = "";
+  const runtime = createRuntimeActions(
+    runtimeContext({
+      runAction: createRunAction({
+        setBusyAction: noop,
+        setToast: (value) => {
+          toast = value;
+        },
+        addActivity: noop,
+        setConnection: noop,
+      }),
+    }),
+  );
+  await runtime.createMerchantPreparation();
+  assert.ok(toast.endsWith(message));
 });
 
 test("Studio rejects going live without a selected destination before any API write", async (t) => {

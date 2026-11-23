@@ -162,6 +162,8 @@ server.stderr.on("data", (x) => (log += x));
           JSON.parse(await page.getByLabel("Thao tác kịch bản").textContent());
         const reviewButton = () =>
           page.getByRole("button", { name: "Kiểm tra và duyệt", exact: true });
+        // One main button at a time: "Lưu bản nháp" while there are unsaved edits, then the review.
+        const saveButton = () => page.getByRole("button", { name: "Lưu bản nháp", exact: true });
         const openReview = async (mode) => {
           // Earlier steps may leave an unused once("dialog") handler; it must not answer this flow's confirm.
           page.removeAllListeners("dialog");
@@ -244,14 +246,21 @@ server.stderr.on("data", (x) => (log += x));
           true,
         );
         await page.locator("textarea").first().fill("Nội dung đã sửa");
-        // Two synchronous clicks must still make a single save/check/approve sequence.
+        assert.equal(
+          await reviewButton().count(),
+          0,
+          "only the save button while edits are unsaved",
+        );
+        await saveButton().click();
+        await reviewButton().waitFor();
+        // Two synchronous clicks must still make a single check/approve sequence.
         await reviewButton().evaluate((button) => {
           button.click();
           button.click();
         });
         await page.getByText("Đã duyệt xong", { exact: true }).waitFor();
         assert.deepEqual(await reviewCalls(), ["save", "check", "approve:a,b:checked-a,checked-b"]);
-        assert.equal(await reviewButton().isDisabled(), true);
+        assert.equal(await reviewButton().count(), 0);
 
         for (const accept of [false, true]) {
           await openReview("partial");
@@ -290,6 +299,20 @@ server.stderr.on("data", (x) => (log += x));
         for (const mode of ["save-fail", "check-fail", "none", "warnings-only", "blocked"]) {
           await openReview(mode);
           await page.locator("textarea").first().fill("Bản chỉnh sửa cần giữ");
+          assert.equal(await reviewButton().count(), 0);
+          await saveButton().click();
+          if (mode === "save-fail") {
+            await page.waitForFunction(() =>
+              document.querySelector("output").textContent.includes("save"),
+            );
+            assert.deepEqual(await reviewCalls(), ["save"]);
+            assert.equal(
+              await page.locator("textarea").first().inputValue(),
+              "Bản chỉnh sửa cần giữ",
+            );
+            assert.equal(await saveButton().isDisabled(), false, "a failed save can be retried");
+            continue;
+          }
           await reviewButton().click();
           await page.waitForFunction(
             () =>
@@ -299,17 +322,17 @@ server.stderr.on("data", (x) => (log += x));
           );
           assert.deepEqual(
             await reviewCalls(),
-            mode === "save-fail" ? ["save"] : ["save", "check"],
+            mode === "blocked" ? ["save", "check", "reload"] : ["save", "check"],
           );
           assert.equal(
             await page.locator("textarea").first().inputValue(),
             "Bản chỉnh sửa cần giữ",
           );
           const expectedNotice =
-            mode === "save-fail" || mode === "check-fail"
+            mode === "check-fail"
               ? "Chưa kiểm tra được. Thử lại sau ít phút."
               : mode === "blocked"
-                ? "Kịch bản vừa thay đổi. Tải lại trang rồi thử lại."
+                ? "Kịch bản vừa thay đổi. Đã tải bản mới nhất, hãy đọc lại rồi bấm “Kiểm tra và duyệt”."
                 : noApprovalText;
           await page.getByRole("status").filter({ hasText: expectedNotice }).waitFor();
           if (mode === "none" || mode === "warnings-only") {
@@ -334,6 +357,7 @@ server.stderr.on("data", (x) => (log += x));
           }
           await page.locator("textarea").first().fill("Tiếp tục sửa nội dung");
           assert.equal(await page.getByText(expectedNotice, { exact: true }).count(), 0);
+          await saveButton().click();
           await reviewButton().click();
           await page.getByRole("status").filter({ hasText: expectedNotice }).waitFor();
           await page.getByRole("button", { name: "Thêm phần", exact: true }).first().click();

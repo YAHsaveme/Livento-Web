@@ -81,6 +81,11 @@ function Fixture() {
         onRegeneratePart={async () => null}
         onCancelGenerate={noop}
         onResume={noop}
+        onReload={async () => {
+          record("reload");
+          setPreparation(structuredClone(saved.current));
+          return true;
+        }}
         onSaveDrafts={async (drafts) => {
           record("save");
           if (mode === "save-fail") return false;

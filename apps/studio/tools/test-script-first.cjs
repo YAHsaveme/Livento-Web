@@ -26,16 +26,31 @@ const tenant = data.workspaces[0].id;
 const platform = fx.platform || 'facebook';
 let current = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform, platform_account_id:'page-1', platform_connection_id: platform==='facebook'&&!fx.noPage?'conn-1':undefined, status: fx.status||'draft', metadata:{ai_host_ids:[data.aiHosts[0].id], studio_canvas_format:'portrait', ...(platform==='tiktok'?{broadcast_destination_ids:['d1']}:{})}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
 const productNames=['Áo sơ mi cotton tay dài Livento Classic','Giày sneaker trắng basic nữ đế cao'];
-const products=productNames.map((name,i)=>({id:'p'+i,tenant_id:tenant,name,status:'active',price_vnd:150000+i*1000,stock:5,approved_claims:25,pending_claims:0,claims:[]}));
+const products=productNames.map((name,i)=>({id:'p'+i,tenant_id:tenant,name,status:fx.productStatus||'active',price_vnd:150000+i*1000,stock:fx.productStatus==='out_of_stock'?0:5,approved_claims:fx.noInfo?0:25,pending_claims:0,claims:[]}));
 const item=(state)=>({state,current_version_id:'v1',approved_version_id:state==='APPROVED'?'v1':undefined,current_version:{id:'v1',display_text:'Xin chào cả nhà.',spoken_text:'Xin chào cả nhà.'}});
 const makePrep=(state)=>({id:'set-1',product_ids:['p0','p1'],items:{p0:item(state),p1:item(state)},merchant_scope:{tenant_id:tenant,business_session_id:'s-1',fact_source:'fixture',product_facts_version:'f1',promotion_version:'x'}});
 let preparation = fx.script==='approved' ? makePrep('APPROVED') : null;
+if(fx.script==='mixed'){
+  preparation=makePrep('DRAFT');
+  preparation.items.p0=item(fx.existingState||'DRAFT');
+  preparation.items.p0.current_version.display_text='Lời giới thiệu đã lưu.';
+  preparation.items.p1={state:fx.blankState||'EMPTY'};
+}
+if(fx.script==='placeholder'){
+  preparation=makePrep('DRAFT');
+  preparation.items.p1.current_version.display_text='<Phần này chưa soạn được: thiếu chi tiết>';
+}
 let runtime = null;
 const calls = window.fixtureCalls = [];
 const bindingFor=()=>({generation:'g1',runtime_session_id:'rt-1',script_set_id:'set-1',approved_versions:{p0:'v1',p1:'v1'}});
 for (const name of Object.keys(api)) if(typeof api[name]==='function') api[name]=async()=>{throw new Error('Unconfigured fixture: '+name)};
 const mocks={listWorkspaces:data.workspaces,listMembers:[{...data.members[0],user_id:'owner-test',role:'owner'}],listAIHosts:data.aiHosts,listAIConfigs:data.aiConfigs,listModerationQueue:{items:[]},getBudgetSummary:data.budgetSummary,listPlatformIntegrations:{items:[]},listInvitations:[],getAIRuntimeHealth:{ok:true},listAIRuntimeAvatars:[],listAvatarCatalog:[{id:'av-1',slug:'av-1',display_name:'Trúc Ly Thử',gender:'female',language:'vi',sample_line:'Xin chào',tier:'standard',eligible:true,suggested_voice_id:'vo-1'}],listLiveKitEgress:[],listBroadcastDestinations:[{id:'d1',tenant_id:tenant,platform:'tiktok',name:'Kênh chính',status:'active'}],listCommentRelayGrants:[],getLiveAvatarHealth:null,getLiveAvatarSession:null,listStudioMedia:[],listSessionAssets:[],listTTSVoiceProfiles:[],getProduct:products[0],listProducts:products,getSessionProducts:{session_id:'s-1',product_ids:products.map(p=>p.id),locked:false},getMerchantScriptGeneration:{status:'idle',products:[]},getFacebookLiveBinding:null,getAIRuntimeExecution:null};
 for(const [name,result] of Object.entries(mocks)) api[name]=async()=>result;
+let productLoads=0;
+if(fx.retryProducts) api.listProducts=async()=>{
+  if(++productLoads===1) throw new Error('Chưa tải được sản phẩm');
+  return products;
+};
 api.listStreams=async()=>[current];
 api.getStream=async()=>current;
 api.updateStream=async(_t,_i,body)=>{calls.push('save');current={...current,...body};return current};
@@ -61,7 +76,12 @@ api.transitionStream=async(_t,_i,action)=>{
 };
 api.bindMerchantPreparation=async()=>{calls.push('bind');runtime={...runtime,metadata:{...runtime.metadata,merchant_binding:bindingFor()}};current={...current,status:'ready'};return {ok:true,session_id:'rt-1',binding:{script_set_id:'set-1',products:[]}}};
 api.createMerchantPreparation=async()=>{calls.push('create-script');preparation=makePrep('DRAFT');return preparation};
-api.startMerchantScriptGeneration=async()=>{calls.push('generate');preparation=makePrep('DRAFT');return {status:'succeeded',total:2,done:2,products:[]}};
+api.startMerchantScriptGeneration=async()=>{
+  calls.push('generate');
+  if(fx.script==='mixed') preparation.items.p1=item('DRAFT');
+  else preparation=makePrep('DRAFT');
+  return {status:'succeeded',total:2,done:2,products:[]};
+};
 api.saveMerchantPreparationDrafts=async()=>preparation;
 api.submitMerchantPreparation=async()=>{calls.push('review');preparation=makePrep('REVIEWABLE');return preparation};
 api.approveMerchantPreparation=async()=>{calls.push('approve');preparation=makePrep('APPROVED');return preparation};
@@ -189,6 +209,100 @@ test("the write-script button is held until the product list is saved and non-em
   await context.close();
 });
 
+test("a list with no products on sale explains why create and generate are disabled", async () => {
+  const { context, page } = await open({ productStatus: "draft" });
+  await page
+    .getByText(/Chưa có sản phẩm đang bán trong danh sách.*Đang bán hoặc Hết hàng/)
+    .first()
+    .waitFor();
+  assert.equal(await button(page, "AI soạn kịch bản").isDisabled(), true);
+  assert.equal(await button(page, "Tôi tự viết kịch bản").isDisabled(), true);
+  assert.deepEqual(await calls(page), []);
+  await context.close();
+});
+
+test("out-of-stock products without approved claims allow preparation and generation", async () => {
+  const { context, page } = await open({ productStatus: "out_of_stock", noInfo: true });
+  await button(page, "Tôi tự viết kịch bản").and(page.locator(":enabled")).waitFor();
+  await button(page, "AI soạn kịch bản").click();
+  await button(page, "Kiểm tra và duyệt").waitFor();
+  assert.deepEqual(await calls(page), ["create-script", "generate"]);
+  await context.close();
+});
+
+test("a product load failure can be retried in the editor", async () => {
+  const { context, page } = await open({ retryProducts: true });
+  await page
+    .getByRole("region", { name: "Sản phẩm của phiên" })
+    .getByRole("button", { name: "Thử lại", exact: true })
+    .click();
+  await page.getByText("Sản phẩm giới thiệu (2)", { exact: true }).waitFor();
+  await context.close();
+});
+
+test("out-of-stock products count as sellable and generation fills an EMPTY product without a prompt", async () => {
+  const { context, page } = await open({
+    script: "mixed",
+    productStatus: "out_of_stock",
+    noInfo: true,
+  });
+  const dialogs = [];
+  page.on("dialog", async (dialog) => {
+    dialogs.push(dialog.message());
+    await dialog.accept();
+  });
+  await page
+    .getByText("2 sản phẩm chưa có thông tin, người dẫn AI chỉ nói được tên và giá.", {
+      exact: false,
+    })
+    .first()
+    .waitFor();
+  await button(page, "AI soạn cho 1 sản phẩm còn trống").click();
+  await page
+    .getByRole("region", { name: "Soạn kịch bản cho Người dẫn AI" })
+    .getByRole("button", { name: "Kiểm tra và duyệt" })
+    .waitFor();
+  assert.equal(
+    await page.locator(".merchant-script textarea").first().inputValue(),
+    "Lời giới thiệu đã lưu.",
+  );
+  assert.deepEqual(await calls(page), ["generate"]);
+  assert.deepEqual(dialogs, []);
+  await context.close();
+});
+
+test("a blank product that failed generation requires rewrite-all confirmation", async () => {
+  const { context, page } = await open({ script: "mixed", blankState: "FAILED" });
+  const [dialog] = await Promise.all([
+    page.waitForEvent("dialog").then(async (dialog) => {
+      await dialog.dismiss();
+      return dialog;
+    }),
+    button(page, "AI soạn kịch bản").click(),
+  ]);
+  assert.match(dialog.message(), /viết lại toàn bộ/);
+  assert.deepEqual(await calls(page), []);
+  await context.close();
+});
+
+test("one approved product hides the Generate footer and leaves the blank product for manual writing", async () => {
+  const { context, page } = await open({ script: "mixed", existingState: "APPROVED" });
+  await page.getByText(/Có sản phẩm chưa có lời. Hãy tự viết vào ô trống/).waitFor();
+  assert.equal(await page.getByRole("button", { name: /^AI soạn/ }).count(), 0);
+  assert.deepEqual(await calls(page), []);
+  await context.close();
+});
+
+test("unfinished parts hold the script approval and explain how to proceed", async () => {
+  const { context, page } = await open({ script: "placeholder" });
+  await page
+    .getByText("Còn phần chưa soạn được, hãy sửa hoặc xóa phần đó.", { exact: true })
+    .waitFor();
+  assert.equal(await button(page, "Kiểm tra và duyệt").isDisabled(), true);
+  assert.deepEqual(await calls(page), []);
+  await context.close();
+});
+
 test("connecting runs the check, the Live binding, the start and nothing twice", async () => {
   const { context, page } = await connectFromApprovedScript({});
   await button(page, "Kiểm tra lại").waitFor();
@@ -231,7 +345,7 @@ test("a failing check shows its message and starts nothing", async () => {
 test("changed product facts explain what to redo and go back to the script step", async () => {
   const { context, page } = await connectFromApprovedScript({ check: "facts" });
   await page
-    .getByText("Sản phẩm, giá hoặc khuyến mãi đã đổi sau khi soạn kịch bản", { exact: false })
+    .getByText("Giá, khuyến mãi, thông tin hoặc danh sách sản phẩm đã đổi.", { exact: false })
     .first()
     .waitFor();
   await button(page, "Quay lại bước Nội dung").click();
@@ -241,8 +355,8 @@ test("changed product facts explain what to redo and go back to the script step"
 
 test("a server that does not bind in time offers the manual bind and then finishes", async () => {
   const { context, page } = await connectFromApprovedScript({ bind: "slow" });
-  await button(page, "Gắn kịch bản").waitFor({ timeout: 90000 });
-  await button(page, "Gắn kịch bản").click();
+  await button(page, "Đưa kịch bản vào phiên live").waitFor({ timeout: 90000 });
+  await button(page, "Đưa kịch bản vào phiên live").click();
   await button(page, "Kiểm tra lại").waitFor();
   await context.close();
 });

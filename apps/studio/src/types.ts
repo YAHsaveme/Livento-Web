@@ -1345,6 +1345,7 @@ export interface ProductClaim {
   product_id: string;
   claim_type: string;
   claim_text: string;
+  flags?: string[];
   status: ProductClaimStatus;
   created_at: string;
   updated_at: string;

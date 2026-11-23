@@ -42,6 +42,9 @@ export function createProductIntakeApi(transport: ApiTransport) {
         created: Array.isArray(raw?.created) ? raw.created : [],
         skipped_duplicates:
           typeof raw?.skipped_duplicates === "number" ? raw.skipped_duplicates : 0,
+        warnings: Array.isArray(raw?.warnings)
+          ? raw.warnings.filter((w): w is string => typeof w === "string" && w.trim() !== "")
+          : [],
       };
     },
   };

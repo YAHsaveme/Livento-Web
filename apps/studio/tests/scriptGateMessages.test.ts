@@ -64,7 +64,7 @@ test("a part that is too long says so plainly and offers the way out", () => {
 test("the too-long message also fits text the owner wrote: no AI claim, no hard-coded seconds", () => {
   assert.doesNotMatch(
     scriptGateMessage("SPEECH_DURATION_SEGMENT"),
-    /AI không viết được|thông tin gốc|\d+ giây/,
+    /AI không viết được|lấy nguyên từ thông tin sản phẩm|\d+ giây/,
   );
 });
 
