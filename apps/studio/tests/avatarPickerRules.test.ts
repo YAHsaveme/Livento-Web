@@ -3,8 +3,11 @@ import { test } from "node:test";
 import { parseAvatarCatalog } from "../src/api/avatarCatalog.ts";
 import {
   castHasDistinctAvatars,
+  defaultVoiceLabel,
   effectiveChoices,
+  suggestedVoiceName,
   takenByOthers,
+  voiceLabel,
 } from "../src/features/avatar-picker/logic.ts";
 
 const catalog = parseAvatarCatalog({
@@ -73,4 +76,30 @@ test("changing the look keeps the chosen voice in one update, or takes the sugge
   assert.equal(needsVoiceQuestion({ avatar_catalog_id: "a", voice_id: "Khác" }, a, b), true);
   assert.equal(needsVoiceQuestion({ avatar_catalog_id: "a", voice_id: "Trúc Ly" }, a, b), false);
   assert.equal(needsVoiceQuestion({ avatar_catalog_id: "a", voice_id: "" }, a, b), false);
+});
+
+// A shop owner is shown the name of the suggested voice, never its internal id.
+const voices = [
+  { id: "vo-1", name: "Giọng Hà Nội nữ" },
+  { id: "vo-2", name: "Giọng Sài Gòn nam" },
+];
+
+test("a suggested voice is shown by its name", () => {
+  assert.equal(suggestedVoiceName("vo-2", voices), "Giọng Sài Gòn nam");
+});
+
+test("a suggested voice the list does not know has no name to show", () => {
+  assert.equal(suggestedVoiceName("vo-9", voices), null);
+});
+
+test("no suggested voice or an empty list has no name either", () => {
+  assert.equal(suggestedVoiceName(undefined, voices), null);
+  assert.equal(suggestedVoiceName("", voices), null);
+  assert.equal(suggestedVoiceName("vo-1", []), null);
+});
+
+test("a voice is labelled by name, by id when unknown, and by the default when empty", () => {
+  assert.equal(voiceLabel("vo-1", voices), "Giọng Hà Nội nữ");
+  assert.equal(voiceLabel("vo-9", voices), "vo-9");
+  assert.equal(voiceLabel("", voices), defaultVoiceLabel);
 });

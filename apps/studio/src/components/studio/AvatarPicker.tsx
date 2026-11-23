@@ -5,8 +5,9 @@ import {
   customAvatarLabel,
   lockedReasonText,
   nextAvatarIndex,
+  suggestedVoiceName,
 } from "../../features/avatar-picker/logic";
-import type { AvatarCatalogItem } from "../../types";
+import type { AvatarCatalogItem, TTSVoice } from "../../types";
 
 /** A catalog row plus a UI-only note shown when the card cannot be chosen (e.g. used by another host). */
 export type PickerItem = AvatarCatalogItem & { note?: string };
@@ -36,6 +37,7 @@ export function AvatarPicker({
   label,
   items,
   byokAllowed,
+  voices = [],
   value,
   disabled,
   onChange,
@@ -43,12 +45,15 @@ export function AvatarPicker({
   idPrefix: string;
   label: string;
   items: PickerItem[];
+  /** Voice list, to show a card's suggested voice by name; without it no voice is named on the card. */
+  voices?: TTSVoice[];
   /** false = no paid plan: tenant BYOK avatars get a "needs paid plan" note. */
   byokAllowed?: boolean;
   value: string;
   disabled?: boolean;
   onChange: (item: AvatarCatalogItem) => void;
 }) {
+  const suggestedVoice = (item: PickerItem) => suggestedVoiceName(item.suggested_voice_id, voices);
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   // The selected card is the tab stop even if it became locked (a saved choice), so keyboard users can reach it.
   const selectedIndex = items.findIndex((item) => item.id === value);
@@ -114,7 +119,7 @@ export function AvatarPicker({
               )}
               <span className="avatar-card__meta">
                 {item.gender === "female" ? "Nữ" : item.gender === "male" ? "Nam" : item.gender}
-                {item.suggested_voice_id ? ` · Giọng gợi ý: ${item.suggested_voice_id}` : ""}
+                {suggestedVoice(item) ? ` · Giọng gợi ý: ${suggestedVoice(item)}` : ""}
               </span>
               <small className="avatar-card__sample">Câu mẫu</small>
               <q>{item.sample_line}</q>

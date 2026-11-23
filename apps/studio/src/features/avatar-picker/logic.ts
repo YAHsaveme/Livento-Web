@@ -62,6 +62,16 @@ export interface VoiceOption {
 
 export const defaultVoiceLabel = "Giọng mặc định của người dẫn";
 
+/** The name of a suggested voice, or null when the list does not know it (an internal id is not shown to a shop owner). */
+export function suggestedVoiceName(id: string | undefined, voices: TTSVoice[]): string | null {
+  return (id && voices.find((voice) => voice.id === id)?.name) || null;
+}
+
+/** A voice as the shop owner reads it: its name, its id if the list does not know it, the default when none is set. */
+export function voiceLabel(id: string, voices: TTSVoice[]): string {
+  return id ? (suggestedVoiceName(id, voices) ?? id) : defaultVoiceLabel;
+}
+
 /**
  * Select options. The first one ("") clears the per-session voice so the cast omits voice_id and the API falls back
  * (KOL config voice, then the avatar's suggestion). A current voice missing from the list stays selectable.

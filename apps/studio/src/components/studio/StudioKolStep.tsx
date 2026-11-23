@@ -8,6 +8,8 @@ import {
   voiceOptions,
   defaultVoiceLabel,
   needsVoiceQuestion,
+  suggestedVoiceName,
+  voiceLabel as voiceNameFor,
   type AvatarChoices,
 } from "../../features/avatar-picker/logic";
 import { previewLine } from "../../features/avatar-picker/voicePreview";
@@ -173,8 +175,7 @@ export function StudioKolStep({
           });
           const known = avatarCatalog.find((item) => item.id === chosen?.avatar_catalog_id);
           const voices = ttsVoices.available ? ttsVoices.voices : [];
-          const voiceLabel = (id: string) =>
-            id ? (voices.find((voice) => voice.id === id)?.name ?? id) : defaultVoiceLabel;
+          const voiceLabel = (id: string) => voiceNameFor(id, voices);
           const pendingItem = pending?.hostID === hostID ? pending.item : null;
           // Changing the look keeps a voice the shop chose on purpose unless the shop says otherwise.
           function pickAvatar(item: AvatarCatalogItem) {
@@ -241,6 +242,7 @@ export function StudioKolStep({
                   idPrefix={`studio-avatar-${hostID}`}
                   label={`Diện mạo của ${host.name}`}
                   items={items}
+                  voices={voices}
                   byokAllowed={byokAllowed}
                   value={chosen?.avatar_catalog_id ?? ""}
                   disabled={!canOperate || busy}
@@ -254,7 +256,9 @@ export function StudioKolStep({
                   aria-label="Giọng nói khi đổi diện mạo"
                 >
                   <p>
-                    Diện mạo {pendingItem.display_name} gợi ý giọng {pendingItem.suggested_voice_id}
+                    Diện mạo {pendingItem.display_name} gợi ý giọng{" "}
+                    {suggestedVoiceName(pendingItem.suggested_voice_id, voices) ??
+                      pendingItem.suggested_voice_id}
                     .
                   </p>
                   <button
@@ -305,7 +309,11 @@ export function StudioKolStep({
                         />
                       )}
                       {known?.suggested_voice_id && (
-                        <small>Giọng gợi ý: {known.suggested_voice_id}</small>
+                        <small>
+                          Giọng gợi ý:{" "}
+                          {suggestedVoiceName(known.suggested_voice_id, voices) ??
+                            known.suggested_voice_id}
+                        </small>
                       )}
                     </>
                   ) : (
