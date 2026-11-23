@@ -379,3 +379,41 @@ test("an answer that arrives after the voice was changed is ignored", async () =
   assert.equal(result.label, "Nghe thử");
   assert.equal(result.messages, 0);
 });
+
+// The summary line, the voice-change question and the suggestion line never carry a voice id --------
+
+test("without a voice list the host summary line has no voice id", async () => {
+  const summary = await withStep("none", "phone", (page) =>
+    page.locator(".studio-host-oneline").innerText(),
+  );
+  assert.doesNotMatch(summary, /vo-\d/);
+  assert.match(summary, /Giọng gợi ý của diện mạo/);
+});
+
+test("a voice the shop chose that the list is missing is described as theirs in the summary", async () => {
+  const summary = await withStep("none-custom", "desktop", (page) =>
+    page.locator(".studio-host-oneline").innerText(),
+  );
+  assert.doesNotMatch(summary, /vo-\d/);
+  assert.match(summary, /Giọng bạn đã chọn trước đó/);
+});
+
+test("with a voice list the summary names the voice", async () => {
+  const summary = await withStep("known", "desktop", (page) =>
+    page.locator(".studio-host-oneline").innerText(),
+  );
+  assert.match(summary, /Giọng Hà Nội nữ/);
+  assert.doesNotMatch(summary, /vo-\d/);
+});
+
+test("the voice-change question does not show the id of a suggested voice the list does not know", async () => {
+  const question = await withStep("custom", "desktop", async (page) => {
+    await openPicker(page);
+    await page.getByRole("radio", { name: /Diện mạo Ba/ }).click();
+    const ask = page.getByRole("group", { name: "Giọng nói khi đổi diện mạo" });
+    await ask.waitFor();
+    return ask.innerText();
+  });
+  assert.doesNotMatch(question, /vo-chua-biet|vo-\d/);
+  assert.match(question, /Diện mạo Ba/);
+});

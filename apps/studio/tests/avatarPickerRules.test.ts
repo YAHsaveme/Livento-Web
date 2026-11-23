@@ -11,6 +11,7 @@ import {
   takenByOthers,
   voiceInUseLabel,
   voiceLabel,
+  voiceSummaryLabel,
 } from "../src/features/avatar-picker/logic.ts";
 
 const catalog = parseAvatarCatalog({
@@ -212,4 +213,26 @@ test("a look that is not in the catalog any more gives no image", () => {
     hostPreviewImage([{ ai_host_id: "h1", position: 1, avatar_catalog_id: "gone" }], "h1", looks),
     undefined,
   );
+});
+
+// The one-line summary of the host step is a whole phrase and never carries a voice id.
+test("the summary names a known voice", () => {
+  assert.equal(voiceSummaryLabel("vo-1", voices, "vo-2"), "Giọng Hà Nội nữ");
+});
+
+test("the summary does not repeat the word Giọng, and adds it to a plain name", () => {
+  assert.equal(
+    voiceSummaryLabel("vo-3", [{ id: "vo-3", name: "Minh Anh" }], undefined),
+    "Giọng Minh Anh",
+  );
+});
+
+test("the summary of an unknown voice says where it came from, not its id", () => {
+  assert.equal(voiceSummaryLabel("vo-1", [], "vo-1"), "Giọng gợi ý của diện mạo");
+  assert.equal(voiceSummaryLabel("vo-9", voices, "vo-1"), "Giọng bạn đã chọn trước đó");
+  assert.equal(voiceSummaryLabel("vo-9", [], undefined), "Giọng bạn đã chọn trước đó");
+});
+
+test("the summary of no voice is the default voice", () => {
+  assert.equal(voiceSummaryLabel("", voices, "vo-1"), defaultVoiceLabel);
 });

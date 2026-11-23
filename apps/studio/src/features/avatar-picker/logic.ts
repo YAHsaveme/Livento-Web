@@ -73,6 +73,18 @@ export function voiceInUseLabel(id: string, suggestedID: string | undefined): st
   return id === suggestedID ? "giọng gợi ý của diện mạo" : "giọng bạn đã chọn trước đó";
 }
 
+/** The voice in the host summary, as a whole phrase: its name, else where it came from, never its id. */
+export function voiceSummaryLabel(
+  id: string,
+  voices: TTSVoice[],
+  suggestedID: string | undefined,
+): string {
+  if (!id) return defaultVoiceLabel;
+  const name = suggestedVoiceName(id, voices);
+  if (name) return /^giọng/i.test(name) ? name : `Giọng ${name}`;
+  return id === suggestedID ? "Giọng gợi ý của diện mạo" : "Giọng bạn đã chọn trước đó";
+}
+
 /** A voice as the shop owner reads it: its name, its id if the list does not know it, the default when none is set. */
 export function voiceLabel(id: string, voices: TTSVoice[]): string {
   return id ? (suggestedVoiceName(id, voices) ?? id) : defaultVoiceLabel;

@@ -10,7 +10,7 @@ import {
   needsVoiceQuestion,
   suggestedVoiceName,
   voiceInUseLabel,
-  voiceLabel as voiceNameFor,
+  voiceSummaryLabel,
   type AvatarChoices,
 } from "../../features/avatar-picker/logic";
 import { previewLine } from "../../features/avatar-picker/voicePreview";
@@ -188,7 +188,6 @@ export function StudioKolStep({
           });
           const known = avatarCatalog.find((item) => item.id === chosen?.avatar_catalog_id);
           const voices = ttsVoices.available ? ttsVoices.voices : [];
-          const voiceLabel = (id: string) => voiceNameFor(id, voices);
           const pendingItem = pending?.hostID === hostID ? pending.item : null;
           // Changing the look keeps a voice the shop chose on purpose unless the shop says otherwise.
           function pickAvatar(item: AvatarCatalogItem) {
@@ -240,7 +239,8 @@ export function StudioKolStep({
               </div>
               {known && chosen && (
                 <p className="studio-host-oneline">
-                  {host.name} · Diện mạo {known.display_name} · Giọng {voiceLabel(chosen.voice_id)}
+                  {host.name} · Diện mạo {known.display_name} ·{" "}
+                  {voiceSummaryLabel(chosen.voice_id, voices, known.suggested_voice_id)}
                 </p>
               )}
               {!known && chosen && (
@@ -269,10 +269,9 @@ export function StudioKolStep({
                   aria-label="Giọng nói khi đổi diện mạo"
                 >
                   <p>
-                    Diện mạo {pendingItem.display_name} gợi ý giọng{" "}
-                    {suggestedVoiceName(pendingItem.suggested_voice_id, voices) ??
-                      pendingItem.suggested_voice_id}
-                    .
+                    {suggestedVoiceName(pendingItem.suggested_voice_id, voices)
+                      ? `Diện mạo ${pendingItem.display_name} gợi ý giọng ${suggestedVoiceName(pendingItem.suggested_voice_id, voices)}.`
+                      : `Diện mạo ${pendingItem.display_name} có giọng gợi ý riêng.`}
                   </p>
                   <button
                     type="button"
@@ -321,11 +320,9 @@ export function StudioKolStep({
                           onPreview={onPreviewVoice}
                         />
                       )}
-                      {known?.suggested_voice_id && (
+                      {suggestedVoiceName(known?.suggested_voice_id, voices) && (
                         <small>
-                          Giọng gợi ý:{" "}
-                          {suggestedVoiceName(known.suggested_voice_id, voices) ??
-                            known.suggested_voice_id}
+                          Giọng gợi ý: {suggestedVoiceName(known?.suggested_voice_id, voices)}
                         </small>
                       )}
                     </>

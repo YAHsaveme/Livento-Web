@@ -122,7 +122,11 @@ async function recover(page, platform, button) {
     // Facebook refuses /duplicate: no request, creation flow with cast, avatar and voice kept.
     await page.getByText("Bước 1 / 3", { exact: true }).waitFor({ timeout: 10000 });
     assert.deepEqual(await page.evaluate(() => window.fixtureCalls), []);
-    await page.getByText(/Diện mạo Trúc Ly Thử · Giọng vo-1/).waitFor({ timeout: 10000 });
+    // The voice list is not loaded in this fixture: the summary says where the voice came from and
+    // never shows its id ("vo-1").
+    const summary = page.getByText(/Diện mạo Trúc Ly Thử · Giọng gợi ý của diện mạo/);
+    await summary.waitFor({ timeout: 10000 });
+    assert.doesNotMatch(await summary.innerText(), /vo-\d/);
   }
 }
 const shot = (page, name) =>
