@@ -612,6 +612,17 @@ export function createRuntimeActions(context: RuntimeContext) {
     );
   }
 
+  // Quiet re-read when the owner moves between steps, so "facts_changed" (a price edited in Products)
+  // shows without a page reload. Only the same script set is replaced, and the binding is left alone.
+  async function reloadMerchantPreparation() {
+    try {
+      const fresh = await api.getMerchantPreparation(activeTenantID, selectedStream.id);
+      setMerchantPreparation((current) => (current && current.id === fresh.id ? fresh : current));
+    } catch {
+      /* Not worth a notice: the next action reads it again. */
+    }
+  }
+
   async function saveMerchantPreparationDrafts(drafts: MerchantDraftInput[]): Promise<boolean> {
     // Structured save is off until the API ships it; then each product is saved on its own.
     const structured = import.meta.env.VITE_LIVENTO_STRUCTURED_SCRIPT_SAVE === "true";
@@ -946,6 +957,7 @@ export function createRuntimeActions(context: RuntimeContext) {
     sayWithAIRuntime,
     prepareAIRuntimeCatalog,
     createMerchantPreparation,
+    reloadMerchantPreparation,
     generateMerchantScript,
     regenerateMerchantPart,
     resumeMerchantScriptGeneration,

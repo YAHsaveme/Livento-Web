@@ -154,6 +154,13 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
       catalogReady,
     });
   const [step, setStep] = useState<StudioStepIndex>(() => stepFor(selectedStream, channelReady));
+  // A price edited in Products must show here (red box on Nội dung and Lên sóng) without a reload.
+  // The callback is rebuilt on every App render; a ref keeps it out of the deps (no fetch loop).
+  const reloadPreparation = useRef(props.onReloadMerchantPreparation);
+  reloadPreparation.current = props.onReloadMerchantPreparation;
+  useEffect(() => {
+    void reloadPreparation.current?.();
+  }, [step, selectedStream.id]);
   // What the connect step shows between runs; the run itself is the "ai-runtime-start" action.
   const [connect, setConnect] = useState<ConnectView>(IDLE_CONNECT_VIEW);
   const [selectedHostIDs, setSelectedHostIDs] = useState<string[]>(() =>
@@ -924,6 +931,7 @@ export function GuidedLiveStudio(props: StudioExperienceProps) {
             runtimeActive={runtimeActive}
             runtimeStartedAt={runtimeSession?.started_at || runtimeSession?.created_at}
             scriptApproved={scriptApproved}
+            factsChanged={props.merchantPreparation?.facts_changed === true}
             catalogReady={catalogReady}
             channelReady={channelReady}
             voiceProfileName={

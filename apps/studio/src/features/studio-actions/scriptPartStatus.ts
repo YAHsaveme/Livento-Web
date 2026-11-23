@@ -279,7 +279,8 @@ export interface RegenerateGate {
 // Why "Tạo lại phần này" cannot be pressed (or how many tries are left). Empty = nothing to say.
 // A disabled button with no reason made the owner press it again and again.
 export function regenerateReason(gate: RegenerateGate): string {
-  if (gate.approved) return "Phần này đã chốt nên không tạo lại được. Hãy bỏ chốt kịch bản để sửa.";
+  if (gate.approved)
+    return "Phần này đã duyệt nên không tạo lại được. Muốn sửa: mở “Tùy chọn khác” ở cuối trang, bấm “Sửa lại kịch bản đã duyệt”.";
   if (!gate.canOperate) return "Bạn chưa có quyền tạo lại phần này.";
   if (gate.rewriting) return "Đang có một lượt tạo lại chạy. Chờ xong rồi bấm lại.";
   if (gate.busy) return "Đang có thao tác khác chạy. Chờ xong rồi bấm lại.";

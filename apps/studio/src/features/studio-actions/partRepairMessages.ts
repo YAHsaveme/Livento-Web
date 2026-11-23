@@ -66,7 +66,7 @@ export function partRepairMessage(raw?: string, detail?: string): string {
   if (reason && SERVER_REASON.includes(code)) return reason;
   if (MESSAGES[code]) return MESSAGES[code];
   if (code === "part_facts_changed")
-    return "Thông tin sản phẩm đã đổi. Bấm “Cập nhật theo giá mới” ở cuối trang trước khi tạo lại phần này.";
+    return "Thông tin sản phẩm đã đổi. Bấm “Cập nhật theo giá mới” ở khung đỏ phía trên trước khi tạo lại phần này.";
   if (code === "stale_revision")
     return "Kịch bản đã được cập nhật ở nơi khác. Tải lại để tiếp tục.";
   if (["part_source_changed", "part_source_missing", "part_not_found"].includes(code))
