@@ -30,7 +30,7 @@ api.createProduct = async (_t, input) => { const p = base('pnew', input.name, qu
 api.updateProduct = async (_t, id, input) => { const p = products.find((x) => x.id === id); Object.assign(p, {name: input.name}); window.calls.push({update: id}); return p; };
 function Host() {
   return React.createElement('div', {className: 'app-shell', style: {display: 'block', padding: 12}},
-    React.createElement(ProductsPanel, {tenantID: 't1', sessions: [{id: 's1', title: 'Phiên thử', status: 'draft'}], selectedSessionID: 's1', onSelectSession() {}, canManage: true}));
+    React.createElement(ProductsPanel, {tenantID: 't1', sessions: [{id: 's1', title: 'Phiên thử', status: 'draft'}], selectedSessionID: 's1', onSelectSession() {}, canManage: true, startWithNewProduct: query.get('start') === '1', onBackToSession: query.get('back') === '1' ? () => { window.backCalls = (window.backCalls || 0) + 1; } : undefined}));
 }
 createRoot(document.getElementById('root')).render(React.createElement(Host));
 </script></body></html>`;
@@ -184,6 +184,103 @@ test("a new product that is not on sale is not ticked", async () => {
   });
   assert.deepEqual(result.picked, []);
   assert.equal(result.hints, 0);
+});
+
+// Opened from a session ---------------------------------------------------------------------------
+
+const back = (page) => page.getByRole("group", { name: "Quay lại phiên" });
+const backCalls = (page) => page.evaluate(() => window.backCalls || 0);
+
+test("from a session's add-first-product the form is already open", async () => {
+  const shown = await withPanel("phone", "?start=1&back=1", async (page) => ({
+    open: await page.getByLabel("Tên sản phẩm (bắt buộc)").isVisible(),
+    focused: await page.evaluate(() =>
+      document.activeElement?.classList.contains("products-editor"),
+    ),
+  }));
+  assert.equal(shown.open, true);
+  assert.equal(shown.focused, true, "keyboard focus is in the form");
+});
+
+test("opened from the menu the form is closed and there is no way back to a session", async () => {
+  const shown = await withPanel("desktop", "", async (page) => ({
+    editors: await page.locator(".products-editor").count(),
+    back: await back(page).count(),
+  }));
+  assert.deepEqual(shown, { editors: 0, back: 0 });
+});
+
+test("after adding the first product one button saves the choice and returns to the session", async () => {
+  const result = await withPanel("phone", "?start=1&back=1", async (page) => {
+    await page.getByLabel("Tên sản phẩm (bắt buộc)").fill("Serum Mộc Lạc");
+    await page.getByLabel("Giá bán (đồng, bắt buộc)").fill("299000");
+    await page.getByRole("button", { name: "Lưu sản phẩm", exact: true }).click();
+    await page.locator(".products-editor").waitFor({ state: "detached", timeout: 10000 });
+    const primary = back(page).getByRole("button", { name: "Lưu lựa chọn và quay lại phiên" });
+    await primary.waitFor();
+    const height = await primary.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+    await primary.click();
+    await page.waitForFunction(() => window.backCalls === 1);
+    return { calls: await calls(page), height };
+  });
+  assert.deepEqual(result.calls.at(-1), { set: ["pnew"] });
+  assert.ok(result.height >= 44, `the button is ${result.height}px high`);
+});
+
+test("returning with a saved choice goes back at once, with nothing to confirm", async () => {
+  const result = await withPanel("desktop", "?back=1&picked=p1", async (page) => {
+    let dialogs = 0;
+    page.on("dialog", async (dialog) => {
+      dialogs += 1;
+      await dialog.dismiss();
+    });
+    await back(page).getByRole("button", { name: "Quay lại phiên", exact: true }).click();
+    await page.waitForFunction(() => window.backCalls === 1);
+    return { dialogs, calls: await calls(page) };
+  });
+  assert.equal(result.dialogs, 0);
+  assert.deepEqual(result.calls, []);
+});
+
+test("returning without saving a pending choice asks first and saves nothing", async () => {
+  const result = await withPanel("desktop", "?start=1&back=1", async (page) => {
+    await page.getByLabel("Tên sản phẩm (bắt buộc)").fill("Serum Mộc Lạc");
+    await page.getByLabel("Giá bán (đồng, bắt buộc)").fill("299000");
+    await page.getByRole("button", { name: "Lưu sản phẩm", exact: true }).click();
+    await page.locator(".products-editor").waitFor({ state: "detached", timeout: 10000 });
+    const link = back(page).getByRole("button", { name: "Quay lại phiên (không lưu lựa chọn)" });
+    await link.waitFor();
+    const messages = [];
+    page.once("dialog", async (dialog) => {
+      messages.push(dialog.message());
+      await dialog.dismiss();
+    });
+    await link.click();
+    await page.waitForTimeout(300);
+    const afterDismiss = await backCalls(page);
+    page.once("dialog", async (dialog) => dialog.accept());
+    await link.click();
+    await page.waitForFunction(() => window.backCalls === 1);
+    return { messages, afterDismiss, calls: await calls(page) };
+  });
+  assert.match(result.messages[0], /chưa lưu lựa chọn sản phẩm/);
+  assert.equal(result.afterDismiss, 0, "dismissing the question stays on the page");
+  assert.deepEqual(result.calls, [{ create: "Serum Mộc Lạc" }], "no choice was saved");
+});
+
+test("the way back fits a phone and comes before the product list", async () => {
+  const shown = await withPanel("phone", "?back=1", async (page) => ({
+    overflow: await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+    order: await page.evaluate(() => {
+      const group = document.querySelector(".products-return");
+      const list = document.querySelector("ul.products-pick");
+      return Boolean(
+        group && list && group.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    }),
+  }));
+  assert.ok(shown.overflow <= 1);
+  assert.equal(shown.order, true);
 });
 
 (async () => {

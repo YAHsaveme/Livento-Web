@@ -27,6 +27,7 @@ const platform = fx.platform || 'facebook';
 let current = {...data.streams[0], id:'s-1', tenant_id:tenant, title:'Phiên livestream thử', platform, platform_account_id:'page-1', platform_connection_id: platform==='facebook'&&!fx.noPage?'conn-1':undefined, status: fx.status||'draft', metadata:{ai_host_ids:[data.aiHosts[0].id], studio_canvas_format:'portrait', ...(platform==='tiktok'?{broadcast_destination_ids:['d1']}:{})}, cast:[{ai_host_id:data.aiHosts[0].id, ai_host_config_id:data.aiConfigs[0].id, avatar_catalog_id:'av-1', voice_id:'vo-1', role:'primary', position:0}]};
 const productNames=['Áo sơ mi cotton tay dài Livento Classic','Giày sneaker trắng basic nữ đế cao'];
 const products=productNames.map((name,i)=>({id:'p'+i,tenant_id:tenant,name,status:fx.productStatus||'active',price_vnd:150000+i*1000,stock:fx.productStatus==='out_of_stock'?0:5,approved_claims:fx.noInfo?0:25,pending_claims:0,claims:[]}));
+if(fx.emptyProducts) products.length=0;
 const item=(state)=>({state,current_version_id:'v1',approved_version_id:state==='APPROVED'?'v1':undefined,current_version:{id:'v1',display_text:'Xin chào cả nhà.',spoken_text:'Xin chào cả nhà.'}});
 const makePrep=(state)=>({id:'set-1',product_ids:['p0','p1'],items:{p0:item(state),p1:item(state)},merchant_scope:{tenant_id:tenant,business_session_id:'s-1',fact_source:'fixture',product_facts_version:'f1',promotion_version:'x'}});
 let preparation = fx.script==='approved' ? makePrep('APPROVED') : null;
@@ -51,6 +52,14 @@ if(fx.retryProducts) api.listProducts=async()=>{
   if(++productLoads===1) throw new Error('Chưa tải được sản phẩm');
   return products;
 };
+// A seller with no product yet (emptyProducts): products and the session's product list are stateful,
+// so adding a product and choosing it can be followed through the real screens.
+let sessionIDs=fx.emptyProducts?[]:products.map(p=>p.id);
+api.getSessionProducts=async()=>({session_id:'s-1',product_ids:sessionIDs.slice(),locked:false});
+api.setSessionProducts=async(_t,_s,ids)=>{calls.push('set-products');sessionIDs=ids.slice();return {session_id:'s-1',product_ids:ids.slice(),locked:false}};
+api.createProduct=async(_t,input)=>{calls.push('createProduct');const p={id:'np'+products.length,tenant_id:tenant,status:'active',stock:0,approved_claims:0,pending_claims:0,claims:[],created_at:'',updated_at:'',short_description:'',description:'',...input};products.push(p);return p};
+api.updateProduct=async(_t,id,input)=>{const i=products.findIndex(p=>p.id===id);products[i]={...products[i],...input};return products[i]};
+api.getProduct=async(_t,id)=>products.find(p=>p.id===id)||products[0];
 api.listStreams=async()=>[current];
 api.getStream=async()=>current;
 api.updateStream=async(_t,_i,body)=>{calls.push('save');current={...current,...body};return current};
@@ -246,6 +255,78 @@ test("the shortcut is not offered once a script exists", async () => {
     .catch(() => {});
   await page.waitForTimeout(800);
   assert.equal(await button(page, SHORTCUT).count(), 0);
+  await context.close();
+});
+
+// A seller with no product: from the session, to the first product, and back with it chosen --------
+
+const FIRST = "Thêm sản phẩm đầu tiên";
+
+for (const [width, height] of [
+  [375, 812],
+  [390, 844],
+  [768, 1024],
+  [1440, 900],
+])
+  test(`with no product the session offers adding the first one, and the way back keeps the session (${width}px)`, async () => {
+    const { context, page } = await open(
+      { emptyProducts: true, script: "none" },
+      { width, height },
+    );
+    let clicks = 0;
+    const click = async (locator) => {
+      clicks += 1;
+      await locator.click();
+    };
+    const first = button(page, FIRST);
+    await first.waitFor();
+    assert.equal(
+      await first.evaluate((el) => Math.round(el.getBoundingClientRect().height) >= 44),
+      true,
+    );
+    assert.equal(await button(page, SHORTCUT).count(), 0, "no script shortcut without a product");
+    await click(first);
+
+    // The products tab opens with the form already open: nothing to find.
+    const name = page.getByLabel("Tên sản phẩm (bắt buộc)");
+    await name.waitFor();
+    await name.fill("Áo thun cotton nam");
+    await page.getByLabel("Giá bán (đồng, bắt buộc)").fill("159000");
+    await click(button(page, "Lưu sản phẩm"));
+
+    // One button saves the choice for the session and goes back to it.
+    const back = button(page, "Lưu lựa chọn và quay lại phiên");
+    await back.waitFor();
+    await click(back);
+
+    // Back on the content step with the product in the session and the script one tap away.
+    await page.getByText("Sản phẩm giới thiệu (1)").waitFor();
+    await page
+      .getByText(/Áo thun cotton nam/)
+      .first()
+      .waitFor();
+    await button(page, SHORTCUT).waitFor();
+    assert.deepEqual(await calls(page), ["createProduct", "set-products"]);
+    assert.equal(clicks, 3, "three taps from the empty session to the product in the session");
+    await context.close();
+  });
+
+test("a seller who already has products is not offered the first-product button", async () => {
+  const { context, page } = await open({ script: "none" });
+  await button(page, "Tôi tự viết kịch bản").waitFor();
+  assert.equal(await button(page, FIRST).count(), 0);
+  await context.close();
+});
+
+test("the product link of the session opens the products tab with a way back and a closed form", async () => {
+  const { context, page } = await open({ script: "none" });
+  await page.getByRole("button", { name: "Thêm hoặc sửa thông tin sản phẩm" }).first().click();
+  await page.getByRole("group", { name: "Quay lại phiên" }).waitFor();
+  assert.equal(
+    await page.locator(".products-editor").count(),
+    0,
+    "the form is not opened for an edit",
+  );
   await context.close();
 });
 

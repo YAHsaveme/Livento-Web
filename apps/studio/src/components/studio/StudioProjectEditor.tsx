@@ -126,7 +126,7 @@ export function StudioProjectEditor({
   onContinue,
   onManageProducts,
 }: {
-  onManageProducts: () => void;
+  onManageProducts: (intent?: "add") => void;
   stream: StreamSession;
   hosts: AIHost[];
   // The look catalog: the stage draws each host with the look it was given.
@@ -515,8 +515,8 @@ export function StudioProjectEditor({
             canEdit={canOperate && projectEditable}
             preparing={runtimeActive}
             busy={busy}
-            onManage={() => {
-              if (!dirty || window.confirm(PROJECT_DRAFT_LEAVE_NOTICE)) onManageProducts();
+            onManage={(intent) => {
+              if (!dirty || window.confirm(PROJECT_DRAFT_LEAVE_NOTICE)) onManageProducts(intent);
             }}
             onState={setProductsState}
           />

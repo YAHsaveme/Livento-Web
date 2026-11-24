@@ -46,12 +46,18 @@ export function ProductsPanel({
   selectedSessionID,
   onSelectSession,
   canManage,
+  startWithNewProduct = false,
+  onBackToSession,
 }: {
   tenantID: string;
   sessions: SessionOption[];
   selectedSessionID: string;
   onSelectSession: (id: string) => void;
   canManage: boolean;
+  // Came from a session's "add your first product": open the add-product form straight away.
+  startWithNewProduct?: boolean;
+  // Came from a session: a way back to it (the session itself is kept by Studio).
+  onBackToSession?: () => void;
 }) {
   const session = sessions.find((item) => item.id === selectedSessionID);
   const [products, setProducts] = useState<Product[] | null>(null);
@@ -137,6 +143,14 @@ export function ProductsPanel({
     };
   }, [loadProducts, loadSession]);
 
+  // From a session's "add your first product" the form is already open, so nothing has to be found.
+  useEffect(() => {
+    if (!startWithNewProduct || !canManage) return;
+    editorKey.current = `new-${Date.now()}`;
+    setEditing("new");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const run: Run = async (key, action, success) => {
     if (busyRef.current) return;
     const scope: Scope = key === "session" ? "picker" : key === "open" ? "catalog" : "editor";
@@ -217,6 +231,30 @@ export function ProductsPanel({
     onSelectSession(id);
   }
 
+  function goBack() {
+    if (
+      changed &&
+      !window.confirm("Bạn chưa lưu lựa chọn sản phẩm. Quay lại sẽ bỏ phần vừa chọn. Tiếp tục?")
+    )
+      return;
+    onBackToSession?.();
+  }
+  async function saveAndGoBack() {
+    if (!session) return;
+    let done = false;
+    await run(
+      "session",
+      async () => {
+        const result = await api.setSessionProducts(tenantID, session.id, picked);
+        setSaved(result);
+        setPicked(result.product_ids);
+        done = true;
+      },
+      "Đã lưu sản phẩm cho phiên.",
+    );
+    if (done) onBackToSession?.();
+  }
+
   return (
     <div className="products-layout">
       {loadError && (
@@ -229,6 +267,39 @@ export function ProductsPanel({
           Đã lưu, nhưng chưa làm mới được danh sách nên số liệu bên dưới có thể cũ. Hãy tải lại
           trang.
         </p>
+      )}
+
+      {onBackToSession && session && (
+        <div className="products-return" role="group" aria-label="Quay lại phiên">
+          <small>Phiên: {session.title}</small>
+          {changed && picked.length > 0 && !sessionLocked && !locked ? (
+            <>
+              <button
+                type="button"
+                className="studio-primary-button"
+                onClick={() => void saveAndGoBack()}
+              >
+                Lưu lựa chọn và quay lại phiên
+              </button>
+              <button type="button" className="products-link" onClick={goBack}>
+                Quay lại phiên (không lưu lựa chọn)
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className={
+                saved && saved.product_ids.length > 0
+                  ? "studio-primary-button"
+                  : "studio-secondary-button"
+              }
+              disabled={locked}
+              onClick={goBack}
+            >
+              Quay lại phiên
+            </button>
+          )}
+        </div>
       )}
 
       <Panel title="Chọn sản phẩm cho phiên livestream" icon={CircleCheck}>

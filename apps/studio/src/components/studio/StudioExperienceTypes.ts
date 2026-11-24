@@ -177,7 +177,8 @@ export type StudioExperienceProps = {
   onOpenModeration: () => void;
   onOpenPlatforms: () => void;
   onOpenHosts: () => void;
-  onOpenProducts: () => void;
+  // "add": open the products tab with the add-product form already open.
+  onOpenProducts: (intent?: "add") => void;
   onConnectPlatform: (platform: Platform) => void;
   onCreateDestination: (input: CreateBroadcastDestinationInput) => void;
   onDeleteDestination: (id: string) => void;

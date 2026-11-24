@@ -28,7 +28,8 @@ export function SessionProductsSummary({
   preparing: boolean;
   // The editor is saving or starting something: the list must not change under it.
   busy: boolean;
-  onManage: () => void;
+  // "add" opens the products tab with the add-product form already open.
+  onManage: (intent?: "add") => void;
   // Tells the editor whether the saved list is what is on screen, so it can hold "Bắt đầu chuẩn bị".
   onState: (state: {
     unsaved: boolean;
@@ -278,10 +279,21 @@ export function SessionProductsSummary({
             </div>
           )}
           {!isLocked && (products || []).filter(usable).length === 0 && (
-            <small className="session-products-empty">
-              Bạn chưa có sản phẩm nào để chọn. Hãy thêm sản phẩm trong mục “Sản phẩm”, rồi quay lại
-              đây: Studio giữ nguyên phiên bạn đang chuẩn bị.
-            </small>
+            <div className="session-products-first">
+              <small className="session-products-empty">
+                Bạn chưa có sản phẩm đang bán nào để giới thiệu. Thêm sản phẩm rồi quay lại: Studio
+                giữ nguyên phiên bạn đang chuẩn bị.
+              </small>
+              {editable && (
+                <button
+                  type="button"
+                  className="studio-primary-button"
+                  onClick={() => onManage("add")}
+                >
+                  {(products || []).length === 0 ? "Thêm sản phẩm đầu tiên" : "Thêm sản phẩm mới"}
+                </button>
+              )}
+            </div>
           )}
           {editable && (
             <div className="session-products-footer">
