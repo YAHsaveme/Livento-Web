@@ -719,6 +719,13 @@
   margin: 0 0 14px;
   color: var(--muted);
 }
+/* The plain disclosure ("Tùy chọn nâng cao") is a real control: a thumb-sized target, not a 21px line. */
+.products-advanced:not(.products-intake-feature) > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
 /* The paste-to-extract card must be seen first: accent border, glow, icon and a short promise. */
 .app-shell .products-advanced.products-intake-feature,
 .products-advanced.products-intake-feature {

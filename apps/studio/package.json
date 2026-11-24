@@ -45,6 +45,7 @@
     "test:visual:builtin-library": "node tools/test-builtin-library.cjs",
     "test:visual:builtin-library-real-api": "node tools/test-builtin-library-real-api.cjs",
     "test:visual:script-first": "node tools/test-script-first.cjs",
+    "test:visual:beginner-journey": "node tools/test-beginner-journey.cjs",
     "test:visual:live-stage": "node tools/test-live-stage.cjs",
     "test:visual:order-switch-auto": "node tools/test-order-switch-auto.cjs",
     "test:visual:order-closers": "node tools/test-order-closers.cjs",
