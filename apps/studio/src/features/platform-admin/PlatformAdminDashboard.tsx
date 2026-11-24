@@ -1066,13 +1066,19 @@ export function PlatformAdminDashboard() {
             Nhóm theo
             <select
               value={v2Range.bucket}
+              aria-describedby="admin-bucket-help"
               onChange={(event) => setBucketChoice(event.target.value as AdminBucket)}
             >
               <option value="day">Ngày</option>
               <option value="week">Tuần</option>
               <option value="month">Tháng</option>
+              <option value="year">Năm</option>
             </select>
           </label>
+          <p className="platform-admin__explanation" id="admin-bucket-help">
+            Mỗi cột tính theo lịch giờ Việt Nam; cột đầu và cột cuối có thể chỉ là một phần của
+            ngày, tuần, tháng hoặc năm. Chỉ đọc tối đa 366 ngày một lần, nên chưa so sánh nhiều năm.
+          </p>
           <button type="button" className="platform-admin__ghost" onClick={refresh}>
             <RefreshCw aria-hidden="true" size={16} />
             Tải lại dữ liệu

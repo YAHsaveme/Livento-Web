@@ -1001,6 +1001,20 @@ async function calendarRangeChecks(state) {
     [0, 1, 0],
     "this year starts on 1 January at 00:00 Vietnam time",
   );
+  // Grouping by year is offered inside the bounded window, with its limits said in plain words.
+  since = state.requests.length;
+  await group.selectOption("year");
+  await settle(state);
+  assert.ok(
+    revenueFrom(since).some((q) => q.get("bucket") === "year"),
+    "grouping by year is sent to the API",
+  );
+  assert.equal(await group.getAttribute("aria-describedby"), "admin-bucket-help");
+  await page.getByText(/chưa so sánh nhiều năm/).waitFor();
+  // The order list is by creation date, the revenue by paid date: the page says so instead of
+  // letting the two be added up.
+  await navigate(state, "revenue");
+  await page.getByText(/không cộng danh sách này để đối chiếu với biểu đồ/).waitFor();
   await navigate(state, "livestream");
   assert.equal(await period.inputValue(), "31d", "an operational view cannot keep the year");
   assert.equal(

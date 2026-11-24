@@ -83,3 +83,14 @@ test("the rolling presets are unchanged", () => {
   assert.equal(rangeQuery("31d", now).from, "2026-10-24T05:00:00.000Z");
   assert.equal(rangeQuery("12m", now).bucket, "month");
 });
+
+test("the year grouping is read inside 366 days and nothing wider is asked for", () => {
+  const to = "2026-06-01T00:00:00.000Z";
+  const before = (days: number) => new Date(Date.parse(to) - days * 86_400_000).toISOString();
+  assert.doesNotThrow(() =>
+    businessQueryString({ from: before(366), to, bucket: "year", limit: 25, offset: 0 }),
+  );
+  assert.throws(() =>
+    businessQueryString({ from: before(367), to, bucket: "year", limit: 25, offset: 0 }),
+  );
+});

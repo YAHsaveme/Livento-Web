@@ -108,6 +108,11 @@ export function RevenueOrdersPanel({
         Giao dịch gần đây
       </h3>
       <p>Đơn được tạo trong khoảng thời gian đã chọn; email khách hàng luôn ở dạng đã che.</p>
+      <p className="platform-admin__explanation">
+        Danh sách này lọc theo ngày tạo đơn, còn doanh thu và biểu đồ ở trên tính theo ngày thanh
+        toán. Một đơn tạo trước kỳ nhưng thanh toán trong kỳ có trong doanh thu mà không có ở đây,
+        nên không cộng danh sách này để đối chiếu với biểu đồ.
+      </p>
       <div className="platform-admin__filters">
         <label>
           Trạng thái đơn
