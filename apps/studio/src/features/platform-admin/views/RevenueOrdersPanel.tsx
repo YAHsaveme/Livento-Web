@@ -49,6 +49,7 @@ export function RevenueOrdersPanel({
   onPageChange,
   orderCommands,
   onOrdersChanged,
+  onRetry,
 }: {
   state: AdminQueryState<AdminRevenueOrdersV2>;
   filters: Filters;
@@ -58,6 +59,8 @@ export function RevenueOrdersPanel({
   orderCommands?: OrderCommandsApi;
   /** Called after a command changed an order, so the list reloads from the server. */
   onOrdersChanged?: () => void;
+  /** Reads the list again after a failure. */
+  onRetry?: () => void;
 }) {
   // Keep the last loaded page on screen while a reload runs (the dialogs and row actions depend on it).
   const lastData = useRef<AdminRevenueOrdersV2 | null>(null);
@@ -160,7 +163,12 @@ export function RevenueOrdersPanel({
         </button>
       </div>
       {state.kind !== "ready" ? (
-        <AdminState kind={state.kind === "idle" ? "loading" : state.kind} />
+        <AdminState
+          kind={state.kind === "idle" ? "loading" : state.kind}
+          failure={state.kind === "unavailable" ? state.failure : undefined}
+          label="danh sách giao dịch"
+          onRetry={onRetry}
+        />
       ) : (
         <>
           <p>Tổng đơn phù hợp: {state.data.total}</p>

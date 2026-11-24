@@ -1495,6 +1495,7 @@ export function PlatformAdminDashboard() {
               orderFilters={revenueOrdersFilters}
               onOrderFiltersChange={changeRevenueOrdersFilters}
               onOrderPageChange={setRevenueOrdersOffset}
+              onRetry={refresh}
             />
           ) : null}
           {activeView === "media-orders" ? (

@@ -40,6 +40,7 @@ export function RevenueView({
   orderFilters,
   onOrderFiltersChange,
   onOrderPageChange,
+  onRetry,
 }: {
   state: AdminQueryState<AdminRevenueV2>;
   orders?: AdminQueryState<AdminRevenueOrdersV2>;
@@ -51,12 +52,19 @@ export function RevenueView({
     filters: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">,
   ) => void;
   onOrderPageChange?: (offset: number) => void;
+  // Reads the revenue sources again (the dashboard's reload).
+  onRetry?: () => void;
 }) {
   return (
     <section className="platform-admin__business-data" aria-labelledby="admin-revenue-title">
       <h2 id="admin-revenue-title">Doanh thu</h2>
       {state.kind !== "ready" ? (
-        <AdminState kind={state.kind === "idle" ? "loading" : state.kind} />
+        <AdminState
+          kind={state.kind === "idle" ? "loading" : state.kind}
+          failure={state.kind === "unavailable" ? state.failure : undefined}
+          label="doanh thu"
+          onRetry={onRetry}
+        />
       ) : (
         <>
           <p>Số liệu từ giao dịch đã thanh toán trong khoảng thời gian đã chọn.</p>
@@ -253,9 +261,10 @@ export function RevenueView({
           ) : (
             <p>Chưa có dữ liệu vận hành thanh toán từ nguồn.</p>
           )}
-          {plans ? <RevenuePlansPanel state={plans} /> : null}
+          {plans ? <RevenuePlansPanel state={plans} onRetry={onRetry} /> : null}
           {orders ? (
             <RevenueOrdersPanel
+              onRetry={onRetry}
               state={orders}
               filters={orderFilters ?? {}}
               onFiltersChange={onOrderFiltersChange ?? (() => {})}

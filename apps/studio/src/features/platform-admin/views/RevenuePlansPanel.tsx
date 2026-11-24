@@ -8,13 +8,22 @@ const kinds: Record<string, string> = { plan: "Gói", topup: "Nạp thêm", "*":
 const count = (value: number) => value.toLocaleString("vi-VN");
 
 /** Paid revenue by plan for the page's date range; photo and video units are never added to minutes or money. */
-export function RevenuePlansPanel({ state }: { state: AdminQueryState<RevenuePlans> }) {
+export function RevenuePlansPanel({
+  state,
+  onRetry,
+}: {
+  state: AdminQueryState<RevenuePlans>;
+  onRetry?: () => void;
+}) {
   return (
     <section aria-labelledby="admin-revenue-plans-title">
       <h3 id="admin-revenue-plans-title">Doanh thu theo gói</h3>
       {state.kind !== "ready" ? (
         <AdminState
           kind={state.kind === "idle" ? "loading" : state.kind}
+          failure={state.kind === "unavailable" ? state.failure : undefined}
+          label="doanh thu theo gói"
+          onRetry={onRetry}
           text={{
             disabled: {
               title: "Báo cáo theo gói chưa được bật",

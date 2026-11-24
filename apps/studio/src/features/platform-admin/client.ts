@@ -109,15 +109,35 @@ import {
   type RevenueOrdersQuery,
 } from "./query.ts";
 
+import { safeRequestId } from "./adminFailure.ts";
+
 export class PlatformReadError extends Error {
   public readonly status: number;
   /** The API error code of a failed write, when the body carried one. */
   public readonly code: string;
-  constructor(status: number, code = "") {
+  /** The sanitised request id of a refused read (header or error envelope); never the body itself. */
+  public readonly requestId?: string;
+  constructor(status: number, code = "", requestId?: string) {
     super("PLATFORM_READ_FAILED");
     this.status = status;
     this.code = code;
+    if (requestId) this.requestId = requestId;
   }
+}
+
+// Only the request id of a refused answer is read, from the header or the error envelope. The body
+// is not kept, so nothing else it says can reach the page.
+async function refusedRead(response: Response): Promise<PlatformReadError> {
+  let id = safeRequestId(response.headers.get("X-Request-Id"));
+  if (!id) {
+    try {
+      const body = (await response.clone().json()) as { request_id?: unknown } | null;
+      id = safeRequestId(body?.request_id);
+    } catch {
+      // Not JSON (a gateway page): the status alone describes the failure.
+    }
+  }
+  return new PlatformReadError(response.status, "", id);
 }
 
 function supportID(id: string): string {
@@ -487,7 +507,7 @@ async function adminRead<T>(
       headers: { Authorization: `Bearer ${token}`, "X-Livento-Client": "web" },
     }),
   );
-  if (!response.ok) throw new PlatformReadError(response.status);
+  if (!response.ok) throw await refusedRead(response);
   return parse(await response.json());
 }
 function sameWindow(actual: { from: string; to: string }, expected: { from: string; to: string }) {

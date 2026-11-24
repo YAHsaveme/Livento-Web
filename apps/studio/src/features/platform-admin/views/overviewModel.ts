@@ -1,3 +1,4 @@
+import { adminFailureSentence } from "../adminFailure.ts";
 import type {
   AdminOverviewV2,
   AdminRevenueV2,
@@ -119,7 +120,7 @@ function producerPending<T>(state: AdminQueryState<T>): boolean {
 
 function sourceNotice<T>(state: AdminQueryState<T>, label: string): string | null {
   if (state.kind === "forbidden") return `Không có quyền xem ${label}.`;
-  if (state.kind === "unavailable") return `Tạm thời chưa thể xác minh ${label}.`;
+  if (state.kind === "unavailable") return adminFailureSentence(state.failure, label);
   if (state.kind === "disabled")
     return `${label.charAt(0).toUpperCase()}${label.slice(1)} chưa được bật.`;
   return null;

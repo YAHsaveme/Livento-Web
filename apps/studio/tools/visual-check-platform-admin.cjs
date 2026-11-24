@@ -1012,6 +1012,91 @@ async function calendarRangeChecks(state) {
   await settle(state);
   assert.equal(await period.inputValue(), "today", "today is usable in an operational view");
 }
+// A failed revenue read says why (server, rejected, no connection, unreadable answer), shows the
+// status and a sanitised request id, never the body of the answer, and can be read again.
+async function revenueFailureChecks(enabled) {
+  const scenarios = [
+    {
+      name: "server",
+      respond: (route) =>
+        route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          headers: { "x-request-id": "req-0a1b2c3d4e" },
+          body: JSON.stringify({
+            success: false,
+            error: { code: "INTERNAL_ERROR", message: "secret internals" },
+          }),
+        }),
+      cause: /Máy chủ báo lỗi/,
+      proof: [/HTTP 500/, /Mã yêu cầu: req-0a1b2c3d4e/],
+    },
+    {
+      name: "rejected",
+      respond: (route) =>
+        route.fulfill({
+          status: 400,
+          contentType: "application/json",
+          body: JSON.stringify({ success: false, error: { message: "secret internals" } }),
+        }),
+      cause: /Máy chủ từ chối yêu cầu/,
+      proof: [/HTTP 400/],
+    },
+    {
+      name: "network",
+      respond: (route) => route.abort("failed"),
+      cause: /Không kết nối được máy chủ/,
+      proof: [],
+    },
+    {
+      name: "unreadable",
+      respond: (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ success: true, data: { unexpected: "shape" } }),
+        }),
+      cause: /Dữ liệu trả về không đọc được|không đúng dạng giao diện/,
+      proof: [],
+    },
+  ];
+  for (const scenario of scenarios)
+    await check(`Revenue failure (${scenario.name}) is explained and can be retried`, async () => {
+      let failing = true;
+      const state = await pageFor(enabled, 390, {
+        handler: async (route, endpoint) =>
+          endpoint === "revenue" && failing
+            ? scenario.respond(route)
+            : fulfill(route, fixtureResponse(route.request().url())),
+      });
+      const { page } = state;
+      await page.getByRole("heading", { name: "Tổng quan kinh doanh", exact: true }).waitFor();
+      // Wait for the explanation itself: settle() can return before the first read has started.
+      await page.getByText(scenario.cause).first().waitFor();
+      await settle(state);
+      const overview = await page.locator("body").innerText();
+      assert.match(overview, scenario.cause, "the overview says why revenue is unavailable");
+      for (const proof of scenario.proof) assert.match(overview, proof);
+      assert.doesNotMatch(overview, /secret internals/, "the body of the answer is never shown");
+      await navigate(state, "revenue");
+      const alert = page.locator(".platform-admin__state--unavailable").first();
+      await alert.waitFor();
+      const shown = await alert.innerText();
+      assert.match(shown, scenario.cause);
+      for (const proof of scenario.proof) assert.match(shown, proof);
+      assert.doesNotMatch(shown, /secret internals/);
+      failing = false;
+      await alert.getByRole("button", { name: "Thử lại", exact: true }).click();
+      await settle(state);
+      assert.equal(
+        await page.locator(".platform-admin__state--unavailable").count(),
+        0,
+        "the read works again",
+      );
+      assert.deepEqual(state.errors, []);
+      await state.page.close();
+    });
+}
 async function customerCareChecks(enabled) {
   await check("Customer Care management, conflict refresh and separate grants", async () => {
     let version = 1,
@@ -1632,6 +1717,7 @@ async function raceChecks(enabled) {
     });
     await routeMatrix(enabled);
     await customerCareChecks(enabled);
+    await revenueFailureChecks(enabled);
     await behaviorChecks(enabled, disabled);
     await raceChecks(enabled);
     completed = true;
