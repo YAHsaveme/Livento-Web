@@ -14,6 +14,7 @@
     "test:visual:avatar-thumbnails": "node tools/visual-check-avatar-thumbnails.cjs",
     "test:visual:avatar-voice-names": "node tools/test-avatar-voice-names.cjs",
     "test:visual:product-preselect": "node tools/test-product-preselect.cjs",
+    "test:visual:product-form-disclosure": "node tools/test-product-form-disclosure.cjs",
     "test:visual:comments": "node tools/visual-check-comment-readiness.cjs",
     "test:visual:surfaces": "node tools/visual-check-surfaces.cjs",
     "test:visual:qa-journeys": "node tools/test-script-blocks.cjs && node tools/test-script-part-status.cjs && node tools/test-qa-journeys.cjs && node tools/test-review-auth-admin.cjs && node tools/test-review-studio.cjs && node tools/test-review-billing.cjs && node tools/test-ai-host-profile.cjs && node tools/test-live-follow.cjs && npm run test:visual:ux-web-batch1 && npm run test:visual:smoke-flows",

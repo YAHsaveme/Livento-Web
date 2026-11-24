@@ -1056,3 +1056,33 @@ details.merchant-script-group > summary {
     margin: 8px 0 0;
   }
 }
+
+/* The long optional descriptions of a product wait behind one disclosure. */
+.products-optional {
+  display: grid;
+  gap: 12px;
+
+  > summary {
+    display: grid;
+    gap: 4px;
+    min-height: 44px;
+    padding: 12px 14px;
+    border: 1px solid var(--studio-line-strong, rgba(120, 160, 220, 0.4));
+    border-radius: 8px;
+    cursor: pointer;
+
+    strong {
+      font-size: 15px;
+    }
+
+    small {
+      color: var(--studio-muted, var(--muted));
+      line-height: 1.45;
+    }
+  }
+
+  > summary:focus-visible {
+    outline: 2px solid var(--studio-cyan, #38bdf8);
+    outline-offset: 2px;
+  }
+}
