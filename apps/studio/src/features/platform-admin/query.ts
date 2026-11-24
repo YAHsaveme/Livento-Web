@@ -1,4 +1,5 @@
 import { adminTimestampNanos, adminQueryTimestampNanos, isAdminTimestamp } from "./contracts.ts";
+import { revenueTimeBases, type RevenueTimeBasis } from "./revenueTimeBasis.ts";
 
 // day/7d/31d/12m roll back from now; today/week/month/year are calendar periods counted in Vietnam time.
 export type AdminRangePreset = "day" | "7d" | "31d" | "12m" | "today" | "week" | "month" | "year";
@@ -39,6 +40,8 @@ export interface RevenueOrdersQuery extends AdminRangeQuery {
   offset: number;
   order_status?: "" | "paid" | "pending" | "failed" | "cancelled" | "expired";
   credit_grant?: "" | "none" | "pending" | "granted" | "failed";
+  /** Omitted means the API default, the order's created time. */
+  time_basis?: RevenueTimeBasis;
 }
 
 const dayMs = 86_400_000;
@@ -170,6 +173,8 @@ export function revenueOrdersQueryString(query: RevenueOrdersQuery): string {
     !["", "none", "pending", "granted", "failed"].includes(query.credit_grant)
   )
     throw new Error("INVALID_QUERY");
+  if (query.time_basis !== undefined && !revenueTimeBases.includes(query.time_basis))
+    throw new Error("INVALID_QUERY");
   return params({
     from: query.from,
     to: query.to,
@@ -178,6 +183,8 @@ export function revenueOrdersQueryString(query: RevenueOrdersQuery): string {
     offset: query.offset,
     order_status: query.order_status,
     credit_grant: query.credit_grant,
+    // The default is never sent, so an API without the parameter keeps working for created-date lists.
+    time_basis: query.time_basis === "paid_at" ? "paid_at" : undefined,
   });
 }
 

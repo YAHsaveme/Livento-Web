@@ -155,6 +155,7 @@ async function start(flag, serverPort) {
         VITE_P0_PLATFORM_ADMIN_ENABLED: String(flag),
         VITE_LIVENTO_ENABLE_DEMO_DATA: "true",
         VITE_LIVENTO_ENABLE_DEMO_AUTH: "true",
+        VITE_ADMIN_REVENUE_PAID_TIME_BASIS: "true",
       },
     },
   );
@@ -1432,6 +1433,63 @@ async function behaviorChecks(enabled, disabled) {
       assert.deepEqual(state.orderCommands[0].sent, { reason: "Khách không thanh toán" });
       assert.equal(state.orderCommands[1].sent.amount_vnd, 990000);
       assert.equal(state.orderCommands[1].sent.provider_reference, "FT123");
+      await privacy(state);
+      await page.close();
+    });
+  // The order list can be windowed by paid time (the basis the revenue is counted by). The choice is
+  // sent to the API, the page explains it, and the rows are the paid cohort, not the created list.
+  for (const width of [390, 1280])
+    await check(`revenue order list by paid time ${width}`, async () => {
+      const state = await pageFor(enabled, width),
+        { page } = state;
+      await page.getByRole("heading", { name: "Tổng quan kinh doanh", exact: true }).waitFor();
+      await settle(state);
+      await navigate(state, "revenue");
+      await page.locator("#admin-revenue-orders-title").waitFor();
+      const ordersReads = () =>
+        state.requests
+          .filter((r) => r.endpoint === "revenue/orders")
+          .map((r) => new URL(r.url).searchParams);
+      const basis = page.getByRole("group", { name: "Lọc theo" });
+      assert.equal(await basis.getByRole("radio", { name: "Ngày tạo đơn" }).isChecked(), true);
+      assert.equal(
+        ordersReads().every((q) => !q.has("time_basis")),
+        true,
+        "the created-date default sends no time_basis",
+      );
+      await page.getByRole("columnheader", { name: "Tạo đơn (giờ Việt Nam)" }).waitFor();
+      assert.ok(
+        (await page.getByRole("button", { name: "Hủy đơn" }).count()) > 0,
+        "the created list shows a pending order (it can be cancelled)",
+      );
+      await basis.getByRole("radio", { name: "Ngày thanh toán" }).check();
+      await page.getByRole("columnheader", { name: "Thanh toán (giờ Việt Nam)" }).waitFor();
+      await settle(state);
+      const paidReads = ordersReads().filter((q) => q.getAll("time_basis").join() === "paid_at");
+      assert.ok(paidReads.length >= 1, "paid_at is sent exactly once per read");
+      assert.equal(await basis.getByRole("radio", { name: "Ngày thanh toán" }).isChecked(), true);
+      await page.getByText(/chỉ gồm đơn đã thanh toán/).waitFor();
+      await page.getByText("Tổng đơn đã thanh toán trong kỳ", { exact: false }).waitFor();
+      const section = page.locator("#admin-revenue-orders-title").locator("..");
+      assert.equal(
+        await page.getByRole("button", { name: "Hủy đơn" }).count(),
+        0,
+        "no unpaid order in the cohort (only a pending order can be cancelled)",
+      );
+      assert.equal(
+        await section.getByRole("combobox", { name: "Trạng thái đơn" }).isDisabled(),
+        true,
+        "the status filter is fixed to paid in the paid-time list",
+      );
+      await noOverflow(page);
+      await basis.getByRole("radio", { name: "Ngày tạo đơn" }).check();
+      await page.getByRole("columnheader", { name: "Tạo đơn (giờ Việt Nam)" }).waitFor();
+      await settle(state);
+      assert.equal(
+        ordersReads().at(-1).has("time_basis"),
+        false,
+        "back to created-date sends no time_basis",
+      );
       await privacy(state);
       await page.close();
     });

@@ -60,6 +60,7 @@ import {
   type SurveyContactsQuery,
   type RevenueOrdersQuery,
 } from "./query";
+import { paidTimeBasisAvailable, type RevenueTimeBasis } from "./revenueTimeBasis";
 import {
   AdminNavigation,
   capabilityGatedViews,
@@ -503,6 +504,12 @@ export function PlatformAdminDashboard() {
     setRevenueOrdersFilters(filters);
     setRevenueOrdersOffset(0);
   }
+  const [revenueOrdersBasisChoice, setRevenueOrdersBasisChoice] =
+    useState<RevenueTimeBasis>("created_at");
+  function changeRevenueOrdersBasis(basis: RevenueTimeBasis) {
+    setRevenueOrdersBasisChoice(basis);
+    setRevenueOrdersOffset(0);
+  }
   const [feedbackFilters, setFeedbackFilters] = useState<
     Pick<FeedbackListQuery, "category" | "rating" | "follow_up">
   >({});
@@ -609,9 +616,15 @@ export function PlatformAdminDashboard() {
     enabled: authorized && (activeView === "overview" || activeView === "revenue"),
     load: (signal) => readAdminRevenue(token, v2Paged, signal),
   });
-  const revenueOrdersQuery = {
+  const paidTimeAvailable = paidTimeBasisAvailable(import.meta.env, Boolean(mock));
+  // Without a confirmed API the choice is ignored, so the list can never claim to be the paid cohort.
+  const revenueOrdersBasis: RevenueTimeBasis = paidTimeAvailable
+    ? revenueOrdersBasisChoice
+    : "created_at";
+  const revenueOrdersQuery: RevenueOrdersQuery = {
     ...v2Range,
     ...revenueOrdersFilters,
+    time_basis: revenueOrdersBasis,
     limit: 25,
     offset: revenueOrdersOffset,
   };
@@ -1501,6 +1514,9 @@ export function PlatformAdminDashboard() {
               orderFilters={revenueOrdersFilters}
               onOrderFiltersChange={changeRevenueOrdersFilters}
               onOrderPageChange={setRevenueOrdersOffset}
+              orderTimeBasis={revenueOrdersBasis}
+              paidTimeAvailable={paidTimeAvailable}
+              onOrderTimeBasisChange={changeRevenueOrdersBasis}
               onRetry={refresh}
             />
           ) : null}

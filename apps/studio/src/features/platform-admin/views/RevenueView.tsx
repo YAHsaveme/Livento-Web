@@ -1,5 +1,6 @@
 import type { AdminRevenueV2, AdminRevenueOrdersV2 } from "../contracts";
 import type { RevenueOrdersQuery } from "../query";
+import type { RevenueTimeBasis } from "../revenueTimeBasis";
 import type { OrderCommandsApi } from "../orderCommandsApi";
 import type { AdminQueryState } from "../useAdminQuery";
 import { AdminState } from "../components/AdminState";
@@ -40,6 +41,9 @@ export function RevenueView({
   orderFilters,
   onOrderFiltersChange,
   onOrderPageChange,
+  orderTimeBasis,
+  paidTimeAvailable,
+  onOrderTimeBasisChange,
   onRetry,
 }: {
   state: AdminQueryState<AdminRevenueV2>;
@@ -52,6 +56,9 @@ export function RevenueView({
     filters: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">,
   ) => void;
   onOrderPageChange?: (offset: number) => void;
+  orderTimeBasis?: RevenueTimeBasis;
+  paidTimeAvailable?: boolean;
+  onOrderTimeBasisChange?: (basis: RevenueTimeBasis) => void;
   // Reads the revenue sources again (the dashboard's reload).
   onRetry?: () => void;
 }) {
@@ -269,6 +276,9 @@ export function RevenueView({
               filters={orderFilters ?? {}}
               onFiltersChange={onOrderFiltersChange ?? (() => {})}
               onPageChange={onOrderPageChange ?? (() => {})}
+              timeBasis={orderTimeBasis}
+              paidTimeAvailable={paidTimeAvailable}
+              onTimeBasisChange={onOrderTimeBasisChange}
               orderCommands={orderCommands}
               onOrdersChanged={onOrdersChanged}
             />

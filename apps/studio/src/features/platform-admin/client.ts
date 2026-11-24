@@ -20,6 +20,7 @@ import {
 } from "./creditContracts.ts";
 import { parseTenantWallets } from "./walletContracts.ts";
 import { parseRevenuePlans } from "./revenuePlansContracts.ts";
+import { isPaidCohortInWindow } from "./revenueTimeBasis.ts";
 import { auditRowsQueryString, parseAuditRows, type AuditRowsQuery } from "./auditRowsContracts.ts";
 import { parseLemonSliceAgent } from "./avatarQuickAdd.ts";
 import {
@@ -591,6 +592,9 @@ export async function readAdminRevenueOrders(
         (data.credit_grant !== "" && item.credit_grant_status !== data.credit_grant),
     )
   )
+    throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  // The response does not echo time_basis; an API that ignored it must not pass for the paid cohort.
+  if (query.time_basis === "paid_at" && !isPaidCohortInWindow(data.items, data.window))
     throw new Error("MISMATCHED_RESPONSE_SCOPE");
   return data;
 }

@@ -206,11 +206,34 @@ export async function readAdminRevenueOrders(
       };
     }),
   ];
-  const items = orders.filter(
+  let items = orders.filter(
     (item) =>
       (!q.order_status || item.status === q.order_status) &&
       (!q.credit_grant || item.credit_grant_status === q.credit_grant),
   );
+  if (q.time_basis === "paid_at") {
+    // The paid cohort: paid inside [from, to), newest paid first, including an order created before the window.
+    const start = Date.parse(q.from);
+    const span = Date.parse(q.to) - start;
+    const at = (fraction: number) => new Date(start + span * fraction).toISOString();
+    const paidAt = [0.9, 0.6, 0.4, 0.1];
+    const carried: C.AdminRevenueOrder = {
+      ...orders[2],
+      order_id: "81000000-0000-4000-8000-000000000005",
+      created_at: new Date(start - 3 * 86_400_000).toISOString(),
+    };
+    items = [...orders.filter((item) => item.status === "paid"), carried]
+      .map((item, index) => ({
+        ...item,
+        paid_at: at(paidAt[index]),
+        created_at: item === carried ? item.created_at : at(paidAt[index] - 0.001),
+      }))
+      .filter(
+        (item) =>
+          (!q.order_status || item.status === q.order_status) &&
+          (!q.credit_grant || item.credit_grant_status === q.credit_grant),
+      );
+  }
   return {
     window: win(q),
     items,

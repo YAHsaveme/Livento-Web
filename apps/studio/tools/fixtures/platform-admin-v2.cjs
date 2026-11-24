@@ -639,6 +639,29 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
               (!orderStatus || item.status === orderStatus) &&
               (!creditGrant || item.credit_grant_status === creditGrant),
           );
+      // time_basis=paid_at: the paid cohort, newest paid first, including an order created before the window.
+      if (params.get("time_basis") === "paid_at" && !zero) {
+        const day = 86400000;
+        const paid = orders
+          .filter((item) => item.status === "paid")
+          .map((item, index) => ({
+            ...item,
+            created_at:
+              index === 0 ? new Date(Date.parse(from) - day).toISOString() : item.created_at,
+            paid_at: new Date(Date.parse(from) + (index + 1) * 3600000).toISOString(),
+          }))
+          .sort((a, b) => Date.parse(b.paid_at) - Date.parse(a.paid_at));
+        return {
+          window,
+          items: paid,
+          total: paid.length,
+          ...paged,
+          order_status: "",
+          credit_grant: creditGrant,
+          time_zone: "Asia/Ho_Chi_Minh",
+          observed_at: to,
+        };
+      }
       return {
         window,
         items: orders,
