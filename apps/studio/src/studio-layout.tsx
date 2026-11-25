@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import {
   Room,
   RoomEvent,
-  Track,
   type RemoteParticipant,
   type RemoteTrack,
   type RemoteTrackPublication,
@@ -22,6 +21,7 @@ import {
   type ChromaConfig,
 } from "./chromaKey";
 import { unwrapManifest } from "./layoutManifestEnvelope";
+import { attachTrackElement, detachTrackElements } from "./layoutTrackElements";
 import { MANIFEST_POLL_MS, mergePolledManifest } from "./layoutManifestPoll";
 import { StageCanvas, type StageItem } from "./studio/StageCanvas";
 import {
@@ -127,8 +127,9 @@ function StudioOutput() {
       }
     };
 
-    const detachTrack = (track: RemoteTrack) => {
-      track.detach().forEach((element) => element.remove());
+    const mounts = () => ({ video: videoMountRef.current, audio: audioMountRef.current });
+    const detachTrack = (track: RemoteTrack, publication?: RemoteTrackPublication) => {
+      detachTrackElements(track, publication?.trackSid, mounts());
       updateVideoTrackCount();
     };
 
@@ -143,26 +144,17 @@ function StudioOutput() {
         RoomEvent.TrackSubscribed,
         (
           track: RemoteTrack,
-          _publication: RemoteTrackPublication,
+          publication: RemoteTrackPublication,
           participant: RemoteParticipant,
         ) => {
-          if (track.kind === Track.Kind.Video && videoMountRef.current) {
-            const element = track.attach() as HTMLVideoElement;
-            element.autoplay = true;
-            element.playsInline = true;
-            element.dataset.participantIdentity = participant.identity;
-            element.dataset.sourceIndex = String(sourceIndex);
-            element.className = "livento-output-participant-video";
-            videoMountRef.current.appendChild(element);
-            updateVideoTrackCount();
-          }
-          if (track.kind === Track.Kind.Audio && audioMountRef.current) {
-            const element = track.attach();
-            element.autoplay = true;
-            element.dataset.participantIdentity = participant.identity;
-            element.dataset.sourceIndex = String(sourceIndex);
-            audioMountRef.current.appendChild(element);
-          }
+          attachTrackElement(
+            track,
+            publication.trackSid,
+            participant.identity,
+            sourceIndex,
+            mounts(),
+          );
+          updateVideoTrackCount();
         },
       );
       room.on(RoomEvent.TrackUnsubscribed, detachTrack);
