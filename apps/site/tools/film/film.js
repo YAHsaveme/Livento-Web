@@ -628,7 +628,8 @@
     // Procedural 3D product: spins, squeezes and drips on its own; camera orbits and dollies separately.
     const stIn = prog(t, 3.7, 4.4, ease.outExpo);
     put(stage3d, { o: stIn * (1 - pOut), s: mix(0.96, 1, stIn), blur: pOut * 12 });
-    if (stIn > 0 && pOut < 1) window.LiventoProduct3D.draw(ctx3d, t - 3.7, stage3d.width, stage3d.height);
+    if (stIn > 0 && pOut < 1)
+      window.LiventoProduct3D.draw(ctx3d, t - 3.7, stage3d.width, stage3d.height);
     productNodes.forEach(({ node, check }, i) => {
       const a = 4.2 + i * 0.5;
       const p = prog(t, a, a + 0.8, ease.outExpo);

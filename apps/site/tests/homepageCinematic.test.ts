@@ -143,7 +143,8 @@ test("the homepage film is reproducible from committed, deterministic authoring 
   const film = path.join(root, "tools/film");
   for (const file of [
     "film.html",
-    "film.css",
+    "film.scss",
+    "film-styles.mjs",
     "film.js",
     "render.mjs",
     "README.md",

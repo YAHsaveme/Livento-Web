@@ -10,6 +10,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "@playwright/test";
+import { compileFilmStyles } from "./film-styles.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [from = 4.2, to = 8.4, o = "landscape"] = process.argv.slice(2);
@@ -19,6 +20,7 @@ const frames = path.join(out, `frames-${o}-${from}`);
 rmSync(frames, { recursive: true, force: true });
 mkdirSync(frames, { recursive: true });
 
+compileFilmStyles();
 const browser = await chromium.launch();
 const page = await browser.newPage({
   viewport: o === "portrait" ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 },
@@ -37,7 +39,22 @@ await browser.close();
 const file = path.join(out, `product3d-${o}-${from}s-${to}s.mp4`);
 const r = spawnSync(
   process.env.FFMPEG || "ffmpeg",
-  ["-y", "-v", "error", "-framerate", String(FPS), "-i", path.join(frames, "%04d.png"), "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", file],
+  [
+    "-y",
+    "-v",
+    "error",
+    "-framerate",
+    String(FPS),
+    "-i",
+    path.join(frames, "%04d.png"),
+    "-c:v",
+    "libx264",
+    "-crf",
+    "20",
+    "-pix_fmt",
+    "yuv420p",
+    file,
+  ],
   { encoding: "utf8" },
 );
 if (r.status !== 0) throw new Error(r.stderr);

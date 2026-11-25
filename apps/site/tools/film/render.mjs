@@ -22,6 +22,7 @@ import {
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "@playwright/test";
+import { compileFilmStyles } from "./film-styles.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const siteRoot = path.resolve(here, "../..");
@@ -151,7 +152,9 @@ async function renderFrames(browser, name, variant, avatarFrames) {
   }
   // The newest two frames may be incomplete after interruption. Re-render them in place while
   // preserving the rest of the cache, instead of deleting cached files before resuming.
-  const retryFrames = new Set(reuseFrames && existsSync(dir) ? readdirSync(dir).sort().slice(-2) : []);
+  const retryFrames = new Set(
+    reuseFrames && existsSync(dir) ? readdirSync(dir).sort().slice(-2) : [],
+  );
   if (!reuseFrames) rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const started = process.hrtime.bigint();
@@ -340,6 +343,7 @@ function seamSsim(file) {
 }
 
 async function main() {
+  compileFilmStyles();
   mkdirSync(outDir, { recursive: true });
   const avatarFrames = prepareAvatar(34);
   process.stdout.write(`avatar frames: ${avatarFrames}\n`);

@@ -18,7 +18,12 @@ function displacement(t0: number, t1: number, opts: Record<string, boolean> = {}
   const bounds = (s: { faces: { pts: number[][] }[] }) => {
     const xs = s.faces.flatMap((f) => f.pts.map((p) => p[0]));
     const ys = s.faces.flatMap((f) => f.pts.map((p) => p[1]));
-    return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+    return {
+      minX: Math.min(...xs),
+      maxX: Math.max(...xs),
+      minY: Math.min(...ys),
+      maxY: Math.max(...ys),
+    };
   };
   return { a, b, ba: bounds(a), bb: bounds(b) };
 }
@@ -50,7 +55,10 @@ test("camera locked: the product itself still moves (spin, squeeze, drop)", () =
   const squeezed = P.buildMesh(1);
   const tip = rest.length - 2;
   assert.notEqual(rest[tip].ring[0][0], squeezed[tip].ring[0][0]);
-  assert.ok(Math.abs(rest[tip - 2].ring[0][0] - squeezed[tip - 2].ring[0][0]) > 0.1, "bulb radius must shrink");
+  assert.ok(
+    Math.abs(rest[tip - 2].ring[0][0] - squeezed[tip - 2].ring[0][0]) > 0.1,
+    "bulb radius must shrink",
+  );
   assert.ok(P.subjectState(1.55).squeeze > 0.9);
   assert.equal(P.subjectState(2.4).squeeze, 0);
   // A drop falls under gravity while the camera is locked.

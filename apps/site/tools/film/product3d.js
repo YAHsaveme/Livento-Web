@@ -66,7 +66,8 @@
     const squeeze = Math.max(squeeze1, squeeze2);
     const dropAt = t < 3.0 ? 1.45 : 3.45;
     const fall = clamp((t - dropAt) / 0.7);
-    const drop = t >= dropAt && fall < 1 ? { y: 3.0 - 1.18 * fall * fall, r: 0.11 * (1 - 0.35 * fall) } : null;
+    const drop =
+      t >= dropAt && fall < 1 ? { y: 3.0 - 1.18 * fall * fall, r: 0.11 * (1 - 0.35 * fall) } : null;
     return { spin, squeeze, drop, bob: Math.sin(t * 1.6) * 0.03, tilt: 0.05 * Math.sin(t * 1.1) };
   }
 
@@ -160,29 +161,38 @@
         const quad = [mesh[r].ring[i], mesh[r].ring[j], mesh[r + 1].ring[j], mesh[r + 1].ring[i]];
         const wq = quad.map(world);
         const v = wq.map(view);
-        const n = norm(cross(
-          [wq[1][0] - wq[0][0], wq[1][1] - wq[0][1], wq[1][2] - wq[0][2]],
-          [wq[3][0] - wq[0][0], wq[3][1] - wq[0][1], wq[3][2] - wq[0][2]],
-        ));
+        const n = norm(
+          cross(
+            [wq[1][0] - wq[0][0], wq[1][1] - wq[0][1], wq[1][2] - wq[0][2]],
+            [wq[3][0] - wq[0][0], wq[3][1] - wq[0][1], wq[3][2] - wq[0][2]],
+          ),
+        );
         const centre = [0, 1, 2].map((k) => (wq[0][k] + wq[1][k] + wq[2][k] + wq[3][k]) / 4);
         const outward = norm([centre[0], 0, centre[2]]);
         const nn = dot(n, outward) < 0 ? [-n[0], -n[1], -n[2]] : n;
         const vd = norm([eye[0] - centre[0], eye[1] - centre[1], eye[2] - centre[2]]);
         const facing = dot(nn, vd);
-        const mat = mesh[r + 1].mat === "glass" && mesh[r].mat === "label" ? "label" : mesh[r + 1].mat;
+        const mat =
+          mesh[r + 1].mat === "glass" && mesh[r].mat === "label" ? "label" : mesh[r + 1].mat;
         const base = COLORS[mat];
         const diff = clamp(dot(nn, lights.key)) * 0.7 + clamp(dot(nn, lights.rim)) * 0.35 + 0.42;
         const h = norm([lights.key[0] + vd[0], lights.key[1] + vd[1], lights.key[2] + vd[2]]);
-        const spec = clamp(dot(nn, h)) ** (mat === "label" ? 12 : 48) * (mat === "label" ? 0.25 : 0.9);
+        const spec =
+          clamp(dot(nn, h)) ** (mat === "label" ? 12 : 48) * (mat === "label" ? 0.25 : 0.9);
         const refl = [
           2 * facing * nn[0] - vd[0],
           2 * facing * nn[1] - vd[1],
           2 * facing * nn[2] - vd[2],
         ];
-        const env = mat === "glass" || mat === "bulb" ? environment(norm(refl), opts.lockLight ? 0 : t) * 0.55 : 0;
+        const env =
+          mat === "glass" || mat === "bulb"
+            ? environment(norm(refl), opts.lockLight ? 0 : t) * 0.55
+            : 0;
         const fres = (1 - clamp(facing)) ** 3 * 0.5;
         const lum = diff + env + fres;
-        const rgb = base.map((c) => Math.round(clamp(c * lum + (255 - c) * (spec + env * 0.4), 0, 255)));
+        const rgb = base.map((c) =>
+          Math.round(clamp(c * lum + (255 - c) * (spec + env * 0.4), 0, 255)),
+        );
         faces.push({
           pts: v.map((p) => [p.x, p.y]),
           depth: (v[0].z + v[1].z + v[2].z + v[3].z) / 4,
@@ -211,7 +221,14 @@
     const scene = projectScene(t, W, H);
 
     // floor glow and contact shadow
-    const g = ctx.createRadialGradient(scene.base.x, scene.base.y, 4, scene.base.x, scene.base.y, W * 0.42);
+    const g = ctx.createRadialGradient(
+      scene.base.x,
+      scene.base.y,
+      4,
+      scene.base.x,
+      scene.base.y,
+      W * 0.42,
+    );
     g.addColorStop(0, "rgba(94, 150, 214, 0.34)");
     g.addColorStop(1, "rgba(12, 20, 70, 0)");
     ctx.fillStyle = g;
@@ -244,7 +261,11 @@
       ctx.restore();
     };
     // mirrored reflection fades with a clip gradient
-    [[0, 40, 0.2], [40, 80, 0.1], [80, 110, 0.04]].forEach(([from, to, alpha]) => {
+    [
+      [0, 40, 0.2],
+      [40, 80, 0.1],
+      [80, 110, 0.04],
+    ].forEach(([from, to, alpha]) => {
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, scene.base.y + from, W, to - from);
@@ -263,7 +284,16 @@
     return scene;
   }
 
-  const api = { SEGMENTS, profile, buildMesh, subjectState, cameraState, lightState, projectScene, draw };
+  const api = {
+    SEGMENTS,
+    profile,
+    buildMesh,
+    subjectState,
+    cameraState,
+    lightState,
+    projectScene,
+    draw,
+  };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.LiventoProduct3D = api;
 })(typeof window !== "undefined" ? window : globalThis);

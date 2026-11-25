@@ -26,7 +26,7 @@ WebP poster. No audio track. Sizes, hashes and CRF values are recorded in
 
 ## How it is made
 
-- `film.html` + `film.css` + `film.js` are an original motion-graphics
+- `film.html` + `film.scss` + `film.js` are an original motion-graphics
   composition: animated Studio UI (product picking, a script being typed and
   approved, a 9:16 stage being assembled, Facebook Live going on air, comments
   such as “Chốt A12 x2”, comment filtering, the session monitor), kinetic
