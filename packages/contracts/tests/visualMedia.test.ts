@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
-import { cinematicMedia, liventoVisualAssets } from "../src/visualMedia.ts";
+import { liventoVisualAssets } from "../src/visualMedia.ts";
 
 const repositoryRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -32,16 +32,13 @@ test("the production image contract contains the 24 sealed LIVENTO originals", (
   }
 });
 
-test("only the lead hero image may compete for eager loading", () => {
-  const eager = liventoVisualAssets.filter(({ loading }) => loading === "eager");
+test("no sealed still competes with the hero film poster for eager loading", () => {
+  // The hero film poster is the homepage LCP image; every sealed still now loads lazily.
   assert.deepEqual(
-    eager.map(({ id }) => id),
-    ["hero-beauty-host"],
+    liventoVisualAssets.filter(({ loading }) => loading === "eager").map(({ id }) => id),
+    [],
   );
-  assert.equal(eager[0]?.fetchPriority, "high");
-
-  for (const asset of liventoVisualAssets.filter(({ loading }) => loading === "lazy"))
-    assert.equal(asset.fetchPriority, "auto", asset.id);
+  for (const asset of liventoVisualAssets) assert.equal(asset.fetchPriority, "auto", asset.id);
 });
 
 test("each selected image is copied only to its declared application targets", async () => {
@@ -53,31 +50,8 @@ test("each selected image is copied only to its declared application targets", a
   }
 });
 
-test("cinematic media cannot gate LCP and always declares a real static escape path", async () => {
-  assert.deepEqual(
-    cinematicMedia.map(({ id }) => id),
-    ["hero-cinematic", "product-studio-cinematic"],
-  );
-
-  for (const media of cinematicMedia) {
-    assert.equal(media.preload, "none");
-    assert.equal(media.autoPlay, true);
-    assert.equal(media.muted, true);
-    assert.equal(media.loop, true);
-    assert.equal(media.playsInline, true);
-    assert.equal(media.mobile, "poster");
-    assert.equal(media.reducedMotion, "poster");
-    assert.equal(media.saveData, "poster");
-    assert.notEqual(media.fallbackAssetId, "");
-
-    for (const target of media.targets) {
-      const videoPath = `${repositoryRoot}apps/${target}/public${media.src}`;
-      const posterPath = `${repositoryRoot}apps/${target}/public${media.poster}`;
-      assert.equal(await sha256(videoPath), media.sha256, `${target}:${media.id}:video`);
-      assert.equal(await sha256(posterPath), media.posterSha256, `${target}:${media.id}:poster`);
-    }
-  }
-
-  assert.equal(cinematicMedia[0]?.loading, "desktop-progressive");
-  assert.equal(cinematicMedia[1]?.loading, "below-fold-intersection");
+test("the contract exposes no film selection; the Homepage film is DEMO SAAS only", async () => {
+  const contract = await import("../src/index.ts");
+  assert.equal("cinematicMedia" in contract, false);
+  assert.equal("findLiventoCinematicMedia" in contract, false);
 });

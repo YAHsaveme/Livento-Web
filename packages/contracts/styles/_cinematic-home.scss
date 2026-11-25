@@ -104,6 +104,191 @@
   object-fit: cover;
 }
 
+// Hero: the DEMO SAAS film is a full-bleed cinematic background (cover, edge to edge behind the copy).
+// On portrait phones the 16:9 source is necessarily cropped to fill; the story player below shows
+// the whole film. Story: the full-length film is never cropped (contain, letterboxed on night-1).
+.cinematic-hero .cinematic-media__poster,
+.cinematic-hero .cinematic-media__video--demo {
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+
+.host-stage__cinematic .cinematic-media__video--demo {
+  object-fit: contain;
+  background: var(--lv-night-1);
+}
+
+// The hero loop fades in once it is really playing, so a blocked or slow autoplay never shows black.
+.cinematic-media--demo .cinematic-media__video--demo:not(.cinematic-media__video--story) {
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.cinematic-media--demo[data-playing="true"] .cinematic-media__video--demo {
+  opacity: 1;
+}
+
+.cinematic-media--unavailable {
+  display: grid;
+  place-items: center;
+  padding: var(--lv-space-24);
+  color: var(--lv-mist);
+  text-align: center;
+}
+
+.cinematic-home .cinematic-media--unavailable p {
+  margin: 0;
+  color: var(--lv-mist);
+}
+
+.demo-saas-play {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--lv-space-8);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--lv-space-16);
+  color: var(--lv-white);
+  border: 0;
+  background: color-mix(in srgb, var(--lv-navy) 38%, transparent);
+  font: inherit;
+  font-size: var(--lv-type-body-l-size);
+  font-weight: var(--lv-font-weight-semibold);
+  cursor: pointer;
+}
+
+.demo-saas-play small {
+  color: var(--lv-mist);
+  font-size: var(--lv-type-small-size);
+  font-weight: 400;
+}
+
+.demo-saas-play:hover {
+  background: color-mix(in srgb, var(--lv-navy) 56%, transparent);
+}
+
+.demo-saas-play__icon {
+  width: 72px;
+  height: 72px;
+  border: 2px solid var(--lv-white);
+  border-radius: 50%;
+  position: relative;
+  background: color-mix(in srgb, var(--lv-navy) 70%, transparent);
+}
+
+.demo-saas-play__icon::after {
+  position: absolute;
+  top: 50%;
+  left: 54%;
+  width: 0;
+  height: 0;
+  border-block: 12px solid transparent;
+  border-left: 20px solid var(--lv-white);
+  transform: translate(-50%, -50%);
+  content: "";
+}
+
+.cinematic-home .cinematic-hero .hero-film-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding-inline: var(--lv-space-8);
+  color: var(--lv-white);
+  font-weight: var(--lv-font-weight-semibold);
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+// Visible, keyboard-reachable pause/resume for the looping hero film (WCAG 2.2.2).
+.hero-film-toggle {
+  position: absolute;
+  z-index: 3;
+  inset-block-end: var(--lv-space-16);
+  inset-inline-end: var(--lv-space-16);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lv-space-8);
+  min-height: 44px;
+  padding-inline: var(--lv-space-16);
+  color: var(--lv-white);
+  border: 1px solid color-mix(in srgb, var(--lv-mist) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lv-navy) 72%, transparent);
+  font: inherit;
+  font-size: var(--lv-type-small-size);
+  font-weight: var(--lv-font-weight-semibold);
+  cursor: pointer;
+}
+
+.hero-film-toggle:hover {
+  background: color-mix(in srgb, var(--lv-navy) 90%, transparent);
+}
+
+.hero-film-toggle:focus-visible {
+  outline: 3px solid var(--lv-white);
+  outline-offset: 3px;
+}
+
+.hero-film-toggle__icon {
+  width: 12px;
+  height: 14px;
+  border-inline: 4px solid currentcolor;
+}
+
+.hero-film-toggle[data-state="paused"] .hero-film-toggle__icon {
+  width: 0;
+  height: 0;
+  border-inline: 0;
+  border-block: 7px solid transparent;
+  border-left: 12px solid currentcolor;
+}
+
+// Story failure: the still frame stays, a live-region message and a retry button sit over it.
+.host-stage__cinematic .cinematic-media__poster {
+  object-fit: contain;
+  background: var(--lv-night-1);
+}
+
+.demo-saas-error {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--lv-space-16);
+  padding: var(--lv-space-24);
+  color: var(--lv-white);
+  text-align: center;
+  background: color-mix(in srgb, var(--lv-navy) 72%, transparent);
+}
+
+.demo-saas-error p {
+  max-width: 36ch;
+  margin: 0;
+}
+
+.demo-saas-error__retry {
+  min-height: 44px;
+  padding-inline: var(--lv-space-24);
+  color: var(--lv-navy);
+  border: 0;
+  border-radius: 999px;
+  background: var(--lv-white);
+  font: inherit;
+  font-weight: var(--lv-font-weight-semibold);
+  cursor: pointer;
+}
+
+.demo-saas-error__retry:focus-visible {
+  outline: 3px solid var(--lv-white);
+  outline-offset: 3px;
+}
+
 .cinematic-media__poster {
   z-index: 0;
 }
@@ -130,11 +315,11 @@
   background:
     linear-gradient(
       90deg,
-      color-mix(in srgb, var(--lv-navy) 96%, transparent) 0%,
-      color-mix(in srgb, var(--lv-navy) 78%, transparent) 40%,
-      color-mix(in srgb, var(--lv-navy) 24%, transparent) 76%
+      color-mix(in srgb, var(--lv-navy) 92%, transparent) 0%,
+      color-mix(in srgb, var(--lv-navy) 70%, transparent) 42%,
+      color-mix(in srgb, var(--lv-navy) 6%, transparent) 78%
     ),
-    linear-gradient(0deg, color-mix(in srgb, var(--lv-navy) 88%, transparent) 0%, transparent 44%),
+    linear-gradient(0deg, color-mix(in srgb, var(--lv-navy) 80%, transparent) 0%, transparent 38%),
     radial-gradient(
       circle at 78% 28%,
       color-mix(in srgb, var(--lv-mist) 18%, transparent),
@@ -153,7 +338,11 @@
   padding-block: clamp(56px, 8vh, 96px) var(--lv-space-32);
 }
 
+// The film plays behind the copy: a soft navy halo keeps every line legible whatever frame is showing.
 .cinematic-hero__copy {
+  text-shadow:
+    0 2px 28px color-mix(in srgb, var(--lv-navy) 92%, transparent),
+    0 0 3px color-mix(in srgb, var(--lv-navy) 55%, transparent);
   grid-column: 1 / 8;
   align-self: center;
   max-width: 760px;
@@ -199,23 +388,6 @@
   margin: var(--lv-space-16) 0 0;
   color: var(--lv-mist);
   font-size: var(--lv-type-small-size);
-}
-
-.cinematic-hero__editorial-frame {
-  grid-column: 9 / 13;
-  align-self: end;
-  aspect-ratio: 4 / 5;
-  max-height: min(48vh, 440px);
-  border: 1px solid color-mix(in srgb, var(--lv-mist) 30%, transparent);
-  border-radius: 28px 28px 72px 28px;
-  box-shadow:
-    0 32px 80px color-mix(in srgb, var(--lv-navy) 48%, transparent),
-    inset 0 0 0 8px color-mix(in srgb, var(--lv-white) 5%, transparent);
-  transform: translateY(12px) rotate(1.5deg);
-}
-
-.cinematic-hero__editorial-frame .livento-visual__image {
-  object-position: 90% center;
 }
 
 .cinematic-hero__truth-rail {
@@ -457,34 +629,32 @@
 .host-stage__media {
   position: relative;
   align-self: start;
-  aspect-ratio: 16 / 11;
+  display: grid;
+  gap: var(--lv-space-16);
+}
+
+// The story film carries its own on-screen text, so the frame stays clear of veils and overlays.
+.host-stage__screen {
+  position: relative;
+  aspect-ratio: 16 / 9;
   overflow: clip;
   border: 1px solid color-mix(in srgb, var(--lv-mist) 24%, transparent);
-  border-radius: 48px 48px 48px 136px;
+  border-radius: 32px 32px 32px 96px;
+  background: var(--lv-night-1);
   box-shadow: 0 40px 96px color-mix(in srgb, var(--lv-navy) 55%, transparent);
 }
 
-.host-stage__cinematic::after {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  content: "";
-  pointer-events: none;
-  background: linear-gradient(
-    0deg,
-    color-mix(in srgb, var(--lv-navy) 88%, transparent),
-    transparent 50%
-  );
+.cinematic-home .host-stage__film-note {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--lv-mist);
+  font-size: var(--lv-type-small-size);
+  line-height: 1.6;
 }
 
 .host-stage__filmstrip {
-  position: absolute;
-  z-index: 4;
-  right: var(--lv-space-24);
-  bottom: var(--lv-space-24);
-  left: var(--lv-space-24);
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--lv-space-8);
 }
 
@@ -1096,17 +1266,22 @@
     min-height: calc(100svh - 64px);
   }
 
+  .cinematic-hero .cinematic-media__poster,
+  .cinematic-hero .cinematic-media__video--demo {
+    object-position: 50% 42%;
+  }
+
   .cinematic-hero__veil {
     background:
       linear-gradient(
         90deg,
-        color-mix(in srgb, var(--lv-navy) 92%, transparent),
-        color-mix(in srgb, var(--lv-navy) 48%, transparent)
+        color-mix(in srgb, var(--lv-navy) 66%, transparent),
+        color-mix(in srgb, var(--lv-navy) 28%, transparent)
       ),
       linear-gradient(
         0deg,
-        color-mix(in srgb, var(--lv-navy) 94%, transparent) 0%,
-        color-mix(in srgb, var(--lv-navy) 42%, transparent) 76%
+        color-mix(in srgb, var(--lv-navy) 88%, transparent) 0%,
+        color-mix(in srgb, var(--lv-navy) 26%, transparent) 72%
       );
   }
 
@@ -1137,10 +1312,6 @@
 
   .cinematic-hero .hero-actions .button {
     width: 100%;
-  }
-
-  .cinematic-hero__editorial-frame {
-    display: none;
   }
 
   .cinematic-hero__truth-rail {
@@ -1212,13 +1383,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .host-stage__media {
-    aspect-ratio: 4 / 5;
-    border-radius: 28px 28px 28px 88px;
+  .host-stage__screen {
+    aspect-ratio: 16 / 9;
+    border-radius: 28px 28px 28px 72px;
   }
 
   .host-stage__filmstrip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--lv-space-4);
   }
 
   .workflow-transformation__layout {
@@ -1384,17 +1556,6 @@
     padding: var(--lv-space-8) var(--lv-space-16);
   }
 
-  .cinematic-hero__editorial-frame {
-    display: block;
-    grid-column: 2;
-    max-height: calc(100svh - 96px);
-  }
-
-  .cinematic-hero__editorial-frame figcaption {
-    top: var(--lv-space-8);
-    bottom: auto;
-  }
-
   .cinematic-hero__truth-rail {
     display: none;
   }
@@ -1441,10 +1602,6 @@
     animation-delay: 130ms;
   }
 
-  .cinematic-hero__editorial-frame {
-    animation: cinematic-frame-arrive 860ms var(--public-ease-cinematic) 120ms both;
-  }
-
   .final-cinematic-close__orb {
     animation: cinematic-orb-breathe 6s ease-in-out infinite;
   }
@@ -1458,17 +1615,6 @@
   to {
     opacity: 1;
     transform: none;
-  }
-}
-
-@keyframes cinematic-frame-arrive {
-  from {
-    opacity: 0.68;
-    transform: translateY(28px) rotate(2.5deg);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(12px) rotate(1.5deg);
   }
 }
 
@@ -1491,7 +1637,6 @@
     scroll-behavior: auto !important;
   }
 
-  .cinematic-hero__editorial-frame,
   .public-p1 .cinematic-pricing .minute-pack {
     transform: none;
   }

@@ -1,0 +1,122 @@
+{
+  "story-landscape": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "durationSeconds": 33,
+    "seamSsim": 0.990762,
+    "webm": {
+      "path": "public/assets/livento/film/livento-film-story-landscape.webm",
+      "bytes": 3352760,
+      "sha256": "8E1B2E42D339B9654EEA184077C1C234A8E81FB89601D266E04E9EDDC876B163",
+      "codec": "vp9",
+      "frames": 990,
+      "decoded": true,
+      "seamSsim": 0.99347
+    },
+    "mp4": {
+      "path": "public/assets/livento/film/livento-film-story-landscape.mp4",
+      "bytes": 3324213,
+      "sha256": "8DDCB314957692605D6D6168D2ECDAF38C889CC952715C7395CEB2C9126FCEFF",
+      "codec": "h264",
+      "frames": 990,
+      "decoded": true,
+      "seamSsim": 0.990762
+    },
+    "poster": {
+      "path": "public/assets/livento/film/livento-film-story-landscape-poster.webp",
+      "bytes": 73982,
+      "sha256": "386DC96697133B180EA5C636F97F16CDD8BFEC07F976AAC08AE4C31A079FA732"
+    }
+  },
+  "story-portrait": {
+    "width": 720,
+    "height": 1280,
+    "fps": 30,
+    "durationSeconds": 33,
+    "seamSsim": 0.991968,
+    "webm": {
+      "path": "public/assets/livento/film/livento-film-story-portrait.webm",
+      "bytes": 2103097,
+      "sha256": "431881FE70542965C7B264808D8D3CC4D3146B0B1DF77434CA7922E85DA7A5CC",
+      "codec": "vp9",
+      "frames": 990,
+      "decoded": true,
+      "seamSsim": 0.993814
+    },
+    "mp4": {
+      "path": "public/assets/livento/film/livento-film-story-portrait.mp4",
+      "bytes": 2248208,
+      "sha256": "76F0BEE8514840F9659EBB084AC03611DEDC7E7FBFC768E529F299A8114A68E0",
+      "codec": "h264",
+      "frames": 990,
+      "decoded": true,
+      "seamSsim": 0.991968
+    },
+    "poster": {
+      "path": "public/assets/livento/film/livento-film-story-portrait-poster.webp",
+      "bytes": 47778,
+      "sha256": "F96726994426832C8061518078A048B08675052514BEF7FB45617EDA9AD0DCB3"
+    }
+  },
+  "hero-landscape": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "durationSeconds": 12,
+    "seamSsim": 0.980013,
+    "webm": {
+      "path": "public/assets/livento/film/livento-film-hero-landscape.webm",
+      "bytes": 1157508,
+      "sha256": "EBDD39EEF04F164A0D8DAB3ED935E796C76E37C35D645378FC3C0465DB87492C",
+      "codec": "vp9",
+      "frames": 360,
+      "decoded": true,
+      "seamSsim": 0.984052
+    },
+    "mp4": {
+      "path": "public/assets/livento/film/livento-film-hero-landscape.mp4",
+      "bytes": 1498676,
+      "sha256": "8A5EE3123D35B5C171BC4610622D7AC745F46D51C1F5B649CFD5CE5FB557D08D",
+      "codec": "h264",
+      "frames": 360,
+      "decoded": true,
+      "seamSsim": 0.980013
+    },
+    "poster": {
+      "path": "public/assets/livento/film/livento-film-hero-landscape-poster.webp",
+      "bytes": 58408,
+      "sha256": "28DB6D043C6D4B946DF95D3BDDE558E61A1F45AC29D2848381F6023CF7918F8C"
+    }
+  },
+  "hero-portrait": {
+    "width": 720,
+    "height": 1280,
+    "fps": 30,
+    "durationSeconds": 12,
+    "seamSsim": 0.97177,
+    "webm": {
+      "path": "public/assets/livento/film/livento-film-hero-portrait.webm",
+      "bytes": 789070,
+      "sha256": "B5F08DFBE5055FBA225527455558580F7EB858E86BEE88E610BFED8995D08E14",
+      "codec": "vp9",
+      "frames": 360,
+      "decoded": true,
+      "seamSsim": 0.978679
+    },
+    "mp4": {
+      "path": "public/assets/livento/film/livento-film-hero-portrait.mp4",
+      "bytes": 825734,
+      "sha256": "247AA6A45700C6FCF797E1FF0DCC52FDF76FD8BFFF3E041210AC51BA1909CB31",
+      "codec": "h264",
+      "frames": 360,
+      "decoded": true,
+      "seamSsim": 0.97177
+    },
+    "poster": {
+      "path": "public/assets/livento/film/livento-film-hero-portrait-poster.webp",
+      "bytes": 38402,
+      "sha256": "BC83873104214E2ABF24C25F09095951524C2A1BDDAB4DBEDEEAD7AB26F8484E"
+    }
+  }
+}

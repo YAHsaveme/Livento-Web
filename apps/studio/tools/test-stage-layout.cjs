@@ -150,29 +150,33 @@ async function keyedAvatarRect(manifestLayout) {
   });
 }
 
-function injectFakeAvatar(page) {
-  return page.evaluate(async (v) => {
-    const source = document.createElement("canvas");
-    source.width = v.width;
-    source.height = v.height;
-    const ctx = source.getContext("2d");
-    const paint = () => {
-      ctx.fillStyle = "#04fb04";
-      ctx.fillRect(0, 0, v.width, v.height);
-      ctx.fillStyle = "rgb(200,140,110)";
-      ctx.fillRect(300, 400, 390, 800);
-    };
-    paint();
-    setInterval(paint, 66);
-    const element = document.createElement("video");
-    element.className = "livento-output-participant-video";
-    element.muted = true;
-    element.autoplay = true;
-    element.playsInline = true;
-    element.srcObject = source.captureStream(15);
-    document.querySelector(".livento-output-cast").appendChild(element);
-    await element.play();
-  }, VIDEO);
+function injectFakeAvatar(page, sid = "TR_FIXTURE") {
+  return page.evaluate(
+    async ({ v, sid }) => {
+      const { attachTrackElement } = await import("/src/layoutTrackElements.ts");
+      const source = document.createElement("canvas");
+      source.width = v.width;
+      source.height = v.height;
+      const ctx = source.getContext("2d");
+      const paint = () => {
+        ctx.fillStyle = "#04fb04";
+        ctx.fillRect(0, 0, v.width, v.height);
+        ctx.fillStyle = "rgb(200,140,110)";
+        ctx.fillRect(300, 400, 390, 800);
+      };
+      paint();
+      setInterval(paint, 66);
+      const element = document.createElement("video");
+      element.muted = true;
+      element.srcObject = source.captureStream(15);
+      attachTrackElement({ kind: "video", attach: () => element }, sid, "avatar", 0, {
+        video: document.querySelector(".livento-output-cast"),
+        audio: null,
+      });
+      await element.play();
+    },
+    { v: VIDEO, sid },
+  );
 }
 
 const tagSettled = (page) =>
@@ -683,6 +687,53 @@ test("a swapped avatar leaves exactly one video: the new one", async () => {
     }, fakeTrackScript);
     assert.deepEqual(sids, ["TR_NEW"]);
   });
+});
+
+test("the replacement avatar is keyed without changing saved overlay fit and crop", async () => {
+  const flat = overlayAsset("flat", "/__wide.svg");
+  flat.playback.fit = { mode: "contain", zoom: 1.2, focus_x_pct: 30, focus_y_pct: 60 };
+  const placed = overlayAsset("placed", "/__tall.svg", {
+    x_pct: 40,
+    y_pct: 70,
+    w_pct: 25,
+    crop: { left_pct: 10, top_pct: 5, right_pct: 20, bottom_pct: 0 },
+  });
+  const avatar = { x_pct: 30, y_pct: 60, w_pct: 50 };
+  await withPage(
+    { manifest: { chroma: { key: KEY }, layout: { avatar }, assets: [flat, placed] } },
+    async (page) => {
+      const ready = page.locator('.livento-output-cast[data-chroma-state="ready"]');
+      const canvas = "canvas.livento-output-chroma-avatar";
+      await injectFakeAvatar(page, "TR_OLD");
+      await ready.waitFor({ timeout: 15000 });
+      const oldCanvas = await page.locator(canvas).elementHandle();
+
+      await injectFakeAvatar(page, "TR_NEW");
+      await page.evaluate(async () => {
+        const { detachTrackElements } = await import("/src/layoutTrackElements.ts");
+        const video = document.querySelector(".livento-output-cast");
+        video.querySelector('video[data-track-sid="TR_OLD"]').srcObject = null;
+        detachTrackElements({ detach: () => [] }, "TR_OLD", { video, audio: null });
+      });
+
+      await page.waitForFunction((element) => !element.isConnected, oldCanvas);
+      await ready.waitFor({ timeout: 15000 });
+      assert.equal(await ready.locator("video").count(), 1);
+      assert.equal(await ready.locator("video").getAttribute("data-track-sid"), "TR_NEW");
+      assert.deepEqual(centerOf(await rectOf(page, canvas)), [324, 1152]);
+      assert.equal(Math.round((await rectOf(page, canvas)).width), 540);
+      assert.deepEqual(
+        await page
+          .locator("img.livento-output-overlay")
+          .evaluate((img) => [img.style.objectFit, img.style.objectPosition, img.style.transform]),
+        ["contain", "30% 60%", "scale(1.2)"],
+      );
+      assert.equal(
+        await page.locator("img.livento-output-placed-media").evaluate((img) => img.style.clipPath),
+        "inset(5% 20% 0% 10%)",
+      );
+    },
+  );
 });
 
 test("unsubscribing one track keeps the element of another", async () => {
