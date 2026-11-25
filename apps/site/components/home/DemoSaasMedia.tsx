@@ -1,7 +1,7 @@
 "use client";
 
 import { getImageProps } from "next/image";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   DEMO_SAAS_HEIGHT,
   DEMO_SAAS_POSTER,
@@ -18,7 +18,9 @@ type Props = {
   className?: string;
 };
 
-type NavigatorWithConnection = Navigator & { connection?: { readonly saveData?: boolean } };
+type NavigatorWithConnection = Navigator & {
+  connection?: { readonly saveData?: boolean } & Partial<EventTarget>;
+};
 
 function heroPosterProps() {
   return getImageProps({
@@ -54,6 +56,7 @@ export function DemoSaasMedia({ mode, available, className = "" }: Props) {
 function HeroLoop({ className }: { className: string }) {
   const root = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLVideoElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   const [allowed, setAllowed] = useState(false);
   const [idle, setIdle] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -61,6 +64,21 @@ function HeroLoop({ className }: { className: string }) {
   const [armed, setArmed] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const focusHeading = useCallback(() => {
+    if (document.activeElement === toggle.current) {
+      document.getElementById("home-title")?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  const fail = useCallback(() => {
+    focusHeading();
+    player.current?.pause();
+    setPlaying(false);
+    setFailed(true);
+  }, [focusHeading]);
 
   useEffect(() => {
     // Autoplay only when the visitor has not asked for less motion or less data.
@@ -74,6 +92,7 @@ function HeroLoop({ className }: { className: string }) {
         saveData: connection?.saveData,
       });
       if (!autoplay) {
+        focusHeading();
         player.current?.pause();
         setPlaying(false);
       }
@@ -82,6 +101,10 @@ function HeroLoop({ className }: { className: string }) {
     sync();
     reduced.addEventListener("change", sync);
     lessData.addEventListener("change", sync);
+    const canObserveConnection =
+      typeof connection?.addEventListener === "function" &&
+      typeof connection.removeEventListener === "function";
+    if (canObserveConnection) connection.addEventListener?.("change", sync);
 
     const observer = new IntersectionObserver(
       ([entry]) => setVisible(Boolean(entry?.isIntersecting)),
@@ -110,18 +133,29 @@ function HeroLoop({ className }: { className: string }) {
     return () => {
       reduced.removeEventListener("change", sync);
       lessData.removeEventListener("change", sync);
+      if (canObserveConnection) connection.removeEventListener?.("change", sync);
       observer.disconnect();
       window.removeEventListener("load", schedule);
       window.removeEventListener(DEMO_SAAS_STORY_EVENT, onStory);
       idleWindow.cancelIdleCallback?.(handle);
       window.clearTimeout(handle);
     };
-  }, []);
+  }, [focusHeading]);
 
   // After the first eligible viewport entry, keep the loop ready while offscreen.
   if (allowed && idle && visible && !armed) setArmed(true);
 
-  const shouldPlay = heroShouldPlay({ armed, allowed, visible, storyPlaying, userPaused });
+  const hasLoop = armed && allowed && !failed;
+  const resumeRequired = userPaused || autoplayBlocked;
+  const shouldPlay = heroShouldPlay({
+    armed,
+    allowed,
+    visible,
+    storyPlaying,
+    userPaused,
+    autoplayBlocked,
+    failed,
+  });
   useEffect(() => {
     // Off-screen, backgrounded, paused by the visitor or superseded by the story player: stop decoding.
     const node = player.current;
@@ -132,8 +166,11 @@ function HeroLoop({ className }: { className: string }) {
         void node.play().catch((error: unknown) => {
           // Autoplay refused by the browser: show "Phát" so one press starts it. An AbortError
           // (a pause() that interrupted this play()) is not a refusal.
-          if (active && error instanceof DOMException && error.name === "NotAllowedError") {
-            setUserPaused(true);
+          if (!active || player.current !== node || !(error instanceof DOMException)) return;
+          if (error.name === "NotAllowedError") {
+            setAutoplayBlocked(true);
+          } else if (error.name === "NotSupportedError") {
+            fail();
           }
         });
       } else {
@@ -146,7 +183,7 @@ function HeroLoop({ className }: { className: string }) {
       active = false;
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [shouldPlay, armed, allowed]);
+  }, [shouldPlay, hasLoop, fail]);
 
   const poster = heroPosterProps();
   return (
@@ -155,11 +192,12 @@ function HeroLoop({ className }: { className: string }) {
       className={className}
       data-film="user-supplied-demo-saas"
       data-media-mode="hero"
-      data-playing={playing}
+      data-playing={hasLoop && playing}
+      data-failed={failed || undefined}
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- getImageProps keeps optimization without the CSP-forbidden inline style. */}
       <img {...poster} alt="" className="cinematic-media__poster" style={undefined} />
-      {armed && allowed ? (
+      {hasLoop ? (
         <video
           ref={player}
           className="cinematic-media__video cinematic-media__video--demo"
@@ -175,19 +213,25 @@ function HeroLoop({ className }: { className: string }) {
           disableRemotePlayback
           onPlaying={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
+          onError={fail}
         >
-          <source src={DEMO_SAAS_VIDEO} type="video/mp4" />
+          <source src={DEMO_SAAS_VIDEO} type="video/mp4" onError={fail} />
         </video>
       ) : null}
-      {armed && allowed ? (
+      {hasLoop ? (
         <button
+          ref={toggle}
           type="button"
           className="hero-film-toggle"
-          data-state={userPaused ? "paused" : "playing"}
-          onClick={() => setUserPaused((paused) => !paused)}
+          data-state={resumeRequired ? "paused" : "enabled"}
+          onClick={() => {
+            if (!resumeRequired) player.current?.pause();
+            setUserPaused(!resumeRequired);
+            setAutoplayBlocked(false);
+          }}
         >
           <span className="hero-film-toggle__icon" aria-hidden="true" />
-          {userPaused ? "Phát phim nền" : "Tạm dừng phim nền"}
+          {resumeRequired ? "Phát phim nền" : "Tạm dừng phim nền"}
         </button>
       ) : null}
     </div>

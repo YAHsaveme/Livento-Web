@@ -87,7 +87,9 @@ export default async function HomePage() {
         <div className="shell-container cinematic-hero__content">
           <div className="cinematic-hero__copy">
             <p className="cinematic-kicker">LIVENTO · Facebook-first AI commerce</p>
-            <h1 id="home-title">Người dẫn AI cho phiên live Facebook.</h1>
+            <h1 id="home-title" tabIndex={-1}>
+              Người dẫn AI cho phiên live Facebook.
+            </h1>
             <p className="cinematic-hero__lead">
               Chuẩn bị sản phẩm, giọng nói và kịch bản trước khi phát trong LIVENTO Studio.
             </p>

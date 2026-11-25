@@ -19,8 +19,18 @@ export type HeroPlaybackState = {
   storyPlaying: boolean;
   /** The visitor pressed the pause control; nothing else may restart the loop. */
   userPaused: boolean;
+  autoplayBlocked: boolean;
+  failed: boolean;
 };
 
 export function heroShouldPlay(state: HeroPlaybackState): boolean {
-  return state.armed && state.allowed && state.visible && !state.storyPlaying && !state.userPaused;
+  return (
+    state.armed &&
+    state.allowed &&
+    state.visible &&
+    !state.storyPlaying &&
+    !state.userPaused &&
+    !state.autoplayBlocked &&
+    !state.failed
+  );
 }

@@ -27,6 +27,8 @@ test("a visitor pause always wins over every other reason to play", () => {
     visible: true,
     storyPlaying: false,
     userPaused: false,
+    autoplayBlocked: false,
+    failed: false,
   };
   assert.equal(heroShouldPlay(base), true);
   assert.equal(heroShouldPlay({ ...base, userPaused: true }), false);
@@ -34,6 +36,19 @@ test("a visitor pause always wins over every other reason to play", () => {
   assert.equal(heroShouldPlay({ ...base, storyPlaying: true }), false);
   assert.equal(heroShouldPlay({ ...base, allowed: false }), false);
   assert.equal(heroShouldPlay({ ...base, armed: false }), false);
+  assert.equal(heroShouldPlay({ ...base, autoplayBlocked: true }), false);
+  assert.equal(heroShouldPlay({ ...base, failed: true }), false);
+
+  for (const visible of [false, true]) {
+    for (const storyPlaying of [true, false]) {
+      for (const allowed of [false, true]) {
+        assert.equal(
+          heroShouldPlay({ ...base, userPaused: true, visible, storyPlaying, allowed }),
+          false,
+        );
+      }
+    }
+  }
 });
 
 test("the hero loop has a native, labelled pause/resume button outside the aria-hidden video", () => {
@@ -47,7 +62,7 @@ test("the hero loop has a native, labelled pause/resume button outside the aria-
   assert.match(hero, /heroShouldPlay\(/);
   assert.match(hero, /<\/video>[\s\S]*<button/);
   // Only exists while the loop exists: reduced-motion / Save-Data visitors get no video and no control.
-  assert.match(hero, /armed && allowed \?[\s\S]*<button/);
+  assert.match(hero, /hasLoop \?[\s\S]*<button/);
   // A blocked autoplay turns the control into "Phát"; a pause()-interrupted play() must not.
   assert.match(hero, /NotAllowedError/);
   assert.match(styles, /\.hero-film-toggle\s*\{[^}]*z-index:\s*3/s);

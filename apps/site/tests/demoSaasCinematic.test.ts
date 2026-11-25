@@ -106,7 +106,7 @@ test("hero autoplays muted only when allowed, idle and visible; story plays with
   assert.match(media, /allowed && idle && visible/);
   assert.match(
     media,
-    /shouldPlay = heroShouldPlay\(\{ armed, allowed, visible, storyPlaying, userPaused \}\)/,
+    /shouldPlay = heroShouldPlay\(\{\s*armed,\s*allowed,\s*visible,\s*storyPlaying,\s*userPaused,\s*autoplayBlocked,\s*failed,/,
   );
   assert.match(media, /DEMO_SAAS_STORY_EVENT/);
   assert.match(media, /document\.hidden/);

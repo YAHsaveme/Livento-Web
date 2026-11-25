@@ -11,7 +11,7 @@
  * advances), the served MP4 and poster hash to the committed manifest, the keyboard-started story
  * player plays with sound while the hero pauses, nothing overflows horizontally, and neither the
  * HTML nor any request mentions a historical film. It also checks keyboard pause/resume, live
- * reduced-motion changes, and recovery from a blocked story request. Initial reduced motion
+ * preference changes and focus, persistent pause, and failed hero/story requests. Initial reduced motion
  * and Save-Data must request no video. With --expect-missing (a deployment that
  * lacks the files) it proves the placeholder renders and no <video> exists.
  */
@@ -132,6 +132,7 @@ async function keyboardHero(page, name) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await video.waitFor({ state: "detached" });
   await pause.waitFor({ state: "detached" });
+  await page.waitForFunction(() => document.activeElement?.id === "home-title");
   const stopped = await mountedVideo.evaluate((element) => element.paused);
   expect(stopped, `${name}: reduced-motion change left the previous hero video playing`);
   expect(
@@ -140,6 +141,120 @@ async function keyboardHero(page, name) {
   );
   await mountedVideo.dispose();
   return { paused, resumed, stoppedOnReducedMotion: stopped };
+}
+
+async function heroTransitions(page) {
+  const hero = page.locator(HERO_VIDEO);
+  const toggle = page.locator(".hero-film-toggle");
+  const waitForPlaying = () =>
+    page.waitForFunction((selector) => {
+      const video = document.querySelector(selector);
+      return video && !video.paused && video.currentTime > 0.3;
+    }, HERO_VIDEO);
+  const setHidden = (hidden) =>
+    page.evaluate((value) => {
+      // Drive the visibility handler deterministically without relying on host window activation.
+      Object.defineProperty(document, "hidden", { configurable: true, value });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, hidden);
+  const setSaveData = (saveData) =>
+    page.evaluate((value) => {
+      navigator.connection.saveData = value;
+      navigator.connection.dispatchEvent(new Event("change"));
+    }, saveData);
+  const scrollToStory = () => page.locator("#phim-demo-saas").scrollIntoViewIfNeeded();
+  const scrollToHero = () => page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+
+  await waitForPlaying();
+  await setHidden(true);
+  await page.waitForFunction((selector) => document.querySelector(selector)?.paused, HERO_VIDEO);
+  await setHidden(false);
+  await waitForPlaying();
+
+  await scrollToStory();
+  await page.waitForFunction((selector) => document.querySelector(selector)?.paused, HERO_VIDEO);
+  await scrollToHero();
+  await waitForPlaying();
+
+  await tabTo(page, toggle);
+  await setSaveData(true);
+  await hero.waitFor({ state: "detached" });
+  await toggle.waitFor({ state: "detached" });
+  await page.waitForFunction(() => document.activeElement?.id === "home-title");
+  await setSaveData(false);
+  await waitForPlaying();
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  await page.waitForFunction((selector) => document.querySelector(selector)?.paused, HERO_VIDEO);
+  await page.evaluate(() => {
+    window.heroRestarts = 0;
+    document.querySelector(".cinematic-hero__media video").addEventListener("play", () => {
+      window.heroRestarts++;
+    });
+  });
+  await setHidden(true);
+  await setHidden(false);
+
+  await scrollToStory();
+  await page.locator(".demo-saas-play").click();
+  await page.waitForFunction((selector) => {
+    const video = document.querySelector(selector);
+    return video && !video.paused && video.currentTime > 0.3;
+  }, STORY_VIDEO);
+  await page.locator(STORY_VIDEO).evaluate((video) => video.pause());
+  await scrollToHero();
+  const paused = await sample(page, HERO_VIDEO, 750);
+  expect(
+    paused.last?.paused && Math.abs(paused.last.currentTime - paused.first.currentTime) < 0.05,
+    "explicit pause: hero resumed after visibility, viewport, or story changes",
+  );
+  const restarts = await page.evaluate(() => window.heroRestarts);
+  expect(restarts === 0, "explicit pause: hero emitted a play event during transitions");
+  expect(
+    (await toggle.getAttribute("data-state")) === "paused",
+    "explicit pause: resume control lost",
+  );
+  await toggle.press("Enter");
+  await waitForPlaying();
+  return { paused, restarts };
+}
+
+async function heroFailure(browser) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const page = await context.newPage();
+    let releaseRequest;
+    const release = new Promise((resolve) => {
+      releaseRequest = resolve;
+    });
+    let blocked = 0;
+    await page.route(`**${FILM_PATH}`, async (route) => {
+      await release;
+      blocked++;
+      await route.abort("failed");
+    });
+    try {
+      await page.goto(base, { waitUntil: "domcontentloaded" });
+      await tabTo(page, page.locator(".hero-film-toggle"));
+    } finally {
+      releaseRequest();
+    }
+    const hero = page.locator('.cinematic-hero__media[data-failed="true"][data-playing="false"]');
+    await hero.waitFor();
+    await page.waitForFunction(() => document.activeElement?.id === "home-title");
+    await page.waitForFunction(
+      () => document.querySelector(".cinematic-hero__media img")?.naturalWidth > 0,
+    );
+    expect(blocked > 0, "hero failure: no actual MP4 request was blocked");
+    expect(await hero.locator("img").isVisible(), "hero failure: poster hidden");
+    expect(
+      (await hero.locator("video, button").count()) === 0,
+      "hero failure: stale video or control",
+    );
+    return { blocked };
+  } finally {
+    await context.close();
+  }
 }
 
 // Full-bleed geometry: the playing video must cover the whole hero, behind readable, clickable copy.
@@ -344,6 +459,14 @@ async function playbackRun({ name, viewport, isMobile, hasTouch }, browser) {
     }, HERO_VIDEO);
     keyboard = await keyboardHero(keyboardPage, name);
     await keyboardPage.close();
+    const transitionsPage = await context.newPage();
+    await transitionsPage.addInitScript(() => {
+      const connection = Object.assign(new EventTarget(), { saveData: false });
+      Object.defineProperty(navigator, "connection", { value: connection });
+    });
+    await transitionsPage.goto(base, { waitUntil: "load" });
+    keyboard.transitions = await heroTransitions(transitionsPage);
+    await transitionsPage.close();
   }
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
@@ -503,6 +626,7 @@ try {
   else {
     report.results = [];
     for (const entry of viewports) report.results.push(await playbackRun(entry, browser));
+    report.heroFailure = await heroFailure(browser);
     report.storyRetry = await storyRetry(browser);
     report.fallbacks = [
       await staticOnly(browser, "reduced-motion-desktop", { reducedMotion: "reduce" }),
