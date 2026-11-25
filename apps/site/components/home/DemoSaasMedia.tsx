@@ -330,6 +330,7 @@ function StoryPlayer({ className }: { className: string }) {
         playsInline
         tabIndex={enhanced && !started ? -1 : undefined}
         preload="none"
+        src={DEMO_SAAS_VIDEO}
         width={DEMO_SAAS_WIDTH}
         height={DEMO_SAAS_HEIGHT}
         poster={DEMO_SAAS_POSTER}
@@ -339,8 +340,6 @@ function StoryPlayer({ className }: { className: string }) {
         onEnded={() => announce(false)}
         onError={fail}
       >
-        {/* A failed <source> fires its own error event, not the <video>'s. */}
-        <source src={DEMO_SAAS_VIDEO} type="video/mp4" onError={fail} />
         Trình duyệt của bạn không hỗ trợ phát video MP4.
       </video>
       {enhanced && !started ? (

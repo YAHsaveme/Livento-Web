@@ -358,9 +358,9 @@ async function heroGeometry(page, name) {
   return g;
 }
 
-async function firstEntry(page, name) {
+async function firstEntry(page, name, delayLoad = false) {
   // Keep the load event pending while hydration and the first no-gesture play run.
-  const delayLoad = name === "desktop-1920x1080";
+  const cdp = await page.context().newCDPSession(page);
   let releaseLoad;
   const loadGate = new Promise((resolve) => {
     releaseLoad = resolve;
@@ -402,18 +402,24 @@ async function firstEntry(page, name) {
     const response = await page.goto(base, { waitUntil: "domcontentloaded" });
 
     // Hero loop: wait for real playback, then watch it advance.
-    await page.waitForSelector(".cinematic-hero__media video", {
-      state: "attached",
-      timeout: 25_000,
+    // Playwright's page evaluation can synthesize user activation in Chromium.
+    const { result } = await cdp.send("Runtime.evaluate", {
+      expression: `new Promise((resolve) => {
+        const deadline = performance.now() + 25000;
+        const timer = setInterval(() => {
+          const video = document.querySelector(".cinematic-hero__media video");
+          const playing = video && video.readyState >= 2 && !video.paused && video.currentTime > 0.3;
+          if (playing || performance.now() >= deadline) {
+            clearInterval(timer);
+            resolve(Boolean(playing));
+          }
+        }, 100);
+      })`,
+      awaitPromise: true,
+      returnByValue: true,
+      userGesture: false,
     });
-    await page.waitForFunction(
-      () => {
-        const node = document.querySelector(".cinematic-hero__media video");
-        return node && node.readyState >= 2 && !node.paused && node.currentTime > 0.3;
-      },
-      undefined,
-      { timeout: 25_000 },
-    );
+    if (!result.value) throw new Error(`${name}: hero did not start within 25 seconds`);
     const hero = await sample(page, ".cinematic-hero__media video");
     expect(hero.advanced, `${name}: hero video did not advance`);
     const firstHeroPlay = await page.evaluate(() => window.firstHeroPlay);
@@ -430,6 +436,7 @@ async function firstEntry(page, name) {
     return { response, hero, firstHeroPlay };
   } finally {
     releaseLoad();
+    await cdp.detach();
   }
 }
 
@@ -615,8 +622,9 @@ async function storyRetry(browser) {
     await play.waitFor();
     await tabTo(page, play);
     await page.keyboard.press("Enter");
-    const alert = page.getByRole("alert").filter({ hasText: "Không tải được phim DEMO SAAS" });
-    const retry = page.getByRole("button", { name: "Thử lại", exact: true });
+    const player = page.locator(".host-stage__cinematic");
+    const alert = player.getByRole("alert").filter({ hasText: "Không tải được phim DEMO SAAS" });
+    const retry = player.getByRole("button", { name: "Thử lại", exact: true });
     await alert.waitFor();
     await retry.waitFor();
     const poster = page.locator(".host-stage__cinematic img");
@@ -690,6 +698,14 @@ try {
   else {
     report.results = [];
     for (const entry of viewports) report.results.push(await playbackRun(entry, browser));
+    const earlyContext = await browser.newContext({ viewport: viewports[0].viewport });
+    try {
+      const earlyPage = await earlyContext.newPage();
+      const { hero, firstHeroPlay } = await firstEntry(earlyPage, "desktop-delayed-load", true);
+      report.delayedLoad = { hero, firstHeroPlay };
+    } finally {
+      await earlyContext.close();
+    }
     report.heroFailure = await heroFailure(browser);
     report.storyRetry = await storyRetry(browser);
     report.fallbacks = [

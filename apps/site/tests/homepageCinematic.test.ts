@@ -113,13 +113,15 @@ test("the hero film is progressive enhancement behind a poster with data and mot
   assert.match(hero, /\bloop\b/);
   assert.match(hero, /playsInline/);
   assert.doesNotMatch(hero, /controls|autoPlay/);
-  assert.equal(media.match(/<source /g)?.length, 2);
+  assert.match(hero, /<source src=\{DEMO_SAAS_VIDEO\}/);
   assert.doesNotMatch(media, /<track|webm/);
 });
 
 test("the story keeps the film click-to-play with sound and a real button for keyboards", () => {
   const story = media.slice(media.indexOf("function StoryPlayer"));
   assert.match(story, /preload="none"/);
+  assert.match(story, /\bsrc=\{DEMO_SAAS_VIDEO\}/);
+  assert.match(story, /\bonError=\{fail\}/);
   assert.match(story, /<button\b[^>]*\btype="button"[^>]*\bclassName="demo-saas-play"/);
   assert.match(story, /node\.muted = false/);
   assert.match(story, /controls=\{!enhanced \|\| started\}/);
