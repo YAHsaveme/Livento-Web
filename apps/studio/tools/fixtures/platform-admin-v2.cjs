@@ -660,6 +660,7 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
           credit_grant: creditGrant,
           time_zone: "Asia/Ho_Chi_Minh",
           observed_at: to,
+          time_basis: "paid_at",
         };
       }
       return {
@@ -671,6 +672,8 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
         credit_grant: creditGrant,
         time_zone: "Asia/Ho_Chi_Minh",
         observed_at: to,
+        // A supporting API echoes the requested basis even when the cohort is empty.
+        ...(params.get("time_basis") === "paid_at" ? { time_basis: "paid_at" } : {}),
       };
     },
     "media-orders": () => ({

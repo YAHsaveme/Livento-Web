@@ -384,6 +384,8 @@ export interface AdminRevenueOrdersV2 {
   credit_grant: RevenueCreditGrantStatus;
   time_zone: "Asia/Ho_Chi_Minh";
   observed_at: string;
+  // Echo of the request basis. Required of a paid_at answer; a legacy created_at answer may omit it.
+  time_basis?: "created_at" | "paid_at";
 }
 export interface AdminMerchantsV2 {
   items: { id: string; name: string | null; created_at: string; customers: number }[];
@@ -1009,8 +1011,10 @@ export function parseAdminRevenueOrders(value: unknown): AdminRevenueOrdersV2 {
     "observed_at",
     "plan_code",
     "product_kind",
+    "time_basis",
   ]);
-  const optionalRoot = new Set(["plan_code", "product_kind"]);
+  // time_basis is echoed by APIs that support the paid-time list; a legacy created_at response omits it.
+  const optionalRoot = new Set(["plan_code", "product_kind", "time_basis"]);
   const allowedOrder = new Set([
     "order_id",
     "created_at",
@@ -1078,7 +1082,8 @@ export function parseAdminRevenueOrders(value: unknown): AdminRevenueOrdersV2 {
     !oneOf(value.order_status, ["", "paid", "pending", "failed", "cancelled", "expired"]) ||
     !oneOf(value.credit_grant, ["", "none", "pending", "granted", "failed"]) ||
     value.time_zone !== "Asia/Ho_Chi_Minh" ||
-    !validDate(value.observed_at)
+    !validDate(value.observed_at) ||
+    ("time_basis" in value && !oneOf(value.time_basis, ["created_at", "paid_at"]))
   )
     throw new Error("INVALID_RESPONSE");
   return value as unknown as AdminRevenueOrdersV2;

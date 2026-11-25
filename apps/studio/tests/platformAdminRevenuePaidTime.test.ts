@@ -30,9 +30,14 @@ const order = (n: number, patch: Record<string, unknown> = {}) => ({
   customer_email_masked: "c***@e***.com",
   ...patch,
 });
-const response = (items: unknown[]) => ({
+// A paid_at response from an API that supports the basis echoes it at the root, even when empty.
+const response = (
+  items: unknown[],
+  extra: Record<string, unknown> = { time_basis: "paid_at" },
+) => ({
   window: { from, to },
   items,
+  ...extra,
   total: items.length,
   limit: 25,
   offset: 0,
@@ -130,11 +135,169 @@ test("paid_at read refuses an API that ignored the parameter instead of showing 
 });
 
 test("created_at reads keep accepting rows paid outside the window and unpaid rows", async () => {
+  // Legacy API: no time_basis field at all.
   globalThis.fetch = async () =>
     Response.json(
-      response([order(1, { status: "pending", paid_at: null }), order(2, { paid_at: to })]),
+      response([order(1, { status: "pending", paid_at: null }), order(2, { paid_at: to })], {}),
     );
   assert.equal((await read(base)).items.length, 2);
+  // An API that echoes created_at is equally fine, for an explicit or default request.
+  globalThis.fetch = async () => Response.json(response([order(1)], { time_basis: "created_at" }));
+  assert.equal((await read(base)).items.length, 1);
+  assert.equal((await read({ ...base, time_basis: "created_at" })).items.length, 1);
+  // But a created_at request must not be answered as the paid cohort.
+  globalThis.fetch = async () => Response.json(response([order(1)], { time_basis: "paid_at" }));
+  await assert.rejects(() => read(base), /MISMATCHED_RESPONSE_SCOPE/);
+});
+
+test("paid_at read requires the response to echo time_basis=paid_at, even when the list is empty", async () => {
+  const cases: [string, Record<string, unknown>][] = [
+    ["field missing (older API ignored the parameter)", {}],
+    ["created_at echoed", { time_basis: "created_at" }],
+    ["unknown value", { time_basis: "paid" }],
+    ["null", { time_basis: null }],
+    ["wrong case", { time_basis: "PAID_AT" }],
+  ];
+  for (const [name, extra] of cases) {
+    for (const items of [[], [order(1)]]) {
+      globalThis.fetch = async () => Response.json(response(items, extra));
+      await assert.rejects(
+        () => read(paidQuery),
+        /MISMATCHED_RESPONSE_SCOPE|INVALID_RESPONSE/,
+        `${name} (${items.length} rows)`,
+      );
+    }
+  }
+  // An honest empty paid cohort is a real zero and is accepted.
+  globalThis.fetch = async () => Response.json(response([]));
+  assert.deepEqual((await read(paidQuery)).items, []);
+});
+
+test("paid_at ordering uses full sub-millisecond precision, not millisecond truncation", async () => {
+  const w = (frac: string) => `2026-10-02T05:00:00.${frac}Z`;
+  const accept: [string, unknown[]][] = [
+    [
+      "microsecond order .000900 then .000100",
+      [order(1, { paid_at: w("000900") }), order(2, { paid_at: w("000100") })],
+    ],
+    [
+      "nanosecond order",
+      [order(1, { paid_at: w("000000002") }), order(2, { paid_at: w("000000001") })],
+    ],
+    [
+      "mixed fraction widths",
+      [order(1, { paid_at: w("0009") }), order(2, { paid_at: w("000100") })],
+    ],
+    [
+      "trailing zeros are equal, tie by id desc",
+      [order(2, { paid_at: w("5") }), order(1, { paid_at: w("500000") })],
+    ],
+    [
+      "same instant in a different RFC3339 offset ties by id desc",
+      [
+        order(2, { paid_at: "2026-10-02T12:00:00+07:00" }),
+        order(1, { paid_at: "2026-10-02T05:00:00.000000Z" }),
+      ],
+    ],
+    [
+      "offset order",
+      [
+        order(2, { paid_at: "2026-10-02T12:00:00.000200+07:00" }),
+        order(1, { paid_at: "2026-10-02T11:59:59.999900+07:00" }),
+      ],
+    ],
+    [
+      "id tie-break is case-insensitive",
+      [
+        order(2, { paid_at: w("1") }),
+        { ...order(1, { paid_at: w("1") }), order_id: id(1).toUpperCase() },
+      ],
+    ],
+  ];
+  for (const [name, items] of accept) {
+    globalThis.fetch = async () => Response.json(response(items));
+    assert.equal((await read(paidQuery)).items.length, items.length, name);
+  }
+  const reject: [string, unknown[]][] = [
+    [
+      "microsecond order reversed",
+      [order(1, { paid_at: w("000100") }), order(2, { paid_at: w("000900") })],
+    ],
+    [
+      "nanosecond order reversed",
+      [order(1, { paid_at: w("000000001") }), order(2, { paid_at: w("000000002") })],
+    ],
+    [
+      "equal instant, ascending id",
+      [order(1, { paid_at: w("5") }), order(2, { paid_at: w("500000") })],
+    ],
+    [
+      "equal instant, same id twice",
+      [order(1, { paid_at: w("5") }), order(1, { paid_at: w("500000") })],
+    ],
+    [
+      "offset-equal instant, ascending id",
+      [order(1, { paid_at: "2026-10-02T12:00:00+07:00" }), order(2, { paid_at: w("0") })],
+    ],
+    [
+      "later in offset zone but listed after",
+      [
+        order(1, { paid_at: "2026-10-02T05:00:00Z" }),
+        order(2, { paid_at: "2026-10-02T12:00:00.000001+07:00" }),
+      ],
+    ],
+  ];
+  for (const [name, items] of reject) {
+    globalThis.fetch = async () => Response.json(response(items));
+    await assert.rejects(() => read(paidQuery), /MISMATCHED_RESPONSE_SCOPE/, name);
+  }
+});
+
+test("paid_at window bounds are exact at sub-millisecond precision and in other offsets", async () => {
+  const sub = { from: "2026-09-30T17:00:00.000500Z", to: "2026-10-07T17:00:00.000500Z" };
+  const q = { ...paidQuery, ...sub };
+  const reply = (items: unknown[]) => ({ ...response(items), window: sub });
+  const ok: [string, string][] = [
+    ["start instant", sub.from],
+    ["just after start", "2026-09-30T17:00:00.000501Z"],
+    ["last microsecond before end", "2026-10-07T17:00:00.000499Z"],
+    ["start expressed in +07:00", "2026-10-01T00:00:00.000500+07:00"],
+  ];
+  for (const [name, paid_at] of ok) {
+    globalThis.fetch = async () => Response.json(reply([order(1, { paid_at })]));
+    assert.equal((await read(q)).items.length, 1, name);
+  }
+  const bad: [string, string][] = [
+    // Both are inside the same millisecond as a bound but on the wrong side of it.
+    ["one microsecond before start", "2026-09-30T17:00:00.000499Z"],
+    ["exactly end", sub.to],
+    ["end expressed in +07:00", "2026-10-08T00:00:00.000500+07:00"],
+    ["one nanosecond before start", "2026-09-30T17:00:00.000499999Z"],
+  ];
+  for (const [name, paid_at] of bad) {
+    globalThis.fetch = async () => Response.json(reply([order(1, { paid_at })]));
+    await assert.rejects(() => read(q), /MISMATCHED_RESPONSE_SCOPE/, name);
+  }
+});
+
+test("paid_at refuses malformed timestamps without throwing a raw error", async () => {
+  for (const paid_at of [
+    "",
+    "yesterday",
+    "2026-10-02",
+    "2026-10-02T05:00:00",
+    "2026-13-02T05:00:00Z",
+    "2026-02-30T05:00:00Z",
+    "2026-10-02T05:00:00.1234567890Z",
+    12345,
+  ]) {
+    globalThis.fetch = async () => Response.json(response([order(1, { paid_at })]));
+    await assert.rejects(
+      () => read(paidQuery),
+      /MISMATCHED_RESPONSE_SCOPE|INVALID_RESPONSE/,
+      String(paid_at),
+    );
+  }
 });
 
 test("paid-time view is only offered when the API deployment is confirmed or the preview is on", () => {

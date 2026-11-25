@@ -244,6 +244,8 @@ export async function readAdminRevenueOrders(
     credit_grant: q.credit_grant ?? "",
     time_zone: "Asia/Ho_Chi_Minh",
     observed_at: now(),
+    // The preview implements the basis, so it echoes it like a supporting API does.
+    ...(q.time_basis === "paid_at" ? { time_basis: "paid_at" as const } : {}),
   };
 }
 export async function readAdminMerchants(_t: string, q: P): Promise<C.AdminMerchantsV2> {
