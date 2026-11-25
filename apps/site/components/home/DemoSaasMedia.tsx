@@ -112,19 +112,15 @@ function HeroLoop({ className }: { className: string }) {
     );
     if (root.current) observer.observe(root.current);
 
-    // Wait until the page is idle so the poster owns LCP and the 12 MB file never competes with it.
+    // Yield once after hydration so the eager poster owns LCP, then start: a visitor must see the film
+    // move on first load, so this never waits for window "load" or a long idle window.
     const idleWindow = window as Window & {
       requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
       cancelIdleCallback?: (handle: number) => void;
     };
-    let handle = 0;
-    const schedule = () => {
-      handle = idleWindow.requestIdleCallback
-        ? idleWindow.requestIdleCallback(() => setIdle(true), { timeout: 2500 })
-        : window.setTimeout(() => setIdle(true), 1200);
-    };
-    if (document.readyState === "complete") schedule();
-    else window.addEventListener("load", schedule, { once: true });
+    const handle = idleWindow.requestIdleCallback
+      ? idleWindow.requestIdleCallback(() => setIdle(true), { timeout: 400 })
+      : window.setTimeout(() => setIdle(true), 250);
 
     const onStory = (event: Event) =>
       setStoryPlaying(Boolean((event as CustomEvent<{ playing: boolean }>).detail?.playing));
@@ -135,7 +131,6 @@ function HeroLoop({ className }: { className: string }) {
       lessData.removeEventListener("change", sync);
       if (canObserveConnection) connection.removeEventListener?.("change", sync);
       observer.disconnect();
-      window.removeEventListener("load", schedule);
       window.removeEventListener(DEMO_SAAS_STORY_EVENT, onStory);
       idleWindow.cancelIdleCallback?.(handle);
       window.clearTimeout(handle);
@@ -161,6 +156,10 @@ function HeroLoop({ className }: { className: string }) {
     const node = player.current;
     if (!node) return;
     let active = true;
+    // React sets only the muted property; WebKit autoplay policy is most reliable with the
+    // defaultMuted attribute present before play().
+    node.defaultMuted = true;
+    node.muted = true;
     const sync = () => {
       if (shouldPlay && !document.hidden) {
         void node.play().catch((error: unknown) => {

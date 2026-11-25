@@ -52,7 +52,7 @@ test("homepage renders the seven cinematic scenes in the required narrative orde
 });
 
 test("homepage keeps Facebook-first, pricing and FAQ truth server-readable", () => {
-  assert.match(page, /<h1 id="home-title">Người dẫn AI cho phiên live Facebook\.<\/h1>/);
+  assert.match(page, /<h1 id="home-title"[^>]*>\s*Người dẫn AI cho phiên live Facebook\.\s*<\/h1>/);
   assert.match(page, /<PlanCredits \/>/);
   assert.match(page, /publicFAQs\.map/);
   assert.match(page, /Facebook Live/);
@@ -120,7 +120,7 @@ test("the hero film is progressive enhancement behind a poster with data and mot
 test("the story keeps the film click-to-play with sound and a real button for keyboards", () => {
   const story = media.slice(media.indexOf("function StoryPlayer"));
   assert.match(story, /preload="none"/);
-  assert.match(story, /<button type="button" className="demo-saas-play"/);
+  assert.match(story, /<button\b[^>]*\btype="button"[^>]*\bclassName="demo-saas-play"/);
   assert.match(story, /node\.muted = false/);
   assert.match(story, /controls=\{!enhanced \|\| started\}/);
   assert.match(story, /aria-label="Phim giới thiệu DEMO SAAS/);

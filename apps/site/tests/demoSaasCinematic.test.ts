@@ -114,6 +114,24 @@ test("hero autoplays muted only when allowed, idle and visible; story plays with
   assert.match(media, /onPlaying=\{\(\) => setPlaying\(true\)\}/);
 });
 
+test("hero schedules startup after hydration without waiting for window load", () => {
+  const hero = media.slice(
+    media.indexOf("function HeroLoop"),
+    media.indexOf("function StoryPlayer"),
+  );
+  assert.doesNotMatch(hero, /document\.readyState|addEventListener\(["']load["']/);
+  assert.match(hero, /requestIdleCallback\(\(\) => setIdle\(true\), \{ timeout: 400 \}\)/);
+  assert.match(hero, /setTimeout\(\(\) => setIdle\(true\), 250\)/);
+});
+
+test("hero establishes both muted states before attempting autoplay", () => {
+  const hero = media.slice(
+    media.indexOf("function HeroLoop"),
+    media.indexOf("function StoryPlayer"),
+  );
+  assert.match(hero, /node\.defaultMuted = true;\s*node\.muted = true;[\s\S]*?node\.play\(\)/);
+});
+
 test("hero is a full-bleed cover video; only the story player is letterboxed", () => {
   // Hero: the poster and the loop both fill the whole hero (cover), edge to edge.
   assert.match(

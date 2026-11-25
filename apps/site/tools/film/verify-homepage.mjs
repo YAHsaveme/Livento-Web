@@ -69,6 +69,11 @@ async function sample(page, selector, ms = 3000) {
         paused: node.paused,
         controls: node.controls,
         muted: node.muted,
+        defaultMuted: node.defaultMuted,
+        playsInline: node.playsInline,
+        loop: node.loop,
+        autoplay: node.autoplay,
+        preload: node.preload,
         volume: node.volume,
         readyState: node.readyState,
         videoWidth: node.videoWidth,
@@ -353,29 +358,87 @@ async function heroGeometry(page, name) {
   return g;
 }
 
+async function firstEntry(page, name) {
+  // Keep the load event pending while hydration and the first no-gesture play run.
+  const delayLoad = name === "desktop-1920x1080";
+  let releaseLoad;
+  const loadGate = new Promise((resolve) => {
+    releaseLoad = resolve;
+  });
+  if (delayLoad) {
+    await page.route("**/__film-verifier-load-gate", async (route) => {
+      await loadGate;
+      await route.fulfill({ status: 204 });
+    });
+  }
+  await page.addInitScript((holdLoad) => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (this.matches(".cinematic-hero__media video") && !window.firstHeroPlay) {
+        window.firstHeroPlay = {
+          defaultMuted: this.defaultMuted,
+          muted: this.muted,
+          activated: navigator.userActivation.hasBeenActive,
+          readyState: document.readyState,
+          atMs: performance.now(),
+        };
+      }
+      return play.call(this);
+    };
+    if (holdLoad) {
+      document.addEventListener(
+        "DOMContentLoaded",
+        () => {
+          const blocker = document.createElement("img");
+          blocker.hidden = true;
+          blocker.src = "/__film-verifier-load-gate";
+          document.body.appendChild(blocker);
+        },
+        { once: true },
+      );
+    }
+  }, delayLoad);
+  try {
+    const response = await page.goto(base, { waitUntil: "domcontentloaded" });
+
+    // Hero loop: wait for real playback, then watch it advance.
+    await page.waitForSelector(".cinematic-hero__media video", {
+      state: "attached",
+      timeout: 25_000,
+    });
+    await page.waitForFunction(
+      () => {
+        const node = document.querySelector(".cinematic-hero__media video");
+        return node && node.readyState >= 2 && !node.paused && node.currentTime > 0.3;
+      },
+      undefined,
+      { timeout: 25_000 },
+    );
+    const hero = await sample(page, ".cinematic-hero__media video");
+    expect(hero.advanced, `${name}: hero video did not advance`);
+    const firstHeroPlay = await page.evaluate(() => window.firstHeroPlay);
+    expect(
+      !delayLoad || firstHeroPlay?.readyState !== "complete",
+      `${name}: first play waited for window load`,
+    );
+    expect(firstHeroPlay?.activated === false, `${name}: first play lacked no-gesture evidence`);
+    expect(
+      firstHeroPlay?.defaultMuted && firstHeroPlay.muted,
+      `${name}: first play lacked muted defaults`,
+    );
+    expect(hero.last.playsInline && hero.last.loop, `${name}: hero is not inline and looping`);
+    return { response, hero, firstHeroPlay };
+  } finally {
+    releaseLoad();
+  }
+}
+
 async function playbackRun({ name, viewport, isMobile, hasTouch }, browser) {
   const context = await browser.newContext({ viewport, isMobile, hasTouch, deviceScaleFactor: 1 });
   const page = await context.newPage();
   const requests = track(page);
-  const response = await page.goto(base, { waitUntil: "load" });
-  const html = await response.text();
-  expect(!OLD_FILM.test(html), `${name}: HTML mentions a historical film`);
-
-  // Hero loop: wait for real playback, then watch it advance.
-  await page.waitForSelector(".cinematic-hero__media video", {
-    state: "attached",
-    timeout: 25_000,
-  });
-  await page.waitForFunction(
-    () => {
-      const node = document.querySelector(".cinematic-hero__media video");
-      return node && node.readyState >= 2 && !node.paused && node.currentTime > 0.3;
-    },
-    undefined,
-    { timeout: 25_000 },
-  );
-  const hero = await sample(page, ".cinematic-hero__media video");
-  expect(hero.advanced, `${name}: hero video did not advance`);
+  const { response, hero, firstHeroPlay } = await firstEntry(page, name);
+  expect(!OLD_FILM.test(await response.text()), `${name}: HTML mentions a historical film`);
   expect(hero.last.muted, `${name}: hero video is not muted`);
   expect(
     hero.last.videoWidth === 1920 && hero.last.videoHeight === 1080,
@@ -477,6 +540,7 @@ async function playbackRun({ name, viewport, isMobile, hasTouch }, browser) {
   return {
     name,
     hero,
+    firstHeroPlay,
     geometry,
     storyGeometry,
     story,

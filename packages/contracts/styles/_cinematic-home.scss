@@ -121,7 +121,7 @@
 // The hero loop fades in once it is really playing, so a blocked or slow autoplay never shows black.
 .cinematic-media--demo .cinematic-media__video--demo:not(.cinematic-media__video--story) {
   opacity: 0;
-  transition: opacity 400ms ease;
+  transition: opacity 180ms ease;
 }
 
 .cinematic-media--demo[data-playing="true"] .cinematic-media__video--demo {
