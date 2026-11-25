@@ -614,3 +614,117 @@ test("moving the avatar in Studio moves the keyed canvas without restarting it",
     await context.close();
   }
 });
+
+// Avatar swap (the Runtime replaces the provider avatar ~21 minutes into a live) -----------------
+// livekit-client detaches a remote track before it emits TrackUnsubscribed, so the page must remove
+// the old avatar's <video> by its track id; a left-over one is counted as a second avatar and keeps
+// the green-screen key off until the live ends. The fake track below detaches itself first, like the SDK.
+
+const fakeTrackScript = `
+  const makeTrack = (sid) => {
+    const track = {
+      kind: "video",
+      sid,
+      attached: [],
+      attach() {
+        const element = document.createElement("video");
+        track.attached.push(element);
+        return element;
+      },
+      detach() {
+        const elements = track.attached;
+        track.attached = [];
+        return elements;
+      },
+    };
+    return track;
+  };
+  const mounts = { video: document.querySelector(".livento-output-cast"), audio: null };
+  const sids = () => [...mounts.video.querySelectorAll("video")].map((v) => v.getAttribute("data-track-sid"));
+`;
+
+test("an avatar's video leaves the page when its track is unsubscribed after the SDK detached it", async () => {
+  await withPage({}, async (page) => {
+    const sids = await page.evaluate(async (script) => {
+      const { attachTrackElement, detachTrackElements } =
+        await import("/src/layoutTrackElements.ts");
+      return new Function(
+        "attachTrackElement",
+        "detachTrackElements",
+        `${script}
+        const oldTrack = makeTrack("TR_OLD");
+        attachTrackElement(oldTrack, "TR_OLD", "avatar", 0, mounts);
+        oldTrack.detach(); // what livekit-client does before it emits TrackUnsubscribed
+        detachTrackElements(oldTrack, "TR_OLD", mounts);
+        return sids();`,
+      )(attachTrackElement, detachTrackElements);
+    }, fakeTrackScript);
+    assert.deepEqual(sids, []);
+  });
+});
+
+test("a swapped avatar leaves exactly one video: the new one", async () => {
+  await withPage({}, async (page) => {
+    const sids = await page.evaluate(async (script) => {
+      const { attachTrackElement, detachTrackElements } =
+        await import("/src/layoutTrackElements.ts");
+      return new Function(
+        "attachTrackElement",
+        "detachTrackElements",
+        `${script}
+        const oldTrack = makeTrack("TR_OLD");
+        attachTrackElement(oldTrack, "TR_OLD", "avatar", 0, mounts);
+        oldTrack.detach();
+        detachTrackElements(oldTrack, "TR_OLD", mounts);
+        const newTrack = makeTrack("TR_NEW");
+        attachTrackElement(newTrack, "TR_NEW", "avatar", 0, mounts);
+        return sids();`,
+      )(attachTrackElement, detachTrackElements);
+    }, fakeTrackScript);
+    assert.deepEqual(sids, ["TR_NEW"]);
+  });
+});
+
+test("unsubscribing one track keeps the element of another", async () => {
+  await withPage({}, async (page) => {
+    const sids = await page.evaluate(async (script) => {
+      const { attachTrackElement, detachTrackElements } =
+        await import("/src/layoutTrackElements.ts");
+      return new Function(
+        "attachTrackElement",
+        "detachTrackElements",
+        `${script}
+        const keep = makeTrack("TR_KEEP");
+        const gone = makeTrack("TR_GONE");
+        attachTrackElement(keep, "TR_KEEP", "avatar-1", 0, mounts);
+        attachTrackElement(gone, "TR_GONE", "avatar-2", 1, mounts);
+        gone.detach();
+        detachTrackElements(gone, "TR_GONE", mounts);
+        return sids();`,
+      )(attachTrackElement, detachTrackElements);
+    }, fakeTrackScript);
+    assert.deepEqual(sids, ["TR_KEEP"]);
+  });
+});
+
+test("an attached avatar video keeps the class and data the stage reads", async () => {
+  await withPage({}, async (page) => {
+    const attrs = await page.evaluate(async (script) => {
+      const { attachTrackElement } = await import("/src/layoutTrackElements.ts");
+      return new Function(
+        "attachTrackElement",
+        `${script}
+        attachTrackElement(makeTrack("TR_A"), "TR_A", "avatar", 2, mounts);
+        const v = mounts.video.querySelector("video");
+        return { cls: v.className, who: v.dataset.participantIdentity, src: v.dataset.sourceIndex, auto: v.autoplay, inline: v.playsInline };`,
+      )(attachTrackElement);
+    }, fakeTrackScript);
+    assert.deepEqual(attrs, {
+      cls: "livento-output-participant-video",
+      who: "avatar",
+      src: "2",
+      auto: true,
+      inline: true,
+    });
+  });
+});
