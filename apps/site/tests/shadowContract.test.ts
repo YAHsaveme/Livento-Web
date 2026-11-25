@@ -83,7 +83,10 @@ describe("Next shadow runtime contract", () => {
   it("keeps the rebuilt public page semantic, migration-safe and truthful", () => {
     const page = readFileSync(path.join(root, "app/(marketing)/page.tsx"), "utf8");
     const layout = readFileSync(path.join(root, "app/layout.tsx"), "utf8");
-    assert.match(page, /<h1 id="home-title">Người dẫn AI cho phiên live Facebook\.<\/h1>/);
+    assert.match(
+      page,
+      /<h1 id="home-title" tabIndex=\{-1\}>\s*Người dẫn AI cho phiên live Facebook\.\s*<\/h1>/,
+    );
     assert.match(page, /<DemoSaasMedia mode="hero"/);
     assert.match(page, /<LiventoVisual/);
     assert.match(page, /<PlanCredits \/>/);
