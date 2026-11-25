@@ -106,7 +106,12 @@ export function RevenueView({
               <MetricCard label="Doanh thu định kỳ hàng năm" {...state.data.arr} format={vnd} />
             ) : null}
             {state.data.refunds.availability === "available" ? (
-              <MetricCard label="Hoàn tiền" {...state.data.refunds} format={vnd} />
+              <MetricCard
+                label="Hoàn tiền của đơn đã thanh toán trong kỳ"
+                {...state.data.refunds}
+                format={vnd}
+                helper="Tổng tiền hoàn toàn phần đã ghi nhận hoàn tất cho các đơn thanh toán trong kỳ; không phải tiền đã đối soát với nhà cung cấp hay tiền hoàn phát sinh trong kỳ."
+              />
             ) : null}
           </div>
           <section aria-labelledby="admin-revenue-comparison">

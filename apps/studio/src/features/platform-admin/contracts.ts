@@ -938,10 +938,18 @@ export function parseAdminRevenue(value: unknown): AdminRevenueV2 {
   for (const key of ["paid_revenue_vnd", "aov_vnd", "mrr", "arr", "refunds"])
     if (
       !businessMeasured(value[key]) ||
-      (["mrr", "arr", "refunds"].includes(key) &&
+      (["mrr", "arr"].includes(key) &&
         (value[key] as BusinessMeasuredValue).availability === "available")
     )
       throw new Error("INVALID_RESPONSE");
+  // Refunds are a measured whole-VND total of the paid-order cohort (completed refund records);
+  // unknown/unsupported covers legacy producers. Never a fractional or negative amount.
+  const refunds = value.refunds as BusinessMeasuredValue;
+  if (
+    refunds.availability === "available" &&
+    (!nonNegativeInteger(refunds.value) || !Number.isSafeInteger(refunds.value))
+  )
+    throw new Error("INVALID_RESPONSE");
   const seriesOK =
     Array.isArray(value.series) &&
     value.series.length <= 367 &&
