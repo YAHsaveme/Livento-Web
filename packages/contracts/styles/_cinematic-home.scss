@@ -203,6 +203,92 @@
   text-underline-offset: 6px;
 }
 
+// Visible, keyboard-reachable pause/resume for the looping hero film (WCAG 2.2.2).
+.hero-film-toggle {
+  position: absolute;
+  z-index: 3;
+  inset-block-end: var(--lv-space-16);
+  inset-inline-end: var(--lv-space-16);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lv-space-8);
+  min-height: 44px;
+  padding-inline: var(--lv-space-16);
+  color: var(--lv-white);
+  border: 1px solid color-mix(in srgb, var(--lv-mist) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--lv-navy) 72%, transparent);
+  font: inherit;
+  font-size: var(--lv-type-small-size);
+  font-weight: var(--lv-font-weight-semibold);
+  cursor: pointer;
+}
+
+.hero-film-toggle:hover {
+  background: color-mix(in srgb, var(--lv-navy) 90%, transparent);
+}
+
+.hero-film-toggle:focus-visible {
+  outline: 3px solid var(--lv-white);
+  outline-offset: 3px;
+}
+
+.hero-film-toggle__icon {
+  width: 12px;
+  height: 14px;
+  border-inline: 4px solid currentcolor;
+}
+
+.hero-film-toggle[data-state="paused"] .hero-film-toggle__icon {
+  width: 0;
+  height: 0;
+  border-inline: 0;
+  border-block: 7px solid transparent;
+  border-left: 12px solid currentcolor;
+}
+
+// Story failure: the still frame stays, a live-region message and a retry button sit over it.
+.host-stage__cinematic .cinematic-media__poster {
+  object-fit: contain;
+  background: var(--lv-night-1);
+}
+
+.demo-saas-error {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--lv-space-16);
+  padding: var(--lv-space-24);
+  color: var(--lv-white);
+  text-align: center;
+  background: color-mix(in srgb, var(--lv-navy) 72%, transparent);
+}
+
+.demo-saas-error p {
+  max-width: 36ch;
+  margin: 0;
+}
+
+.demo-saas-error__retry {
+  min-height: 44px;
+  padding-inline: var(--lv-space-24);
+  color: var(--lv-navy);
+  border: 0;
+  border-radius: 999px;
+  background: var(--lv-white);
+  font: inherit;
+  font-weight: var(--lv-font-weight-semibold);
+  cursor: pointer;
+}
+
+.demo-saas-error__retry:focus-visible {
+  outline: 3px solid var(--lv-white);
+  outline-offset: 3px;
+}
+
 .cinematic-media__poster {
   z-index: 0;
 }

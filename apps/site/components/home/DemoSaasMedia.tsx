@@ -9,6 +9,7 @@ import {
   DEMO_SAAS_VIDEO,
   DEMO_SAAS_WIDTH,
 } from "./demoSaasAssets";
+import { heroAutoplayAllowed, heroShouldPlay } from "./demoSaasPlayback";
 
 type Props = {
   mode: "hero" | "story";
@@ -59,13 +60,25 @@ function HeroLoop({ className }: { className: string }) {
   const [storyPlaying, setStoryPlaying] = useState(false);
   const [armed, setArmed] = useState(false);
   const [playing, setPlaying] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
 
   useEffect(() => {
     // Autoplay only when the visitor has not asked for less motion or less data.
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const lessData = window.matchMedia("(prefers-reduced-data: reduce)");
     const connection = (navigator as NavigatorWithConnection).connection;
-    const sync = () => setAllowed(!reduced.matches && !lessData.matches && !connection?.saveData);
+    const sync = () => {
+      const autoplay = heroAutoplayAllowed({
+        reducedMotion: reduced.matches,
+        reducedData: lessData.matches,
+        saveData: connection?.saveData,
+      });
+      if (!autoplay) {
+        player.current?.pause();
+        setPlaying(false);
+      }
+      setAllowed(autoplay);
+    };
     sync();
     reduced.addEventListener("change", sync);
     lessData.addEventListener("change", sync);
@@ -105,21 +118,34 @@ function HeroLoop({ className }: { className: string }) {
     };
   }, []);
 
-  // Once the loop has been allowed to start it stays mounted; it only pauses while hidden.
+  // After the first eligible viewport entry, keep the loop ready while offscreen.
   if (allowed && idle && visible && !armed) setArmed(true);
 
-  const shouldPlay = armed && allowed && visible && !storyPlaying;
+  const shouldPlay = heroShouldPlay({ armed, allowed, visible, storyPlaying, userPaused });
   useEffect(() => {
-    // Off-screen, backgrounded or superseded by the story player: stop decoding.
+    // Off-screen, backgrounded, paused by the visitor or superseded by the story player: stop decoding.
     const node = player.current;
     if (!node) return;
+    let active = true;
     const sync = () => {
-      if (shouldPlay && !document.hidden) void node.play().catch(() => undefined);
-      else node.pause();
+      if (shouldPlay && !document.hidden) {
+        void node.play().catch((error: unknown) => {
+          // Autoplay refused by the browser: show "Phát" so one press starts it. An AbortError
+          // (a pause() that interrupted this play()) is not a refusal.
+          if (active && error instanceof DOMException && error.name === "NotAllowedError") {
+            setUserPaused(true);
+          }
+        });
+      } else {
+        node.pause();
+      }
     };
     sync();
     document.addEventListener("visibilitychange", sync);
-    return () => document.removeEventListener("visibilitychange", sync);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, [shouldPlay, armed, allowed]);
 
   const poster = heroPosterProps();
@@ -153,12 +179,26 @@ function HeroLoop({ className }: { className: string }) {
           <source src={DEMO_SAAS_VIDEO} type="video/mp4" />
         </video>
       ) : null}
+      {armed && allowed ? (
+        <button
+          type="button"
+          className="hero-film-toggle"
+          data-state={userPaused ? "paused" : "playing"}
+          onClick={() => setUserPaused((paused) => !paused)}
+        >
+          <span className="hero-film-toggle__icon" aria-hidden="true" />
+          {userPaused ? "Phát phim nền" : "Tạm dừng phim nền"}
+        </button>
+      ) : null}
     </div>
   );
 }
 
 function StoryPlayer({ className }: { className: string }) {
+  const root = useRef<HTMLDivElement>(null);
   const player = useRef<HTMLVideoElement>(null);
+  const action = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
   // False on the server and during hydration, true afterwards: native controls until JS takes over.
   const enhanced = useSyncExternalStore(
     () => () => undefined,
@@ -166,9 +206,57 @@ function StoryPlayer({ className }: { className: string }) {
     () => false,
   );
   const [started, setStarted] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (restoreFocus.current) {
+      restoreFocus.current = false;
+      action.current?.focus({ preventScroll: true });
+    }
+  }, [failed]);
 
   const announce = (playing: boolean) =>
     window.dispatchEvent(new CustomEvent(DEMO_SAAS_STORY_EVENT, { detail: { playing } }));
+
+  const fail = () => {
+    restoreFocus.current = Boolean(root.current?.contains(document.activeElement));
+    setFailed(true);
+    setStarted(false);
+    announce(false);
+  };
+
+  const retry = () => {
+    // Leaving the error state mounts a fresh video and source.
+    restoreFocus.current = true;
+    setFailed(false);
+  };
+
+  if (failed) {
+    return (
+      <div
+        ref={root}
+        className={className}
+        data-film="user-supplied-demo-saas"
+        data-media-mode="story"
+        data-failed="true"
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- still frame of the same film, shown while the video cannot load. */}
+        <img
+          src={DEMO_SAAS_POSTER}
+          alt=""
+          width={DEMO_SAAS_WIDTH}
+          height={DEMO_SAAS_HEIGHT}
+          className="cinematic-media__poster"
+        />
+        <div className="demo-saas-error">
+          <p role="alert">Không tải được phim DEMO SAAS. Kiểm tra kết nối mạng rồi thử lại.</p>
+          <button ref={action} type="button" className="demo-saas-error__retry" onClick={retry}>
+            Thử lại
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const start = () => {
     const node = player.current;
@@ -177,31 +265,43 @@ function StoryPlayer({ className }: { className: string }) {
     node.muted = false;
     node.volume = 1;
     node.currentTime = 0;
-    void node.play().catch(() => undefined);
+    void node.play().catch((error: unknown) => {
+      if (player.current !== node) return;
+      if (error instanceof DOMException && error.name === "NotSupportedError") fail();
+      else announce(false);
+    });
     node.focus();
   };
 
   return (
-    <div className={className} data-film="user-supplied-demo-saas" data-media-mode="story">
+    <div
+      ref={root}
+      className={className}
+      data-film="user-supplied-demo-saas"
+      data-media-mode="story"
+    >
       <video
         ref={player}
         className="cinematic-media__video cinematic-media__video--demo cinematic-media__video--story"
         controls={!enhanced || started}
         playsInline
+        tabIndex={enhanced && !started ? -1 : undefined}
         preload="none"
         width={DEMO_SAAS_WIDTH}
         height={DEMO_SAAS_HEIGHT}
         poster={DEMO_SAAS_POSTER}
         aria-label="Phim giới thiệu DEMO SAAS của LIVENTO, dài khoảng 54 giây, có âm thanh"
-        onPlay={() => announce(true)}
+        onPlaying={() => announce(true)}
         onPause={() => announce(false)}
         onEnded={() => announce(false)}
+        onError={fail}
       >
-        <source src={DEMO_SAAS_VIDEO} type="video/mp4" />
+        {/* A failed <source> fires its own error event, not the <video>'s. */}
+        <source src={DEMO_SAAS_VIDEO} type="video/mp4" onError={fail} />
         Trình duyệt của bạn không hỗ trợ phát video MP4.
       </video>
       {enhanced && !started ? (
-        <button type="button" className="demo-saas-play" onClick={start}>
+        <button ref={action} type="button" className="demo-saas-play" onClick={start}>
           <span className="demo-saas-play__icon" aria-hidden="true" />
           <span>Xem toàn bộ phim</span>
           <small>Có âm thanh · khoảng 54 giây</small>

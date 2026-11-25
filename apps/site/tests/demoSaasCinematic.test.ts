@@ -104,7 +104,10 @@ test("the build script refuses any source other than the approved footage and ke
 
 test("hero autoplays muted only when allowed, idle and visible; story plays with user-triggered sound", () => {
   assert.match(media, /allowed && idle && visible/);
-  assert.match(media, /shouldPlay = armed && allowed && visible && !storyPlaying/);
+  assert.match(
+    media,
+    /shouldPlay = heroShouldPlay\(\{ armed, allowed, visible, storyPlaying, userPaused \}\)/,
+  );
   assert.match(media, /DEMO_SAAS_STORY_EVENT/);
   assert.match(media, /document\.hidden/);
   assert.match(media, /node\.muted = false/);

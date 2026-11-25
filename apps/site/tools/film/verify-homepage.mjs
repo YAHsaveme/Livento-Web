@@ -7,11 +7,12 @@
  * Needs a browser that can decode H.264 + AAC. Playwright's bundled Chromium cannot, so the system
  * Microsoft Edge / Google Chrome is used (BROWSER_CHANNEL=msedge|chrome, default msedge).
  *
- * For 1440x900, 390x844 and 375x812 it proves: the hero loop really plays muted (currentTime
+ * Across five viewports it checks that the hero loop really plays muted (currentTime
  * advances), the served MP4 and poster hash to the committed manifest, the keyboard-started story
  * player plays with sound while the hero pauses, nothing overflows horizontally, and neither the
- * HTML nor any request ever mentions a historical film. Reduced motion, Save-Data and
- * prefers-reduced-data must request no video at all. With --expect-missing (a deployment that
+ * HTML nor any request mentions a historical film. It also checks keyboard pause/resume, live
+ * reduced-motion changes, and recovery from a blocked story request. Initial reduced motion
+ * and Save-Data must request no video. With --expect-missing (a deployment that
  * lacks the files) it proves the placeholder renders and no <video> exists.
  */
 import { createHash } from "node:crypto";
@@ -29,6 +30,9 @@ const channel = process.env.BROWSER_CHANNEL ?? "msedge";
 mkdirSync(out, { recursive: true });
 
 const OLD_FILM = /livento-film-|\/assets\/livento\/cinematic\//;
+const FILM_PATH = "/assets/livento/film/livento-demo-saas-homepage.mp4";
+const HERO_VIDEO = ".cinematic-hero__media video";
+const STORY_VIDEO = ".host-stage__cinematic video";
 const sha = (buffer) => createHash("sha256").update(buffer).digest("hex").toUpperCase();
 const failures = [];
 const expect = (condition, message) => {
@@ -63,6 +67,7 @@ async function sample(page, selector, ms = 3000) {
         currentSrc: node.currentSrc.replace(location.origin, ""),
         currentTime: node.currentTime,
         paused: node.paused,
+        controls: node.controls,
         muted: node.muted,
         volume: node.volume,
         readyState: node.readyState,
@@ -80,6 +85,61 @@ async function sample(page, selector, ms = 3000) {
     last,
     advanced: Boolean(first && last && last.currentTime > first.currentTime + 1),
   };
+}
+
+async function tabTo(page, target) {
+  for (let step = 0; step < 60; step++) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+  }
+  throw new Error("Film control was not reachable by Tab");
+}
+
+async function keyboardHero(page, name) {
+  const video = page.locator(HERO_VIDEO);
+  const pause = page.getByRole("button", { name: "Tạm dừng phim nền", exact: true });
+  const resume = page.getByRole("button", { name: "Phát phim nền", exact: true });
+  await tabTo(page, pause);
+  expect(
+    await pause.evaluate((element) => element.matches(":focus-visible")),
+    `${name}: pause lacks keyboard focus indication`,
+  );
+  await page.keyboard.press("Space");
+  await resume.waitFor({ state: "visible" });
+  await page.waitForFunction((selector) => document.querySelector(selector)?.paused, HERO_VIDEO);
+  const paused = await sample(page, HERO_VIDEO, 500);
+  expect(
+    paused.last.paused && Math.abs(paused.last.currentTime - paused.first.currentTime) < 0.05,
+    `${name}: hero playback did not stop after Space`,
+  );
+  expect(
+    await resume.evaluate((element) => element === document.activeElement),
+    `${name}: pause lost keyboard focus`,
+  );
+  await page.keyboard.press("Enter");
+  await pause.waitFor({ state: "visible" });
+  await page.waitForFunction(
+    (selector) => document.querySelector(selector)?.paused === false,
+    HERO_VIDEO,
+  );
+  const resumed = await sample(page, HERO_VIDEO, 1500);
+  expect(
+    resumed.advanced && !resumed.last.paused,
+    `${name}: hero playback did not resume after Enter`,
+  );
+
+  const mountedVideo = await video.elementHandle();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await video.waitFor({ state: "detached" });
+  await pause.waitFor({ state: "detached" });
+  const stopped = await mountedVideo.evaluate((element) => element.paused);
+  expect(stopped, `${name}: reduced-motion change left the previous hero video playing`);
+  expect(
+    await page.locator(".cinematic-hero__media img").isVisible(),
+    `${name}: reduced-motion change hid the poster`,
+  );
+  await mountedVideo.dispose();
+  return { paused, resumed, stoppedOnReducedMotion: stopped };
 }
 
 // Full-bleed geometry: the playing video must cover the whole hero, behind readable, clickable copy.
@@ -273,6 +333,19 @@ async function playbackRun({ name, viewport, isMobile, hasTouch }, browser) {
   expect(controls === true, `${name}: native controls missing after start`);
   await page.screenshot({ path: path.join(out, `${name}-story-playing.png`) });
 
+  let keyboard;
+  if (name === "desktop-1440x900") {
+    // Use a fresh page so story focus and scroll position cannot affect the hero check.
+    const keyboardPage = await context.newPage();
+    await keyboardPage.goto(base, { waitUntil: "load" });
+    await keyboardPage.waitForFunction((selector) => {
+      const video = document.querySelector(selector);
+      return video && !video.paused && video.currentTime > 0.3;
+    }, HERO_VIDEO);
+    keyboard = await keyboardHero(keyboardPage, name);
+    await keyboardPage.close();
+  }
+
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
   expect(!overflow, `${name}: horizontal overflow`);
   const mp4Requests = requests.filter((url) => /\.mp4/.test(url));
@@ -284,6 +357,7 @@ async function playbackRun({ name, viewport, isMobile, hasTouch }, browser) {
     geometry,
     storyGeometry,
     story,
+    keyboard,
     heroPausedWhileStoryPlays: heroPaused,
     overflow,
     mp4Requests: mp4Requests.length,
@@ -308,6 +382,7 @@ async function staticOnly(browser, label, options, init) {
   await page.locator("#phim-demo-saas").scrollIntoViewIfNeeded();
   await page.waitForTimeout(2500);
   const heroVideos = await page.locator(".cinematic-hero__media video").count();
+  const heroControls = await page.locator(".hero-film-toggle").count();
   const posters = await page.locator(".cinematic-hero__media .cinematic-media__poster").count();
   const posterLoaded = await page.evaluate(
     () =>
@@ -318,9 +393,74 @@ async function staticOnly(browser, label, options, init) {
   await context.close();
   const videoRequests = requests.filter((url) => /\.(mp4|webm)/.test(url));
   expect(heroVideos === 0, `${label}: hero <video> mounted`);
+  expect(heroControls === 0, `${label}: hero playback control rendered`);
   expect(videoRequests.length === 0, `${label}: video requested: ${videoRequests.join(", ")}`);
   expect(posters === 1 && posterLoaded, `${label}: poster not shown`);
-  return { label, heroVideos, posters, posterLoaded, videoRequests, requests: requests.length };
+  return {
+    label,
+    heroVideos,
+    heroControls,
+    posters,
+    posterLoaded,
+    videoRequests,
+    requests: requests.length,
+  };
+}
+
+async function storyRetry(browser) {
+  // Keep the hero from requesting the shared MP4 so every intercepted request is for the story.
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  try {
+    const page = await context.newPage();
+    let blocked = 0;
+    let recovered = 0;
+    let offline = true;
+    await page.route(`**${FILM_PATH}`, (route) => {
+      if (offline) {
+        blocked++;
+        return route.abort("failed");
+      }
+      recovered++;
+      return route.continue();
+    });
+    await page.goto(base, { waitUntil: "load" });
+    const play = page.getByRole("button", { name: /Xem toàn bộ phim/ });
+    await play.waitFor();
+    await tabTo(page, play);
+    await page.keyboard.press("Enter");
+    const alert = page.getByRole("alert").filter({ hasText: "Không tải được phim DEMO SAAS" });
+    const retry = page.getByRole("button", { name: "Thử lại", exact: true });
+    await alert.waitFor();
+    await retry.waitFor();
+    const poster = page.locator(".host-stage__cinematic img");
+    await page.waitForFunction(
+      () => document.querySelector(".host-stage__cinematic img")?.naturalWidth > 0,
+    );
+    expect(await poster.isVisible(), "story failure: fallback poster is hidden");
+    expect(blocked > 0, "story failure: no actual request was blocked");
+    await page.waitForFunction(() => document.activeElement?.matches(".demo-saas-error__retry"));
+    await page.screenshot({ path: path.join(out, "story-failed.png") });
+
+    offline = false;
+    await page.keyboard.press("Enter");
+    await alert.waitFor({ state: "detached" });
+    await play.waitFor();
+    await page.waitForFunction(() => document.activeElement?.matches(".demo-saas-play"));
+    expect(recovered === 0, "story retry: video requested before the visitor chose to play");
+    await page.keyboard.press("Space");
+    await page.waitForFunction((selector) => {
+      const video = document.querySelector(selector);
+      return video && !video.paused && !video.muted && video.currentTime > 0.3;
+    }, STORY_VIDEO);
+    const story = await sample(page, STORY_VIDEO, 1500);
+    expect(
+      recovered > 0 && story.advanced && story.last.controls && story.last.volume > 0,
+      "story retry: the new request did not restore playback",
+    );
+    return { blocked, recovered, story };
+  } finally {
+    await context.close();
+  }
 }
 
 async function missingRun(browser) {
@@ -363,6 +503,7 @@ try {
   else {
     report.results = [];
     for (const entry of viewports) report.results.push(await playbackRun(entry, browser));
+    report.storyRetry = await storyRetry(browser);
     report.fallbacks = [
       await staticOnly(browser, "reduced-motion-desktop", { reducedMotion: "reduce" }),
       await staticOnly(browser, "save-data-desktop", {}, () =>
