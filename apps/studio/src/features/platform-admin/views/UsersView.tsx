@@ -3,10 +3,12 @@ import type { AdminPagedQuery } from "../query";
 import type { AdminQueryState } from "../useAdminQuery";
 import { AdminState } from "../components/AdminState";
 import { MetricCard } from "../components/MetricCard";
+import { TrendChart } from "../components/TrendChart";
 import { DataTable } from "../components/DataTable";
 
 const datetime = (value: string) =>
   new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+const signupBucketLabels = { day: "ngày", week: "tuần", month: "tháng", year: "năm" };
 const roleLabels: Record<string, string> = {
   owner: "Chủ doanh nghiệp",
   admin: "Quản trị",
@@ -44,7 +46,10 @@ export function UsersView({
       <h2 id="admin-users-title">Khách hàng</h2>
       <p>Cờ tài khoản hiện tại không phải số đo hoạt động sử dụng Studio trong kỳ.</p>
       {state.kind !== "ready" ? (
-        <AdminState kind={state.kind === "idle" ? "loading" : state.kind} />
+        <AdminState
+          kind={state.kind === "idle" ? "loading" : state.kind}
+          text={{ unavailable: { title: "Không tải được số liệu khách hàng và xu hướng đăng ký" } }}
+        />
       ) : (
         <div className="platform-admin__metric-grid">
           <MetricCard
@@ -79,6 +84,21 @@ export function UsersView({
           />
         </div>
       )}
+      {state.kind === "ready" && (state.data.signup_series.length ? (
+        <TrendChart
+          title={`Đăng ký mới theo ${signupBucketLabels[state.data.bucket]} (giờ Việt Nam)`}
+          valueLabel="Khách hàng mới"
+          points={state.data.signup_series.map(({ at, users }) => ({
+            label: new Date(at).toLocaleDateString("vi-VN", {
+              timeZone: state.data.time_zone,
+              year: "numeric",
+              month: state.data.bucket === "year" ? undefined : "numeric",
+              day: state.data.bucket === "day" || state.data.bucket === "week" ? "numeric" : undefined,
+            }),
+            value: users,
+          }))}
+        />
+      ) : <p role="status">Chưa có dữ liệu xu hướng đăng ký trong kỳ.</p>)}
       <div className="platform-admin__filters">
         <label>
           Tìm theo tên hoặc một phần email (từ 3 ký tự)

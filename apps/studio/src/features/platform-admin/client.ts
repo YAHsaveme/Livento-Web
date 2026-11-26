@@ -638,6 +638,9 @@ export async function readFeedbackPage(
     parseFeedbackPage,
   );
   assertPage(data, query);
+  if (data.applied_status !== (query.status || undefined) ||
+      (query.status && data.items.some((item) => item.status !== query.status)))
+    throw new Error("MISMATCHED_RESPONSE_SCOPE");
   return data;
 }
 export async function readSurveyContacts(

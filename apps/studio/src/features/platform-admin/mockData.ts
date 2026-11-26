@@ -1259,6 +1259,7 @@ export async function readRevenueByPlan(
   return {
     window: query,
     items,
+    total_groups: items.length,
     totals: { ...row("*", 5, 2_186_000, 40, 2), product_kind: "*" },
     units_used: { photo_units: 18, video_units: 1 },
   };

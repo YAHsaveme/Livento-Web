@@ -15,6 +15,8 @@ export function RevenuePlansPanel({
   state: AdminQueryState<RevenuePlans>;
   onRetry?: () => void;
 }) {
+  const data = state.kind === "ready" ? state.data : undefined;
+  const legacyAtCap = data?.total_groups === undefined && data?.items.length === 500;
   return (
     <section aria-labelledby="admin-revenue-plans-title">
       <h3 id="admin-revenue-plans-title">Doanh thu theo gói</h3>
@@ -38,10 +40,18 @@ export function RevenuePlansPanel({
             Lượt đã dùng ròng của mọi khách trong kỳ: {count(state.data.units_used.photo_units)}{" "}
             lượt ảnh, {count(state.data.units_used.video_units)} lượt video.
           </p>
+          {legacyAtCap ? (
+            <p role="status">Máy chủ trả tối đa 500 nhóm. Chưa thể xác minh tổng doanh thu của tất cả nhóm.</p>
+          ) : state.data.total_groups !== undefined && state.data.total_groups > state.data.items.length ? (
+            <p role="status">
+              Hiển thị {count(state.data.items.length)} / {count(state.data.total_groups)} nhóm.
+              Dòng tổng tính tất cả nhóm.
+            </p>
+          ) : null}
           <DataTable<RevenuePlanRow>
             caption="Doanh thu theo gói"
             label="Doanh thu theo gói"
-            rows={[...state.data.items, state.data.totals]}
+            rows={legacyAtCap ? state.data.items : [...state.data.items, state.data.totals]}
             rowKey={(row) => `${row.plan_code}|${row.product_kind}`}
             columns={[
               {
@@ -56,13 +66,13 @@ export function RevenuePlansPanel({
                 render: (r) => kinds[r.product_kind] ?? r.product_kind,
               },
               { key: "paid", label: "Đơn đã thanh toán", render: (r) => count(r.paid_count) },
-              { key: "total", label: "Doanh thu", render: (r) => vnd(r.total_vnd) },
+              { key: "total", label: "Đã thanh toán", render: (r) => vnd(r.total_vnd) },
               {
                 key: "refund",
                 label: "Đã hoàn tiền",
                 render: (r) => `${vnd(r.refunded_vnd)} (${count(r.refunded_count)} đơn)`,
               },
-              { key: "net", label: "Thực thu", render: (r) => vnd(r.net_vnd) },
+              { key: "net", label: "Sau hoàn tiền", render: (r) => vnd(r.net_vnd) },
               { key: "photo", label: "Lượt ảnh đã bán", render: (r) => count(r.photo_units_sold) },
               {
                 key: "video",

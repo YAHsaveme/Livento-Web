@@ -2268,6 +2268,7 @@ export interface FeedbackItemV2 {
   plan_summary: CustomerSubscriptionV2[];
 }
 export interface FeedbackPageV2 {
+  applied_status?: "new" | "reviewed" | "closed";
   availability: "available" | "unknown";
   reason?: string;
   items: FeedbackItemV2[];
@@ -2398,6 +2399,7 @@ function feedbackItem(value: unknown): value is FeedbackItemV2 {
 export function parseFeedbackPage(value: unknown): FeedbackPageV2 {
   if (
     !record(value) ||
+    (value.applied_status !== undefined && !oneOf(value.applied_status, ["new", "reviewed", "closed"])) ||
     !oneOf(value.availability, ["available", "unknown"]) ||
     (value.reason !== undefined && typeof value.reason !== "string") ||
     !paged(value.limit, value.offset) ||

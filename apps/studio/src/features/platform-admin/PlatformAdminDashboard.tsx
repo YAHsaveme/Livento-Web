@@ -511,7 +511,7 @@ export function PlatformAdminDashboard() {
     setRevenueOrdersOffset(0);
   }
   const [feedbackFilters, setFeedbackFilters] = useState<
-    Pick<FeedbackListQuery, "category" | "rating" | "follow_up">
+    Pick<FeedbackListQuery, "category" | "rating" | "follow_up" | "status">
   >({});
   function changeFeedbackFilters(filters: typeof feedbackFilters) {
     setFeedbackFilters(filters);

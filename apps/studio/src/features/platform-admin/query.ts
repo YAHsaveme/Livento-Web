@@ -24,6 +24,7 @@ export interface FeedbackListQuery {
   offset: number;
   category?:
     "" | "product" | "livestream" | "ai_quality" | "billing" | "usability" | "support" | "other";
+  status?: "" | "new" | "reviewed" | "closed";
   rating?: number;
   follow_up?: boolean;
 }
@@ -217,6 +218,8 @@ export function feedbackListQueryString(query: FeedbackListQuery): string {
     ].includes(query.category)
   )
     throw new Error("INVALID_QUERY");
+  if (query.status !== undefined && !["", "new", "reviewed", "closed"].includes(query.status))
+    throw new Error("INVALID_QUERY");
   if (query.follow_up !== undefined && typeof query.follow_up !== "boolean")
     throw new Error("INVALID_QUERY");
   if (
@@ -232,6 +235,7 @@ export function feedbackListQueryString(query: FeedbackListQuery): string {
     category: query.category,
     rating: query.rating,
     follow_up: query.follow_up,
+    status: query.status,
   });
 }
 
