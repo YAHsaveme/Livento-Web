@@ -89,10 +89,10 @@ function params(entries: Record<string, string | number | boolean | undefined>) 
 }
 
 // Asia/Ho_Chi_Minh is UTC+7 all year (no daylight saving), the zone the API groups its buckets in.
-const vietnamOffsetMs = 7 * 60 * 60 * 1000;
+export const vietnamOffsetMs = 7 * 60 * 60 * 1000;
 
 // Midnight (Vietnam) that opens the calendar period the moment `now` falls in, as a real instant.
-function vietnamPeriodStart(now: Date, unit: "today" | "week" | "month" | "year"): Date {
+export function vietnamPeriodStart(now: Date, unit: AdminBucket): Date {
   const local = new Date(now.getTime() + vietnamOffsetMs);
   const year = local.getUTCFullYear();
   const month = local.getUTCMonth();
@@ -129,7 +129,7 @@ export function rangeQuery(preset: AdminRangePreset, now = new Date()): AdminRan
     case "week":
     case "month":
     case "year":
-      from = vietnamPeriodStart(to, preset);
+      from = vietnamPeriodStart(to, preset === "today" ? "day" : preset);
       // The API requires a nonempty window. At the exact boundary use the smallest
       // interval representable by Date, keeping the calendar start unchanged.
       if (to.getTime() === from.getTime()) to.setTime(from.getTime() + 1);

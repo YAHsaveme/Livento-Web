@@ -4,6 +4,7 @@ import type { AdminQueryState } from "../useAdminQuery";
 import { AdminState } from "../components/AdminState";
 import { MetricCard } from "../components/MetricCard";
 import { TrendChart } from "../components/TrendChart";
+import { signupTrendPoints } from "../signupTrend";
 import { DataTable } from "../components/DataTable";
 
 const datetime = (value: string) =>
@@ -88,15 +89,7 @@ export function UsersView({
         <TrendChart
           title={`Đăng ký mới theo ${signupBucketLabels[state.data.bucket]} (giờ Việt Nam)`}
           valueLabel="Khách hàng mới"
-          points={state.data.signup_series.map(({ at, users }) => ({
-            label: new Date(at).toLocaleDateString("vi-VN", {
-              timeZone: state.data.time_zone,
-              year: "numeric",
-              month: state.data.bucket === "year" ? undefined : "numeric",
-              day: state.data.bucket === "day" || state.data.bucket === "week" ? "numeric" : undefined,
-            }),
-            value: users,
-          }))}
+          points={signupTrendPoints(state.data)}
         />
       ) : <p role="status">Chưa có dữ liệu xu hướng đăng ký trong kỳ.</p>)}
       <div className="platform-admin__filters">

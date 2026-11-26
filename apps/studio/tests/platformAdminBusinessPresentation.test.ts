@@ -326,9 +326,11 @@ const ready = (data: any) => ({ key: "fixture", kind: "ready", data });
 const customerOverview = {
   bucket: "week",
   time_zone: "Asia/Ho_Chi_Minh",
+  window: { from: "2026-10-04T17:00:00Z", to: "2026-10-11T17:00:00Z" },
+  observed_at: "2026-10-11T17:00:00Z",
   signup_series: [{ at: "2026-10-04T17:00:00Z", users: 7 }],
   registered_users: 1,
-  new_users: 1,
+  new_users: 7,
   active_users: 1,
   inactive_users: 0,
   customers_with_workspace: 1,
