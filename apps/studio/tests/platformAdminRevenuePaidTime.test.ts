@@ -345,6 +345,8 @@ test("panel and dashboard: clear created/paid distinction, safe gating, no stale
   assert.match(panel, /lastData\.current\.timeBasis === timeBasis/);
   assert.doesNotMatch(panel, /dangerouslySetInnerHTML/);
   assert.match(view, /timeBasis=\{/);
+  // These sources have independent availability and must render outside the aggregate state branch.
+  assert.match(view, /<\/>\s*\)\}\s*\{plans \? <RevenuePlansPanel[\s\S]*?\{orders \? \(\s*<RevenueOrdersPanel/);
   assert.match(dashboard, /paidTimeBasisAvailable\(import\.meta\.env, Boolean\(mock\)\)/);
   assert.match(dashboard, /setRevenueOrdersOffset\(0\)/);
   assert.match(dashboard, /time_basis: revenueOrdersBasis/);

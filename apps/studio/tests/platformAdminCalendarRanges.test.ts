@@ -42,11 +42,16 @@ test("the year starts on 1 January in Vietnam and is grouped by month", () => {
   assert.equal(q.bucket, "month");
 });
 
-test("a period that has just begun is never empty", () => {
-  // Exactly midnight in Vietnam: the window must still end after it starts.
+test("calendar windows never include data from the preceding period at ICT midnight", () => {
+  // 1 January 2024 fell on a Monday.
+  const start = "2023-12-31T17:00:00.000Z";
   for (const preset of ["today", "week", "month", "year"] as const) {
-    const q = rangeQuery(preset, at("2026-11-24T17:00:00Z"));
-    assert.ok(new Date(q.to).getTime() > new Date(q.from).getTime(), preset);
+    const exact = rangeQuery(preset, at(start));
+    assert.equal(exact.from, start, preset);
+    assert.equal(exact.to, "2023-12-31T17:00:00.001Z", preset);
+    const shortlyAfter = rangeQuery(preset, at("2023-12-31T17:00:30Z"));
+    assert.equal(shortlyAfter.from, start, preset);
+    assert.equal(shortlyAfter.to, "2023-12-31T17:00:30.000Z", preset);
   }
 });
 

@@ -45,7 +45,6 @@ export interface RevenueOrdersQuery extends AdminRangeQuery {
 }
 
 const dayMs = 86_400_000;
-const minuteMs = 60_000;
 const dayNanos = 86_400_000_000_000n;
 
 function parsedWindow(from: string, to: string) {
@@ -120,8 +119,9 @@ export function rangeQuery(preset: AdminRangePreset, now = new Date()): AdminRan
     case "month":
     case "year":
       from = vietnamPeriodStart(to, preset);
-      // A period that has just begun still needs a window that ends after it starts.
-      if (to.getTime() - from.getTime() < minuteMs) from = new Date(to.getTime() - minuteMs);
+      // The API requires a nonempty window. At the exact boundary use the smallest
+      // interval representable by Date, keeping the calendar start unchanged.
+      if (to.getTime() === from.getTime()) to.setTime(from.getTime() + 1);
       if (preset === "year") bucket = "month";
       break;
   }

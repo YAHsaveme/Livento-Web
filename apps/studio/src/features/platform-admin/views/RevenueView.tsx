@@ -273,21 +273,6 @@ export function RevenueView({
           ) : (
             <p>Chưa có dữ liệu vận hành thanh toán từ nguồn.</p>
           )}
-          {plans ? <RevenuePlansPanel state={plans} onRetry={onRetry} /> : null}
-          {orders ? (
-            <RevenueOrdersPanel
-              onRetry={onRetry}
-              state={orders}
-              filters={orderFilters ?? {}}
-              onFiltersChange={onOrderFiltersChange ?? (() => {})}
-              onPageChange={onOrderPageChange ?? (() => {})}
-              timeBasis={orderTimeBasis}
-              paidTimeAvailable={paidTimeAvailable}
-              onTimeBasisChange={onOrderTimeBasisChange}
-              orderCommands={orderCommands}
-              onOrdersChanged={onOrdersChanged}
-            />
-          ) : null}
           <details>
             <summary>Thời điểm và cách tính doanh thu</summary>
             <p>
@@ -309,6 +294,21 @@ export function RevenueView({
           </section>
         </>
       )}
+      {plans ? <RevenuePlansPanel state={plans} onRetry={onRetry} /> : null}
+      {orders ? (
+        <RevenueOrdersPanel
+          onRetry={onRetry}
+          state={orders}
+          filters={orderFilters ?? {}}
+          onFiltersChange={onOrderFiltersChange ?? (() => {})}
+          onPageChange={onOrderPageChange ?? (() => {})}
+          timeBasis={orderTimeBasis}
+          paidTimeAvailable={paidTimeAvailable}
+          onTimeBasisChange={onOrderTimeBasisChange}
+          orderCommands={orderCommands}
+          onOrdersChanged={onOrdersChanged}
+        />
+      ) : null}
     </section>
   );
 }
