@@ -382,6 +382,8 @@ export interface AdminRevenueOrdersV2 {
   offset: number;
   order_status: RevenueOrderStatus;
   credit_grant: RevenueCreditGrantStatus;
+  plan_code?: string;
+  product_kind?: "" | "plan" | "topup";
   time_zone: "Asia/Ho_Chi_Minh";
   observed_at: string;
   // Echo of the request basis. Required of a paid_at answer; a legacy created_at answer may omit it.
@@ -1083,6 +1085,8 @@ export function parseAdminRevenueOrders(value: unknown): AdminRevenueOrdersV2 {
     !oneOf(value.credit_grant, ["", "none", "pending", "granted", "failed"]) ||
     value.time_zone !== "Asia/Ho_Chi_Minh" ||
     !validDate(value.observed_at) ||
+    ("plan_code" in value && (typeof value.plan_code !== "string" || value.plan_code.length > 120)) ||
+    ("product_kind" in value && !oneOf(value.product_kind, ["", "plan", "topup"])) ||
     ("time_basis" in value && !oneOf(value.time_basis, ["created_at", "paid_at"]))
   )
     throw new Error("INVALID_RESPONSE");

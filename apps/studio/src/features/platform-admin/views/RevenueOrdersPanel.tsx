@@ -9,7 +9,7 @@ import {
   type OrderPatch,
 } from "../orderCommandsContracts";
 import { OrderCommandDialog, type OrderCommandKind } from "./OrderCommandDialog";
-import type { RevenueOrdersQuery } from "../query";
+import type { RevenueOrdersQuery, RevenuePlanFilter } from "../query";
 import type { RevenueTimeBasis } from "../revenueTimeBasis";
 import type { AdminQueryState } from "../useAdminQuery";
 import { AdminState } from "../components/AdminState";
@@ -48,6 +48,8 @@ const windowText = (window: { from: string; to: string }) =>
 type Filters = Pick<RevenueOrdersQuery, "order_status" | "credit_grant">;
 export function RevenueOrdersPanel({
   state: liveState,
+  planFilter,
+  onClearPlanFilter,
   filters,
   onFiltersChange,
   onPageChange,
@@ -59,6 +61,8 @@ export function RevenueOrdersPanel({
   onRetry,
 }: {
   state: AdminQueryState<AdminRevenueOrdersV2>;
+  planFilter?: RevenuePlanFilter;
+  onClearPlanFilter?: () => void;
   filters: Filters;
   onFiltersChange: (filters: Filters) => void;
   onPageChange: (offset: number) => void;
@@ -76,10 +80,19 @@ export function RevenueOrdersPanel({
 }) {
   // Keep the last loaded page on screen while a reload runs (the dialogs and row actions depend on it).
   // Rows from the other basis are never kept: they would sit under the wrong date explanation.
-  const lastData = useRef<{ data: AdminRevenueOrdersV2; timeBasis: RevenueTimeBasis } | null>(null);
-  if (liveState.kind === "ready") lastData.current = { data: liveState.data, timeBasis };
+  const planScope = JSON.stringify([planFilter?.plan_code, planFilter?.product_kind]);
+  const lastData = useRef<{
+    data: AdminRevenueOrdersV2;
+    timeBasis: RevenueTimeBasis;
+    planScope: string;
+  } | null>(null);
+  if (liveState.kind === "ready") lastData.current = { data: liveState.data, timeBasis, planScope };
   const state: AdminQueryState<AdminRevenueOrdersV2> =
-    liveState.kind === "loading" && lastData.current && lastData.current.timeBasis === timeBasis
+    liveState.kind === "loading" &&
+    !planFilter &&
+    lastData.current &&
+    lastData.current.timeBasis === timeBasis &&
+    lastData.current.planScope === planScope
       ? { key: liveState.key, kind: "ready", data: lastData.current.data }
       : liveState;
   const paidBasis = timeBasis === "paid_at";
@@ -121,7 +134,22 @@ export function RevenueOrdersPanel({
       <h3 id="admin-revenue-orders-title" ref={titleRef} tabIndex={-1}>
         Giao dịch gần đây
       </h3>
-      <fieldset className="platform-admin__filters" aria-describedby="admin-revenue-basis-note">
+      {planFilter ? (
+        <p>
+          <code>{planFilter.plan_code}</code> · {planFilter.product_kind === "plan" ? "Gói" : "Nạp thêm"}{" "}
+          <button type="button" onClick={() => {
+            onClearPlanFilter?.();
+            titleRef.current?.focus();
+          }}>
+            Bỏ lọc theo gói
+          </button>
+        </p>
+      ) : null}
+      <fieldset
+        className="platform-admin__filters"
+        aria-describedby="admin-revenue-basis-note"
+        disabled={Boolean(planFilter)}
+      >
         <legend>Lọc theo</legend>
         <label>
           <input
@@ -158,7 +186,7 @@ export function RevenueOrdersPanel({
           Trạng thái đơn
           <select
             value={paidBasis ? "paid" : (filters.order_status ?? "")}
-            disabled={paidBasis}
+            disabled={paidBasis || Boolean(planFilter)}
             onChange={(event) =>
               onFiltersChange({
                 ...filters,
@@ -178,6 +206,7 @@ export function RevenueOrdersPanel({
           Trạng thái cộng phút và lượt
           <select
             value={filters.credit_grant ?? ""}
+            disabled={Boolean(planFilter)}
             onChange={(event) =>
               onFiltersChange({
                 ...filters,
@@ -197,6 +226,7 @@ export function RevenueOrdersPanel({
           type="button"
           className="platform-admin__ghost"
           aria-pressed={failedGrantSelected}
+          disabled={Boolean(planFilter)}
           onClick={() =>
             onFiltersChange(
               failedGrantSelected

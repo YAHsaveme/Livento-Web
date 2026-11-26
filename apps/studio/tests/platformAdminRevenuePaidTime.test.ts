@@ -87,16 +87,24 @@ test("query string: created_at stays the unsent default, paid_at is sent, anythi
 
 test("paid_at read sends exactly one time_basis and accepts a cohort paid inside [from,to)", async () => {
   const seen: string[] = [];
+  const filters = { plan_code: "topup_60", product_kind: "topup" as const };
   globalThis.fetch = async (url) => {
     seen.push(String(url));
     return Response.json(
       response([
         order(2, { paid_at: "2026-10-07T16:59:59.999Z" }),
         order(1, { paid_at: from }), // the start instant is included
-      ]),
+      ], { ...filters, time_basis: "paid_at" }),
     );
   };
-  const data = await read(paidQuery);
+  const data = await read({ ...paidQuery, ...filters });
+  const sent = new URL(seen[0], "https://x.test").searchParams;
+  assert.deepEqual(sent.getAll("plan_code"), ["topup_60"]);
+  assert.deepEqual(sent.getAll("product_kind"), ["topup"]);
+  await assert.rejects(read({ ...paidQuery, ...filters, plan_code: "pro" }), /MISMATCHED_RESPONSE_SCOPE/);
+  globalThis.fetch = async () =>
+    Response.json(response([order(1, { product_kind: "plan" })], { ...filters, time_basis: "paid_at" }));
+  await assert.rejects(read({ ...paidQuery, ...filters }), /MISMATCHED_RESPONSE_SCOPE/);
   assert.equal(data.items.length, 2);
   assert.equal(
     new URL(seen[0], "https://x.test").searchParams.getAll("time_basis").join(),
@@ -346,7 +354,10 @@ test("panel and dashboard: clear created/paid distinction, safe gating, no stale
   assert.doesNotMatch(panel, /dangerouslySetInnerHTML/);
   assert.match(view, /timeBasis=\{/);
   // These sources have independent availability and must render outside the aggregate state branch.
-  assert.match(view, /<\/>\s*\)\}\s*\{plans \? <RevenuePlansPanel[\s\S]*?\{orders \? \(\s*<RevenueOrdersPanel/);
+  assert.match(view, /<\/>\s*\)\}\s*\{plans \? \(\s*<RevenuePlansPanel[\s\S]*?\{orders \? \(\s*<RevenueOrdersPanel/);
+  assert.match(panel, /lastData\.current\.planScope === planScope/);
+  assert.match(view, /planFilter=\{planFilter\}/);
+  assert.match(src("views/RevenuePlansPanel.tsx"), /onSelect\(\{ plan_code, product_kind \}\)/);
   assert.match(dashboard, /paidTimeBasisAvailable\(import\.meta\.env, Boolean\(mock\)\)/);
   assert.match(dashboard, /setRevenueOrdersOffset\(0\)/);
   assert.match(dashboard, /time_basis: revenueOrdersBasis/);

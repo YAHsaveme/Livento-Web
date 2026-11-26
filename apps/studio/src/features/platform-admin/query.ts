@@ -36,7 +36,17 @@ export interface SurveyContactsQuery {
   channel: "email" | "phone";
   cohort: "feedback_followup" | "low_rating" | "active_studio" | "new_customer" | "paying_customer";
 }
-export interface RevenueOrdersQuery extends AdminRangeQuery {
+export interface RevenuePlanFilter {
+  plan_code: string;
+  product_kind: "plan" | "topup";
+}
+
+export function isRevenuePlanCode(code: string): boolean {
+  return code !== "" && code !== "*" && new TextEncoder().encode(code).length <= 120 &&
+    !/[\x00\x01]/.test(code);
+}
+
+export interface RevenueOrdersQuery extends AdminRangeQuery, Partial<RevenuePlanFilter> {
   limit: number;
   offset: number;
   order_status?: "" | "paid" | "pending" | "failed" | "cancelled" | "expired";
@@ -174,6 +184,10 @@ export function revenueOrdersQueryString(query: RevenueOrdersQuery): string {
     !["", "none", "pending", "granted", "failed"].includes(query.credit_grant)
   )
     throw new Error("INVALID_QUERY");
+  if (query.plan_code !== undefined && !isRevenuePlanCode(query.plan_code))
+    throw new Error("INVALID_QUERY");
+  if (query.product_kind !== undefined && !["plan", "topup"].includes(query.product_kind))
+    throw new Error("INVALID_QUERY");
   if (query.time_basis !== undefined && !revenueTimeBases.includes(query.time_basis))
     throw new Error("INVALID_QUERY");
   return params({
@@ -184,6 +198,8 @@ export function revenueOrdersQueryString(query: RevenueOrdersQuery): string {
     offset: query.offset,
     order_status: query.order_status,
     credit_grant: query.credit_grant,
+    plan_code: query.plan_code,
+    product_kind: query.product_kind,
     // The default is never sent, so an API without the parameter keeps working for created-date lists.
     time_basis: query.time_basis === "paid_at" ? "paid_at" : undefined,
   });

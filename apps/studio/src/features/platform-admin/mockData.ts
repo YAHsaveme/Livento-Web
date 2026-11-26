@@ -234,12 +234,18 @@ export async function readAdminRevenueOrders(
           (!q.credit_grant || item.credit_grant_status === q.credit_grant),
       );
   }
+  items = items.filter((item) =>
+    (!q.plan_code || item.plan_code === q.plan_code) &&
+    (!q.product_kind || item.product_kind === q.product_kind),
+  );
   return {
     window: win(q),
-    items,
+    items: q.plan_code || q.product_kind ? items.slice(q.offset, q.offset + q.limit) : items,
     total: items.length,
     limit: q.limit,
     offset: q.offset,
+    plan_code: q.plan_code,
+    product_kind: q.product_kind,
     order_status: q.order_status ?? "",
     credit_grant: q.credit_grant ?? "",
     time_zone: "Asia/Ho_Chi_Minh",

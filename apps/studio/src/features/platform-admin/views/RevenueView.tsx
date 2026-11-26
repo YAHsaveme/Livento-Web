@@ -1,5 +1,5 @@
 import type { AdminRevenueV2, AdminRevenueOrdersV2 } from "../contracts";
-import type { RevenueOrdersQuery } from "../query";
+import type { RevenueOrdersQuery, RevenuePlanFilter } from "../query";
 import type { RevenueTimeBasis } from "../revenueTimeBasis";
 import type { OrderCommandsApi } from "../orderCommandsApi";
 import type { AdminQueryState } from "../useAdminQuery";
@@ -38,6 +38,8 @@ export function RevenueView({
   orderCommands,
   onOrdersChanged,
   plans,
+  planFilter,
+  onPlanFilterChange,
   orderFilters,
   onOrderFiltersChange,
   onOrderPageChange,
@@ -51,6 +53,8 @@ export function RevenueView({
   orderCommands?: OrderCommandsApi;
   onOrdersChanged?: () => void;
   plans?: AdminQueryState<RevenuePlans>;
+  planFilter?: RevenuePlanFilter;
+  onPlanFilterChange?: (filter?: RevenuePlanFilter) => void;
   orderFilters?: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">;
   onOrderFiltersChange?: (
     filters: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">,
@@ -294,12 +298,23 @@ export function RevenueView({
           </section>
         </>
       )}
-      {plans ? <RevenuePlansPanel state={plans} onRetry={onRetry} /> : null}
+      {plans ? (
+        <RevenuePlansPanel
+          state={plans}
+          onRetry={onRetry}
+          onSelect={onPlanFilterChange && ((filter) => {
+            onPlanFilterChange(filter);
+            document.getElementById("admin-revenue-orders-title")?.focus();
+          })}
+        />
+      ) : null}
       {orders ? (
         <RevenueOrdersPanel
           onRetry={onRetry}
           state={orders}
-          filters={orderFilters ?? {}}
+          planFilter={planFilter}
+          onClearPlanFilter={onPlanFilterChange && (() => onPlanFilterChange())}
+          filters={planFilter ? {} : (orderFilters ?? {})}
           onFiltersChange={onOrderFiltersChange ?? (() => {})}
           onPageChange={onOrderPageChange ?? (() => {})}
           timeBasis={orderTimeBasis}

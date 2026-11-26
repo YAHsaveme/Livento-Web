@@ -496,6 +496,12 @@ export function PlatformAdminDashboard() {
     setUserOffset(0);
   }
   const [feedbackOffset, setFeedbackOffset] = useState(0);
+  const [revenuePlanFilter, setRevenuePlanFilter] =
+    useState<Required<Pick<RevenueOrdersQuery, "plan_code" | "product_kind">>>();
+  function changeRevenuePlanFilter(filter: typeof revenuePlanFilter) {
+    setRevenuePlanFilter(filter);
+    setRevenueOrdersOffset(0);
+  }
   const [revenueOrdersOffset, setRevenueOrdersOffset] = useState(0);
   const [revenueOrdersFilters, setRevenueOrdersFilters] = useState<
     Pick<RevenueOrdersQuery, "order_status" | "credit_grant">
@@ -619,11 +625,11 @@ export function PlatformAdminDashboard() {
   const paidTimeAvailable = paidTimeBasisAvailable(import.meta.env, Boolean(mock));
   // Without a confirmed API the choice is ignored, so the list can never claim to be the paid cohort.
   const revenueOrdersBasis: RevenueTimeBasis = paidTimeAvailable
-    ? revenueOrdersBasisChoice
+    ? (revenuePlanFilter ? "paid_at" : revenueOrdersBasisChoice)
     : "created_at";
   const revenueOrdersQuery: RevenueOrdersQuery = {
     ...v2Range,
-    ...revenueOrdersFilters,
+    ...(revenuePlanFilter && paidTimeAvailable ? revenuePlanFilter : revenueOrdersFilters),
     time_basis: revenueOrdersBasis,
     limit: 25,
     offset: revenueOrdersOffset,
@@ -1511,6 +1517,8 @@ export function PlatformAdminDashboard() {
               orderCommands={orderCommandsApi}
               onOrdersChanged={refresh}
               plans={revenuePlansState}
+              planFilter={paidTimeAvailable ? revenuePlanFilter : undefined}
+              onPlanFilterChange={paidTimeAvailable ? changeRevenuePlanFilter : undefined}
               orderFilters={revenueOrdersFilters}
               onOrderFiltersChange={changeRevenueOrdersFilters}
               onOrderPageChange={setRevenueOrdersOffset}

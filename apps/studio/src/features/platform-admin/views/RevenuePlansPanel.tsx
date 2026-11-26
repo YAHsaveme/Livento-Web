@@ -2,6 +2,7 @@ import { AdminState } from "../components/AdminState";
 import { DataTable } from "../components/DataTable";
 import { vnd } from "../components/metricFormatting";
 import type { RevenuePlanRow, RevenuePlans } from "../revenuePlansContracts";
+import { isRevenuePlanCode, type RevenuePlanFilter } from "../query";
 import type { AdminQueryState } from "../useAdminQuery";
 
 const kinds: Record<string, string> = { plan: "Gói", topup: "Nạp thêm", "*": "Tất cả" };
@@ -11,9 +12,11 @@ const count = (value: number) => value.toLocaleString("vi-VN");
 export function RevenuePlansPanel({
   state,
   onRetry,
+  onSelect,
 }: {
   state: AdminQueryState<RevenuePlans>;
   onRetry?: () => void;
+  onSelect?: (filter: RevenuePlanFilter) => void;
 }) {
   const data = state.kind === "ready" ? state.data : undefined;
   const legacyAtCap = data?.total_groups === undefined && data?.items.length === 500;
@@ -65,6 +68,20 @@ export function RevenuePlansPanel({
                 label: "Loại",
                 render: (r) => kinds[r.product_kind] ?? r.product_kind,
               },
+              ...(onSelect ? [{
+                key: "orders",
+                label: "Giao dịch",
+                render: ({ plan_code, product_kind }: RevenuePlanRow) =>
+                  isRevenuePlanCode(plan_code) && (product_kind === "plan" || product_kind === "topup") ? (
+                    <button
+                      type="button"
+                      aria-label={`Xem giao dịch: ${plan_code}, ${kinds[product_kind]}`}
+                      onClick={() => onSelect({ plan_code, product_kind })}
+                    >
+                      Xem giao dịch
+                    </button>
+                  ) : null,
+              }] : []),
               { key: "paid", label: "Đơn đã thanh toán", render: (r) => count(r.paid_count) },
               { key: "total", label: "Đã thanh toán", render: (r) => vnd(r.total_vnd) },
               {

@@ -581,7 +581,9 @@ export async function readAdminRevenueOrders(
   assertPage(data, query);
   if (
     data.order_status !== (query.order_status ?? "") ||
-    data.credit_grant !== (query.credit_grant ?? "")
+    data.credit_grant !== (query.credit_grant ?? "") ||
+    (data.plan_code ?? "") !== (query.plan_code ?? "") ||
+    (data.product_kind ?? "") !== (query.product_kind ?? "")
   )
     throw new Error("MISMATCHED_RESPONSE_SCOPE");
   // The echoed filter is not enough: every returned row must itself satisfy it.
@@ -589,7 +591,9 @@ export async function readAdminRevenueOrders(
     data.items.some(
       (item) =>
         (data.order_status !== "" && item.status !== data.order_status) ||
-        (data.credit_grant !== "" && item.credit_grant_status !== data.credit_grant),
+        (data.credit_grant !== "" && item.credit_grant_status !== data.credit_grant) ||
+        (query.plan_code !== undefined && item.plan_code !== query.plan_code) ||
+        (query.product_kind !== undefined && item.product_kind !== query.product_kind),
     )
   )
     throw new Error("MISMATCHED_RESPONSE_SCOPE");
