@@ -1883,7 +1883,10 @@ test("F1a M2 bounded read clients preserve admin transport, page scope and surve
     /MISMATCHED_RESPONSE_SCOPE/,
   );
   globalThis.fetch = async () => Response.json({ ...feedback, applied_status: "closed" });
-  assert.equal((await clients.readFeedbackPage(token, filteredQuery, signal)).applied_status, "closed");
+  assert.equal(
+    (await clients.readFeedbackPage(token, filteredQuery, signal)).applied_status,
+    "closed",
+  );
   globalThis.fetch = async () => Response.json({ ...feedback, limit: 100 });
   await assert.rejects(
     () => clients.readFeedbackPage(token, feedbackQ, signal),

@@ -674,9 +674,12 @@ export function PlatformAdminDashboard() {
     load: (signal) => readAdminOverview(token, v2Paged, signal),
   });
   const revenueKey = `${revenueRange.from}|${revenueRange.to}|${revenueRange.bucket}|${revision}`;
-  const revenuePeriodPreset = activeView === "revenue" && customDraft
-    ? "custom"
-    : activeQuarterRange ? "quarter" : rangePreset;
+  const revenuePeriodPreset =
+    activeView === "revenue" && customDraft
+      ? "custom"
+      : activeQuarterRange
+        ? "quarter"
+        : rangePreset;
   const revenueState = useAdminQuery({
     token,
     key: `revenue|${revenueKey}`,
@@ -686,7 +689,9 @@ export function PlatformAdminDashboard() {
   const paidTimeAvailable = paidTimeBasisAvailable(import.meta.env, Boolean(mock));
   // Without a confirmed API the choice is ignored, so the list can never claim to be the paid cohort.
   const revenueOrdersBasis: RevenueTimeBasis = paidTimeAvailable
-    ? (revenuePlanFilter ? "paid_at" : revenueOrdersBasisChoice)
+    ? revenuePlanFilter
+      ? "paid_at"
+      : revenueOrdersBasisChoice
     : "created_at";
   const revenueOrdersQuery: RevenueOrdersQuery = {
     ...revenueRange,
@@ -897,7 +902,11 @@ export function PlatformAdminDashboard() {
       return;
     }
     if (activeCustomRange) {
-      const query = revenueCalendarRange(activeCustomRange.dates, activeCustomRange.query.bucket, now);
+      const query = revenueCalendarRange(
+        activeCustomRange.dates,
+        activeCustomRange.query.bucket,
+        now,
+      );
       if (typeof query === "string") {
         setCustomError(query);
         return;
@@ -1139,7 +1148,9 @@ export function PlatformAdminDashboard() {
             Khoảng thời gian
             <select
               value={revenuePeriodPreset}
-              onChange={(event) => changeRangePreset(event.target.value as RevenueRangePreset | "custom")}
+              onChange={(event) =>
+                changeRangePreset(event.target.value as RevenueRangePreset | "custom")
+              }
             >
               <optgroup label="Tính lùi từ bây giờ">
                 <option value="day">24 giờ qua</option>
@@ -1214,17 +1225,24 @@ export function PlatformAdminDashboard() {
                   />
                 </label>
               ))}
-              <button type="submit" className="platform-admin__primary">Áp dụng</button>
+              <button type="submit" className="platform-admin__primary">
+                Áp dụng
+              </button>
             </form>
             <p id="admin-revenue-period-help" className="platform-admin__explanation">
-              Chọn tối đa 366 ngày theo giờ Việt Nam. Dữ liệu hôm nay tính đến thời điểm áp dụng hoặc tải lại.
+              Chọn tối đa 366 ngày theo giờ Việt Nam. Dữ liệu hôm nay tính đến thời điểm áp dụng
+              hoặc tải lại.
             </p>
             <p role="status" className="platform-admin__explanation">
               {activeCustomRange
                 ? `Đang xem từ ${activeCustomRange.dates.start.split("-").reverse().join("/")} đến hết ngày ${activeCustomRange.dates.end.split("-").reverse().join("/")}.`
                 : "Dữ liệu vẫn hiển thị theo khoảng trước đó cho đến khi áp dụng."}
             </p>
-            {customError ? <p id="admin-revenue-period-error" role="alert">{customError}</p> : null}
+            {customError ? (
+              <p id="admin-revenue-period-error" role="alert">
+                {customError}
+              </p>
+            ) : null}
           </div>
         ) : null}
       </div>

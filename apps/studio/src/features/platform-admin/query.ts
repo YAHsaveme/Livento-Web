@@ -43,8 +43,12 @@ export interface RevenuePlanFilter {
 }
 
 export function isRevenuePlanCode(code: string): boolean {
-  return code !== "" && code !== "*" && new TextEncoder().encode(code).length <= 120 &&
-    !/[\x00\x01]/.test(code);
+  return (
+    code !== "" &&
+    code !== "*" &&
+    new TextEncoder().encode(code).length <= 120 &&
+    !/[\x00\x01]/.test(code)
+  );
 }
 
 export interface RevenueOrdersQuery extends AdminRangeQuery, Partial<RevenuePlanFilter> {
@@ -104,8 +108,12 @@ export function revenueCalendarRange(
 ): AdminRangeQuery | string {
   const startMidnight = `${start}T00:00:00+07:00`;
   const endMidnight = `${end}T00:00:00+07:00`;
-  if (!isAdminTimestamp(startMidnight) || !isAdminTimestamp(endMidnight) ||
-      start < "0001-01-01" || end < "0001-01-01") {
+  if (
+    !isAdminTimestamp(startMidnight) ||
+    !isAdminTimestamp(endMidnight) ||
+    start < "0001-01-01" ||
+    end < "0001-01-01"
+  ) {
     return "Nhập ngày bắt đầu và ngày kết thúc hợp lệ.";
   }
   const from = Date.parse(startMidnight);

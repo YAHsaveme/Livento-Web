@@ -136,11 +136,15 @@ export function RevenueOrdersPanel({
       </h3>
       {planFilter ? (
         <p>
-          <code>{planFilter.plan_code}</code> · {planFilter.product_kind === "plan" ? "Gói" : "Nạp thêm"}{" "}
-          <button type="button" onClick={() => {
-            onClearPlanFilter?.();
-            titleRef.current?.focus();
-          }}>
+          <code>{planFilter.plan_code}</code> ·{" "}
+          {planFilter.product_kind === "plan" ? "Gói" : "Nạp thêm"}{" "}
+          <button
+            type="button"
+            onClick={() => {
+              onClearPlanFilter?.();
+              titleRef.current?.focus();
+            }}
+          >
             Bỏ lọc theo gói
           </button>
         </p>

@@ -302,10 +302,13 @@ export function RevenueView({
         <RevenuePlansPanel
           state={plans}
           onRetry={onRetry}
-          onSelect={onPlanFilterChange && ((filter) => {
-            onPlanFilterChange(filter);
-            document.getElementById("admin-revenue-orders-title")?.focus();
-          })}
+          onSelect={
+            onPlanFilterChange &&
+            ((filter) => {
+              onPlanFilterChange(filter);
+              document.getElementById("admin-revenue-orders-title")?.focus();
+            })
+          }
         />
       ) : null}
       {orders ? (

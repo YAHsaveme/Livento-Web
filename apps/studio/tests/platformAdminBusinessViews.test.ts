@@ -46,21 +46,33 @@ test("sparse Nov 1, 2 and 20 signups use elapsed ICT days and distinguish covere
   };
   const covered = signupTrendPoints(data);
   assert.equal(covered.length, 20);
-  assert.deepEqual([covered[0].label, covered[1].label, covered[19].label], [
-    "1/11/2026", "2/11/2026", "20/11/2026",
-  ]);
-  assert.deepEqual(covered.map(({ value }) => value), [1, 2, ...Array(17).fill(0), 3]);
+  assert.deepEqual(
+    [covered[0].label, covered[1].label, covered[19].label],
+    ["1/11/2026", "2/11/2026", "20/11/2026"],
+  );
+  assert.deepEqual(
+    covered.map(({ value }) => value),
+    [1, 2, ...Array(17).fill(0), 3],
+  );
   const unknown = signupTrendPoints({ ...data, new_users: 7 });
-  assert.deepEqual(unknown.map(({ value }) => value), [1, 2, ...Array(17).fill(null), 3]);
-  assert.deepEqual(buildIndexedTrendSegments(unknown).map((segment) =>
-    segment.map(({ index }) => index)), [[0, 1], [19]]);
+  assert.deepEqual(
+    unknown.map(({ value }) => value),
+    [1, 2, ...Array(17).fill(null), 3],
+  );
+  assert.deepEqual(
+    buildIndexedTrendSegments(unknown).map((segment) => segment.map(({ index }) => index)),
+    [[0, 1], [19]],
+  );
   assert.deepEqual(signupTrendPoints({ ...data, new_users: 0, signup_series: [] }), []);
 
   const partial = signupTrendPoints({
     ...data,
     window: { from: "2026-10-30T23:00:00Z", to: "2026-11-20T17:00:00.000001Z" },
   });
-  assert.deepEqual(partial.map(({ value }) => value), [null, 1, 2, ...Array(17).fill(0), 3, null]);
+  assert.deepEqual(
+    partial.map(({ value }) => value),
+    [null, 1, 2, ...Array(17).fill(0), 3, null],
+  );
   const observedEarly = signupTrendPoints({ ...data, observed_at: "2026-11-19T16:59:59.999999Z" });
   assert.equal(observedEarly[18].value, null);
   assert.equal(observedEarly[19].value, 3);
@@ -73,23 +85,54 @@ test("signup periods follow ICT Mondays, month lengths and year boundaries", () 
     new_users: 2,
   };
   for (const [bucket, from, middle, last, to, labels] of [
-    ["week", "2026-11-01T17:00:00Z", "2026-11-08T17:00:00Z", "2026-11-15T17:00:00Z",
-      "2026-11-22T17:00:00Z", ["2/11/2026", "9/11/2026", "16/11/2026"]],
-    ["month", "2026-12-31T17:00:00Z", "2027-01-31T17:00:00Z", "2027-02-28T17:00:00Z",
-      "2027-03-31T17:00:00Z", ["1/2027", "2/2027", "3/2027"]],
+    [
+      "week",
+      "2026-11-01T17:00:00Z",
+      "2026-11-08T17:00:00Z",
+      "2026-11-15T17:00:00Z",
+      "2026-11-22T17:00:00Z",
+      ["2/11/2026", "9/11/2026", "16/11/2026"],
+    ],
+    [
+      "month",
+      "2026-12-31T17:00:00Z",
+      "2027-01-31T17:00:00Z",
+      "2027-02-28T17:00:00Z",
+      "2027-03-31T17:00:00Z",
+      ["1/2027", "2/2027", "3/2027"],
+    ],
   ] as const) {
     const points = signupTrendPoints({
-      ...data, bucket, window: { from, to },
-      signup_series: [{ at: from, users: 1 }, { at: last, users: 1 }],
+      ...data,
+      bucket,
+      window: { from, to },
+      signup_series: [
+        { at: from, users: 1 },
+        { at: last, users: 1 },
+      ],
     });
-    assert.deepEqual(points.map(({ label }) => label), labels);
-    assert.deepEqual(points.map(({ value }) => value), [1, 0, 1], middle);
+    assert.deepEqual(
+      points.map(({ label }) => label),
+      labels,
+    );
+    assert.deepEqual(
+      points.map(({ value }) => value),
+      [1, 0, 1],
+      middle,
+    );
   }
-  assert.deepEqual(signupTrendPoints({
-    ...data, bucket: "year",
-    window: { from: "2026-12-31T16:59:59Z", to: "2027-12-31T17:00:00Z" },
-    signup_series: [{ at: "2025-12-31T17:00:00Z", users: 2 }],
-  }), [{ label: "2026", value: 2 }, { label: "2027", value: 0 }]);
+  assert.deepEqual(
+    signupTrendPoints({
+      ...data,
+      bucket: "year",
+      window: { from: "2026-12-31T16:59:59Z", to: "2027-12-31T17:00:00Z" },
+      signup_series: [{ at: "2025-12-31T17:00:00Z", users: 2 }],
+    }),
+    [
+      { label: "2026", value: 2 },
+      { label: "2027", value: 0 },
+    ],
+  );
 });
 const revenue = {
   window: { from, to },

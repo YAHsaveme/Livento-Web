@@ -234,9 +234,10 @@ export async function readAdminRevenueOrders(
           (!q.credit_grant || item.credit_grant_status === q.credit_grant),
       );
   }
-  items = items.filter((item) =>
-    (!q.plan_code || item.plan_code === q.plan_code) &&
-    (!q.product_kind || item.product_kind === q.product_kind),
+  items = items.filter(
+    (item) =>
+      (!q.plan_code || item.plan_code === q.plan_code) &&
+      (!q.product_kind || item.product_kind === q.product_kind),
   );
   return {
     window: win(q),

@@ -53,8 +53,10 @@ export function parseRevenuePlans(value: unknown): RevenuePlans {
     !Array.isArray(value.items) ||
     value.items.length > 500 ||
     (value.total_groups !== undefined &&
-      (typeof value.total_groups !== "number" || !Number.isSafeInteger(value.total_groups) ||
-        value.total_groups < 0 || Math.min(value.total_groups, 500) !== value.items.length)) ||
+      (typeof value.total_groups !== "number" ||
+        !Number.isSafeInteger(value.total_groups) ||
+        value.total_groups < 0 ||
+        Math.min(value.total_groups, 500) !== value.items.length)) ||
     !object(value.units_used) ||
     !Number.isSafeInteger(value.units_used.photo_units) ||
     !Number.isSafeInteger(value.units_used.video_units)
