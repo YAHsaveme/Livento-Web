@@ -1085,7 +1085,8 @@ export function parseAdminRevenueOrders(value: unknown): AdminRevenueOrdersV2 {
     !oneOf(value.credit_grant, ["", "none", "pending", "granted", "failed"]) ||
     value.time_zone !== "Asia/Ho_Chi_Minh" ||
     !validDate(value.observed_at) ||
-    ("plan_code" in value && (typeof value.plan_code !== "string" || value.plan_code.length > 120)) ||
+    ("plan_code" in value &&
+      (typeof value.plan_code !== "string" || value.plan_code.length > 120)) ||
     ("product_kind" in value && !oneOf(value.product_kind, ["", "plan", "topup"])) ||
     ("time_basis" in value && !oneOf(value.time_basis, ["created_at", "paid_at"]))
   )
@@ -2403,7 +2404,8 @@ function feedbackItem(value: unknown): value is FeedbackItemV2 {
 export function parseFeedbackPage(value: unknown): FeedbackPageV2 {
   if (
     !record(value) ||
-    (value.applied_status !== undefined && !oneOf(value.applied_status, ["new", "reviewed", "closed"])) ||
+    (value.applied_status !== undefined &&
+      !oneOf(value.applied_status, ["new", "reviewed", "closed"])) ||
     !oneOf(value.availability, ["available", "unknown"]) ||
     (value.reason !== undefined && typeof value.reason !== "string") ||
     !paged(value.limit, value.offset) ||

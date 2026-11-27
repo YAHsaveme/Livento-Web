@@ -79,7 +79,7 @@ type Gesture = {
   pinchDistance?: number;
   last: StageChange | null;
 };
-type PlacedItem = StageItem & { entry: EditorObject };
+type EditorStageItem = StageItem & { entry: EditorObject };
 
 const CORNERS = ["nw", "ne", "sw", "se"] as const;
 const BIG_NUDGE = 5;
@@ -186,15 +186,13 @@ export function StageEditor({
   const avatar = objects.find((entry) => entry.id === "avatar");
   const card = objects.find((entry) => entry.id === "order_tag");
   const cardPlaced = Boolean(card?.placed && card.object);
-  const pictures: PlacedItem[] = objects.flatMap((entry) => {
+  const pictures: EditorStageItem[] = objects.flatMap((entry) => {
     if (entry.source.type !== "asset" || entry.kind === "background") return [];
     const object = cropping?.id === entry.id ? cropping.full : entry.object;
-    return object ? [{ id: entry.id, kind: entry.kind, object, entry }] : [];
+    const fullFrame = entry.fullFrame && !entry.placed;
+    return [{ id: entry.id, kind: entry.kind, object, fullFrame, entry }];
   });
-  const unmeasuredOverlays = objects.filter(
-    (entry) => entry.fullFrame && entry.kind === "overlay" && !entry.object,
-  );
-  const items: PlacedItem[] =
+  const items: EditorStageItem[] =
     avatar?.object && host !== undefined
       ? [{ id: avatar.id, kind: avatar.kind, object: avatar.object, entry: avatar }, ...pictures]
       : pictures;
@@ -559,35 +557,29 @@ export function StageEditor({
             {chrome(background)}
           </div>
         )}
-        {unmeasuredOverlays.map((entry) => {
-          const artifact =
-            entry.source.type === "asset" ? entry.source.attachment.artifact : undefined;
-          const fit =
-            entry.source.type === "asset"
-              ? entry.source.attachment.playback_config?.fit
-              : undefined;
-          return artifact?.url ? (
-            <img
-              key={entry.id}
-              className="livento-output-overlay"
-              src={artifact.url}
-              style={fit ? fitCss(fit) : undefined}
-              alt=""
-              draggable={false}
-              onLoad={(event) => remember(entry.id, naturalOf(event))}
-            />
-          ) : null;
-        })}
         <StageCanvas
           items={items}
           renderItem={({ entry, object }) => {
+            const attachment = entry.source.type === "asset" ? entry.source.attachment : undefined;
+            const artifact = attachment?.artifact;
+            if (!object) {
+              const fit = attachment?.playback_config?.fit;
+              return artifact?.url ? (
+                <img
+                  className="livento-output-overlay"
+                  src={artifact.url}
+                  style={fit ? fitCss(fit) : undefined}
+                  alt=""
+                  draggable={false}
+                  onLoad={(event) => remember(entry.id, naturalOf(event))}
+                />
+              ) : null;
+            }
             const ratio = cropping?.id === entry.id ? 1 : cropHeightRatio(object.crop);
             const hitStyle: CSSProperties | undefined =
               ratio === 1
                 ? undefined
                 : { top: `${((1 - ratio) / 2) * 100}%`, bottom: `${((1 - ratio) / 2) * 100}%` };
-            const artifact =
-              entry.source.type === "asset" ? entry.source.attachment.artifact : undefined;
             return (
               <>
                 {entry.id === "avatar" ? (

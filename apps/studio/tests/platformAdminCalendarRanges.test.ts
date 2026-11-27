@@ -19,17 +19,23 @@ const at = (iso: string) => new Date(iso);
 
 test("custom revenue dates use ICT midnight and include the entire historical end date", () => {
   const result = revenueCalendarRange(
-    { start: "2024-02-28", end: "2024-02-29" }, "week", at("2024-03-01T12:00:00Z"),
+    { start: "2024-02-28", end: "2024-02-29" },
+    "week",
+    at("2024-03-01T12:00:00Z"),
   );
   assert.deepEqual(result, {
-    from: "2024-02-27T17:00:00.000Z", to: "2024-02-29T17:00:00.000Z", bucket: "week",
+    from: "2024-02-27T17:00:00.000Z",
+    to: "2024-02-29T17:00:00.000Z",
+    bucket: "week",
   });
 });
 
 test("custom revenue dates cap today's end at the observed time and reject an empty window", () => {
   const dates = { start: "2026-11-25", end: "2026-11-25" };
   assert.deepEqual(revenueCalendarRange(dates, "day", at("2026-11-24T20:30:00Z")), {
-    from: "2026-11-24T17:00:00.000Z", to: "2026-11-24T20:30:00.000Z", bucket: "day",
+    from: "2026-11-24T17:00:00.000Z",
+    to: "2026-11-24T20:30:00.000Z",
+    bucket: "day",
   });
   assert.equal(typeof revenueCalendarRange(dates, "day", at("2026-11-24T17:00:00Z")), "string");
 });
@@ -55,38 +61,58 @@ test("custom revenue dates reject missing, malformed, impossible, reversed and f
     ["2026-11-25", "2026-11-24"],
     ["2026-11-25", "2026-11-26"],
   ]) {
-    assert.equal(typeof revenueCalendarRange({ start, end }, "day", now), "string", `${start}/${end}`);
+    assert.equal(
+      typeof revenueCalendarRange({ start, end }, "day", now),
+      "string",
+      `${start}/${end}`,
+    );
   }
 });
 
 test("custom revenue drafts preserve the active range until valid and reset order pagination on changes", () => {
-  const dashboard = readFileSync(new URL(
-    "../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url,
-  ), "utf8");
+  const dashboard = readFileSync(
+    new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url),
+    "utf8",
+  );
   const names = ["applyCustomRevenueRange", "changeBucket", "refresh"];
-  const source = names.map((name) => dashboard.match(new RegExp(
-    `  function ${name}\\([\\s\\S]*?\\n  \\}`,
-  ))?.[0]);
+  const source = names.map(
+    (name) => dashboard.match(new RegExp(`  function ${name}\\([\\s\\S]*?\\n  \\}`))?.[0],
+  );
   assert.ok(source.every(Boolean));
-  assert.match(dashboard, /const activeCustomRange = activeView === "revenue" \? customRange : null/);
+  assert.match(
+    dashboard,
+    /const activeCustomRange = activeView === "revenue" \? customRange : null/,
+  );
   type AppliedRange = { dates: RevenueCalendarDates; query: AdminRangeQuery };
   const now = at("2026-11-24T20:30:00Z");
   const context = {
     customDraft: { start: "", end: "2026-11-25" },
     revenueRange: rangeQuery("today", at("2026-11-24T20:30:00Z")),
     revenueCalendarRange: (
-      dates: RevenueCalendarDates, bucket: AdminRangeQuery["bucket"], observed = now,
+      dates: RevenueCalendarDates,
+      bucket: AdminRangeQuery["bucket"],
+      observed = now,
     ) => revenueCalendarRange(dates, bucket, observed),
     Date: class extends Date {
-      constructor() { super(now.getTime()); }
+      constructor() {
+        super(now.getTime());
+      }
     },
     activeQuarterRange: null,
     activeCustomRange: null as AppliedRange | null,
     setQuarterRange: () => {},
-    setCustomError: (message: string) => { error = message; },
-    setCustomRange: (value: AppliedRange) => { context.activeCustomRange = value; },
-    setRevenueOrdersOffset: (value: number) => { offset = value; },
-    setRevision: () => { revision += 1; },
+    setCustomError: (message: string) => {
+      error = message;
+    },
+    setCustomRange: (value: AppliedRange) => {
+      context.activeCustomRange = value;
+    },
+    setRevenueOrdersOffset: (value: number) => {
+      offset = value;
+    },
+    setRevision: () => {
+      revision += 1;
+    },
   };
   let error = "";
   let offset = 50;
@@ -166,12 +192,16 @@ test("Vietnam quarters roll over at ICT midnight on Jan, Apr, Jul and Oct 1", ()
     const after = at(start);
     after.setUTCMinutes(after.getUTCMinutes() + 30);
     assert.deepEqual(rangeQuery("quarter", before), {
-      from: starts[index], to: before.toISOString(), bucket: "day",
+      from: starts[index],
+      to: before.toISOString(),
+      bucket: "day",
     });
     assert.equal(rangeQuery("quarter", at(start)).from, start);
     assert.equal(Date.parse(rangeQuery("quarter", at(start)).to), Date.parse(start) + 1);
     assert.deepEqual(rangeQuery("quarter", after), {
-      from: start, to: after.toISOString(), bucket: "day",
+      from: start,
+      to: after.toISOString(),
+      bucket: "day",
     });
   }
 });
@@ -180,9 +210,14 @@ test("quarter bounds serialize identically for summary and both order time bases
   const quarter = rangeQuery("quarter", at("2026-09-30T16:59:59.999Z"));
   const summary = new URLSearchParams(businessQueryString({ ...quarter, limit: 25, offset: 0 }));
   for (const basis of ["created_at", "paid_at"] as const) {
-    const orders = new URLSearchParams(revenueOrdersQueryString({
-      ...quarter, limit: 25, offset: 25, time_basis: basis,
-    }));
+    const orders = new URLSearchParams(
+      revenueOrdersQueryString({
+        ...quarter,
+        limit: 25,
+        offset: 25,
+        time_basis: basis,
+      }),
+    );
     for (const key of ["from", "to", "bucket"] as const) {
       assert.equal(summary.get(key), quarter[key]);
       assert.equal(orders.get(key), quarter[key]);
@@ -192,19 +227,26 @@ test("quarter bounds serialize identically for summary and both order time bases
 });
 
 test("selecting and refreshing the revenue quarter resets order pagination", () => {
-  const dashboard = readFileSync(new URL(
-    "../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url,
-  ), "utf8");
+  const dashboard = readFileSync(
+    new URL("../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url),
+    "utf8",
+  );
   const select = dashboard.match(/  function changeRangePreset\([\s\S]*?\n  \}/)?.[0];
   const refresh = dashboard.match(/  function refresh\([\s\S]*?\n  \}/)?.[0];
   assert.ok(select && refresh);
-  assert.match(dashboard, /onChange=\{\(event\) => changeRangePreset\(/);
+  assert.match(dashboard, /onChange=\{\(event\) =>\s*changeRangePreset\(/);
   assert.match(dashboard, /activeView === "revenue" \? <option value="quarter">Quý này<\/option>/);
-  assert.match(dashboard, /const revenueRange = activeQuarterRange \?\? activeCustomRange\?\.query \?\? v2Range/);
+  assert.match(
+    dashboard,
+    /const revenueRange = activeQuarterRange \?\? activeCustomRange\?\.query \?\? v2Range/,
+  );
   assert.match(dashboard, /readAdminRevenue\(token, \{ \.\.\.revenueRange,/);
   assert.match(dashboard, /readRevenueByPlan\(token, revenueRange\)/);
   assert.match(dashboard, /realReadRevenueByPlan\(token, revenueRange,/);
-  assert.match(dashboard, /const revenueOrdersQuery: RevenueOrdersQuery = \{\s*\.\.\.revenueRange,/);
+  assert.match(
+    dashboard,
+    /const revenueOrdersQuery: RevenueOrdersQuery = \{\s*\.\.\.revenueRange,/,
+  );
   let offset = 50;
   const window = rangeQuery("quarter", at("2026-10-07T17:00:00Z"));
   const ranges: (typeof window | null)[] = [];
@@ -219,7 +261,9 @@ test("selecting and refreshing the revenue quarter resets order pagination", () 
       setCustomRange: () => {},
       activeQuarterRange: { ...window, bucket: "week" },
       setQuarterRange: (value: typeof window | null) => ranges.push(value && { ...value }),
-      setRevenueOrdersOffset: (value: number) => { offset = value; },
+      setRevenueOrdersOffset: (value: number) => {
+        offset = value;
+      },
       applyRangePreset: (preset: string) => legacy.push(preset),
       setRevision: () => {},
     },

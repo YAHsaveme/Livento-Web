@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   NO_CROP,
   applyFitAction,
+  buildEditorObjects,
   buildFrameObjects,
   containObject,
   croppedObject,
@@ -30,6 +31,7 @@ import {
   parseFrameFit,
   parseStageCrop,
   parseStageObject,
+  sortByZ,
   type FrameFit,
   type StageObject,
 } from "../src/studio/stageLayout.ts";
@@ -349,6 +351,39 @@ test("a full-frame overlay can be picked up once its shape is known", () => {
   const [known] = buildFrameObjects({ ...input, aspects: { ov: 1 } });
   assert.deepEqual([unknown.editable, unknown.object], [false, null]);
   assert.deepEqual([known.editable, known.object?.w_pct, known.placed], [true, 100, false]);
+});
+
+test("full-frame overlays keep the live layer order regardless of image load order", () => {
+  const position = { x_pct: 50, y_pct: 50, w_pct: 30 };
+  const assets = [
+    attachment("sticker-z", "overlay", { layout: { ...position, kind: "sticker" } }),
+    attachment("legacy-z", "overlay"),
+    attachment("placed-a", "overlay", { layout: { ...position, z: 40 } }),
+    attachment("legacy-a", "overlay"),
+    attachment("underneath", "overlay", { layout: { ...position, kind: "image", z: 39 } }),
+  ];
+  const canvasFormat = "portrait" as const;
+  const placed = buildEditorObjects({
+    assets,
+    canvasFormat,
+    studioLayout: {},
+    orderTagDefault: null,
+    studioEditable: true,
+    assetsEditable: true,
+    assetsRemovable: true,
+  }).filter((entry) => entry.source.type === "asset");
+  for (const aspects of [
+    {},
+    { "legacy-z": 1 },
+    { "legacy-a": 2 },
+    { "legacy-z": 1, "legacy-a": 2 },
+  ]) {
+    const frame = buildFrameObjects({ assets, canvasFormat, aspects, editable: true });
+    assert.deepEqual(
+      sortByZ([...placed, ...frame]).map(({ id }) => id),
+      ["underneath", "legacy-z", "legacy-a", "sticker-z", "placed-a"],
+    );
+  }
 });
 
 test("an overlay zoomed through the API is shown but not dragged", () => {

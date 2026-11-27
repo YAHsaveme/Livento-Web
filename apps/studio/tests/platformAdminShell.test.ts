@@ -265,7 +265,7 @@ async function sessionHarness(initialToken = "operator-a") {
   };
   const prefix = dashboard
     .split("export function PlatformAdminDashboard() {")[1]
-    .split("  const query =")[0];
+    .split("\n  const query =")[0];
   const logout = dashboard.match(
     /className="platform-admin__ghost"\s+onClick=\{\(\) => \{([\s\S]*?)\}\}/,
   )?.[1];

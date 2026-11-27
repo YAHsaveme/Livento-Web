@@ -85,13 +85,16 @@ export function UsersView({
           />
         </div>
       )}
-      {state.kind === "ready" && (state.data.signup_series.length ? (
-        <TrendChart
-          title={`Đăng ký mới theo ${signupBucketLabels[state.data.bucket]} (giờ Việt Nam)`}
-          valueLabel="Khách hàng mới"
-          points={signupTrendPoints(state.data)}
-        />
-      ) : <p role="status">Chưa có dữ liệu xu hướng đăng ký trong kỳ.</p>)}
+      {state.kind === "ready" &&
+        (state.data.signup_series.length ? (
+          <TrendChart
+            title={`Đăng ký mới theo ${signupBucketLabels[state.data.bucket]} (giờ Việt Nam)`}
+            valueLabel="Khách hàng mới"
+            points={signupTrendPoints(state.data)}
+          />
+        ) : (
+          <p role="status">Chưa có dữ liệu xu hướng đăng ký trong kỳ.</p>
+        ))}
       <div className="platform-admin__filters">
         <label>
           Tìm theo tên hoặc một phần email (từ 3 ký tự)

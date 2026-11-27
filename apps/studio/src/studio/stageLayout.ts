@@ -197,11 +197,26 @@ export function toCss(object: StageObject, kind: StageObjectKind): StageCss {
   };
 }
 
-// Back-to-front; equal z keeps the incoming order.
-export function sortByZ<T extends { kind: StageObjectKind; object: StageObject }>(
-  items: readonly T[],
-): T[] {
-  return [...items].sort((a, b) => stageZ(a.object, a.kind) - stageZ(b.object, b.kind));
+export type StageLayer = {
+  kind: StageObjectKind;
+  object: StageObject | null;
+  // A full-frame overlay in the editor can have geometry for its drag handles before it is placed.
+  fullFrame?: boolean;
+};
+
+function stageTieOrder(item: StageLayer) {
+  if (item.kind === "avatar") return 0;
+  return item.fullFrame ? 1 : 2;
+}
+
+// The live cast comes before full-frame overlays, then placed overlays. Within each group,
+// equal z keeps attachment order, even when the editor has measured a full-frame overlay.
+export function sortByZ<T extends StageLayer>(items: readonly T[]): T[] {
+  return [...items].sort(
+    (a, b) =>
+      stageZ(a.object ?? undefined, a.kind) - stageZ(b.object ?? undefined, b.kind) ||
+      stageTieOrder(a) - stageTieOrder(b),
+  );
 }
 
 export function orderTagScale(widthPct: number) {

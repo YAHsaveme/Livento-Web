@@ -67,7 +67,7 @@ type LayoutAsset = {
   };
 };
 
-type PlacedOverlay = StageItem & { asset: LayoutAsset };
+type OverlayItem = StageItem & { asset: LayoutAsset };
 
 type LayoutManifest = {
   stream_session_id: string;
@@ -355,14 +355,17 @@ function StudioOutput() {
   const assets = manifest?.assets ?? [];
   const background = findLastAsset(assets, "background");
   const projectVideo = findLastAssetForRoles(assets, ["primary_video", "product_showcase"]);
-  const placedOverlays: PlacedOverlay[] = [];
-  const flatOverlays: LayoutAsset[] = [];
-  for (const asset of assets.filter((candidate) => candidate.role === "overlay")) {
+  const overlays: OverlayItem[] = [];
+  for (const asset of assets) {
+    if (asset.role !== "overlay") continue;
     const object = parseStageObject(asset.playback.layout);
-    if (object) {
-      const kind = parseOverlayKind(asset.playback.layout?.kind);
-      placedOverlays.push({ id: asset.attachment_id, kind, object, asset });
-    } else flatOverlays.push(asset);
+    overlays.push({
+      id: asset.attachment_id,
+      kind: object ? parseOverlayKind(asset.playback.layout?.kind) : "overlay",
+      object: object ?? null,
+      fullFrame: !object,
+      asset,
+    });
   }
   const audioTrack = findLastAsset(assets, "audio_track");
   const effectiveCastCount = Math.max(1, participantVideoCount);
@@ -400,27 +403,26 @@ function StudioOutput() {
             : undefined
         }
       />
-      {!minimal &&
-        flatOverlays.map((asset) => (
-          <AssetMedia
-            key={asset.attachment_id}
-            asset={asset}
-            className="livento-output-overlay"
-            style={framingStyle(asset)}
-            muted
-          />
-        ))}
-      {!minimal && placedOverlays.length > 0 && (
+      {!minimal && overlays.length > 0 && (
         <StageCanvas
-          items={placedOverlays}
-          renderItem={({ asset, object }) => (
-            <AssetMedia
-              asset={asset}
-              className="livento-output-placed-media"
-              style={object.crop ? cropCss(object.crop) : undefined}
-              muted
-            />
-          )}
+          items={overlays}
+          renderItem={({ asset, object }) =>
+            object ? (
+              <AssetMedia
+                asset={asset}
+                className="livento-output-placed-media"
+                style={object.crop ? cropCss(object.crop) : undefined}
+                muted
+              />
+            ) : (
+              <AssetMedia
+                asset={asset}
+                className="livento-output-overlay"
+                style={framingStyle(asset)}
+                muted
+              />
+            )
+          }
         />
       )}
       {!minimal && manifest && (

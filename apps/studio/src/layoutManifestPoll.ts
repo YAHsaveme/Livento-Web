@@ -2,16 +2,15 @@
 // sticker or the music volume changed in Studio reaches viewers without restarting the stream.
 export const MANIFEST_POLL_MS = 2000;
 
-type PolledAsset = { attachment_id: string; url: string };
+type PolledAsset = { attachment_id: string; type: string; url: string };
 type PolledManifest = {
   assets?: PolledAsset[];
   media_sources?: unknown;
   overlay_token?: string;
 };
 
-// Signed asset URLs and LiveKit tokens are minted per request: comparing them would make every poll
-// look like a change, reloading images and reconnecting media. An asset is "the same" when its id
-// and everything but its URL match, and then the page keeps the object it already has.
+// Signed asset URLs and LiveKit tokens are minted per request. Ignore them when comparing manifests
+// and keep the current URL for the same attachment and media type so edits don't reload it.
 const assetKey = (asset: PolledAsset) => JSON.stringify({ ...asset, url: undefined });
 const manifestKey = (manifest: PolledManifest) =>
   JSON.stringify({
@@ -23,12 +22,13 @@ const manifestKey = (manifest: PolledManifest) =>
 
 export function mergePolledManifest<T extends PolledManifest>(prev: T | null, next: T): T | null {
   if (!prev) return prev;
+  if (manifestKey(prev) === manifestKey(next)) return prev;
   const known = new Map((prev.assets ?? []).map((asset) => [asset.attachment_id, asset]));
   const assets = next.assets?.map((asset) => {
     const before = known.get(asset.attachment_id);
-    return before && assetKey(before) === assetKey(asset) ? before : asset;
+    if (!before || before.type !== asset.type) return asset;
+    return assetKey(before) === assetKey(asset) ? before : { ...asset, url: before.url };
   });
-  if (manifestKey(prev) === manifestKey(next)) return prev;
   return {
     ...next,
     assets,

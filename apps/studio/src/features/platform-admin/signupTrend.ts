@@ -11,7 +11,10 @@ function nextBucket(start: number, bucket: AdminOverviewV2["bucket"]): number {
 }
 
 export function signupTrendPoints(
-  data: Pick<AdminOverviewV2, "bucket" | "signup_series" | "window" | "observed_at" | "new_users" | "time_zone">,
+  data: Pick<
+    AdminOverviewV2,
+    "bucket" | "signup_series" | "window" | "observed_at" | "new_users" | "time_zone"
+  >,
 ): TrendPoint[] {
   const { bucket, signup_series: series, window, observed_at, new_users } = data;
   const label = new Intl.DateTimeFormat("vi-VN", {
@@ -29,7 +32,7 @@ export function signupTrendPoints(
   const nanos = (ms: number) => BigInt(ms) * 1_000_000n;
   const counts = new Map(series.map(({ at, users }) => [adminTimestampNanos(at), users]));
   const periods: { start: number; fullyCovered: boolean }[] = [];
-  for (let at = start; nanos(at) < to && periods.length < 367; ) {
+  for (let at = start; nanos(at) < to && periods.length < 367;) {
     const end = nextBucket(at, bucket);
     periods.push({
       start: at,
@@ -43,7 +46,8 @@ export function signupTrendPoints(
   const aligned =
     counts.size === series.length &&
     periods.filter(({ start }) => counts.has(nanos(start))).length === counts.size;
-  if (!aligned) return series.map(({ at, users }) => ({ label: label.format(new Date(at)), value: users }));
+  if (!aligned)
+    return series.map(({ at, users }) => ({ label: label.format(new Date(at)), value: users }));
 
   // The API groups the same snapshot and filtered window used to count new_users.
   // Reconciliation proves no positive group was omitted, even at the SQL row cap.

@@ -174,7 +174,10 @@ export function FeedbackView({
           <select
             value={filters.status ?? ""}
             onChange={(event) =>
-              onFiltersChange({ ...filters, status: event.target.value as FeedbackFilters["status"] })
+              onFiltersChange({
+                ...filters,
+                status: event.target.value as FeedbackFilters["status"],
+              })
             }
           >
             <option value="">Tất cả</option>
@@ -334,9 +337,7 @@ function FeedbackList({
         </section>
       ) : null}
       {!items.length ? (
-        <p role="status">
-          {filtered ? "Không có góp ý phù hợp." : "Chưa có góp ý."}
-        </p>
+        <p role="status">{filtered ? "Không có góp ý phù hợp." : "Chưa có góp ý."}</p>
       ) : null}
       <nav className="platform-admin__pagination" aria-label="Phân trang góp ý">
         <button
