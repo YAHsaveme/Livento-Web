@@ -52,10 +52,14 @@ import {
   feedbackListQueryString,
   surveyContactsQueryString,
   revenueOrdersQueryString,
+  revenueCalendarRange,
   rangeQuery,
+  vietnamOffsetMs,
   type AdminBucket,
   type AdminRangePreset,
   type RevenueRangePreset,
+  type RevenueCalendarDates,
+  type AdminRangeQuery,
   type AdminPagedQuery,
   type FeedbackListQuery,
   type SurveyContactsQuery,
@@ -542,10 +546,27 @@ export function PlatformAdminDashboard() {
     setSurveyOffset(0);
   }
   const [quarterRange, setQuarterRange] = useState<ReturnType<typeof rangeQuery> | null>(null);
+  const [customRange, setCustomRange] = useState<{
+    dates: RevenueCalendarDates;
+    query: AdminRangeQuery;
+  } | null>(null);
+  const [customDraft, setCustomDraft] = useState<RevenueCalendarDates | null>(null);
+  const [customError, setCustomError] = useState("");
   const activeQuarterRange = activeView === "revenue" ? quarterRange : null;
-  const revenueRange = activeQuarterRange ?? v2Range;
+  const activeCustomRange = activeView === "revenue" ? customRange : null;
+  const revenueRange = activeQuarterRange ?? activeCustomRange?.query ?? v2Range;
 
-  function changeRangePreset(preset: RevenueRangePreset) {
+  function changeRangePreset(preset: RevenueRangePreset | "custom") {
+    if (preset === "custom") {
+      setCustomError("");
+      setCustomDraft(customRange?.dates ?? { start: "", end: "" });
+      return;
+    }
+    if (activeView === "revenue") {
+      setCustomError("");
+      setCustomDraft(null);
+      setCustomRange(null);
+    }
     if (preset === "quarter") {
       setQuarterRange(rangeQuery("quarter"));
       setRevenueOrdersOffset(0);
@@ -555,9 +576,25 @@ export function PlatformAdminDashboard() {
     applyRangePreset(preset);
   }
 
+  function applyCustomRevenueRange() {
+    if (!customDraft) return;
+    const query = revenueCalendarRange(customDraft, revenueRange.bucket);
+    if (typeof query === "string") {
+      setCustomError(query);
+      return;
+    }
+    setCustomError("");
+    setQuarterRange(null);
+    setCustomRange({ dates: customDraft, query });
+    setRevenueOrdersOffset(0);
+  }
+
   function changeBucket(bucket: AdminBucket) {
     if (activeQuarterRange) setQuarterRange({ ...activeQuarterRange, bucket });
-    else setBucketChoice(bucket);
+    else if (activeCustomRange) {
+      setCustomRange({ ...activeCustomRange, query: { ...activeCustomRange.query, bucket } });
+      setRevenueOrdersOffset(0);
+    } else setBucketChoice(bucket);
   }
 
   function applyRangePreset(preset: AdminRangePreset) {
@@ -637,6 +674,9 @@ export function PlatformAdminDashboard() {
     load: (signal) => readAdminOverview(token, v2Paged, signal),
   });
   const revenueKey = `${revenueRange.from}|${revenueRange.to}|${revenueRange.bucket}|${revision}`;
+  const revenuePeriodPreset = activeView === "revenue" && customDraft
+    ? "custom"
+    : activeQuarterRange ? "quarter" : rangePreset;
   const revenueState = useAdminQuery({
     token,
     key: `revenue|${revenueKey}`,
@@ -852,6 +892,17 @@ export function PlatformAdminDashboard() {
     const now = new Date();
     if (activeQuarterRange) {
       setQuarterRange({ ...rangeQuery("quarter", now), bucket: activeQuarterRange.bucket });
+      setRevenueOrdersOffset(0);
+      setRevision((value) => value + 1);
+      return;
+    }
+    if (activeCustomRange) {
+      const query = revenueCalendarRange(activeCustomRange.dates, activeCustomRange.query.bucket, now);
+      if (typeof query === "string") {
+        setCustomError(query);
+        return;
+      }
+      setCustomRange({ ...activeCustomRange, query });
       setRevenueOrdersOffset(0);
       setRevision((value) => value + 1);
       return;
@@ -1087,8 +1138,8 @@ export function PlatformAdminDashboard() {
           <label>
             Khoảng thời gian
             <select
-              value={activeQuarterRange ? "quarter" : rangePreset}
-              onChange={(event) => changeRangePreset(event.target.value as RevenueRangePreset)}
+              value={revenuePeriodPreset}
+              onChange={(event) => changeRangePreset(event.target.value as RevenueRangePreset | "custom")}
             >
               <optgroup label="Tính lùi từ bây giờ">
                 <option value="day">24 giờ qua</option>
@@ -1103,6 +1154,7 @@ export function PlatformAdminDashboard() {
                 <option value="week">Tuần này (từ thứ Hai)</option>
                 <option value="month">Tháng này</option>
                 {activeView === "revenue" ? <option value="quarter">Quý này</option> : null}
+                {activeView === "revenue" ? <option value="custom">Tùy chọn ngày</option> : null}
                 <option value="year" disabled={operationalView(activeView)}>
                   Năm nay
                 </option>
@@ -1131,6 +1183,50 @@ export function PlatformAdminDashboard() {
             Tải lại dữ liệu
           </button>
         </div>
+        {activeView === "revenue" && customDraft ? (
+          <div className="platform-admin__revenue-period">
+            <form
+              className="platform-admin__filters"
+              aria-label="Khoảng ngày doanh thu"
+              aria-describedby="admin-revenue-period-help"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                applyCustomRevenueRange();
+              }}
+            >
+              {(["start", "end"] as const).map((field) => (
+                <label key={field}>
+                  {field === "start" ? "Từ ngày" : "Đến hết ngày"}
+                  <input
+                    type="date"
+                    lang="vi"
+                    required
+                    min="0001-01-01"
+                    max={new Date(Date.now() + vietnamOffsetMs).toISOString().slice(0, 10)}
+                    value={customDraft[field]}
+                    aria-invalid={Boolean(customError)}
+                    aria-describedby={customError ? "admin-revenue-period-error" : undefined}
+                    onChange={(event) => {
+                      setCustomDraft({ ...customDraft, [field]: event.target.value });
+                      setCustomError("");
+                    }}
+                  />
+                </label>
+              ))}
+              <button type="submit" className="platform-admin__primary">Áp dụng</button>
+            </form>
+            <p id="admin-revenue-period-help" className="platform-admin__explanation">
+              Chọn tối đa 366 ngày theo giờ Việt Nam. Dữ liệu hôm nay tính đến thời điểm áp dụng hoặc tải lại.
+            </p>
+            <p role="status" className="platform-admin__explanation">
+              {activeCustomRange
+                ? `Đang xem từ ${activeCustomRange.dates.start.split("-").reverse().join("/")} đến hết ngày ${activeCustomRange.dates.end.split("-").reverse().join("/")}.`
+                : "Dữ liệu vẫn hiển thị theo khoảng trước đó cho đến khi áp dụng."}
+            </p>
+            {customError ? <p id="admin-revenue-period-error" role="alert">{customError}</p> : null}
+          </div>
+        ) : null}
       </div>
       <AdminNavigation
         active={activeView}

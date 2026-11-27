@@ -92,6 +92,38 @@ function params(entries: Record<string, string | number | boolean | undefined>) 
 // Asia/Ho_Chi_Minh is UTC+7 all year (no daylight saving), the zone the API groups its buckets in.
 export const vietnamOffsetMs = 7 * 60 * 60 * 1000;
 
+export interface RevenueCalendarDates {
+  start: string;
+  end: string;
+}
+
+export function revenueCalendarRange(
+  { start, end }: RevenueCalendarDates,
+  bucket: AdminBucket,
+  now = new Date(),
+): AdminRangeQuery | string {
+  const startMidnight = `${start}T00:00:00+07:00`;
+  const endMidnight = `${end}T00:00:00+07:00`;
+  if (!isAdminTimestamp(startMidnight) || !isAdminTimestamp(endMidnight) ||
+      start < "0001-01-01" || end < "0001-01-01") {
+    return "Nhập ngày bắt đầu và ngày kết thúc hợp lệ.";
+  }
+  const from = Date.parse(startMidnight);
+  const endStart = Date.parse(endMidnight);
+  const observed = now.getTime();
+  if (endStart < from) return "Ngày kết thúc phải từ ngày bắt đầu trở đi.";
+  if (!Number.isFinite(observed) || endStart > observed || from >= observed) {
+    return "Chọn khoảng ngày đã bắt đầu theo giờ Việt Nam.";
+  }
+  const nextMidnight = endStart + dayMs;
+  if (nextMidnight - from > 366 * dayMs) return "Chọn tối đa 366 ngày.";
+  return {
+    from: new Date(from).toISOString(),
+    to: new Date(Math.min(nextMidnight, observed)).toISOString(),
+    bucket,
+  };
+}
+
 // Midnight (Vietnam) that opens the calendar period the moment `now` falls in, as a real instant.
 export function vietnamPeriodStart(now: Date, unit: AdminBucket | "quarter"): Date {
   const local = new Date(now.getTime() + vietnamOffsetMs);

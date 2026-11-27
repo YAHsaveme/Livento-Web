@@ -7,12 +7,118 @@ import {
   businessQueryString,
   operationalQueryString,
   rangeQuery,
+  revenueCalendarRange,
   revenueOrdersQueryString,
+  type AdminRangeQuery,
+  type RevenueCalendarDates,
 } from "../src/features/platform-admin/query.ts";
 
 // Calendar periods are counted in Asia/Ho_Chi_Minh (UTC+7, no daylight saving) like the API's own
 // buckets, not in a rolling window from "now" in UTC: "Hôm nay" starts at 00:00 Vietnam time.
 const at = (iso: string) => new Date(iso);
+
+test("custom revenue dates use ICT midnight and include the entire historical end date", () => {
+  const result = revenueCalendarRange(
+    { start: "2024-02-28", end: "2024-02-29" }, "week", at("2024-03-01T12:00:00Z"),
+  );
+  assert.deepEqual(result, {
+    from: "2024-02-27T17:00:00.000Z", to: "2024-02-29T17:00:00.000Z", bucket: "week",
+  });
+});
+
+test("custom revenue dates cap today's end at the observed time and reject an empty window", () => {
+  const dates = { start: "2026-11-25", end: "2026-11-25" };
+  assert.deepEqual(revenueCalendarRange(dates, "day", at("2026-11-24T20:30:00Z")), {
+    from: "2026-11-24T17:00:00.000Z", to: "2026-11-24T20:30:00.000Z", bucket: "day",
+  });
+  assert.equal(typeof revenueCalendarRange(dates, "day", at("2026-11-24T17:00:00Z")), "string");
+});
+
+test("custom revenue dates accept 366 selected days and reject 367 even with today's cap", () => {
+  const now = at("2024-12-31T17:01:00Z");
+  const valid = revenueCalendarRange({ start: "2024-01-01", end: "2024-12-31" }, "month", now);
+  assert.ok(typeof valid !== "string");
+  assert.doesNotThrow(() => businessQueryString({ ...valid, limit: 25, offset: 0 }));
+  assert.match(
+    String(revenueCalendarRange({ start: "2024-01-01", end: "2025-01-01" }, "month", now)),
+    /366/,
+  );
+});
+
+test("custom revenue dates reject missing, malformed, impossible, reversed and future dates", () => {
+  const now = at("2026-11-24T20:30:00Z");
+  for (const [start, end] of [
+    ["", "2026-11-25"],
+    ["2026-11-2", "2026-11-25"],
+    ["2026-02-29", "2026-03-01"],
+    ["2026-11-24", "2026-11-31"],
+    ["2026-11-25", "2026-11-24"],
+    ["2026-11-25", "2026-11-26"],
+  ]) {
+    assert.equal(typeof revenueCalendarRange({ start, end }, "day", now), "string", `${start}/${end}`);
+  }
+});
+
+test("custom revenue drafts preserve the active range until valid and reset order pagination on changes", () => {
+  const dashboard = readFileSync(new URL(
+    "../src/features/platform-admin/PlatformAdminDashboard.tsx", import.meta.url,
+  ), "utf8");
+  const names = ["applyCustomRevenueRange", "changeBucket", "refresh"];
+  const source = names.map((name) => dashboard.match(new RegExp(
+    `  function ${name}\\([\\s\\S]*?\\n  \\}`,
+  ))?.[0]);
+  assert.ok(source.every(Boolean));
+  assert.match(dashboard, /const activeCustomRange = activeView === "revenue" \? customRange : null/);
+  type AppliedRange = { dates: RevenueCalendarDates; query: AdminRangeQuery };
+  const now = at("2026-11-24T20:30:00Z");
+  const context = {
+    customDraft: { start: "", end: "2026-11-25" },
+    revenueRange: rangeQuery("today", at("2026-11-24T20:30:00Z")),
+    revenueCalendarRange: (
+      dates: RevenueCalendarDates, bucket: AdminRangeQuery["bucket"], observed = now,
+    ) => revenueCalendarRange(dates, bucket, observed),
+    Date: class extends Date {
+      constructor() { super(now.getTime()); }
+    },
+    activeQuarterRange: null,
+    activeCustomRange: null as AppliedRange | null,
+    setQuarterRange: () => {},
+    setCustomError: (message: string) => { error = message; },
+    setCustomRange: (value: AppliedRange) => { context.activeCustomRange = value; },
+    setRevenueOrdersOffset: (value: number) => { offset = value; },
+    setRevision: () => { revision += 1; },
+  };
+  let error = "";
+  let offset = 50;
+  let revision = 0;
+  const appliedRange = () => context.activeCustomRange;
+  const handlers = runInNewContext(
+    stripTypeScriptTypes(`${source.join("\n")}\n({ ${names.join(", ")} })`),
+    context,
+  );
+  handlers.applyCustomRevenueRange();
+  assert.ok(error);
+  assert.equal(offset, 50);
+  assert.equal(appliedRange(), null);
+
+  context.customDraft.start = "2026-11-24";
+  handlers.applyCustomRevenueRange();
+  assert.equal(error, "");
+  assert.equal(offset, 0);
+  const applied = appliedRange();
+  assert.ok(applied);
+  offset = 25;
+  handlers.changeBucket("week");
+  assert.equal(appliedRange()?.query.bucket, "week");
+  assert.equal(offset, 0);
+  offset = 50;
+  context.customDraft = { start: "", end: "" };
+  handlers.refresh();
+  assert.equal(appliedRange()?.query.from, applied.query.from);
+  assert.equal(appliedRange()?.query.bucket, "week");
+  assert.equal(offset, 0);
+  assert.equal(revision, 1);
+});
 
 test("today starts at midnight in Vietnam", () => {
   // 03:30 on 25 Nov in Vietnam.
@@ -94,7 +200,7 @@ test("selecting and refreshing the revenue quarter resets order pagination", () 
   assert.ok(select && refresh);
   assert.match(dashboard, /onChange=\{\(event\) => changeRangePreset\(/);
   assert.match(dashboard, /activeView === "revenue" \? <option value="quarter">Quý này<\/option>/);
-  assert.match(dashboard, /const revenueRange = activeQuarterRange \?\? v2Range/);
+  assert.match(dashboard, /const revenueRange = activeQuarterRange \?\? activeCustomRange\?\.query \?\? v2Range/);
   assert.match(dashboard, /readAdminRevenue\(token, \{ \.\.\.revenueRange,/);
   assert.match(dashboard, /readRevenueByPlan\(token, revenueRange\)/);
   assert.match(dashboard, /realReadRevenueByPlan\(token, revenueRange,/);
@@ -107,6 +213,10 @@ test("selecting and refreshing the revenue quarter resets order pagination", () 
     stripTypeScriptTypes(`${select}\n${refresh}\n({ changeRangePreset, refresh })`),
     {
       rangeQuery: () => window,
+      activeView: "revenue",
+      setCustomError: () => {},
+      setCustomDraft: () => {},
+      setCustomRange: () => {},
       activeQuarterRange: { ...window, bucket: "week" },
       setQuarterRange: (value: typeof window | null) => ranges.push(value && { ...value }),
       setRevenueOrdersOffset: (value: number) => { offset = value; },

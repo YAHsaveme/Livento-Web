@@ -18,6 +18,12 @@
 }
 
 // ---- One toolbar row (>= 768px): title, range, reload, theme / sign-out -----------------------------
+.platform-admin__revenue-period {
+  order: 4;
+  flex-basis: 100%;
+  min-width: 0;
+}
+
 @media (min-width: 768px) {
   .platform-admin.platform-admin--authenticated .platform-admin__bar {
     display: flex;
