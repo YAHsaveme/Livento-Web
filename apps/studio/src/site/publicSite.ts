@@ -30,9 +30,14 @@ export function resolvePublicSiteOrigin({
 
   try {
     const current = new URL(currentOrigin);
-    const loopback = current.hostname === "localhost" || current.hostname === "127.0.0.1";
-    if (isDev && loopback) return `${current.protocol}//${current.hostname}:4180`;
-    if (current.origin === liventoBrand.publicOrigin) return current.origin;
+    if (
+      (current.protocol === "http:" || current.protocol === "https:") &&
+      current.href === `${current.origin}/`
+    ) {
+      const loopback = current.hostname === "localhost" || current.hostname === "127.0.0.1";
+      if (isDev && loopback) return `${current.protocol}//${current.hostname}:4180`;
+      if (!isDev) return current.origin;
+    }
   } catch {
     // Fall through to the canonical public Site origin.
   }
