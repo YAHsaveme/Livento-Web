@@ -171,7 +171,7 @@ describe("Studio to current Homepage routing", () => {
     );
   });
 
-  it("prefers an explicit safe Site origin and keeps production on the canonical Homepage", () => {
+  it("prefers an explicit safe Site origin", () => {
     assert.equal(
       resolvePublicSiteOrigin({
         currentOrigin: "http://127.0.0.1:5173",
@@ -181,7 +181,25 @@ describe("Studio to current Homepage routing", () => {
       "http://127.0.0.1:4194",
     );
     assert.equal(
+      resolvePublicSiteOrigin({
+        currentOrigin: "https://studio.livento.id.vn",
+        configuredOrigin: "https://livento.id.vn",
+        isDev: false,
+      }),
+      "https://livento.id.vn",
+    );
+  });
+
+  it("keeps production on the current origin without a configured Site origin", () => {
+    assert.equal(
       resolvePublicSiteOrigin({ currentOrigin: "https://studio.livento.id.vn", isDev: false }),
+      "https://studio.livento.id.vn",
+    );
+  });
+
+  it("falls back to the canonical Site origin for an invalid current origin", () => {
+    assert.equal(
+      resolvePublicSiteOrigin({ currentOrigin: "ftp://studio.livento.id.vn", isDev: false }),
       "https://livento.id.vn",
     );
   });
