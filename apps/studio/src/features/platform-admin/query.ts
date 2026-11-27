@@ -60,6 +60,14 @@ export interface RevenueOrdersQuery extends AdminRangeQuery, Partial<RevenuePlan
   time_basis?: RevenueTimeBasis;
 }
 
+export function revenueOrderFiltersForBasis(
+  filters: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">,
+  basis: RevenueTimeBasis,
+) {
+  // Paid time already implies paid orders. Keep the saved status for creation time.
+  return basis === "paid_at" ? { credit_grant: filters.credit_grant } : filters;
+}
+
 const dayMs = 86_400_000;
 const dayNanos = 86_400_000_000_000n;
 

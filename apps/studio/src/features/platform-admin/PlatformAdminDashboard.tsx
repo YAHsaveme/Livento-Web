@@ -51,6 +51,7 @@ import {
   businessQueryString,
   feedbackListQueryString,
   surveyContactsQueryString,
+  revenueOrderFiltersForBasis,
   revenueOrdersQueryString,
   revenueCalendarRange,
   rangeQuery,
@@ -695,7 +696,9 @@ export function PlatformAdminDashboard() {
     : "created_at";
   const revenueOrdersQuery: RevenueOrdersQuery = {
     ...revenueRange,
-    ...(revenuePlanFilter && paidTimeAvailable ? revenuePlanFilter : revenueOrdersFilters),
+    ...(revenuePlanFilter && paidTimeAvailable
+      ? revenuePlanFilter
+      : revenueOrderFiltersForBasis(revenueOrdersFilters, revenueOrdersBasis)),
     time_basis: revenueOrdersBasis,
     limit: 25,
     offset: revenueOrdersOffset,

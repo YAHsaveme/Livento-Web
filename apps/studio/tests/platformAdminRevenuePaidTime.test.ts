@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { readFileSync } from "node:fs";
-import { revenueOrdersQueryString } from "../src/features/platform-admin/query.ts";
+import {
+  revenueOrderFiltersForBasis,
+  revenueOrdersQueryString,
+} from "../src/features/platform-admin/query.ts";
 import { readAdminRevenueOrders } from "../src/features/platform-admin/client.ts";
 import { readAdminRevenueOrders as readMockOrders } from "../src/features/platform-admin/mockData.ts";
 import { paidTimeBasisAvailable } from "../src/features/platform-admin/revenueTimeBasis.ts";
@@ -37,7 +40,6 @@ const response = (
 ) => ({
   window: { from, to },
   items,
-  ...extra,
   total: items.length,
   limit: 25,
   offset: 0,
@@ -45,6 +47,7 @@ const response = (
   credit_grant: "",
   time_zone: "Asia/Ho_Chi_Minh",
   observed_at: to,
+  ...extra,
 });
 function jwt() {
   return `h.${Buffer.from(
@@ -342,6 +345,37 @@ test("preview data honours the basis: created-date list differs from the paid co
   assert.ok(paid.items.every((row) => row.paid_at! >= from && row.paid_at! < to));
 });
 
+test("switching to paid time omits a saved Pending status and switching back restores it", async () => {
+  const filters = { order_status: "pending" } as const;
+  for (const basis of ["created_at", "paid_at", "created_at"] as const) {
+    const paid = basis === "paid_at";
+    const status = paid ? "paid" : "pending";
+    globalThis.fetch = async (url) => {
+      const params = new URL(String(url), "https://x.test").searchParams;
+      assert.deepEqual(params.getAll("order_status"), paid ? [] : ["pending"]);
+      assert.deepEqual(params.getAll("time_basis"), paid ? ["paid_at"] : []);
+      return Response.json(
+        response([order(1, { status, created_at: from, paid_at: paid ? from : null })], {
+          time_basis: basis,
+          order_status: paid ? "" : "pending",
+        }),
+      );
+    };
+    const { items } = await read({
+      ...base,
+      ...revenueOrderFiltersForBasis(filters, basis),
+      time_basis: basis,
+    });
+    assert.deepEqual(
+      items.map((row) => row.status),
+      [status],
+    );
+  }
+  assert.deepEqual(revenueOrderFiltersForBasis({ ...filters, credit_grant: "failed" }, "paid_at"), {
+    credit_grant: "failed",
+  });
+});
+
 test("panel and dashboard: clear created/paid distinction, safe gating, no stale cross-basis rows", () => {
   const panel = src("views/RevenueOrdersPanel.tsx");
   const dashboard = src("PlatformAdminDashboard.tsx");
@@ -372,4 +406,8 @@ test("panel and dashboard: clear created/paid distinction, safe gating, no stale
   assert.match(dashboard, /paidTimeBasisAvailable\(import\.meta\.env, Boolean\(mock\)\)/);
   assert.match(dashboard, /setRevenueOrdersOffset\(0\)/);
   assert.match(dashboard, /time_basis: revenueOrdersBasis/);
+  assert.match(
+    dashboard,
+    /revenueOrderFiltersForBasis\(revenueOrdersFilters, revenueOrdersBasis\)/,
+  );
 });

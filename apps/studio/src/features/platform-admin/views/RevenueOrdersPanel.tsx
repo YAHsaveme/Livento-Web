@@ -128,7 +128,8 @@ export function RevenueOrdersPanel({
         titleRef.current?.focus();
     });
   }
-  const failedGrantSelected = filters.order_status === "paid" && filters.credit_grant === "failed";
+  const failedGrantSelected =
+    (paidBasis || filters.order_status === "paid") && filters.credit_grant === "failed";
   return (
     <section aria-labelledby="admin-revenue-orders-title">
       <h3 id="admin-revenue-orders-title" ref={titleRef} tabIndex={-1}>
@@ -231,13 +232,17 @@ export function RevenueOrdersPanel({
           className="platform-admin__ghost"
           aria-pressed={failedGrantSelected}
           disabled={Boolean(planFilter)}
-          onClick={() =>
+          onClick={() => {
+            if (paidBasis) {
+              onFiltersChange({ ...filters, credit_grant: failedGrantSelected ? "" : "failed" });
+              return;
+            }
             onFiltersChange(
               failedGrantSelected
                 ? { order_status: "", credit_grant: "" }
                 : { order_status: "paid", credit_grant: "failed" },
-            )
-          }
+            );
+          }}
         >
           Đã thanh toán nhưng chưa cộng phút và lượt
         </button>
