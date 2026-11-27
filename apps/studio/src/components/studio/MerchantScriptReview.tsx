@@ -175,6 +175,9 @@ function NoInfoNote({ count, onManage }: { count: number; onManage?: () => void 
   );
 }
 
+// The shortcut of the content step jumps here (see StudioProjectEditor).
+export const SCRIPT_SECTION_ID = "studio-script-section";
+
 export function MerchantScriptReview({
   tenantID,
   sessionID,
@@ -619,6 +622,8 @@ export function MerchantScriptReview({
   if (!preparation) {
     return (
       <section
+        id={SCRIPT_SECTION_ID}
+        tabIndex={-1}
         className="studio-content-summary merchant-script"
         aria-label="Soạn kịch bản cho Người dẫn AI"
       >
@@ -904,6 +909,8 @@ export function MerchantScriptReview({
 
   return (
     <section
+      id={SCRIPT_SECTION_ID}
+      tabIndex={-1}
       ref={reviewSection}
       className="studio-content-summary merchant-script"
       aria-label="Soạn kịch bản cho Người dẫn AI"

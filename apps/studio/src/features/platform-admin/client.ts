@@ -20,6 +20,7 @@ import {
 } from "./creditContracts.ts";
 import { parseTenantWallets } from "./walletContracts.ts";
 import { parseRevenuePlans } from "./revenuePlansContracts.ts";
+import { echoedBasisMatches, isPaidCohortInWindow } from "./revenueTimeBasis.ts";
 import { auditRowsQueryString, parseAuditRows, type AuditRowsQuery } from "./auditRowsContracts.ts";
 import { parseLemonSliceAgent } from "./avatarQuickAdd.ts";
 import {
@@ -109,15 +110,35 @@ import {
   type RevenueOrdersQuery,
 } from "./query.ts";
 
+import { safeRequestId } from "./adminFailure.ts";
+
 export class PlatformReadError extends Error {
   public readonly status: number;
   /** The API error code of a failed write, when the body carried one. */
   public readonly code: string;
-  constructor(status: number, code = "") {
+  /** The sanitised request id of a refused read (header or error envelope); never the body itself. */
+  public readonly requestId?: string;
+  constructor(status: number, code = "", requestId?: string) {
     super("PLATFORM_READ_FAILED");
     this.status = status;
     this.code = code;
+    if (requestId) this.requestId = requestId;
   }
+}
+
+// Only the request id of a refused answer is read, from the header or the error envelope. The body
+// is not kept, so nothing else it says can reach the page.
+async function refusedRead(response: Response): Promise<PlatformReadError> {
+  let id = safeRequestId(response.headers.get("X-Request-Id"));
+  if (!id) {
+    try {
+      const body = (await response.clone().json()) as { request_id?: unknown } | null;
+      id = safeRequestId(body?.request_id);
+    } catch {
+      // Not JSON (a gateway page): the status alone describes the failure.
+    }
+  }
+  return new PlatformReadError(response.status, "", id);
 }
 
 function supportID(id: string): string {
@@ -487,7 +508,7 @@ async function adminRead<T>(
       headers: { Authorization: `Bearer ${token}`, "X-Livento-Client": "web" },
     }),
   );
-  if (!response.ok) throw new PlatformReadError(response.status);
+  if (!response.ok) throw await refusedRead(response);
   return parse(await response.json());
 }
 function sameWindow(actual: { from: string; to: string }, expected: { from: string; to: string }) {
@@ -560,7 +581,9 @@ export async function readAdminRevenueOrders(
   assertPage(data, query);
   if (
     data.order_status !== (query.order_status ?? "") ||
-    data.credit_grant !== (query.credit_grant ?? "")
+    data.credit_grant !== (query.credit_grant ?? "") ||
+    (data.plan_code ?? "") !== (query.plan_code ?? "") ||
+    (data.product_kind ?? "") !== (query.product_kind ?? "")
   )
     throw new Error("MISMATCHED_RESPONSE_SCOPE");
   // The echoed filter is not enough: every returned row must itself satisfy it.
@@ -568,9 +591,16 @@ export async function readAdminRevenueOrders(
     data.items.some(
       (item) =>
         (data.order_status !== "" && item.status !== data.order_status) ||
-        (data.credit_grant !== "" && item.credit_grant_status !== data.credit_grant),
+        (data.credit_grant !== "" && item.credit_grant_status !== data.credit_grant) ||
+        (query.plan_code !== undefined && item.plan_code !== query.plan_code) ||
+        (query.product_kind !== undefined && item.product_kind !== query.product_kind),
     )
   )
+    throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  // A paid_at answer must say so (even when empty) and its rows must prove it; no silent fallback.
+  if (!echoedBasisMatches(query.time_basis, data.time_basis))
+    throw new Error("MISMATCHED_RESPONSE_SCOPE");
+  if (query.time_basis === "paid_at" && !isPaidCohortInWindow(data.items, data.window))
     throw new Error("MISMATCHED_RESPONSE_SCOPE");
   return data;
 }
@@ -612,6 +642,9 @@ export async function readFeedbackPage(
     parseFeedbackPage,
   );
   assertPage(data, query);
+  if (data.applied_status !== (query.status || undefined) ||
+      (query.status && data.items.some((item) => item.status !== query.status)))
+    throw new Error("MISMATCHED_RESPONSE_SCOPE");
   return data;
 }
 export async function readSurveyContacts(

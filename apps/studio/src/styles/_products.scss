@@ -719,6 +719,13 @@
   margin: 0 0 14px;
   color: var(--muted);
 }
+/* The plain disclosure ("Tùy chọn nâng cao") is a real control: a thumb-sized target, not a 21px line. */
+.products-advanced:not(.products-intake-feature) > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
 /* The paste-to-extract card must be seen first: accent border, glow, icon and a short promise. */
 .app-shell .products-advanced.products-intake-feature,
 .products-advanced.products-intake-feature {
@@ -1054,5 +1061,69 @@ details.merchant-script-group > summary {
   }
   p {
     margin: 8px 0 0;
+  }
+}
+
+/* The long optional descriptions of a product wait behind one disclosure. */
+.products-optional {
+  display: grid;
+  gap: 12px;
+
+  > summary {
+    display: grid;
+    gap: 4px;
+    min-height: 44px;
+    padding: 12px 14px;
+    border: 1px solid var(--studio-line-strong, rgba(120, 160, 220, 0.4));
+    border-radius: 8px;
+    cursor: pointer;
+
+    strong {
+      font-size: 15px;
+    }
+
+    small {
+      color: var(--studio-muted, var(--muted));
+      line-height: 1.45;
+    }
+  }
+
+  > summary:focus-visible {
+    outline: 2px solid var(--studio-cyan, #38bdf8);
+    outline-offset: 2px;
+  }
+}
+
+/* Products tab opened from a session: the way back to it. */
+.products-return {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--studio-line-strong, rgba(120, 160, 220, 0.4));
+  border-radius: 8px;
+
+  small {
+    color: var(--studio-muted, var(--muted));
+  }
+
+  .studio-primary-button,
+  .studio-secondary-button {
+    min-height: 44px;
+    width: 100%;
+  }
+
+  .products-link {
+    min-height: 44px;
+  }
+}
+
+/* The session's product box with no product on sale yet. */
+.session-products-first {
+  display: grid;
+  gap: 10px;
+
+  .studio-primary-button {
+    min-height: 44px;
+    width: 100%;
   }
 }

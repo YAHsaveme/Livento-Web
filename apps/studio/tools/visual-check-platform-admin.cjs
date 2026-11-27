@@ -155,6 +155,7 @@ async function start(flag, serverPort) {
         VITE_P0_PLATFORM_ADMIN_ENABLED: String(flag),
         VITE_LIVENTO_ENABLE_DEMO_DATA: "true",
         VITE_LIVENTO_ENABLE_DEMO_AUTH: "true",
+        VITE_ADMIN_REVENUE_PAID_TIME_BASIS: "true",
       },
     },
   );
@@ -958,6 +959,159 @@ async function annualRangeChecks(state) {
     assert.equal(await period.isEnabled(), true, "range remains usable without legacy data");
   }
 }
+// Calendar periods are counted in Vietnam time and the grouping can be changed; the operational
+// views, which only answer up to 31 days, cannot take the year.
+async function calendarRangeChecks(state) {
+  const { page } = state;
+  const period = page.getByRole("combobox", { name: "Khoảng thời gian", exact: true });
+  const group = page.getByRole("combobox", { name: "Nhóm theo", exact: true });
+  const revenueFrom = (since) =>
+    state.requests
+      .slice(since)
+      .filter((r) => r.endpoint === "revenue")
+      .map((r) => new URL(r.url).searchParams);
+  let since = state.requests.length;
+  await period.selectOption("month");
+  await settle(state);
+  let latest = revenueFrom(since).at(-1);
+  assert.ok(latest, "this month sends a revenue request");
+  const local = new Date(new Date(latest.get("from")).getTime() + 7 * 3600 * 1000);
+  assert.deepEqual(
+    [local.getUTCDate(), local.getUTCHours(), local.getUTCMinutes()],
+    [1, 0, 0],
+    "this month starts on the 1st at 00:00 Vietnam time",
+  );
+  assert.equal(latest.get("bucket"), "day");
+  assert.equal(await group.inputValue(), "day");
+  since = state.requests.length;
+  await group.selectOption("week");
+  await settle(state);
+  assert.ok(
+    revenueFrom(since).some((q) => q.get("bucket") === "week"),
+    "grouping by week is sent to the API",
+  );
+  since = state.requests.length;
+  await period.selectOption("year");
+  await settle(state);
+  latest = revenueFrom(since).at(-1);
+  assert.equal(latest.get("bucket"), "month", "this year starts grouped by month");
+  assert.equal(await group.inputValue(), "month", "choosing a period resets the grouping");
+  const yearStart = new Date(new Date(latest.get("from")).getTime() + 7 * 3600 * 1000);
+  assert.deepEqual(
+    [yearStart.getUTCMonth(), yearStart.getUTCDate(), yearStart.getUTCHours()],
+    [0, 1, 0],
+    "this year starts on 1 January at 00:00 Vietnam time",
+  );
+  // Grouping by year is offered inside the bounded window, with its limits said in plain words.
+  since = state.requests.length;
+  await group.selectOption("year");
+  await settle(state);
+  assert.ok(
+    revenueFrom(since).some((q) => q.get("bucket") === "year"),
+    "grouping by year is sent to the API",
+  );
+  assert.equal(await group.getAttribute("aria-describedby"), "admin-bucket-help");
+  await page.getByText(/chưa so sánh nhiều năm/).waitFor();
+  // The order list is by creation date, the revenue by paid date: the page says so instead of
+  // letting the two be added up.
+  await navigate(state, "revenue");
+  await page.getByText(/không cộng danh sách này để đối chiếu với biểu đồ/).waitFor();
+  await navigate(state, "livestream");
+  assert.equal(await period.inputValue(), "31d", "an operational view cannot keep the year");
+  assert.equal(
+    await period.locator('option[value="year"]').evaluate((option) => option.disabled),
+    true,
+    "the year is disabled in an operational view",
+  );
+  await period.selectOption("today");
+  await settle(state);
+  assert.equal(await period.inputValue(), "today", "today is usable in an operational view");
+}
+// A failed revenue read says why (server, rejected, no connection, unreadable answer), shows the
+// status and a sanitised request id, never the body of the answer, and can be read again.
+async function revenueFailureChecks(enabled) {
+  const scenarios = [
+    {
+      name: "server",
+      respond: (route) =>
+        route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          headers: { "x-request-id": "req-0a1b2c3d4e" },
+          body: JSON.stringify({
+            success: false,
+            error: { code: "INTERNAL_ERROR", message: "secret internals" },
+          }),
+        }),
+      cause: /Máy chủ báo lỗi/,
+      proof: [/HTTP 500/, /Mã yêu cầu: req-0a1b2c3d4e/],
+    },
+    {
+      name: "rejected",
+      respond: (route) =>
+        route.fulfill({
+          status: 400,
+          contentType: "application/json",
+          body: JSON.stringify({ success: false, error: { message: "secret internals" } }),
+        }),
+      cause: /Máy chủ từ chối yêu cầu/,
+      proof: [/HTTP 400/],
+    },
+    {
+      name: "network",
+      respond: (route) => route.abort("failed"),
+      cause: /Không kết nối được máy chủ/,
+      proof: [],
+    },
+    {
+      name: "unreadable",
+      respond: (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ success: true, data: { unexpected: "shape" } }),
+        }),
+      cause: /Dữ liệu trả về không đọc được|không đúng dạng giao diện/,
+      proof: [],
+    },
+  ];
+  for (const scenario of scenarios)
+    await check(`Revenue failure (${scenario.name}) is explained and can be retried`, async () => {
+      let failing = true;
+      const state = await pageFor(enabled, 390, {
+        handler: async (route, endpoint) =>
+          endpoint === "revenue" && failing
+            ? scenario.respond(route)
+            : fulfill(route, fixtureResponse(route.request().url())),
+      });
+      const { page } = state;
+      await page.getByRole("heading", { name: "Tổng quan kinh doanh", exact: true }).waitFor();
+      // Wait for the explanation itself: settle() can return before the first read has started.
+      await page.getByText(scenario.cause).first().waitFor();
+      await settle(state);
+      const overview = await page.locator("body").innerText();
+      assert.match(overview, scenario.cause, "the overview says why revenue is unavailable");
+      for (const proof of scenario.proof) assert.match(overview, proof);
+      assert.doesNotMatch(overview, /secret internals/, "the body of the answer is never shown");
+      await navigate(state, "revenue");
+      const alert = page.locator(".platform-admin__state--unavailable").first();
+      await alert.waitFor();
+      const shown = await alert.innerText();
+      assert.match(shown, scenario.cause);
+      for (const proof of scenario.proof) assert.match(shown, proof);
+      assert.doesNotMatch(shown, /secret internals/);
+      failing = false;
+      await alert.getByRole("button", { name: "Thử lại", exact: true }).click();
+      await settle(state);
+      assert.equal(
+        await page.locator(".platform-admin__state--unavailable").count(),
+        0,
+        "the read works again",
+      );
+      assert.deepEqual(state.errors, []);
+      await state.page.close();
+    });
+}
 async function customerCareChecks(enabled) {
   await check("Customer Care management, conflict refresh and separate grants", async () => {
     let version = 1,
@@ -1155,6 +1309,9 @@ async function behaviorChecks(enabled, disabled) {
       await page.getByRole("heading", { name: "Tổng quan kinh doanh", exact: true }).waitFor();
       await settle(state);
       await annualRangeChecks(state);
+      await navigate(state, "overview");
+      await calendarRangeChecks(state);
+      await navigate(state, "overview");
       await navigate(state, "users");
       await page
         .getByRole("combobox", { name: "Trạng thái tài khoản", exact: true })
@@ -1276,6 +1433,63 @@ async function behaviorChecks(enabled, disabled) {
       assert.deepEqual(state.orderCommands[0].sent, { reason: "Khách không thanh toán" });
       assert.equal(state.orderCommands[1].sent.amount_vnd, 990000);
       assert.equal(state.orderCommands[1].sent.provider_reference, "FT123");
+      await privacy(state);
+      await page.close();
+    });
+  // The order list can be windowed by paid time (the basis the revenue is counted by). The choice is
+  // sent to the API, the page explains it, and the rows are the paid cohort, not the created list.
+  for (const width of [390, 1280])
+    await check(`revenue order list by paid time ${width}`, async () => {
+      const state = await pageFor(enabled, width),
+        { page } = state;
+      await page.getByRole("heading", { name: "Tổng quan kinh doanh", exact: true }).waitFor();
+      await settle(state);
+      await navigate(state, "revenue");
+      await page.locator("#admin-revenue-orders-title").waitFor();
+      const ordersReads = () =>
+        state.requests
+          .filter((r) => r.endpoint === "revenue/orders")
+          .map((r) => new URL(r.url).searchParams);
+      const basis = page.getByRole("group", { name: "Lọc theo" });
+      assert.equal(await basis.getByRole("radio", { name: "Ngày tạo đơn" }).isChecked(), true);
+      assert.equal(
+        ordersReads().every((q) => !q.has("time_basis")),
+        true,
+        "the created-date default sends no time_basis",
+      );
+      await page.getByRole("columnheader", { name: "Tạo đơn (giờ Việt Nam)" }).waitFor();
+      assert.ok(
+        (await page.getByRole("button", { name: "Hủy đơn" }).count()) > 0,
+        "the created list shows a pending order (it can be cancelled)",
+      );
+      await basis.getByRole("radio", { name: "Ngày thanh toán" }).check();
+      await page.getByRole("columnheader", { name: "Thanh toán (giờ Việt Nam)" }).waitFor();
+      await settle(state);
+      const paidReads = ordersReads().filter((q) => q.getAll("time_basis").join() === "paid_at");
+      assert.ok(paidReads.length >= 1, "paid_at is sent exactly once per read");
+      assert.equal(await basis.getByRole("radio", { name: "Ngày thanh toán" }).isChecked(), true);
+      await page.getByText(/chỉ gồm đơn đã thanh toán/).waitFor();
+      await page.getByText("Tổng đơn đã thanh toán trong kỳ", { exact: false }).waitFor();
+      const section = page.locator("#admin-revenue-orders-title").locator("..");
+      assert.equal(
+        await page.getByRole("button", { name: "Hủy đơn" }).count(),
+        0,
+        "no unpaid order in the cohort (only a pending order can be cancelled)",
+      );
+      assert.equal(
+        await section.getByRole("combobox", { name: "Trạng thái đơn" }).isDisabled(),
+        true,
+        "the status filter is fixed to paid in the paid-time list",
+      );
+      await noOverflow(page);
+      await basis.getByRole("radio", { name: "Ngày tạo đơn" }).check();
+      await page.getByRole("columnheader", { name: "Tạo đơn (giờ Việt Nam)" }).waitFor();
+      await settle(state);
+      assert.equal(
+        ordersReads().at(-1).has("time_basis"),
+        false,
+        "back to created-date sends no time_basis",
+      );
       await privacy(state);
       await page.close();
     });
@@ -1575,6 +1789,7 @@ async function raceChecks(enabled) {
     });
     await routeMatrix(enabled);
     await customerCareChecks(enabled);
+    await revenueFailureChecks(enabled);
     await behaviorChecks(enabled, disabled);
     await raceChecks(enabled);
     completed = true;

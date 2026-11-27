@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { publicFAQs, publicHomepageSchema, routePaths } from "@livento/web-contract";
 import { headers } from "next/headers";
-import { CinematicMedia } from "@/components/home/CinematicMedia";
+import { DemoSaasMedia } from "@/components/home/DemoSaasMedia";
 import { LiventoVisual } from "@/components/home/LiventoVisual";
+import { demoSaasAvailable } from "@/lib/demoSaas";
 import { PlanCredits } from "@/components/PlanCredits";
 import { migrationHref } from "@/lib/legacy";
 
@@ -62,6 +63,8 @@ const resources = [
 
 export default async function HomePage() {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  // The user-supplied DEMO SAAS film is the only Homepage film; there is no other film to fall back to.
+  const demoSaas = demoSaasAvailable();
 
   return (
     <main className="public-p1 cinematic-home" id="main-content" tabIndex={-1}>
@@ -79,12 +82,14 @@ export default async function HomePage() {
         data-scene="hero"
         aria-labelledby="home-title"
       >
-        <CinematicMedia mediaId="hero-cinematic" className="cinematic-hero__media" />
+        <DemoSaasMedia mode="hero" available={demoSaas} className="cinematic-hero__media" />
         <div className="cinematic-hero__veil" aria-hidden="true" />
         <div className="shell-container cinematic-hero__content">
           <div className="cinematic-hero__copy">
             <p className="cinematic-kicker">LIVENTO · Facebook-first AI commerce</p>
-            <h1 id="home-title">Người dẫn AI cho phiên live Facebook.</h1>
+            <h1 id="home-title" tabIndex={-1}>
+              Người dẫn AI cho phiên live Facebook.
+            </h1>
             <p className="cinematic-hero__lead">
               Chuẩn bị sản phẩm, giọng nói và kịch bản trước khi phát trong LIVENTO Studio.
             </p>
@@ -95,16 +100,12 @@ export default async function HomePage() {
               <a className="button button-secondary button-large" href="#the-gioi-thuong-mai">
                 Khám phá hành trình
               </a>
+              <a className="hero-film-link" href="#phim-demo-saas">
+                Xem toàn bộ phim
+              </a>
             </div>
             <p className="hero-price-note">Gói phút có hạn dùng rõ ràng, xem bảng giá bên dưới.</p>
           </div>
-
-          <LiventoVisual
-            assetId="hero-beauty-host"
-            className="cinematic-hero__editorial-frame"
-            sizes="(min-width: 1280px) 380px, (min-width: 1024px) 30vw, 42vw"
-            showDisclosure
-          />
 
           <dl className="cinematic-hero__truth-rail" aria-label="Phạm vi sản phẩm hiện tại">
             <div>
@@ -188,8 +189,17 @@ export default async function HomePage() {
         </div>
         <div className="shell-container host-stage__story">
           <div className="host-stage__media">
-            <CinematicMedia mediaId="product-studio-cinematic" className="host-stage__cinematic" />
+            <div className="host-stage__screen" id="phim-demo-saas">
+              <DemoSaasMedia mode="story" available={demoSaas} className="host-stage__cinematic" />
+            </div>
+            <p className="host-stage__film-note">
+              DEMO SAAS là phim giới thiệu do LIVENTO cung cấp, dài khoảng 54 giây và có âm thanh.
+              Phim đi từ việc một mình vừa đóng hàng vừa đọc bình luận, đến dán mô tả để AI tách ý,
+              chọn Người dẫn AI và đặt live, ảnh và video sản phẩm ngay trong LIVENTO. Bản tự phát ở
+              đầu trang không có tiếng; nhấn “Xem toàn bộ phim” để nghe.
+            </p>
             <div className="host-stage__filmstrip">
+              <LiventoVisual assetId="hero-beauty-host" sizes="16vw" />
               <LiventoVisual assetId="hero-fashion-host" sizes="16vw" />
               <LiventoVisual assetId="hero-food-host" sizes="16vw" />
               <LiventoVisual assetId="hero-home-kitchen-host" sizes="16vw" />

@@ -83,8 +83,11 @@ describe("Next shadow runtime contract", () => {
   it("keeps the rebuilt public page semantic, migration-safe and truthful", () => {
     const page = readFileSync(path.join(root, "app/(marketing)/page.tsx"), "utf8");
     const layout = readFileSync(path.join(root, "app/layout.tsx"), "utf8");
-    assert.match(page, /<h1 id="home-title">Người dẫn AI cho phiên live Facebook\.<\/h1>/);
-    assert.match(page, /<CinematicMedia mediaId="hero-cinematic"/);
+    assert.match(
+      page,
+      /<h1 id="home-title" tabIndex=\{-1\}>\s*Người dẫn AI cho phiên live Facebook\.\s*<\/h1>/,
+    );
+    assert.match(page, /<DemoSaasMedia mode="hero"/);
     assert.match(page, /<LiventoVisual/);
     assert.match(page, /<PlanCredits \/>/);
     assert.match(page, /migrationHref\(routePaths\.contact\)/);
@@ -184,7 +187,7 @@ describe("Next shadow runtime contract", () => {
 
   it("owns intrinsic media, fallback and disclosure geometry rendered by Next", () => {
     const visual = readFileSync(path.join(root, "components/home/LiventoVisual.tsx"), "utf8");
-    const media = readFileSync(path.join(root, "components/home/CinematicMedia.tsx"), "utf8");
+    const media = readFileSync(path.join(root, "components/home/DemoSaasMedia.tsx"), "utf8");
     assert.match(visual, /width=\{asset\.width\}/);
     assert.match(visual, /height=\{asset\.height\}/);
     assert.match(visual, /className="livento-visual__fallback"/);

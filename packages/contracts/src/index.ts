@@ -56,18 +56,8 @@ export type {
 
 export { createOriginResolvers, resolveAppUrl, resolvePublicUrl } from "./origins.ts";
 export { publicFAQs, publicHomepageSchema } from "./marketing.ts";
-export {
-  cinematicMedia,
-  findLiventoCinematicMedia,
-  findLiventoVisualAsset,
-  liventoVisualAssets,
-} from "./visualMedia.ts";
-export type {
-  LiventoCinematicMedia,
-  LiventoVisualAsset,
-  LiventoVisualScene,
-  LiventoVisualTarget,
-} from "./visualMedia.ts";
+export { findLiventoVisualAsset, liventoVisualAssets } from "./visualMedia.ts";
+export type { LiventoVisualAsset, LiventoVisualScene, LiventoVisualTarget } from "./visualMedia.ts";
 
 export {
   assistantPresentation,

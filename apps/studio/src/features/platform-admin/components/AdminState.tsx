@@ -1,3 +1,5 @@
+import { adminFailureText, type AdminFailure } from "../adminFailure";
+
 export type AdminStateKind = "loading" | "forbidden" | "disabled" | "unavailable";
 type Copy = { title: string; detail?: string };
 const copy: Record<AdminStateKind, { title: string; detail: string }> = {
@@ -23,12 +25,20 @@ export function AdminState({
   kind,
   text,
   onRetry,
+  failure,
+  label,
 }: {
   kind: AdminStateKind;
   text?: Partial<Record<AdminStateKind, Copy>>;
   onRetry?: () => void;
+  /** Why the read failed and what could not be read: replaces the general failure text. */
+  failure?: AdminFailure;
+  label?: string;
 }) {
-  const message = { ...copy[kind], ...text?.[kind] };
+  // Without a known failure the general wording stays as it was.
+  const why =
+    kind === "unavailable" && failure && label ? adminFailureText(failure, label) : undefined;
+  const message = { ...copy[kind], ...text?.[kind], ...why };
   return (
     <section
       className={`platform-admin__state platform-admin__state--${kind}`}

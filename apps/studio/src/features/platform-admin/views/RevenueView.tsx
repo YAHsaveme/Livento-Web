@@ -1,5 +1,6 @@
 import type { AdminRevenueV2, AdminRevenueOrdersV2 } from "../contracts";
-import type { RevenueOrdersQuery } from "../query";
+import type { RevenueOrdersQuery, RevenuePlanFilter } from "../query";
+import type { RevenueTimeBasis } from "../revenueTimeBasis";
 import type { OrderCommandsApi } from "../orderCommandsApi";
 import type { AdminQueryState } from "../useAdminQuery";
 import { AdminState } from "../components/AdminState";
@@ -37,26 +38,44 @@ export function RevenueView({
   orderCommands,
   onOrdersChanged,
   plans,
+  planFilter,
+  onPlanFilterChange,
   orderFilters,
   onOrderFiltersChange,
   onOrderPageChange,
+  orderTimeBasis,
+  paidTimeAvailable,
+  onOrderTimeBasisChange,
+  onRetry,
 }: {
   state: AdminQueryState<AdminRevenueV2>;
   orders?: AdminQueryState<AdminRevenueOrdersV2>;
   orderCommands?: OrderCommandsApi;
   onOrdersChanged?: () => void;
   plans?: AdminQueryState<RevenuePlans>;
+  planFilter?: RevenuePlanFilter;
+  onPlanFilterChange?: (filter?: RevenuePlanFilter) => void;
   orderFilters?: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">;
   onOrderFiltersChange?: (
     filters: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">,
   ) => void;
   onOrderPageChange?: (offset: number) => void;
+  orderTimeBasis?: RevenueTimeBasis;
+  paidTimeAvailable?: boolean;
+  onOrderTimeBasisChange?: (basis: RevenueTimeBasis) => void;
+  // Reads the revenue sources again (the dashboard's reload).
+  onRetry?: () => void;
 }) {
   return (
     <section className="platform-admin__business-data" aria-labelledby="admin-revenue-title">
       <h2 id="admin-revenue-title">Doanh thu</h2>
       {state.kind !== "ready" ? (
-        <AdminState kind={state.kind === "idle" ? "loading" : state.kind} />
+        <AdminState
+          kind={state.kind === "idle" ? "loading" : state.kind}
+          failure={state.kind === "unavailable" ? state.failure : undefined}
+          label="doanh thu"
+          onRetry={onRetry}
+        />
       ) : (
         <>
           <p>Số liệu từ giao dịch đã thanh toán trong khoảng thời gian đã chọn.</p>
@@ -91,7 +110,12 @@ export function RevenueView({
               <MetricCard label="Doanh thu định kỳ hàng năm" {...state.data.arr} format={vnd} />
             ) : null}
             {state.data.refunds.availability === "available" ? (
-              <MetricCard label="Hoàn tiền" {...state.data.refunds} format={vnd} />
+              <MetricCard
+                label="Hoàn tiền của đơn đã thanh toán trong kỳ"
+                {...state.data.refunds}
+                format={vnd}
+                helper="Tổng tiền hoàn toàn phần đã ghi nhận hoàn tất cho các đơn thanh toán trong kỳ; không phải tiền đã đối soát với nhà cung cấp hay tiền hoàn phát sinh trong kỳ."
+              />
             ) : null}
           </div>
           <section aria-labelledby="admin-revenue-comparison">
@@ -253,17 +277,6 @@ export function RevenueView({
           ) : (
             <p>Chưa có dữ liệu vận hành thanh toán từ nguồn.</p>
           )}
-          {plans ? <RevenuePlansPanel state={plans} /> : null}
-          {orders ? (
-            <RevenueOrdersPanel
-              state={orders}
-              filters={orderFilters ?? {}}
-              onFiltersChange={onOrderFiltersChange ?? (() => {})}
-              onPageChange={onOrderPageChange ?? (() => {})}
-              orderCommands={orderCommands}
-              onOrdersChanged={onOrdersChanged}
-            />
-          ) : null}
           <details>
             <summary>Thời điểm và cách tính doanh thu</summary>
             <p>
@@ -285,6 +298,32 @@ export function RevenueView({
           </section>
         </>
       )}
+      {plans ? (
+        <RevenuePlansPanel
+          state={plans}
+          onRetry={onRetry}
+          onSelect={onPlanFilterChange && ((filter) => {
+            onPlanFilterChange(filter);
+            document.getElementById("admin-revenue-orders-title")?.focus();
+          })}
+        />
+      ) : null}
+      {orders ? (
+        <RevenueOrdersPanel
+          onRetry={onRetry}
+          state={orders}
+          planFilter={planFilter}
+          onClearPlanFilter={onPlanFilterChange && (() => onPlanFilterChange())}
+          filters={planFilter ? {} : (orderFilters ?? {})}
+          onFiltersChange={onOrderFiltersChange ?? (() => {})}
+          onPageChange={onOrderPageChange ?? (() => {})}
+          timeBasis={orderTimeBasis}
+          paidTimeAvailable={paidTimeAvailable}
+          onTimeBasisChange={onOrderTimeBasisChange}
+          orderCommands={orderCommands}
+          onOrdersChanged={onOrdersChanged}
+        />
+      ) : null}
     </section>
   );
 }

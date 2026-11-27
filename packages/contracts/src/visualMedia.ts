@@ -122,7 +122,6 @@ export const liventoVisualAssets: readonly LiventoVisualAsset[] = [
     scene: "hero",
     targets: siteOnly,
     alt: "Người dẫn AI minh họa đang giới thiệu bộ sản phẩm làm đẹp",
-    loading: "eager",
   }),
   defineVisualAsset({
     id: "hero-fashion-host",
@@ -297,80 +296,6 @@ export const liventoVisualAssets: readonly LiventoVisualAsset[] = [
   }),
 ];
 
-export type LiventoCinematicMedia = {
-  readonly id: "hero-cinematic" | "product-studio-cinematic";
-  readonly src: `/assets/livento/cinematic/${string}.mp4`;
-  readonly poster: `/assets/livento/cinematic/${string}.webp`;
-  readonly sha256: string;
-  readonly posterSha256: string;
-  readonly width: 1920;
-  readonly height: 1080;
-  readonly durationSeconds: number;
-  readonly seamSsim: number;
-  readonly targets: readonly LiventoVisualTarget[];
-  readonly loading: "desktop-progressive" | "below-fold-intersection";
-  readonly preload: "none";
-  readonly autoPlay: true;
-  readonly muted: true;
-  readonly loop: true;
-  readonly playsInline: true;
-  readonly mobile: "poster";
-  readonly reducedMotion: "poster";
-  readonly saveData: "poster";
-  readonly fallbackAssetId: string;
-};
-
-export const cinematicMedia: readonly LiventoCinematicMedia[] = [
-  {
-    id: "hero-cinematic",
-    src: "/assets/livento/cinematic/livento-hero-cinematic-loop-11.392s.mp4",
-    poster: "/assets/livento/cinematic/livento-hero-cinematic-loop-poster.webp",
-    sha256: "CE108E2641AB802E73819AFBA6B1F5675647274F3E61E8CD1B76A8DB8788E53D",
-    posterSha256: "D10B71CE84669E7CC7ED8BD00BBC1E7EA4C841AF006E54DF803E353909605942",
-    width: 1920,
-    height: 1080,
-    durationSeconds: 11.392,
-    seamSsim: 0.974473,
-    targets: siteOnly,
-    loading: "desktop-progressive",
-    preload: "none",
-    autoPlay: true,
-    muted: true,
-    loop: true,
-    playsInline: true,
-    mobile: "poster",
-    reducedMotion: "poster",
-    saveData: "poster",
-    fallbackAssetId: "hero-beauty-host",
-  },
-  {
-    id: "product-studio-cinematic",
-    src: "/assets/livento/cinematic/livento-product-studio-cinematic-loop-25.867s.mp4",
-    poster: "/assets/livento/cinematic/livento-product-studio-cinematic-loop-poster.webp",
-    sha256: "F7F3644B15ED0CF81C1698B4DB85A11EF9C74363DCC4B301BE145143D3A89C76",
-    posterSha256: "4A06E8F6882CBD6DB7C4117650AFF293714A7B205872CBCA09F1442ABCFC6B29",
-    width: 1920,
-    height: 1080,
-    durationSeconds: 25.867,
-    seamSsim: 0.961074,
-    targets: siteAndStudio,
-    loading: "below-fold-intersection",
-    preload: "none",
-    autoPlay: true,
-    muted: true,
-    loop: true,
-    playsInline: true,
-    mobile: "poster",
-    reducedMotion: "poster",
-    saveData: "poster",
-    fallbackAssetId: "product-multi-category-showroom",
-  },
-];
-
 export function findLiventoVisualAsset(id: string): LiventoVisualAsset | undefined {
   return liventoVisualAssets.find((asset) => asset.id === id);
-}
-
-export function findLiventoCinematicMedia(id: string): LiventoCinematicMedia | undefined {
-  return cinematicMedia.find((media) => media.id === id);
 }

@@ -44,6 +44,8 @@ createRoot(document.getElementById('fixture')).render(React.createElement(Host))
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(`${base}/tools/.product-form-preview.html?case=new`);
       await page.locator("#fixture > *").first().waitFor({ timeout: 60000 });
+      // The optional descriptions wait behind a disclosure for a new product.
+      await page.locator("summary", { hasText: "Thêm thông tin cho người dẫn AI" }).click();
       const text = await page.locator("#fixture").innerText();
       for (const label of [
         "Đặc điểm nổi bật",

@@ -62,6 +62,34 @@ export interface VoiceOption {
 
 export const defaultVoiceLabel = "Giọng mặc định của người dẫn";
 
+/** The name of a suggested voice, or null when the list does not know it (an internal id is not shown to a shop owner). */
+export function suggestedVoiceName(id: string | undefined, voices: TTSVoice[]): string | null {
+  return (id && voices.find((voice) => voice.id === id)?.name) || null;
+}
+
+/** When the voice list is missing: the voice in use described by where it came from, never by its id. */
+export function voiceInUseLabel(id: string, suggestedID: string | undefined): string {
+  if (!id) return defaultVoiceLabel;
+  return id === suggestedID ? "giọng gợi ý của diện mạo" : "giọng bạn đã chọn trước đó";
+}
+
+/** The voice in the host summary, as a whole phrase: its name, else where it came from, never its id. */
+export function voiceSummaryLabel(
+  id: string,
+  voices: TTSVoice[],
+  suggestedID: string | undefined,
+): string {
+  if (!id) return defaultVoiceLabel;
+  const name = suggestedVoiceName(id, voices);
+  if (name) return /^giọng/i.test(name) ? name : `Giọng ${name}`;
+  return id === suggestedID ? "Giọng gợi ý của diện mạo" : "Giọng bạn đã chọn trước đó";
+}
+
+/** A voice as the shop owner reads it: its name, its id if the list does not know it, the default when none is set. */
+export function voiceLabel(id: string, voices: TTSVoice[]): string {
+  return id ? (suggestedVoiceName(id, voices) ?? id) : defaultVoiceLabel;
+}
+
 /**
  * Select options. The first one ("") clears the per-session voice so the cast omits voice_id and the API falls back
  * (KOL config voice, then the avatar's suggestion). A current voice missing from the list stays selectable.
@@ -112,6 +140,44 @@ export function takenByOthers(hostID: string, choices: AvatarChoices): Record<st
   for (const [other, choice] of Object.entries(choices))
     if (other !== hostID) out[choice.avatar_catalog_id] = other;
   return out;
+}
+
+/**
+ * Why the continue button of the host step is off, when the shop owner can do something about it.
+ * Null when nothing blocks, and also when another message on the page already explains it (no host
+ * profile at all, the look catalog still loading or failed, a save in progress).
+ */
+export function continueBlockedReason(input: {
+  canOperate: boolean;
+  busy: boolean;
+  hostCount: number;
+  /** Hosts with an active configuration, the only ones that can be chosen. */
+  readyHostCount: number;
+  selectedCount: number;
+  catalogReady: boolean;
+  allHaveDistinctAvatar: boolean;
+}): string | null {
+  if (input.hostCount === 0 || input.busy || !input.catalogReady) return null;
+  if (!input.canOperate) {
+    return "Hiện chưa lưu được ở bước này: tài khoản chưa đủ quyền hoặc phiên chưa sẵn sàng.";
+  }
+  if (input.selectedCount === 0) {
+    return input.readyHostCount > 0
+      ? "Chọn một người dẫn ở trên để tiếp tục."
+      : "Chưa có người dẫn nào sẵn sàng. Hãy hoàn tất cấu hình ở mục Người dẫn AI.";
+  }
+  if (!input.allHaveDistinctAvatar) return "Chọn diện mạo cho người dẫn để tiếp tục.";
+  return null;
+}
+
+/** The thumbnail of the look a host was given in the session cast, for drawing it on the stage before the live video exists. */
+export function hostPreviewImage(
+  cast: StreamCastMember[] | undefined,
+  hostID: string,
+  catalog: AvatarCatalogItem[],
+): string | undefined {
+  const lookID = cast?.find((member) => member.ai_host_id === hostID)?.avatar_catalog_id;
+  return lookID ? catalog.find((item) => item.id === lookID)?.thumbnail_url : undefined;
 }
 
 /** Every selected KOL has its own avatar; otherwise the session cannot be created from this step. */

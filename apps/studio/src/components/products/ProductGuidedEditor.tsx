@@ -103,6 +103,12 @@ export function ProductGuidedEditor({
   const locked = busy !== "" || intakeBusy;
   const frame = useRef<HTMLDivElement>(null);
   const progress = useMemo(() => completeness(values, extra), [values, extra]);
+  // The long optional descriptions wait behind one disclosure. It starts open for a product that
+  // already has information, opens by itself when something typed or committed is in it or one of its
+  // fields has an error, and keeps what was typed when the person closes it.
+  const [moreOpen, setMoreOpen] = useState(() =>
+    Object.values(valuesFromClaims(product?.claims)).some((value) => value.trim() !== ""),
+  );
   const warnings = useMemo(() => softWarnings(values, extra, name), [values, extra, name]);
   const priceValue = parseVndInput(price);
 
@@ -122,6 +128,14 @@ export function ProductGuidedEditor({
         .length,
     0,
   );
+
+  // Something typed or committed (the intake) joins the optional fields, or a field of them has an
+  // error: show them. Closing the disclosure by hand afterwards is respected.
+  const hasTyped = typedClaims > 0;
+  const hasFieldError = Object.values(fieldErrors).some(Boolean);
+  useEffect(() => {
+    if (hasTyped || hasFieldError) setMoreOpen(true);
+  }, [hasTyped, hasFieldError]);
 
   // Claims the intake just approved on the server join the typed lines (never replace them) and the
   // `shown` map, so the next save keeps them instead of archiving them.
@@ -325,8 +339,8 @@ export function ProductGuidedEditor({
       >
         {messageNode}
         <p className="products-step">
-          Điền càng đầy đủ và đúng sự thật, người dẫn AI càng giới thiệu sinh động. Mục nào chưa có
-          thì bỏ trống. Mỗi dòng là một thông tin riêng.
+          Chỉ cần tên và giá là lưu được. Thông tin thêm giúp người dẫn AI giới thiệu sinh động hơn;
+          mục nào chưa có thì bỏ trống.
         </p>
 
         <fieldset className="products-group" disabled={!canManage || locked}>
@@ -414,58 +428,71 @@ export function ProductGuidedEditor({
           />
         )}
 
-        {productFieldGroups.map((group) => (
-          <fieldset className="products-group" key={group.title} disabled={!canManage || locked}>
-            <legend>{group.title}</legend>
-            {group.fields.map((field) => (
-              <label className="products-field" key={field.type}>
-                <strong>{field.label}</strong>
-                <small>{field.hint}</small>
-                <textarea
-                  rows={3}
-                  value={values[field.type] || ""}
-                  aria-invalid={Boolean(fieldErrors[field.type])}
-                  onChange={(e) => {
-                    setFieldErrors((current) => ({ ...current, [field.type]: "" }));
-                    setValues((current) => ({ ...current, [field.type]: e.target.value }));
-                  }}
-                  placeholder={`Mỗi dòng một ý. Ví dụ:\n${field.example}`}
-                />
-                {fieldErrors[field.type] && (
-                  <small className="products-notice danger" role="alert">
-                    {fieldErrors[field.type]}
-                  </small>
-                )}
-              </label>
-            ))}
-          </fieldset>
-        ))}
-
-        <fieldset className="products-group" disabled={!canManage || locked}>
-          <legend>Điều khác muốn người dẫn AI nói</legend>
-          <label className="products-field">
-            <strong>Thông tin khác (không bắt buộc)</strong>
+        <details
+          className="products-optional"
+          open={moreOpen}
+          onToggle={(event) => setMoreOpen(event.currentTarget.open)}
+        >
+          <summary>
+            <strong>Thêm thông tin cho người dẫn AI</strong>
             <small>
-              Bất cứ điều gì chưa có ở các mục trên. Sau khi lưu, các dòng này nằm trong mục “Đặc
-              điểm nổi bật”.
+              Không bắt buộc. Đã có {progress.filled}/{progress.total} mục quan trọng; càng đủ và
+              đúng sự thật, kịch bản càng sinh động.
             </small>
-            <textarea
-              rows={3}
-              value={extra}
-              aria-invalid={Boolean(fieldErrors.extra)}
-              onChange={(e) => {
-                setFieldErrors((current) => ({ ...current, extra: "" }));
-                setExtra(e.target.value);
-              }}
-              placeholder="Mỗi dòng một ý"
-            />
-            {fieldErrors.extra && (
-              <small className="products-notice danger" role="alert">
-                {fieldErrors.extra}
+          </summary>
+          {productFieldGroups.map((group) => (
+            <fieldset className="products-group" key={group.title} disabled={!canManage || locked}>
+              <legend>{group.title}</legend>
+              {group.fields.map((field) => (
+                <label className="products-field" key={field.type}>
+                  <strong>{field.label}</strong>
+                  <small>{field.hint}</small>
+                  <textarea
+                    rows={3}
+                    value={values[field.type] || ""}
+                    aria-invalid={Boolean(fieldErrors[field.type])}
+                    onChange={(e) => {
+                      setFieldErrors((current) => ({ ...current, [field.type]: "" }));
+                      setValues((current) => ({ ...current, [field.type]: e.target.value }));
+                    }}
+                    placeholder={`Mỗi dòng một ý. Ví dụ:\n${field.example}`}
+                  />
+                  {fieldErrors[field.type] && (
+                    <small className="products-notice danger" role="alert">
+                      {fieldErrors[field.type]}
+                    </small>
+                  )}
+                </label>
+              ))}
+            </fieldset>
+          ))}
+
+          <fieldset className="products-group" disabled={!canManage || locked}>
+            <legend>Điều khác muốn người dẫn AI nói</legend>
+            <label className="products-field">
+              <strong>Thông tin khác (không bắt buộc)</strong>
+              <small>
+                Bất cứ điều gì chưa có ở các mục trên. Sau khi lưu, các dòng này nằm trong mục “Đặc
+                điểm nổi bật”.
               </small>
-            )}
-          </label>
-        </fieldset>
+              <textarea
+                rows={3}
+                value={extra}
+                aria-invalid={Boolean(fieldErrors.extra)}
+                onChange={(e) => {
+                  setFieldErrors((current) => ({ ...current, extra: "" }));
+                  setExtra(e.target.value);
+                }}
+                placeholder="Mỗi dòng một ý"
+              />
+              {fieldErrors.extra && (
+                <small className="products-notice danger" role="alert">
+                  {fieldErrors.extra}
+                </small>
+              )}
+            </label>
+          </fieldset>
+        </details>
 
         <fieldset className="products-group" disabled={!canManage || locked}>
           <legend>Xác nhận</legend>

@@ -57,7 +57,9 @@
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  padding: 32px 8vw 24px;
+  /* While the consent banner is up, keep its height free below the form so the footer links and the
+     other way to sign in can be scrolled above it instead of staying under it. */
+  padding: 32px 8vw calc(24px + var(--consent-h, 0px));
   color: #17243a;
   background: #f7faff;
 }

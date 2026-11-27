@@ -46,12 +46,18 @@ export function ProductsPanel({
   selectedSessionID,
   onSelectSession,
   canManage,
+  startWithNewProduct = false,
+  onBackToSession,
 }: {
   tenantID: string;
   sessions: SessionOption[];
   selectedSessionID: string;
   onSelectSession: (id: string) => void;
   canManage: boolean;
+  // Came from a session's "add your first product": open the add-product form straight away.
+  startWithNewProduct?: boolean;
+  // Came from a session: a way back to it (the session itself is kept by Studio).
+  onBackToSession?: () => void;
 }) {
   const session = sessions.find((item) => item.id === selectedSessionID);
   const [products, setProducts] = useState<Product[] | null>(null);
@@ -61,6 +67,9 @@ export function ProductsPanel({
   const [highlightID, setHighlightID] = useState<string | null>(null);
   const catalogRef = useRef<HTMLDivElement>(null);
   const finishedRef = useRef(false);
+  // The product the seller has just added: it is ticked for the session on its own (see onFinished).
+  const createdRef = useRef<string | null>(null);
+  const [justAdded, setJustAdded] = useState<string | null>(null);
 
   useEffect(() => {
     if (!highlightID) return;
@@ -133,6 +142,14 @@ export function ProductsPanel({
       live = false;
     };
   }, [loadProducts, loadSession]);
+
+  // From a session's "add your first product" the form is already open, so nothing has to be found.
+  useEffect(() => {
+    if (!startWithNewProduct || !canManage) return;
+    editorKey.current = `new-${Date.now()}`;
+    setEditing("new");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const run: Run = async (key, action, success) => {
     if (busyRef.current) return;
@@ -214,6 +231,30 @@ export function ProductsPanel({
     onSelectSession(id);
   }
 
+  function goBack() {
+    if (
+      changed &&
+      !window.confirm("Bạn chưa lưu lựa chọn sản phẩm. Quay lại sẽ bỏ phần vừa chọn. Tiếp tục?")
+    )
+      return;
+    onBackToSession?.();
+  }
+  async function saveAndGoBack() {
+    if (!session) return;
+    let done = false;
+    await run(
+      "session",
+      async () => {
+        const result = await api.setSessionProducts(tenantID, session.id, picked);
+        setSaved(result);
+        setPicked(result.product_ids);
+        done = true;
+      },
+      "Đã lưu sản phẩm cho phiên.",
+    );
+    if (done) onBackToSession?.();
+  }
+
   return (
     <div className="products-layout">
       {loadError && (
@@ -226,6 +267,39 @@ export function ProductsPanel({
           Đã lưu, nhưng chưa làm mới được danh sách nên số liệu bên dưới có thể cũ. Hãy tải lại
           trang.
         </p>
+      )}
+
+      {onBackToSession && session && (
+        <div className="products-return" role="group" aria-label="Quay lại phiên">
+          <small>Phiên: {session.title}</small>
+          {changed && picked.length > 0 && !sessionLocked && !locked ? (
+            <>
+              <button
+                type="button"
+                className="studio-primary-button"
+                onClick={() => void saveAndGoBack()}
+              >
+                Lưu lựa chọn và quay lại phiên
+              </button>
+              <button type="button" className="products-link" onClick={goBack}>
+                Quay lại phiên (không lưu lựa chọn)
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              className={
+                saved && saved.product_ids.length > 0
+                  ? "studio-primary-button"
+                  : "studio-secondary-button"
+              }
+              disabled={locked}
+              onClick={goBack}
+            >
+              Quay lại phiên
+            </button>
+          )}
+        </div>
       )}
 
       <Panel title="Chọn sản phẩm cho phiên livestream" icon={CircleCheck}>
@@ -309,6 +383,11 @@ export function ProductsPanel({
           </ul>
         )}
         {session && pickPaged.pager}
+        {justAdded && changed && picked.includes(justAdded) && byID.get(justAdded) && (
+          <p className="products-notice good products-preselected" role="status">
+            Đã chọn sẵn “{byID.get(justAdded)?.name}” cho phiên này. Bấm “Lưu lựa chọn” để xác nhận.
+          </p>
+        )}
         {session && canManage && (
           <div className="button-row">
             <ActionButton
@@ -455,10 +534,26 @@ export function ProductsPanel({
           messageNode={<Message notice={notice} scope="editor" />}
           run={run}
           onSaved={async (product) => {
+            if (editing === "new") createdRef.current = product.id;
             setEditing(product);
             await refreshProducts();
           }}
           onFinished={(product) => {
+            // A beginner who has just added a product wants it in this session: tick it for them, say
+            // so next to the save button, and still wait for them to press it.
+            if (
+              createdRef.current === product.id &&
+              canManage &&
+              ready &&
+              !sessionLocked &&
+              usable(product)
+            ) {
+              setPicked((current) =>
+                current.includes(product.id) ? current : [...current, product.id],
+              );
+              setJustAdded(product.id);
+            }
+            createdRef.current = null;
             setEditing(null);
             setHighlightID(product.id);
             finishedRef.current = true;

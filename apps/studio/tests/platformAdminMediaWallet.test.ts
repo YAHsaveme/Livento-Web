@@ -531,6 +531,18 @@ test("revenue by plan parses rows and totals and reads the route with the page w
   const parsed = parseRevenuePlans(raw);
   assert.equal(parsed.items[0].net_vnd, 1197000);
   assert.equal(parsed.units_used.photo_units, -2);
+  assert.equal(parsed.total_groups, undefined);
+  assert.equal(parseRevenuePlans({ ...raw, total_groups: 1 }).total_groups, 1);
+  assert.throws(() => parseRevenuePlans({ ...raw, total_groups: 501 }));
+  const capped = parseRevenuePlans({
+    ...raw,
+    items: Array.from({ length: 500 }, (_, index) => row(String(index))),
+    total_groups: 501,
+    totals: { ...row("*"), paid_count: 2004 },
+  });
+  assert.equal(capped.items.length, 500);
+  assert.equal(capped.total_groups, 501);
+  assert.equal(capped.totals.paid_count, 2004);
   assert.throws(() => parseRevenuePlans({ ...raw, items: [{ ...row("x"), net_vnd: "1" }] }));
   assert.throws(() => parseRevenuePlans({ ...raw, totals: undefined }));
   const calls = await withFetch([{ body: raw }], async () => {

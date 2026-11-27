@@ -20,6 +20,8 @@ import {
   resetPlacedObject,
   resizeObject,
   rotateObject,
+  rotateObjectBy,
+  rotationKeyDirection,
   snapAngle,
   snapCenterX,
 } from "../src/studio/stageEditor.ts";
@@ -179,6 +181,46 @@ test("another key does not nudge", () => {
 
 test("only arrows count as arrow keys", () => {
   assert.equal(isArrowKey("a"), false);
+});
+
+// Keyboard rotation ----------------------------------------------------------------------------
+
+test("the rotation keys are the square brackets", () => {
+  assert.equal(rotationKeyDirection("]"), 1);
+  assert.equal(rotationKeyDirection("["), -1);
+  assert.equal(rotationKeyDirection("a"), 0);
+});
+
+test("Shift with a bracket types a brace, which still rotates", () => {
+  assert.equal(rotationKeyDirection("}"), 1);
+  assert.equal(rotationKeyDirection("{"), -1);
+});
+
+test("a rotation step turns the object by the step", () => {
+  assert.equal(rotateObjectBy({ ...obj, rotation_deg: 10 }, 5, "sticker").rotation_deg, 15);
+});
+
+test("a rotation step does not snap back upright", () => {
+  // A one-degree key press must be visible: the pointer's 3-degree stickiness does not apply.
+  assert.equal(rotateObjectBy(obj, 1, "sticker").rotation_deg, 1);
+});
+
+test("a rotation step wraps past 180 degrees", () => {
+  assert.equal(rotateObjectBy({ ...obj, rotation_deg: 175 }, 10, "sticker").rotation_deg, -175);
+});
+
+test("a rotation step keeps the position and size", () => {
+  const next = rotateObjectBy(obj, -15, "sticker");
+  assert.equal(next.x_pct, obj.x_pct);
+  assert.equal(next.y_pct, obj.y_pct);
+  assert.equal(next.w_pct, obj.w_pct);
+  assert.equal(next.rotation_deg, -15);
+});
+
+test("a full set of small steps returns to the start", () => {
+  let turned = normalizeObject(obj, "sticker");
+  for (let i = 0; i < 72; i += 1) turned = rotateObjectBy(turned, 5, "sticker");
+  assert.equal(turned.rotation_deg, 0);
 });
 
 // Quick actions -------------------------------------------------------------------------------

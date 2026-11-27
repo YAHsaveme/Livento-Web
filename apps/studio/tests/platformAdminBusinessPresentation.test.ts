@@ -91,6 +91,8 @@ test("customer directory uses approved fields, safe text and independent bounded
     "+84***67",
     "Chưa thanh toán",
     "Cờ tài khoản hiện tại",
+    "Đăng ký mới theo tuần (giờ Việt Nam)",
+    "5/10/2026",
     "Cửa hàng mẫu",
     "Pro",
     "Chủ doanh nghiệp",
@@ -99,6 +101,18 @@ test("customer directory uses approved fields, safe text and independent bounded
   assert.ok(html.includes("&lt;img"));
   assert.doesNotMatch(html, /<img|1970|fixture-secret|auth-id/);
   assert.match(html, /role="region"[^>]*aria-label=|aria-label="[^"]+"[^>]*role="region"/);
+});
+
+test("signup trend distinguishes an empty window from an unavailable read", () => {
+  const props = { directory: { kind: "idle" }, filters: {} };
+  const empty = renderView("UsersView", {
+    ...props,
+    state: ready({ ...customerOverview, signup_series: [] }),
+  });
+  assert.match(empty, /role="status">Chưa có dữ liệu xu hướng đăng ký trong kỳ/);
+  const failed = renderView("UsersView", { ...props, state: { kind: "unavailable" } });
+  assert.match(failed, /Không tải được số liệu khách hàng và xu hướng đăng ký/);
+  assert.doesNotMatch(failed, /Chưa có dữ liệu xu hướng đăng ký trong kỳ/);
 });
 
 test("feedback preserves summary trends and renders approved feedback as escaped React text", () => {
@@ -310,8 +324,13 @@ function renderView(name: string, props: any) {
 }
 const ready = (data: any) => ({ key: "fixture", kind: "ready", data });
 const customerOverview = {
+  bucket: "week",
+  time_zone: "Asia/Ho_Chi_Minh",
+  window: { from: "2026-10-04T17:00:00Z", to: "2026-10-11T17:00:00Z" },
+  observed_at: "2026-10-11T17:00:00Z",
+  signup_series: [{ at: "2026-10-04T17:00:00Z", users: 7 }],
   registered_users: 1,
-  new_users: 1,
+  new_users: 7,
   active_users: 1,
   inactive_users: 0,
   customers_with_workspace: 1,

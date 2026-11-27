@@ -1,5 +1,5 @@
 import { streamStatusLabel } from "../../labels";
-import { MerchantScriptReview } from "./MerchantScriptReview";
+import { MerchantScriptReview, SCRIPT_SECTION_ID } from "./MerchantScriptReview";
 import { PreparationWindowNotice } from "./PreparationWindowNotice";
 import { SessionBackdropSlots } from "./SessionBackdropSlots";
 import { SessionObjectEditor } from "./SessionObjectEditor";
@@ -35,6 +35,7 @@ import {
 import type {
   AIHost,
   AIRuntimeCatalogPreparation,
+  AvatarCatalogItem,
   AIRuntimeHealth,
   Artifact,
   MerchantDraftInput,
@@ -49,6 +50,7 @@ import type {
   TTSVoiceProfile,
 } from "../../types";
 import { api } from "../../api";
+import { hostPreviewImage } from "../../features/avatar-picker/logic";
 import { SCRIPT_FIRST_FLOW } from "../../constants/scriptFirst";
 import { NO_SELLABLE_PRODUCTS_MESSAGE } from "../../features/products/productFields";
 import { channelStepHidden } from "../../features/studio-actions/guidedStep";
@@ -82,6 +84,7 @@ type PreviewHost = { id: string; name: string; portrait?: string };
 export function StudioProjectEditor({
   stream,
   hosts,
+  avatarCatalog,
   hostID,
   hostName,
   mediaLibrary,
@@ -123,9 +126,11 @@ export function StudioProjectEditor({
   onContinue,
   onManageProducts,
 }: {
-  onManageProducts: () => void;
+  onManageProducts: (intent?: "add") => void;
   stream: StreamSession;
   hosts: AIHost[];
+  // The look catalog: the stage draws each host with the look it was given.
+  avatarCatalog?: AvatarCatalogItem[];
   hostID: string;
   hostName: string;
   mediaLibrary: Artifact[];
@@ -296,10 +301,13 @@ export function StudioProjectEditor({
       return {
         id,
         name: host?.name || (index === 0 ? hostName : `Người dẫn AI ${index + 1}`),
-        portrait: id === "host-mai-001" ? grahamPortrait : undefined,
+        portrait:
+          id === "host-mai-001"
+            ? grahamPortrait
+            : hostPreviewImage(stream.cast, id, avatarCatalog ?? []),
       };
     });
-  }, [hostID, hostName, hosts, stream.cast]);
+  }, [avatarCatalog, hostID, hostName, hosts, stream.cast]);
 
   async function importFile(file?: File) {
     if (!file) return;
@@ -343,6 +351,22 @@ export function StudioProjectEditor({
     : "";
   // The server refuses to prepare a list without a product on sale (NO_SELLABLE_PRODUCTS).
   const noSellable = productsState.loaded && productsState.sellableCount === 0;
+  // The script button is the main action of this step but sits below the optional pictures and
+  // music: once the products are saved and on sale, a shortcut near them takes the seller there.
+  const scriptShortcut =
+    canAuthor &&
+    !merchantPreparation &&
+    productsState.loaded &&
+    !productsState.unsaved &&
+    productsState.savedCount > 0 &&
+    productsState.sellableCount > 0;
+  function goToScript() {
+    const section = document.getElementById(SCRIPT_SECTION_ID);
+    if (!section) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    section.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    section.focus({ preventScroll: true });
+  }
 
   async function saveProject() {
     const submitted = { title: title.trim(), script, canvasFormat };
@@ -491,11 +515,22 @@ export function StudioProjectEditor({
             canEdit={canOperate && projectEditable}
             preparing={runtimeActive}
             busy={busy}
-            onManage={() => {
-              if (!dirty || window.confirm(PROJECT_DRAFT_LEAVE_NOTICE)) onManageProducts();
+            onManage={(intent) => {
+              if (!dirty || window.confirm(PROJECT_DRAFT_LEAVE_NOTICE)) onManageProducts(intent);
             }}
             onState={setProductsState}
           />
+          {scriptShortcut && (
+            <div className="studio-script-shortcut">
+              <p>
+                Sản phẩm đã sẵn sàng. Bước tiếp theo là soạn kịch bản. Hình nền, lớp phủ và nhạc nền
+                ở dưới đều không bắt buộc.
+              </p>
+              <button type="button" className="studio-primary-button" onClick={goToScript}>
+                Đi tới soạn kịch bản
+              </button>
+            </div>
+          )}
           {SHOW_SESSION_BACKGROUND_FOREGROUND && (
             <SessionBackdropSlots
               mediaLibrary={mediaLibrary}

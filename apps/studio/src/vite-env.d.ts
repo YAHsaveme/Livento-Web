@@ -12,6 +12,8 @@ interface ImportMetaEnv {
   // P0-FB-021: truthful merchant outcomes. Default off; also needs backend merchant.outcomes.v1.
   readonly VITE_P0_MERCHANT_OUTCOMES_ENABLED?: string;
   readonly VITE_P0_PLATFORM_ADMIN_ENABLED?: string;
+  // Admin revenue list by paid time. Default off; set only after the API serving it honours time_basis=paid_at.
+  readonly VITE_ADMIN_REVENUE_PAID_TIME_BASIS?: string;
   // Live follow (AI host position + per-comment outcome). Default off; needs Runtime + API support.
   readonly VITE_LIVENTO_LIVE_FOLLOW_ENABLED?: string;
   // "Chốt qua comment" order tracking. Default off; also needs LIVENTO_ORDER_TRACKING_ENABLED on the API.

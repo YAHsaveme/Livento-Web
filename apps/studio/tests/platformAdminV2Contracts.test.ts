@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, test } from "node:test";
 import {
   parseAdminOverview,
@@ -1410,7 +1411,6 @@ test("F1a M3 revenue validates current fields and signed comparison without fabr
     { payment_success_rate: { ...rate(1, 4), denominator: -1 } },
     { mrr: available(0) },
     { arr: available(0) },
-    { refunds: available(0) },
     { previous_period: { ...revenue.previous_period, delta_vnd: available(Infinity) } },
     { previous_period: { ...revenue.previous_period, window: win } },
     { paid_revenue_vnd: available(-1) },
@@ -1427,6 +1427,67 @@ test("F1a M3 revenue validates current fields and signed comparison without fabr
       .value,
     null,
   );
+});
+
+// Provenance: tests/fixtures/platform-admin-revenue.golden.json is a byte copy of
+// Livento-API docs/testdata/platform-admin-revenue.golden.json (API worktree admin-json-20261125,
+// commit fe1c4d3, sha256 dab702c6579b7661035ae2779d0fd53c9495d04dde17630036523e4c5318177f),
+// emitted by the API PostgreSQL contract test. Synthetic 1995 dates and fixture UUIDs; no real PII.
+// `refunds` is the full-refund total of the paid-order cohort whose clawback completed (a recorded
+// completed-record value), not independently settled money or refund-period cash.
+const revenueGolden = () =>
+  JSON.parse(
+    readFileSync(`${process.cwd()}/tests/fixtures/platform-admin-revenue.golden.json`, "utf8"),
+  ) as Record<string, unknown>;
+
+test("real API revenue golden parses unchanged, including measured zero refunds", () => {
+  const raw = revenueGolden();
+  const parsed = parseAdminRevenue(raw);
+  assert.deepEqual(parsed, raw);
+  assert.deepEqual(parsed.refunds, {
+    availability: "available",
+    reason: "recorded_source_value",
+    value: 0,
+  });
+  assert.equal(parsed.mrr.availability, "unknown");
+  assert.equal(parsed.arr.availability, "unknown");
+});
+
+test("revenue refunds accept measured nonnegative integer VND and unknown or unsupported legacy values only", () => {
+  const raw = revenueGolden();
+  const reason = "recorded_source_value";
+  for (const value of [0, 1, 150000])
+    assert.equal(
+      parseAdminRevenue({ ...raw, refunds: { availability: "available", reason, value } }).refunds
+        .value,
+      value,
+    );
+  for (const refunds of [
+    { availability: "unknown", reason: "refund producer unavailable", value: null },
+    { availability: "unsupported", reason: "refund producer unavailable", value: null },
+  ])
+    assert.equal(parseAdminRevenue({ ...raw, refunds }).refunds.value, null);
+  for (const refunds of [
+    { availability: "available", reason, value: -1 },
+    { availability: "available", reason, value: 1.5 },
+    { availability: "available", reason, value: Infinity },
+    { availability: "available", reason, value: NaN },
+    { availability: "available", reason, value: "0" },
+    { availability: "available", reason, value: null },
+    { availability: "available", reason, value: Number.MAX_SAFE_INTEGER + 1 },
+    { availability: "unknown", reason, value: 0 },
+    { availability: "available", value: 0 },
+    { availability: "unavailable", reason, value: null },
+    null,
+  ])
+    assert.throws(() => parseAdminRevenue({ ...raw, refunds }), /INVALID_RESPONSE/);
+  assert.throws(() => {
+    const { refunds: _omitted, ...withoutRefunds } = raw;
+    parseAdminRevenue(withoutRefunds);
+  }, /INVALID_RESPONSE/);
+  // MRR/ARR stay strict: available values are still rejected.
+  for (const key of ["mrr", "arr"])
+    assert.throws(() => parseAdminRevenue({ ...raw, [key]: available(0) }), /INVALID_RESPONSE/);
 });
 
 const user = {
@@ -1809,6 +1870,20 @@ test("F1a M2 bounded read clients preserve admin transport, page scope and surve
   );
   globalThis.fetch = async () => Response.json({ ...userPage, offset: 25 });
   await assert.rejects(() => clients.readAdminUsers(token, q, signal), /MISMATCHED_RESPONSE_SCOPE/);
+  const filteredQuery = { ...feedbackQ, status: "closed" as const };
+  assert.equal(new URLSearchParams(feedbackListQueryString(filteredQuery)).get("status"), "closed");
+  globalThis.fetch = async () => Response.json(feedback);
+  await assert.rejects(
+    () => clients.readFeedbackPage(token, filteredQuery, signal),
+    /MISMATCHED_RESPONSE_SCOPE/,
+  );
+  globalThis.fetch = async () => Response.json({ ...feedback, applied_status: "reviewed" });
+  await assert.rejects(
+    () => clients.readFeedbackPage(token, filteredQuery, signal),
+    /MISMATCHED_RESPONSE_SCOPE/,
+  );
+  globalThis.fetch = async () => Response.json({ ...feedback, applied_status: "closed" });
+  assert.equal((await clients.readFeedbackPage(token, filteredQuery, signal)).applied_status, "closed");
   globalThis.fetch = async () => Response.json({ ...feedback, limit: 100 });
   await assert.rejects(
     () => clients.readFeedbackPage(token, feedbackQ, signal),

@@ -52,13 +52,20 @@ import {
   feedbackListQueryString,
   surveyContactsQueryString,
   revenueOrdersQueryString,
+  revenueCalendarRange,
   rangeQuery,
+  vietnamOffsetMs,
+  type AdminBucket,
   type AdminRangePreset,
+  type RevenueRangePreset,
+  type RevenueCalendarDates,
+  type AdminRangeQuery,
   type AdminPagedQuery,
   type FeedbackListQuery,
   type SurveyContactsQuery,
   type RevenueOrdersQuery,
 } from "./query";
+import { paidTimeBasisAvailable, type RevenueTimeBasis } from "./revenueTimeBasis";
 import {
   AdminNavigation,
   capabilityGatedViews,
@@ -445,7 +452,14 @@ export function PlatformAdminDashboard() {
     const initial = rangeQuery("day");
     return { from: initial.from, to: initial.to };
   });
-  const [v2Range, setV2Range] = useState(() => rangeQuery("day"));
+  const [v2Base, setV2Base] = useState(() => rangeQuery("day"));
+  // The time series are grouped by day, week or month; each period starts with its natural grouping
+  // and the person can change it (the API groups in Vietnam time).
+  const [bucketChoice, setBucketChoice] = useState<AdminBucket | null>(null);
+  const v2Range = bucketChoice ? { ...v2Base, bucket: bucketChoice } : v2Base;
+  // The operational sources only answer up to 31 days: a longer period is read as the last 31 days there.
+  const operationalPresetOf = (preset: AdminRangePreset): AdminRangePreset =>
+    preset === "12m" || preset === "year" ? "31d" : preset;
   const [offset, setOffset] = useState(0);
   const [tab, setTab] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -487,6 +501,12 @@ export function PlatformAdminDashboard() {
     setUserOffset(0);
   }
   const [feedbackOffset, setFeedbackOffset] = useState(0);
+  const [revenuePlanFilter, setRevenuePlanFilter] =
+    useState<Required<Pick<RevenueOrdersQuery, "plan_code" | "product_kind">>>();
+  function changeRevenuePlanFilter(filter: typeof revenuePlanFilter) {
+    setRevenuePlanFilter(filter);
+    setRevenueOrdersOffset(0);
+  }
   const [revenueOrdersOffset, setRevenueOrdersOffset] = useState(0);
   const [revenueOrdersFilters, setRevenueOrdersFilters] = useState<
     Pick<RevenueOrdersQuery, "order_status" | "credit_grant">
@@ -495,8 +515,14 @@ export function PlatformAdminDashboard() {
     setRevenueOrdersFilters(filters);
     setRevenueOrdersOffset(0);
   }
+  const [revenueOrdersBasisChoice, setRevenueOrdersBasisChoice] =
+    useState<RevenueTimeBasis>("created_at");
+  function changeRevenueOrdersBasis(basis: RevenueTimeBasis) {
+    setRevenueOrdersBasisChoice(basis);
+    setRevenueOrdersOffset(0);
+  }
   const [feedbackFilters, setFeedbackFilters] = useState<
-    Pick<FeedbackListQuery, "category" | "rating" | "follow_up">
+    Pick<FeedbackListQuery, "category" | "rating" | "follow_up" | "status">
   >({});
   function changeFeedbackFilters(filters: typeof feedbackFilters) {
     setFeedbackFilters(filters);
@@ -519,13 +545,66 @@ export function PlatformAdminDashboard() {
     setRevenueOrdersOffset(0);
     setSurveyOffset(0);
   }
+  const [quarterRange, setQuarterRange] = useState<ReturnType<typeof rangeQuery> | null>(null);
+  const [customRange, setCustomRange] = useState<{
+    dates: RevenueCalendarDates;
+    query: AdminRangeQuery;
+  } | null>(null);
+  const [customDraft, setCustomDraft] = useState<RevenueCalendarDates | null>(null);
+  const [customError, setCustomError] = useState("");
+  const activeQuarterRange = activeView === "revenue" ? quarterRange : null;
+  const activeCustomRange = activeView === "revenue" ? customRange : null;
+  const revenueRange = activeQuarterRange ?? activeCustomRange?.query ?? v2Range;
+
+  function changeRangePreset(preset: RevenueRangePreset | "custom") {
+    if (preset === "custom") {
+      setCustomError("");
+      setCustomDraft(customRange?.dates ?? { start: "", end: "" });
+      return;
+    }
+    if (activeView === "revenue") {
+      setCustomError("");
+      setCustomDraft(null);
+      setCustomRange(null);
+    }
+    if (preset === "quarter") {
+      setQuarterRange(rangeQuery("quarter"));
+      setRevenueOrdersOffset(0);
+      return;
+    }
+    setQuarterRange(null);
+    applyRangePreset(preset);
+  }
+
+  function applyCustomRevenueRange() {
+    if (!customDraft) return;
+    const query = revenueCalendarRange(customDraft, revenueRange.bucket);
+    if (typeof query === "string") {
+      setCustomError(query);
+      return;
+    }
+    setCustomError("");
+    setQuarterRange(null);
+    setCustomRange({ dates: customDraft, query });
+    setRevenueOrdersOffset(0);
+  }
+
+  function changeBucket(bucket: AdminBucket) {
+    if (activeQuarterRange) setQuarterRange({ ...activeQuarterRange, bucket });
+    else if (activeCustomRange) {
+      setCustomRange({ ...activeCustomRange, query: { ...activeCustomRange.query, bucket } });
+      setRevenueOrdersOffset(0);
+    } else setBucketChoice(bucket);
+  }
+
   function applyRangePreset(preset: AdminRangePreset) {
     const now = new Date();
     const nextV2 = rangeQuery(preset, now);
-    const operationalPreset: AdminRangePreset = preset === "12m" ? "31d" : preset;
+    const operationalPreset = operationalPresetOf(preset);
     const nextOperational = rangeQuery(operationalPreset, now);
     setRangePreset(preset);
-    setV2Range(nextV2);
+    setV2Base(nextV2);
+    setBucketChoice(null);
     setWindowRange({ from: nextOperational.from, to: nextOperational.to });
     resetScopedOffsets();
   }
@@ -536,7 +615,8 @@ export function PlatformAdminDashboard() {
   }
   function changeAdminView(view: AdminViewID) {
     setActiveView(view);
-    if (operationalView(view) && rangePreset === "12m") applyRangePreset("31d");
+    if (operationalView(view) && operationalPresetOf(rangePreset) !== rangePreset)
+      applyRangePreset("31d");
     else resetScopedOffsets();
     window.requestAnimationFrame(() => adminContentRef.current?.focus());
   }
@@ -593,32 +673,42 @@ export function PlatformAdminDashboard() {
     enabled: authorized && ["overview", "users", "survey"].includes(activeView),
     load: (signal) => readAdminOverview(token, v2Paged, signal),
   });
+  const revenueKey = `${revenueRange.from}|${revenueRange.to}|${revenueRange.bucket}|${revision}`;
+  const revenuePeriodPreset = activeView === "revenue" && customDraft
+    ? "custom"
+    : activeQuarterRange ? "quarter" : rangePreset;
   const revenueState = useAdminQuery({
     token,
-    key: `revenue|${v2Key}`,
+    key: `revenue|${revenueKey}`,
     enabled: authorized && (activeView === "overview" || activeView === "revenue"),
-    load: (signal) => readAdminRevenue(token, v2Paged, signal),
+    load: (signal) => readAdminRevenue(token, { ...revenueRange, limit: 25, offset: 0 }, signal),
   });
-  const revenueOrdersQuery = {
-    ...v2Range,
-    ...revenueOrdersFilters,
+  const paidTimeAvailable = paidTimeBasisAvailable(import.meta.env, Boolean(mock));
+  // Without a confirmed API the choice is ignored, so the list can never claim to be the paid cohort.
+  const revenueOrdersBasis: RevenueTimeBasis = paidTimeAvailable
+    ? (revenuePlanFilter ? "paid_at" : revenueOrdersBasisChoice)
+    : "created_at";
+  const revenueOrdersQuery: RevenueOrdersQuery = {
+    ...revenueRange,
+    ...(revenuePlanFilter && paidTimeAvailable ? revenuePlanFilter : revenueOrdersFilters),
+    time_basis: revenueOrdersBasis,
     limit: 25,
     offset: revenueOrdersOffset,
   };
   const revenueOrdersState = useAdminQuery({
     token,
-    key: `revenue-orders|${v2Key}|${revenueOrdersQueryString(revenueOrdersQuery)}`,
+    key: `revenue-orders|${revision}|${revenueOrdersQueryString(revenueOrdersQuery)}`,
     enabled: authorized && activeView === "revenue",
     load: (signal) => readAdminRevenueOrders(token, revenueOrdersQuery, signal),
   });
   const revenuePlansState = useAdminQuery({
     token,
-    key: `revenue-plans|${v2Key}`,
+    key: `revenue-plans|${revenueKey}`,
     enabled: authorized && activeView === "revenue",
     load: (signal) =>
       mock
-        ? mockData.readRevenueByPlan(token, v2Range)
-        : realReadRevenueByPlan(token, v2Range, signal),
+        ? mockData.readRevenueByPlan(token, revenueRange)
+        : realReadRevenueByPlan(token, revenueRange, signal),
   });
   const mediaOrdersApi = useMemo(
     () => (mock ? createMockMediaOrdersApi() : createMediaOrdersApi(token)),
@@ -800,10 +890,27 @@ export function PlatformAdminDashboard() {
 
   function refresh() {
     const now = new Date();
+    if (activeQuarterRange) {
+      setQuarterRange({ ...rangeQuery("quarter", now), bucket: activeQuarterRange.bucket });
+      setRevenueOrdersOffset(0);
+      setRevision((value) => value + 1);
+      return;
+    }
+    if (activeCustomRange) {
+      const query = revenueCalendarRange(activeCustomRange.dates, activeCustomRange.query.bucket, now);
+      if (typeof query === "string") {
+        setCustomError(query);
+        return;
+      }
+      setCustomRange({ ...activeCustomRange, query });
+      setRevenueOrdersOffset(0);
+      setRevision((value) => value + 1);
+      return;
+    }
     const nextV2 = rangeQuery(rangePreset, now);
-    const operationalPreset: AdminRangePreset = rangePreset === "12m" ? "31d" : rangePreset;
+    const operationalPreset = operationalPresetOf(rangePreset);
     const nextOperational = rangeQuery(operationalPreset, now);
-    setV2Range(nextV2);
+    setV2Base(nextV2);
     setWindowRange({ from: nextOperational.from, to: nextOperational.to });
     setRevision((value) => value + 1);
   }
@@ -1031,22 +1138,95 @@ export function PlatformAdminDashboard() {
           <label>
             Khoảng thời gian
             <select
-              value={rangePreset}
-              onChange={(event) => applyRangePreset(event.target.value as AdminRangePreset)}
+              value={revenuePeriodPreset}
+              onChange={(event) => changeRangePreset(event.target.value as RevenueRangePreset | "custom")}
             >
-              <option value="day">24 giờ qua</option>
-              <option value="7d">7 ngày qua</option>
-              <option value="31d">31 ngày qua</option>
-              <option value="12m" disabled={operationalView(activeView)}>
-                12 tháng qua
-              </option>
+              <optgroup label="Tính lùi từ bây giờ">
+                <option value="day">24 giờ qua</option>
+                <option value="7d">7 ngày qua</option>
+                <option value="31d">31 ngày qua</option>
+                <option value="12m" disabled={operationalView(activeView)}>
+                  12 tháng qua
+                </option>
+              </optgroup>
+              <optgroup label="Theo lịch (giờ Việt Nam)">
+                <option value="today">Hôm nay</option>
+                <option value="week">Tuần này (từ thứ Hai)</option>
+                <option value="month">Tháng này</option>
+                {activeView === "revenue" ? <option value="quarter">Quý này</option> : null}
+                {activeView === "revenue" ? <option value="custom">Tùy chọn ngày</option> : null}
+                <option value="year" disabled={operationalView(activeView)}>
+                  Năm nay
+                </option>
+              </optgroup>
             </select>
           </label>
+          <label>
+            Nhóm theo
+            <select
+              value={revenueRange.bucket}
+              aria-describedby="admin-bucket-help"
+              onChange={(event) => changeBucket(event.target.value as AdminBucket)}
+            >
+              <option value="day">Ngày</option>
+              <option value="week">Tuần</option>
+              <option value="month">Tháng</option>
+              <option value="year">Năm</option>
+            </select>
+          </label>
+          <p className="platform-admin__explanation" id="admin-bucket-help">
+            Mỗi cột tính theo lịch giờ Việt Nam; cột đầu và cột cuối có thể chỉ là một phần của
+            ngày, tuần, tháng hoặc năm. Chỉ đọc tối đa 366 ngày một lần, nên chưa so sánh nhiều năm.
+          </p>
           <button type="button" className="platform-admin__ghost" onClick={refresh}>
             <RefreshCw aria-hidden="true" size={16} />
             Tải lại dữ liệu
           </button>
         </div>
+        {activeView === "revenue" && customDraft ? (
+          <div className="platform-admin__revenue-period">
+            <form
+              className="platform-admin__filters"
+              aria-label="Khoảng ngày doanh thu"
+              aria-describedby="admin-revenue-period-help"
+              noValidate
+              onSubmit={(event) => {
+                event.preventDefault();
+                applyCustomRevenueRange();
+              }}
+            >
+              {(["start", "end"] as const).map((field) => (
+                <label key={field}>
+                  {field === "start" ? "Từ ngày" : "Đến hết ngày"}
+                  <input
+                    type="date"
+                    lang="vi"
+                    required
+                    min="0001-01-01"
+                    max={new Date(Date.now() + vietnamOffsetMs).toISOString().slice(0, 10)}
+                    value={customDraft[field]}
+                    aria-invalid={Boolean(customError)}
+                    aria-describedby={customError ? "admin-revenue-period-error" : undefined}
+                    onChange={(event) => {
+                      setCustomDraft({ ...customDraft, [field]: event.target.value });
+                      setCustomError("");
+                    }}
+                  />
+                </label>
+              ))}
+              <button type="submit" className="platform-admin__primary">Áp dụng</button>
+            </form>
+            <p id="admin-revenue-period-help" className="platform-admin__explanation">
+              Chọn tối đa 366 ngày theo giờ Việt Nam. Dữ liệu hôm nay tính đến thời điểm áp dụng hoặc tải lại.
+            </p>
+            <p role="status" className="platform-admin__explanation">
+              {activeCustomRange
+                ? `Đang xem từ ${activeCustomRange.dates.start.split("-").reverse().join("/")} đến hết ngày ${activeCustomRange.dates.end.split("-").reverse().join("/")}.`
+                : "Dữ liệu vẫn hiển thị theo khoảng trước đó cho đến khi áp dụng."}
+            </p>
+            {customError ? <p id="admin-revenue-period-error" role="alert">{customError}</p> : null}
+          </div>
+        ) : null}
       </div>
       <AdminNavigation
         active={activeView}
@@ -1096,7 +1276,7 @@ export function PlatformAdminDashboard() {
                 aria-labelledby="admin-legacy-title"
               >
                 <h2 id="admin-legacy-title">Chi tiết vận hành</h2>
-                {rangePreset === "12m" ? (
+                {operationalPresetOf(rangePreset) !== rangePreset ? (
                   <p className="platform-admin__explanation">
                     Chi tiết vận hành bên dưới dùng 31 ngày gần nhất để giữ đúng giới hạn nguồn dữ
                     liệu vận hành.
@@ -1461,9 +1641,15 @@ export function PlatformAdminDashboard() {
               orderCommands={orderCommandsApi}
               onOrdersChanged={refresh}
               plans={revenuePlansState}
+              planFilter={paidTimeAvailable ? revenuePlanFilter : undefined}
+              onPlanFilterChange={paidTimeAvailable ? changeRevenuePlanFilter : undefined}
               orderFilters={revenueOrdersFilters}
               onOrderFiltersChange={changeRevenueOrdersFilters}
               onOrderPageChange={setRevenueOrdersOffset}
+              orderTimeBasis={revenueOrdersBasis}
+              paidTimeAvailable={paidTimeAvailable}
+              onOrderTimeBasisChange={changeRevenueOrdersBasis}
+              onRetry={refresh}
             />
           ) : null}
           {activeView === "media-orders" ? (

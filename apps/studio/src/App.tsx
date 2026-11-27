@@ -289,6 +289,9 @@ function MerchantApp() {
       "live-studio"
     );
   });
+  // Opened from a session (the add-product shortcut or its product link): the products tab can take
+  // the person straight back to that session. A visit from the menu carries none of this.
+  const [productsEntry, setProductsEntry] = useState<{ add: boolean } | null>(null);
   const moduleRef = useRef(activeModule);
   const setActiveModule = useCallback((next: BackendModuleKey, replace = false) => {
     if (moduleRef.current !== next) {
@@ -299,6 +302,9 @@ function MerchantApp() {
     moduleRef.current = next;
     setActiveModuleState(next);
   }, []);
+  useEffect(() => {
+    if (activeModule !== "products") setProductsEntry(null);
+  }, [activeModule]);
   useEffect(() => {
     // The entry hint chooses the first tab; subsequent navigation is owned by history state.
     const entryURL = new URL(window.location.href);
@@ -1812,7 +1818,10 @@ function MerchantApp() {
               onOpenModeration={() => setActiveModule("moderation")}
               onOpenPlatforms={() => setActiveModule("platform")}
               onOpenHosts={() => setActiveModule("ai-host")}
-              onOpenProducts={() => setActiveModule("products")}
+              onOpenProducts={(intent) => {
+                setProductsEntry({ add: intent === "add" });
+                setActiveModule("products");
+              }}
               onConnectPlatform={(platform) => void connectPlatform(platform)}
               onCreateDestination={(input) => void createBroadcastDestination(input)}
               onDeleteDestination={(id) => void deleteBroadcastDestination(id)}
@@ -1834,6 +1843,8 @@ function MerchantApp() {
             selectedSessionID={streams.length > 0 ? selectedStream.id : ""}
             onSelectSession={setSelectedStreamID}
             canManage={capabilities.has("product.manage")}
+            startWithNewProduct={productsEntry?.add === true}
+            onBackToSession={productsEntry ? () => setActiveModule("live-studio") : undefined}
           />
         );
       case "media-orders":

@@ -4,10 +4,13 @@ import grahamPortrait from "../../../assets/liveavatar-graham-black-suit.webp";
 import type { AIHost, AIHostConfig, AvatarCatalogItem, TTSVoiceList } from "../../types";
 import {
   castHasDistinctAvatars,
+  continueBlockedReason,
   takenByOthers,
   voiceOptions,
-  defaultVoiceLabel,
   needsVoiceQuestion,
+  suggestedVoiceName,
+  voiceInUseLabel,
+  voiceSummaryLabel,
   type AvatarChoices,
 } from "../../features/avatar-picker/logic";
 import { previewLine } from "../../features/avatar-picker/voicePreview";
@@ -72,6 +75,18 @@ export function StudioKolStep({
     if (selectedIDs.includes(hostID)) return;
     onChange([hostID]);
   }
+
+  const blockedReason = continueBlockedReason({
+    canOperate,
+    busy,
+    hostCount: hosts.length,
+    readyHostCount: hosts.filter((host) =>
+      configs.some((config) => config.ai_host_id === host.id && config.status === "active"),
+    ).length,
+    selectedCount: selectedIDs.length,
+    catalogReady: avatarCatalogStatus === "ready" && avatarCatalog.some((item) => item.eligible),
+    allHaveDistinctAvatar: castHasDistinctAvatars(selectedIDs, avatarChoices),
+  });
 
   return (
     <section className="studio-step-surface studio-kol-step" aria-labelledby="studio-kol-title">
@@ -173,8 +188,6 @@ export function StudioKolStep({
           });
           const known = avatarCatalog.find((item) => item.id === chosen?.avatar_catalog_id);
           const voices = ttsVoices.available ? ttsVoices.voices : [];
-          const voiceLabel = (id: string) =>
-            id ? (voices.find((voice) => voice.id === id)?.name ?? id) : defaultVoiceLabel;
           const pendingItem = pending?.hostID === hostID ? pending.item : null;
           // Changing the look keeps a voice the shop chose on purpose unless the shop says otherwise.
           function pickAvatar(item: AvatarCatalogItem) {
@@ -226,7 +239,8 @@ export function StudioKolStep({
               </div>
               {known && chosen && (
                 <p className="studio-host-oneline">
-                  {host.name} · Diện mạo {known.display_name} · Giọng {voiceLabel(chosen.voice_id)}
+                  {host.name} · Diện mạo {known.display_name} ·{" "}
+                  {voiceSummaryLabel(chosen.voice_id, voices, known.suggested_voice_id)}
                 </p>
               )}
               {!known && chosen && (
@@ -241,6 +255,7 @@ export function StudioKolStep({
                   idPrefix={`studio-avatar-${hostID}`}
                   label={`Diện mạo của ${host.name}`}
                   items={items}
+                  voices={voices}
                   byokAllowed={byokAllowed}
                   value={chosen?.avatar_catalog_id ?? ""}
                   disabled={!canOperate || busy}
@@ -254,8 +269,9 @@ export function StudioKolStep({
                   aria-label="Giọng nói khi đổi diện mạo"
                 >
                   <p>
-                    Diện mạo {pendingItem.display_name} gợi ý giọng {pendingItem.suggested_voice_id}
-                    .
+                    {suggestedVoiceName(pendingItem.suggested_voice_id, voices)
+                      ? `Diện mạo ${pendingItem.display_name} gợi ý giọng ${suggestedVoiceName(pendingItem.suggested_voice_id, voices)}.`
+                      : `Diện mạo ${pendingItem.display_name} có giọng gợi ý riêng.`}
                   </p>
                   <button
                     type="button"
@@ -304,13 +320,17 @@ export function StudioKolStep({
                           onPreview={onPreviewVoice}
                         />
                       )}
-                      {known?.suggested_voice_id && (
-                        <small>Giọng gợi ý: {known.suggested_voice_id}</small>
+                      {suggestedVoiceName(known?.suggested_voice_id, voices) && (
+                        <small>
+                          Giọng gợi ý: {suggestedVoiceName(known?.suggested_voice_id, voices)}
+                        </small>
                       )}
                     </>
                   ) : (
                     <>
-                      <p>Giọng sẽ dùng: {chosen.voice_id || defaultVoiceLabel}</p>
+                      <p>
+                        Giọng sẽ dùng: {voiceInUseLabel(chosen.voice_id, known?.suggested_voice_id)}
+                      </p>
                       <small role="status">Danh sách giọng chưa tải được</small>
                     </>
                   )}
@@ -333,11 +353,17 @@ export function StudioKolStep({
             Phiên này sẽ do người dẫn đang chọn dẫn. Bạn có thể đổi người dẫn hoặc diện mạo khi
             phiên còn chỉnh sửa được.
           </p>
+          {blockedReason && (
+            <p id="studio-kol-blocked" className="studio-step-footer-reason" role="status">
+              {blockedReason}
+            </p>
+          )}
         </div>
         <button
           type="button"
           className="studio-primary-button"
           onClick={onContinue}
+          aria-describedby={blockedReason ? "studio-kol-blocked" : undefined}
           disabled={
             !canOperate ||
             selectedIDs.length === 0 ||

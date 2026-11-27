@@ -505,7 +505,7 @@ function AddConnectionForm(props: {
           {secretLabel(chosen)} (chỉ nhập một lần)
           <input
             type="password"
-            autoComplete="off"
+            autoComplete="new-password"
             autoCapitalize="off"
             spellCheck={false}
             maxLength={256}

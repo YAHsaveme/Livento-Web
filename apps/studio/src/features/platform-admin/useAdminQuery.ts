@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { adminFailureOf, type AdminFailure } from "./adminFailure.ts";
 
 export type AdminQueryKind =
   "idle" | "loading" | "ready" | "forbidden" | "disabled" | "unavailable";
 export type AdminQueryState<T> =
-  | { key: string; kind: "idle" | "loading" | "forbidden" | "disabled" | "unavailable" }
+  | { key: string; kind: "idle" | "loading" | "forbidden" | "disabled" }
+  // Why a read failed (see adminFailure): absent when the state was not produced by a failed read.
+  | { key: string; kind: "unavailable"; failure?: AdminFailure }
   | { key: string; kind: "ready"; data: T };
 
 type Loader<T> = (signal: AbortSignal) => Promise<T>;
@@ -35,8 +38,11 @@ export function createAdminRequestCoordinator<T>(sink: StateSink<T>) {
           if (!controller.signal.aborted && mine === generation) sink({ key, kind: "ready", data });
         })
         .catch((error: unknown) => {
-          if (!controller.signal.aborted && mine === generation)
-            sink({ key, kind: failureKind(error) });
+          if (controller.signal.aborted || mine !== generation) return;
+          const kind = failureKind(error);
+          sink(
+            kind === "unavailable" ? { key, kind, failure: adminFailureOf(error) } : { key, kind },
+          );
         });
       return () => {
         controller.abort();

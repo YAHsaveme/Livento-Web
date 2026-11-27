@@ -9,7 +9,8 @@ import {
   type OrderPatch,
 } from "../orderCommandsContracts";
 import { OrderCommandDialog, type OrderCommandKind } from "./OrderCommandDialog";
-import type { RevenueOrdersQuery } from "../query";
+import type { RevenueOrdersQuery, RevenuePlanFilter } from "../query";
+import type { RevenueTimeBasis } from "../revenueTimeBasis";
 import type { AdminQueryState } from "../useAdminQuery";
 import { AdminState } from "../components/AdminState";
 import { DataTable } from "../components/DataTable";
@@ -41,31 +42,60 @@ const vietnamTime = (value: string | null) =>
     ? new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })
     : "Chưa thanh toán";
 
+const windowText = (window: { from: string; to: string }) =>
+  `Từ ${vietnamTime(window.from)} đến trước ${vietnamTime(window.to)} (giờ Việt Nam)`;
+
 type Filters = Pick<RevenueOrdersQuery, "order_status" | "credit_grant">;
 export function RevenueOrdersPanel({
   state: liveState,
+  planFilter,
+  onClearPlanFilter,
   filters,
   onFiltersChange,
   onPageChange,
+  timeBasis = "created_at",
+  paidTimeAvailable = false,
+  onTimeBasisChange,
   orderCommands,
   onOrdersChanged,
+  onRetry,
 }: {
   state: AdminQueryState<AdminRevenueOrdersV2>;
+  planFilter?: RevenuePlanFilter;
+  onClearPlanFilter?: () => void;
   filters: Filters;
   onFiltersChange: (filters: Filters) => void;
   onPageChange: (offset: number) => void;
+  /** Which timestamp the list is windowed by; the revenue figures above count by paid time. */
+  timeBasis?: RevenueTimeBasis;
+  /** False until the API is confirmed to apply the paid-time basis. */
+  paidTimeAvailable?: boolean;
+  onTimeBasisChange?: (basis: RevenueTimeBasis) => void;
   /** Cancel / refund commands; without it the list is read-only. */
   orderCommands?: OrderCommandsApi;
   /** Called after a command changed an order, so the list reloads from the server. */
   onOrdersChanged?: () => void;
+  /** Reads the list again after a failure. */
+  onRetry?: () => void;
 }) {
   // Keep the last loaded page on screen while a reload runs (the dialogs and row actions depend on it).
-  const lastData = useRef<AdminRevenueOrdersV2 | null>(null);
-  if (liveState.kind === "ready") lastData.current = liveState.data;
+  // Rows from the other basis are never kept: they would sit under the wrong date explanation.
+  const planScope = JSON.stringify([planFilter?.plan_code, planFilter?.product_kind]);
+  const lastData = useRef<{
+    data: AdminRevenueOrdersV2;
+    timeBasis: RevenueTimeBasis;
+    planScope: string;
+  } | null>(null);
+  if (liveState.kind === "ready") lastData.current = { data: liveState.data, timeBasis, planScope };
   const state: AdminQueryState<AdminRevenueOrdersV2> =
-    liveState.kind === "loading" && lastData.current
-      ? { key: liveState.key, kind: "ready", data: lastData.current }
+    liveState.kind === "loading" &&
+    !planFilter &&
+    lastData.current &&
+    lastData.current.timeBasis === timeBasis &&
+    lastData.current.planScope === planScope
+      ? { key: liveState.key, kind: "ready", data: lastData.current.data }
       : liveState;
+  const paidBasis = timeBasis === "paid_at";
   // Rows changed by a command stay consistent until the next page of data arrives.
   const [patched, setPatched] = useState<{
     base: AdminRevenueOrdersV2 | null;
@@ -104,12 +134,59 @@ export function RevenueOrdersPanel({
       <h3 id="admin-revenue-orders-title" ref={titleRef} tabIndex={-1}>
         Giao dịch gần đây
       </h3>
-      <p>Đơn được tạo trong khoảng thời gian đã chọn; email khách hàng luôn ở dạng đã che.</p>
+      {planFilter ? (
+        <p>
+          <code>{planFilter.plan_code}</code> · {planFilter.product_kind === "plan" ? "Gói" : "Nạp thêm"}{" "}
+          <button type="button" onClick={() => {
+            onClearPlanFilter?.();
+            titleRef.current?.focus();
+          }}>
+            Bỏ lọc theo gói
+          </button>
+        </p>
+      ) : null}
+      <fieldset
+        className="platform-admin__filters"
+        aria-describedby="admin-revenue-basis-note"
+        disabled={Boolean(planFilter)}
+      >
+        <legend>Lọc theo</legend>
+        <label>
+          <input
+            type="radio"
+            name="admin-revenue-orders-basis"
+            checked={!paidBasis}
+            onChange={() => onTimeBasisChange?.("created_at")}
+          />{" "}
+          Ngày tạo đơn
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="admin-revenue-orders-basis"
+            checked={paidBasis}
+            disabled={!paidTimeAvailable}
+            onChange={() => onTimeBasisChange?.("paid_at")}
+          />{" "}
+          Ngày thanh toán
+        </label>
+      </fieldset>
+      <p id="admin-revenue-basis-note" className="platform-admin__explanation">
+        {paidBasis
+          ? "Danh sách này lọc theo ngày thanh toán và chỉ gồm đơn đã thanh toán, cùng cách tính với doanh thu và biểu đồ ở trên. Đơn tạo trước kỳ nhưng thanh toán trong kỳ có ở đây; đơn chưa thanh toán thì không."
+          : "Danh sách này lọc theo ngày tạo đơn, còn doanh thu và biểu đồ ở trên tính theo ngày thanh toán. Một đơn tạo trước kỳ nhưng thanh toán trong kỳ có trong doanh thu mà không có ở đây, nên không cộng danh sách này để đối chiếu với biểu đồ."}
+        {paidTimeAvailable
+          ? ""
+          : " Chưa bật xem theo ngày thanh toán: máy chủ chưa được xác nhận hỗ trợ, nên chưa thể đối chiếu danh sách với doanh thu."}
+        {" Email khách hàng luôn ở dạng đã che."}
+      </p>
+      {state.kind === "ready" ? <p>{windowText(state.data.window)}</p> : null}
       <div className="platform-admin__filters">
         <label>
           Trạng thái đơn
           <select
-            value={filters.order_status ?? ""}
+            value={paidBasis ? "paid" : (filters.order_status ?? "")}
+            disabled={paidBasis || Boolean(planFilter)}
             onChange={(event) =>
               onFiltersChange({
                 ...filters,
@@ -129,6 +206,7 @@ export function RevenueOrdersPanel({
           Trạng thái cộng phút và lượt
           <select
             value={filters.credit_grant ?? ""}
+            disabled={Boolean(planFilter)}
             onChange={(event) =>
               onFiltersChange({
                 ...filters,
@@ -148,6 +226,7 @@ export function RevenueOrdersPanel({
           type="button"
           className="platform-admin__ghost"
           aria-pressed={failedGrantSelected}
+          disabled={Boolean(planFilter)}
           onClick={() =>
             onFiltersChange(
               failedGrantSelected
@@ -160,29 +239,44 @@ export function RevenueOrdersPanel({
         </button>
       </div>
       {state.kind !== "ready" ? (
-        <AdminState kind={state.kind === "idle" ? "loading" : state.kind} />
+        <AdminState
+          kind={state.kind === "idle" ? "loading" : state.kind}
+          failure={state.kind === "unavailable" ? state.failure : undefined}
+          label="danh sách giao dịch"
+          onRetry={onRetry}
+        />
       ) : (
         <>
-          <p>Tổng đơn phù hợp: {state.data.total}</p>
+          <p aria-live="polite">
+            {paidBasis ? "Tổng đơn đã thanh toán trong kỳ" : "Tổng đơn phù hợp"}: {state.data.total}
+          </p>
           <DataTable
             caption="Giao dịch thanh toán gần đây"
             label="Bảng giao dịch thanh toán gần đây"
             rows={applyPatches(state.data.items, patches)}
             rowKey={(row) => row.order_id}
             columns={[
-              {
-                key: "created",
-                label: "Tạo đơn (giờ Việt Nam)",
-                render: (row) => vietnamTime(row.created_at),
-              },
+              paidBasis
+                ? {
+                    key: "paid",
+                    label: "Thanh toán (giờ Việt Nam)",
+                    render: (row) => vietnamTime(row.paid_at),
+                  }
+                : {
+                    key: "created",
+                    label: "Tạo đơn (giờ Việt Nam)",
+                    render: (row) => vietnamTime(row.created_at),
+                  },
               {
                 key: "payment",
-                label: "Thanh toán / đơn",
+                label: paidBasis ? "Đơn / ngày tạo" : "Thanh toán / đơn",
                 render: (row) => (
                   <span className="platform-admin__wrap-text">
                     {orderStatuses[row.status]} · {vnd(row.amount_vnd)}
                     <br />
-                    {vietnamTime(row.paid_at)}
+                    {paidBasis
+                      ? `Tạo đơn: ${vietnamTime(row.created_at)}`
+                      : vietnamTime(row.paid_at)}
                     {refundText(row) ? (
                       <>
                         <br />

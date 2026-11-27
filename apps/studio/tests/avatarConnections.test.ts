@@ -309,10 +309,13 @@ const featureSources = [
   read("../src/api/avatarConnections.ts"),
 ];
 
-test("panel: key input is a password field, no autofill, never rendered back", () => {
+// Markup contract only. Real browser behaviour is exercised by tools/test-avatar-autofill.cjs, and
+// neither proves what a given password manager does: Chrome ignores autocomplete="off" on password
+// fields, so "new-password" is the standard way to say "do not fill a saved login here".
+test("panel: key input is a password field, new-password autocomplete, never rendered back", () => {
   assert.match(
     panel,
-    /<input\s+type="password"\s+autoComplete="off"[\s\S]{0,300}value=\{form\.apiKey\}/,
+    /<input\s+type="password"\s+autoComplete="new-password"[\s\S]{0,300}value=\{form\.apiKey\}/,
   );
   assert.ok(!/\{\s*form\.apiKey\s*\}\s*<\//.test(panel)); // never printed as text
   assert.match(panel, /setForm\(prepared\.rest\); \/\/ the key is gone from state/);

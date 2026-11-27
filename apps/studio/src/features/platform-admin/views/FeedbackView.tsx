@@ -28,7 +28,7 @@ const stateText = {
   forbidden: { title: "Bạn không có quyền xem.", detail: "" },
   unavailable: { title: "Không tải được danh sách", detail: "" },
 };
-type FeedbackFilters = Pick<FeedbackListQuery, "category" | "rating" | "follow_up">;
+type FeedbackFilters = Pick<FeedbackListQuery, "category" | "rating" | "follow_up" | "status">;
 export function FeedbackView({
   summary,
   page,
@@ -44,8 +44,6 @@ export function FeedbackView({
   onPageChange: (offset: number) => void;
   onRetry?: () => void;
 }) {
-  // The list API has no status filter yet: this filters the page on screen, and says so.
-  const [status, setStatus] = useState("");
   const [openId, setOpenId] = useState("");
   return (
     <section className="platform-admin__business-data" aria-labelledby="admin-feedback-title">
@@ -172,8 +170,13 @@ export function FeedbackView({
           </select>
         </label>
         <label>
-          Trạng thái (trang này)
-          <select value={status} onChange={(event) => setStatus(event.target.value)}>
+          Trạng thái
+          <select
+            value={filters.status ?? ""}
+            onChange={(event) =>
+              onFiltersChange({ ...filters, status: event.target.value as FeedbackFilters["status"] })
+            }
+          >
             <option value="">Tất cả</option>
             <option value="new">Mới</option>
             <option value="reviewed">Đã xem</option>
@@ -193,7 +196,6 @@ export function FeedbackView({
         <>
           <FeedbackList
             data={page.data}
-            status={status}
             filtered={Object.values(filters).some((value) => value !== undefined && value !== "")}
             openId={openId}
             setOpenId={setOpenId}
@@ -207,22 +209,18 @@ export function FeedbackView({
 
 function FeedbackList({
   data,
-  status,
   filtered,
   openId,
   setOpenId,
   onPageChange,
 }: {
   data: FeedbackPageV2;
-  status: string;
   filtered: boolean;
   openId: string;
   setOpenId: (id: string) => void;
   onPageChange: (offset: number) => void;
 }) {
-  const items = data.items.filter(
-    (row) => !status || (row.status === "resolved" ? "closed" : row.status) === status,
-  );
+  const items = data.items;
   const open = items.find((row) => row.id === openId);
   return (
     <>
@@ -337,7 +335,7 @@ function FeedbackList({
       ) : null}
       {!items.length ? (
         <p role="status">
-          {data.items.length || filtered ? "Không có góp ý phù hợp." : "Chưa có góp ý."}
+          {filtered ? "Không có góp ý phù hợp." : "Chưa có góp ý."}
         </p>
       ) : null}
       <nav className="platform-admin__pagination" aria-label="Phân trang góp ý">

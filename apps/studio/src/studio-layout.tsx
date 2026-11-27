@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import {
   Room,
@@ -25,9 +25,13 @@ import { attachTrackElement, detachTrackElements } from "./layoutTrackElements";
 import { MANIFEST_POLL_MS, mergePolledManifest } from "./layoutManifestPoll";
 import { StageCanvas, type StageItem } from "./studio/StageCanvas";
 import {
+  cropCss,
+  fitCss,
+  parseFrameFit,
   parseOverlayKind,
   parseStageObject,
   stageZ,
+  type FrameFit,
   type StageObject,
   type StageOverlayKind,
 } from "./studio/stageLayout";
@@ -58,6 +62,8 @@ type LayoutAsset = {
     fade_ms?: number;
     // Placed overlay/sticker/image; absent = full-frame object-fit contain as before.
     layout?: StageObject & { kind?: StageOverlayKind };
+    // Framing of a full-frame background/overlay; absent = cover (background) / contain (overlay).
+    fit?: FrameFit;
   };
 };
 
@@ -372,7 +378,12 @@ function StudioOutput() {
     <main className={stageClass}>
       {!minimal &&
         (background ? (
-          <AssetMedia asset={background} className="livento-output-background" muted />
+          <AssetMedia
+            asset={background}
+            className="livento-output-background"
+            style={framingStyle(background)}
+            muted
+          />
         ) : (
           <div className="livento-output-background livento-output-brand-background" />
         ))}
@@ -395,14 +406,20 @@ function StudioOutput() {
             key={asset.attachment_id}
             asset={asset}
             className="livento-output-overlay"
+            style={framingStyle(asset)}
             muted
           />
         ))}
       {!minimal && placedOverlays.length > 0 && (
         <StageCanvas
           items={placedOverlays}
-          renderItem={({ asset }) => (
-            <AssetMedia asset={asset} className="livento-output-placed-media" muted />
+          renderItem={({ asset, object }) => (
+            <AssetMedia
+              asset={asset}
+              className="livento-output-placed-media"
+              style={object.crop ? cropCss(object.crop) : undefined}
+              muted
+            />
           )}
         />
       )}
@@ -442,14 +459,22 @@ function StudioOutput() {
   );
 }
 
+// A saved fit frames a full-frame picture; without one the stage CSS default applies.
+function framingStyle(asset: LayoutAsset): CSSProperties | undefined {
+  const fit = parseFrameFit(asset.playback.fit);
+  return fit ? fitCss(fit) : undefined;
+}
+
 function AssetMedia({
   asset,
   className,
+  style,
   ducked = false,
   muted = false,
 }: {
   asset: LayoutAsset;
   className: string;
+  style?: CSSProperties;
   ducked?: boolean;
   muted?: boolean;
 }) {
@@ -482,7 +507,7 @@ function AssetMedia({
     return rampMediaVolume(element, playbackVolume(asset, ducked), asset.playback.fade_ms ?? 320);
   }, [asset, ducked]);
   if (asset.type === "image" || asset.type === "frame") {
-    return <img className={className} src={asset.url} alt="" />;
+    return <img className={className} src={asset.url} alt="" style={style} />;
   }
   if (asset.type === "audio") {
     return (
@@ -500,6 +525,7 @@ function AssetMedia({
     <video
       ref={setMediaRef}
       className={className}
+      style={style}
       src={asset.url}
       autoPlay={asset.playback.autoplay !== false}
       playsInline

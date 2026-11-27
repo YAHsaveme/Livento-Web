@@ -206,21 +206,52 @@ export async function readAdminRevenueOrders(
       };
     }),
   ];
-  const items = orders.filter(
+  let items = orders.filter(
     (item) =>
       (!q.order_status || item.status === q.order_status) &&
       (!q.credit_grant || item.credit_grant_status === q.credit_grant),
   );
+  if (q.time_basis === "paid_at") {
+    // The paid cohort: paid inside [from, to), newest paid first, including an order created before the window.
+    const start = Date.parse(q.from);
+    const span = Date.parse(q.to) - start;
+    const at = (fraction: number) => new Date(start + span * fraction).toISOString();
+    const paidAt = [0.9, 0.6, 0.4, 0.1];
+    const carried: C.AdminRevenueOrder = {
+      ...orders[2],
+      order_id: "81000000-0000-4000-8000-000000000005",
+      created_at: new Date(start - 3 * 86_400_000).toISOString(),
+    };
+    items = [...orders.filter((item) => item.status === "paid"), carried]
+      .map((item, index) => ({
+        ...item,
+        paid_at: at(paidAt[index]),
+        created_at: item === carried ? item.created_at : at(paidAt[index] - 0.001),
+      }))
+      .filter(
+        (item) =>
+          (!q.order_status || item.status === q.order_status) &&
+          (!q.credit_grant || item.credit_grant_status === q.credit_grant),
+      );
+  }
+  items = items.filter((item) =>
+    (!q.plan_code || item.plan_code === q.plan_code) &&
+    (!q.product_kind || item.product_kind === q.product_kind),
+  );
   return {
     window: win(q),
-    items,
+    items: q.plan_code || q.product_kind ? items.slice(q.offset, q.offset + q.limit) : items,
     total: items.length,
     limit: q.limit,
     offset: q.offset,
+    plan_code: q.plan_code,
+    product_kind: q.product_kind,
     order_status: q.order_status ?? "",
     credit_grant: q.credit_grant ?? "",
     time_zone: "Asia/Ho_Chi_Minh",
     observed_at: now(),
+    // The preview implements the basis, so it echoes it like a supporting API does.
+    ...(q.time_basis === "paid_at" ? { time_basis: "paid_at" as const } : {}),
   };
 }
 export async function readAdminMerchants(_t: string, q: P): Promise<C.AdminMerchantsV2> {
@@ -1234,6 +1265,7 @@ export async function readRevenueByPlan(
   return {
     window: query,
     items,
+    total_groups: items.length,
     totals: { ...row("*", 5, 2_186_000, 40, 2), product_kind: "*" },
     units_used: { photo_units: 18, video_units: 1 },
   };

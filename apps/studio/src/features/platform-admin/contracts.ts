@@ -382,8 +382,12 @@ export interface AdminRevenueOrdersV2 {
   offset: number;
   order_status: RevenueOrderStatus;
   credit_grant: RevenueCreditGrantStatus;
+  plan_code?: string;
+  product_kind?: "" | "plan" | "topup";
   time_zone: "Asia/Ho_Chi_Minh";
   observed_at: string;
+  // Echo of the request basis. Required of a paid_at answer; a legacy created_at answer may omit it.
+  time_basis?: "created_at" | "paid_at";
 }
 export interface AdminMerchantsV2 {
   items: { id: string; name: string | null; created_at: string; customers: number }[];
@@ -938,10 +942,18 @@ export function parseAdminRevenue(value: unknown): AdminRevenueV2 {
   for (const key of ["paid_revenue_vnd", "aov_vnd", "mrr", "arr", "refunds"])
     if (
       !businessMeasured(value[key]) ||
-      (["mrr", "arr", "refunds"].includes(key) &&
+      (["mrr", "arr"].includes(key) &&
         (value[key] as BusinessMeasuredValue).availability === "available")
     )
       throw new Error("INVALID_RESPONSE");
+  // Refunds are a measured whole-VND total of the paid-order cohort (completed refund records);
+  // unknown/unsupported covers legacy producers. Never a fractional or negative amount.
+  const refunds = value.refunds as BusinessMeasuredValue;
+  if (
+    refunds.availability === "available" &&
+    (!nonNegativeInteger(refunds.value) || !Number.isSafeInteger(refunds.value))
+  )
+    throw new Error("INVALID_RESPONSE");
   const seriesOK =
     Array.isArray(value.series) &&
     value.series.length <= 367 &&
@@ -1001,8 +1013,10 @@ export function parseAdminRevenueOrders(value: unknown): AdminRevenueOrdersV2 {
     "observed_at",
     "plan_code",
     "product_kind",
+    "time_basis",
   ]);
-  const optionalRoot = new Set(["plan_code", "product_kind"]);
+  // time_basis is echoed by APIs that support the paid-time list; a legacy created_at response omits it.
+  const optionalRoot = new Set(["plan_code", "product_kind", "time_basis"]);
   const allowedOrder = new Set([
     "order_id",
     "created_at",
@@ -1070,7 +1084,10 @@ export function parseAdminRevenueOrders(value: unknown): AdminRevenueOrdersV2 {
     !oneOf(value.order_status, ["", "paid", "pending", "failed", "cancelled", "expired"]) ||
     !oneOf(value.credit_grant, ["", "none", "pending", "granted", "failed"]) ||
     value.time_zone !== "Asia/Ho_Chi_Minh" ||
-    !validDate(value.observed_at)
+    !validDate(value.observed_at) ||
+    ("plan_code" in value && (typeof value.plan_code !== "string" || value.plan_code.length > 120)) ||
+    ("product_kind" in value && !oneOf(value.product_kind, ["", "plan", "topup"])) ||
+    ("time_basis" in value && !oneOf(value.time_basis, ["created_at", "paid_at"]))
   )
     throw new Error("INVALID_RESPONSE");
   return value as unknown as AdminRevenueOrdersV2;
@@ -2255,6 +2272,7 @@ export interface FeedbackItemV2 {
   plan_summary: CustomerSubscriptionV2[];
 }
 export interface FeedbackPageV2 {
+  applied_status?: "new" | "reviewed" | "closed";
   availability: "available" | "unknown";
   reason?: string;
   items: FeedbackItemV2[];
@@ -2385,6 +2403,7 @@ function feedbackItem(value: unknown): value is FeedbackItemV2 {
 export function parseFeedbackPage(value: unknown): FeedbackPageV2 {
   if (
     !record(value) ||
+    (value.applied_status !== undefined && !oneOf(value.applied_status, ["new", "reviewed", "closed"])) ||
     !oneOf(value.availability, ["available", "unknown"]) ||
     (value.reason !== undefined && typeof value.reason !== "string") ||
     !paged(value.limit, value.offset) ||
