@@ -55,6 +55,7 @@ import {
   rangeQuery,
   type AdminBucket,
   type AdminRangePreset,
+  type RevenueRangePreset,
   type AdminPagedQuery,
   type FeedbackListQuery,
   type SurveyContactsQuery,
@@ -540,6 +541,25 @@ export function PlatformAdminDashboard() {
     setRevenueOrdersOffset(0);
     setSurveyOffset(0);
   }
+  const [quarterRange, setQuarterRange] = useState<ReturnType<typeof rangeQuery> | null>(null);
+  const activeQuarterRange = activeView === "revenue" ? quarterRange : null;
+  const revenueRange = activeQuarterRange ?? v2Range;
+
+  function changeRangePreset(preset: RevenueRangePreset) {
+    if (preset === "quarter") {
+      setQuarterRange(rangeQuery("quarter"));
+      setRevenueOrdersOffset(0);
+      return;
+    }
+    setQuarterRange(null);
+    applyRangePreset(preset);
+  }
+
+  function changeBucket(bucket: AdminBucket) {
+    if (activeQuarterRange) setQuarterRange({ ...activeQuarterRange, bucket });
+    else setBucketChoice(bucket);
+  }
+
   function applyRangePreset(preset: AdminRangePreset) {
     const now = new Date();
     const nextV2 = rangeQuery(preset, now);
@@ -616,11 +636,12 @@ export function PlatformAdminDashboard() {
     enabled: authorized && ["overview", "users", "survey"].includes(activeView),
     load: (signal) => readAdminOverview(token, v2Paged, signal),
   });
+  const revenueKey = `${revenueRange.from}|${revenueRange.to}|${revenueRange.bucket}|${revision}`;
   const revenueState = useAdminQuery({
     token,
-    key: `revenue|${v2Key}`,
+    key: `revenue|${revenueKey}`,
     enabled: authorized && (activeView === "overview" || activeView === "revenue"),
-    load: (signal) => readAdminRevenue(token, v2Paged, signal),
+    load: (signal) => readAdminRevenue(token, { ...revenueRange, limit: 25, offset: 0 }, signal),
   });
   const paidTimeAvailable = paidTimeBasisAvailable(import.meta.env, Boolean(mock));
   // Without a confirmed API the choice is ignored, so the list can never claim to be the paid cohort.
@@ -628,7 +649,7 @@ export function PlatformAdminDashboard() {
     ? (revenuePlanFilter ? "paid_at" : revenueOrdersBasisChoice)
     : "created_at";
   const revenueOrdersQuery: RevenueOrdersQuery = {
-    ...v2Range,
+    ...revenueRange,
     ...(revenuePlanFilter && paidTimeAvailable ? revenuePlanFilter : revenueOrdersFilters),
     time_basis: revenueOrdersBasis,
     limit: 25,
@@ -636,18 +657,18 @@ export function PlatformAdminDashboard() {
   };
   const revenueOrdersState = useAdminQuery({
     token,
-    key: `revenue-orders|${v2Key}|${revenueOrdersQueryString(revenueOrdersQuery)}`,
+    key: `revenue-orders|${revision}|${revenueOrdersQueryString(revenueOrdersQuery)}`,
     enabled: authorized && activeView === "revenue",
     load: (signal) => readAdminRevenueOrders(token, revenueOrdersQuery, signal),
   });
   const revenuePlansState = useAdminQuery({
     token,
-    key: `revenue-plans|${v2Key}`,
+    key: `revenue-plans|${revenueKey}`,
     enabled: authorized && activeView === "revenue",
     load: (signal) =>
       mock
-        ? mockData.readRevenueByPlan(token, v2Range)
-        : realReadRevenueByPlan(token, v2Range, signal),
+        ? mockData.readRevenueByPlan(token, revenueRange)
+        : realReadRevenueByPlan(token, revenueRange, signal),
   });
   const mediaOrdersApi = useMemo(
     () => (mock ? createMockMediaOrdersApi() : createMediaOrdersApi(token)),
@@ -829,6 +850,12 @@ export function PlatformAdminDashboard() {
 
   function refresh() {
     const now = new Date();
+    if (activeQuarterRange) {
+      setQuarterRange({ ...rangeQuery("quarter", now), bucket: activeQuarterRange.bucket });
+      setRevenueOrdersOffset(0);
+      setRevision((value) => value + 1);
+      return;
+    }
     const nextV2 = rangeQuery(rangePreset, now);
     const operationalPreset = operationalPresetOf(rangePreset);
     const nextOperational = rangeQuery(operationalPreset, now);
@@ -1060,8 +1087,8 @@ export function PlatformAdminDashboard() {
           <label>
             Khoảng thời gian
             <select
-              value={rangePreset}
-              onChange={(event) => applyRangePreset(event.target.value as AdminRangePreset)}
+              value={activeQuarterRange ? "quarter" : rangePreset}
+              onChange={(event) => changeRangePreset(event.target.value as RevenueRangePreset)}
             >
               <optgroup label="Tính lùi từ bây giờ">
                 <option value="day">24 giờ qua</option>
@@ -1075,6 +1102,7 @@ export function PlatformAdminDashboard() {
                 <option value="today">Hôm nay</option>
                 <option value="week">Tuần này (từ thứ Hai)</option>
                 <option value="month">Tháng này</option>
+                {activeView === "revenue" ? <option value="quarter">Quý này</option> : null}
                 <option value="year" disabled={operationalView(activeView)}>
                   Năm nay
                 </option>
@@ -1084,9 +1112,9 @@ export function PlatformAdminDashboard() {
           <label>
             Nhóm theo
             <select
-              value={v2Range.bucket}
+              value={revenueRange.bucket}
               aria-describedby="admin-bucket-help"
-              onChange={(event) => setBucketChoice(event.target.value as AdminBucket)}
+              onChange={(event) => changeBucket(event.target.value as AdminBucket)}
             >
               <option value="day">Ngày</option>
               <option value="week">Tuần</option>

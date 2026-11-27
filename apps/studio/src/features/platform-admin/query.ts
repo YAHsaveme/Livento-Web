@@ -3,6 +3,7 @@ import { revenueTimeBases, type RevenueTimeBasis } from "./revenueTimeBasis.ts";
 
 // day/7d/31d/12m roll back from now; today/week/month/year are calendar periods counted in Vietnam time.
 export type AdminRangePreset = "day" | "7d" | "31d" | "12m" | "today" | "week" | "month" | "year";
+export type RevenueRangePreset = AdminRangePreset | "quarter";
 export type AdminBucket = "day" | "week" | "month" | "year";
 
 export interface AdminRangeQuery {
@@ -92,20 +93,21 @@ function params(entries: Record<string, string | number | boolean | undefined>) 
 export const vietnamOffsetMs = 7 * 60 * 60 * 1000;
 
 // Midnight (Vietnam) that opens the calendar period the moment `now` falls in, as a real instant.
-export function vietnamPeriodStart(now: Date, unit: AdminBucket): Date {
+export function vietnamPeriodStart(now: Date, unit: AdminBucket | "quarter"): Date {
   const local = new Date(now.getTime() + vietnamOffsetMs);
   const year = local.getUTCFullYear();
   const month = local.getUTCMonth();
   const day = local.getUTCDate();
   let startLocal: number;
   if (unit === "year") startLocal = Date.UTC(year, 0, 1);
+  else if (unit === "quarter") startLocal = Date.UTC(year, month - (month % 3), 1);
   else if (unit === "month") startLocal = Date.UTC(year, month, 1);
   else if (unit === "week") startLocal = Date.UTC(year, month, day - ((local.getUTCDay() + 6) % 7));
   else startLocal = Date.UTC(year, month, day);
   return new Date(startLocal - vietnamOffsetMs);
 }
 
-export function rangeQuery(preset: AdminRangePreset, now = new Date()): AdminRangeQuery {
+export function rangeQuery(preset: RevenueRangePreset, now = new Date()): AdminRangeQuery {
   const to = new Date(now);
   if (!Number.isFinite(to.getTime())) throw new Error("INVALID_QUERY");
   let from: Date;
@@ -128,6 +130,7 @@ export function rangeQuery(preset: AdminRangePreset, now = new Date()): AdminRan
     case "today":
     case "week":
     case "month":
+    case "quarter":
     case "year":
       from = vietnamPeriodStart(to, preset === "today" ? "day" : preset);
       // The API requires a nonempty window. At the exact boundary use the smallest
