@@ -46,6 +46,13 @@
       "orientation": "landscape"
     },
     {
+      "id": "vt-studio-ngang",
+      "kind": "background",
+      "title": "Studio VT",
+      "file": "backgrounds/vt-studio-ngang.webp",
+      "orientation": "landscape"
+    },
+    {
       "id": "ke-nuoc-hoa-doc",
       "kind": "overlay",
       "title": "Kệ nước hoa",
@@ -71,6 +78,13 @@
       "kind": "overlay",
       "title": "Quầy quà Noel",
       "file": "overlays/quay-do-qua-ngang.webp",
+      "orientation": "landscape"
+    },
+    {
+      "id": "vt-quay-ngang",
+      "kind": "overlay",
+      "title": "Quầy VT",
+      "file": "overlays/vt-quay-ngang.webp",
       "orientation": "landscape"
     },
     { "id": "giam-gia", "kind": "sticker", "title": "Giảm giá", "file": "stickers/giam-gia.png" },
