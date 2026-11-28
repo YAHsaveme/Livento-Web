@@ -382,12 +382,12 @@ test("each file's bytes match its extension", () => {
   );
 });
 
-test("the library ships 7 backgrounds, 4 overlays, 8 stickers and 4 songs", () => {
+test("the library ships 8 backgrounds, 5 overlays, 8 stickers and 4 songs", () => {
   assert.deepEqual(
     (["background", "overlay", "sticker", "music"] as const).map(
       (kind) => itemsOfKind(shipped, kind).length,
     ),
-    [7, 4, 8, 4],
+    [8, 5, 8, 4],
   );
 });
 
@@ -400,7 +400,7 @@ test("every shape has a background and an overlay made for it", () => {
 test("a landscape stream sees only landscape pictures, the others only portrait ones", () => {
   const ids = (format: "portrait" | "landscape" | "square") =>
     itemsForShape(shipped, "overlay", format).map((item) => item.id);
-  assert.deepEqual(ids("landscape"), ["ke-nuoc-hoa-ngang", "quay-do-qua-ngang"]);
+  assert.deepEqual(ids("landscape"), ["ke-nuoc-hoa-ngang", "quay-do-qua-ngang", "vt-quay-ngang"]);
   assert.deepEqual(ids("portrait"), ["ke-nuoc-hoa-doc", "quay-do-qua-doc"]);
   assert.deepEqual(ids("square"), ids("portrait"));
 });

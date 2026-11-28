@@ -19,10 +19,13 @@ Generated with Tongyi-MAI/Z-Image-Turbo (license: Apache-2.0) through Hugging Fa
 
 Added 2026-11-18: backgrounds/mega-sale-1212-doc.webp and mega-sale-1212-ngang.webp are pictures supplied by the Livento owner (made with an AI image tool for this product, no third-party artwork), resized to the stream canvas (1080x1920 and 1920x1080) with the tool's corner mark removed.
 
+Added 2026-11-28: backgrounds/vt-studio-ngang.webp is a picture supplied by the Livento owner (made with an AI image tool for this product, no third-party artwork), resized to the stream canvas (1920x1080).
+
 ## Overlays (transparent pictures in front of the host)
 
 - overlays/ke-nuoc-hoa-doc.png and ke-nuoc-hoa-ngang.png: original work, drawn by the Livento team in code and rendered to transparent PNG.
 - overlays/quay-do-qua-doc.webp and quay-do-qua-ngang.webp: pictures supplied by the Livento owner (made with an AI image tool on a green screen), with the green keyed out to transparency, the corner mark removed and resized to the stream canvas.
+- overlays/vt-quay-ngang.webp: picture supplied by the Livento owner (made with an AI image tool on a white background), with the white removed to transparency and resized to the stream canvas (1920x1080).
 
 ## Stickers (original work)
 
