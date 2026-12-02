@@ -19,7 +19,34 @@ const {
   try {
     for (const width of [390, 1280]) {
       const state = newState({ paid: true });
-      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      const createdAt = "2026-12-01T18:05:06Z";
+      const vietnamTime = (value) =>
+        new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+      state.extra = (path, method) => {
+        if (method !== "GET" || path !== "/workspaces/" + TENANT + "/billing/orders") return null;
+        return ok({
+          orders: [{
+            id: ORDER,
+            plan: "TEST Combo Shop",
+            amount_vnd: 499000,
+            status: "paid",
+            created_at: createdAt,
+            paid_at: createdAt,
+            credit_grant_ms: 3300000,
+            credit_grant_status: "granted",
+            live_minutes: 55,
+            photo_units: 20,
+            video_units: 2,
+          }],
+          limit: 25,
+          offset: 0,
+          has_more: false,
+        });
+      };
+      const page = await browser.newPage({
+        viewport: { width, height: 900 },
+        timezoneId: "UTC",
+      });
       page.setDefaultTimeout(15000);
       const errors = [];
       // A browser-level ViewTransition abort during navigation is harmless (React opts out); anything else fails.
@@ -44,7 +71,9 @@ const {
       await page.context().setOffline(true);
       await result.getByRole("heading", { name: "Đang ngoại tuyến" }).waitFor();
       assert.match(await result.innerText(), /đừng chuyển lại/);
-      assert.ok(await result.locator("time[datetime]").isVisible());
+      const lastCheck = result.locator("time[datetime]");
+      assert.ok(await lastCheck.isVisible());
+      assert.equal(await lastCheck.innerText(), vietnamTime(await lastCheck.getAttribute("datetime")));
       state.paid = true;
       await page.context().setOffline(false);
       await page.getByRole("heading", { name: /Đã cộng số dư/ }).waitFor();
@@ -81,6 +110,16 @@ const {
       assert.ok(state.calls.some((c) => c.includes(`/workspaces/${TENANT}/media-orders/config`)));
       await tab.click();
       await page.getByRole("tab", { name: "Đặt ảnh" }).waitFor();
+      await page.goto(vite.origin + "/studio?workspace=" + TENANT + "&module=workspace#billing-history");
+      const historyRow = page.locator("#billing-history li").filter({ hasText: "TEST Combo Shop" });
+      await historyRow.getByText(vietnamTime(createdAt), { exact: false }).waitFor();
+      const resultLink = historyRow.getByRole("link", { name: ORDER, exact: true });
+      assert.equal(await resultLink.getAttribute("href"), "/thanh-toan/ket-qua?livento_order_id=" + ORDER);
+      await resultLink.focus();
+      await page.keyboard.press("Enter");
+      await page.waitForURL("**/thanh-toan/ket-qua?livento_order_id=" + ORDER);
+      await result.getByRole("heading", { name: /Đã cộng số dư/ }).waitFor();
+      assert.equal(createCount(), priorCreates);
       assert.deepEqual(errors, []);
       assert.deepEqual(
         [...new Set(state.unmatched)].filter((c) =>
@@ -90,7 +129,7 @@ const {
       );
       await page.close();
       console.log(
-        `PASS payment-return ${width}: checkout -> PayOS -> result -> Studio tab stays, query cleaned, reload ok`,
+        `PASS payment-return ${width}: checkout -> PayOS -> result -> Studio tab stays, query cleaned, reload ok, Vietnam times and keyboard history link verified`,
       );
     }
   } finally {
