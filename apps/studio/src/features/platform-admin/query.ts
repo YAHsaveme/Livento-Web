@@ -51,11 +51,16 @@ export function isRevenuePlanCode(code: string): boolean {
   );
 }
 
+export function isRevenueOrderID(value: string): boolean {
+  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+}
+
 export interface RevenueOrdersQuery extends AdminRangeQuery, Partial<RevenuePlanFilter> {
   limit: number;
   offset: number;
   order_status?: "" | "paid" | "pending" | "failed" | "cancelled" | "expired";
   credit_grant?: "" | "none" | "pending" | "granted" | "failed";
+  order_id?: string;
   /** Omitted means the API default, the order's created time. */
   time_basis?: RevenueTimeBasis;
 }
@@ -239,6 +244,8 @@ export function revenueOrdersQueryString(query: RevenueOrdersQuery): string {
     throw new Error("INVALID_QUERY");
   if (query.product_kind !== undefined && !["plan", "topup"].includes(query.product_kind))
     throw new Error("INVALID_QUERY");
+  if (query.order_id !== undefined && !isRevenueOrderID(query.order_id))
+    throw new Error("INVALID_QUERY");
   if (query.time_basis !== undefined && !revenueTimeBases.includes(query.time_basis))
     throw new Error("INVALID_QUERY");
   return params({
@@ -251,6 +258,7 @@ export function revenueOrdersQueryString(query: RevenueOrdersQuery): string {
     credit_grant: query.credit_grant,
     plan_code: query.plan_code,
     product_kind: query.product_kind,
+    order_id: query.order_id?.toLowerCase(),
     // The default is never sent, so an API without the parameter keeps working for created-date lists.
     time_basis: query.time_basis === "paid_at" ? "paid_at" : undefined,
   });

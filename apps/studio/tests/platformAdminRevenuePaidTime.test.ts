@@ -88,6 +88,17 @@ test("query string: created_at stays the unsent default, paid_at is sent, anythi
     );
 });
 
+test("order ID lookup sends a canonical UUID and rejects another order", async () => {
+  const orderID = "81000000-0000-4000-8000-0000000000AF";
+  assert.throws(() => revenueOrdersQueryString({ ...base, order_id: "invalid" }), /INVALID_QUERY/);
+  globalThis.fetch = async (url) => {
+    const params = new URL(String(url), "https://x.test").searchParams;
+    assert.deepEqual(params.getAll("order_id"), [orderID.toLowerCase()]);
+    return Response.json(response([order(1)]));
+  };
+  await assert.rejects(read({ ...paidQuery, order_id: orderID }), /MISMATCHED_RESPONSE_SCOPE/);
+});
+
 test("paid_at read sends exactly one time_basis and accepts a cohort paid inside [from,to)", async () => {
   const seen: string[] = [];
   const filters = { plan_code: "topup_60", product_kind: "topup" as const };

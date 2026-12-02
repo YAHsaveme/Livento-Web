@@ -236,6 +236,7 @@ export async function readAdminRevenueOrders(
   }
   items = items.filter(
     (item) =>
+      (!q.order_id || item.order_id === q.order_id.toLowerCase()) &&
       (!q.plan_code || item.plan_code === q.plan_code) &&
       (!q.product_kind || item.product_kind === q.product_kind),
   );
