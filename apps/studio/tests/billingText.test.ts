@@ -203,3 +203,12 @@ test("order plan label uses plan_code and the catalog name, never undefined", as
   assert.equal(orderPlanLabel({ plan_code: "old_code" }, plans), "old_code");
   assert.equal(orderPlanLabel({}, plans), "Gói dịch vụ");
 });
+
+test("TEST billing times use Vietnam time across midnight", async () => {
+  const { formatBillingTime } = await import("../src/customer/billingText.ts");
+  const instant = "2026-12-01T18:05:06Z";
+  const expected = new Date(instant).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+  assert.equal(formatBillingTime(instant), expected);
+  assert.equal(formatBillingTime(Date.parse(instant)), expected);
+  assert.notEqual(expected, new Date(instant).toLocaleString("vi-VN", { timeZone: "UTC" }));
+});

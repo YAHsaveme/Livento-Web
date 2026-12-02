@@ -2,7 +2,12 @@ import { CheckCircle2, CircleAlert, Clock3, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../api";
 import { ApiError } from "../../api/errors";
-import { describeOrder, orderLookupErrorView, type OrderView } from "../../customer/billingText";
+import {
+  describeOrder,
+  formatBillingTime,
+  orderLookupErrorView,
+  type OrderView,
+} from "../../customer/billingText";
 import { customerApi } from "../../customer/api";
 import { formatVND } from "../../customer/format";
 import type { PaymentOrder, ServicePlan } from "../../customer/types";
@@ -230,7 +235,7 @@ export function PaymentResultPage() {
             <p>
               Lần kiểm tra gần nhất: {lastCheck.title} ·{" "}
               <time dateTime={new Date(lastCheck.checkedAt).toISOString()}>
-                {new Date(lastCheck.checkedAt).toLocaleString("vi-VN")}
+                {formatBillingTime(lastCheck.checkedAt)}
               </time>
             </p>
           )}

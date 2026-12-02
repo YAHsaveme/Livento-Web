@@ -2,24 +2,26 @@ import { FileText } from "lucide-react";
 import { Panel } from "./common";
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { customerApi } from "../customer/api";
-import { creditGrantText, orderPlanLabel } from "../customer/billingText";
-import type { PaymentOrder, ServicePlan } from "../customer/types";
+import { billingOrderResultHref, creditGrantText, formatBillingTime } from "../customer/billingText";
+import type { PaymentOrder } from "../customer/types";
 import { formatVND } from "../customer/format";
 import { downloadOwnData } from "../customer/download";
 import { exportPaymentsCSV, exportWorkspaceData } from "../customer/exportData";
 
 type Order = {
   id: string;
-  plan_code: string;
+  plan: string;
   amount_vnd: number;
   status: PaymentOrder["status"];
   created_at: string;
   paid_at: string | null;
   credit_grant_ms: number;
   credit_grant_status: PaymentOrder["credit_grant_status"];
+  live_minutes: number;
+  photo_units: number;
+  video_units: number;
 };
-type Page = { orders: Order[]; has_more: boolean };
+type Page = { orders: Order[]; limit: number; offset: number; has_more: boolean };
 const labels: Record<string, string> = {
   pending: "Đang chờ thanh toán",
   paid: "Đã thanh toán",
@@ -38,13 +40,6 @@ export function BillingHistory({
   const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState<Page | null>(null);
   const [error, setError] = useState("");
-  const [plans, setPlans] = useState<ServicePlan[]>([]);
-  useEffect(() => {
-    // Names are cosmetic: if the catalogs fail, rows fall back to the plan code.
-    void Promise.all([customerApi.listPlans(), customerApi.listTopups()])
-      .then(([a, b]) => setPlans([...a, ...b]))
-      .catch(() => undefined);
-  }, []);
   const [notice, setNotice] = useState("");
   const [downloading, setDownloading] = useState(false);
   useEffect(() => {
@@ -116,14 +111,16 @@ export function BillingHistory({
                 {page.orders.map((order) => (
                   <li key={order.id}>
                     <strong>
-                      {orderPlanLabel(order, plans)} · {formatVND(order.amount_vnd)}
+                      {order.plan || "Gói dịch vụ"} · {formatVND(order.amount_vnd)}
                     </strong>
                     <p>
                       {labels[order.status] || "Trạng thái chưa xác định"} ·{" "}
-                      {new Date(order.created_at).toLocaleString("vi-VN")}
+                      {formatBillingTime(order.created_at)}
                     </p>
                     <p>
-                      Mã giao dịch: <code>{order.id}</code>
+                      Mã giao dịch: <a href={billingOrderResultHref(order.id)}>
+                        <code>{order.id}</code>
+                      </a>
                     </p>
                     <p>{creditGrantText(order)}</p>
                     {order.status === "paid" &&

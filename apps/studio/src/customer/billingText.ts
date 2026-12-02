@@ -359,3 +359,11 @@ export function orderPlanLabel(
   const code = order.plan_code || order.plan || "";
   return plans.find((plan) => plan.code === code)?.name || code || "Gói dịch vụ";
 }
+
+export function formatBillingTime(value: string | number): string {
+  return new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+}
+
+export function billingOrderResultHref(orderID: string): string {
+  return "/thanh-toan/ket-qua?livento_order_id=" + encodeURIComponent(orderID);
+}
