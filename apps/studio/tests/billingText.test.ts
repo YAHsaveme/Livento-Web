@@ -121,7 +121,11 @@ test("order states", () => {
     /ghi nhận/,
   );
   for (const status of ["failed", "expired", "cancelled"] as const) {
-    assert.equal(describeOrder(order({ status }), ctx).poll, false);
+    const result = describeOrder(order({ status }), ctx);
+    assert.equal(result.poll, false);
+    assert.match(result.body, /đừng chuyển lại/);
+    assert.ok(result.actions.some(({ href }) => href === "/lien-he"));
+    assert.ok(result.actions.every(({ href }) => !href.includes("thanh-toan")));
   }
 });
 

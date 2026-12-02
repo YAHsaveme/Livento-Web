@@ -55,7 +55,7 @@ export function PaymentResultPage() {
     ? queryOrderID
     : window.sessionStorage.getItem(paymentOrderKey) || "";
   const rememberedTenant = window.sessionStorage.getItem(paymentTenantKey) || "";
-  const [view, setView] = useState<OrderView>(() =>
+  const [verifiedView, setView] = useState<OrderView>(() =>
     describeOrder(null, {
       cancelled,
       waitedMs: 0,
@@ -64,8 +64,32 @@ export function PaymentResultPage() {
   );
   const [attempt, setAttempt] = useState(0);
   const [amount, setAmount] = useState<number | null>(null);
+  const [online, setOnline] = useState(() => navigator.onLine);
+  const [snapshot, setSnapshot] = useState<{
+    orderID: string;
+    userID: typeof api.userID;
+    title: string;
+    checkedAt: number;
+  } | null>(null);
 
   useEffect(() => {
+    const syncConnectivity = () => {
+      if (navigator.onLine) {
+        setView(describeOrder(null, { cancelled, waitedMs: 0, productName: "" }));
+        setAmount(null);
+      }
+      setOnline(navigator.onLine);
+    };
+    window.addEventListener("online", syncConnectivity);
+    window.addEventListener("offline", syncConnectivity);
+    return () => {
+      window.removeEventListener("online", syncConnectivity);
+      window.removeEventListener("offline", syncConnectivity);
+    };
+  }, [cancelled]);
+
+  useEffect(() => {
+    if (!online) return;
     let active = true;
     let timer = 0;
     let polls = 0;
@@ -88,12 +112,18 @@ export function PaymentResultPage() {
       try {
         if (!api.token && !(await api.refreshSession())) {
           // Paying in a bank app often returns the customer to a browser that is signed out.
-          window.location.assign(loginHref);
+          if (active && navigator.onLine) window.location.assign(loginHref);
           return;
         }
         const order = await findOrder(orderID, rememberedTenant);
+        const checkedAt = Date.now();
+        const userID = api.userID;
         if (!active) return;
-        window.sessionStorage.setItem(paymentTenantKey, order.tenant_id);
+        try {
+          window.sessionStorage.setItem(paymentTenantKey, order.tenant_id);
+        } catch {
+          // Optional hint for future lookups.
+        }
         // Only the API's own final state frees the key; "?status=cancel" alone may leave the order pending and reusable.
         if (["paid", "failed", "expired"].includes(order.status))
           forgetCheckoutOrder(window.sessionStorage, order.id);
@@ -102,7 +132,7 @@ export function PaymentResultPage() {
         // After a paid order the balance is read once so the page can say what is left in total.
         const wallet =
           order.status === "paid" && order.credit_grant_status !== "pending"
-            ? await api.getWallet(order.tenant_id)
+            ? await api.getWallet(order.tenant_id).catch(() => null)
             : null;
         if (!active) return;
         const next = describeOrder(order, {
@@ -137,11 +167,16 @@ export function PaymentResultPage() {
             /* Storage may be blocked; Studio also refreshes on focus. */
           }
         }
+        if (!navigator.onLine || userID !== api.userID) return;
+        setSnapshot({ orderID, userID, title: next.title, checkedAt });
         setView(next);
         setAmount(order.amount_vnd);
         if (next.poll && polls++ < maxPolls) timer = window.setTimeout(load, pollEveryMs);
       } catch (loadError) {
-        if (active) {
+        if (active && navigator.onLine) {
+          if (loadError instanceof ApiError && [401, 403, 404].includes(loadError.status)) {
+            setSnapshot(null);
+          }
           setView(
             orderLookupErrorView(loadError, window.location.pathname + window.location.search),
           );
@@ -154,8 +189,22 @@ export function PaymentResultPage() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [orderID, rememberedTenant, cancelled, attempt]);
+  }, [orderID, rememberedTenant, cancelled, attempt, online]);
 
+  const lastCheck =
+    snapshot?.orderID === orderID && snapshot.userID && snapshot.userID === api.userID
+      ? snapshot
+      : null;
+  const view: OrderView = online
+    ? verifiedView
+    : {
+        tone: "warn",
+        title: "Đang ngoại tuyến",
+        body: "Chưa thể kiểm tra thanh toán. Nếu đã chuyển tiền, đừng chuyển lại.",
+        showAmount: false,
+        actions: [],
+        poll: false,
+      };
   const Icon = icons[view.tone];
   return (
     <SiteFrame>
@@ -177,12 +226,20 @@ export function PaymentResultPage() {
           )}
           <h1>{view.title}</h1>
           <p>{view.body}</p>
+          {!online && lastCheck && (
+            <p>
+              Lần kiểm tra gần nhất: {lastCheck.title} ·{" "}
+              <time dateTime={new Date(lastCheck.checkedAt).toISOString()}>
+                {new Date(lastCheck.checkedAt).toLocaleString("vi-VN")}
+              </time>
+            </p>
+          )}
           {isUUID(orderID) && (
             <p>
               Mã đơn: <code style={{ overflowWrap: "anywhere" }}>{orderID}</code>
             </p>
           )}
-          {!view.poll && isUUID(orderID) && (
+          {online && !view.poll && isUUID(orderID) && (
             <button
               type="button"
               className="site-button site-button-outline"

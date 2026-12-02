@@ -34,8 +34,32 @@ const {
       await page.waitForURL("https://pay.payos.vn/**");
       assert.ok(state.calls.some((c) => c.endsWith("/billing/checkout")));
       // 2. PayOS returns the customer to the result page
-      await page.goto(`${vite.origin}/thanh-toan/ket-qua?livento_order_id=${ORDER}&status=PAID`);
+      state.paid = false;
+      await page.goto(`${vite.origin}/thanh-toan/ket-qua?livento_order_id=${ORDER}&status=cancel`);
+      const result = page.locator(".payment-result-panel[aria-live='polite']");
+      await result.getByText(/chưa nhận được xác nhận/i).waitFor();
+      const createCount = () =>
+        state.calls.filter((call) => call.endsWith("/billing/checkout")).length;
+      const priorCreates = createCount();
+      await page.context().setOffline(true);
+      await result.getByRole("heading", { name: "Đang ngoại tuyến" }).waitFor();
+      assert.match(await result.innerText(), /đừng chuyển lại/);
+      assert.ok(await result.locator("time[datetime]").isVisible());
+      state.paid = true;
+      await page.context().setOffline(false);
       await page.getByRole("heading", { name: /Đã cộng số dư/ }).waitFor();
+      const refresh = result.getByRole("button", { name: "Kiểm tra lại" });
+      await refresh.focus();
+      await Promise.all([
+        page.waitForRequest(
+          (request) =>
+            request.url().endsWith("/billing/orders/" + ORDER) && request.method() === "GET",
+        ),
+        page.keyboard.press("Enter"),
+      ]);
+      await result.getByRole("heading", { name: /Đã cộng số dư/ }).waitFor();
+      assert.equal(await refresh.evaluate((button) => button === document.activeElement), true);
+      assert.equal(createCount(), priorCreates);
       const studio = page.getByRole("link", { name: "Về Studio", exact: true });
       assert.equal(await studio.getAttribute("href"), `/studio?workspace=${TENANT}`);
       assert.equal(

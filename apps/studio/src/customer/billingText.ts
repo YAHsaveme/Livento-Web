@@ -172,13 +172,6 @@ function grantedOf(order: PaymentOrder) {
 
 /** What the result page says for one state of the order. `order` is null while the first answer is awaited. */
 export function describeOrder(order: PaymentOrder | null, context: OrderViewContext): OrderView {
-  const retry: OrderAction = {
-    label: "Thử lại",
-    href: order
-      ? `/thanh-toan?plan=${encodeURIComponent(order.plan_code)}&workspace=${encodeURIComponent(order.tenant_id)}`
-      : "/#bang-gia",
-    primary: true,
-  };
   const studio: OrderAction = {
     label: "Về Studio",
     href: order ? `/studio?workspace=${encodeURIComponent(order.tenant_id)}` : "/studio",
@@ -204,14 +197,14 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
     case "pending":
       if (context.cancelled) {
         // The return address is only a hint: a delayed provider confirmation or an edited link must not stop the
-        // check. Only the order's own status ends it, so a retry is offered after a wait, never as proof of no payment.
+        // check. Only the order's own status ends it, so offer history and support after a wait.
         const waited = context.waitedMs >= pendingNoticeAfterMs;
         return {
           tone: "wait",
           title: "Bạn đã quay lại từ trang thanh toán",
-          body: "LIVENTO chưa nhận được xác nhận. Nếu bạn đã hủy, bạn có thể thử lại sau ít phút. Nếu bạn đã chuyển tiền, đừng thanh toán lại: số dư sẽ được cộng ngay khi có xác nhận.",
+          body: "LIVENTO chưa nhận được xác nhận. Nếu đã chuyển tiền, đừng chuyển lại. Bạn có thể kiểm tra trạng thái trong lịch sử thanh toán.",
           showAmount: false,
-          actions: waited ? [retry, support] : [],
+          actions: waited ? [history, support] : [],
           poll: true,
         };
       }
@@ -290,27 +283,27 @@ export function describeOrder(order: PaymentOrder | null, context: OrderViewCont
       return {
         tone: "error",
         title: "Thanh toán chưa thành công",
-        body: "Chưa có khoản tiền nào bị trừ. Bạn có thể thử lại.",
+        body: "LIVENTO chưa xác minh được khoản thanh toán. Nếu đã chuyển tiền, đừng chuyển lại và hãy liên hệ hỗ trợ.",
         showAmount: false,
-        actions: [retry, support],
+        actions: [history, support],
         poll: false,
       };
     case "expired":
       return {
         tone: "warn",
         title: "Đơn thanh toán đã hết hạn",
-        body: "Phiên thanh toán chỉ có hiệu lực trong 15 phút. Bạn có thể tạo đơn mới. Nếu đã chuyển tiền, hãy liên hệ để chúng tôi kiểm tra.",
+        body: "Đơn này đã hết hạn. Nếu đã chuyển tiền, đừng chuyển lại và hãy liên hệ hỗ trợ để kiểm tra.",
         showAmount: false,
-        actions: [retry, support],
+        actions: [history, support],
         poll: false,
       };
     case "cancelled":
       return {
         tone: "warn",
         title: "Đơn thanh toán đã bị hủy",
-        body: "Chưa có khoản tiền nào bị trừ. Bạn có thể thử lại hoặc chọn gói khác.",
+        body: "Đơn này đã bị hủy. Nếu đã chuyển tiền, đừng chuyển lại và hãy liên hệ hỗ trợ để kiểm tra.",
         showAmount: false,
-        actions: [retry, { label: "Chọn gói khác", href: "/#bang-gia" }],
+        actions: [history, support],
         poll: false,
       };
     default:
