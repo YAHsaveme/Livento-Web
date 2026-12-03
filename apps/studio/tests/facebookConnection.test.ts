@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { facebookConnectionStatus } from "../src/features/facebook/connectionStatus";
-import type { PlatformOAuthConnection } from "../src/types";
+import { facebookConnectionStatus } from "../src/features/facebook/connectionStatus.ts";
+import type { PlatformOAuthConnection } from "../src/types.ts";
 import {
   facebookConnectionError,
   facebookTesterMessage,
-} from "../src/features/facebook/connectionErrors";
+} from "../src/features/facebook/connectionErrors.ts";
 import { facebookDevelopmentLabel } from "../src/features/studio-actions/guidedSession.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
