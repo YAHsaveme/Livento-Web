@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { facebookConnectionStatus } from "../src/features/facebook/connectionStatus";
-import type { PlatformOAuthConnection } from "../src/types";
+import { facebookConnectionStatus } from "../src/features/facebook/connectionStatus.ts";
+import type { PlatformOAuthConnection } from "../src/types.ts";
 import {
   facebookConnectionError,
   facebookTesterMessage,
-} from "../src/features/facebook/connectionErrors";
+} from "../src/features/facebook/connectionErrors.ts";
 import { facebookDevelopmentLabel } from "../src/features/studio-actions/guidedSession.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -139,6 +139,16 @@ test("Facebook cancellation, permissions, missing Pages and unknown errors stay 
   );
   for (const message of ["no Pages found", "FACEBOOK_PAGE_NOT_FOUND", "empty_pages"]) {
     assert.match(facebookConnectionError(message), /Tài khoản này chưa quản lý Trang Facebook nào/);
+  }
+  for (const message of [
+    "VALIDATION_ERROR validation error: no eligible account found",
+    "validation error: no eligible account was returned",
+  ]) {
+    assert.match(
+      facebookConnectionError({ code: "VALIDATION_ERROR", message }),
+      /chọn Trang bạn muốn dùng/,
+    );
+    assert.match(facebookConnectionError(message), /quyền quản lý doanh nghiệp/);
   }
   const fallback = "Chưa thể kết nối Facebook. Hãy thử lại sau ít phút.";
   for (const error of [

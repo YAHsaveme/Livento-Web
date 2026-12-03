@@ -1,19 +1,25 @@
+import { liventoBrand } from "@livento/web-contract";
 import { CspImage } from "@/components/CspImage";
+import styles from "./loading.module.scss";
 
 export default function Loading() {
   return (
-    <main className="shell-state" role="status" aria-live="polite">
-      <span className="shell-loader-mark lv-logo-treatment" aria-hidden="true">
-        <CspImage
-          src="/brand/official/livento-logoAsset-3.svg"
-          width={42}
-          height={54}
-          alt=""
-          loading="eager"
-        />
-      </span>
-      <strong>Đang chuẩn bị LIVENTO</strong>
-      <p>Giao diện sẽ sẵn sàng trong giây lát.</p>
+    <main className={styles.screen}>
+      <div className={styles.content} role="status">
+        <span className="shell-loader-mark lv-logo-treatment" aria-hidden="true">
+          <CspImage
+            src="/brand/official/livento-logoAsset-3.svg"
+            width={42}
+            height={54}
+            alt=""
+            loading="eager"
+            unoptimized
+          />
+        </span>
+        <span className={styles.wordmark}>{liventoBrand.name}</span>
+        <span className={styles.indicator} aria-hidden="true" />
+        <p className={styles.message}>Đang tải trang</p>
+      </div>
     </main>
   );
 }

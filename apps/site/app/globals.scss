@@ -17,3 +17,8 @@
 body:has(.analytics-consent) .support-dock.support-dock-compact:not(.livento-assistant) {
   display: none;
 }
+
+// The Homepage launcher uses the LIVO mascot as its visual identity.
+.cinematic-home ~ .livento-assistant .assistant-launcher > .assistant-brand-mark {
+  display: none;
+}
