@@ -6,6 +6,7 @@ const permissionLabels: Record<string, string> = {
   pages_manage_posts: "quản lý nội dung Trang",
   pages_show_list: "liệt kê Trang",
   pages_manage_metadata: "nhận cập nhật từ Trang",
+  business_management: "xem Trang thuộc tài khoản doanh nghiệp",
 };
 
 function permissionList(permissions: string[] | undefined) {
