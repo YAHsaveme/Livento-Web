@@ -95,7 +95,6 @@ export function PaymentResultPage() {
   }, [cancelled]);
 
   useEffect(() => {
-    if (!online) return;
     let active = true;
     let timer = 0;
     let polls = 0;
@@ -205,7 +204,7 @@ export function PaymentResultPage() {
         }
       }
     }
-    void load();
+    if (online) void load();
     return () => {
       active = false;
       unsubscribe();

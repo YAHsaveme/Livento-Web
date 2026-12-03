@@ -27,6 +27,8 @@ test("payment history scopes lookups to the starting account and skips stale wor
     source,
     /const userID = api\.userID;\s*const order = await findOrder[\s\S]*?if \(!active \|\| userID !== api\.userID\) return;/,
   );
+  assert.doesNotMatch(source, /if \(!online\) return;/);
+  assert.match(source, /if \(online\) void load\(\);/);
   assert.match(
     source,
     /subscribeAccessToken\(\(\) => \{[\s\S]*?active = false;[\s\S]*?setSnapshot\(null\)/,
