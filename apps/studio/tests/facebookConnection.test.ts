@@ -140,6 +140,16 @@ test("Facebook cancellation, permissions, missing Pages and unknown errors stay 
   for (const message of ["no Pages found", "FACEBOOK_PAGE_NOT_FOUND", "empty_pages"]) {
     assert.match(facebookConnectionError(message), /Tài khoản này chưa quản lý Trang Facebook nào/);
   }
+  for (const message of [
+    "VALIDATION_ERROR validation error: no eligible account found",
+    "validation error: no eligible account was returned",
+  ]) {
+    assert.match(
+      facebookConnectionError({ code: "VALIDATION_ERROR", message }),
+      /chọn Trang bạn muốn dùng/,
+    );
+    assert.match(facebookConnectionError(message), /quyền quản lý doanh nghiệp/);
+  }
   const fallback = "Chưa thể kết nối Facebook. Hãy thử lại sau ít phút.";
   for (const error of [
     new Error("Internal provider failure"),
