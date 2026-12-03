@@ -2,7 +2,11 @@ import { FileText } from "lucide-react";
 import { Panel } from "./common";
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { billingOrderResultHref, creditGrantText, formatBillingTime } from "../customer/billingText";
+import {
+  billingOrderResultHref,
+  creditGrantText,
+  formatBillingTime,
+} from "../customer/billingText";
 import type { PaymentOrder } from "../customer/types";
 import { formatVND } from "../customer/format";
 import { downloadOwnData } from "../customer/download";
@@ -118,7 +122,8 @@ export function BillingHistory({
                       {formatBillingTime(order.created_at)}
                     </p>
                     <p>
-                      Mã giao dịch: <a href={billingOrderResultHref(order.id)}>
+                      Mã giao dịch:{" "}
+                      <a href={billingOrderResultHref(order.id)}>
                         <code>{order.id}</code>
                       </a>
                     </p>
