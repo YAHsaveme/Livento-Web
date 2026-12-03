@@ -589,6 +589,7 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
     "revenue/orders": () => {
       const orderStatus = params.get("order_status") || "";
       const creditGrant = params.get("credit_grant") || "";
+      const orderID = params.get("order_id");
       const orders = zero
         ? []
         : [
@@ -636,6 +637,7 @@ function fixtureResponse(url, scenario = "measured", count = 7) {
             })),
           ].filter(
             (item) =>
+              (!orderID || item.order_id === orderID) &&
               (!orderStatus || item.status === orderStatus) &&
               (!creditGrant || item.credit_grant_status === creditGrant),
           );

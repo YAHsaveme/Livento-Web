@@ -593,7 +593,8 @@ export async function readAdminRevenueOrders(
         (data.order_status !== "" && item.status !== data.order_status) ||
         (data.credit_grant !== "" && item.credit_grant_status !== data.credit_grant) ||
         (query.plan_code !== undefined && item.plan_code !== query.plan_code) ||
-        (query.product_kind !== undefined && item.product_kind !== query.product_kind),
+        (query.product_kind !== undefined && item.product_kind !== query.product_kind) ||
+        (query.order_id !== undefined && item.order_id !== query.order_id.toLowerCase()),
     )
   )
     throw new Error("MISMATCHED_RESPONSE_SCOPE");

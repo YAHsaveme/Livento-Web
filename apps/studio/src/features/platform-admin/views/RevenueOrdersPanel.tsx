@@ -9,7 +9,7 @@ import {
   type OrderPatch,
 } from "../orderCommandsContracts";
 import { OrderCommandDialog, type OrderCommandKind } from "./OrderCommandDialog";
-import type { RevenueOrdersQuery, RevenuePlanFilter } from "../query";
+import { isRevenueOrderID, type RevenueOrdersQuery, type RevenuePlanFilter } from "../query";
 import type { RevenueTimeBasis } from "../revenueTimeBasis";
 import type { AdminQueryState } from "../useAdminQuery";
 import { AdminState } from "../components/AdminState";
@@ -45,7 +45,7 @@ const vietnamTime = (value: string | null) =>
 const windowText = (window: { from: string; to: string }) =>
   `Từ ${vietnamTime(window.from)} đến trước ${vietnamTime(window.to)} (giờ Việt Nam)`;
 
-type Filters = Pick<RevenueOrdersQuery, "order_status" | "credit_grant">;
+type Filters = Pick<RevenueOrdersQuery, "order_status" | "credit_grant" | "order_id">;
 export function RevenueOrdersPanel({
   state: liveState,
   planFilter,
@@ -80,7 +80,14 @@ export function RevenueOrdersPanel({
 }) {
   // Keep the last loaded page on screen while a reload runs (the dialogs and row actions depend on it).
   // Rows from the other basis are never kept: they would sit under the wrong date explanation.
-  const planScope = JSON.stringify([planFilter?.plan_code, planFilter?.product_kind]);
+  const planScope = JSON.stringify([
+    planFilter?.plan_code,
+    planFilter?.product_kind,
+    filters.order_id,
+  ]);
+  const [orderIDInput, setOrderIDInput] = useState(filters.order_id ?? "");
+  const [orderIDInvalid, setOrderIDInvalid] = useState(false);
+  const orderIDRef = useRef<HTMLInputElement>(null);
   const lastData = useRef<{
     data: AdminRevenueOrdersV2;
     timeBasis: RevenueTimeBasis;
@@ -186,6 +193,58 @@ export function RevenueOrdersPanel({
         {" Email khách hàng luôn ở dạng đã che."}
       </p>
       {state.kind === "ready" ? <p>{windowText(state.data.window)}</p> : null}
+      <form
+        className="platform-admin__filters"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const orderID = orderIDInput.trim();
+          const invalid = orderID !== "" && !isRevenueOrderID(orderID);
+          setOrderIDInvalid(invalid);
+          if (invalid) {
+            orderIDRef.current?.focus();
+            return;
+          }
+          onFiltersChange({ ...filters, order_id: orderID.toLowerCase() || undefined });
+        }}
+      >
+        <label className="platform-admin__search-field">
+          Mã đơn hàng (UUID)
+          <input
+            ref={orderIDRef}
+            value={orderIDInput}
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={orderIDInvalid || undefined}
+            aria-describedby={orderIDInvalid ? "admin-revenue-order-id-error" : undefined}
+            onChange={(event) => {
+              setOrderIDInput(event.target.value);
+              setOrderIDInvalid(false);
+            }}
+          />
+        </label>
+        <button type="submit" className="platform-admin__ghost">
+          Tìm đơn
+        </button>
+        {filters.order_id ? (
+          <button
+            type="button"
+            className="platform-admin__ghost"
+            onClick={() => {
+              setOrderIDInput("");
+              setOrderIDInvalid(false);
+              onFiltersChange({ ...filters, order_id: undefined });
+              orderIDRef.current?.focus();
+            }}
+          >
+            Bỏ lọc mã đơn
+          </button>
+        ) : null}
+        {orderIDInvalid ? (
+          <p id="admin-revenue-order-id-error" role="alert">
+            Nhập mã đơn theo định dạng UUID.
+          </p>
+        ) : null}
+      </form>
       <div className="platform-admin__filters">
         <label>
           Trạng thái đơn
@@ -239,8 +298,8 @@ export function RevenueOrdersPanel({
             }
             onFiltersChange(
               failedGrantSelected
-                ? { order_status: "", credit_grant: "" }
-                : { order_status: "paid", credit_grant: "failed" },
+                ? { ...filters, order_status: "", credit_grant: "" }
+                : { ...filters, order_status: "paid", credit_grant: "failed" },
             );
           }}
         >
@@ -281,6 +340,8 @@ export function RevenueOrdersPanel({
                 label: paidBasis ? "Đơn / ngày tạo" : "Thanh toán / đơn",
                 render: (row) => (
                   <span className="platform-admin__wrap-text">
+                    <code>{row.order_id}</code>
+                    <br />
                     {orderStatuses[row.status]} · {vnd(row.amount_vnd)}
                     <br />
                     {paidBasis

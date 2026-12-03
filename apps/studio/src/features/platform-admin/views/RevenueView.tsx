@@ -55,9 +55,9 @@ export function RevenueView({
   plans?: AdminQueryState<RevenuePlans>;
   planFilter?: RevenuePlanFilter;
   onPlanFilterChange?: (filter?: RevenuePlanFilter) => void;
-  orderFilters?: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">;
+  orderFilters?: Pick<RevenueOrdersQuery, "order_status" | "credit_grant" | "order_id">;
   onOrderFiltersChange?: (
-    filters: Pick<RevenueOrdersQuery, "order_status" | "credit_grant">,
+    filters: Pick<RevenueOrdersQuery, "order_status" | "credit_grant" | "order_id">,
   ) => void;
   onOrderPageChange?: (offset: number) => void;
   orderTimeBasis?: RevenueTimeBasis;
@@ -317,8 +317,8 @@ export function RevenueView({
           state={orders}
           planFilter={planFilter}
           onClearPlanFilter={onPlanFilterChange && (() => onPlanFilterChange())}
-          filters={planFilter ? {} : (orderFilters ?? {})}
-          onFiltersChange={onOrderFiltersChange ?? (() => {})}
+          filters={planFilter ? { order_id: orderFilters?.order_id } : (orderFilters ?? {})}
+          onFiltersChange={(filters) => onOrderFiltersChange?.({ ...orderFilters, ...filters })}
           onPageChange={onOrderPageChange ?? (() => {})}
           timeBasis={orderTimeBasis}
           paidTimeAvailable={paidTimeAvailable}

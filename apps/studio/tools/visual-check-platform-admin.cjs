@@ -1462,6 +1462,22 @@ async function behaviorChecks(enabled, disabled) {
         (await page.getByRole("button", { name: "Hủy đơn" }).count()) > 0,
         "the created list shows a pending order (it can be cancelled)",
       );
+      const orderSearch = page.getByRole("textbox", { name: "Mã đơn hàng (UUID)" });
+      await orderSearch.fill("invalid");
+      await orderSearch.press("Enter");
+      await page.getByText("Nhập mã đơn theo định dạng UUID.").waitFor();
+      assert.equal(
+        ordersReads().some((q) => q.has("order_id")),
+        false,
+      );
+      const orderID = "81000000-0000-4000-8000-000000000001";
+      await orderSearch.fill(orderID);
+      await orderSearch.press("Enter");
+      await page.getByText("Tổng đơn phù hợp: 1", { exact: true }).waitFor();
+      assert.equal(ordersReads().at(-1).get("order_id"), orderID);
+      await page.getByRole("button", { name: "Bỏ lọc mã đơn" }).click();
+      await page.getByText("Tổng đơn phù hợp: 5", { exact: true }).waitFor();
+      assert.equal(ordersReads().at(-1).has("order_id"), false);
       await basis.getByRole("radio", { name: "Ngày thanh toán" }).check();
       await page.getByRole("columnheader", { name: "Thanh toán (giờ Việt Nam)" }).waitFor();
       await settle(state);

@@ -510,7 +510,7 @@ export function PlatformAdminDashboard() {
   }
   const [revenueOrdersOffset, setRevenueOrdersOffset] = useState(0);
   const [revenueOrdersFilters, setRevenueOrdersFilters] = useState<
-    Pick<RevenueOrdersQuery, "order_status" | "credit_grant">
+    Pick<RevenueOrdersQuery, "order_status" | "credit_grant" | "order_id">
   >({ order_status: "", credit_grant: "" });
   function changeRevenueOrdersFilters(filters: typeof revenueOrdersFilters) {
     setRevenueOrdersFilters(filters);
@@ -699,6 +699,7 @@ export function PlatformAdminDashboard() {
     ...(revenuePlanFilter && paidTimeAvailable
       ? revenuePlanFilter
       : revenueOrderFiltersForBasis(revenueOrdersFilters, revenueOrdersBasis)),
+    order_id: revenueOrdersFilters.order_id,
     time_basis: revenueOrdersBasis,
     limit: 25,
     offset: revenueOrdersOffset,
