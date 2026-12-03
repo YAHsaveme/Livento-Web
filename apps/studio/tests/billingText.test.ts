@@ -121,7 +121,11 @@ test("order states", () => {
     /ghi nhận/,
   );
   for (const status of ["failed", "expired", "cancelled"] as const) {
-    assert.equal(describeOrder(order({ status }), ctx).poll, false);
+    const result = describeOrder(order({ status }), ctx);
+    assert.equal(result.poll, false);
+    assert.match(result.body, /đừng chuyển lại/);
+    assert.ok(result.actions.some(({ href }) => href === "/lien-he"));
+    assert.ok(result.actions.every(({ href }) => !href.includes("thanh-toan")));
   }
 });
 
@@ -198,4 +202,13 @@ test("order plan label uses plan_code and the catalog name, never undefined", as
   assert.equal(orderPlanLabel({ plan_code: "pro" }, plans), "Gói Pro");
   assert.equal(orderPlanLabel({ plan_code: "old_code" }, plans), "old_code");
   assert.equal(orderPlanLabel({}, plans), "Gói dịch vụ");
+});
+
+test("TEST billing times use Vietnam time across midnight", async () => {
+  const { formatBillingTime } = await import("../src/customer/billingText.ts");
+  const instant = "2026-12-01T18:05:06Z";
+  const expected = new Date(instant).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+  assert.equal(formatBillingTime(instant), expected);
+  assert.equal(formatBillingTime(Date.parse(instant)), expected);
+  assert.notEqual(expected, new Date(instant).toLocaleString("vi-VN", { timeZone: "UTC" }));
 });
