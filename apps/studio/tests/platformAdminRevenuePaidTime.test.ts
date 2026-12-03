@@ -422,3 +422,14 @@ test("panel and dashboard: clear created/paid distinction, safe gating, no stale
     /revenueOrderFiltersForBasis\(revenueOrdersFilters, revenueOrdersBasis\)/,
   );
 });
+
+test("plan drilldown keeps the active order ID visible and retains saved filters on clear", () => {
+  const view = src("views/RevenueView.tsx");
+  const panel = src("views/RevenueOrdersPanel.tsx");
+  assert.ok(
+    view.includes("planFilter ? { order_id: orderFilters?.order_id } : (orderFilters ?? {})"),
+  );
+  assert.ok(view.includes("onOrderFiltersChange?.({ ...orderFilters, ...filters })"));
+  assert.ok(panel.includes("{filters.order_id ? ("));
+  assert.ok(panel.includes("onFiltersChange({ ...filters, order_id: undefined })"));
+});

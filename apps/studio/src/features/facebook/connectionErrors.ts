@@ -19,6 +19,8 @@ export function facebookConnectionError(error: unknown) {
     return "Facebook chưa cấp đủ quyền. Hãy kết nối lại và cho phép Livento truy cập Trang bạn muốn dùng.";
   if (/cancel|user.denied|access_denied|denied.by.user/.test(text))
     return "Bạn đã hủy kết nối Facebook. Hãy thử lại khi bạn sẵn sàng.";
+  if (/no.{0,20}eligible.{0,10}account/.test(text))
+    return "Facebook chưa trả về Trang nào. Khi kết nối lại, hãy chọn Trang bạn muốn dùng. Nếu Trang thuộc tài khoản doanh nghiệp (Business), hãy cho phép cả quyền quản lý doanh nghiệp.";
   if (/no.{0,20}pages?|pages?.{0,20}(not.found|missing)|empty.pages|không.{0,15}trang/.test(text))
     return "Tài khoản này chưa quản lý Trang Facebook nào. Hãy dùng tài khoản quản lý Trang rồi kết nối lại.";
   return "Chưa thể kết nối Facebook. Hãy thử lại sau ít phút.";

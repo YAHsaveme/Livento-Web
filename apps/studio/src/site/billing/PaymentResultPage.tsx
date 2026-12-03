@@ -2,6 +2,7 @@ import { CheckCircle2, CircleAlert, Clock3, LoaderCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../../api";
 import { ApiError } from "../../api/errors";
+import { subscribeAccessToken } from "../../api/transport";
 import {
   describeOrder,
   formatBillingTime,
@@ -37,7 +38,7 @@ async function findOrder(orderID: string, remembered: string): Promise<PaymentOr
     try {
       return await attempt(remembered);
     } catch (error) {
-      if (!(error instanceof ApiError) || error.status !== 404) throw error;
+      if (!(error instanceof ApiError) || ![403, 404].includes(error.status)) throw error;
     }
   }
   for (const workspace of await api.listWorkspaces()) {
@@ -94,10 +95,23 @@ export function PaymentResultPage() {
   }, [cancelled]);
 
   useEffect(() => {
-    if (!online) return;
     let active = true;
     let timer = 0;
     let polls = 0;
+    let currentUserID = api.userID;
+    const unsubscribe = subscribeAccessToken(() => {
+      const nextUserID = api.userID;
+      if (nextUserID === currentUserID) return;
+      const hadUser = Boolean(currentUserID);
+      currentUserID = nextUserID;
+      if (!hadUser) return;
+      active = false;
+      window.clearTimeout(timer);
+      setSnapshot(null);
+      setView(describeOrder(null, { cancelled, waitedMs: 0, productName: "" }));
+      setAmount(null);
+      setAttempt((value) => value + 1);
+    });
     const startedAt = Date.now();
     const loginHref = `/dang-nhap?returnTo=${encodeURIComponent(
       window.location.pathname + window.location.search,
@@ -120,10 +134,11 @@ export function PaymentResultPage() {
           if (active && navigator.onLine) window.location.assign(loginHref);
           return;
         }
+        if (!active) return;
+        const userID = api.userID;
         const order = await findOrder(orderID, rememberedTenant);
         const checkedAt = Date.now();
-        const userID = api.userID;
-        if (!active) return;
+        if (!active || userID !== api.userID) return;
         try {
           window.sessionStorage.setItem(paymentTenantKey, order.tenant_id);
         } catch {
@@ -133,13 +148,14 @@ export function PaymentResultPage() {
         if (["paid", "failed", "expired"].includes(order.status))
           forgetCheckoutOrder(window.sessionStorage, order.id);
         const plan = await productPlan(order.plan_code);
+        if (!active || userID !== api.userID) return;
         const name = plan?.name || order.plan_code;
         // After a paid order the balance is read once so the page can say what is left in total.
         const wallet =
           order.status === "paid" && order.credit_grant_status !== "pending"
             ? await api.getWallet(order.tenant_id).catch(() => null)
             : null;
-        if (!active) return;
+        if (!active || userID !== api.userID) return;
         const next = describeOrder(order, {
           cancelled,
           waitedMs:
@@ -151,7 +167,7 @@ export function PaymentResultPage() {
             (workspace) => workspace.id === order.tenant_id,
           )?.name,
         });
-        if (!active) return;
+        if (!active || !navigator.onLine || userID !== api.userID) return;
         if (polls >= maxPolls && next.poll) {
           next.poll = false;
           next.actions = [
@@ -172,7 +188,6 @@ export function PaymentResultPage() {
             /* Storage may be blocked; Studio also refreshes on focus. */
           }
         }
-        if (!navigator.onLine || userID !== api.userID) return;
         setSnapshot({ orderID, userID, title: next.title, checkedAt });
         setView(next);
         setAmount(order.amount_vnd);
@@ -189,9 +204,10 @@ export function PaymentResultPage() {
         }
       }
     }
-    void load();
+    if (online) void load();
     return () => {
       active = false;
+      unsubscribe();
       window.clearTimeout(timer);
     };
   }, [orderID, rememberedTenant, cancelled, attempt, online]);
