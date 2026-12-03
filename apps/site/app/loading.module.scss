@@ -1,0 +1,55 @@
+.screen {
+  display: grid;
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+  place-items: center;
+  padding: var(--lv-space-24);
+  background:
+    radial-gradient(ellipse at 50% 42%, var(--lv-deep-press), transparent 65%),
+    linear-gradient(150deg, var(--lv-navy), var(--lv-night-1));
+  color: var(--lv-white);
+  font-family: var(--lv-font-sans);
+  text-align: center;
+}
+
+.content {
+  display: grid;
+  justify-items: center;
+  gap: var(--lv-space-16);
+}
+
+.wordmark {
+  font-size: var(--lv-type-h3-size);
+  font-weight: var(--lv-font-weight-semibold);
+  letter-spacing: 0.24em;
+  padding-inline-start: 0.24em;
+}
+
+.indicator {
+  inline-size: var(--lv-space-64);
+  block-size: 1px;
+  margin-block-start: var(--lv-space-8);
+  background: linear-gradient(90deg, transparent, var(--lv-sky), transparent);
+}
+
+.message {
+  margin: 0;
+  color: var(--lv-mist);
+  font-size: var(--lv-type-small-size);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .indicator {
+    animation: brighten 1.6s ease-in-out;
+  }
+}
+
+@keyframes brighten {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
