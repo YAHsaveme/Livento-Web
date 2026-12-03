@@ -317,8 +317,8 @@ export function RevenueView({
           state={orders}
           planFilter={planFilter}
           onClearPlanFilter={onPlanFilterChange && (() => onPlanFilterChange())}
-          filters={planFilter ? {} : (orderFilters ?? {})}
-          onFiltersChange={onOrderFiltersChange ?? (() => {})}
+          filters={planFilter ? { order_id: orderFilters?.order_id } : (orderFilters ?? {})}
+          onFiltersChange={(filters) => onOrderFiltersChange?.({ ...orderFilters, ...filters })}
           onPageChange={onOrderPageChange ?? (() => {})}
           timeBasis={orderTimeBasis}
           paidTimeAvailable={paidTimeAvailable}
