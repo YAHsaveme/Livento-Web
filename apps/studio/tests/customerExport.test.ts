@@ -1,20 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { registerHooks } from "node:module";
-
-const apiStub =
-  "data:text/javascript,export const api = { request() { throw new Error('Unexpected API request'); } };";
-const exporterUrl = new URL("../src/customer/exportData.ts", import.meta.url);
-const hooks = registerHooks({
-  resolve(specifier, context, nextResolve) {
-    if (context.parentURL === exporterUrl.href && specifier === "../api")
-      return nextResolve(apiStub, context);
-    return nextResolve(specifier, context);
-  },
-});
-const { api } = await import(apiStub);
-const { csvCell, exportPaymentsCSV } = await import(exporterUrl.href);
-hooks.deregister();
+import { api } from "../src/api";
+import { csvCell, exportPaymentsCSV } from "../src/customer/exportData";
 
 test("finance CSV neutralizes spreadsheet formulas and keeps quoted multiline names in one cell", () => {
   assert.equal(
