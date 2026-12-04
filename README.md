@@ -10,9 +10,9 @@ Livento is designed for retailers of all sizes and businesses across Vietnam, fr
 
 See how Livento helps retail teams prepare and run AI-hosted sales livestreams.
 
-[<img src="apps/site/public/assets/livento/film/livento-demo-saas-poster.webp" width="640" alt="Watch the Livento product overview video" />](apps/site/public/assets/livento/film/livento-demo-saas-homepage.mp4)
+https://github.com/user-attachments/assets/75063e54-f866-46cd-b660-d720fcaa2b71
 
-[Watch the Livento product overview video](apps/site/public/assets/livento/film/livento-demo-saas-homepage.mp4)
+[Open the Livento product overview video directly](apps/site/public/assets/livento/film/livento-demo-saas-homepage.mp4)
 
 ### Live demonstrations
 
