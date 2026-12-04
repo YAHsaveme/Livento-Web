@@ -2,7 +2,7 @@
 
 <img src="apps/studio/public/pwa/icon-192.png" width="72" height="72" alt="Livento logo" />
 
-Livento gives Vietnamese retail teams a browser workspace for preparing and running AI-hosted sales livestreams. This repository contains the public site, the merchant Studio, and the restricted interfaces used by platform operators. The merchant experience starts with Facebook Live. Publishing and comment collection depend on the connected Page, its permissions, and the services configured for that environment.
+Livento is designed for retailers of all sizes and businesses across Vietnam, from independent shops to established enterprises. It provides a browser-based workspace for preparing and running AI-hosted sales livestreams. This repository contains the public site, the merchant Studio, and the restricted interfaces used by platform operators. The merchant experience starts with Facebook Live. Publishing and comment collection depend on the connected Page, its permissions, and the services configured for that environment.
 
 [Visit Livento](https://studio.livento.id.vn/) · [Open Studio](https://studio.livento.id.vn/studio) · [Help Center](https://studio.livento.id.vn/tro-giup)
 
