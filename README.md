@@ -6,6 +6,20 @@ Livento gives Vietnamese retail teams a browser workspace for preparing and runn
 
 [Visit Livento](https://studio.livento.id.vn/) · [Open Studio](https://studio.livento.id.vn/studio) · [Help Center](https://studio.livento.id.vn/tro-giup)
 
+## Product showcase
+
+See how Livento helps retail teams prepare and run AI-hosted sales livestreams.
+
+[<img src="apps/site/public/assets/livento/film/livento-demo-saas-poster.webp" width="640" alt="Watch the Livento product overview video" />](apps/site/public/assets/livento/film/livento-demo-saas-homepage.mp4)
+
+[Watch the Livento product overview video](apps/site/public/assets/livento/film/livento-demo-saas-homepage.mp4)
+
+### Live demonstrations
+
+We host product demonstration livestreams on our official Facebook page, showcasing how Livento's AI host presents products in a live commerce setting.
+
+[Watch our Facebook demonstration](https://www.facebook.com/share/v/1Dy53yKsxx/) · [Follow Livento on Facebook](https://www.facebook.com/profile.php?id=61576966209850)
+
 ## From catalog to broadcast
 
 - **Prepare the session.** Choose products from the workspace catalog, edit the sales script, and select an avatar and voice for the AI host.
