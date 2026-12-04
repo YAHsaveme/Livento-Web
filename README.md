@@ -1,112 +1,63 @@
 # Livento Web
 
-Frontend Livento được tách độc lập khỏi Go services. Studio là ứng dụng đầy đủ đang dùng; Site là Next.js shell phục vụ quá trình chuyển đổi dần. Giữ cả hai vì Site hiện mới có marketing, auth và trình mở dự án, chưa thay thế toàn bộ Studio.
+<img src="apps/studio/public/pwa/icon-192.png" width="72" height="72" alt="Livento logo" />
 
-## Cấu trúc
+Livento gives Vietnamese retail teams a browser workspace for preparing and running AI-hosted sales livestreams. This repository contains the public site, the merchant Studio, and the restricted interfaces used by platform operators. The merchant experience starts with Facebook Live. Publishing and comment collection depend on the connected Page, its permissions, and the services configured for that environment.
 
-```text
-Livento-Web/
-├── apps/
-│   ├── studio/                 # React + TypeScript + Vite, Studio đầy đủ và PWA
-│   │   ├── src/api/             # Transport chung, 12 client theo chức năng
-│   │   ├── src/features/        # Module nghiệp vụ mới, gồm runtime-operations
-│   │   ├── src/components/      # Thành phần Studio hiện hữu
-│   │   ├── src/site/            # Marketing, auth, privacy, support
-│   │   ├── src/styles/          # SCSS nền và partial
-│   │   ├── assets/             # Tài nguyên có trong ứng dụng
-│   │   ├── tests/              # Hợp đồng, quyền, media, analytics, PWA
-│   │   └── tools/              # Kiểm chứng, browser fixture config
-│   └── site/                   # Next App Router, Sass, standalone image
-│       ├── app/                # Route groups và entrypoints
-│       ├── components/
-│       └── tests/
-├── packages/contracts/         # @livento/web-contract; route/auth/analytics/shared DTO
-├── deployments/studio/         # Docker/nginx Vite
-├── deployments/site/           # Docker Next standalone
-├── tools/assets/              # Công cụ chuẩn bị media frontend
-├── docs/                       # Kiến trúc frontend, kiểm chứng, migration
-└── package.json                # Điều phối lệnh; app giữ lockfile riêng
-```
+[Visit Livento](https://studio.livento.id.vn/) · [Open Studio](https://studio.livento.id.vn/studio) · [Help Center](https://studio.livento.id.vn/tro-giup)
 
-## Chạy local
+## From catalog to broadcast
 
-Dùng Node 24 LTS; version chính xác của ứng dụng và công cụ nằm trong package/lockfile. Hai app giữ TypeScript version riêng, tránh ép chung trong lần phân tách này. Cài và build frontend không yêu cầu Go hay checkout AI.
+- **Prepare the session.** Choose products from the workspace catalog, edit the sales script, and select an avatar and voice for the AI host.
+- **Set the stage.** Arrange the host, product visuals, and background in the scene editor. Preview the audio and layout and review the destination's readiness before starting the broadcast.
+- **Run the live session.** Start and stop the broadcast, follow its status, and manage incoming comments and moderation from the live room. Session history and reports help the merchant review what happened afterward.
 
-```powershell
+## Frontend architecture
+
+| Location                                   | Responsibility                                                                                                                                                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`apps/site`](apps/site)                   | Next.js App Router application for marketing, help, account entry, and a project launcher that hands off to Studio.                                                                                                |
+| [`apps/studio`](apps/studio)               | React, TypeScript, and Vite application for session authoring, the live room, and operator screens. Studio can be installed as a PWA in supported browsers. Live media and workspace changes require a connection. |
+| [`packages/contracts`](packages/contracts) | Shared `@livento/web-contract` package with route, auth, analytics, and Studio types, plus brand styles and Sass design tokens used by both apps.                                                                  |
+| [`deployments`](deployments)               | Separate Docker definitions for the Next.js Site and the Vite Studio.                                                                                                                                              |
+
+Site and Studio run separately so public and account routes can move to Next.js without moving the live room at the same time. Studio organizes its API clients by domain and shares one transport for authentication and response handling. Read the [frontend architecture](docs/architecture.md) and [route migration contract](docs/architecture/frontend-strangler-contract.md) for the application and serving boundaries.
+
+Livento API owns workspace authorization, business records, and AI Runtime requests. Studio calls the API under `/api/v1`, receives session activity through server-sent events, and joins LiveKit media rooms with session credentials issued by the backend. Provider credentials stay on the server. Media uploads use an API-issued upload ticket, a direct storage upload, and a completion call back to the API.
+
+Platform Admin and AI Runtime Operations are separate operator surfaces within Studio. Admin exposes operational views and scoped actions, and Runtime Operations provides access to shared AI resources. The backend authorizes operator actions independently of merchant workspace membership. See [Platform Admin](docs/features/platform-admin.md) and [Runtime Operations](docs/runtime-operations-direction.md).
+
+## Run locally
+
+Use Node.js 24 and npm. From the repository root, install the dependencies and start Studio.
+
+```sh
 npm run setup
 npm run dev
-# Studio: http://localhost:5173
 ```
 
-Vite proxy `/api/v1` đến các service Livento theo `apps/studio/vite.config.ts`. Có thể cấu hình `VITE_LIVENTO_API_BASE_URL` nếu sử dụng gateway khác; giá trị VITE được đưa vào bundle, tuyệt đối không đặt secret ở đây. Chuẩn bị backend trong `../Livento-API` theo README của API.
+Open [Studio on localhost](http://localhost:5173/studio), or use the address printed by Vite if the default port is occupied. Installing and starting the frontend requires no Go or Python checkout. For authenticated workspace flows, run the companion API using its local setup. Studio proxies `/api/v1` in development. If you use a different gateway, set `VITE_LIVENTO_API_BASE_URL` to its API base URL. Vite exposes this setting to the browser.
 
-```powershell
-Copy-Item apps/site/.env.example apps/site/.env.local
+To run Site in a separate terminal, copy [`apps/site/.env.example`](apps/site/.env.example) to `apps/site/.env.local`. Set `LIVENTO_API_ORIGIN` to the API gateway origin and `NEXT_PUBLIC_LIVENTO_VITE_ORIGIN` to the running Studio origin, typically `http://localhost:5173`. Keep both settings free of credentials.
+
+```sh
 npm run dev:site
-# Site: http://localhost:4180
 ```
 
-Trong Site, `LIVENTO_API_ORIGIN` là origin server của API; `NEXT_PUBLIC_LIVENTO_VITE_ORIGIN` phải trỏ tới Studio thực sự đang chạy. Đổi giá trị ví dụ sang `http://localhost:5173` khi dùng lệnh dev ở trên. Các giá trị public chỉ chứa địa chỉ, không chứa khóa.
+Open [Site on localhost](http://localhost:4180/). The [Site release guide](docs/runbooks/site-release-https-origins.md) describes the build arguments and HTTPS origins required for the Site image. Build the Studio image from the repository root with `docker build -f deployments/studio/Dockerfile -t livento-web:local .`.
 
-## Tích hợp AI trong giao diện
+For a local preview of the AI Runtime Operations interface without provider access, run `go run ./cmd/ai-connector-service/tools/runtimeops-preview` in Livento API and `npm run dev:operations-preview` from `apps/studio`. Open [the operations preview](http://127.0.0.1:4275/van-hanh-ai). This preview uses simulated AI responses.
 
-Luồng workspace hiện có giữ các chức năng KOL, avatar, catalog, voice profile, preview, media, kênh, comment, kiểm duyệt, budget và analytics. Mọi yêu cầu AI từ browser đi qua Livento-API; LiveKit media sử dụng token phiên được backend cấp.
+## Further reading
 
-Trang `/van-hanh-ai` bổ sung giao diện cho 44 thao tác trong hợp đồng backend AI: entity, script set, bản nháp, generation, approval/batch, avatar, session, engine và nghe thử. Danh mục/biểu mẫu đọc schema từ API. JSON nâng cao hỗ trợ cấu trúc lồng nhau và giá trị rỗng/null; quyền phê duyệt do server xác định. Đây là tài nguyên AI dùng chung, chỉ dành cho platform operator được cấu hình ở backend, không mặc nhiên dành cho owner workspace.
+- [Product brief](PRODUCT.md), [design system](DESIGN.md), and [merchant session reporting](docs/features/merchant-session-report.md)
+- [Documentation index](docs/README.md), [contributing guide](CONTRIBUTING.md), and [security policy](SECURITY.md)
 
-Luồng xóa có xác nhận riêng. Dừng chờ kết quả không chứng minh AI đã dừng công việc; tác vụ batch có thao tác hủy riêng. UI hiển thị lỗi thực tế, không tự thay bằng dữ liệu demo.
+## Livento repositories
 
-Trang nội bộ `/quan-tri-he-thong` cung cấp bảng theo dõi hệ thống chỉ đọc, sau flag riêng mặc định tắt và mã truy cập quản trị do người vận hành cấp. Quyền doanh nghiệp không mở được trang này. Xem [hợp đồng và kiểm chứng quản trị](docs/features/platform-admin.md).
-
-## SCSS và quy ước code
-
-Toàn bộ stylesheet nguồn Livento được chuyển sang `.scss`. CSS trong `dist`, `.next`, dependency và trình duyệt vẫn là đầu ra hợp lệ. Stylesheet lớn được chia thành partial, dùng `@use`, giữ thứ tự cascade và đường dẫn tài nguyên. Mỗi feature giữ SCSS gần component; `src/styles` chỉ dành cho phần dùng chung.
-
-Code mới: mobile trước, thêm cột ở breakpoint `min-width`, target tối thiểu 44px, focus rõ, label liên kết control, kết quả dài không làm tràn trang. Dùng BEM `block__element--modifier`; PascalCase cho component, camelCase cho hook/hàm, tên thư mục theo tính năng. Không nhét state/backend orchestration vào component trình bày hoặc nhân bản client HTTP trong mỗi màn hình.
-
-Các responsive rule hiện hữu được giữ khi chuyển SCSS để bảo toàn giao diện. `features/studio-actions` tách 55 thao tác thành 10 nhóm có context rõ kiểu; App giữ state và composition. Xem phạm vi kiểm chứng trong tài liệu kiến trúc.
-
-## Kiểm thử và build
-
-```powershell
-npm test
-npm run lint
-npm run build
-npm run test:pwa
-npm run audit
-```
-
-`npm test` bao gồm các kiểm tra client phân quyền, token, upload media và SSE. Build Studio chạy TypeScript. Next lint/typecheck được thực hiện trong gate của Site. Browser tools hiện có trong từng app hỗ trợ PWA và kiểm tra bề mặt; có thể dùng browser tương tác để đo responsive.
-
-Để thử riêng UI vận hành với handler backend thật và AI giả lập:
-
-```powershell
-# Terminal 1, tại Livento-API:
-go run ./cmd/ai-connector-service/tools/runtimeops-preview
-# Terminal 2, tại Livento-Web/apps/studio:
-npm run dev:operations-preview
-# http://127.0.0.1:4275/van-hanh-ai
-```
-
-Phản hồi fixture có dấu hiệu dữ liệu kiểm thử. Đây không phải nghiệm thu GPU/livestream thật. Xem báo cáo kiểm chứng (bằng chứng nội bộ, lưu riêng).
-
-## Triển khai
-
-```powershell
-docker build -f deployments/studio/Dockerfile -t livento-web:local .
-docker build -f deployments/site/Dockerfile -t livento-site:local .
-```
-
-Nginx/gateway tích hợp nằm ở Livento-API. Tách repository không làm thay đổi `/api/v1`. Vercel config giữ root tại Livento-Web và build `apps/studio`; cấu hình gateway/cross-origin auth theo môi trường triển khai trước khi sử dụng. Không cấu hình browser gọi AI trực tiếp.
-
-CI riêng build/test/audit hai app. Dependency bot chỉ theo dõi dependency frontend. Xem [kiến trúc frontend](docs/architecture.md), [thiết kế màn hình vận hành](docs/runtime-operations-direction.md), và tài liệu kiến trúc ba hệ thống trong `../Livento-API/docs/architecture/repository-boundaries.md`.
-
-## Hướng dẫn làm việc và tình trạng cấu trúc
-
-[Chỉ mục tài liệu](docs/README.md) · [Đóng góp](CONTRIBUTING.md) · [Bảo mật](SECURITY.md).
-
-Dùng `npm run check:structure` để kiểm tra ranh giới/SCSS/lockfile và `npm run typecheck` để kiểm tra kiểu của cả hai app. Xem [quy tắc bố trí mã](docs/repository-conventions.md).
-
-## Định dạng mã
-
-Prettier được pin tại root và cài bằng `npm run setup`. Quy ước chung nằm trong [.prettierrc](.prettierrc); [.prettierignore](.prettierignore) loại file sinh tự động, lockfile và media. Dùng `npm run format` để định dạng hoặc `npm run format:check` để kiểm tra như CI.
+| Repository                                                                  | Responsibility                                                     |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [Livento Web](https://github.com/YAHsaveme/Livento-Web)                     | Public site, merchant Studio, and operator interfaces              |
+| [Livento API](https://github.com/YAHsaveme/Livento-API)                     | Business APIs, platform integration, and session orchestration     |
+| [Livento AI Runtime](https://github.com/justHman/ai-livestream-commerce-vn) | AI host execution and real-time media                              |
+| [Livento Product Spec](https://github.com/nhatanh-dev/livento-product-spec) | Product decisions, operating rules, and cross-repository contracts |
