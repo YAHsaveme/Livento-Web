@@ -56,8 +56,8 @@
   },
   "dependencies": {
     "@livento/web-contract": "file:../../packages/contracts",
-    "livekit-client": "2.23.0",
-    "lucide-react": "1.84.0",
+    "livekit-client": "2.26.2",
+    "lucide-react": "1.87.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -65,12 +65,12 @@
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.0",
-    "playwright": "1.65.1",
+    "@vitejs/plugin-react": "6.3.1",
+    "playwright": "1.65.2",
     "sass": "1.108.2",
     "tailwindcss": "^4.3.3",
     "typescript": "7.0.2",
-    "vite": "8.4.0",
+    "vite": "8.4.1",
     "vite-plugin-pwa": "1.3.0"
   },
   "overrides": {
