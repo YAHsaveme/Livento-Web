@@ -1,4 +1,4 @@
-FROM node:24.19.0-alpine3.24@sha256:d32cdf619f63fe0471182d08996dd516c6275bb5fd31ae06e55a570bd9e1ad43 AS build
+FROM node:26.14.0-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS build
 
 WORKDIR /app/apps/site
 ARG LIVENTO_API_ORIGIN
@@ -15,7 +15,7 @@ COPY apps/studio/assets/ /app/apps/studio/assets/
 COPY apps/site/ ./
 RUN npm run build:release
 
-FROM node:24.19.0-alpine3.24@sha256:d32cdf619f63fe0471182d08996dd516c6275bb5fd31ae06e55a570bd9e1ad43 AS runtime
+FROM node:26.14.0-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS runtime
 
 ENV NODE_ENV=production
 ENV PORT=4180
